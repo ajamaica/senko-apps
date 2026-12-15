@@ -57,13 +57,6 @@ November 2026 we rewrote it, area by area, on both platforms: chat, providers,
 settings, the terminal, the browser, backups, sync, voice and the shared guest
 tools. We replaced the Linux layer (iSH and PRoot) with our own Rust runtime.
 
-Most of the rewrite was clean-room. First a behaviour spec and tests were
-written from the old code. Then the new code was written from the spec alone,
-without opening the old files. A text comparison against the OpenMinis code
-now finds no copied blocks in the apps or in senko-core, except lines that can only be written
-one way, such as imports, signatures and stored names. Office, Photos, Videos,
-Code, Home and the Linux runtime were built for Senko from the start.
-
 We kept OpenMinis' copyright notices, and older OpenMinis backups (`.minisbak`)
 still restore. Thank you to the OpenMinis contributors.
 
