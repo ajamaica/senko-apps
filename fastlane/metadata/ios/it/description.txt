@@ -1,0 +1,24 @@
+Senko è il tuo assistente IA per le attività di ogni giorno, le ricerche sul web e i riassunti dei documenti. Ottieni un riassunto di qualsiasi documento o pagina web. Chiedi in chat o a voce di aggiungere un evento al calendario, impostare un promemoria, esplorare una pagina web o lavorare con un file. Un computer IA in tasca, con browser e terminale integrati per le attività che richiedono più di una risposta scritta.
+
+DOCUMENTI, FOGLI DI CALCOLO E PRESENTAZIONI
+Scrivi documenti, crea fogli di calcolo e progetta presentazioni direttamente sul telefono. Apri e salva file .docx, .xlsx, .xls, .csv e .pptx, aggiungi grafici e tabelle pivot ed esporta in PDF. Chiedi a Senko di modificare le diapositive o di aggiungere immagini mentre lavori.
+
+VIDEO E FOTO
+Monta video con timeline, titoli e transizioni. Modifica le foto con livelli, cronologia e regolazioni. Video, foto e documenti restano insieme in un’unica app.
+
+DALLA RICHIESTA ALL’AZIONE
+Aggiungi un evento al calendario, imposta un promemoria o trova un contatto. Parti da un suggerimento o descrivi l’attività con parole tue.
+
+RICERCHE CON BROWSER E FILE
+Fai una domanda su una pagina web, riassumi un documento o porta una foto nella conversazione. Ricerche e domande successive restano insieme nella stessa chat.
+
+CREA QUALCOSA DI UTILE
+Crea e modifica immagini con un servizio di immagini compatibile. Realizza un piccolo sito web, una calcolatrice o un gioco, poi salvalo nella Home e riaprilo quando ti serve.
+
+PARLANE A VOCE
+Detta la tua richiesta e ascolta le risposte con i servizi vocali supportati. Segui un’attività in chat, riprendila dalla cronologia e guarda quali strumenti usa Senko mentre lavora.
+
+I TUOI STRUMENTI, CONNESSI
+Connetti servizi come GitHub, Notion e Home Assistant. Terminale integrato, competenze e provider IA personalizzati ti danno più controllo quando serve.
+
+Usa il servizio gestito di Senko o configura un provider compatibile. Le funzioni IA gestite possono richiedere un abbonamento a pagamento e prevedono limiti di utilizzo. I tuoi provider potrebbero addebitare costi a parte. La disponibilità dipende dal dispositivo, dalle autorizzazioni e dai servizi scelti. L’IA online richiede una connessione a internet. Verifica i risultati e le azioni importanti prima di farvi affidamento.

@@ -1,0 +1,24 @@
+Senko adalah asisten AI untuk tugas sehari-hari, riset web dan ringkasan dokumen. Dapatkan ringkasan teks dari dokumen atau halaman web apa pun. Minta lewat chat atau suara untuk menambahkan acara kalender, membuat pengingat, menjelajahi halaman web atau bekerja dengan berkas. Komputer AI di saku dengan browser dan terminal bawaan membantu Anda melangkah dari jawaban teks ke tindakan.
+
+DOKUMEN, SPREADSHEET, DAN PRESENTASI
+Tulis dokumen, buat spreadsheet, dan desain presentasi di ponsel Anda. Buka dan simpan file .docx, .xlsx, .xls, .csv, dan .pptx, tambahkan grafik dan tabel pivot, lalu ekspor ke PDF. Minta Senko mengedit slide atau menambahkan gambar saat Anda bekerja.
+
+VIDEO DAN FOTO
+Edit video dengan timeline, judul, dan transisi. Edit foto dengan lapisan, riwayat, dan penyesuaian. Video, foto, dan dokumen Anda tetap bersama dalam satu aplikasi.
+
+DARI PERMINTAAN KE TINDAKAN
+Tambahkan acara kalender, buat pengingat, atau cari kontak. Pilih saran tugas atau jelaskan dengan kata-kata sendiri.
+
+TELUSURI WEB DAN FILE
+Tanyakan tentang halaman web, ringkas dokumen, atau tambahkan foto ke percakapan. Simpan riset dan pertanyaan lanjutan dalam satu chat.
+
+BUAT SESUATU YANG BERGUNA
+Buat dan edit gambar dengan layanan yang kompatibel. Bangun situs kecil, kalkulator, atau game, lalu simpan di Beranda untuk dibuka kembali.
+
+BICARA DAN LANJUTKAN
+Ucapkan permintaan dan dengarkan jawaban melalui layanan suara yang didukung. Ikuti tugas di chat, lanjutkan dari riwayat, dan lihat alat yang digunakan Senko.
+
+HUBUNGKAN LAYANAN ANDA
+Hubungkan GitHub, Notion, dan Home Assistant. Terminal bawaan, keterampilan, dan penyedia AI pilihan memberi Anda lebih banyak kendali saat diperlukan.
+
+Gunakan layanan Senko atau atur penyedia yang kompatibel. Fitur AI terkelola mungkin memerlukan langganan berbayar dan memiliki batas penggunaan. Penyedia sendiri dapat mengenakan biaya terpisah. Ketersediaan bergantung pada perangkat, izin, dan layanan. AI daring memerlukan internet. Periksa hasil dan tindakan penting.

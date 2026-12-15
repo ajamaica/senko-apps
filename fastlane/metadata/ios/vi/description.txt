@@ -1,0 +1,24 @@
+Senko là trợ lý AI cho công việc hằng ngày, tra cứu trên web và tóm tắt tài liệu. Nhận bản tóm tắt dạng văn bản của bất kỳ tài liệu hay trang web nào. Hỏi qua trò chuyện hoặc bằng giọng nói để thêm sự kiện lịch, đặt lời nhắc, khám phá một trang web hay xử lý một tệp. Một chiếc máy tính AI trong túi bạn, có sẵn trình duyệt và terminal cho những việc cần nhiều hơn một câu trả lời bằng chữ.
+
+TÀI LIỆU, BẢNG TÍNH VÀ TRANG CHIẾU
+Soạn tài liệu, lập bảng tính và thiết kế bài trình chiếu ngay trên điện thoại. Mở và lưu tệp .docx, .xlsx, .xls, .csv và .pptx, thêm biểu đồ và bảng tổng hợp, rồi xuất ra PDF. Nhờ Senko sửa trang chiếu hoặc thêm hình ảnh trong lúc bạn làm việc.
+
+VIDEO VÀ ẢNH
+Biên tập video với dòng thời gian, tiêu đề và hiệu ứng chuyển cảnh. Chỉnh ảnh với lớp, lịch sử và các tùy chỉnh. Video, ảnh và tài liệu của bạn nằm chung trong một ứng dụng.
+
+BIẾN YÊU CẦU THÀNH HÀNH ĐỘNG
+Thêm sự kiện lịch, đặt lời nhắc hoặc tìm một liên hệ. Bắt đầu từ một gợi ý tác vụ trên điện thoại hoặc tự mô tả việc cần làm theo cách của bạn.
+
+TRA CỨU VỚI TRÌNH DUYỆT VÀ TỆP
+Hỏi về một trang web, tóm tắt tài liệu hoặc đưa ảnh vào cuộc trò chuyện. Giữ phần tra cứu và các câu hỏi tiếp theo trong cùng một cuộc trò chuyện.
+
+TẠO RA THỨ BẠN DÙNG ĐƯỢC
+Tạo và chỉnh sửa hình ảnh với một dịch vụ hình ảnh tương thích. Dựng một trang web nhỏ, một máy tính bỏ túi tiện dụng hay một trò chơi, rồi lưu vào Trang chủ để mở lại bất cứ khi nào cần.
+
+TRÒ CHUYỆN BẰNG GIỌNG NÓI
+Nói yêu cầu của bạn và nghe câu trả lời với các dịch vụ giọng nói được hỗ trợ. Theo dõi tác vụ trong cuộc trò chuyện, tiếp tục từ lịch sử và xem các công cụ Senko dùng khi làm việc.
+
+KẾT NỐI CÔNG CỤ CỦA BẠN
+Kết nối các dịch vụ như GitHub, Notion và Home Assistant. Terminal tích hợp, kỹ năng và nhà cung cấp AI tùy chỉnh cho bạn thêm quyền kiểm soát khi cần.
+
+Dùng dịch vụ Senko được quản lý hoặc cấu hình một nhà cung cấp tương thích. Các tính năng AI được quản lý có thể yêu cầu gói đăng ký trả phí và có giới hạn sử dụng. Nhà cung cấp riêng của bạn có thể tính phí riêng. Khả năng sử dụng tùy thuộc vào thiết bị, quyền và các dịch vụ bạn chọn. AI trực tuyến cần kết nối internet. Hãy kiểm tra các kết quả và hành động quan trọng trước khi dựa vào chúng.

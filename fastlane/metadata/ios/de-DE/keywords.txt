@@ -1,0 +1,1 @@
+agent,automatisierung,kalender,erinnerung,sprache,dokument,zusammenfassung,browser,bild

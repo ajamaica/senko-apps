@@ -1,0 +1,24 @@
+Senko ist dein KI-Assistent für Alltagsaufgaben, Webrecherche und Dokumentzusammenfassungen. Erhalte eine Textzusammenfassung jedes Dokuments oder jeder Webseite. Bitte im Chat oder per Sprache darum, einen Termin hinzuzufügen, eine Erinnerung einzurichten, eine Webseite zu erkunden oder mit einer Datei zu arbeiten. Ein KI-Computer in deiner Hosentasche mit integriertem Browser und Terminal für mehr als reine Textantworten.
+
+DOKUMENTE, TABELLEN UND PRÄSENTATIONEN
+Schreibe Dokumente, erstelle Tabellen und gestalte Präsentationen auf deinem Handy. Öffne und speichere .docx-, .xlsx-, .xls-, .csv- und .pptx-Dateien, füge Diagramme und Pivot-Tabellen hinzu und exportiere als PDF. Bitte Senko, deine Folien zu bearbeiten oder Bilder einzufügen.
+
+VIDEOS UND FOTOS
+Bearbeite Videos mit Zeitleiste, Titeln und Übergängen. Bearbeite Fotos mit Ebenen, Verlauf und Anpassungen. Videos, Fotos und Dokumente bleiben zusammen in einer App.
+
+VOM WUNSCH ZUR AUFGABE
+Erstelle einen Kalendertermin, richte eine Erinnerung ein oder finde einen Kontakt. Wähle einen Vorschlag oder beschreibe die Aufgabe mit eigenen Worten.
+
+MIT WEBSEITEN UND DATEIEN ARBEITEN
+Stelle Fragen zu einer Webseite, fasse ein Dokument zusammen oder füge ein Foto zum Gespräch hinzu. Recherche und Rückfragen bleiben in einem Chat.
+
+ETWAS NÜTZLICHES ERSTELLEN
+Erstelle und bearbeite Bilder mit einem kompatiblen Bilddienst. Baue eine kleine Website, einen Rechner oder ein Spiel und speichere es auf der Startseite, um es erneut zu öffnen.
+
+EINFACH DARÜBER SPRECHEN
+Sprich deine Anfrage und höre Antworten mit unterstützten Sprachdiensten. Verfolge die Aufgabe im Chat, setze sie über den Verlauf fort und sieh, welche Werkzeuge Senko verwendet.
+
+DEINE DIENSTE VERBINDEN
+Verbinde GitHub, Notion oder Home Assistant. Das integrierte Terminal, Skills und eigene KI-Anbieter bieten bei Bedarf mehr Kontrolle.
+
+Nutze den Senko-Dienst oder richte einen kompatiblen Anbieter ein. Verwaltete KI-Funktionen können ein kostenpflichtiges Abo erfordern und unterliegen Nutzungslimits. Eigene Anbieter können separate Gebühren berechnen. Die Verfügbarkeit hängt von Gerät, Berechtigungen und Diensten ab. Online-KI benötigt Internet. Prüfe wichtige Ergebnisse und Aktionen.

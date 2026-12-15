@@ -1,0 +1,24 @@
+Senko, günlük görevler, web araştırması ve belge özetleri için yapay zekâ asistanınızdır. Herhangi bir belge veya web sayfasının metin özetini alın. Sohbet veya ses yoluyla takvim etkinliği eklemesini, hatırlatıcı ayarlamasını, bir web sayfasını incelemesini ya da bir dosyayla çalışmasını isteyin. Yerleşik tarayıcı ve terminal içeren, cebinizdeki yapay zekâ bilgisayarıyla metin yanıtlarından eyleme geçin.
+
+BELGELER, E-TABLOLAR VE SUNUMLAR
+Telefonunuzda belge yazın, e-tablo oluşturun ve sunum tasarlayın. .docx, .xlsx, .xls, .csv ve .pptx dosyalarını açıp kaydedin, grafik ve pivot tablo ekleyin, PDF olarak dışa aktarın. Çalışırken slaytlarınızı düzenlemesini veya resim eklemesini Senko'dan isteyin.
+
+VİDEOLAR VE FOTOĞRAFLAR
+Videoları zaman çizelgesi, başlıklar ve geçişlerle düzenleyin. Fotoğrafları katmanlar, geçmiş ve ayarlarla düzenleyin. Videolarınız, fotoğraflarınız ve belgeleriniz tek uygulamada bir arada.
+
+İSTEKLERİ EYLEME DÖNÜŞTÜRÜN
+Takvim etkinliği ekleyin, hatırlatıcı ayarlayın veya kişi bulun. Bir görev önerisi seçin ya da işi kendi sözlerinizle anlatın.
+
+WEB VE DOSYALARLA ARAŞTIRIN
+Bir web sayfası hakkında soru sorun, belge özetleyin veya sohbete fotoğraf ekleyin. Araştırmanızı ve takip sorularınızı aynı sohbette tutun.
+
+KULLANABİLECEĞİNİZ ŞEYLER ÜRETİN
+Uyumlu bir hizmetle görsel oluşturup düzenleyin. Küçük bir web sitesi, hesap makinesi veya oyun yapın; Ana Sayfa’ya kaydedip tekrar açın.
+
+KONUŞUN VE DEVAM EDİN
+Desteklenen ses hizmetleriyle isteğinizi söyleyin ve yanıtları dinleyin. Görevi sohbette takip edin, geçmişten sürdürün ve Senko’nun kullandığı araçları görün.
+
+HİZMETLERİNİZİ BAĞLAYIN
+GitHub, Notion ve Home Assistant gibi hizmetleri bağlayın. Yerleşik terminal, beceriler ve özel yapay zekâ sağlayıcıları gerektiğinde daha fazla kontrol sunar.
+
+Senko hizmetini kullanın veya uyumlu bir sağlayıcı yapılandırın. Yönetilen yapay zekâ özellikleri ücretli abonelik gerektirebilir ve kullanım sınırlarına tabidir. Kendi sağlayıcılarınız ayrıca ücret alabilir. Kullanılabilirlik cihaza, izinlere ve hizmetlere bağlıdır. Çevrimiçi yapay zekâ internet gerektirir. Önemli sonuçları ve işlemleri kontrol edin.

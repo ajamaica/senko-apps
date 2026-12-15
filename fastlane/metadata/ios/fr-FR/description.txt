@@ -1,0 +1,24 @@
+Senko est votre assistant IA pour les tâches du quotidien, la recherche web et les résumés de documents. Obtenez un résumé de n’importe quel document ou page web. Demandez par chat ou à voix haute d’ajouter un événement au calendrier, de créer un rappel, d’explorer une page web ou de travailler avec un fichier. Un ordinateur IA de poche, avec navigateur et terminal intégrés pour aller au-delà des réponses textuelles.
+
+DOCUMENTS, TABLEURS ET PRÉSENTATIONS
+Rédigez des documents, créez des tableurs et concevez des présentations sur votre téléphone. Ouvrez et enregistrez des fichiers .docx, .xlsx, .xls, .csv et .pptx, ajoutez des graphiques et des tableaux croisés dynamiques, et exportez en PDF. Demandez à Senko de modifier vos diapositives ou d’ajouter des images.
+
+VIDÉOS ET PHOTOS
+Montez des vidéos avec une timeline, des titres et des transitions. Retouchez vos photos avec calques, historique et réglages. Vidéos, photos et documents réunis dans une seule app.
+
+PASSEZ DE LA DEMANDE À L’ACTION
+Ajoutez un événement, créez un rappel ou trouvez un contact. Choisissez une suggestion ou décrivez la tâche avec vos mots.
+
+EXPLOREZ LE WEB ET VOS FICHIERS
+Posez une question sur une page web, résumez un document ou ajoutez une photo à la conversation. Gardez vos recherches et vos questions dans le même chat.
+
+CRÉEZ QUELQUE CHOSE D’UTILE
+Créez et modifiez des images avec un service compatible. Réalisez un petit site web, une calculatrice ou un jeu, puis enregistrez-le sur l’accueil pour le rouvrir facilement.
+
+PARLEZ, PUIS REPRENEZ
+Dictez votre demande et écoutez les réponses avec les services vocaux compatibles. Suivez la tâche dans le chat, reprenez-la depuis l’historique et consultez les outils utilisés par Senko.
+
+CONNECTEZ VOS SERVICES
+Connectez GitHub, Notion ou Home Assistant. Le terminal intégré, les compétences et les fournisseurs d’IA personnalisés offrent plus de contrôle si nécessaire.
+
+Utilisez le service Senko ou configurez un fournisseur compatible. Les fonctions d'IA gérées peuvent nécessiter un abonnement payant et sont soumises à des limites d'utilisation. Vos fournisseurs peuvent facturer séparément. La disponibilité dépend de l'appareil, des autorisations et des services. L'IA en ligne nécessite internet. Vérifiez les résultats et actions importants.

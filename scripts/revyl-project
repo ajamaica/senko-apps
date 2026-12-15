@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Run Revyl with Senko's project credential, never the global login."""
+import os
+from pathlib import Path
+import shutil
+import sys
+
+root = Path(__file__).resolve().parent.parent
+if len(sys.argv) < 2:
+    sys.exit('Usage: scripts/revyl-project <revyl command> [args...]')
+key_file = root / '.env.revyl'
+key = ''
+if key_file.exists():
+    for line in key_file.read_text().splitlines():
+        if line.startswith('REVYL_API_KEY='):
+            key = line.partition('=')[2].strip()
+# CI uses only this repository's Actions secret.
+if not key and os.environ.get('GITHUB_REPOSITORY') == 'ajamaica/senko':
+    key = os.environ.get('REVYL_API_KEY', '')
+if not key:
+    sys.exit('Missing Senko credential. Set REVYL_API_KEY in the ignored .env.revyl file.')
+cli = shutil.which('revyl')
+if not cli:
+    sys.exit('Install the Revyl CLI first: https://docs.revyl.ai')
+env = dict(os.environ, REVYL_API_KEY=key)
+os.execve(cli, [cli, '-C', str(root), *sys.argv[1:]], env)

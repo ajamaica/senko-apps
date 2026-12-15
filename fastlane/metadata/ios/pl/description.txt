@@ -1,0 +1,24 @@
+Senko to asystent AI do codziennych zadań, wyszukiwania w internecie i podsumowywania dokumentów. Otrzymaj tekstowe podsumowanie dowolnego dokumentu lub strony internetowej. Poproś w czacie lub głosowo o dodanie wydarzenia, ustawienie przypomnienia, przejrzenie strony internetowej lub pracę z plikiem. Komputer AI w kieszeni z przeglądarką i terminalem pomaga przejść od odpowiedzi tekstowych do działania.
+
+DOKUMENTY, ARKUSZE I PREZENTACJE
+Pisz dokumenty, twórz arkusze kalkulacyjne i projektuj prezentacje na telefonie. Otwieraj i zapisuj pliki .docx, .xlsx, .xls, .csv i .pptx, dodawaj wykresy i tabele przestawne oraz eksportuj do PDF. Poproś Senko o edycję slajdów lub dodanie obrazów podczas pracy.
+
+WIDEO I ZDJĘCIA
+Edytuj wideo z osią czasu, tytułami i przejściami. Edytuj zdjęcia z warstwami, historią i korektami. Wideo, zdjęcia i dokumenty w jednej aplikacji.
+
+OD PROŚBY DO DZIAŁANIA
+Dodaj wydarzenie, ustaw przypomnienie lub znajdź kontakt. Wybierz propozycję zadania albo opisz je własnymi słowami.
+
+KORZYSTAJ Z INTERNETU I PLIKÓW
+Pytaj o strony internetowe, podsumowuj dokumenty lub dodawaj zdjęcia do rozmowy. Zbieraj informacje i zadawaj kolejne pytania w jednym czacie.
+
+TWÓRZ RZECZY DO UŻYCIA
+Twórz i edytuj obrazy przez zgodną usługę. Zbuduj małą stronę, kalkulator lub grę, zapisz na ekranie głównym Senko i otwieraj ponownie.
+
+ROZMAWIAJ I KONTYNUUJ
+Wypowiadaj prośby i słuchaj odpowiedzi przez obsługiwane usługi głosowe. Śledź zadanie w czacie, wracaj do niego z historii i sprawdzaj narzędzia używane przez Senko.
+
+POŁĄCZ SWOJE USŁUGI
+Połącz GitHub, Notion i Home Assistant. Wbudowany terminal, umiejętności i własni dostawcy AI zapewniają więcej kontroli, gdy jej potrzebujesz.
+
+Korzystaj z usługi Senko lub skonfiguruj zgodnego dostawcę. Zarządzane funkcje AI mogą wymagać płatnej subskrypcji i mają limity użycia. Własni dostawcy mogą naliczać osobne opłaty. Dostępność zależy od urządzenia, uprawnień i usług. AI online wymaga internetu. Sprawdzaj ważne wyniki i działania.

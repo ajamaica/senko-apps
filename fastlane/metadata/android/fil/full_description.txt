@@ -1,0 +1,24 @@
+Ang Senko ay AI assistant para sa pang-araw-araw na gawain, web research at pagbubuod ng dokumento. Kumuha ng text summary ng anumang dokumento o web page. Humiling sa chat o gamit ang boses na magdagdag ng event sa kalendaryo, magtakda ng paalala, suriin ang web page o gumamit ng file sa isang gawain. Isang AI computer sa iyong bulsa na may built-in na browser at terminal para makagawa ng higit sa sagot na teksto.
+
+MGA DOKUMENTO, SPREADSHEET AT PRESENTATION
+Sumulat ng mga dokumento, gumawa ng spreadsheet at magdisenyo ng presentation sa iyong phone. Magbukas at mag-save ng .docx, .xlsx, .xls, .csv at .pptx file, magdagdag ng chart at pivot table, at mag-export sa PDF. Hilingin kay Senko na i-edit ang iyong mga slide o magdagdag ng larawan habang nagtatrabaho ka.
+
+MGA VIDEO AT LARAWAN
+Mag-edit ng video gamit ang timeline, title at transition. Mag-edit ng larawan gamit ang mga layer, history at adjustment. Magkakasama ang iyong mga video, larawan at dokumento sa iisang app.
+
+MULA HILING TUNGO SA AKSYON
+Magdagdag ng event sa kalendaryo, magtakda ng paalala, o maghanap ng contact. Pumili ng mungkahing gawain o ipaliwanag ito sa sarili mong salita.
+
+MAGSALIKSIK GAMIT ANG WEB AT MGA FILE
+Magtanong tungkol sa web page, magpabuod ng dokumento, o magdagdag ng larawan sa usapan. Panatilihin ang pagsasaliksik at mga kasunod na tanong sa iisang chat.
+
+GUMAWA NG MAGAGAMIT MO
+Lumikha at mag-edit ng larawan gamit ang katugmang serbisyo. Gumawa ng maliit na website, calculator, o laro, at i-save sa Home para mabuksan muli.
+
+MAKIPAG-USAP AT MAGPATULOY
+Sabihin ang kahilingan at pakinggan ang sagot gamit ang suportadong voice service. Sundan ang gawain sa chat, balikan ito sa history, at tingnan ang mga tool na ginagamit ng Senko.
+
+IKONEKTA ANG IYONG MGA SERBISYO
+Ikonekta ang GitHub, Notion, at Home Assistant. May built-in na terminal, mga skill, at sariling AI provider para sa dagdag na kontrol kapag kailangan.
+
+Gamitin ang serbisyo ng Senko o mag-set up ng katugmang provider. Maaaring mangailangan ng bayad na subscription ang mga pinamamahalaang AI feature at may limitasyon sa paggamit. Maaaring may hiwalay na singil ang sariling provider. Nakadepende ang mga feature sa device, pahintulot at serbisyo. Kailangan ng internet ang online AI. Suriin ang mahahalagang resulta at aksyon.

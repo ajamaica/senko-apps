@@ -1,0 +1,1 @@
+agent,automatisation,calendrier,rappel,résumé,fichier,voix,navigateur,image

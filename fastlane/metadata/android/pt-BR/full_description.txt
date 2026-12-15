@@ -1,0 +1,24 @@
+O Senko é seu assistente de IA para tarefas do dia a dia, pesquisa na web e resumos de documentos. Obtenha um resumo em texto de qualquer documento ou página da web. Peça por chat ou voz para adicionar um evento ao calendário, criar um lembrete, explorar uma página da web ou trabalhar com um arquivo. Um computador com IA no bolso, com navegador e terminal integrados para ir além das respostas de texto.
+
+DOCUMENTOS, PLANILHAS E APRESENTAÇÕES
+Escreva documentos, crie planilhas e monte apresentações no seu celular. Abra e salve arquivos .docx, .xlsx, .xls, .csv e .pptx, adicione gráficos e tabelas dinâmicas e exporte em PDF. Peça ao Senko para editar seus slides ou adicionar imagens enquanto você trabalha.
+
+VÍDEOS E FOTOS
+Edite vídeos com linha do tempo, títulos e transições. Edite fotos com camadas, histórico e ajustes. Seus vídeos, fotos e documentos ficam juntos em um só app.
+
+TRANSFORME PEDIDOS EM AÇÕES
+Adicione um evento, crie um lembrete ou encontre um contato. Escolha uma sugestão ou descreva a tarefa com suas palavras.
+
+PESQUISE COM PÁGINAS E ARQUIVOS
+Pergunte sobre uma página da web, resuma um documento ou adicione uma foto à conversa. Mantenha a pesquisa e as próximas perguntas no mesmo chat.
+
+CRIE ALGO PARA USAR
+Crie e edite imagens com um serviço compatível. Faça um pequeno site, uma calculadora ou um jogo, salve no Início e abra novamente quando quiser.
+
+CONVERSE E CONTINUE
+Fale seu pedido e ouça as respostas com serviços de voz compatíveis. Acompanhe a tarefa no chat, retome pelo histórico e veja as ferramentas usadas pelo Senko.
+
+CONECTE SEUS SERVIÇOS
+Conecte GitHub, Notion e Home Assistant. O terminal integrado, as habilidades e os provedores de IA personalizados oferecem mais controle quando você precisa.
+
+Use o serviço Senko ou configure um provedor compatível. Os recursos de IA gerenciados podem exigir uma assinatura paga e têm limites de uso. Seus provedores podem cobrar separadamente. A disponibilidade depende do dispositivo, das permissões e dos serviços. A IA online precisa de internet. Confira resultados e ações importantes.

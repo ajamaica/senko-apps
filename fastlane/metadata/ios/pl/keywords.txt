@@ -1,0 +1,1 @@
+agent,automatyzacja,kalendarz,przypomnienie,dokument,podsumowanie,głos,przeglądarka,obraz

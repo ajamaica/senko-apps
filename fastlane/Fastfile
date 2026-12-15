@@ -1,0 +1,231 @@
+require "spaceship"
+
+# Store listing text, store screenshots, and Android internal-testing delivery.
+ENV["FASTLANE_SKIP_UPDATE_CHECK"] = "1"
+ENV["FASTLANE_OPT_OUT_USAGE"] = "1"
+
+SENKO_ROOT = File.expand_path("..", __dir__)
+
+def validate_senko_metadata
+  sh("python3", File.join(SENKO_ROOT, "scripts/store/metadata.py"), "--check")
+end
+
+def require_store_upload_context
+  if ENV["SENKO_RELEASE_BUILD"] == "true"
+    sh("python3", File.join(SENKO_ROOT, "scripts/ci/release_context.py"))
+  elsif ENV.fetch("BITRISE_IO", "") == "true"
+    UI.user_error!("Store uploads require main or a verified release tag, never a pull request.") unless
+      ENV["BITRISE_GIT_BRANCH"] == "main" &&
+      ENV.fetch("BITRISE_PULL_REQUEST", "").empty? &&
+      ENV.fetch("BITRISE_GIT_TAG", "").empty?
+  end
+end
+
+def require_play_credentials
+  key_data = ENV.fetch("SUPPLY_JSON_KEY_DATA", "")
+  key_path = ENV.fetch("SUPPLY_JSON_KEY", "")
+  if key_data.empty? && (key_path.empty? || !File.file?(key_path))
+    UI.user_error!("Provide SUPPLY_JSON_KEY_DATA as a secret, or SUPPLY_JSON_KEY as a local file path.")
+  end
+end
+
+SCREENSHOTS_ROOT = File.join(SENKO_ROOT, "docs/design/store-screenshots")
+
+def require_app_store_version!
+  api_key_path = ENV["APP_STORE_CONNECT_API_KEY_PATH"] || ENV["DELIVER_API_KEY_PATH"]
+  UI.user_error!("Provide APP_STORE_CONNECT_API_KEY_PATH.") if
+    api_key_path.to_s.empty? || !File.file?(api_key_path)
+  version = ENV.fetch("APP_STORE_VERSION", "")
+  UI.user_error!("Set APP_STORE_VERSION to the editable App Store version.") unless
+    version.match?(/\A\d+\.\d+(?:\.\d+)?\z/)
+  [api_key_path, version]
+end
+
+def dry_run_option(options)
+  dry_run = options.fetch(:dry_run, false).to_s
+  UI.user_error!("dry_run must be true or false") unless ["true", "false"].include?(dry_run)
+  dry_run == "true"
+end
+
+desc "Validate all localized copy and generated store files without credentials"
+lane :validate do
+  validate_senko_metadata
+end
+
+platform :ios do
+  desc "Validate or upload six Duo scenes per locale (portrait default); closed:01-think-make,02-start-something adds closed scenes"
+  lane :duo_screenshots do |options|
+    orientation = (options[:orientation] || "portrait").to_s
+    require File.join(SENKO_ROOT, "fastlane/lib/duo_screenshots")
+    UI.user_error!("orientation must be portrait or landscape") unless
+      SenkoDuoScreenshots::ORIENTATIONS.key?(orientation)
+    closed_scenes = options[:closed].to_s.split(",").map(&:strip).reject(&:empty?)
+    plan = SenkoDuoScreenshots.plan(root: SCREENSHOTS_ROOT, orientation: orientation, closed_scenes: closed_scenes)
+    if dry_run_option(options)
+      UI.success("Validated #{plan.values.sum(&:size)} #{orientation} Duo screenshots across #{plan.size} locales (#{plan.values.first.map { |p| File.basename(p) }.join(', ')}). No App Store requests made.")
+    else
+      require_store_upload_context
+      api_key_path, version = require_app_store_version!
+      Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from_json_file(api_key_path)
+      app = Spaceship::ConnectAPI::App.find("com.usesenko.app")
+      editable = SenkoDuoScreenshots.editable_version!(app: app, version: version)
+      client = Spaceship::ConnectAPI::APIClient.new(token: Spaceship::ConnectAPI.token)
+      api = SenkoDuoScreenshots::Library.new(client)
+      SenkoDuoScreenshots.upload(app_id: app.id, version: editable, plan: plan, api: api)
+      UI.success("Uploaded #{plan.values.first.size} #{orientation} Duo screenshots per locale. No version submitted or released.")
+    end
+  end
+
+  desc "Validate or upload the approved iPhone (6.9-inch) and iPad (13-inch) screenshots; replaces every screenshot set of each uploaded locale, so run duo_screenshots afterwards"
+  lane :store_screenshots do |options|
+    staged = File.join(SENKO_ROOT, "build/store-screenshots/ios")
+    sh("python3", File.join(SENKO_ROOT, "scripts/store/identity_screenshots.py"), "--platform", "ios", "--out", staged)
+    if dry_run_option(options)
+      UI.success("Validated iPhone and iPad screenshots in #{staged}. No App Store requests made.")
+      next
+    end
+    require_store_upload_context
+    api_key_path, version = require_app_store_version!
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from_json_file(api_key_path)
+    app = Spaceship::ConnectAPI::App.find("com.usesenko.app")
+    UI.user_error!("Create Senko in App Store Connect before uploading.") unless app
+    editable = app.get_edit_app_store_version(platform: "IOS")
+    UI.user_error!("Create or select editable App Store version #{version} before uploading screenshots.") unless
+      editable && editable.version_string == version
+    upload_to_app_store(
+      app_identifier: "com.usesenko.app",
+      api_key_path: api_key_path,
+      app_version: version,
+      screenshots_path: staged,
+      overwrite_screenshots: true,
+      skip_binary_upload: true,
+      skip_metadata: true,
+      skip_app_version_update: true,
+      edit_live: false,
+      submit_for_review: false,
+      automatic_release: false,
+      run_precheck_before_submit: false,
+      force: true
+    )
+    UI.success("Uploaded iPhone and iPad screenshots to #{version}. Run duo_screenshots next. Nothing was submitted.")
+  end
+
+  desc "Upload listing text to an editable App Store version; do not submit or release"
+  lane :metadata do
+    validate_senko_metadata
+    require_store_upload_context
+    api_key_path = ENV["APP_STORE_CONNECT_API_KEY_PATH"] || ENV["DELIVER_API_KEY_PATH"]
+    UI.user_error!("Provide APP_STORE_CONNECT_API_KEY_PATH, or use Bitrise's Apple API connection.") if
+      api_key_path.to_s.empty? || !File.file?(api_key_path)
+    version = ENV.fetch("APP_STORE_VERSION", "")
+    UI.user_error!("Set APP_STORE_VERSION to the editable App Store version, for example 1.5.") unless
+      version.match?(/\A\d+\.\d+(?:\.\d+)?\z/)
+
+    # deliver otherwise picks the editable version even when app_version differs
+    # and skip_app_version_update is true. Fail before changing any metadata.
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from_json_file(api_key_path)
+    app = Spaceship::ConnectAPI::App.find("com.usesenko.app")
+    UI.user_error!("Create Senko in App Store Connect before uploading.") unless app
+    release_build = ENV["SENKO_RELEASE_BUILD"] == "true"
+    editable = app.get_edit_app_store_version(platform: "IOS")
+    UI.user_error!("Create or select editable App Store version #{version} before uploading metadata.") unless
+      release_build || (editable && editable.version_string == version)
+
+    require File.join(SENKO_ROOT, "fastlane/lib/preserve_review_attachments")
+
+    upload_to_app_store(
+      app_identifier: "com.usesenko.app",
+      api_key_path: api_key_path,
+      app_version: version,
+      metadata_path: File.join(SENKO_ROOT, "fastlane/metadata/ios"),
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      skip_app_version_update: !release_build,
+      edit_live: false,
+      submit_for_review: false,
+      automatic_release: false,
+      run_precheck_before_submit: false,
+      force: true
+    )
+  end
+end
+
+platform :android do
+  desc "Upload a signed AAB as an internal-testing draft without publishing"
+  lane :upload_build do
+    require_store_upload_context
+    require_play_credentials
+    bundle = ENV.fetch("BITRISE_SIGNED_AAB_PATH", "")
+    UI.user_error!("Provide BITRISE_SIGNED_AAB_PATH pointing to the verified, signed release AAB.") unless
+      bundle.end_with?(".aab") && File.file?(bundle) && File.size?(bundle)
+
+    upload_to_play_store(
+      package_name: "com.usesenko.app",
+      aab: bundle,
+      track: "internal",
+      release_status: "draft",
+      skip_upload_apk: true,
+      skip_upload_aab: false,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: true,
+      changes_not_sent_for_review: true,
+      # Internal drafts may reject changesNotSentForReview. Let Fastlane retry
+      # the same edit without that parameter; release_status stays draft.
+      rescue_changes_not_sent_for_review: true
+    )
+  end
+
+  desc "Validate or upload the approved Play screenshots. families: phone,tablet7,tablet10 (default all); only the families given are replaced"
+  lane :store_screenshots do |options|
+    staged = File.join(SENKO_ROOT, "build/store-screenshots/android")
+    families = (options[:families] || "phone,tablet7,tablet10").to_s
+    sh("python3", File.join(SENKO_ROOT, "scripts/store/identity_screenshots.py"),
+       "--platform", "android", "--out", staged, "--families", families)
+    if dry_run_option(options)
+      UI.success("Validated #{families} Play screenshots in #{staged}. No Google Play requests made.")
+      next
+    end
+    require_store_upload_context
+    require_play_credentials
+    # Like the metadata lane: screenshots belong to the listing, not a release.
+    require File.join(SENKO_ROOT, "fastlane/lib/play_listing_metadata")
+    upload_to_play_store(
+      package_name: "com.usesenko.app",
+      metadata_path: staged,
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: false,
+      skip_upload_changelogs: true,
+      sync_image_upload: true,
+      changes_not_sent_for_review: true,
+      rescue_changes_not_sent_for_review: true
+    )
+  end
+
+  desc "Upload Play listing text; managed publishing holds approved changes until published"
+  lane :metadata do
+    validate_senko_metadata
+    require_store_upload_context
+    require_play_credentials
+    require File.join(SENKO_ROOT, "fastlane/lib/play_listing_metadata")
+
+    upload_to_play_store(
+      package_name: "com.usesenko.app",
+      metadata_path: File.join(SENKO_ROOT, "fastlane/metadata/android"),
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      skip_upload_changelogs: true,
+      changes_not_sent_for_review: true,
+      # Play rejects changesNotSentForReview once the account sends changes for
+      # review automatically. Retry without it; managed publishing (enabled in
+      # Play Console) still keeps approved listing changes unpublished.
+      rescue_changes_not_sent_for_review: true
+    )
+  end
+end

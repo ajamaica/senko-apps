@@ -1,0 +1,56 @@
+project:
+  id: b03cd75a-5f4c-4d4f-a5ca-58a5dff5be44
+session:
+  idle_timeout_seconds: 1800
+build:
+  framework: android
+  profiles:
+    preview:
+      android:
+        app_id: 834a9bc7-f3e9-43f3-beba-fa8beaee4ec3
+        setup_commands:
+          - bash scripts/revyl/prepare.sh android
+        build_commands:
+          - bash scripts/revyl/build.sh android
+        output_path: src/android/app/build/outputs/apk/debug/app-debug.apk
+        timeout_seconds: 7200
+        secrets:
+          - SENKO_BUILD_GITHUB_TOKEN
+      ios:
+        app_id: 36c5dbc4-b8cb-4e6f-bd6c-71322309fc21
+        # Senko requires the iOS 27 SDK; do not move to an older Xcode image.
+        image: ios-macos-26-xcode-27.1
+        setup_commands:
+          - bash scripts/revyl/prepare.sh ios
+        build_commands:
+          - bash scripts/revyl/build.sh ios
+        output_path: build/revyl-ios/Build/Products/Debug-iphonesimulator/Senko.app
+        timeout_seconds: 7200
+        secrets:
+          - SENKO_BUILD_GITHUB_TOKEN
+pr_review:
+  enabled: true
+  review_triggers:
+    paths:
+      - src/android/**
+      - src/ios/**
+      - src/shared/**
+      - deps/**
+      - scripts/**
+      - .revyl/**
+      - .gitmodules
+    labels: []
+    drafts: false
+  build:
+    kind: revyl
+    profile: preview
+  proof_of_changes:
+    enabled: true
+    harness:
+      kind: revyl
+    system_prompt: "Senko is a phone task assistant. Verify the changed UI and device-task flows without sending messages, placing calls, deleting personal data, or making purchases. Use test data for any writes."
+    always_verify:
+      - The app launches and Home, History, and Settings are accessible.
+  workflow_ids: []
+  strict_ci_check:
+    build: true

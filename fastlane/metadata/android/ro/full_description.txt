@@ -1,0 +1,24 @@
+Senko este asistentul AI pentru sarcini zilnice, căutare pe web și rezumate de documente. Primește un rezumat text pentru orice document sau pagină web. Cere prin chat sau voce să adauge un eveniment în calendar, să seteze un memento, să exploreze o pagină web sau să lucreze cu un fișier. Un computer AI în buzunar, cu browser și terminal integrate, pentru a trece de la răspunsuri text la acțiuni.
+
+DOCUMENTE, FOI DE CALCUL ȘI PREZENTĂRI
+Scrie documente, creează foi de calcul și realizează prezentări pe telefon. Deschide și salvează fișiere .docx, .xlsx, .xls, .csv și .pptx, adaugă grafice și tabele pivot și exportă în PDF. Cere-i lui Senko să-ți editeze diapozitivele sau să adauge imagini în timp ce lucrezi.
+
+VIDEOCLIPURI ȘI FOTOGRAFII
+Editează videoclipuri cu cronologie, titluri și tranziții. Editează fotografii cu straturi, istoric și ajustări. Videoclipurile, fotografiile și documentele tale stau împreună într-o singură aplicație.
+
+DE LA CERERE LA ACȚIUNE
+Adaugă un eveniment, setează un memento sau găsește un contact. Alege o sugestie ori descrie sarcina cu propriile cuvinte.
+
+CERCETEAZĂ CU PAGINI WEB ȘI FIȘIERE
+Pune întrebări despre o pagină web, rezumă un document sau adaugă o fotografie în conversație. Păstrează cercetarea și întrebările următoare în același chat.
+
+CREEAZĂ CEVA UTIL
+Creează și editează imagini printr-un serviciu compatibil. Construiește un mic site, un calculator sau un joc, salvează-l pe ecranul principal Senko și deschide-l din nou.
+
+VORBEȘTE ȘI CONTINUĂ
+Spune cererea și ascultă răspunsurile prin serviciile vocale acceptate. Urmărește sarcina în chat, reia din istoric și vezi instrumentele folosite de Senko.
+
+CONECTEAZĂ SERVICIILE TALE
+Conectează GitHub, Notion și Home Assistant. Terminalul integrat, abilitățile și furnizorii AI personalizați îți oferă mai mult control când ai nevoie.
+
+Folosește serviciul Senko sau configurează un furnizor compatibil. Funcțiile AI gestionate pot necesita un abonament plătit și au limite de utilizare. Furnizorii proprii pot percepe taxe separate. Disponibilitatea depinde de dispozitiv, permisiuni și servicii. AI online necesită internet. Verifică rezultatele și acțiunile importante.

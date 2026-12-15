@@ -1,0 +1,24 @@
+Senko es tu asistente de IA para tareas diarias, investigación web y resúmenes de documentos. Obtén un resumen de texto de cualquier documento o página web. Pide por chat o por voz que añada un evento al calendario, cree un recordatorio, explore una página web o trabaje con un archivo. Una computadora con IA en tu bolsillo, con navegador y terminal integrados para ir más allá de una respuesta de texto.
+
+DOCUMENTOS, HOJAS DE CÁLCULO Y PRESENTACIONES
+Escribe documentos, crea hojas de cálculo y diseña presentaciones en tu teléfono. Abre y guarda archivos .docx, .xlsx, .xls, .csv y .pptx, añade gráficos y tablas dinámicas, y exporta a PDF. Pide a Senko que edite tus diapositivas o añada imágenes mientras trabajas.
+
+VÍDEOS Y FOTOS
+Edita vídeos con línea de tiempo, títulos y transiciones. Edita fotos con capas, historial y ajustes. Tus vídeos, fotos y documentos, juntos en una sola app.
+
+DE UNA PETICIÓN A UNA ACCIÓN
+Añade un evento al calendario, crea un recordatorio o busca un contacto. Elige una sugerencia o explica la tarea con tus propias palabras.
+
+INVESTIGA CON PÁGINAS Y ARCHIVOS
+Pregunta sobre una página web, resume un documento o añade una foto a la conversación. Mantén la investigación y las preguntas de seguimiento en el mismo chat.
+
+CREA ALGO QUE PUEDAS USAR
+Crea y edita imágenes con un servicio compatible. Haz un pequeño sitio web, una calculadora o un juego, guárdalo en Inicio y vuelve a abrirlo cuando quieras.
+
+CONVERSA Y CONTINÚA
+Habla y escucha las respuestas con servicios de voz compatibles. Sigue el progreso en el chat, retoma una tarea desde el historial y consulta las herramientas que usa Senko.
+
+CONECTA TUS HERRAMIENTAS
+Conecta servicios como GitHub, Notion y Home Assistant. La terminal integrada, las habilidades y los proveedores de IA personalizados te dan más control cuando lo necesitas.
+
+Usa el servicio Senko o configura un proveedor compatible. Las funciones de IA gestionadas pueden requerir una suscripción de pago y tienen límites de uso. Tus proveedores pueden cobrar por separado. La disponibilidad depende del dispositivo, los permisos y los servicios. La IA en línea requiere internet. Revisa los resultados y las acciones importantes.

@@ -1,0 +1,24 @@
+Senko ialah pembantu AI untuk tugas harian, penyelidikan web dan ringkasan dokumen. Dapatkan ringkasan teks bagi sebarang dokumen atau laman web. Minta melalui sembang atau suara untuk menambah acara kalendar, menetapkan peringatan, meneroka laman web atau bekerja dengan fail. Komputer AI dalam poket dengan pelayar dan terminal terbina dalam membantu anda beralih daripada jawapan teks kepada tindakan.
+
+DOKUMEN, HAMPARAN DAN PERSEMBAHAN
+Tulis dokumen, bina hamparan dan reka persembahan di telefon anda. Buka dan simpan fail .docx, .xlsx, .xls, .csv dan .pptx, tambah carta dan jadual pangsi, kemudian eksport ke PDF. Minta Senko menyunting slaid atau menambah gambar semasa anda bekerja.
+
+VIDEO DAN FOTO
+Sunting video dengan garis masa, tajuk dan peralihan. Sunting foto dengan lapisan, sejarah dan pelarasan. Video, foto dan dokumen anda kekal bersama dalam satu aplikasi.
+
+DARIPADA PERMINTAAN KEPADA TINDAKAN
+Tambah acara kalendar, tetapkan peringatan atau cari kenalan. Pilih cadangan tugas atau terangkan dengan kata-kata sendiri.
+
+TEROKAI WEB DAN FAIL
+Tanya tentang halaman web, ringkaskan dokumen atau tambah foto dalam perbualan. Simpan penyelidikan dan soalan susulan dalam sembang yang sama.
+
+CIPTA SESUATU UNTUK DIGUNAKAN
+Cipta dan sunting imej dengan perkhidmatan yang serasi. Bina laman web kecil, kalkulator atau permainan, kemudian simpan di Utama untuk dibuka semula.
+
+BERCAKAP DAN TERUSKAN
+Sebut permintaan dan dengar jawapan melalui perkhidmatan suara yang disokong. Ikuti tugas dalam sembang, sambung daripada sejarah dan lihat alat yang digunakan Senko.
+
+SAMBUNGKAN PERKHIDMATAN ANDA
+Sambungkan GitHub, Notion dan Home Assistant. Terminal terbina dalam, kemahiran dan penyedia AI pilihan memberi lebih kawalan apabila diperlukan.
+
+Gunakan perkhidmatan Senko atau tetapkan penyedia yang serasi. Ciri AI terurus mungkin memerlukan langganan berbayar dan tertakluk pada had penggunaan. Penyedia sendiri mungkin mengenakan caj berasingan. Ketersediaan bergantung pada peranti, kebenaran dan perkhidmatan. AI dalam talian memerlukan internet. Semak hasil dan tindakan penting.

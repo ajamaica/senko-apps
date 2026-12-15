@@ -1,0 +1,24 @@
+Senko is je AI-assistent voor alledaagse taken, onderzoek op het web en samenvattingen van documenten. Krijg een tekstsamenvatting van elk document of elke webpagina. Vraag in de chat of met je stem om een agenda-item toe te voegen, een herinnering in te stellen, een webpagina te verkennen of met een bestand aan de slag te gaan. Een AI-computer in je broekzak, met een ingebouwde browser en terminal voor taken die meer vragen dan een tekstantwoord.
+
+DOCUMENTEN, SPREADSHEETS EN PRESENTATIES
+Schrijf documenten, bouw spreadsheets en ontwerp presentaties op je telefoon. Open en bewaar .docx-, .xlsx-, .xls-, .csv- en .pptx-bestanden, voeg grafieken en draaitabellen toe en exporteer naar pdf. Vraag Senko je dia’s aan te passen of afbeeldingen toe te voegen terwijl je werkt.
+
+VIDEO’S EN FOTO’S
+Monteer video’s met een tijdlijn, titels en overgangen. Bewerk foto’s met lagen, geschiedenis en aanpassingen. Je video’s, foto’s en documenten blijven samen in één app.
+
+VAN VRAAG NAAR ACTIE
+Voeg een agenda-item toe, stel een herinnering in of zoek een contact. Begin met een voorstel voor een taak op je telefoon of beschrijf in je eigen woorden wat er moet gebeuren.
+
+ONDERZOEK MET JE BROWSER EN BESTANDEN
+Stel een vraag over een webpagina, vat een document samen of haal een foto in het gesprek. Je onderzoek en vervolgvragen blijven samen in één chat.
+
+MAAK IETS WAT JE ECHT GEBRUIKT
+Maak en bewerk afbeeldingen met een compatibele beeldservice. Bouw een kleine website, een handige rekenmachine of een spelletje, bewaar het op Home en open het weer wanneer je het nodig hebt.
+
+PRAAT HET DOOR
+Spreek je vraag in en hoor antwoorden met ondersteunde spraakservices. Volg een taak in de chat, pak hem op vanuit de geschiedenis en zie welke tools Senko gebruikt terwijl het werkt.
+
+JE TOOLS, VERBONDEN
+Koppel services zoals GitHub, Notion en Home Assistant. Een ingebouwde terminal, vaardigheden en eigen AI-providers geven je meer controle wanneer je die nodig hebt.
+
+Gebruik de beheerde Senko-service of stel een compatibele provider in. Beheerde AI-functies vereisen mogelijk een betaald abonnement en hebben gebruikslimieten. Je eigen providers kunnen apart kosten in rekening brengen. Beschikbaarheid hangt af van je apparaat, toestemmingen en gekozen services. Online AI vereist een internetverbinding. Controleer belangrijke resultaten en acties voordat je erop vertrouwt.
