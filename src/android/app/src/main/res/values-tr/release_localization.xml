@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_open_source">Açık kaynak</string>
+    <string name="about_open_source_body">Senko aynı zamanda GNU General Public License v3 (GPLv3) ile lisanslanmış açık kaynaklı bir yazılımdır.</string>
+    <string name="about_source_code">Senko kaynak kodu</string>
     <string name="add_provider_api_key_desc_account">%1$s hesabınızdaki bir API anahtarını kullanın</string>
     <string name="add_provider_api_key_desc_openai">Resmî OpenAI API\'sini ve uyumlu üçüncü taraf uç noktalarını destekler</string>
     <string name="add_provider_api_key_desc_openai_responses">OpenAI Responses API\'yi ve uyumlu uç noktaları destekler</string>

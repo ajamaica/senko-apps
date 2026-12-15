@@ -3480,10 +3480,14 @@
     <string name="model_group_detail_name_saved">Name saved</string>
     <!-- ModelGroupsScreen: new group dialog body -->
     <string name="model_groups_new_group_message">Enter a name for the new model group.</string>
-    <!-- AboutScreen: section header -->
+    <!-- AboutScreen: "Open source" section header -->
+    <string name="about_open_source">Open source</string>
     <!-- AboutScreen: "Open source" section text -->
+    <string name="about_open_source_body">Senko is also open source, licensed under the GNU General Public License v3 (GPLv3).</string>
     <!-- AboutScreen: upstream license notice, kept verbatim in every locale -->
+    <string name="about_openminis_notice" translatable="false">Includes code from OpenMinis © its contributors, GPLv3.</string>
     <!-- AboutScreen: link row to the source code -->
+    <string name="about_source_code">Senko source code</string>
     <!-- SettingsScreen: On device section row opening backup & restore -->
     <string name="settings_backup_and_restore">Backup &amp; restore</string>
     <!-- SettingsComponents: accessibility label of the check mark on a selected choice row -->

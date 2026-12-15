@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_open_source">Open source</string>
+    <string name="about_open_source_body">Senko è anche open source, con licenza GNU General Public License v3 (GPLv3).</string>
+    <string name="about_source_code">Codice sorgente di Senko</string>
     <string name="app_name">Senko</string>
     <string name="new_chat">Nuova chat</string>
     <string name="settings">Impostazioni</string>

@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct AboutView: View {
+    /// Where the app's source is published, as GPL v3 requires the app to say.
+    static let sourceURL = URL(string: "https://github.com/ajamaica/senko-apps")!
     private var version: String {
         let info = Bundle.main.infoDictionary ?? [:]
         return "\(info["CFBundleShortVersionString"] as? String ?? "1.0") (\(info["CFBundleVersion"] as? String ?? "1"))"
@@ -25,7 +27,15 @@ struct AboutView: View {
                     Text("identity_intro_subtitle_idea").multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity).padding(.vertical,24)
             }.listRowBackground(SenkoColor.surface)
-            Section {
+            Section("Open source") {
+                Text("Senko is also open source, licensed under the GNU General Public License v3 (GPLv3).")
+                    .senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                // Upstream license notice, kept verbatim in every locale.
+                Text(verbatim: "Includes code from OpenMinis © its contributors, GPLv3.")
+                    .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                Link(destination: Self.sourceURL) {
+                    SenkoSettingsRowLabel(title: "Senko source code", symbol: "chevron.left.forwardslash.chevron.right")
+                }.accessibilityIdentifier("about.source")
                 NavigationLink { SenkoCoreLicensesView() } label: {
                     SenkoSettingsRowLabel(title: "Open-Source Licenses",symbol: "doc.text")
                 }.accessibilityIdentifier("about.licenses")

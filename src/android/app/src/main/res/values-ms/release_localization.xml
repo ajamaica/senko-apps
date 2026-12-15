@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_open_source">Sumber terbuka</string>
+    <string name="about_open_source_body">Senko juga sumber terbuka, dilesenkan di bawah GNU General Public License v3 (GPLv3).</string>
+    <string name="about_source_code">Kod sumber Senko</string>
     <string name="add_provider_api_key_desc_account">Gunakan kunci API daripada akaun %1$s anda</string>
     <string name="add_provider_api_key_desc_openai">Menyokong API rasmi OpenAI dan titik akhir pihak ketiga yang serasi</string>
     <string name="add_provider_api_key_desc_openai_responses">Menyokong OpenAI Responses API dan titik akhir yang serasi</string>

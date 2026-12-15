@@ -1,5 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
+    <string name="about_open_source">Sursă deschisă</string>
+    <string name="about_open_source_body">Senko are și codul sursă deschis, fiind licențiat sub GNU General Public License v3 (GPLv3).</string>
+    <string name="about_source_code">Codul sursă Senko</string>
     <string name="add_provider_api_key_desc_account">Folosește o cheie API din contul tău %1$s</string>
     <string name="add_provider_api_key_desc_openai">Acceptă API-ul oficial OpenAI și puncte finale compatibile de la terți</string>
     <string name="add_provider_api_key_desc_openai_responses">Acceptă OpenAI Responses API și puncte finale compatibile</string>

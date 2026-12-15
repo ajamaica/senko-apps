@@ -32,9 +32,8 @@ Provision the new iOS bundle IDs, app group, and iCloud container in the owner's
 Apple developer account before signing a device build. No signing identities are
 committed. Configure release signing on Android before distributing release builds.
 
-Domain references target senko.computer. The website service (`src/website`,
-see [docs/WEBSITE.md](docs/WEBSITE.md)) serves the landing, privacy, support and
-terms pages. The iOS home-screen launcher requires `/launch.html` on that domain. Senko is published
+Domain references target senko.computer. The website (not part of this
+repository) serves the landing, privacy, support and terms pages. The iOS home-screen launcher requires `/launch.html` on that domain. Senko is published
 as its own listing on the [App Store](https://apps.apple.com/app/id6813225163) and
 [Google Play](https://play.google.com/store/apps/details?id=com.usesenko.app).
 No upstream store listing or endorsement is claimed.

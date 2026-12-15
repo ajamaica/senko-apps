@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_open_source">Open Source</string>
+    <string name="about_open_source_body">Senko ist außerdem Open Source und unter der GNU General Public License v3 (GPLv3) lizenziert.</string>
+    <string name="about_source_code">Senko-Quellcode</string>
     <string name="add_provider_api_key_desc_account">Verwende einen API-Schlüssel aus deinem %1$s-Konto</string>
     <string name="add_provider_api_key_desc_openai">Unterstützt die offizielle OpenAI-API und kompatible Endpunkte von Drittanbietern</string>
     <string name="add_provider_api_key_desc_openai_responses">Unterstützt die OpenAI Responses API und kompatible Endpunkte</string>
