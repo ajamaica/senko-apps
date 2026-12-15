@@ -1,0 +1,22 @@
+{
+  "original": false,
+  "originalRef": "a76fc1805edde5057d7013e080df3f40ce6d7431",
+  "started_at": 1794853280.8001091,
+  "sources": {
+    "src/ios/FileProvider/ProviderFileRecord.swift": "0803464d9040c7dfa30d593d3ad7cb963a3582486bb3fba8901926781d6222e6"
+  },
+  "fixtures": {
+    "scripts/tests/ios-file-provider/ItemProbe.swift": "a31c8850d2e93afed41a98b4942bde98215ff30327abad54e06f05105f5cc337",
+    "scripts/tests/FileProviderTestSupport.swift": "1342924bf44b0b46e9edf6200acc3efdf3af2afe239556924f2072b91304da90"
+  },
+  "clock_substitutions": 1,
+  "compileExit": 0,
+  "compile_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "executable_sha256": "0059be4c3dd4b40d2c594547f4064ca0b42fb7e90701b109dff0dab298799f3f",
+  "runExit": 0,
+  "records": 18,
+  "observations_sha256": "88208ca96aade332d6d031252b1e39dc64470844cc411b67ca5c34e508688742",
+  "passed": true,
+  "finished_at": 1794853283.800013,
+  "normalizationRoot": "/Users/jarvis/Library/Caches/senko-zero/file-provider-shipped-items-v1"
+}

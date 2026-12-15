@@ -1,0 +1,96 @@
+{
+  "delete-tree": [
+    "info:[FPSyncTrace] reconcile rootKey=shared depth=2 added=0 removed=2",
+    "info:[FPSyncTrace] reconcile rootKey=shared depth=0 added=0 removed=1",
+    "domain:com.usesenko.app.files",
+    "signal:shared/renamed/deep",
+    "debug:[FPSyncTrace] signalled id=shared/renamed/deep",
+    "domain:com.usesenko.app.files",
+    "signal:shared/renamed",
+    "debug:[FPSyncTrace] signalled id=shared/renamed",
+    "domain:com.usesenko.app.files",
+    "signal:shared",
+    "debug:[FPSyncTrace] signalled id=shared",
+    "domain:com.usesenko.app.files",
+    "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+    "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+  ],
+  "new-tree": [
+    "info:[FPSyncTrace] reconcile rootKey=shared depth=0 added=1 removed=0",
+    "domain:com.usesenko.app.files",
+    "signal:shared",
+    "debug:[FPSyncTrace] signalled id=shared",
+    "domain:com.usesenko.app.files",
+    "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+    "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+  ],
+  "new-tree-file": [
+    "info:[FPSyncTrace] reconcile rootKey=shared depth=2 added=1 removed=0",
+    "domain:com.usesenko.app.files",
+    "signal:shared/new/deep",
+    "debug:[FPSyncTrace] signalled id=shared/new/deep",
+    "domain:com.usesenko.app.files",
+    "signal:shared/new",
+    "debug:[FPSyncTrace] signalled id=shared/new",
+    "domain:com.usesenko.app.files",
+    "signal:shared",
+    "debug:[FPSyncTrace] signalled id=shared",
+    "domain:com.usesenko.app.files",
+    "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+    "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+  ],
+  "recreate-tree": [
+    "info:[FPSyncTrace] reconcile rootKey=shared depth=0 added=1 removed=0",
+    "domain:com.usesenko.app.files",
+    "signal:shared",
+    "debug:[FPSyncTrace] signalled id=shared",
+    "domain:com.usesenko.app.files",
+    "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+    "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+  ],
+  "recreated-tree-file": [
+    "info:[FPSyncTrace] reconcile rootKey=shared depth=2 added=1 removed=0",
+    "domain:com.usesenko.app.files",
+    "signal:shared/renamed/deep",
+    "debug:[FPSyncTrace] signalled id=shared/renamed/deep",
+    "domain:com.usesenko.app.files",
+    "signal:shared/renamed",
+    "debug:[FPSyncTrace] signalled id=shared/renamed",
+    "domain:com.usesenko.app.files",
+    "signal:shared",
+    "debug:[FPSyncTrace] signalled id=shared",
+    "domain:com.usesenko.app.files",
+    "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+    "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+  ],
+  "rename-tree": [
+    "info:[FPSyncTrace] reconcile rootKey=shared depth=0 added=1 removed=1",
+    "domain:com.usesenko.app.files",
+    "signal:shared",
+    "debug:[FPSyncTrace] signalled id=shared",
+    "domain:com.usesenko.app.files",
+    "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+    "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+  ],
+  "renamed-tree-file": [
+    "info:[FPSyncTrace] reconcile rootKey=shared depth=2 added=1 removed=0",
+    "domain:com.usesenko.app.files",
+    "signal:shared/renamed/deep",
+    "debug:[FPSyncTrace] signalled id=shared/renamed/deep",
+    "domain:com.usesenko.app.files",
+    "signal:shared/renamed",
+    "debug:[FPSyncTrace] signalled id=shared/renamed",
+    "domain:com.usesenko.app.files",
+    "signal:shared",
+    "debug:[FPSyncTrace] signalled id=shared",
+    "domain:com.usesenko.app.files",
+    "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+    "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+  ],
+  "start": [
+    "info:[FPSyncTrace] root=shared path=<ROOT>/SenkoFileProvider/shared watchesAttached=1 topLevelChildren=0",
+    "info:[FPSyncTrace] root=skills path=<ROOT>/SenkoFileProvider/skills watchesAttached=1 topLevelChildren=0",
+    "info:[FPSyncTrace] root=memory path=<ROOT>/SenkoFileProvider/memory watchesAttached=1 topLevelChildren=0",
+    "info:started \u2014 watching 3 directories"
+  ]
+}

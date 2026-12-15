@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Dutch). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "Vraag ${applicationName}";
+"Ask ${applicationName} a question" = "Stel ${applicationName} een vraag";
+"Talk to ${applicationName}" = "Praat met ${applicationName}";
+"New ${applicationName} chat" = "Nieuwe ${applicationName}-chat";
+"Run a ${applicationName} quick task" = "Voer een snelle ${applicationName}-taak uit";
+"Use ${applicationName} quick task" = "Gebruik een snelle ${applicationName}-taak";
+"Run ${task} in ${applicationName}" = "Voer ${task} uit in ${applicationName}";
+"Send a prompt to ${applicationName}" = "Stuur een prompt naar ${applicationName}";
+"Ask ${applicationName} something" = "Vraag ${applicationName} iets";
+"Start a ${applicationName} task" = "Start een ${applicationName}-taak";
+"List ${applicationName} sessions" = "Toon ${applicationName}-sessies";
+"Show ${applicationName} chats" = "Toon ${applicationName}-chats";
+"Follow up a ${applicationName} session" = "Ga verder met een ${applicationName}-sessie";
+"Continue a ${applicationName} session" = "Hervat een ${applicationName}-sessie";
+"Open a ${applicationName} session" = "Open een ${applicationName}-sessie";
+"Open ${session} in ${applicationName}" = "Open ${session} in ${applicationName}";
+"Continue ${session} in ${applicationName}" = "Hervat ${session} in ${applicationName}";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "Open een artefact in ${applicationName}";
+"Open ${artifact} in ${applicationName}" = "Open ${artifact} in ${applicationName}";
+"Start a voice conversation with ${applicationName}" = "Start een spraakgesprek met ${applicationName}";
+"Speak to ${applicationName}" = "Spreek met ${applicationName}";
+"Stop the current ${applicationName} task" = "Stop de huidige ${applicationName}-taak";
+"Stop a task in ${applicationName}" = "Stop een taak in ${applicationName}";

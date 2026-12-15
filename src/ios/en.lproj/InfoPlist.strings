@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko uses your location to run automations at places you choose and to keep tasks running in the background.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko uses your location to run automations at places you choose and to keep tasks running in the background.";
+"NSCalendarsUsageDescription" = "Let Senko read and change calendar events when you ask.";
+"NSCalendarsFullAccessUsageDescription" = "Let Senko read and change calendar events when you ask.";
+"NSRemindersUsageDescription" = "Let Senko read and change reminders when you ask.";
+"NSRemindersFullAccessUsageDescription" = "Let Senko read and change reminders when you ask.";
+"NSCameraUsageDescription" = "Use the camera to add photos to chats and scan codes.";
+"NSPhotoLibraryUsageDescription" = "Let Senko read your photo library for the tasks you request.";
+"NSPhotoLibraryAddUsageDescription" = "Save images and videos from Senko to your photo library.";
+"NSHealthShareUsageDescription" = "Let Senko read health records for the tasks you request.";
+"NSHealthUpdateUsageDescription" = "Let Senko add health records when you ask.";
+"NSContactsUsageDescription" = "Let Senko find and update contacts when you ask.";
+"NSAppleMusicUsageDescription" = "Let Senko browse your music library and control playback when you ask.";
+"NSMicrophoneUsageDescription" = "Record your voice for spoken messages and voice conversations.";
+"NSSpeechRecognitionUsageDescription" = "Turn your speech into message text.";
+"NSHomeKitUsageDescription" = "Let Senko check and control your Home accessories when you ask.";
+"NSAlarmKitUsageDescription" = "Let Senko create and manage alarms when you ask.";
+"NSLocalNetworkUsageDescription" = "Connect to AI providers and other services on your local network.";
+"NSMotionUsageDescription" = "Read motion sensor data for the tasks you request.";

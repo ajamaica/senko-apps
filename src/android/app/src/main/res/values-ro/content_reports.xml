@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Raportează răspunsul</string>
+    <string name="report_image_menu">Raportează imaginea</string>
+    <string name="report_more_actions">Mai multe</string>
+    <string name="report_reply_title">Raportează acest răspuns</string>
+    <string name="report_image_title">Raportează această imagine</string>
+    <string name="report_reply_body">Spune-ne ce nu este în regulă. Răspunsul va fi trimis echipei Senko pentru verificare.</string>
+    <string name="report_image_body">Spune-ne ce nu este în regulă. O copie micșorată a imaginii va fi trimisă echipei Senko pentru verificare.</string>
+    <string name="report_reason_offensive">Conținut ofensator sau care incită la ură</string>
+    <string name="report_reason_sexual">Conținut sexual</string>
+    <string name="report_reason_violent">Conținut violent sau periculos</string>
+    <string name="report_reason_harassment">Hărțuire sau intimidare</string>
+    <string name="report_reason_misleading">Conținut fals sau înșelător</string>
+    <string name="report_reason_other">Altă problemă</string>
+    <string name="report_note_label">Detalii (opțional)</string>
+    <string name="report_send">Trimite raportarea</string>
+    <string name="report_sent_toast">Mulțumim. Vom verifica.</string>
+    <string name="report_failed_toast">Raportarea nu a putut fi trimisă. Verifică-ți conexiunea și încearcă din nou.</string>
+</resources>

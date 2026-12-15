@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">A connected folder already uses this name.</string>
+    <string name="mount_name_normalized">Saved as: %1$s</string>
+    <string name="mount_save_failed">Could not save these changes. Check the name and try again.</string>
+    <string name="mount_badge_unavailable">Unavailable</string>
+    <string name="shared_folder_readonly">Read-only</string>
+</resources>

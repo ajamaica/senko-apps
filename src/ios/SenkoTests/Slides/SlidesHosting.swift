@@ -1,0 +1,141 @@
+import SwiftUI
+import UIKit
+import XCTest
+@testable import Senko
+
+/// Known noise: `model.create` and the first commands run the Rust engine through `sd_call`, which blocks the
+/// calling (user-initiated) thread on the engine's own default-QoS thread, so the Thread Performance Checker prints
+/// "priority inversion" warnings against `model.create` / `insertTextBox`. That is the frozen DeckSession/engine
+/// boundary (the same call the app makes), not the helper; it is not fixable here.
+///
+/// Hosting for the Slides view tests: a DeckModel on a new presentation in its own Documents test folder (the same
+/// `officeDocumentsTestFolder` default the UI tests pass), views in real windows, and SheetsRibbonTests' tree walk.
+@MainActor
+final class SlidesHosting {
+    private(set) var windows: [UIWindow] = []
+    private let folder = "slides-unit-\(UUID().uuidString)"
+    private var models: [DeckModel] = []
+
+    private var scene: UIWindowScene?
+
+    /// Waits (up to 10 s) for the test host's active window scene, preferring the key window's, as SheetsRibbonTests does.
+    func waitForScene() async throws {
+        for attempt in 0..<100 {
+            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            scene = scenes.first { $0.activationState == .foregroundActive && $0.windows.contains(where: \.isKeyWindow) }
+                ?? scenes.first { $0.activationState == .foregroundActive }
+                // A system alert or a simulator that isn't drawing leaves the scene inactive; windows still host there.
+                ?? (attempt >= 20 ? scenes.first { $0.activationState == .foregroundInactive } : nil)
+            if scene != nil { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        _ = try XCTUnwrap(scene, "the test host's window scene connects")
+    }
+
+    private var restoreAccessibility: (() -> Void)?
+
+    init() {
+        UserDefaults.standard.set(folder, forKey: "officeDocumentsTestFolder")
+        // Hosted unit tests don't start XCUITest's accessibility automation; without it SwiftUI exposes no accessibility
+        // nodes (as SheetsRibbonTests does; a private API, tests only).
+        let root = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
+        if let handle = dlopen(root + "/usr/lib/libAccessibility.dylib", RTLD_LOCAL),
+           let get = dlsym(handle, "_AXSAutomationEnabled"), let set = dlsym(handle, "_AXSSetAutomationEnabled") {
+            let enabled = unsafeBitCast(get, to: (@convention(c) () -> Int32).self)
+            let enable = unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)
+            let previous = enabled()
+            enable(1)
+            restoreAccessibility = { enable(previous); dlclose(handle) }
+        }
+    }
+
+    func tearDown() async {
+        defer { restoreAccessibility?(); restoreAccessibility = nil }
+        for model in models where model.snapshot != nil { await model.back() }
+        for window in windows {
+            window.rootViewController?.dismiss(animated: false)
+            window.isHidden = true
+        }
+        windows = []
+        try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent(folder))
+        UserDefaults.standard.removeObject(forKey: "officeDocumentsTestFolder")
+    }
+
+    /// A new presentation; `textBox` also inserts (and so selects) a text box holding "Text".
+    func model(textBox: Bool = false) async throws -> DeckModel {
+        let model = DeckModel()
+        models.append(model)
+        await model.create("Ribbon")
+        XCTAssertNil(model.error)
+        XCTAssertNotNil(model.snapshot)
+        if textBox {
+            await model.insertTextBox("Text")
+            XCTAssertNil(model.error)
+        }
+        return model
+    }
+
+    /// `safeArea: false` lays the view out edge to edge, so a widths-exact check doesn't depend on the device's insets
+    /// (iPhone Duo puts an 84-point side rail inset on every window).
+    func host<V: View>(_ view: V, width: CGFloat, height: CGFloat = 700, typeSize: DynamicTypeSize = .large,
+                       safeArea: Bool = true) -> UIWindow {
+        // In the test host's window scene: SwiftUI builds no accessibility tree for a scene-less window (call waitForScene() in setUp).
+        guard let scene else {
+            XCTFail("no active window scene: call waitForScene() first")
+            return UIWindow()
+        }
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: width, height: height)
+        let controller = UIHostingController(rootView: view.dynamicTypeSize(typeSize))
+        if !safeArea { controller.safeAreaRegions = [] }
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        windows.append(window)
+        settle(window)
+        return window
+    }
+
+    /// Screenshot passes: draws `window` to `<SENKO_SHOT_DIR>/<name>.png` (TEST_RUNNER_SENKO_SHOT_DIR), light and then
+    /// dark (`<name>-dark.png`); nothing without the variable.
+    func shot(_ window: UIWindow, _ name: String) {
+        guard let folder = ProcessInfo.processInfo.environment["SENKO_SHOT_DIR"] else { return }
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        for (style, suffix) in [(UIUserInterfaceStyle.light, ""), (.dark, "-dark")] {
+            window.overrideUserInterfaceStyle = style
+            settle(window, turns: 6)
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            try? image.pngData()?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name)\(suffix).png"))
+        }
+        window.overrideUserInterfaceStyle = .unspecified
+        settle(window, turns: 2)
+    }
+
+    func settle(_ window: UIWindow, turns: Int = 8) {
+        for _ in 0..<turns {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+            window.layoutIfNeeded()
+        }
+    }
+
+    static func identifier(_ object: NSObject) -> String? {
+        object.responds(to: Selector(("accessibilityIdentifier"))) ? object.value(forKey: "accessibilityIdentifier") as? String : nil
+    }
+
+    func elements(in window: UIWindow) -> [NSObject] {
+        var found: [NSObject] = []
+        func walk(_ object: NSObject, _ depth: Int) {
+            guard depth < 60 else { return }
+            found.append(object)
+            if let view = object as? UIView { view.subviews.forEach { walk($0, depth + 1) } }
+            for child in object.accessibilityElements ?? [] { if let child = child as? NSObject { walk(child, depth + 1) } }
+        }
+        walk(window, 0)
+        return found
+    }
+
+    func element(_ id: String, in window: UIWindow) -> NSObject? { elements(in: window).first { Self.identifier($0) == id } }
+
+    func ids(in window: UIWindow) -> Set<String> { Set(elements(in: window).compactMap(Self.identifier)) }
+}

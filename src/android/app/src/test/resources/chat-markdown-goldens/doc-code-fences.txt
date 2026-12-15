@@ -1,0 +1,47 @@
+## blocks
+Paragraph raw="Before."
+  inline "Before."
+CodeBlock raw="```kotlin\nfun main() {\n    println(\"hi\")\n\n    val x = 1\n}\n```" language="kotlin" code="fun main() {\n    println(\"hi\")\n\n    val x = 1\n}"
+Paragraph raw="Between."
+  inline "Between."
+CodeBlock raw="```\nno language\n```" language="" code="no language"
+CodeBlock raw="``` python  extra words\nprint(1)\n```" language="python  extra words" code="print(1)"
+CodeBlock raw="    ```indented\n    code\n    ```" language="indented" code="    code"
+Paragraph raw="~~~\ntilde fence is not a fence for the block parser\n~~~\nAfter."
+  inline "~~~\ntilde fence is not a fence for the block parser\n~~~\nAfter."
+## inline
+- "Before."
+    text="Before."
+    
+- "Between."
+    text="Between."
+    
+- "~~~\ntilde fence is not a fence for the block parser\n~~~\nAfter."
+    text="~\ntilde fence is not a fence for the block parser\n~\nAfter."
+      span[0,50) deco=TextDecoration.LineThrough
+    
+## fragments
+- "Before."
+- "```kotlin\nfun main() {\n    println(\"hi\")\n\n    val x = 1\n}\n```"
+- "Between."
+- "```\nno language\n```"
+- "``` python  extra words\nprint(1)\n```"
+- "    ```indented\n    code\n    ```"
+- "~~~\ntilde fence is not a fence for the block parser\n~~~\nAfter."
+## coalesced(2000)
+- "Before."
+- "```kotlin\nfun main() {\n    println(\"hi\")\n\n    val x = 1\n}\n```"
+- "Between."
+- "```\nno language\n```"
+- "``` python  extra words\nprint(1)\n```"
+- "    ```indented\n    code\n    ```"
+- "~~~\ntilde fence is not a fence for the block parser\n~~~\nAfter."
+## coalesced(40)
+- "Before."
+- "```kotlin\nfun main() {\n    println(\"hi\")\n\n    val x = 1\n}\n```"
+- "Between."
+- "```\nno language\n```"
+- "``` python  extra words\nprint(1)\n```"
+- "    ```indented\n    code\n    ```"
+- "~~~\ntilde fence is not a fence for the block parser\n~~~\nAfter."
+## safeSplit=0

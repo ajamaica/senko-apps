@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">Folder yang disambungkan sudah menggunakan nama ini.</string>
+    <string name="mount_name_normalized">Disimpan sebagai: %1$s</string>
+    <string name="mount_save_failed">Perubahan ini tidak dapat disimpan. Semak nama dan cuba lagi.</string>
+    <string name="mount_badge_unavailable">Tidak tersedia</string>
+    <string name="shared_folder_readonly">Baca sahaja</string>
+</resources>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_incomplete">تعذّرت قراءة بعض الملفات أو حذفها. قد تكون الأحجام المعروضة غير مكتملة.</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Theme.Senko" parent="android:Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/senko_launch_background</item>
+    <item name="android:colorBackground">@color/senko_launch_background</item>
+    <item name="android:statusBarColor">@color/senko_launch_background</item>
+    <item name="android:navigationBarColor">@color/senko_launch_background</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:windowLightNavigationBar">true</item>
+    <item name="android:alertDialogTheme">@style/Theme.Senko.AlertDialog</item>
+  </style>
+</resources>

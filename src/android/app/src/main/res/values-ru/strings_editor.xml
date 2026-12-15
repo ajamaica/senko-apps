@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">Готово</string>
+    <string name="editor_saved">Сохранено</string>
+    <string name="editor_editing">Редактирование…</string>
+    <string name="editor_not_saved">Не сохранено</string>
+    <string name="editor_rename">Переименовать</string>
+    <string name="editor_rename_menu">Переименовать…</string>
+    <string name="editor_close_panel">Закрыть панель</string>
+    <string name="editor_eyedropper">Пипетка</string>
+    <string name="editor_color_custom">Пользовательский…</string>
+    <string name="editor_color_white">Белый</string>
+    <string name="editor_color_black">Чёрный</string>
+    <string name="editor_color_ember">Угли</string>
+    <string name="editor_color_slate">Сланец</string>
+    <string name="editor_color_dialog_title">Свой цвет</string>
+    <string name="editor_hue">Цветовой тон</string>
+    <string name="editor_saturation">Насыщенность</string>
+    <string name="editor_brightness">Яркость</string>
+    <string name="editor_opacity">Непрозрачность</string>
+    <string name="editor_apply">Применить</string>
+    <string name="editor_cancel">Отмена</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">История</string>
+    <string name="editor_history_current">Текущий шаг</string>
+    <string name="editor_history_undone">Отменено</string>
+    <string name="editor_ask">Спросить Senko</string>
+    <string name="editor_ask_settings">Открыть настройки ИИ</string>
+    <string name="editor_ask_updated">Обновлено Senko</string>
+    <string name="editor_ask_undo">Отменить</string>
+    <string name="editor_chat_about">О чём: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="one">Ранее в этом документе · %d сообщение</item>
+        <item quantity="few">Ранее в этом документе · %d сообщения</item>
+        <item quantity="many">Ранее в этом документе · %d сообщений</item>
+        <item quantity="other">Ранее в этом документе · %d сообщения</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="one">Ранее в этом чате · %d сообщение</item>
+        <item quantity="few">Ранее в этом чате · %d сообщения</item>
+        <item quantity="many">Ранее в этом чате · %d сообщений</item>
+        <item quantity="other">Ранее в этом чате · %d сообщения</item>
+    </plurals>
+    <string name="editor_chat_minimize">Свернуть «Спросить Senko»</string>
+    <string name="browser_ask_working">Выполняется…</string>
+    <string name="editor_chat_expand">Развернуть</string>
+    <string name="editor_chat_collapse">Свернуть</string>
+    <string name="editor_chat_model">Модель</string>
+    <string name="editor_chat_remove">Убрать %1$s</string>
+    <string name="editor_chat_resize">Изменить размер панели «Спросить Senko»</string>
+    <string name="editor_chat_collapsed">Свёрнуто</string>
+    <string name="editor_chat_half">На половину высоты</string>
+    <string name="editor_chat_full">Во всю высоту</string>
+    <string name="editor_chat_close">Закрыть «Спросить Senko»</string>
+</resources>

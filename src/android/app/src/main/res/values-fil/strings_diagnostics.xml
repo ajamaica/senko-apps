@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">Dito makikita ang mga naitalang pagbabago sa configuration. Hindi naitatala ang ilang pagbabago sa settings.</string>
+    <string name="logs_config_latest">Ipinapakita ang pinakabagong 200 tala.</string>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Model di perangkat</string>
+    <string name="local_models_provider_label">Di perangkat</string>
+    <string name="local_models_model_label">Di perangkat · %1$s</string>
+    <string name="local_models_entry_subtitle">Unduh model terbuka yang berjalan offline di ponsel ini</string>
+    <string name="local_models_intro">Unduh model terbuka yang berjalan offline di ponsel ini. Model yang terpasang muncul di pemilih model. Tidak perlu kunci API.</string>
+    <string name="local_models_footer">Model diunduh dari Hugging Face. Hanya chat teks dan alat ponsel; lampiran gambar tidak didukung. Model yang lebih kecil lebih sering salah.</string>
+    <string name="local_models_summary_qwen3_0_6b">Unduhan terkecil. Hanya chat singkat, tanpa alat ponsel.</string>
+    <string name="local_models_summary_qwen3_1_7b">Cepat dan kecil. Cocok untuk chat singkat dan alat ponsel.</string>
+    <string name="local_models_summary_gemma4_e2b">Jawaban lebih baik. Perlu ponsel yang lebih baru.</string>
+    <string name="local_models_summary_gemma4_e4b">Paling mampu. Terbaik di ponsel dengan memori 12 GB.</string>
+    <string name="local_models_status_size">Unduhan %1$s</string>
+    <string name="local_models_status_installed">Terpasang · %1$s</string>
+    <string name="local_models_status_downloading">Mengunduh · %1$s dari %2$s</string>
+    <string name="local_models_status_verifying">Memeriksa unduhan…</string>
+    <string name="local_models_status_too_big">Perlu memori %1$d GB. Ponsel ini memiliki %2$d GB.</string>
+    <string name="local_models_download">Unduh</string>
+    <string name="local_models_delete_title">Hapus %1$s?</string>
+    <string name="local_models_delete_message">Ini membebaskan %1$s. Anda dapat mengunduhnya lagi nanti.</string>
+    <string name="local_models_download_failed">Unduhan gagal. Coba lagi.</string>
+    <string name="local_models_error_space">Penyimpanan kosong tidak cukup untuk %1$s.</string>
+    <string name="local_models_error_http">Unduhan gagal (HTTP %1$d). Coba lagi nanti.</string>
+    <string name="local_models_error_corrupt">%1$s tidak terunduh dengan benar. Unduh lagi.</string>
+    <string name="local_models_error_unknown">Model di perangkat ini tidak tersedia lagi.</string>
+    <string name="local_models_error_not_downloaded">%1$s belum diunduh di ponsel ini. Unduh di pengaturan Model di perangkat.</string>
+    <string name="local_models_error_memory">%1$s memerlukan memori minimal %2$d GB. Pilih model di perangkat yang lebih kecil.</string>
+    <string name="local_models_error_load">%1$s tidak dapat dimuat di ponsel ini.</string>
+    <string name="local_models_error_generation">Model di perangkat berhenti karena kesalahan. Coba lagi atau pilih model lain.</string>
+    <string name="local_models_error_empty">Model di perangkat tidak membalas. Ubah kalimat, mulai chat baru, atau pilih model lain.</string>
+</resources>

@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_incomplete">कुछ फ़ाइलें पढ़ी या हटाई नहीं जा सकीं। दिखाए गए आकार अधूरे हो सकते हैं।</string>
+</resources>

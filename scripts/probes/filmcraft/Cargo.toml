@@ -1,0 +1,18 @@
+[package]
+name = "senko-filmcraft-probe"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[lib]
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+filmcraft-engine = { git = "https://github.com/storytold/filmcraft.git", rev = "0800a8b0aa4a703ba42172f415b45a61f8d8a5e1", default-features = false }
+filmcraft-format = { git = "https://github.com/storytold/filmcraft.git", rev = "0800a8b0aa4a703ba42172f415b45a61f8d8a5e1" }
+serde_json = "1"
+
+[profile.dev]
+debug = 0
+incremental = false

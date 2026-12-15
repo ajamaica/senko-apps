@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Ginagamit ng Senko ang lokasyon mo para patakbuhin ang mga automation sa mga lugar na pipiliin mo at panatilihing tumatakbo ang mga gawain sa background.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Ginagamit ng Senko ang lokasyon mo para patakbuhin ang mga automation sa mga lugar na pipiliin mo at panatilihing tumatakbo ang mga gawain sa background.";
+"NSCalendarsUsageDescription" = "Payagan ang Senko na basahin at baguhin ang mga event sa kalendaryo kapag hiniling mo.";
+"NSCalendarsFullAccessUsageDescription" = "Payagan ang Senko na basahin at baguhin ang mga event sa kalendaryo kapag hiniling mo.";
+"NSRemindersUsageDescription" = "Payagan ang Senko na basahin at baguhin ang mga paalala kapag hiniling mo.";
+"NSRemindersFullAccessUsageDescription" = "Payagan ang Senko na basahin at baguhin ang mga paalala kapag hiniling mo.";
+"NSCameraUsageDescription" = "Gamitin ang camera upang magdagdag ng mga larawan sa chat at mag-scan ng mga code.";
+"NSPhotoLibraryUsageDescription" = "Payagan ang Senko na basahin ang iyong photo library para sa mga gawaing hiniling mo.";
+"NSPhotoLibraryAddUsageDescription" = "Mag-save ng mga larawan at video mula sa Senko sa iyong photo library.";
+"NSHealthShareUsageDescription" = "Payagan ang Senko na basahin ang mga tala ng kalusugan para sa mga gawaing hiniling mo.";
+"NSHealthUpdateUsageDescription" = "Payagan ang Senko na magdagdag ng mga tala ng kalusugan kapag hiniling mo.";
+"NSContactsUsageDescription" = "Payagan ang Senko na maghanap at mag-update ng mga contact kapag hiniling mo.";
+"NSAppleMusicUsageDescription" = "Payagan ang Senko na mag-browse sa iyong music library at kontrolin ang pag-play kapag hiniling mo.";
+"NSMicrophoneUsageDescription" = "I-record ang iyong boses para sa mga voice message at pag-uusap gamit ang boses.";
+"NSSpeechRecognitionUsageDescription" = "Gawing teksto ng mensahe ang iyong pananalita.";
+"NSHomeKitUsageDescription" = "Payagan ang Senko na suriin at kontrolin ang iyong mga Home accessory kapag hiniling mo.";
+"NSAlarmKitUsageDescription" = "Payagan ang Senko na gumawa at pamahalaan ang mga alarm kapag hiniling mo.";
+"NSLocalNetworkUsageDescription" = "Kumonekta sa mga AI provider at iba pang serbisyo sa iyong lokal na network.";
+"NSMotionUsageDescription" = "Basahin ang data ng motion sensor para sa mga gawaing hiniling mo.";

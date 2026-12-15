@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Modelos no dispositivo</string>
+    <string name="local_models_provider_label">No dispositivo</string>
+    <string name="local_models_model_label">No dispositivo · %1$s</string>
+    <string name="local_models_entry_subtitle">Baixe modelos abertos que funcionam offline neste celular</string>
+    <string name="local_models_intro">Baixe modelos abertos que funcionam offline neste celular. Os modelos instalados aparecem no seletor de modelos. Não precisa de chave de API.</string>
+    <string name="local_models_footer">Os modelos são baixados do Hugging Face. Apenas chat de texto e ferramentas do celular; anexos de imagem não são compatíveis. Modelos menores erram mais.</string>
+    <string name="local_models_summary_qwen3_0_6b">O menor download. Só conversas curtas, sem ferramentas do celular.</string>
+    <string name="local_models_summary_qwen3_1_7b">Rápido e pequeno. Bom para conversas curtas e ferramentas do celular.</string>
+    <string name="local_models_summary_gemma4_e2b">Respostas melhores. Precisa de um celular mais novo.</string>
+    <string name="local_models_summary_gemma4_e4b">O mais capaz. Melhor em celulares com 12 GB de memória.</string>
+    <string name="local_models_status_size">Download de %1$s</string>
+    <string name="local_models_status_installed">Instalado · %1$s</string>
+    <string name="local_models_status_downloading">Baixando · %1$s de %2$s</string>
+    <string name="local_models_status_verifying">Verificando o download…</string>
+    <string name="local_models_status_too_big">Precisa de %1$d GB de memória. Este celular tem %2$d GB.</string>
+    <string name="local_models_download">Baixar</string>
+    <string name="local_models_delete_title">Excluir %1$s?</string>
+    <string name="local_models_delete_message">Isso libera %1$s. Você pode baixá-lo de novo depois.</string>
+    <string name="local_models_download_failed">Falha no download. Tente de novo.</string>
+    <string name="local_models_error_space">Não há armazenamento livre suficiente para %1$s.</string>
+    <string name="local_models_error_http">Falha no download (HTTP %1$d). Tente de novo mais tarde.</string>
+    <string name="local_models_error_corrupt">%1$s não foi baixado corretamente. Baixe de novo.</string>
+    <string name="local_models_error_unknown">Este modelo no dispositivo não está mais disponível.</string>
+    <string name="local_models_error_not_downloaded">%1$s não está baixado neste celular. Baixe-o nas configurações de Modelos no dispositivo.</string>
+    <string name="local_models_error_memory">%1$s precisa de pelo menos %2$d GB de memória. Escolha um modelo no dispositivo menor.</string>
+    <string name="local_models_error_load">Não foi possível carregar %1$s neste celular.</string>
+    <string name="local_models_error_generation">O modelo no dispositivo parou com um erro. Tente de novo ou escolha outro modelo.</string>
+    <string name="local_models_error_empty">O modelo no dispositivo não respondeu. Reformule, comece uma nova conversa ou escolha outro modelo.</string>
+</resources>

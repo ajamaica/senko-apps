@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">设备端模型</string>
+    <string name="local_models_provider_label">设备端</string>
+    <string name="local_models_model_label">设备端 · %1$s</string>
+    <string name="local_models_entry_subtitle">下载可在此手机上离线运行的开放模型</string>
+    <string name="local_models_intro">下载可在此手机上离线运行的开放模型。已安装的模型会出现在模型选择器中。无需 API 密钥。</string>
+    <string name="local_models_footer">模型从 Hugging Face 下载。仅支持文字聊天和手机工具，不支持图片附件。模型越小，出错越多。</string>
+    <string name="local_models_summary_qwen3_0_6b">下载最小。仅限简短聊天，不能使用手机工具。</string>
+    <string name="local_models_summary_qwen3_1_7b">快速小巧。适合简短聊天和手机工具。</string>
+    <string name="local_models_summary_gemma4_e2b">回答更好。需要较新的手机。</string>
+    <string name="local_models_summary_gemma4_e4b">能力最强。最适合 12 GB 内存的手机。</string>
+    <string name="local_models_status_size">下载 %1$s</string>
+    <string name="local_models_status_installed">已安装 · %1$s</string>
+    <string name="local_models_status_downloading">正在下载 · %1$s / %2$s</string>
+    <string name="local_models_status_verifying">正在校验下载…</string>
+    <string name="local_models_status_too_big">需要 %1$d GB 内存。此手机有 %2$d GB。</string>
+    <string name="local_models_download">下载</string>
+    <string name="local_models_delete_title">删除 %1$s？</string>
+    <string name="local_models_delete_message">将释放 %1$s。以后可以重新下载。</string>
+    <string name="local_models_download_failed">下载失败。请重试。</string>
+    <string name="local_models_error_space">可用存储空间不足，无法下载 %1$s。</string>
+    <string name="local_models_error_http">下载失败（HTTP %1$d）。请稍后重试。</string>
+    <string name="local_models_error_corrupt">%1$s 未正确下载。请重新下载。</string>
+    <string name="local_models_error_unknown">此设备端模型已不可用。</string>
+    <string name="local_models_error_not_downloaded">此手机尚未下载 %1$s。请在“设备端模型”设置中下载。</string>
+    <string name="local_models_error_memory">%1$s 至少需要 %2$d GB 内存。请选择更小的设备端模型。</string>
+    <string name="local_models_error_load">无法在此手机上加载 %1$s。</string>
+    <string name="local_models_error_generation">设备端模型因错误停止。请重试或选择其他模型。</string>
+    <string name="local_models_error_empty">设备端模型没有回复。请换个说法、开始新聊天或选择其他模型。</string>
+</resources>

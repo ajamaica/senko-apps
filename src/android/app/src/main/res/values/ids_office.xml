@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The page's TalkBack actions on a selected picture (SPEC.md "Accessibility" 3; DocEditText). -->
+<resources>
+    <item name="office_action_picture_larger" type="id" />
+    <item name="office_action_picture_smaller" type="id" />
+    <item name="office_action_picture_alt" type="id" />
+    <item name="office_action_picture_replace" type="id" />
+    <item name="office_action_picture_delete" type="id" />
+    <!-- Every table view over the page (DocTableView): its accessibility node's view id, which the audit test skips by. -->
+    <item name="office_table" type="id" />
+</resources>

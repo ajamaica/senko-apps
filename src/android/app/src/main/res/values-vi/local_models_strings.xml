@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Mô hình trên thiết bị</string>
+    <string name="local_models_provider_label">Trên thiết bị</string>
+    <string name="local_models_model_label">Trên thiết bị · %1$s</string>
+    <string name="local_models_entry_subtitle">Tải về các mô hình mở chạy ngoại tuyến trên điện thoại này</string>
+    <string name="local_models_intro">Tải về các mô hình mở chạy ngoại tuyến trên điện thoại này. Mô hình đã cài sẽ xuất hiện trong bộ chọn mô hình. Không cần khóa API.</string>
+    <string name="local_models_footer">Mô hình được tải về từ Hugging Face. Chỉ hỗ trợ trò chuyện văn bản và công cụ điện thoại; không hỗ trợ tệp đính kèm hình ảnh. Mô hình nhỏ hơn dễ mắc lỗi hơn.</string>
+    <string name="local_models_summary_qwen3_0_6b">Dung lượng tải về nhỏ nhất. Chỉ trò chuyện ngắn, không có công cụ điện thoại.</string>
+    <string name="local_models_summary_qwen3_1_7b">Nhanh và nhẹ. Phù hợp cho trò chuyện ngắn và công cụ điện thoại.</string>
+    <string name="local_models_summary_gemma4_e2b">Trả lời tốt hơn. Cần điện thoại đời mới hơn.</string>
+    <string name="local_models_summary_gemma4_e4b">Mạnh nhất. Tốt nhất trên điện thoại có 12 GB bộ nhớ.</string>
+    <string name="local_models_status_size">Tải về %1$s</string>
+    <string name="local_models_status_installed">Đã cài đặt · %1$s</string>
+    <string name="local_models_status_downloading">Đang tải về · %1$s / %2$s</string>
+    <string name="local_models_status_verifying">Đang kiểm tra bản tải về…</string>
+    <string name="local_models_status_too_big">Cần %1$d GB bộ nhớ. Điện thoại này có %2$d GB.</string>
+    <string name="local_models_download">Tải về</string>
+    <string name="local_models_delete_title">Xóa %1$s?</string>
+    <string name="local_models_delete_message">Thao tác này giải phóng %1$s. Bạn có thể tải về lại sau.</string>
+    <string name="local_models_download_failed">Tải về không thành công. Hãy thử lại.</string>
+    <string name="local_models_error_space">Không đủ dung lượng trống cho %1$s.</string>
+    <string name="local_models_error_http">Tải về không thành công (HTTP %1$d). Hãy thử lại sau.</string>
+    <string name="local_models_error_corrupt">%1$s chưa được tải về đúng cách. Hãy tải về lại.</string>
+    <string name="local_models_error_unknown">Mô hình trên thiết bị này không còn khả dụng.</string>
+    <string name="local_models_error_not_downloaded">%1$s chưa được tải về điện thoại này. Hãy tải về trong cài đặt Mô hình trên thiết bị.</string>
+    <string name="local_models_error_memory">%1$s cần ít nhất %2$d GB bộ nhớ. Hãy chọn một mô hình trên thiết bị nhỏ hơn.</string>
+    <string name="local_models_error_load">Không thể tải %1$s trên điện thoại này.</string>
+    <string name="local_models_error_generation">Mô hình trên thiết bị đã dừng do lỗi. Hãy thử lại hoặc chọn mô hình khác.</string>
+    <string name="local_models_error_empty">Mô hình trên thiết bị không trả lời. Hãy thử diễn đạt lại, bắt đầu cuộc trò chuyện mới hoặc chọn mô hình khác.</string>
+</resources>

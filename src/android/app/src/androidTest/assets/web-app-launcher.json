@@ -1,0 +1,266 @@
+{
+  "icon-Globe": {
+    "width": 192,
+    "height": 192,
+    "corner": -12877066,
+    "edge": -12877066,
+    "center": -1
+  },
+  "icon-Chart": {
+    "width": 192,
+    "height": 192,
+    "corner": -12877066,
+    "edge": -12877066,
+    "center": -1
+  },
+  "icon-Book": {
+    "width": 192,
+    "height": 192,
+    "corner": -12877066,
+    "edge": -12877066,
+    "center": -1
+  },
+  "icon-App": {
+    "width": 192,
+    "height": 192,
+    "corner": -12877066,
+    "edge": -12877066,
+    "center": -1
+  },
+  "icon-Video": {
+    "width": 192,
+    "height": 192,
+    "corner": -12877066,
+    "edge": -12877066,
+    "center": -1
+  },
+  "icon-Game": {
+    "width": 192,
+    "height": 192,
+    "corner": -12877066,
+    "edge": -12877066,
+    "center": -1
+  },
+  "icon-Music": {
+    "width": 192,
+    "height": 192,
+    "corner": -12877066,
+    "edge": -12877066,
+    "center": -1
+  },
+  "icon-Generic": {
+    "width": 192,
+    "height": 192,
+    "corner": -12877066,
+    "edge": -12877066,
+    "center": -1
+  },
+  "titles": {
+    "normal": "Local app",
+    "case": "CAPS",
+    "entities": "A &amp; B &#35; &#x41;",
+    "multiline": "one\ntwo",
+    "empty": null,
+    "missing": null,
+    "attributes": "Attributed",
+    "multiple": "First",
+    "absentFile": null
+  },
+  "attachment": {
+    "labels": "Add to Home Screen|Cancel|Close sheet|Drag handle|Fixture session|Icon|Linked session|Pick from gallery|Title",
+    "title": "fixture.page",
+    "ctaEnabled": true
+  },
+  "attachment-blank": {
+    "ctaEnabled": false
+  },
+  "host": {
+    "labels": "/var/senko/shared/fixture.page.html|Add to Home Screen|Cancel|Close sheet|Drag handle|Icon|Linked session|Pick from gallery|Title",
+    "title": "fixture.page",
+    "ctaEnabled": true
+  },
+  "host-blank": {
+    "ctaEnabled": false
+  },
+  "fallback": {
+    "labels": "/var/senko/shared/fixture.page.html|Add to Home Screen|Cancel|Close sheet|Drag handle|Icon|Linked session|Pick from gallery|Title",
+    "title": "fixture.page",
+    "ctaEnabled": true
+  },
+  "fallback-blank": {
+    "ctaEnabled": false
+  },
+  "saved-host": {
+    "path": "/var/senko/shared/fixture.html",
+    "scope": "shared",
+    "context": null,
+    "icon": "preset:globe",
+    "sourceSession": null,
+    "copyExists": true,
+    "copyLocation": "host",
+    "iconCache": false,
+    "iconWidth": 0,
+    "iconHeight": 0,
+    "iconCenter": 0
+  },
+  "saved-attachment": {
+    "path": "<copy-id>/fixture.html",
+    "scope": "session_attachment",
+    "context": "<session>",
+    "icon": "preset:globe",
+    "sourceSession": "<session>",
+    "copyExists": true,
+    "copyLocation": "/sessions/<session>/attachments/<copy-id>/fixture.html",
+    "iconCache": false,
+    "iconWidth": 0,
+    "iconHeight": 0,
+    "iconCenter": 0
+  },
+  "image-Webpage-true": {
+    "width": 192,
+    "height": 192,
+    "corner": -65536,
+    "edge": -65536,
+    "center": -65536
+  },
+  "image-Webpage-false": {
+    "width": 192,
+    "height": 192,
+    "corner": -12877066,
+    "edge": -12877066,
+    "center": -1
+  },
+  "image-Gallery-true": {
+    "width": 192,
+    "height": 192,
+    "corner": -65536,
+    "edge": -65536,
+    "center": -65536
+  },
+  "image-Gallery-false": {
+    "width": 192,
+    "height": 192,
+    "corner": -12877066,
+    "edge": -12877066,
+    "center": -1
+  },
+  "picker": {
+    "action": "android.provider.action.PICK_IMAGES",
+    "type": "image/*"
+  },
+  "saved-host-gallery": {
+    "path": "/var/senko/shared/fixture.html",
+    "scope": "shared",
+    "context": null,
+    "icon": "file:file://<fixture>/gallery.png",
+    "sourceSession": null,
+    "copyExists": true,
+    "copyLocation": "host",
+    "iconCache": false,
+    "iconWidth": 0,
+    "iconHeight": 0,
+    "iconCenter": 0
+  },
+  "heading": {
+    "fontSize": 22,
+    "fontWeight": 500,
+    "lineHeight": "unspecified"
+  },
+  "saved-host-book": {
+    "path": "/var/senko/shared/fixture.html",
+    "scope": "shared",
+    "context": null,
+    "icon": "preset:book",
+    "sourceSession": null,
+    "copyExists": true,
+    "copyLocation": "host",
+    "iconCache": false,
+    "iconWidth": 0,
+    "iconHeight": 0,
+    "iconCenter": 0
+  },
+  "saved-host-mount": {
+    "path": "/var/senko/shared/fixture.html",
+    "scope": "mount",
+    "context": "host-context",
+    "icon": "preset:globe",
+    "sourceSession": null,
+    "copyExists": true,
+    "copyLocation": "host",
+    "iconCache": false,
+    "iconWidth": 0,
+    "iconHeight": 0,
+    "iconCenter": 0
+  },
+  "saved-host-session_attachment": {
+    "path": "/var/senko/shared/fixture.html",
+    "scope": "session_attachment",
+    "context": "host-context",
+    "icon": "preset:globe",
+    "sourceSession": null,
+    "copyExists": true,
+    "copyLocation": "host",
+    "iconCache": false,
+    "iconWidth": 0,
+    "iconHeight": 0,
+    "iconCenter": 0
+  },
+  "extraction-0": {
+    "candidate": "<fixture>/gallery.png"
+  },
+  "webpage-sheet": {
+    "labels": "/var/senko/shared/fixture.html|Add to Home Screen|Cancel|Close sheet|Drag handle|Icon|Linked session|Pick from gallery|Title"
+  },
+  "saved-host-webpage": {
+    "path": "/var/senko/shared/fixture.html",
+    "scope": "shared",
+    "context": null,
+    "icon": "html",
+    "sourceSession": null,
+    "copyExists": true,
+    "copyLocation": "host",
+    "iconCache": false,
+    "iconWidth": 0,
+    "iconHeight": 0,
+    "iconCenter": 0
+  },
+  "layout": {
+    "headingTop": -411.047607421875,
+    "headingHeight": 30.095237731933594,
+    "titleTop": -364.952392578125,
+    "titleHeight": 73.52381134033203,
+    "sessionTop": -275.4285583496094,
+    "sessionHeight": 21.714284896850586,
+    "pathTop": -247.61904907226562,
+    "pathHeight": 24.761905670166016,
+    "iconsTop": -206.85714721679688,
+    "iconsHeight": 21.714284896850586,
+    "galleryTop": -109.33333587646484,
+    "galleryHeight": 24.761905670166016,
+    "fieldTop": -364.952392578125,
+    "fieldHeight": 73.52381134033203
+  },
+  "typography": {
+    "headingSize": 22,
+    "headingLine": "unspecified",
+    "headingWeight": 500,
+    "titleSize": 15,
+    "titleLine": "unspecified",
+    "titleWeight": 400,
+    "sessionSize": 15,
+    "sessionLine": 21.428571701049805,
+    "sessionWeight": 500,
+    "pathSize": 15,
+    "pathLine": 24.642858505249023,
+    "pathWeight": 400,
+    "iconsSize": 15,
+    "iconsLine": 21.428571701049805,
+    "iconsWeight": 500,
+    "gallerySize": 15,
+    "galleryLine": 24.642858505249023,
+    "galleryWeight": 400,
+    "fieldSize": 15,
+    "fieldLine": "unspecified",
+    "fieldWeight": 400
+  }
+}

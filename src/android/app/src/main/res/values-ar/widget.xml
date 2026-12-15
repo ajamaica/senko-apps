@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Senko</string>
+    <string name="widget_description">ابدأ دردشة، أو انطق طلبًا، أو افتح اختصاراتك في الرئيسية.</string>
+    <string name="widget_new_chat">دردشة جديدة</string>
+    <string name="widget_voice">التحدث</string>
+    <string name="widget_empty">تثبيت المهام في رئيسية Senko</string>
+    <string name="widget_preview_event">إضافة حدث</string>
+    <string name="widget_preview_contacts">البحث عن جهة اتصال</string>
+</resources>

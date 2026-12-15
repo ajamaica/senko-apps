@@ -1,0 +1,20 @@
+{
+  "ref": "a76fc1805edde5057d7013e080df3f40ce6d7431",
+  "source": {
+    "src/ios/FileProvider/AppGroupChangeWatcher.swift": "3492db91c66c22184595836a91f55a38681fe6cf5170c10144184ebe22f6e2cb"
+  },
+  "fixtures": {
+    "/Users/jarvis/Library/Caches/senko-zero/future-file-provider/DynamicWatchProbe.swift": "9146ec3a8fb83d2001ef6c59b10e84ae423eabfb749457f88aba9d5600882b83",
+    "/Users/jarvis/Library/Caches/senko-zero/future-file-provider/WatchServices.swift": "6d31bb095171feb630f2abb9e682d4305970d52bdb67bd2f3b0d1346d7b69400"
+  },
+  "started_at": 1794851361.057311,
+  "container_substitutions": 0,
+  "compileExit": 0,
+  "runExit": 0,
+  "records": 8,
+  "observations_sha256": "fa36e986f0c4e35b9ca1d12c9602fd435c9c2cb72a3cb86dbb1273e7d10041c8",
+  "finished_at": 1794851370.9967308,
+  "normalizationRoot": "/Users/jarvis/Library/Caches/senko-zero/file-provider-dynamic-watch-original-v1-replay",
+  "compile_log_sha256": "c73363c14af7083911aec6ec40d06277055be4e5c387e47089011bbfe096ea38",
+  "executable_sha256": "cdaeb2669ec4634cdaf46c7ef32072363877e882d692472b52e6d9ef1d90c38e"
+}

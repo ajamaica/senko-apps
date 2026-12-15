@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">हो गया</string>
+    <string name="editor_saved">सहेजा गया</string>
+    <string name="editor_editing">बदलाव हो रहा है…</string>
+    <string name="editor_not_saved">सहेजा नहीं गया</string>
+    <string name="editor_rename">नाम बदलें</string>
+    <string name="editor_rename_menu">नाम बदलें…</string>
+    <string name="editor_close_panel">पैनल बंद करें</string>
+    <string name="editor_eyedropper">आईड्रॉपर</string>
+    <string name="editor_color_custom">कस्टम…</string>
+    <string name="editor_color_white">सफ़ेद</string>
+    <string name="editor_color_black">काला</string>
+    <string name="editor_color_ember">एम्बर</string>
+    <string name="editor_color_slate">स्लेट</string>
+    <string name="editor_color_dialog_title">कस्टम रंग</string>
+    <string name="editor_hue">ह्यू</string>
+    <string name="editor_saturation">संतृप्ति</string>
+    <string name="editor_brightness">ब्राइटनेस</string>
+    <string name="editor_opacity">अपारदर्शिता</string>
+    <string name="editor_apply">लागू करें</string>
+    <string name="editor_cancel">रद्द करें</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">इतिहास</string>
+    <string name="editor_history_current">मौजूदा स्टेप</string>
+    <string name="editor_history_undone">पहले जैसा हो गया</string>
+    <string name="editor_ask">Senko से पूछें</string>
+    <string name="editor_ask_settings">AI सेटिंग्स खोलें</string>
+    <string name="editor_ask_updated">Senko द्वारा अपडेट किया गया</string>
+    <string name="editor_ask_undo">पहले जैसा करें</string>
+    <string name="editor_chat_about">विषय: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="one">इस दस्तावेज़ में पहले · %d मैसेज</item>
+        <item quantity="other">इस दस्तावेज़ में पहले · %d मैसेज</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="one">इस चैट में पहले · %d मैसेज</item>
+        <item quantity="other">इस चैट में पहले · %d मैसेज</item>
+    </plurals>
+    <string name="editor_chat_minimize">\"Senko से पूछें\" छोटा करें</string>
+    <string name="browser_ask_working">काम हो रहा है…</string>
+    <string name="editor_chat_expand">फैलाएँ</string>
+    <string name="editor_chat_collapse">समेटें</string>
+    <string name="editor_chat_model">मॉडल</string>
+    <string name="editor_chat_remove">%1$s हटाएँ</string>
+    <string name="editor_chat_resize">Senko से पूछें का आकार बदलें</string>
+    <string name="editor_chat_collapsed">समेटा गया</string>
+    <string name="editor_chat_half">आधी ऊँचाई</string>
+    <string name="editor_chat_full">पूरी ऊँचाई</string>
+    <string name="editor_chat_close">\"Senko से पूछें\" बंद करें</string>
+</resources>

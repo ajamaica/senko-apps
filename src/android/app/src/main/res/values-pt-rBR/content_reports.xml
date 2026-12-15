@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Denunciar resposta</string>
+    <string name="report_image_menu">Denunciar imagem</string>
+    <string name="report_more_actions">Mais</string>
+    <string name="report_reply_title">Denunciar esta resposta</string>
+    <string name="report_image_title">Denunciar esta imagem</string>
+    <string name="report_reply_body">Conte o que está errado. A resposta será enviada à equipe do Senko para análise.</string>
+    <string name="report_image_body">Conte o que está errado. Uma cópia reduzida da imagem será enviada à equipe do Senko para análise.</string>
+    <string name="report_reason_offensive">Conteúdo ofensivo ou de ódio</string>
+    <string name="report_reason_sexual">Conteúdo sexual</string>
+    <string name="report_reason_violent">Conteúdo violento ou perigoso</string>
+    <string name="report_reason_harassment">Assédio ou intimidação</string>
+    <string name="report_reason_misleading">Conteúdo falso ou enganoso</string>
+    <string name="report_reason_other">Outro problema</string>
+    <string name="report_note_label">Detalhes (opcional)</string>
+    <string name="report_send">Enviar denúncia</string>
+    <string name="report_sent_toast">Agradecemos. Vamos analisar.</string>
+    <string name="report_failed_toast">Não foi possível enviar a denúncia. Verifique sua conexão e tente novamente.</string>
+</resources>

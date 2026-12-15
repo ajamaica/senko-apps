@@ -1,0 +1,25 @@
+{
+  "started_at": 1794853269.007092,
+  "sources": {
+    "src/ios/FileProvider/SenkoFilesExtension.swift": "3b76ac7dfbc5f955661fc712d18d412706a5517586ec83faf39f1e0e15a4b8d7",
+    "src/ios/FileProvider/FileProviderRules.swift": "023a924f5d9e4a9d22a57951b57eb9714368d00cef828bc43cf2c6ac8b45c32b",
+    "src/ios/FileProvider/FileProviderDisk.swift": "ffb92a8b239f567e86584562250b5b50c74981dfb816f8d6173bc940cb12bd2d",
+    "src/ios/FileProvider/ProviderFileRecord.swift": "0803464d9040c7dfa30d593d3ad7cb963a3582486bb3fba8901926781d6222e6",
+    "src/ios/FileProvider/ProviderDirectoryEnumerator.swift": "e13ca809704364246969529af24c5d2f086524f63058c10e9164dbdca2bcc593",
+    "src/ios/FileProvider/ProviderSyncTrace.swift": "b60edfa464a22b45b616d88fa0ac6cbf1c34d74a15c5e90d3220efbc3e493548",
+    "src/ios/SenkoShell/ExternalFolders/SharedFolderVisibility.swift": "db2c99e7efa72d2931dbc70adebec2cae721ffe59e1cb1c564d8d08d427ba0ee",
+    "scripts/tests/file-provider-extension/run.sh": "c46b4af48fe7cc7a054b294a745d47480f7bee857c20d6bd4ba927684d30768b",
+    "scripts/tests/file-provider-extension/ExtensionChecks.swift": "04811299ff513f454cd525d0a2e1f3b3304205005c21cd231ed17bf1657ab3c8"
+  },
+  "returncode": 1,
+  "finished_at": 1794853274.578558,
+  "run_log_sha256": "cb6cc6b696a7c7d4ecdd900bb61bda1faf79d4794408e51b297572669c8600fd",
+  "summary": [
+    "/Users/jarvis/Library/Caches/senko-zero/file-provider-extension-shipped-v1/work/package/Sources/FileProviderHost/ProviderSyncTrace.swift:9:87: error: expected 'else' after 'guard' condition",
+    "/Users/jarvis/Library/Caches/senko-zero/file-provider-extension-shipped-v1/work/package/Sources/FileProviderHost/ProviderSyncTrace.swift:9:115: error: consecutive statements on a line must be separated by ';'",
+    "/Users/jarvis/Library/Caches/senko-zero/file-provider-extension-shipped-v1/work/package/Sources/FileProviderHost/ProviderSyncTrace.swift:9:116: error: expected expression",
+    "/Users/jarvis/Library/Caches/senko-zero/file-provider-extension-shipped-v1/work/package/Sources/FileProviderHost/ProviderSyncTrace.swift:8:22: error: contextual closure type '@Sendable @convention(block) () -> Void' expects 0 arguments, but 1 was used in closure body",
+    "/Users/jarvis/Library/Caches/senko-zero/file-provider-extension-shipped-v1/work/package/Sources/FileProviderHost/ProviderSyncTrace.swift:9:83: error: generic parameter 'E' could not be inferred",
+    "/Users/jarvis/Library/Caches/senko-zero/file-provider-extension-shipped-v1/work/package/Sources/FileProviderHost/ProviderSyncTrace.swift:9:83: error: generic parameter 'U' could not be inferred"
+  ]
+}

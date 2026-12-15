@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">โฟลเดอร์ที่เชื่อมต่ออยู่ใช้ชื่อนี้แล้ว</string>
+    <string name="mount_name_normalized">บันทึกเป็น: %1$s</string>
+    <string name="mount_save_failed">บันทึกการเปลี่ยนแปลงไม่ได้ ตรวจสอบชื่อแล้วลองอีกครั้ง</string>
+    <string name="mount_badge_unavailable">ไม่พร้อมใช้งาน</string>
+    <string name="shared_folder_readonly">อ่านอย่างเดียว</string>
+</resources>

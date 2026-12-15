@@ -1,0 +1,35 @@
+{
+  "package_name": "com.usesenko.app",
+  "locale": "en-US",
+  "edit_id": "11956321182396472214",
+  "before": {
+    "icon": [],
+    "featureGraphic": []
+  },
+  "uploaded": {
+    "icon": {
+      "file": "en-US/icon.png",
+      "id": "13127643404731086321",
+      "url": "https://lh3.googleusercontent.com/3GuyqpqHWjlYLv9xmHkHZDIuJ0Wk2xUsp2YH3z9RrJquKWk9zeCPkRuO15e7CDgaBA",
+      "sha1": "69d39862e6df1910828697c30ac56c99539062fd",
+      "sha256": "215a75ebd3b8fbd2c2d06c74b34e1bffaf2498c65ddf14bc25ae101ae85169ec",
+      "aiGeneratedState": "aiGeneratedStateUnspecified"
+    },
+    "featureGraphic": {
+      "file": "en-US/featureGraphic.png",
+      "id": "12601452822996594011",
+      "url": "https://lh3.googleusercontent.com/5phSdPER5OW4DfSsI-TjgvhZJQUfLMD7OSZ5cwDiYYLiFaNB2p2cH2Hal1z_Faavpcs",
+      "sha1": "7dc9df273b933e80c3909a5029f49db54ba6a290",
+      "sha256": "81e70b94d78e3f8a5dc9a567b6ba87c5dcab833ca0e91205b10d364e0c2aa515",
+      "aiGeneratedState": "aiGeneratedStateUnspecified"
+    }
+  },
+  "committed": true,
+  "commit_response": {
+    "id": "11956321182396472214",
+    "expiryTimeSeconds": "1791401491"
+  },
+  "automatic_review_submission": true,
+  "verified_at_utc": "2026-10-07T17:31:46Z",
+  "screenshots_unchanged": true
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="artifact_widget_name">Artefacten</string>
+    <string name="artifact_widget_description">Open je vastgezette Senko-creaties.</string>
+    <string name="artifact_widget_empty">Zet creaties vast in Senko om ze hier te zien.</string>
+</resources>

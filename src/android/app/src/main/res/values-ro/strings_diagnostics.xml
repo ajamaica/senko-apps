@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">Modificările de configurație înregistrate apar aici. Unele modificări ale setărilor nu sunt înregistrate.</string>
+    <string name="logs_config_latest">Sunt afișate cele mai recente 200 de înregistrări.</string>
+</resources>

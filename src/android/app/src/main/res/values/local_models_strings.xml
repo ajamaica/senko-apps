@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- On-device models (provider/local, LocalModelsScreen). -->
+    <string name="local_models_title">On-device models</string>
+    <string name="local_models_provider_label">On device</string>
+    <string name="local_models_model_label">On device · %1$s</string>
+    <string name="local_models_entry_subtitle">Download open models that run offline on this phone</string>
+    <string name="local_models_intro">Download open models that run offline on this phone. Installed models appear in the model picker. No API key needed.</string>
+    <string name="local_models_footer">Models download from Hugging Face. Text chat and phone tools only; image attachments are not supported. Smaller models make more mistakes.</string>
+    <string name="local_models_summary_qwen3_0_6b">Smallest download. Short chats only, no phone tools.</string>
+    <string name="local_models_summary_qwen3_1_7b">Fast and small. Good for short chats and phone tools.</string>
+    <string name="local_models_summary_gemma4_e2b">Better answers. Needs a newer phone.</string>
+    <string name="local_models_summary_gemma4_e4b">Most capable. Best on phones with 12 GB of memory.</string>
+    <string name="local_models_status_size">%1$s download</string>
+    <string name="local_models_status_installed">Installed · %1$s</string>
+    <string name="local_models_status_downloading">Downloading · %1$s of %2$s</string>
+    <string name="local_models_status_verifying">Checking the download…</string>
+    <string name="local_models_status_too_big">Needs %1$d GB of memory. This phone has %2$d GB.</string>
+    <string name="local_models_download">Download</string>
+    <string name="local_models_delete_title">Delete %1$s?</string>
+    <string name="local_models_delete_message">This frees %1$s. You can download it again later.</string>
+    <string name="local_models_download_failed">Download failed. Try again.</string>
+    <string name="local_models_error_space">Not enough free storage for %1$s.</string>
+    <string name="local_models_error_http">Download failed (HTTP %1$d). Try again later.</string>
+    <string name="local_models_error_corrupt">%1$s did not download correctly. Download it again.</string>
+    <string name="local_models_error_unknown">This on-device model is no longer available.</string>
+    <string name="local_models_error_not_downloaded">%1$s is not downloaded on this phone. Download it in On-device models settings.</string>
+    <string name="local_models_error_memory">%1$s needs at least %2$d GB of memory. Choose a smaller on-device model.</string>
+    <string name="local_models_error_load">%1$s could not be loaded on this phone.</string>
+    <string name="local_models_error_generation">The on-device model stopped with an error. Try again or choose another model.</string>
+    <string name="local_models_error_empty">The on-device model returned no reply. Try rephrasing, start a new chat, or choose another model.</string>
+</resources>

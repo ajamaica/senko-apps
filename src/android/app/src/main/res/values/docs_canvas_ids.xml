@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The WordCraft canvas's accessibility actions (Make Larger, Make Smaller; D2). -->
+    <item name="docs_make_larger" type="id" />
+    <item name="docs_make_smaller" type="id" />
+    <!-- A line's TalkBack action: the caret to the line's end (review I-7). -->
+    <item name="docs_caret_line_end" type="id" />
+</resources>

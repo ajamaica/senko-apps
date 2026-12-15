@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Báo cáo câu trả lời</string>
+    <string name="report_image_menu">Báo cáo hình ảnh</string>
+    <string name="report_more_actions">Thêm</string>
+    <string name="report_reply_title">Báo cáo câu trả lời này</string>
+    <string name="report_image_title">Báo cáo hình ảnh này</string>
+    <string name="report_reply_body">Hãy cho chúng tôi biết có vấn đề gì. Câu trả lời sẽ được gửi đến đội ngũ Senko để xem xét.</string>
+    <string name="report_image_body">Hãy cho chúng tôi biết có vấn đề gì. Một bản sao kích thước nhỏ của hình ảnh sẽ được gửi đến đội ngũ Senko để xem xét.</string>
+    <string name="report_reason_offensive">Xúc phạm hoặc thù ghét</string>
+    <string name="report_reason_sexual">Nội dung tình dục</string>
+    <string name="report_reason_violent">Bạo lực hoặc nguy hiểm</string>
+    <string name="report_reason_harassment">Quấy rối hoặc bắt nạt</string>
+    <string name="report_reason_misleading">Sai sự thật hoặc gây hiểu lầm</string>
+    <string name="report_reason_other">Lý do khác</string>
+    <string name="report_note_label">Chi tiết (không bắt buộc)</string>
+    <string name="report_send">Gửi báo cáo</string>
+    <string name="report_sent_toast">Cảm ơn bạn. Chúng tôi sẽ xem xét.</string>
+    <string name="report_failed_toast">Không thể gửi báo cáo. Hãy kiểm tra kết nối rồi thử lại.</string>
+</resources>

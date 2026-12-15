@@ -1,0 +1,21 @@
+{
+  "purpose": "Public canonical cl100k pre-tokenization specification; unrelated to the inherited Senko implementation. Only the canonical pattern will be reused, with its MIT notice retained.",
+  "source": {
+    "content": "def cl100k_base():\n    mergeable_ranks = load_tiktoken_bpe(\n        \"https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken\",\n        expected_hash=\"223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7\",\n    )\n    special_tokens = {\n        ENDOFTEXT: 100257,\n        FIM_PREFIX: 100258,\n        FIM_MIDDLE: 100259,\n        FIM_SUFFIX: 100260,\n        ENDOFPROMPT: 100276,\n    }\n    return {\n        \"name\": \"cl100k_base\",\n        \"pat_str\": r\"\"\"'(?i:[sdmt]|ll|ve|re)|[^\\r\\n\\p{L}\\p{N}]?+\\p{L}++|\\p{N}{1,3}+| ?[^\\s\\p{L}\\p{N}]++[\\r\\n]*+|\\s++$|\\s*[\\r\\n]|\\s+(?!\\S)|\\s\"\"\",\n        \"mergeable_ranks\": mergeable_ranks,\n        \"special_tokens\": special_tokens,\n    }\n\n\ndef o200k_base():\n    mergeable_ranks = load_tiktoken_bpe(\n        \"https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken\",\n        expected_hash=\"446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d\",\n    )\n    special_tokens = {ENDOFTEXT: 199999, ENDOFPROMPT: 200018}\n    # This regex could be made more efficient. If I was the one working on this encoding, I would",
+    "encoding": "utf-8",
+    "sha": "02c9ee20fa186223145da1de759bdf001f1f1e1c",
+    "display_url": "https://github.com/openai/tiktoken/blob/main/tiktoken_ext/openai_public.py",
+    "display_title": "openai_public.py"
+  },
+  "license": {
+    "sha": "83ed1036f70d4f419307e8a044a35e163cc35201",
+    "url": "https://github.com/openai/tiktoken/blob/main/LICENSE"
+  },
+  "vendored_cppjieba_headers_inspected": [
+    "MixSegment.hpp",
+    "QuerySegment.hpp",
+    "DictTrie.hpp (constructor)",
+    "HMMModel.hpp (constructor)"
+  ],
+  "note": "The unchanged MIT-licensed CppJieba dependency remains; no original Senko wrapper body is displayed."
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Senko</string>
+    <string name="widget_description">Почніть чат, продиктуйте запит або відкрийте свої ярлики на Головній.</string>
+    <string name="widget_new_chat">Новий чат</string>
+    <string name="widget_voice">Говорити</string>
+    <string name="widget_empty">Закріплюйте завдання на Головній Senko</string>
+    <string name="widget_preview_event">Додати подію</string>
+    <string name="widget_preview_contacts">Знайти контакт</string>
+</resources>

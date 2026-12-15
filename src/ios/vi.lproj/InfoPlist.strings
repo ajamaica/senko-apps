@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko dùng vị trí của bạn để chạy các tác vụ tự động hóa tại những nơi bạn chọn và giữ cho tác vụ tiếp tục chạy trong nền.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko dùng vị trí của bạn để chạy các tác vụ tự động hóa tại những nơi bạn chọn và giữ cho tác vụ tiếp tục chạy trong nền.";
+"NSCalendarsUsageDescription" = "Cho phép Senko đọc và thay đổi sự kiện lịch khi bạn yêu cầu.";
+"NSCalendarsFullAccessUsageDescription" = "Cho phép Senko đọc và thay đổi sự kiện lịch khi bạn yêu cầu.";
+"NSRemindersUsageDescription" = "Cho phép Senko đọc và thay đổi lời nhắc khi bạn yêu cầu.";
+"NSRemindersFullAccessUsageDescription" = "Cho phép Senko đọc và thay đổi lời nhắc khi bạn yêu cầu.";
+"NSCameraUsageDescription" = "Dùng camera để thêm ảnh vào cuộc trò chuyện và quét mã.";
+"NSPhotoLibraryUsageDescription" = "Cho phép Senko đọc thư viện ảnh của bạn cho các tác vụ bạn yêu cầu.";
+"NSPhotoLibraryAddUsageDescription" = "Lưu hình ảnh và video từ Senko vào thư viện ảnh của bạn.";
+"NSHealthShareUsageDescription" = "Cho phép Senko đọc hồ sơ sức khỏe cho các tác vụ bạn yêu cầu.";
+"NSHealthUpdateUsageDescription" = "Cho phép Senko thêm hồ sơ sức khỏe khi bạn yêu cầu.";
+"NSContactsUsageDescription" = "Cho phép Senko tìm và cập nhật danh bạ khi bạn yêu cầu.";
+"NSAppleMusicUsageDescription" = "Cho phép Senko duyệt thư viện nhạc của bạn và điều khiển phát lại khi bạn yêu cầu.";
+"NSMicrophoneUsageDescription" = "Ghi âm giọng nói của bạn cho tin nhắn thoại và cuộc trò chuyện bằng giọng nói.";
+"NSSpeechRecognitionUsageDescription" = "Chuyển lời nói của bạn thành văn bản tin nhắn.";
+"NSHomeKitUsageDescription" = "Cho phép Senko kiểm tra và điều khiển phụ kiện Nhà của bạn khi bạn yêu cầu.";
+"NSAlarmKitUsageDescription" = "Cho phép Senko tạo và quản lý báo thức khi bạn yêu cầu.";
+"NSLocalNetworkUsageDescription" = "Kết nối với nhà cung cấp AI và các dịch vụ khác trên mạng cục bộ của bạn.";
+"NSMotionUsageDescription" = "Đọc dữ liệu cảm biến chuyển động cho các tác vụ bạn yêu cầu.";

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Senko</string>
+    <string name="widget_description">Bắt đầu trò chuyện, nói một yêu cầu hoặc mở các lối tắt trên Trang chủ.</string>
+    <string name="widget_new_chat">Cuộc trò chuyện mới</string>
+    <string name="widget_voice">Nói</string>
+    <string name="widget_empty">Ghim tác vụ vào Trang chủ Senko</string>
+    <string name="widget_preview_event">Thêm sự kiện</string>
+    <string name="widget_preview_contacts">Tìm liên hệ</string>
+</resources>

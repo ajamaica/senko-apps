@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="videos_speech_recording_frame">Înregistrarea începe la cadrul %1$d al cursorului de redare.</string>
+</resources>

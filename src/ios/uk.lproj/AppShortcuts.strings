@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Ukrainian). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "Запитай ${applicationName}";
+"Ask ${applicationName} a question" = "Постав запитання ${applicationName}";
+"Talk to ${applicationName}" = "Поговори з ${applicationName}";
+"New ${applicationName} chat" = "Новий чат ${applicationName}";
+"Run a ${applicationName} quick task" = "Запусти швидке завдання ${applicationName}";
+"Use ${applicationName} quick task" = "Використай швидке завдання ${applicationName}";
+"Run ${task} in ${applicationName}" = "Запусти ${task} у ${applicationName}";
+"Send a prompt to ${applicationName}" = "Надішли запит у ${applicationName}";
+"Ask ${applicationName} something" = "Запитай щось у ${applicationName}";
+"Start a ${applicationName} task" = "Почни завдання в ${applicationName}";
+"List ${applicationName} sessions" = "Покажи список сеансів ${applicationName}";
+"Show ${applicationName} chats" = "Покажи чати ${applicationName}";
+"Follow up a ${applicationName} session" = "Продовж обговорення в сеансі ${applicationName}";
+"Continue a ${applicationName} session" = "Продовж сеанс ${applicationName}";
+"Open a ${applicationName} session" = "Відкрий сеанс ${applicationName}";
+"Open ${session} in ${applicationName}" = "Відкрий ${session} у ${applicationName}";
+"Continue ${session} in ${applicationName}" = "Продовж ${session} у ${applicationName}";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "Відкрий артефакт у ${applicationName}";
+"Open ${artifact} in ${applicationName}" = "Відкрий ${artifact} у ${applicationName}";
+"Start a voice conversation with ${applicationName}" = "Почни голосову розмову з ${applicationName}";
+"Speak to ${applicationName}" = "Скажи ${applicationName}";
+"Stop the current ${applicationName} task" = "Зупини поточне завдання ${applicationName}";
+"Stop a task in ${applicationName}" = "Зупини завдання в ${applicationName}";

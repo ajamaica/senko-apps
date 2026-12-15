@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko використовує ваше місцезнаходження, щоб запускати автоматизації у вибраних вами місцях і продовжувати виконання завдань у фоновому режимі.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko використовує ваше місцезнаходження, щоб запускати автоматизації у вибраних вами місцях і продовжувати виконання завдань у фоновому режимі.";
+"NSCalendarsUsageDescription" = "Дозвольте Senko читати та змінювати події календаря на ваш запит.";
+"NSCalendarsFullAccessUsageDescription" = "Дозвольте Senko читати та змінювати події календаря на ваш запит.";
+"NSRemindersUsageDescription" = "Дозвольте Senko читати та змінювати нагадування на ваш запит.";
+"NSRemindersFullAccessUsageDescription" = "Дозвольте Senko читати та змінювати нагадування на ваш запит.";
+"NSCameraUsageDescription" = "Використовуйте камеру, щоб додавати фото до чатів і сканувати коди.";
+"NSPhotoLibraryUsageDescription" = "Дозвольте Senko читати вашу фототеку для виконання завдань, про які ви просите.";
+"NSPhotoLibraryAddUsageDescription" = "Зберігайте зображення та відео із Senko у свою фототеку.";
+"NSHealthShareUsageDescription" = "Дозвольте Senko читати медичні записи для виконання завдань, про які ви просите.";
+"NSHealthUpdateUsageDescription" = "Дозвольте Senko додавати медичні записи на ваш запит.";
+"NSContactsUsageDescription" = "Дозвольте Senko знаходити та оновлювати контакти на ваш запит.";
+"NSAppleMusicUsageDescription" = "Дозвольте Senko переглядати вашу музичну медіатеку та керувати відтворенням на ваш запит.";
+"NSMicrophoneUsageDescription" = "Записуйте свій голос для голосових повідомлень і розмов.";
+"NSSpeechRecognitionUsageDescription" = "Перетворюйте мовлення на текст повідомлень.";
+"NSHomeKitUsageDescription" = "Дозвольте Senko перевіряти аксесуари програми «Дім» і керувати ними на ваш запит.";
+"NSAlarmKitUsageDescription" = "Дозвольте Senko створювати будильники та керувати ними на ваш запит.";
+"NSLocalNetworkUsageDescription" = "Підключайтеся до провайдерів ШІ та інших сервісів у вашій локальній мережі.";
+"NSMotionUsageDescription" = "Читайте дані датчиків руху для виконання завдань, про які ви просите.";

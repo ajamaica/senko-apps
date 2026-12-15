@@ -1,0 +1,828 @@
+{
+  "suggestions": {
+    "labels": "1|Ask Senko|Back|Browser menu|Cancel|Clear address|Clear tabs and data|Edit search|Fixture query|Fixture suggestion|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "Fixture query",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "editing-back": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "close": {
+    "labels": "",
+    "inputs": "",
+    "disabled": "",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "dismiss"
+  },
+  "initial": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "menu": {
+    "labels": "1|Ask Senko|Back|Bookmarks|Browser|Browser menu|Chats|Clear tabs and data|Close|Close browser|Close sheet|Downloads|Drag handle|Forward|History|New Tab|Open tabs: 1|S|Search or enter address|Settings|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "loaded": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "find-empty": {
+    "labels": "1|Back|Browser menu|Clear tabs and data|Done|Find in Page|Forward|Next match|Open tabs: 1|Previous match",
+    "inputs": "",
+    "disabled": "Back|Forward|Next match|Previous match",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "find-matches": {
+    "labels": "1|1 of 3|Back|Browser menu|Clear tabs and data|Done|Find in Page|Forward|Next match|Open tabs: 1|Previous match",
+    "inputs": "alpha",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "find-next": {
+    "labels": "1|2 of 3|Back|Browser menu|Clear tabs and data|Done|Find in Page|Forward|Next match|Open tabs: 1|Previous match",
+    "inputs": "alpha",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "zoom": {
+    "labels": "1|100%|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Done|Forward|Open tabs: 1|Reload|Search or enter address|Share|Zoom|Zoom in|Zoom out",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "textZoom": 100
+  },
+  "zoom-in": {
+    "labels": "1|110%|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Done|Forward|Open tabs: 1|Reload|Search or enter address|Share|Zoom|Zoom in|Zoom out",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "textZoom": 110
+  },
+  "zoom-out": {
+    "labels": "1|100%|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Done|Forward|Open tabs: 1|Reload|Search or enter address|Share|Zoom|Zoom in|Zoom out",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "textZoom": 100
+  },
+  "chats": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "chats"
+  },
+  "loaded-menu": {
+    "labels": "1|127.0.0.1|Add Bookmark|Ask Senko|Back|Bookmarks|Browser menu|Chats|Clear tabs and data|Close|Close browser|Close sheet|Desktop Site|Downloads|Drag handle|Find in Page|Fixture Browser Page|Forward|History|New Tab|Open tabs: 1|Reload|Search or enter address|Settings|Share|Zoom",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "share": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "launches": 1,
+    "fallbackMonitor": 0,
+    "outerAction": "android.intent.action.CHOOSER",
+    "action": "android.intent.action.SEND",
+    "type": "text/plain",
+    "text": "http://127.0.0.1:PORT/first"
+  },
+  "tabs": {
+    "labels": "+|1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Close sheet|Close tab|Drag handle|Forward|New Tab|Open tabs: 1|Search or enter address|Tabs|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "new-tab": {
+    "labels": "2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 2|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": ""
+  },
+  "two-tabs": {
+    "labels": "+|2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Close sheet|Close tab|Drag handle|Forward|New Tab|Open tabs: 2|Search or enter address|Tabs|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": ""
+  },
+  "close-first-tab": {
+    "labels": "+|1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Close sheet|Close tab|Drag handle|Forward|New Tab|Open tabs: 1|Search or enter address|Tabs|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "close-last-tab": {
+    "labels": "+|1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Close sheet|Close tab|Drag handle|Forward|New Tab|Open tabs: 1|Search or enter address|Tabs|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "tabs-back": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "child-history": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear|Clear tabs and data|Close browser|Close sheet|Done|Drag handle|Forward|History|History is kept for 7 days|No browsing history|Open tabs: 1|Search history|Search or enter address|senko",
+    "inputs": "|",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "return-history": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "child-downloads": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Close sheet|Downloads|Drag handle|Forward|No downloads|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "return-downloads": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "child-bookmarks": {
+    "labels": "1|Ask Senko|Back|Bookmarks|Browser menu|Clear tabs and data|Close browser|Close sheet|Drag handle|Forward|No bookmarks yet|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "return-bookmarks": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "child-settings": {
+    "labels": "1|412 × 915|Apply|Ask Senko|Back|Browser Settings|Browser menu|Clear All Cookies & Data|Clear tabs and data|Close browser|Close sheet|Cookies & Website Data|Custom|Default (auto by UA)|Desktop Chrome (Linux)|Done|Drag handle|Forward|Idle Tab Timeout|Minutes|Mobile Chrome (Android)|Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36|Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36|No cookies stored|Not set|Open tabs: 1|Search or enter address|Set your own width × height|Unused tabs are closed after this many minutes to free memory. (default 15, range 1–240).|User Agent|Using UA default 412 × 915. Set a custom size to override.|Web Viewport|senko",
+    "inputs": "|15",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "return-settings": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "fire-confirm": {
+    "labels": "1|Ask Senko|Back|Browser menu|Cancel|Clear|Clear tabs and data|Close all tabs and clear data?|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share|This closes your tabs and clears browsing history, cookies, and site data.",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "fire-cancel": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "cookiePresent": true
+  },
+  "fire-cleared": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "cookiePresent": false,
+    "historyCount": 0
+  },
+  "zoom-upper": {
+    "labels": "1|300%|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Done|Forward|Open tabs: 1|Reload|Search or enter address|Share|Zoom|Zoom in|Zoom out",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward|Zoom in",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "textZoom": 300
+  },
+  "zoom-lower": {
+    "labels": "1|50%|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Done|Forward|Open tabs: 1|Reload|Search or enter address|Share|Zoom|Zoom in|Zoom out",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward|Zoom out",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "textZoom": 50
+  },
+  "zoom-closed": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "textZoom": 50
+  },
+  "zoom-reopened": {
+    "labels": "1|50%|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Done|Forward|Open tabs: 1|Reload|Search or enter address|Share|Zoom|Zoom in|Zoom out",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward|Zoom out",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "textZoom": 50
+  },
+  "find-previous": {
+    "labels": "1|3 of 3|Back|Browser menu|Clear tabs and data|Done|Find in Page|Forward|Next match|Open tabs: 1|Previous match",
+    "inputs": "alpha",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "find-none": {
+    "labels": "1|Back|Browser menu|Clear tabs and data|Done|Find in Page|Forward|Next match|No matches|Open tabs: 1|Previous match",
+    "inputs": "no fixture matches",
+    "disabled": "Back|Forward|Next match|Previous match",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "address-edit": {
+    "labels": "1|Ask Senko|Back|Browser menu|Cancel|Clear address|Clear tabs and data|Forward|Open tabs: 1|Search or enter address",
+    "inputs": "http://127.0.0.1:PORT/first",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "selectionStart": 0,
+    "selectionEndOffset": 0,
+    "selectionAll": true
+  },
+  "address-cleared": {
+    "labels": "1|Ask Senko|Back|Browser menu|Cancel|Clear tabs and data|Forward|Open tabs: 1|Search or enter address",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "address-cancelled": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/first"
+  },
+  "no-callbacks": {
+    "labels": "1|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "no-callbacks-menu": {
+    "labels": "1|Back|Bookmarks|Browser|Browser menu|Clear tabs and data|Close|Close browser|Close sheet|Downloads|Drag handle|Forward|History|New Tab|Open tabs: 1|S|Search or enter address|Settings|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "bookmark-added": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "bookmarked": true
+  },
+  "bookmark-list": {
+    "labels": "1|127.0.0.1|Ask Senko|Back|Bookmarks|Browser menu|Clear tabs and data|Close browser|Close sheet|Delete bookmark|Drag handle|Fixture Browser Page|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "start-bookmarked": {
+    "labels": "1|127.0.0.1|2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Favorites|Forward|Frequently Visited|Open tabs: 2|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": ""
+  },
+  "navigation-first": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/first",
+    "nativeBack": false,
+    "nativeForward": false,
+    "managerBack": false,
+    "historyIndex": 0,
+    "historyUrls": "http://127.0.0.1:PORT/first",
+    "class": "android.webkit.WebView",
+    "backOwner": "android.webkit.WebView"
+  },
+  "navigation-link": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/second",
+    "nativeBack": false,
+    "nativeForward": false,
+    "managerBack": false,
+    "historyIndex": 1,
+    "historyUrls": "http://127.0.0.1:PORT/first|http://127.0.0.1:PORT/second",
+    "class": "android.webkit.WebView",
+    "backOwner": "android.webkit.WebView"
+  },
+  "navigation-address": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/first",
+    "nativeBack": true,
+    "nativeForward": false,
+    "managerBack": true,
+    "historyIndex": 2,
+    "historyUrls": "http://127.0.0.1:PORT/first|http://127.0.0.1:PORT/second|http://127.0.0.1:PORT/first",
+    "class": "android.webkit.WebView",
+    "backOwner": "android.webkit.WebView"
+  },
+  "navigation-back": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/second",
+    "nativeBack": false,
+    "nativeForward": true,
+    "managerBack": false,
+    "historyIndex": 1,
+    "historyUrls": "http://127.0.0.1:PORT/first|http://127.0.0.1:PORT/second|http://127.0.0.1:PORT/first",
+    "class": "android.webkit.WebView",
+    "backOwner": "android.webkit.WebView"
+  },
+  "navigation-forward": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/first",
+    "nativeBack": true,
+    "nativeForward": false,
+    "managerBack": true,
+    "historyIndex": 2,
+    "historyUrls": "http://127.0.0.1:PORT/first|http://127.0.0.1:PORT/second|http://127.0.0.1:PORT/first",
+    "class": "android.webkit.WebView",
+    "backOwner": "android.webkit.WebView"
+  },
+  "hardware-back-loaded": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/second"
+  },
+  "agent-busy": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|Senko is browsing|Takeover|senko",
+    "inputs": "",
+    "disabled": "1|Back|Clear tabs and data|Forward|Open tabs: 1|Search or enter address|Senko is browsing|Takeover",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "busy": true
+  },
+  "agent-takeover": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "busy": false
+  },
+  "gesture-second": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/second"
+  },
+  "gesture-back": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/first"
+  },
+  "gesture-forward": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/second"
+  },
+  "favorite-open": {
+    "labels": "2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 2|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/first"
+  },
+  "bookmark-deleted": {
+    "labels": "2|Ask Senko|Back|Bookmarks|Browser menu|Clear tabs and data|Close browser|Close sheet|Drag handle|Forward|No bookmarks yet|Open tabs: 2|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": "",
+    "bookmarked": false
+  },
+  "suggestion-filled": {
+    "labels": "1|Ask Senko|Back|Browser menu|Cancel|Clear address|Clear tabs and data|Edit search|Fixture suggestion|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "Fixture suggestion",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "desktop-toggle": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "profile": "DESKTOP_CHROME",
+    "viewportWidth": 1280
+  },
+  "mobile-toggle": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "profile": "MOBILE_CHROME",
+    "viewportWidth": 412
+  },
+  "download-badge": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "download-menu": {
+    "labels": "1|2|Ask Senko|Back|Bookmarks|Browser|Browser menu|Chats|Clear tabs and data|Close|Close browser|Close sheet|Downloads|Drag handle|Forward|History|New Tab|Open tabs: 1|S|Search or enter address|Settings|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "download-seen": {
+    "labels": "1|42 B|Ask Senko|Back|Browser menu|Clear|Clear tabs and data|Close browser|Close sheet|Downloads|Drag handle|Forward|Open|Open tabs: 1|Search or enter address|fixture-one.txt|fixture-two.txt|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "seen": true
+  },
+  "download-badge-cleared": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "domain-labels": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "case-0": "",
+    "case-1": "example.com",
+    "case-2": "WWW.Example.COM",
+    "case-3": "m.example.com",
+    "case-4": "mobile.example.com",
+    "case-5": "m.example.com",
+    "case-6": "localhost",
+    "case-7": "127.0.0.1",
+    "case-8": "127.0.0.1:8080",
+    "case-9": "example.com:443",
+    "case-10": "",
+    "case-11": "  www.example.com  ",
+    "case-12": "https://www.example.com/path",
+    "case-13": "about:blank",
+    "case-14": "a.b.example.co.uk",
+    "case-15": "xn--bcher-kva.example",
+    "case-16": "bücher.example",
+    "case-17": "EXAMPLE.COM",
+    "case-18": "[::1]",
+    "case-19": "www.example.com"
+  },
+  "loading": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|Share|Stop",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "loading": true
+  },
+  "loading-stopped": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "loading": false
+  },
+  "agent-two-busy": {
+    "labels": "2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 2|Search or enter address|Senko is browsing|Takeover|senko",
+    "inputs": "",
+    "disabled": "2|Back|Clear tabs and data|Forward|Open tabs: 2|Search or enter address|Senko is browsing|Takeover",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": "",
+    "busy": true,
+    "inUse": "true, true"
+  },
+  "agent-two-takeover": {
+    "labels": "2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 2|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": "",
+    "busy": false,
+    "inUse": "false, false"
+  },
+  "agent-two-menu": {
+    "labels": "2|Ask Senko|Back|Bookmarks|Browser|Browser menu|Chats|Clear tabs and data|Close|Close browser|Close sheet|Downloads|Drag handle|Forward|History|New Tab|Open tabs: 2|S|Search or enter address|Settings|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": ""
+  },
+  "active-download": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share|fixture-download.zip",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "keyboard-escape": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "addressIme": "Go"
+  },
+  "fire-reopen-routing": {
+    "newURL": "",
+    "oldURL": "http://127.0.0.1:PORT/second"
+  },
+  "fire-storage-cleared": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "storage": "null"
+  },
+  "page-touch-editing": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share",
+    "inputs": "127.0.0.1",
+    "disabled": "Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "url": "http://127.0.0.1:PORT/second"
+  },
+  "unknown-download": {
+    "labels": "1|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 1|Reload|Search or enter address|Share|fixture-unknown.zip",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "indicators": 1,
+    "indeterminate": 1
+  },
+  "find-ime-next": {
+    "labels": "1|2 of 3|Back|Browser menu|Clear tabs and data|Done|Find in Page|Forward|Next match|Open tabs: 1|Previous match",
+    "inputs": "alpha",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "",
+    "findIme": "Search"
+  },
+  "find-enter-next": {
+    "labels": "1|3 of 3|Back|Browser menu|Clear tabs and data|Done|Find in Page|Forward|Next match|Open tabs: 1|Previous match",
+    "inputs": "alpha",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "find-enter-wrap": {
+    "labels": "1|1 of 3|Back|Browser menu|Clear tabs and data|Done|Find in Page|Forward|Next match|Open tabs: 1|Previous match",
+    "inputs": "alpha",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "find-to-zoom": {
+    "labels": "1|100%|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Done|Forward|Open tabs: 1|Reload|Search or enter address|Share|Zoom|Zoom in|Zoom out",
+    "inputs": "127.0.0.1",
+    "disabled": "Back|Forward",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "zoom-to-find": {
+    "labels": "1|Back|Browser menu|Clear tabs and data|Done|Find in Page|Forward|Next match|Open tabs: 1|Previous match",
+    "inputs": "",
+    "disabled": "Back|Forward|Next match|Previous match",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": ""
+  },
+  "busy-system-back": {
+    "labels": "",
+    "inputs": "",
+    "disabled": "",
+    "tabs": 1,
+    "selectedIndex": 0,
+    "events": "dismiss",
+    "url": "http://127.0.0.1:PORT/second",
+    "busy": true,
+    "canGoBack": true
+  },
+  "find-create-tab": {
+    "labels": "1|127.0.0.1|2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Frequently Visited|Open tabs: 2|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": ""
+  },
+  "find-select-tab": {
+    "labels": "1|127.0.0.1|2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Frequently Visited|Open tabs: 2|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": ""
+  },
+  "history-before-clear": {
+    "labels": "1|127.0.0.1|2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Frequently Visited|Open tabs: 2|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": ""
+  },
+  "history-after-clear": {
+    "labels": "2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Open tabs: 2|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": "",
+    "historyCount": 0
+  },
+  "zoom-create-tab": {
+    "labels": "1|127.0.0.1|2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Frequently Visited|Open tabs: 2|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": ""
+  },
+  "zoom-select-tab": {
+    "labels": "1|127.0.0.1|2|Ask Senko|Back|Browser menu|Clear tabs and data|Close browser|Forward|Frequently Visited|Open tabs: 2|Search or enter address|senko",
+    "inputs": "",
+    "disabled": "Back|Forward",
+    "tabs": 2,
+    "selectedIndex": 1,
+    "events": ""
+  }
+}

@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko nutzt deinen Standort, um Automationen an von dir gewählten Orten auszuführen und Aufgaben im Hintergrund weiterlaufen zu lassen.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko nutzt deinen Standort, um Automationen an von dir gewählten Orten auszuführen und Aufgaben im Hintergrund weiterlaufen zu lassen.";
+"NSCalendarsUsageDescription" = "Erlaube Senko, auf deinen Wunsch Kalenderereignisse zu lesen und zu ändern.";
+"NSCalendarsFullAccessUsageDescription" = "Erlaube Senko, auf deinen Wunsch Kalenderereignisse zu lesen und zu ändern.";
+"NSRemindersUsageDescription" = "Erlaube Senko, auf deinen Wunsch Erinnerungen zu lesen und zu ändern.";
+"NSRemindersFullAccessUsageDescription" = "Erlaube Senko, auf deinen Wunsch Erinnerungen zu lesen und zu ändern.";
+"NSCameraUsageDescription" = "Nutze die Kamera, um Fotos zu Chats hinzuzufügen und Codes zu scannen.";
+"NSPhotoLibraryUsageDescription" = "Erlaube Senko, für deine angeforderten Aufgaben auf deine Fotomediathek zuzugreifen.";
+"NSPhotoLibraryAddUsageDescription" = "Speichere Bilder und Videos aus Senko in deiner Fotomediathek.";
+"NSHealthShareUsageDescription" = "Erlaube Senko, für deine angeforderten Aufgaben Gesundheitsdaten zu lesen.";
+"NSHealthUpdateUsageDescription" = "Erlaube Senko, auf deinen Wunsch Gesundheitsdaten hinzuzufügen.";
+"NSContactsUsageDescription" = "Erlaube Senko, auf deinen Wunsch Kontakte zu suchen und zu aktualisieren.";
+"NSAppleMusicUsageDescription" = "Erlaube Senko, auf deinen Wunsch deine Musikmediathek zu durchsuchen und die Wiedergabe zu steuern.";
+"NSMicrophoneUsageDescription" = "Nimm deine Stimme für Sprachnachrichten und Sprachgespräche auf.";
+"NSSpeechRecognitionUsageDescription" = "Wandle deine Sprache in Nachrichtentext um.";
+"NSHomeKitUsageDescription" = "Erlaube Senko, auf deinen Wunsch dein Home-Zubehör zu prüfen und zu steuern.";
+"NSAlarmKitUsageDescription" = "Erlaube Senko, auf deinen Wunsch Wecker zu erstellen und zu verwalten.";
+"NSLocalNetworkUsageDescription" = "Verbinde dich mit KI-Anbietern und anderen Diensten in deinem lokalen Netzwerk.";
+"NSMotionUsageDescription" = "Lies Bewegungssensordaten für deine angeforderten Aufgaben.";

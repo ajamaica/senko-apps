@@ -1,0 +1,9 @@
+<?xml version="1.0" ?>
+<!-- RemoteViews uses framework ImageView; app:tint requires AppCompat inflation. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="UseAppTint" android:id="@+id/artifact_widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal" android:paddingHorizontal="12dp" android:background="@drawable/widget_background">
+    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/senko_mark" android:tint="@color/widget_accent" android:importantForAccessibility="no"/>
+    <TextView android:id="@+id/artifact_widget_empty" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="8dp" android:text="@string/artifact_widget_empty" android:textColor="@color/widget_secondary" android:textSize="13sp" android:maxLines="2"/>
+    <TextView android:id="@+id/artifact_widget_item_0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingHorizontal="10dp" android:textColor="@color/widget_ink" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+    <TextView android:id="@+id/artifact_widget_item_1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingHorizontal="10dp" android:textColor="@color/widget_ink" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+</LinearLayout>

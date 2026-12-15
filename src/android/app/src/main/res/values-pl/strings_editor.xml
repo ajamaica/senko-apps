@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">Gotowe</string>
+    <string name="editor_saved">Zapisano</string>
+    <string name="editor_editing">Edytowanie…</string>
+    <string name="editor_not_saved">Nie zapisano</string>
+    <string name="editor_rename">Zmień nazwę</string>
+    <string name="editor_rename_menu">Zmień nazwę…</string>
+    <string name="editor_close_panel">Zamknij panel</string>
+    <string name="editor_eyedropper">Kroplomierz</string>
+    <string name="editor_color_custom">Niestandardowe…</string>
+    <string name="editor_color_white">Biały</string>
+    <string name="editor_color_black">Czarny</string>
+    <string name="editor_color_ember">Żar</string>
+    <string name="editor_color_slate">Łupek</string>
+    <string name="editor_color_dialog_title">Własny kolor</string>
+    <string name="editor_hue">Odcień</string>
+    <string name="editor_saturation">Nasycenie</string>
+    <string name="editor_brightness">Jasność</string>
+    <string name="editor_opacity">Krycie</string>
+    <string name="editor_apply">Zastosuj</string>
+    <string name="editor_cancel">Anuluj</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">Historia</string>
+    <string name="editor_history_current">Bieżący krok</string>
+    <string name="editor_history_undone">Cofnięto</string>
+    <string name="editor_ask">Zapytaj Senko</string>
+    <string name="editor_ask_settings">Otwórz ustawienia AI</string>
+    <string name="editor_ask_updated">Zaktualizowane przez Senko</string>
+    <string name="editor_ask_undo">Cofnij</string>
+    <string name="editor_chat_about">Dotyczy: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="one">Wcześniej w tym dokumencie · %d wiadomość</item>
+        <item quantity="few">Wcześniej w tym dokumencie · %d wiadomości</item>
+        <item quantity="many">Wcześniej w tym dokumencie · %d wiadomości</item>
+        <item quantity="other">Wcześniej w tym dokumencie · %d wiadomości</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="one">Wcześniej w tym czacie · %d wiadomość</item>
+        <item quantity="few">Wcześniej w tym czacie · %d wiadomości</item>
+        <item quantity="many">Wcześniej w tym czacie · %d wiadomości</item>
+        <item quantity="other">Wcześniej w tym czacie · %d wiadomości</item>
+    </plurals>
+    <string name="editor_chat_minimize">Minimalizuj „Zapytaj Senko”</string>
+    <string name="browser_ask_working">Przetwarzanie…</string>
+    <string name="editor_chat_expand">Rozwiń</string>
+    <string name="editor_chat_collapse">Zwiń</string>
+    <string name="editor_chat_model">Model</string>
+    <string name="editor_chat_remove">Usuń %1$s</string>
+    <string name="editor_chat_resize">Zmień rozmiar panelu Zapytaj Senko</string>
+    <string name="editor_chat_collapsed">Zwinięte</string>
+    <string name="editor_chat_half">Połowa wysokości</string>
+    <string name="editor_chat_full">Pełna wysokość</string>
+    <string name="editor_chat_close">Zamknij „Zapytaj Senko”</string>
+</resources>

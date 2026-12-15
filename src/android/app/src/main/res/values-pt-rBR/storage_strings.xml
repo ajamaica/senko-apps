@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_incomplete">Não foi possível ler ou apagar alguns arquivos. Os tamanhos exibidos podem estar incompletos.</string>
+</resources>

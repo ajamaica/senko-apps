@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">डिवाइस पर चलने वाले मॉडल</string>
+    <string name="local_models_provider_label">डिवाइस पर</string>
+    <string name="local_models_model_label">डिवाइस पर · %1$s</string>
+    <string name="local_models_entry_subtitle">ऐसे ओपन मॉडल डाउनलोड करें जो इस फ़ोन पर ऑफ़लाइन चलते हैं</string>
+    <string name="local_models_intro">ऐसे ओपन मॉडल डाउनलोड करें जो इस फ़ोन पर ऑफ़लाइन चलते हैं। इंस्टॉल किए गए मॉडल मॉडल पिकर में दिखते हैं। API कुंजी की ज़रूरत नहीं।</string>
+    <string name="local_models_footer">मॉडल Hugging Face से डाउनलोड होते हैं। सिर्फ़ टेक्स्ट चैट और फ़ोन टूल; इमेज अटैचमेंट समर्थित नहीं हैं। छोटे मॉडल ज़्यादा गलतियाँ करते हैं।</string>
+    <string name="local_models_summary_qwen3_0_6b">सबसे छोटा डाउनलोड। सिर्फ़ छोटी चैट, कोई फ़ोन टूल नहीं।</string>
+    <string name="local_models_summary_qwen3_1_7b">तेज़ और छोटा। छोटी चैट और फ़ोन टूल के लिए बढ़िया।</string>
+    <string name="local_models_summary_gemma4_e2b">बेहतर जवाब। नया फ़ोन चाहिए।</string>
+    <string name="local_models_summary_gemma4_e4b">सबसे सक्षम। 12 GB मेमोरी वाले फ़ोन पर सबसे अच्छा।</string>
+    <string name="local_models_status_size">%1$s डाउनलोड</string>
+    <string name="local_models_status_installed">इंस्टॉल किया गया · %1$s</string>
+    <string name="local_models_status_downloading">डाउनलोड हो रहा है · %2$s में से %1$s</string>
+    <string name="local_models_status_verifying">डाउनलोड की जाँच हो रही है…</string>
+    <string name="local_models_status_too_big">%1$d GB मेमोरी चाहिए। इस फ़ोन में %2$d GB है।</string>
+    <string name="local_models_download">डाउनलोड करें</string>
+    <string name="local_models_delete_title">%1$s हटाएँ?</string>
+    <string name="local_models_delete_message">इससे %1$s खाली होगा। आप इसे बाद में फिर से डाउनलोड कर सकते हैं।</string>
+    <string name="local_models_download_failed">डाउनलोड विफल रहा। फिर से कोशिश करें।</string>
+    <string name="local_models_error_space">%1$s के लिए पर्याप्त खाली स्टोरेज नहीं है।</string>
+    <string name="local_models_error_http">डाउनलोड विफल रहा (HTTP %1$d)। बाद में फिर से कोशिश करें।</string>
+    <string name="local_models_error_corrupt">%1$s सही से डाउनलोड नहीं हुआ। इसे फिर से डाउनलोड करें।</string>
+    <string name="local_models_error_unknown">डिवाइस पर चलने वाला यह मॉडल अब उपलब्ध नहीं है।</string>
+    <string name="local_models_error_not_downloaded">%1$s इस फ़ोन पर डाउनलोड नहीं है। इसे डिवाइस पर चलने वाले मॉडल की सेटिंग्स में डाउनलोड करें।</string>
+    <string name="local_models_error_memory">%1$s के लिए कम से कम %2$d GB मेमोरी चाहिए। कोई छोटा डिवाइस पर चलने वाला मॉडल चुनें।</string>
+    <string name="local_models_error_load">%1$s इस फ़ोन पर लोड नहीं हो सका।</string>
+    <string name="local_models_error_generation">डिवाइस पर चलने वाला मॉडल गड़बड़ी के साथ रुक गया। फिर से कोशिश करें या कोई और मॉडल चुनें।</string>
+    <string name="local_models_error_empty">डिवाइस पर चलने वाले मॉडल ने कोई जवाब नहीं दिया। दूसरे शब्दों में लिखें, नई चैट शुरू करें या कोई और मॉडल चुनें।</string>
+</resources>

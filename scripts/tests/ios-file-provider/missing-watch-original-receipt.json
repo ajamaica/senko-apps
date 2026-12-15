@@ -1,0 +1,20 @@
+{
+  "ref": "a76fc1805edde5057d7013e080df3f40ce6d7431",
+  "source": {
+    "src/ios/FileProvider/AppGroupChangeWatcher.swift": "3492db91c66c22184595836a91f55a38681fe6cf5170c10144184ebe22f6e2cb"
+  },
+  "fixtures": {
+    "/Users/jarvis/Library/Caches/senko-zero/future-file-provider/MissingWatchProbe.swift": "487bd29ec5db36859e766e8635ef623a94704d7e686bba9b5b35e34c0d1c5693",
+    "/Users/jarvis/Library/Caches/senko-zero/future-file-provider/WatchServices.swift": "6d31bb095171feb630f2abb9e682d4305970d52bdb67bd2f3b0d1346d7b69400"
+  },
+  "started_at": 1794850694.527565,
+  "container_substitutions": 0,
+  "compileExit": 0,
+  "runExit": 0,
+  "records": 6,
+  "observations_sha256": "fda21744ddabbd3070a36207464d5789bbc13330f88a2759123b975961858aab",
+  "finished_at": 1794850881.670455,
+  "normalizationRoot": "/Users/jarvis/Library/Caches/senko-zero/file-provider-missing-watch-original-v1",
+  "compile_log_sha256": "22640666dc6d8c13237ab7cf4d65d46b2c08b36c22693db8a8d02dece6be6527",
+  "executable_sha256": "828b1a2f5bbe34c50fd76f9e9905f2491ece806e70ef10f5bd54bf2cda7d4c0a"
+}

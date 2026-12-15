@@ -1,0 +1,32 @@
+## blocks
+OrderedList raw="2024 was a year.\n3.14 is pi.\n1)no space\n1 space only" items="4" start="2024"
+  inline "was a year."
+  inline "14 is pi."
+  inline "no space"
+  inline "space only"
+Paragraph raw="-not a bullet\n+1 for that\n*emphasis* at start"
+  inline "-not a bullet\n+1 for that\n*emphasis* at start"
+## inline
+- "was a year."
+    text="was a year."
+    
+- "14 is pi."
+    text="14 is pi."
+    
+- "no space"
+    text="no space"
+    
+- "space only"
+    text="space only"
+    
+- "-not a bullet\n+1 for that\n*emphasis* at start"
+    text="-not a bullet\n+1 for that\nemphasis at start"
+      span[26,34) style=Italic
+    
+## fragments
+- "2024 was a year.\n3.14 is pi.\n1)no space\n1 space only\n-not a bullet\n+1 for that\n*emphasis* at start"
+## coalesced(2000)
+- "2024 was a year.\n3.14 is pi.\n1)no space\n1 space only\n-not a bullet\n+1 for that\n*emphasis* at start"
+## coalesced(40)
+- "2024 was a year.\n3.14 is pi.\n1)no space\n1 space only\n-not a bullet\n+1 for that\n*emphasis* at start"
+## safeSplit=0

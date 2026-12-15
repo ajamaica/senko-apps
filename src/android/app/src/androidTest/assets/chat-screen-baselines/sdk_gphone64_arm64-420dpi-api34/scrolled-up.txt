@@ -1,0 +1,33 @@
+text=Senko @100,1814 135x69
+text=Question number 4, with a few more words so it wraps. @278,1629 723x122
+text=Answer 3. @42,1429 200x63
+text=A second paragraph for answer 3. @42,1503 681x63
+text=Senko @100,1350 135x69
+text=Question number 3, with a few more words so it wraps. @278,1165 723x122
+text=Answer 2. @42,965 201x63
+text=A second paragraph for answer 2. @42,1039 682x63
+text=Senko @100,886 135x69
+text=Question number 2, with a few more words so it wraps. @278,701 723x122
+text=Answer 1. @42,501 191x63
+text=A second paragraph for answer 1. @42,575 672x63
+text=Senko @100,422 135x69
+text=Question number 1, with a few more words so it wraps. @278,237 723x122
+role=Button click @954,1648 94x94
+  role=Image desc=Scroll to previous message @975,1669 53x53
+role=Button click @954,1769 94x94
+  role=Image desc=Scroll to bottom @975,1790 53x53
+tag=chat.composer.field edit= click longClick setText @32,1900 1016x106
+  text=Ask Senko… @64,1918 244x69
+tag=chat.composer.attach click @64,2032 126x126
+  role=Image desc=Attach @101,2069 53x53
+tag=chat.composer.mic click longClick @743,2032 126x126
+  role=Image desc=Voice input @780,2069 53x53
+tag=chat.composer.send disabled click @890,2032 126x126
+  role=Image desc=Send @927,2069 53x53
+role=Button click @22,37 105x105
+  role=Image desc=Back @43,58 63x63
+click @169,26 217x126
+  text=Senko @169,26 172x80
+  text=Choose model @169,106 217x43
+role=Button click @954,37 105x105
+  role=Image desc=More @975,58 63x63

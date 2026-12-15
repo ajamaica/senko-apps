@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">Vastgelegde configuratiewijzigingen verschijnen hier. Sommige wijzigingen in instellingen worden niet vastgelegd.</string>
+    <string name="logs_config_latest">De nieuwste 200 records worden getoond.</string>
+</resources>

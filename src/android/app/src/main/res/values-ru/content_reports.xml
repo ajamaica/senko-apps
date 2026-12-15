@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Пожаловаться на ответ</string>
+    <string name="report_image_menu">Пожаловаться на изображение</string>
+    <string name="report_more_actions">Ещё</string>
+    <string name="report_reply_title">Пожаловаться на этот ответ</string>
+    <string name="report_image_title">Пожаловаться на это изображение</string>
+    <string name="report_reply_body">Расскажите, что не так. Ответ будет отправлен команде Senko на проверку.</string>
+    <string name="report_image_body">Расскажите, что не так. Уменьшенная копия изображения будет отправлена команде Senko на проверку.</string>
+    <string name="report_reason_offensive">Оскорбления или разжигание ненависти</string>
+    <string name="report_reason_sexual">Сексуальный контент</string>
+    <string name="report_reason_violent">Насилие или опасный контент</string>
+    <string name="report_reason_harassment">Домогательства или травля</string>
+    <string name="report_reason_misleading">Ложная или вводящая в заблуждение информация</string>
+    <string name="report_reason_other">Другое</string>
+    <string name="report_note_label">Подробности (необязательно)</string>
+    <string name="report_send">Отправить жалобу</string>
+    <string name="report_sent_toast">Спасибо. Мы рассмотрим вашу жалобу.</string>
+    <string name="report_failed_toast">Не удалось отправить жалобу. Проверьте подключение к интернету и попробуйте ещё раз.</string>
+</resources>

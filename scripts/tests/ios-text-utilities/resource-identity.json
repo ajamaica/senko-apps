@@ -1,0 +1,17 @@
+[
+  {
+    "path": "src/ios/Shared/cl100k_base.tiktoken",
+    "bytes": 1681126,
+    "sha256": "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7"
+  },
+  {
+    "path": "src/ios/Resources/jieba.dict.utf8",
+    "bytes": 5071207,
+    "sha256": "6f7d4350e8861ef4139b2e3a6fad05430c19ae71f4b8378190edecac8aae2e6a"
+  },
+  {
+    "path": "src/ios/Resources/hmm_model.utf8",
+    "bytes": 519739,
+    "sha256": "f17790586ac86dd048c8adffed052c4bd2b28ed0682972c1275e59040c0589a7"
+  }
+]

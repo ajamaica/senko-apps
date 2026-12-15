@@ -1,0 +1,18 @@
+{
+  "source_commit": "33894e2e8a8beba2ad722ffaedfa9072f73696da",
+  "focused_gate": "replacement-focused-gate.json",
+  "containing_gate": "full-app-gate.json",
+  "tests": 95,
+  "suites": {
+    "CorrectionAdmissionCharacterizationTests": 10,
+    "CorrectionPromptCharacterizationTests": 13,
+    "SharedMarkupBoundaryTests": 2,
+    "SharedTextBoundaryTests": 1,
+    "SharedTokenConcurrencyTests": 1,
+    "SharedTokenMediaTests": 1,
+    "SpeechSegmenterTests": 27,
+    "TextSegmenterTests": 17,
+    "VoiceCorrectionCharacterizationTests": 23
+  },
+  "note": "All 95 focused tests are in the full gate. Runs overlap and are not additive coverage."
+}

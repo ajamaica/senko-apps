@@ -1,0 +1,30 @@
+/* Siri invocation phrases for SenkoShortcutsProvider (AppShortcuts).
+   Keys must match the code phrases exactly, with `\(.applicationName)`
+   spelled `${applicationName}`. Legacy .strings format (not .xcstrings)
+   because the deployment target is iOS 16. */
+
+"Ask ${applicationName}" = "${applicationName} से पूछो";
+"Ask ${applicationName} a question" = "${applicationName} से एक सवाल पूछो";
+"Talk to ${applicationName}" = "${applicationName} से बात करो";
+"New ${applicationName} chat" = "नई ${applicationName} चैट";
+"Run a ${applicationName} quick task" = "${applicationName} का क्विक टास्क चलाओ";
+"Use ${applicationName} quick task" = "${applicationName} क्विक टास्क इस्तेमाल करो";
+"Run ${task} in ${applicationName}" = "${applicationName} में ${task} चलाओ";
+"Send a prompt to ${applicationName}" = "${applicationName} को प्रॉम्प्ट भेजो";
+"Ask ${applicationName} something" = "${applicationName} से कुछ पूछो";
+"Start a ${applicationName} task" = "${applicationName} टास्क शुरू करो";
+"List ${applicationName} sessions" = "${applicationName} के सेशन दिखाओ";
+"Show ${applicationName} chats" = "${applicationName} की चैट दिखाओ";
+"Follow up a ${applicationName} session" = "${applicationName} सेशन में आगे पूछो";
+"Continue a ${applicationName} session" = "${applicationName} सेशन जारी रखो";
+"Open a ${applicationName} session" = "${applicationName} सेशन खोलो";
+"Open ${session} in ${applicationName}" = "${applicationName} में ${session} खोलो";
+"Continue ${session} in ${applicationName}" = "${applicationName} में ${session} जारी रखो";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "${applicationName} में आर्टिफ़ैक्ट खोलो";
+"Open ${artifact} in ${applicationName}" = "${applicationName} में ${artifact} खोलो";
+"Start a voice conversation with ${applicationName}" = "${applicationName} से वॉइस बातचीत शुरू करो";
+"Speak to ${applicationName}" = "${applicationName} से बोलो";
+"Stop the current ${applicationName} task" = "${applicationName} का मौजूदा टास्क रोको";
+"Stop a task in ${applicationName}" = "${applicationName} में टास्क रोको";

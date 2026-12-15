@@ -1,0 +1,25 @@
+text=Both are fixed now. @42,1170 588x95
+text=1.   @63,928 74x103
+text= core  — a missing import. @137,928 901x95
+text=2.   @63,1036 88x103
+text= app  — a lint error. @151,1036 887x95
+text=The build failed in two modules: @42,817 982x95
+state=Completed click longClick @42,693 602x111
+  text=Run the build @132,693 367x111
+  text=12s @520,694 92x110
+text=Senko @100,567 201x103
+text=Can you check the build and summarise what failed? @278,237 723x267
+tag=chat.composer.field edit=Bigger text click longClick setText @32,1880 1016x126
+tag=chat.composer.attach click @64,2032 126x126
+  role=Image desc=Attach @101,2069 53x53
+tag=chat.composer.mic click longClick @743,2032 126x126
+  role=Image desc=Voice input @780,2069 53x53
+tag=chat.composer.send click @890,2032 126x126
+  role=Image desc=Send @927,2069 53x53
+role=Button click @22,37 105x105
+  role=Image desc=Back @43,58 63x63
+click @169,3 355x173
+  text=Senko @169,3 226x104
+  text=Choose model @169,107 355x69
+role=Button click @954,37 105x105
+  role=Image desc=More @975,58 63x63

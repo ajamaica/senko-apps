@@ -1,0 +1,25 @@
+name: iOS simulator configuration
+on:
+  pull_request:
+    paths:
+      - 'src/ios/Senko.xcodeproj/project.pbxproj'
+      - 'scripts/tests/test_ios_simulator_architectures.py'
+      - '.github/workflows/ios-simulator-configuration.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/ios/Senko.xcodeproj/project.pbxproj'
+      - 'scripts/tests/test_ios_simulator_architectures.py'
+      - '.github/workflows/ios-simulator-configuration.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  architecture-policy:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: plutil -lint src/ios/Senko.xcodeproj/project.pbxproj
+      - run: python3 scripts/tests/test_ios_simulator_architectures.py -v

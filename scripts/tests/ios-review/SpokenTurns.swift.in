@@ -1,0 +1,120 @@
+import Foundation
+import Combine
+// AVAudioSession is iOS-only; model its interruption notification on the host.
+enum AVAudioSession {
+    static let interruptionNotification = Notification.Name("test.audio.interruption")
+    enum InterruptionType: UInt { case began = 1, ended = 0 }
+}
+let AVAudioSessionInterruptionTypeKey = "AVAudioSessionInterruptionTypeKey"
+@MainActor enum CallbackQueue {
+    static var callbacks: [@MainActor () -> Void] = []
+    static func enqueue(_ work: @escaping @MainActor () -> Void) { callbacks.append(work) }
+    static func runLast() { if !callbacks.isEmpty { callbacks.removeLast()() } }
+    static func drain() { while !callbacks.isEmpty { callbacks.removeFirst()() } }
+}
+enum VoiceLog {static func log(_ s:String){}}
+enum SegmentEndReason {case silenceDetected,maxLengthReached,manualFlush}
+@MainActor final class VAD {func stop(){}}
+@MainActor final class VoiceModePreference {static let shared=VoiceModePreference();var isCapturing=false}
+@MainActor final class VoiceInputViewModel:ObservableObject {
+enum State:Equatable{case waiting,recording}
+@Published var state=State.waiting
+@Published var permissionDenied=false
+@Published var startError:String?=nil
+@Published var transcribeError:String?=nil
+@Published var finalUtteranceToken=0
+var transcript=""
+var isEditingTranscript=false
+var conversationalCapture=true
+var pendingSegments:[Data]=[]
+var listeningLabelToken=0
+var recordingTipIndex=0
+@Published var isTranscribing=false
+let vad=VAD()
+static let minSegmentSeconds=2.0
+static func wavDurationSeconds(_ d:Data)->Double{2}
+static func mergeWavSegments(_ ds:[Data])->Data?{ds.first}
+func cancelPendingForceFlush(){};func cancelTipCycle(){};func cancelTotalRecordingTimer(){};func schedulePendingForceFlush(){}
+enum Failure {case tooShort(seconds:Double)}
+func report(_ f:Failure){}
+func clearAndRearm(){transcript="";state = .waiting}
+func transcribeMerged(_ d:Data?) { isTranscribing = true }
+func finishTranscription(_ text: String?) {
+    if let text { transcript = text; finalUtteranceToken &+= 1 }
+    isTranscribing = false
+}
+@@VOICE_SEGMENT@@
+
+}
+enum Mode{case meeting,translate,assistant}
+enum VoiceTurnDirection {static func hypotheses(for:String,first:String,second:String)->[String:Double]{[:]};static func resolve(selected:Int,first:String,second:String,hypotheses:[String:Double])->Int{selected}}
+@MainActor final class VoiceWorkspaceModel: ObservableObject {
+let input=VoiceInputViewModel()
+var mode=Mode.translate
+var running=true
+var busy=false
+var speaking=false
+var firstLanguage="en-US",secondLanguage="es-MX"
+var speaker=0
+var subscriptions=Set<AnyCancellable>()
+var translated:[String]=[]
+var error:String?
+var scheduledListening=0
+func pause(){running=false}
+func scheduleListening(){scheduledListening += 1}
+@@VOICE_SETTLE@@
+init(){
+@@VOICE_SUBSCRIPTIONS@@
+
+}
+func askSenko(_ text:String){busy = true; translated.append(text)}
+func translate(_ text:String,side:Int,spoken:Bool){busy = true; translated.append(text)}
+@@VOICE_RECEIVED@@
+
+}
+@main struct Main {
+@MainActor static func drain() async { CallbackQueue.drain() }
+@MainActor static func main() async throws {
+    for mode in [Mode.translate, .assistant] {
+        let model = VoiceWorkspaceModel()
+        model.mode = mode
+        model.input.state = .recording
+        model.input.handleSegment(Data([1]), reason: .silenceDetected)
+        await drain()
+        print("R19: ASR pending, workspace running=\(model.running)")
+        require(model.running, "silence auto-stop must preserve the pending spoken turn")
+        model.input.finishTranscription("Hello, how are you?")
+        // Deliberately run the ASR-idle callback before the final-turn callback.
+        // Unstructured actor Tasks do not promise the publication order.
+        CallbackQueue.runLast()
+        await drain()
+        require(model.translated == ["Hello, how are you?"], "recognized speech must create exactly one turn")
+    }
+    let failed = VoiceWorkspaceModel()
+    failed.input.state = .recording
+    failed.input.handleSegment(Data([1]), reason: .silenceDetected)
+    await drain()
+    failed.input.transcribeError = "recognition failed"
+    failed.input.finishTranscription(nil)
+    await drain()
+    require(!failed.running && failed.translated.isEmpty, "failed recognition must settle the stopped capture")
+    #if REARM_TRANSLATION_CAPTURE
+    let empty = VoiceWorkspaceModel()
+    empty.input.state = .recording
+    empty.input.handleSegment(Data([1]), reason: .silenceDetected)
+    await drain()
+    empty.input.finishTranscription(nil)
+    await drain()
+    require(empty.running && empty.scheduledListening > 0 && empty.translated.isEmpty,
+            "empty recognition without an error must rearm translation capture")
+    #endif
+    let paused = VoiceWorkspaceModel()
+    paused.input.state = .recording
+    paused.input.handleSegment(Data([1]), reason: .silenceDetected)
+    paused.running = false
+    paused.input.finishTranscription("do not send after pause")
+    await drain()
+    require(paused.translated.isEmpty, "explicit pause must still reject a late ASR result")
+    print("R19 PASS")
+}
+}

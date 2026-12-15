@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">Połączony folder już używa tej nazwy.</string>
+    <string name="mount_name_normalized">Zapis jako: %1$s</string>
+    <string name="mount_save_failed">Nie udało się zapisać zmian. Sprawdź nazwę i spróbuj ponownie.</string>
+    <string name="mount_badge_unavailable">Niedostępny</string>
+    <string name="shared_folder_readonly">Tylko do odczytu</string>
+</resources>

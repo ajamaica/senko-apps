@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">已連接的資料夾已使用此名稱。</string>
+    <string name="mount_name_normalized">儲存為：%1$s</string>
+    <string name="mount_save_failed">無法儲存這些變更。請檢查名稱後再試一次。</string>
+    <string name="mount_badge_unavailable">無法使用</string>
+    <string name="shared_folder_readonly">唯讀</string>
+</resources>

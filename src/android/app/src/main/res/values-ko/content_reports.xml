@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">답변 신고</string>
+    <string name="report_image_menu">이미지 신고</string>
+    <string name="report_more_actions">더 보기</string>
+    <string name="report_reply_title">이 답변 신고</string>
+    <string name="report_image_title">이 이미지 신고</string>
+    <string name="report_reply_body">어떤 문제가 있는지 알려 주세요. 검토를 위해 이 답변이 Senko 팀에 전송됩니다.</string>
+    <string name="report_image_body">어떤 문제가 있는지 알려 주세요. 검토를 위해 이 이미지의 축소 사본이 Senko 팀에 전송됩니다.</string>
+    <string name="report_reason_offensive">불쾌감을 주거나 혐오를 조장하는 내용</string>
+    <string name="report_reason_sexual">성적인 내용</string>
+    <string name="report_reason_violent">폭력적이거나 위험한 내용</string>
+    <string name="report_reason_harassment">괴롭힘 또는 따돌림</string>
+    <string name="report_reason_misleading">허위 또는 오해를 유발하는 내용</string>
+    <string name="report_reason_other">기타 문제</string>
+    <string name="report_note_label">상세 내용(선택 사항)</string>
+    <string name="report_send">신고 전송</string>
+    <string name="report_sent_toast">감사합니다. 검토하겠습니다.</string>
+    <string name="report_failed_toast">신고를 전송하지 못했습니다. 연결을 확인하고 다시 시도해 주세요.</string>
+</resources>

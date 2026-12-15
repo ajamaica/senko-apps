@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko folosește locația ta pentru a rula automatizări în locurile alese și pentru a continua sarcinile în fundal.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko folosește locația ta pentru a rula automatizări în locurile alese și pentru a continua sarcinile în fundal.";
+"NSCalendarsUsageDescription" = "Permite Senko să citească și să modifice evenimentele din calendar la cererea ta.";
+"NSCalendarsFullAccessUsageDescription" = "Permite Senko să citească și să modifice evenimentele din calendar la cererea ta.";
+"NSRemindersUsageDescription" = "Permite Senko să citească și să modifice mementourile la cererea ta.";
+"NSRemindersFullAccessUsageDescription" = "Permite Senko să citească și să modifice mementourile la cererea ta.";
+"NSCameraUsageDescription" = "Folosește camera pentru a adăuga fotografii în conversații și a scana coduri.";
+"NSPhotoLibraryUsageDescription" = "Permite Senko să citească biblioteca foto pentru sarcinile pe care le soliciți.";
+"NSPhotoLibraryAddUsageDescription" = "Salvează imagini și videoclipuri din Senko în biblioteca foto.";
+"NSHealthShareUsageDescription" = "Permite Senko să citească înregistrările de sănătate pentru sarcinile pe care le soliciți.";
+"NSHealthUpdateUsageDescription" = "Permite Senko să adauge înregistrări de sănătate la cererea ta.";
+"NSContactsUsageDescription" = "Permite Senko să găsească și să actualizeze contacte la cererea ta.";
+"NSAppleMusicUsageDescription" = "Permite Senko să exploreze biblioteca muzicală și să controleze redarea la cererea ta.";
+"NSMicrophoneUsageDescription" = "Înregistrează-ți vocea pentru mesaje și conversații vocale.";
+"NSSpeechRecognitionUsageDescription" = "Transformă vorbirea în text pentru mesaje.";
+"NSHomeKitUsageDescription" = "Permite Senko să verifice și să controleze accesoriile Locuință la cererea ta.";
+"NSAlarmKitUsageDescription" = "Permite Senko să creeze și să gestioneze alarme la cererea ta.";
+"NSLocalNetworkUsageDescription" = "Conectează-te la furnizori AI și alte servicii din rețeaua locală.";
+"NSMotionUsageDescription" = "Citește datele senzorilor de mișcare pentru sarcinile pe care le soliciți.";

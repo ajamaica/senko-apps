@@ -1,0 +1,50 @@
+{
+  "source_commit": "2c5969e721b9105020e928b5bb3262fb2711d61d",
+  "result": {
+    "returncode": 65,
+    "finished_at": 1794279334.4401228
+  },
+  "command": [
+    "/Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild",
+    "-project",
+    "src/ios/Senko.xcodeproj",
+    "-scheme",
+    "Senko",
+    "-configuration",
+    "Debug",
+    "-destination",
+    "platform=iOS Simulator,id=804F5624-6A92-4E94-A3A1-ED9FF0D1A2E8",
+    "-derivedDataPath",
+    "/tmp/senko-ios-zero-derived",
+    "-clonedSourcePackagesDirPath",
+    "/Users/jarvis/Library/Developer/Xcode/DerivedData/Senko-eoqdpchexcwmwthjlgcgehggkvmn/SourcePackages",
+    "-disableAutomaticPackageResolution",
+    "-jobs",
+    "4",
+    "CODE_SIGNING_ALLOWED=YES",
+    "CODE_SIGN_IDENTITY=-",
+    "-parallel-testing-enabled",
+    "NO",
+    "-resultBundlePath",
+    "/tmp/senko-ios-text-utilities-replacement-tests-v1.xcresult",
+    "-collect-test-diagnostics",
+    "never",
+    "-only-testing:SenkoTests/SharedTextBoundaryTests",
+    "-only-testing:SenkoTests/SharedTokenMediaTests",
+    "-only-testing:SenkoTests/SharedTokenConcurrencyTests",
+    "-only-testing:SenkoTests/SharedMarkupBoundaryTests",
+    "-only-testing:SenkoTests/TextSegmenterTests",
+    "-only-testing:SenkoTests/VoiceCorrectionCharacterizationTests",
+    "-only-testing:SenkoTests/CorrectionPromptCharacterizationTests",
+    "-only-testing:SenkoTests/CorrectionAdmissionCharacterizationTests",
+    "-only-testing:SenkoTests/SpeechSegmenterTests",
+    "test"
+  ],
+  "build_log_sha256": "232d678fe13446914c4c317bf22f7203965045babdb2cf07c40bb30fd1d739c3",
+  "xcresult_summary_sha256": "db86e9ab2f064b7b9665e91c9ad5ead72d77f7199e08d278db26aca0f04bc3f6",
+  "errors": [
+    "/Users/jarvis/Development/senko-ios-environment-zero/src/ios/SenkoTests/Characterization/Shared/SharedTextBoundaryTests.swift:42: error: -[SenkoTests.SharedTextBoundaryTests testTextNormalizationSegmentationAndTokenCounts] : XCTAssertEqual failed: (\"ea84c73d922aa0bbe1a7a08a96545283fabcb4c0a144e2c1f9d6e66f185ba5c5\") is not equal to (\"5cbc720107faf3ff03c394c6679df542a0a33e748f03b8afbe902fc9d5d6efef\")"
+  ],
+  "differences": "replacement-differences-v1.json",
+  "concurrent_token_seconds": 0.36038804054260254
+}

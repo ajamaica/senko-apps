@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_settings_read_failed">Bu beceri dosyası okunamadı.</string>
+    <string name="skill_settings_catalog_changed">Katalog değişti. Yeniden açıp tekrar deneyin.</string>
+    <string name="skill_file_save_failed">Bu dosya kaydedilemedi. Değişiklikleriniz hâlâ burada.</string>
+</resources>

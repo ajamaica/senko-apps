@@ -1,0 +1,11 @@
+/* Siri phrases for SenkoWatchShortcutsProvider (pt-BR). Keys must match the
+   code phrases in SenkoWatch/WatchIntents.swift exactly. Shared keys reuse
+   the iPhone translations in pt-BR.lproj/AppShortcuts.strings. */
+
+"Ask ${applicationName}" = "Pergunte ao ${applicationName}";
+"Ask ${applicationName} a question" = "Faça uma pergunta ao ${applicationName}";
+"Talk to ${applicationName}" = "Converse com o ${applicationName}";
+"Stop the current ${applicationName} task" = "Pare a tarefa atual do ${applicationName}";
+"Stop a task in ${applicationName}" = "Pare uma tarefa no ${applicationName}";
+"What is ${applicationName} doing" = "O que o ${applicationName} está fazendo";
+"Check on ${applicationName}" = "Ver o ${applicationName}";

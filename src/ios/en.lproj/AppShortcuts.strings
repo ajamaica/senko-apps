@@ -1,0 +1,30 @@
+/* Siri invocation phrases for SenkoShortcutsProvider (AppShortcuts).
+   Keys must match the code phrases exactly, with `\(.applicationName)`
+   spelled `${applicationName}`. Legacy .strings format (not .xcstrings)
+   because the deployment target is iOS 16. */
+
+"Ask ${applicationName}" = "Ask ${applicationName}";
+"Ask ${applicationName} a question" = "Ask ${applicationName} a question";
+"Talk to ${applicationName}" = "Talk to ${applicationName}";
+"New ${applicationName} chat" = "New ${applicationName} chat";
+"Run a ${applicationName} quick task" = "Run a ${applicationName} quick task";
+"Use ${applicationName} quick task" = "Use ${applicationName} quick task";
+"Run ${task} in ${applicationName}" = "Run ${task} in ${applicationName}";
+"Send a prompt to ${applicationName}" = "Send a prompt to ${applicationName}";
+"Ask ${applicationName} something" = "Ask ${applicationName} something";
+"Start a ${applicationName} task" = "Start a ${applicationName} task";
+"List ${applicationName} sessions" = "List ${applicationName} sessions";
+"Show ${applicationName} chats" = "Show ${applicationName} chats";
+"Follow up a ${applicationName} session" = "Follow up a ${applicationName} session";
+"Continue a ${applicationName} session" = "Continue a ${applicationName} session";
+"Open a ${applicationName} session" = "Open a ${applicationName} session";
+"Open ${session} in ${applicationName}" = "Open ${session} in ${applicationName}";
+"Continue ${session} in ${applicationName}" = "Continue ${session} in ${applicationName}";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "Open an artifact in ${applicationName}";
+"Open ${artifact} in ${applicationName}" = "Open ${artifact} in ${applicationName}";
+"Start a voice conversation with ${applicationName}" = "Start a voice conversation with ${applicationName}";
+"Speak to ${applicationName}" = "Speak to ${applicationName}";
+"Stop the current ${applicationName} task" = "Stop the current ${applicationName} task";
+"Stop a task in ${applicationName}" = "Stop a task in ${applicationName}";

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">النماذج على الجهاز</string>
+    <string name="local_models_provider_label">على الجهاز</string>
+    <string name="local_models_model_label">على الجهاز · %1$s</string>
+    <string name="local_models_entry_subtitle">نزّل نماذج مفتوحة تعمل دون اتصال على هذا الهاتف</string>
+    <string name="local_models_intro">نزّل نماذج مفتوحة تعمل دون اتصال على هذا الهاتف. تظهر النماذج المثبتة في منتقي النماذج. لا حاجة إلى مفتاح API.</string>
+    <string name="local_models_footer">تُنزّل النماذج من Hugging Face. الدردشة النصية وأدوات الهاتف فقط؛ مرفقات الصور غير مدعومة. ترتكب النماذج الأصغر أخطاء أكثر.</string>
+    <string name="local_models_summary_qwen3_0_6b">أصغر تنزيل. للدردشات القصيرة فقط، بدون أدوات الهاتف.</string>
+    <string name="local_models_summary_qwen3_1_7b">سريع وصغير. مناسب للدردشات القصيرة وأدوات الهاتف.</string>
+    <string name="local_models_summary_gemma4_e2b">إجابات أفضل. يحتاج إلى هاتف أحدث.</string>
+    <string name="local_models_summary_gemma4_e4b">الأكثر قدرة. الأفضل على الهواتف ذات ذاكرة 12 GB.</string>
+    <string name="local_models_status_size">حجم التنزيل %1$s</string>
+    <string name="local_models_status_installed">مثبت · %1$s</string>
+    <string name="local_models_status_downloading">جارٍ التنزيل · %1$s من %2$s</string>
+    <string name="local_models_status_verifying">جارٍ التحقق من التنزيل…</string>
+    <string name="local_models_status_too_big">يحتاج إلى ذاكرة %1$d GB. يحتوي هذا الهاتف على %2$d GB.</string>
+    <string name="local_models_download">تنزيل</string>
+    <string name="local_models_delete_title">حذف %1$s؟</string>
+    <string name="local_models_delete_message">يحرّر هذا %1$s. يمكنك تنزيله مرة أخرى لاحقًا.</string>
+    <string name="local_models_download_failed">فشل التنزيل. أعد المحاولة.</string>
+    <string name="local_models_error_space">لا توجد مساحة تخزين كافية لـ %1$s.</string>
+    <string name="local_models_error_http">فشل التنزيل (HTTP %1$d). أعد المحاولة لاحقًا.</string>
+    <string name="local_models_error_corrupt">لم يتم تنزيل %1$s بشكل صحيح. نزّله مرة أخرى.</string>
+    <string name="local_models_error_unknown">لم يعد هذا النموذج على الجهاز متاحًا.</string>
+    <string name="local_models_error_not_downloaded">لم يتم تنزيل %1$s على هذا الهاتف. نزّله من إعدادات النماذج على الجهاز.</string>
+    <string name="local_models_error_memory">يحتاج %1$s إلى ذاكرة لا تقل عن %2$d GB. اختر نموذجًا أصغر على الجهاز.</string>
+    <string name="local_models_error_load">تعذّر تحميل %1$s على هذا الهاتف.</string>
+    <string name="local_models_error_generation">توقف النموذج على الجهاز بسبب خطأ. أعد المحاولة أو اختر نموذجًا آخر.</string>
+    <string name="local_models_error_empty">لم يُرجع النموذج على الجهاز أي رد. جرّب إعادة الصياغة، أو ابدأ دردشة جديدة، أو اختر نموذجًا آخر.</string>
+</resources>

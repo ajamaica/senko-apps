@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Модели на устройстве</string>
+    <string name="local_models_provider_label">На устройстве</string>
+    <string name="local_models_model_label">На устройстве · %1$s</string>
+    <string name="local_models_entry_subtitle">Скачайте открытые модели, которые работают офлайн на этом телефоне</string>
+    <string name="local_models_intro">Скачайте открытые модели, которые работают офлайн на этом телефоне. Установленные модели появятся в выборе модели. Ключ API не нужен.</string>
+    <string name="local_models_footer">Модели скачиваются с Hugging Face. Только текстовый чат и инструменты телефона; вложенные изображения не поддерживаются. Модели поменьше ошибаются чаще.</string>
+    <string name="local_models_summary_qwen3_0_6b">Самая маленькая загрузка. Только короткие чаты, без инструментов телефона.</string>
+    <string name="local_models_summary_qwen3_1_7b">Быстрая и компактная. Подходит для коротких чатов и инструментов телефона.</string>
+    <string name="local_models_summary_gemma4_e2b">Ответы лучше. Нужен более новый телефон.</string>
+    <string name="local_models_summary_gemma4_e4b">Самая мощная. Лучше всего на телефонах с 12 ГБ памяти.</string>
+    <string name="local_models_status_size">Загрузка %1$s</string>
+    <string name="local_models_status_installed">Установлено · %1$s</string>
+    <string name="local_models_status_downloading">Загрузка · %1$s из %2$s</string>
+    <string name="local_models_status_verifying">Проверка загрузки…</string>
+    <string name="local_models_status_too_big">Нужно %1$d ГБ памяти. На этом телефоне %2$d ГБ.</string>
+    <string name="local_models_download">Скачать</string>
+    <string name="local_models_delete_title">Удалить %1$s?</string>
+    <string name="local_models_delete_message">Освободится %1$s. Позже модель можно скачать снова.</string>
+    <string name="local_models_download_failed">Не удалось скачать. Попробуйте ещё раз.</string>
+    <string name="local_models_error_space">Недостаточно свободного места для %1$s.</string>
+    <string name="local_models_error_http">Не удалось скачать (HTTP %1$d). Попробуйте позже.</string>
+    <string name="local_models_error_corrupt">%1$s скачалась с ошибкой. Скачайте её снова.</string>
+    <string name="local_models_error_unknown">Эта модель на устройстве больше недоступна.</string>
+    <string name="local_models_error_not_downloaded">%1$s не скачана на этот телефон. Скачайте её в настройках «Модели на устройстве».</string>
+    <string name="local_models_error_memory">%1$s нужно не меньше %2$d ГБ памяти. Выберите модель на устройстве поменьше.</string>
+    <string name="local_models_error_load">Не удалось загрузить %1$s на этом телефоне.</string>
+    <string name="local_models_error_generation">Модель на устройстве остановилась с ошибкой. Попробуйте ещё раз или выберите другую модель.</string>
+    <string name="local_models_error_empty">Модель на устройстве не ответила. Переформулируйте, начните новый чат или выберите другую модель.</string>
+</resources>

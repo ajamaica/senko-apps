@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_settings_read_failed">Hindi mabasa ang skill file na ito.</string>
+    <string name="skill_settings_catalog_changed">Nagbago ang katalogo. Buksan itong muli at subukang muli.</string>
+    <string name="skill_file_save_failed">Hindi mai-save ang file na ito. Narito pa rin ang mga pagbabago mo.</string>
+</resources>

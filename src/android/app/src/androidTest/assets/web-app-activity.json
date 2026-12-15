@@ -1,0 +1,156 @@
+{
+  "browser": {
+    "action": "android.intent.action.VIEW",
+    "authority": "com.usesenko.app.fileprovider",
+    "clipData": false,
+    "hasStream": false,
+    "outerAction": "android.intent.action.VIEW",
+    "readGrant": true,
+    "sameFile": true,
+    "scheme": "content",
+    "type": "text/html"
+  },
+  "configuration": {
+    "cache": -1,
+    "closeBounds": "236.0,184.0,105.0,105.0",
+    "contentAccess": false,
+    "cookies": false,
+    "database": false,
+    "defaultAgent": true,
+    "displayZoomControls": true,
+    "fileAccess": false,
+    "fileUrlAccess": false,
+    "javascript": true,
+    "javascriptWindows": false,
+    "labels": "Close|Enter fullscreen|Open in browser|Reload|Share",
+    "lightNavigation": false,
+    "lightStatus": false,
+    "mediaGesture": false,
+    "mixedContent": 1,
+    "multipleWindows": false,
+    "navigationVisible": true,
+    "origin": "\"https://appassets.androidplatform.net\"",
+    "overview": true,
+    "statusInset": 136,
+    "statusVisible": true,
+    "storage": true,
+    "textZoom": 100,
+    "thirdPartyCookies": false,
+    "universalFileAccess": false,
+    "viewport": "true",
+    "webTop": 0,
+    "wideViewport": true,
+    "zoom": true,
+    "zoomControls": false
+  },
+  "fullscreenBack": {
+    "finishing": false,
+    "labels": "Close|Exit fullscreen|Open in browser|Reload|Share",
+    "navigation": true,
+    "status": true
+  },
+  "fullscreenInsets": {
+    "labels": "Close|Exit fullscreen|Open in browser|Reload|Share",
+    "navigation": false,
+    "status": false
+  },
+  "fullscreenToolbar": {
+    "settled": "Close|Exit fullscreen|Open in browser|Reload|Share",
+    "touched": "Close|Exit fullscreen|Open in browser|Reload|Share"
+  },
+  "missingId": {
+    "closed": false,
+    "labels": "Open in Senko|Senko WebApp|Source file no longer exists|The file backing this shortcut was moved or deleted."
+  },
+  "missingSource": {
+    "labels": "Open in Senko|Senko WebApp|Source file no longer exists|The file backing this shortcut was moved or deleted."
+  },
+  "navigation": {
+    "about": false,
+    "about-intercepted": false,
+    "about-mime": "nil",
+    "about-outsideLeak": false,
+    "about-status": 0,
+    "custom": true,
+    "custom-intercepted": false,
+    "custom-mime": "nil",
+    "custom-outsideLeak": false,
+    "custom-status": 0,
+    "data": true,
+    "data-intercepted": false,
+    "data-mime": "nil",
+    "data-outsideLeak": false,
+    "data-status": 0,
+    "entry": false,
+    "entry-intercepted": true,
+    "entry-mime": "text/html",
+    "entry-outsideLeak": false,
+    "entry-status": 0,
+    "file": true,
+    "file-intercepted": false,
+    "file-mime": "nil",
+    "file-outsideLeak": false,
+    "file-status": 0,
+    "http": true,
+    "http-intercepted": false,
+    "http-mime": "nil",
+    "http-outsideLeak": false,
+    "http-status": 0,
+    "https": true,
+    "https-intercepted": false,
+    "https-mime": "nil",
+    "https-outsideLeak": false,
+    "https-status": 0,
+    "mailto": true,
+    "mailto-intercepted": false,
+    "mailto-mime": "nil",
+    "mailto-outsideLeak": false,
+    "mailto-status": 0,
+    "sibling": false,
+    "sibling-intercepted": true,
+    "sibling-mime": "nil",
+    "sibling-outsideLeak": false,
+    "sibling-status": 0,
+    "traversal": false,
+    "traversal-intercepted": true,
+    "traversal-mime": "nil",
+    "traversal-outsideLeak": false,
+    "traversal-status": 0
+  },
+  "normalBack": {
+    "closed": true
+  },
+  "openOwner": {
+    "action": "android.intent.action.VIEW",
+    "component": "com.usesenko.app.MainActivity",
+    "finishing": true,
+    "flags": 335544320,
+    "targetSession": true
+  },
+  "reload": {
+    "storage": "\"kept\"",
+    "token": "\"original\""
+  },
+  "secondBack": {
+    "closed": true
+  },
+  "share": {
+    "action": "android.intent.action.SEND",
+    "authority": "com.usesenko.app.fileprovider",
+    "clipData": false,
+    "hasStream": true,
+    "outerAction": "android.intent.action.CHOOSER",
+    "readGrant": true,
+    "sameFile": true,
+    "scheme": "content",
+    "type": "text/html"
+  },
+  "toggledChrome": {
+    "labels": "Close|Exit fullscreen|Open in browser|Reload|Share",
+    "samePage": "\"original\""
+  },
+  "toolbarVisibility": {
+    "settled": "Close|Enter fullscreen|Open in browser|Reload|Share",
+    "touched": "Close|Enter fullscreen|Open in browser|Reload|Share"
+  }
+}

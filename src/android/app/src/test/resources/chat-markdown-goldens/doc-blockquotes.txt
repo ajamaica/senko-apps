@@ -1,0 +1,39 @@
+## blocks
+BlockQuote raw="> quoted line\n> second **bold** line\n>\n> - list in quote\n> ```\n> code in quote\n> ```"
+    Paragraph raw="quoted line\nsecond **bold** line"
+      inline "quoted line\nsecond **bold** line"
+    UnorderedList raw="- list in quote" items="1"
+      inline "list in quote"
+    CodeBlock raw="```\ncode in quote\n```" language="" code="code in quote"
+Paragraph raw=">not a quote\n>5 is a comparison\n>= also not"
+  inline ">not a quote\n>5 is a comparison\n>= also not"
+BlockQuote raw="> > nested quote\n\t> tab after"
+    BlockQuote raw="> nested quote"
+        Paragraph raw="nested quote"
+          inline "nested quote"
+    Paragraph raw="tab after"
+      inline "tab after"
+## inline
+- "quoted line\nsecond **bold** line"
+    text="quoted line\nsecond bold line"
+      span[19,23) w=700
+    
+- "list in quote"
+    text="list in quote"
+    
+- ">not a quote\n>5 is a comparison\n>= also not"
+    text=">not a quote\n>5 is a comparison\n>= also not"
+    
+- "nested quote"
+    text="nested quote"
+    
+- "tab after"
+    text="tab after"
+    
+## fragments
+- "> quoted line\n> second **bold** line\n>\n> - list in quote\n> ```\n> code in quote\n> ```\n>not a quote\n>5 is a comparison\n>= also not\n> > nested quote\n\t> tab after"
+## coalesced(2000)
+- "> quoted line\n> second **bold** line\n>\n> - list in quote\n> ```\n> code in quote\n> ```\n>not a quote\n>5 is a comparison\n>= also not\n> > nested quote\n\t> tab after"
+## coalesced(40)
+- "> quoted line\n> second **bold** line\n>\n> - list in quote\n> ```\n> code in quote\n> ```\n>not a quote\n>5 is a comparison\n>= also not\n> > nested quote\n\t> tab after"
+## safeSplit=0

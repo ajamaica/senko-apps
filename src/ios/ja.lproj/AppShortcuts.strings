@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Japanese). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "${applicationName}に聞いて";
+"Ask ${applicationName} a question" = "${applicationName}に質問";
+"Talk to ${applicationName}" = "${applicationName}と話す";
+"New ${applicationName} chat" = "${applicationName}で新しいチャット";
+"Run a ${applicationName} quick task" = "${applicationName}のクイックタスクを実行";
+"Use ${applicationName} quick task" = "${applicationName}のクイックタスクを使う";
+"Run ${task} in ${applicationName}" = "${applicationName}で${task}を実行";
+"Send a prompt to ${applicationName}" = "${applicationName}にプロンプトを送信";
+"Ask ${applicationName} something" = "${applicationName}にちょっと聞いて";
+"Start a ${applicationName} task" = "${applicationName}でタスクを開始";
+"List ${applicationName} sessions" = "${applicationName}のセッション一覧";
+"Show ${applicationName} chats" = "${applicationName}のチャットを表示";
+"Follow up a ${applicationName} session" = "${applicationName}のセッションをフォローアップ";
+"Continue a ${applicationName} session" = "${applicationName}のセッションを続ける";
+"Open a ${applicationName} session" = "${applicationName}のセッションを開く";
+"Open ${session} in ${applicationName}" = "${applicationName}で${session}を開く";
+"Continue ${session} in ${applicationName}" = "${applicationName}で${session}を続ける";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "${applicationName}でアーティファクトを開く";
+"Open ${artifact} in ${applicationName}" = "${applicationName}で${artifact}を開く";
+"Start a voice conversation with ${applicationName}" = "${applicationName}と音声会話を開始";
+"Speak to ${applicationName}" = "${applicationName}に話しかける";
+"Stop the current ${applicationName} task" = "${applicationName}の現在のタスクを停止";
+"Stop a task in ${applicationName}" = "${applicationName}のタスクを停止";

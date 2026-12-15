@@ -1,0 +1,144 @@
+import XCTest
+
+/// Throwaway: navigates to each store scene in STORE_LANG and asks the host for a native capture.
+final class StoreTourUITests: XCTestCase {
+    private let env = ProcessInfo.processInfo.environment
+    private var dir: String { env["STORE_REQ"]! }
+    private var folder: String { env["STORE_FIX"]! }
+    private var fixtures: String { env["STORE_ASSETS"]! }
+
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(\"\(env["STORE_LANG"]!)\")", "-AppleLocale", env["STORE_LOCALE"]!, "-launchScreen", "3",
+                                "-permissionWelcomeCompletedV2", "YES", "-cloudSync.v2.enabled", "NO",
+                                "-senkoSubscriptionBannerDismissedV1", "YES"] + extra
+        app.launch()
+        XCTAssertTrue(app.buttons["home.office"].waitForExistence(timeout: 40), "Home did not appear")
+        return app
+    }
+
+    private func shot(_ name: String) {
+        let req = "\(dir)/\(name).req", done = "\(dir)/\(name).done"
+        try? FileManager.default.removeItem(atPath: done)
+        FileManager.default.createFile(atPath: req, contents: Data())
+        let deadline = Date().addingTimeInterval(60)
+        while !FileManager.default.fileExists(atPath: done), Date() < deadline { Thread.sleep(forTimeInterval: 0.2) }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: done), "No capture for \(name)")
+    }
+
+    private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    private func chat(_ id: String, _ name: String) {
+        let app = launch()
+        let row = app.buttons["History conversation \(id)"].firstMatch
+        _ = row.waitForExistence(timeout: 3)
+        if !row.isHittable {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.94)).tap()
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "No row for \(id)")
+        row.tap()
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 4)
+        shot(name)
+        app.terminate()
+    }
+
+    private func office() -> XCUIApplication {
+        let seed = ["\(env["STORE_SHEET"]!).xlsx", "\(env["STORE_DOC"]!).docx"].map { "\(folder)/\($0)" }.joined(separator: "|")
+        let app = launch(["-officeDocumentsTestFolder", "store-\(UUID().uuidString)", "-officeDocumentsTestSeed", seed])
+        app.buttons["home.office"].tap()
+        return app
+    }
+
+    private func segment(_ app: XCUIApplication, kind: String, id: String, index: Int) {
+        let tab = any(app, id)
+        if tab.waitForExistence(timeout: 5) { tab.tap(); return }
+        let group = any(app, kind)
+        XCTAssertTrue(group.waitForExistence(timeout: 10))
+        group.buttons.element(boundBy: index).tap()
+    }
+
+    @MainActor func test0Home() {
+        let app = launch()
+        Thread.sleep(forTimeInterval: 4)
+        shot("home")
+        app.terminate()
+    }
+
+    @MainActor func test1Image() { chat("store-en-image", "image") }
+    @MainActor func test2Trip() { chat("store-en-trip", "cards-trip") }
+    @MainActor func test3Flight() { chat("store-en-flight", "cards-flight") }
+
+    @MainActor func test4Itinerary() {
+        let app = launch()
+        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "home.artifact.")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        Thread.sleep(forTimeInterval: 5)
+        shot("itinerary")
+        app.terminate()
+    }
+
+    @MainActor func test5Sheets() {
+        let app = office()
+        segment(app, kind: "office.kind", id: "office.tab.sheets", index: 1)
+        let row = app.buttons["office.sheet.\(env["STORE_SHEET"]!).xlsx"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        XCTAssertTrue(any(app, "sheets.nameBox").waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 4)
+        shot("sheets")
+        app.terminate()
+    }
+
+    @MainActor func test6Docs() {
+        let app = office()
+        let row = app.buttons["office.document.\(env["STORE_DOC"]!)"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        XCTAssertTrue(any(app, "office.editor.canvas").waitForExistence(timeout: 30))
+        Thread.sleep(forTimeInterval: 4)
+        shot("docs")
+        app.terminate()
+    }
+
+    @MainActor func test7Photos() {
+        let title = env["STORE_PHOTO"]!
+        let app = launch(["-imagesTestFolder", UUID().uuidString, "-imagesTestFixture",
+                          "-imagesStoreFixture", "\(fixtures)/kyoto-bamboo.png", "-imagesStoreFixtureTitle", title])
+        app.buttons["home.production"].tap()
+        segment(app, kind: "production.kind", id: "production.tab.images", index: 1)
+        let project = app.buttons["images.project.\(title)"]
+        XCTAssertTrue(project.waitForExistence(timeout: 20)); project.tap()
+        XCTAssertTrue(any(app, "images.canvas").waitForExistence(timeout: 15))
+        Thread.sleep(forTimeInterval: 4)
+        shot("photos")
+        app.terminate()
+    }
+
+    @MainActor func test8Voice() {
+        let app = launch(["-voice.selectedTab", "translate", "-voice.translate.first", "es-419",
+                          "-voice.translate.second", "en-US", "-voiceTranslateFixture"])
+        let voice = app.buttons["home.voice"]
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: voice)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 30), .completed)
+        voice.tap()
+        XCTAssertTrue(any(app, "voice.turn").waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 3)
+        shot("voice")
+        app.terminate()
+    }
+
+    @MainActor func test9Video() {
+        let clips = ["kyoto-morning.mp4", "kyoto-evening.mp4"].map { "\(fixtures)/\($0)" }.joined(separator: "|")
+        let app = launch(["-videosUITestFixture", "YES", "-videosPlaybackSlow", "NO", "-videosUITestNoSelection", "YES",
+                          "-videosStoreClips", clips, "-videosStoreTitle", env["STORE_VIDEO"]!])
+        app.buttons["home.production"].tap()
+        segment(app, kind: "production.kind", id: "production.tab.videos", index: 0)
+        XCTAssertTrue(app.buttons["videos.transport.play"].waitForExistence(timeout: 40))
+        Thread.sleep(forTimeInterval: 6)
+        shot("video")
+        app.terminate()
+    }
+}

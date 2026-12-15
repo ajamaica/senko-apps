@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Filipino). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "Magtanong sa ${applicationName}";
+"Ask ${applicationName} a question" = "Magtanong ng isang tanong sa ${applicationName}";
+"Talk to ${applicationName}" = "Kausapin ang ${applicationName}";
+"New ${applicationName} chat" = "Bagong chat sa ${applicationName}";
+"Run a ${applicationName} quick task" = "Magpatakbo ng mabilisang gawain sa ${applicationName}";
+"Use ${applicationName} quick task" = "Gamitin ang mabilisang gawain ng ${applicationName}";
+"Run ${task} in ${applicationName}" = "Patakbuhin ang ${task} sa ${applicationName}";
+"Send a prompt to ${applicationName}" = "Magpadala ng prompt sa ${applicationName}";
+"Ask ${applicationName} something" = "Magtanong ng kahit ano sa ${applicationName}";
+"Start a ${applicationName} task" = "Magsimula ng gawain sa ${applicationName}";
+"List ${applicationName} sessions" = "Ilista ang mga session ng ${applicationName}";
+"Show ${applicationName} chats" = "Ipakita ang mga chat ng ${applicationName}";
+"Follow up a ${applicationName} session" = "Mag-follow up sa session ng ${applicationName}";
+"Continue a ${applicationName} session" = "Ituloy ang session ng ${applicationName}";
+"Open a ${applicationName} session" = "Magbukas ng session ng ${applicationName}";
+"Open ${session} in ${applicationName}" = "Buksan ang ${session} sa ${applicationName}";
+"Continue ${session} in ${applicationName}" = "Ituloy ang ${session} sa ${applicationName}";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "Magbukas ng artifact sa ${applicationName}";
+"Open ${artifact} in ${applicationName}" = "Buksan ang ${artifact} sa ${applicationName}";
+"Start a voice conversation with ${applicationName}" = "Magsimula ng voice conversation sa ${applicationName}";
+"Speak to ${applicationName}" = "Magsalita sa ${applicationName}";
+"Stop the current ${applicationName} task" = "Ihinto ang kasalukuyang gawain ng ${applicationName}";
+"Stop a task in ${applicationName}" = "Ihinto ang isang gawain sa ${applicationName}";

@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko, seçtiğiniz yerlerde otomasyonları çalıştırmak ve görevleri arka planda sürdürmek için konumunuzu kullanır.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko, seçtiğiniz yerlerde otomasyonları çalıştırmak ve görevleri arka planda sürdürmek için konumunuzu kullanır.";
+"NSCalendarsUsageDescription" = "İstediğinizde Senko’nun takvim etkinliklerini okumasına ve değiştirmesine izin verin.";
+"NSCalendarsFullAccessUsageDescription" = "İstediğinizde Senko’nun takvim etkinliklerini okumasına ve değiştirmesine izin verin.";
+"NSRemindersUsageDescription" = "İstediğinizde Senko’nun anımsatıcıları okumasına ve değiştirmesine izin verin.";
+"NSRemindersFullAccessUsageDescription" = "İstediğinizde Senko’nun anımsatıcıları okumasına ve değiştirmesine izin verin.";
+"NSCameraUsageDescription" = "Sohbetlere fotoğraf eklemek ve kodları taramak için kamerayı kullanın.";
+"NSPhotoLibraryUsageDescription" = "İstediğiniz görevler için Senko’nun fotoğraf arşivinizi okumasına izin verin.";
+"NSPhotoLibraryAddUsageDescription" = "Senko’daki görüntüleri ve videoları fotoğraf arşivinize kaydedin.";
+"NSHealthShareUsageDescription" = "İstediğiniz görevler için Senko’nun sağlık kayıtlarını okumasına izin verin.";
+"NSHealthUpdateUsageDescription" = "İstediğinizde Senko’nun sağlık kayıtları eklemesine izin verin.";
+"NSContactsUsageDescription" = "İstediğinizde Senko’nun kişileri bulmasına ve güncellemesine izin verin.";
+"NSAppleMusicUsageDescription" = "İstediğinizde Senko’nun müzik arşivinizi gezmesine ve çalmayı kontrol etmesine izin verin.";
+"NSMicrophoneUsageDescription" = "Sesli mesajlar ve sesli konuşmalar için sesinizi kaydedin.";
+"NSSpeechRecognitionUsageDescription" = "Konuşmanızı mesaj metnine dönüştürün.";
+"NSHomeKitUsageDescription" = "İstediğinizde Senko’nun Ev aksesuarlarınızı denetlemesine ve kontrol etmesine izin verin.";
+"NSAlarmKitUsageDescription" = "İstediğinizde Senko’nun alarm oluşturmasına ve yönetmesine izin verin.";
+"NSLocalNetworkUsageDescription" = "Yerel ağınızdaki yapay zekâ sağlayıcılarına ve diğer hizmetlere bağlanın.";
+"NSMotionUsageDescription" = "İstediğiniz görevler için hareket sensörü verilerini okuyun.";

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_settings_read_failed">Diese Skill-Datei konnte nicht gelesen werden.</string>
+    <string name="skill_settings_catalog_changed">Der Katalog hat sich geändert. Öffne ihn erneut und versuche es noch einmal.</string>
+    <string name="skill_file_save_failed">Diese Datei konnte nicht gespeichert werden. Deine Änderungen sind noch vorhanden.</string>
+</resources>

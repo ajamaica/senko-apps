@@ -1,0 +1,8 @@
+{
+  "tested_commit": "33894e2e8a8beba2ad722ffaedfa9072f73696da",
+  "review_commit_before_receipt": "16da73e8e8a9f5070208d8a1b56db41b5313bd2d",
+  "ios_tree": "33443c2edb2f6cf9381ed5e5d172fda0b62453b5",
+  "core_tree": "781d1a99407859aab2181c2e3767679dc5aa86f8",
+  "matches_full_gate": true,
+  "note": "This receipt and subsequent review metadata do not alter iOS/core trees; verify the pushed head against these tree IDs."
+}

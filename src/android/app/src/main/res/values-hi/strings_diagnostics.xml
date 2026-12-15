@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">दर्ज किए गए कॉन्फ़िगरेशन बदलाव यहाँ दिखते हैं। कुछ सेटिंग बदलाव दर्ज नहीं किए जाते।</string>
+    <string name="logs_config_latest">नवीनतम 200 रिकॉर्ड दिखाए जा रहे हैं।</string>
+</resources>

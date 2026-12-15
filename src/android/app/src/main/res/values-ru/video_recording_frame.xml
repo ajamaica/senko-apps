@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="videos_speech_recording_frame">Запись начинается с кадра %1$d в позиции указателя воспроизведения.</string>
+</resources>

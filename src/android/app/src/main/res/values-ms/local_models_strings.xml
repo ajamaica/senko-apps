@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Model pada peranti</string>
+    <string name="local_models_provider_label">Pada peranti</string>
+    <string name="local_models_model_label">Pada peranti · %1$s</string>
+    <string name="local_models_entry_subtitle">Muat turun model terbuka yang berjalan luar talian pada telefon ini</string>
+    <string name="local_models_intro">Muat turun model terbuka yang berjalan luar talian pada telefon ini. Model yang dipasang muncul dalam pemilih model. Tiada kunci API diperlukan.</string>
+    <string name="local_models_footer">Model dimuat turun daripada Hugging Face. Hanya sembang teks dan alat telefon; lampiran imej tidak disokong. Model yang lebih kecil lebih kerap tersilap.</string>
+    <string name="local_models_summary_qwen3_0_6b">Muat turun terkecil. Sembang pendek sahaja, tanpa alat telefon.</string>
+    <string name="local_models_summary_qwen3_1_7b">Pantas dan kecil. Sesuai untuk sembang pendek dan alat telefon.</string>
+    <string name="local_models_summary_gemma4_e2b">Jawapan lebih baik. Perlukan telefon yang lebih baharu.</string>
+    <string name="local_models_summary_gemma4_e4b">Paling berkebolehan. Terbaik pada telefon dengan memori 12 GB.</string>
+    <string name="local_models_status_size">Muat turun %1$s</string>
+    <string name="local_models_status_installed">Dipasang · %1$s</string>
+    <string name="local_models_status_downloading">Memuat turun · %1$s daripada %2$s</string>
+    <string name="local_models_status_verifying">Menyemak muat turun…</string>
+    <string name="local_models_status_too_big">Perlukan memori %1$d GB. Telefon ini mempunyai %2$d GB.</string>
+    <string name="local_models_download">Muat turun</string>
+    <string name="local_models_delete_title">Padam %1$s?</string>
+    <string name="local_models_delete_message">Ini mengosongkan %1$s. Anda boleh memuat turunnya semula nanti.</string>
+    <string name="local_models_download_failed">Muat turun gagal. Cuba lagi.</string>
+    <string name="local_models_error_space">Storan kosong tidak mencukupi untuk %1$s.</string>
+    <string name="local_models_error_http">Muat turun gagal (HTTP %1$d). Cuba lagi nanti.</string>
+    <string name="local_models_error_corrupt">%1$s tidak dimuat turun dengan betul. Muat turun semula.</string>
+    <string name="local_models_error_unknown">Model pada peranti ini tidak lagi tersedia.</string>
+    <string name="local_models_error_not_downloaded">%1$s belum dimuat turun pada telefon ini. Muat turun dalam tetapan Model pada peranti.</string>
+    <string name="local_models_error_memory">%1$s memerlukan sekurang-kurangnya %2$d GB memori. Pilih model pada peranti yang lebih kecil.</string>
+    <string name="local_models_error_load">%1$s tidak dapat dimuatkan pada telefon ini.</string>
+    <string name="local_models_error_generation">Model pada peranti berhenti kerana ralat. Cuba lagi atau pilih model lain.</string>
+    <string name="local_models_error_empty">Model pada peranti tidak membalas. Tukar ayat, mulakan sembang baharu atau pilih model lain.</string>
+</resources>

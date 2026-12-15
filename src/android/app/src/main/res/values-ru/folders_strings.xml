@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">Подключённая папка уже использует это имя.</string>
+    <string name="mount_name_normalized">Будет сохранено как: %1$s</string>
+    <string name="mount_save_failed">Не удалось сохранить изменения. Проверьте имя и повторите попытку.</string>
+    <string name="mount_badge_unavailable">Недоступно</string>
+    <string name="shared_folder_readonly">Только чтение</string>
+</resources>

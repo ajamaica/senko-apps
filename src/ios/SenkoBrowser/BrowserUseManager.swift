@@ -1,0 +1,550 @@
+import Combine
+import SwiftUI
+import UIKit
+import WebKit
+
+/// One browser tab: owns one `WKWebView`, runs `browser_use` actions on it,
+/// publishes page state for the UI and handles navigation policy, popups,
+/// print, downloads and WebContent process death (browser-automation spec
+/// §1, §3, §4, §6, §10).
+///
+/// The `webView` property changes identity when the user agent or viewport is
+/// rebuilt; observers must not cache it.
+@MainActor
+final class BrowserUseManager: NSObject, ObservableObject {
+
+    // MARK: Shared WebKit objects
+
+    /// Every tab (and the chat web preview) shares one process pool, so they
+    /// share session state.
+    nonisolated static let sharedProcessPool = WKProcessPool()
+    /// The chat a tab's `senko://` handler reads for: the owning chat, read on each request.
+    final class SchemeOwner: @unchecked Sendable {
+        var session: () -> String? = { nil }
+    }
+    let schemeOwner: SchemeOwner
+
+    // MARK: Limits (seconds)
+
+    /// Read actions (§4 "read-bounded").
+    static var readDeadline: TimeInterval = 10
+    /// `navigate` wait; the timer does not fail the action.
+    static var navigationTimeout: TimeInterval = 30
+    /// `execute_js`, and the heavier page reads and `scroll`.
+    static var executeJSDeadline: TimeInterval = 45
+    /// In-page `fetch`.
+    static var fetchDeadline: TimeInterval = 120
+    /// `scroll_and_collect` and `wait_for_dom_stable` (both stay under the
+    /// pool's 300 s dead ceiling).
+    static var longActionDeadline: TimeInterval = 240
+    /// Tallest full-page screenshot, in CSS px.
+    static let fullPageHeightCap = 32_768
+    /// Schemes a web view may navigate to; anything else is cancelled (§3.7).
+    /// `senko` is not among them: see `allowsSenkoNavigation`.
+    static let allowedSchemes: Set<String> = ["http", "https", "about", "blob"]
+
+    /// A `senko://` navigation is allowed only when the app starts it (the
+    /// navigate tool, a reload: the URL `load` was just given, in the main
+    /// frame), or when the page that starts it is itself a `senko://` page of
+    /// the same chat (an agent-built app's own links). A web page, a redirect
+    /// from one, an iframe or `window.open` from one never reaches the scheme.
+    static func allowsSenkoNavigation(to url: URL, appTarget: URL?, isMainFrame: Bool, sourceProtocol: String?) -> Bool {
+        if isMainFrame, let appTarget, appTarget == url { return true }
+        return sourceProtocol?.lowercased() == "senko"
+    }
+
+    // MARK: Published page state
+
+    @Published private(set) var webView: WKWebView
+    @Published var currentURL: String = ""
+    @Published var pageTitle: String = ""
+    @Published var isLoading: Bool = false
+    @Published var canGoBack: Bool = false
+    @Published var canGoForward: Bool = false
+    @Published var loadError: WebLoadError?
+    /// The last screenshot or post-action snapshot (UI only).
+    @Published var lastScreenshot: UIImage?
+
+    // MARK: Configuration
+
+    private(set) var profile: UserAgentProfile
+    private(set) var customUserAgent: String?
+    /// The effective viewport in CSS px.
+    private(set) var viewportSize: CGSize
+
+    /// The owning chat session (downloads, cookie env files).
+    var sessionIdProvider: (() -> String?)?
+    /// The URL the app itself last asked this tab to load (`allowsSenkoNavigation`).
+    private var appNavigationTarget: URL?
+    /// This tab's id in its pool (diagnostics).
+    var tabIdProvider: (() -> Int?)?
+    /// Builds a tab for `window.open` / `target=_blank` around WebKit's
+    /// configuration and returns its web view (§3.4).
+    var newWindowHandler: ((WKWebViewConfiguration, URL?) -> WKWebView?)?
+    /// Called when the page runs `window.close()`.
+    var closeHandler: ((WKWebView) -> Void)?
+
+    // MARK: Internal state
+
+    /// The last URL the user or agent asked to load (retry, error overlay).
+    private(set) var lastRequestedURL: URL?
+    /// Waiter for the current `navigate`.
+    var pendingNavigation: BrowserOnce<NavigationOutcome>?
+    /// Navigations that started after the current `navigate` began; only
+    /// these may resolve it.
+    var pendingNavigationFamily: Set<ObjectIdentifier> = []
+    /// Downloads WebKit handed to this tab, until they finish or fail.
+    var downloads: [ObjectIdentifier: TrackedDownload] = [:]
+    private var observations: [NSKeyValueObservation] = []
+    /// False for popups built on WebKit's configuration (shared with the opener).
+    private var ownsConfiguration: Bool
+
+    enum NavigationOutcome: Equatable {
+        case finished
+        case download
+        case timedOut
+    }
+
+    struct TrackedDownload {
+        let download: WKDownload
+        var destination: URL?
+        /// Where WebKit writes until the download finishes, outside the folders pages read.
+        var partial: URL?
+        var centerId: UUID?
+        var sessionId: String?
+        var filename: String?
+    }
+
+    /// True while a download this tab adopted has not finished, including the
+    /// moment before its file name is known.
+    var hasInflightDownloads: Bool { !downloads.isEmpty }
+
+    // MARK: - Init
+
+    /// A tab web view for `profile`. Non-positive viewport sides = the
+    /// profile's default. `configuration` is WebKit's configuration for a
+    /// popup; it is used as is so the child shares the opener's session.
+    init(profile: UserAgentProfile = .mobileSafari, customString: String? = nil,
+         configuration: WKWebViewConfiguration? = nil, viewportWidth: Int = 0, viewportHeight: Int = 0) {
+        let size = Self.viewport(width: viewportWidth, height: viewportHeight, profile: profile)
+        self.profile = profile
+        self.customUserAgent = customString
+        self.viewportSize = size
+        self.ownsConfiguration = configuration == nil
+        let owner = SchemeOwner()
+        self.schemeOwner = owner
+        self.webView = Self.makeWebView(profile: profile, customUserAgent: customString, viewport: size,
+                                        configuration: configuration, schemeOwner: owner)
+        super.init()
+        owner.session = { [weak self] in MainActor.assumeIsolated { self?.sessionIdProvider?() } }
+        wire(webView)
+    }
+
+    // MARK: - Web view factory (§3.3)
+
+    /// `width`×`height` when both are positive (clamped to the input
+    /// parser's limit), else the profile's default.
+    static func viewport(width: Int, height: Int, profile: UserAgentProfile) -> CGSize {
+        guard width > 0, height > 0 else { return defaultViewport(profile) }
+        let cap = BrowserInputField.maxViewportSide
+        return CGSize(width: min(width, cap), height: min(height, cap))
+    }
+
+    static func defaultViewport(_ profile: UserAgentProfile) -> CGSize {
+        CGSize(width: profile.viewportSize.width, height: profile.viewportSize.height)
+    }
+
+    /// Desktop content mode: the desktop profile, or a custom viewport at
+    /// least 1024 wide.
+    static func prefersDesktop(profile: UserAgentProfile, viewport: CGSize) -> Bool {
+        if profile.isDesktop { return true }
+        return viewport != defaultViewport(profile) && viewport.width >= 1024
+    }
+
+    static func makeWebView(profile: UserAgentProfile, customUserAgent: String?, viewport: CGSize,
+                            configuration: WKWebViewConfiguration?, schemeOwner: SchemeOwner) -> WKWebView {
+        let config: WKWebViewConfiguration
+        if let configuration {
+            config = configuration
+        } else {
+            config = WKWebViewConfiguration()
+            config.processPool = sharedProcessPool
+            config.websiteDataStore = .default()
+            config.defaultWebpagePreferences.allowsContentJavaScript = true
+            // A popup's configuration comes from its opener, with the opener's handler.
+            config.setURLSchemeHandler(SenkoURLSchemeHandler(session: { schemeOwner.session() }), forURLScheme: "senko")
+            config.userContentController.addUserScript(printBridgeScript())
+            let customViewport = viewport != defaultViewport(profile)
+            if profile.isDesktop || customViewport {
+                config.userContentController.addUserScript(WKUserScript(
+                    source: BrowserUseJS.viewportMetaUserScript(width: Int(viewport.width)),
+                    injectionTime: .atDocumentStart, forMainFrameOnly: false))
+            }
+            config.defaultWebpagePreferences.preferredContentMode =
+                prefersDesktop(profile: profile, viewport: viewport) ? .desktop : .mobile
+        }
+        let webView = WKWebView(frame: CGRect(origin: .zero, size: viewport), configuration: config)
+        webView.customUserAgent = profile.effectiveUserAgent(custom: customUserAgent)
+        webView.allowsBackForwardNavigationGestures = true
+        return webView
+    }
+
+    /// Delegates, the print handler (own configurations only) and state
+    /// observation.
+    private func wire(_ webView: WKWebView) {
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        if ownsConfiguration {
+            let controller = webView.configuration.userContentController
+            controller.removeScriptMessageHandler(forName: Self.printMessageHandlerName)
+            controller.add(BrowserPrintMessageHandler.shared, name: Self.printMessageHandlerName)
+        }
+        observations = [
+            webView.observe(\.title, options: [.new]) { [weak self] view, _ in
+                MainActor.assumeIsolated { self?.titleChanged(in: view) }
+            },
+        ]
+    }
+
+    private func unwire(_ webView: WKWebView) {
+        observations.forEach { $0.invalidate() }
+        observations = []
+        webView.navigationDelegate = nil
+        webView.uiDelegate = nil
+        // The print handler stays: popups opened from this web view share its
+        // content controller and must still be able to print after a rebuild.
+    }
+
+    private func titleChanged(in view: WKWebView) {
+        guard view === webView, let title = view.title else { return }
+        if title != pageTitle { pageTitle = title }
+    }
+
+    // MARK: - Rebuild (§3.11)
+
+    /// Switches the user agent; the viewport stays.
+    func setUserAgent(profile: UserAgentProfile, customString: String? = nil) {
+        rebuild(profile: profile, customUserAgent: customString, viewport: viewportSize)
+    }
+
+    /// Switches identity and viewport together (non-positive sides = the
+    /// profile's default).
+    func setViewport(width: Int, height: Int, profile: UserAgentProfile, customUA: String?) {
+        rebuild(profile: profile, customUserAgent: customUA,
+                viewport: Self.viewport(width: width, height: height, profile: profile))
+    }
+
+    /// Replaces the web view with a new one for the given identity and
+    /// viewport, and reloads the old URL if there was one.
+    func rebuild(profile: UserAgentProfile, customUserAgent: String?, viewport: CGSize) {
+        let old = webView
+        let reloadURL = old.url.flatMap { $0.absoluteString == "about:blank" ? nil : $0 }
+        failPendingNavigation(Self.navigationError(
+            -3003, "The tab was reconfigured (user agent or viewport change) while navigating. Retry the navigation."))
+        old.stopLoading()
+        unwire(old)
+        old.removeFromSuperview()
+        self.profile = profile
+        self.customUserAgent = customUserAgent
+        self.viewportSize = viewport
+        // A rebuilt web view always gets a configuration of its own.
+        ownsConfiguration = true
+        let fresh = Self.makeWebView(profile: profile, customUserAgent: customUserAgent, viewport: viewport,
+                                     configuration: nil, schemeOwner: schemeOwner)
+        webView = fresh
+        wire(fresh)
+        isLoading = false
+        canGoBack = false
+        canGoForward = false
+        if let reloadURL { load(reloadURL, in: fresh) }
+    }
+
+    // MARK: - User navigation (§3.9)
+
+    func goBack() {
+        guard webView.canGoBack else { return }
+        webView.goBack()
+    }
+
+    func goForward() {
+        guard webView.canGoForward else { return }
+        webView.goForward()
+    }
+
+    func reload() { webView.reload() }
+
+    /// Stops the page; a `navigate` waiting on it fails at once.
+    func stopLoading() {
+        webView.stopLoading()
+        isLoading = false
+        failPendingNavigation(Self.navigationError(-3004, "Navigation was stopped before the page finished loading."))
+    }
+
+    /// Loads typed text (`https://` added when there is no scheme) without
+    /// waiting.
+    func loadURL(_ text: String) {
+        var address = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !address.isEmpty else { return }
+        if !address.contains("://") { address = "https://" + address }
+        guard let url = URL(string: address) else { return }
+        load(url, in: webView)
+    }
+
+    /// Reloads the last requested URL, or the page.
+    func retryFailedLoad() {
+        if let url = lastRequestedURL { load(url, in: webView) } else { webView.reload() }
+    }
+
+    /// Starts a load: ignore the local cache, 30 s request timeout. Returns
+    /// WebKit's navigation handle.
+    @discardableResult
+    func load(_ url: URL, in view: WKWebView) -> WKNavigation? {
+        lastRequestedURL = url
+        appNavigationTarget = url
+        loadError = nil
+        isLoading = true
+        let timeout = Self.navigationTimeout.isFinite ? max(Self.navigationTimeout, 1) : 30
+        return view.load(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout))
+    }
+
+    // MARK: - Viewport frame and keyboard (§3.10)
+
+    /// Puts the web view back at the viewport size (the browser sheet
+    /// stretches it) and releases the keyboard.
+    func restoreViewportFrame() {
+        releaseWebViewKeyboard()
+        let frame = webView.frame
+        if abs(frame.width - viewportSize.width) > 0.5 || abs(frame.height - viewportSize.height) > 0.5 {
+            webView.frame = CGRect(origin: frame.origin, size: viewportSize)
+            webView.layoutIfNeeded()
+            webView.evaluateJavaScript(BrowserUseJS.dispatchResize(), completionHandler: nil)
+        }
+    }
+
+    /// Blurs the focused element and ends editing, so an offscreen web view
+    /// does not leave a phantom keyboard inset across the app.
+    func releaseWebViewKeyboard() {
+        webView.evaluateJavaScript(BrowserUseJS.releaseKeyboard(), completionHandler: nil)
+        webView.endEditing(true)
+    }
+
+    // MARK: - execute_js helpers kept for tests (§4.11)
+
+    static func wrapExecuteJSReturn(_ script: String) -> String { BrowserJSReturn.wrap(script) }
+    static func stringifyJSReturn(_ value: Any?) -> String { BrowserJSReturn.stringify(value) }
+
+    // MARK: - Pending navigation
+
+    static func navigationError(_ code: Int, _ message: String) -> NSError {
+        NSError(domain: "BrowserUse", code: code, userInfo: [NSLocalizedDescriptionKey: message])
+    }
+
+    func resolvePendingNavigation(_ outcome: NavigationOutcome) {
+        pendingNavigation?.finish(.success(outcome))
+        pendingNavigation = nil
+        pendingNavigationFamily = []
+    }
+
+    func failPendingNavigation(_ error: Error) {
+        pendingNavigation?.finish(.failure(error))
+        pendingNavigation = nil
+        pendingNavigationFamily = []
+    }
+
+    /// Whether a delegate event for `navigation` may settle the waiting
+    /// `navigate`: one that started after it (a nil handle is accepted).
+    func belongsToPendingNavigation(_ navigation: WKNavigation?) -> Bool {
+        guard pendingNavigation != nil else { return false }
+        guard let navigation else { return true }
+        return pendingNavigationFamily.contains(ObjectIdentifier(navigation))
+    }
+
+    func refreshPageState(from view: WKWebView) {
+        currentURL = view.url?.absoluteString ?? currentURL
+        pageTitle = view.title ?? pageTitle
+        canGoBack = view.canGoBack
+        canGoForward = view.canGoForward
+    }
+}
+
+// MARK: - Navigation delegate (§3.7, §3.8)
+
+extension BrowserUseManager: WKNavigationDelegate {
+
+    /// "Allow without trying universal links": an undocumented policy value
+    /// (WebKit's private `_WKNavigationActionPolicyAllowWithoutTryingAppLink`,
+    /// allow + 2). Kept here only (R4); falls back to plain allow.
+    static var allowWithoutAppLinks: WKNavigationActionPolicy {
+        WKNavigationActionPolicy(rawValue: WKNavigationActionPolicy.allow.rawValue + 2) ?? .allow
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
+                 preferences: WKWebpagePreferences,
+                 decisionHandler: @escaping (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+        if navigationAction.shouldPerformDownload {
+            decisionHandler(.download, preferences)
+            return
+        }
+        let scheme = navigationAction.request.url?.scheme?.lowercased() ?? ""
+        let mainFrameTarget = navigationAction.targetFrame?.isMainFrame ?? true
+        var allowed = Self.allowedSchemes.contains(scheme)
+        if scheme == "senko", let url = navigationAction.request.url {
+            // `sourceFrame` can be missing for the app's own loads; read it without trusting the annotation.
+            let source = navigationAction.perform(#selector(getter: WKNavigationAction.sourceFrame))?.takeUnretainedValue() as? WKFrameInfo
+            allowed = Self.allowsSenkoNavigation(to: url, appTarget: appNavigationTarget, isMainFrame: mainFrameTarget,
+                                                 sourceProtocol: source?.securityOrigin.protocol)
+        }
+        if mainFrameTarget { appNavigationTarget = nil }
+        if !scheme.isEmpty, !allowed {
+            decisionHandler(.cancel, preferences)
+            let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+            if webView === self.webView, mainFrame {
+                failPendingNavigation(Self.navigationError(
+                    -3002, "Unsupported URL: the page tried to open a '\(scheme):' link, which the browser cannot load."))
+                refreshPageState(from: webView)
+                isLoading = false
+            }
+            return
+        }
+        let desktop = profile.isDesktop || viewportSize.width >= 1024
+        preferences.preferredContentMode = desktop ? .desktop : .mobile
+        decisionHandler(Self.allowWithoutAppLinks, preferences)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+                 decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        if let http = navigationResponse.response as? HTTPURLResponse,
+           let disposition = http.value(forHTTPHeaderField: "Content-Disposition"),
+           disposition.lowercased().contains("attachment") {
+            decisionHandler(.download)
+            return
+        }
+        decisionHandler(navigationResponse.canShowMIMEType ? .allow : .download)
+    }
+
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        guard webView === self.webView else { return }
+        if pendingNavigation != nil, let navigation { pendingNavigationFamily.insert(ObjectIdentifier(navigation)) }
+        isLoading = true
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard webView === self.webView else { return }
+        isLoading = false
+        loadError = nil
+        refreshPageState(from: webView)
+        if let url = webView.url?.absoluteString {
+            BrowserHistoryStore.shared.record(url: url, title: webView.title ?? "")
+        }
+        if belongsToPendingNavigation(navigation) { resolvePendingNavigation(.finished) }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        loadFailed(webView, navigation, error)
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        loadFailed(webView, navigation, error)
+    }
+
+    /// Cancelled loads (superseded by a newer one, policy-cancelled, turned
+    /// into a download) are not failures: the newer load, the policy or the
+    /// download settles the waiting `navigate` instead.
+    private func loadFailed(_ webView: WKWebView, _ navigation: WKNavigation?, _ error: Error) {
+        guard webView === self.webView else { return }
+        let ns = error as NSError
+        let benign = (ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled)
+            || (ns.domain == WKError.errorDomain && ns.code == 102)
+        if benign { return }
+        isLoading = false
+        loadError = WebLoadError(error: error, failedURL: lastRequestedURL)
+        if belongsToPendingNavigation(navigation) { failPendingNavigation(error) }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard webView === self.webView else { return }
+        BrowserResourceMonitor.shared.webContentProcessDidTerminate(tabId: tabIdProvider?(), url: currentURL)
+        isLoading = false
+        loadError = WebLoadError(
+            title: AppLocalized("Page Stopped"),
+            message: AppLocalized("The system terminated this page’s web content process, most likely to free memory or because the app was in the background. Retry to load it again."),
+            systemImage: "exclamationmark.triangle",
+            failedURL: webView.url ?? lastRequestedURL)
+        failPendingNavigation(Self.navigationError(
+            -3001, "The web content process was terminated by the system (likely memory pressure or background suspension). Retry the action; the page will reload."))
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        becameDownload(webView, download)
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        becameDownload(webView, download)
+    }
+
+    private func becameDownload(_ webView: WKWebView, _ download: WKDownload) {
+        adopt(download)
+        guard webView === self.webView else { return }
+        isLoading = false
+        if pendingNavigation != nil { resolvePendingNavigation(.download) }
+    }
+}
+
+// MARK: - UI delegate (§3.4)
+
+extension BrowserUseManager: WKUIDelegate {
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let newWindowHandler { return newWindowHandler(configuration, navigationAction.request.url) }
+        if navigationAction.request.url != nil { webView.load(navigationAction.request) }
+        return nil
+    }
+
+    func webViewDidClose(_ webView: WKWebView) {
+        closeHandler?(webView)
+    }
+}
+
+// MARK: - Print bridge messages (§3.5)
+
+/// Prints the web view that posted `senkoPrint`. It holds no reference to a
+/// manager, so content controllers never retain one, and the route keeps
+/// working for popups (which share the opener's controller) after the opener
+/// is rebuilt or closed.
+final class BrowserPrintMessageHandler: NSObject, WKScriptMessageHandler {
+    static let shared = BrowserPrintMessageHandler()
+
+    /// The print presenter; tests replace it.
+    var present: @MainActor (WKWebView) -> Void = { view in
+        PrintHelper.printWebView(view, jobName: view.title ?? "")
+    }
+
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == BrowserUseManager.printMessageHandlerName, let sender = message.webView else { return }
+        present(sender)
+    }
+}
+
+// MARK: - Load error for process death
+
+extension WebLoadError {
+    /// A load error with explicit copy (WebContent process death has no
+    /// `NSError` to map).
+    init(title: String, message: String, systemImage: String, failedURL: URL?) {
+        self.title = title
+        self.message = message
+        self.systemImage = systemImage
+        self.failedURL = failedURL
+    }
+}
+
+// MARK: - Host view (§8.4)
+
+/// Shows a manager's web view as is. The browser sheet keys this view on the
+/// web view's identity, so a rebuilt web view remounts.
+struct BrowserWebView: UIViewRepresentable {
+    let manager: BrowserUseManager
+
+    func makeUIView(context: Context) -> WKWebView { manager.webView }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}

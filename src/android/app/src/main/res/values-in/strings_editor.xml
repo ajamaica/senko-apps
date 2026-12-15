@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">Selesai</string>
+    <string name="editor_saved">Tersimpan</string>
+    <string name="editor_editing">Mengedit…</string>
+    <string name="editor_not_saved">Belum disimpan</string>
+    <string name="editor_rename">Ganti Nama</string>
+    <string name="editor_rename_menu">Ganti Nama…</string>
+    <string name="editor_close_panel">Tutup panel</string>
+    <string name="editor_eyedropper">Pipet</string>
+    <string name="editor_color_custom">Kustom…</string>
+    <string name="editor_color_white">Putih</string>
+    <string name="editor_color_black">Hitam</string>
+    <string name="editor_color_ember">Bara</string>
+    <string name="editor_color_slate">Batu tulis</string>
+    <string name="editor_color_dialog_title">Warna kustom</string>
+    <string name="editor_hue">Rona</string>
+    <string name="editor_saturation">Saturasi</string>
+    <string name="editor_brightness">Kecerahan</string>
+    <string name="editor_opacity">Opasitas</string>
+    <string name="editor_apply">Terapkan</string>
+    <string name="editor_cancel">Batal</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">Riwayat</string>
+    <string name="editor_history_current">Langkah saat ini</string>
+    <string name="editor_history_undone">Diurungkan</string>
+    <string name="editor_ask">Tanya Senko</string>
+    <string name="editor_ask_settings">Buka Pengaturan AI</string>
+    <string name="editor_ask_updated">Diperbarui oleh Senko</string>
+    <string name="editor_ask_undo">Urungkan</string>
+    <string name="editor_chat_about">Tentang: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="other">Sebelumnya di dokumen ini · %d pesan</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="other">Sebelumnya di chat ini · %d pesan</item>
+    </plurals>
+    <string name="editor_chat_minimize">Perkecil \"Tanya Senko\"</string>
+    <string name="browser_ask_working">Memproses…</string>
+    <string name="editor_chat_expand">Perluas</string>
+    <string name="editor_chat_collapse">Ciutkan</string>
+    <string name="editor_chat_model">Model</string>
+    <string name="editor_chat_remove">Hapus %1$s</string>
+    <string name="editor_chat_resize">Ubah ukuran Tanya Senko</string>
+    <string name="editor_chat_collapsed">Diciutkan</string>
+    <string name="editor_chat_half">Setengah tinggi</string>
+    <string name="editor_chat_full">Tinggi penuh</string>
+    <string name="editor_chat_close">Tutup \"Tanya Senko\"</string>
+</resources>

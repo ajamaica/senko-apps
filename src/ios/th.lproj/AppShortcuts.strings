@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Thai). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "ถาม${applicationName}";
+"Ask ${applicationName} a question" = "ถามคำถามกับ${applicationName}";
+"Talk to ${applicationName}" = "คุยกับ${applicationName}";
+"New ${applicationName} chat" = "แชทใหม่ใน${applicationName}";
+"Run a ${applicationName} quick task" = "เรียกใช้งานด่วนของ${applicationName}";
+"Use ${applicationName} quick task" = "ใช้งานด่วนของ${applicationName}";
+"Run ${task} in ${applicationName}" = "เรียกใช้${task}ใน${applicationName}";
+"Send a prompt to ${applicationName}" = "ส่งพรอมต์ไปยัง${applicationName}";
+"Ask ${applicationName} something" = "ถามอะไรบางอย่างกับ${applicationName}";
+"Start a ${applicationName} task" = "เริ่มงานใน${applicationName}";
+"List ${applicationName} sessions" = "แสดงรายการเซสชันของ${applicationName}";
+"Show ${applicationName} chats" = "แสดงแชทของ${applicationName}";
+"Follow up a ${applicationName} session" = "ติดตามเซสชันใน${applicationName}";
+"Continue a ${applicationName} session" = "ทำเซสชันใน${applicationName}ต่อ";
+"Open a ${applicationName} session" = "เปิดเซสชันของ${applicationName}";
+"Open ${session} in ${applicationName}" = "เปิด${session}ใน${applicationName}";
+"Continue ${session} in ${applicationName}" = "ทำ${session}ใน${applicationName}ต่อ";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "เปิดอาร์ติแฟกต์ใน${applicationName}";
+"Open ${artifact} in ${applicationName}" = "เปิด${artifact}ใน${applicationName}";
+"Start a voice conversation with ${applicationName}" = "เริ่มสนทนาด้วยเสียงกับ${applicationName}";
+"Speak to ${applicationName}" = "พูดกับ${applicationName}";
+"Stop the current ${applicationName} task" = "หยุดงานปัจจุบันของ${applicationName}";
+"Stop a task in ${applicationName}" = "หยุดงานใน${applicationName}";

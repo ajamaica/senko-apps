@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">Done</string>
+    <string name="editor_saved">Saved</string>
+    <string name="editor_editing">Editing…</string>
+    <string name="editor_not_saved">Not saved</string>
+    <string name="editor_rename">Rename</string>
+    <string name="editor_rename_menu">Rename…</string>
+    <string name="editor_close_panel">Close panel</string>
+    <string name="editor_eyedropper">Eyedropper</string>
+    <string name="editor_color_custom">Custom…</string>
+    <string name="editor_color_white">White</string>
+    <string name="editor_color_black">Black</string>
+    <string name="editor_color_ember">Ember</string>
+    <string name="editor_color_slate">Slate</string>
+    <string name="editor_color_dialog_title">Custom color</string>
+    <string name="editor_hue">Hue</string>
+    <string name="editor_saturation">Saturation</string>
+    <string name="editor_brightness">Brightness</string>
+    <string name="editor_opacity">Opacity</string>
+    <string name="editor_apply">Apply</string>
+    <string name="editor_cancel">Cancel</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">History</string>
+    <string name="editor_history_current">Current step</string>
+    <string name="editor_history_undone">Undone</string>
+    <!-- Ask Senko's entry points and the chat panel's settings action, shared by the editors. -->
+    <string name="editor_ask">Ask Senko</string>
+    <string name="editor_ask_settings">Open AI Settings</string>
+    <string name="editor_ask_updated">Updated by Senko</string>
+    <string name="editor_ask_undo">Undo</string>
+    <!-- The Ask Senko chat panel (EditorChatPanel); reuses editor_ask, editor_ask_updated and editor_ask_undo. -->
+    <!-- The line a message sent with a selection chip ends with; %1$s = the chip's label ("Slide 3"). -->
+    <string name="editor_chat_about">About: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="one">Earlier in this document · %d message</item>
+        <item quantity="other">Earlier in this document · %d messages</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="one">Earlier in this chat · %d message</item>
+        <item quantity="other">Earlier in this chat · %d messages</item>
+    </plurals>
+    <string name="editor_chat_minimize">Minimize Ask Senko</string>
+    <string name="browser_ask_working">Working…</string>
+    <string name="editor_chat_expand">Expand</string>
+    <string name="editor_chat_collapse">Collapse</string>
+    <string name="editor_chat_model">Model</string>
+    <!-- The chip's remove button; %1$s = the chip's label. -->
+    <string name="editor_chat_remove">Remove %1$s</string>
+    <string name="editor_chat_resize">Resize Ask Senko</string>
+    <string name="editor_chat_collapsed">Collapsed</string>
+    <string name="editor_chat_half">Half height</string>
+    <string name="editor_chat_full">Full height</string>
+    <!-- The panel's ✕: "Close Ask Senko", told apart from an editor's own Done or Close beside it. -->
+    <string name="editor_chat_close">Close Ask Senko</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "fire-reopen-routing": {
+    "newURL": "http://127.0.0.1:PORT/second",
+    "oldURL": "http://127.0.0.1:PORT/first"
+  }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_settings_read_failed">无法读取此技能文件。</string>
+    <string name="skill_settings_catalog_changed">目录已更新。请重新打开后重试。</string>
+    <string name="skill_file_save_failed">无法保存此文件。你的更改仍保留在此处。</string>
+</resources>

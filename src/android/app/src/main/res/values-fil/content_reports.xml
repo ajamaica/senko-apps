@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Iulat ang tugon</string>
+    <string name="report_image_menu">Iulat ang larawan</string>
+    <string name="report_more_actions">Higit pa</string>
+    <string name="report_reply_title">Iulat ang tugong ito</string>
+    <string name="report_image_title">Iulat ang larawang ito</string>
+    <string name="report_reply_body">Sabihin sa amin kung ano ang problema. Ipapadala ang tugon sa pangkat ng Senko para suriin.</string>
+    <string name="report_image_body">Sabihin sa amin kung ano ang problema. Ipapadala ang isang maliit na kopya ng larawan sa pangkat ng Senko para suriin.</string>
+    <string name="report_reason_offensive">Nakakasakit o nagpapahayag ng pagkapoot</string>
+    <string name="report_reason_sexual">Seksuwal na nilalaman</string>
+    <string name="report_reason_violent">Marahas o mapanganib</string>
+    <string name="report_reason_harassment">Panliligalig o pang-aapi</string>
+    <string name="report_reason_misleading">Mali o mapanlinlang</string>
+    <string name="report_reason_other">Iba pang dahilan</string>
+    <string name="report_note_label">Mga detalye (opsyonal)</string>
+    <string name="report_send">Ipadala ang ulat</string>
+    <string name="report_sent_toast">Salamat. Susuriin namin ito.</string>
+    <string name="report_failed_toast">Hindi maipadala ang ulat. Suriin ang iyong koneksyon at subukang muli.</string>
+</resources>

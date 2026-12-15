@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Senko</string>
+    <string name="widget_description">चैट शुरू करें, बोलकर अनुरोध करें या अपने होम शॉर्टकट खोलें।</string>
+    <string name="widget_new_chat">नई चैट</string>
+    <string name="widget_voice">बोलें</string>
+    <string name="widget_empty">Senko Home में टास्क पिन करें</string>
+    <string name="widget_preview_event">इवेंट जोड़ें</string>
+    <string name="widget_preview_contacts">कोई संपर्क खोजें</string>
+</resources>

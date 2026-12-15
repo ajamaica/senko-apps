@@ -1,0 +1,314 @@
+{
+  "ua-width-warning": {
+    "MOBILE_CHROME:": "none",
+    "MOBILE_CHROME:garbage": "none",
+    "MOBILE_CHROME:-1": "none",
+    "MOBILE_CHROME:0": "none",
+    "MOBILE_CHROME:199": "none",
+    "MOBILE_CHROME:200": "none",
+    "MOBILE_CHROME:767": "none",
+    "MOBILE_CHROME:768": "browser_viewport_warn_wide_mobile",
+    "MOBILE_CHROME:769": "browser_viewport_warn_wide_mobile",
+    "MOBILE_CHROME:4096": "browser_viewport_warn_wide_mobile",
+    "MOBILE_CHROME:4097": "browser_viewport_warn_wide_mobile",
+    "MOBILE_CHROME:999999999999": "none",
+    "MOBILE_CHROME: 400 ": "none",
+    "DESKTOP_CHROME:": "none",
+    "DESKTOP_CHROME:garbage": "none",
+    "DESKTOP_CHROME:-1": "none",
+    "DESKTOP_CHROME:0": "none",
+    "DESKTOP_CHROME:199": "browser_viewport_warn_narrow_desktop",
+    "DESKTOP_CHROME:200": "browser_viewport_warn_narrow_desktop",
+    "DESKTOP_CHROME:767": "browser_viewport_warn_narrow_desktop",
+    "DESKTOP_CHROME:768": "none",
+    "DESKTOP_CHROME:769": "none",
+    "DESKTOP_CHROME:4096": "none",
+    "DESKTOP_CHROME:4097": "none",
+    "DESKTOP_CHROME:999999999999": "none",
+    "DESKTOP_CHROME: 400 ": "none",
+    "CUSTOM:": "none",
+    "CUSTOM:garbage": "none",
+    "CUSTOM:-1": "none",
+    "CUSTOM:0": "none",
+    "CUSTOM:199": "none",
+    "CUSTOM:200": "none",
+    "CUSTOM:767": "none",
+    "CUSTOM:768": "browser_viewport_warn_wide_mobile",
+    "CUSTOM:769": "browser_viewport_warn_wide_mobile",
+    "CUSTOM:4096": "browser_viewport_warn_wide_mobile",
+    "CUSTOM:4097": "browser_viewport_warn_wide_mobile",
+    "CUSTOM:999999999999": "none",
+    "CUSTOM: 400 ": "none"
+  },
+  "ua-format": {
+    "MOBILE_CHROME-empty": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36",
+    "MOBILE_CHROME-blank": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36",
+    "MOBILE_CHROME-custom": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36",
+    "DESKTOP_CHROME-empty": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+    "DESKTOP_CHROME-blank": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+    "DESKTOP_CHROME-custom": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+    "CUSTOM-empty": "NOT SET",
+    "CUSTOM-blank": "NOT SET",
+    "CUSTOM-custom": "Fixture-UA/1.0"
+  },
+  "initial": {
+    "labels": "412 × 915|Apply|Browser Settings|Clear All Cookies & Data|Close sheet|Cookies & Website Data|Custom|Default (auto by UA)|Desktop Chrome (Linux)|Done|Drag handle|Idle Tab Timeout|Minutes|Mobile Chrome (Android)|Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36|Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36|No cookies stored|Not set|Set your own width × height|Unused tabs are closed after this many minutes to free memory. (default 15, range 1–240).|User Agent|Using UA default 412 × 915. Set a custom size to override.|Web Viewport",
+    "idleTimeout": 15,
+    "viewportWidth": 0,
+    "viewportHeight": 0
+  },
+  "timeout-0": {
+    "input": "",
+    "enabled": true,
+    "field": "15",
+    "stored": 15
+  },
+  "timeout-1": {
+    "input": "abc",
+    "enabled": true,
+    "field": "15",
+    "stored": 15
+  },
+  "timeout-2": {
+    "input": "-1",
+    "enabled": true,
+    "field": "1",
+    "stored": 1
+  },
+  "timeout-3": {
+    "input": "0",
+    "enabled": true,
+    "field": "1",
+    "stored": 1
+  },
+  "timeout-4": {
+    "input": "1",
+    "enabled": true,
+    "field": "1",
+    "stored": 1
+  },
+  "timeout-5": {
+    "input": "241",
+    "enabled": true,
+    "field": "240",
+    "stored": 240
+  },
+  "timeout-6": {
+    "input": "240",
+    "enabled": true,
+    "field": "240",
+    "stored": 240
+  },
+  "timeout-7": {
+    "input": "99999999999",
+    "enabled": true,
+    "field": "240",
+    "stored": 240
+  },
+  "timeout-8": {
+    "input": " 20 ",
+    "enabled": true,
+    "field": "20",
+    "stored": 20
+  },
+  "profile-desktop": {
+    "profile": "DESKTOP_CHROME",
+    "storedProfile": "DESKTOP_CHROME",
+    "customUA": "unset",
+    "resolvedWidth": 1280,
+    "resolvedHeight": 800
+  },
+  "profile-custom": {
+    "profile": "CUSTOM",
+    "storedProfile": "CUSTOM",
+    "customUA": "Fixture-UA/2.0",
+    "resolvedWidth": 412,
+    "resolvedHeight": 915
+  },
+  "profile-mobile": {
+    "profile": "MOBILE_CHROME",
+    "storedProfile": "MOBILE_CHROME",
+    "customUA": "Fixture-UA/2.0",
+    "resolvedWidth": 412,
+    "resolvedHeight": 915
+  },
+  "cookies-seeded": {
+    "alpha": "fixture=1",
+    "beta": "fixture=1"
+  },
+  "cookies-filter": {
+    "labels": "412 × 915|Apply|Browser Settings|Clear All Cookies & Data|Clear cookies for alpha.browser-fixture.invalid|Close sheet|Cookies & Website Data|Custom|Default (auto by UA)|Desktop Chrome (Linux)|Done|Drag handle|Filter by domain|Idle Tab Timeout|Minutes|Mobile Chrome (Android)|Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36|Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36|Not set|Set your own width × height|Unused tabs are closed after this many minutes to free memory. (default 15, range 1–240).|User Agent|Using UA default 412 × 915. Set a custom size to override.|Web Viewport|alpha.browser-fixture.invalid"
+  },
+  "cookies-no-match": {
+    "labels": "412 × 915|Apply|Browser Settings|Clear All Cookies & Data|Close sheet|Cookies & Website Data|Custom|Default (auto by UA)|Desktop Chrome (Linux)|Done|Drag handle|Filter by domain|Idle Tab Timeout|Minutes|Mobile Chrome (Android)|Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36|Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36|No domains match \"missing\"|Not set|Set your own width × height|Unused tabs are closed after this many minutes to free memory. (default 15, range 1–240).|User Agent|Using UA default 412 × 915. Set a custom size to override.|Web Viewport"
+  },
+  "cookies-one-cleared": {
+    "alpha": "fixture=1",
+    "beta": "fixture=1"
+  },
+  "cookies-after-domain-clear-ui": {
+    "labels": "412 × 915|Apply|Browser Settings|Clear All Cookies & Data|Clear cookies for alpha.browser-fixture.invalid|Clear cookies for beta.browser-fixture.invalid|Close sheet|Cookies & Website Data|Custom|Default (auto by UA)|Desktop Chrome (Linux)|Done|Drag handle|Filter by domain|Idle Tab Timeout|Minutes|Mobile Chrome (Android)|Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36|Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36|Not set|Set your own width × height|Unused tabs are closed after this many minutes to free memory. (default 15, range 1–240).|User Agent|Using UA default 412 × 915. Set a custom size to override.|Web Viewport|alpha.browser-fixture.invalid|beta.browser-fixture.invalid"
+  },
+  "cookies-clear-cancelled": {
+    "alpha": "fixture=1",
+    "beta": "fixture=1"
+  },
+  "cookies-all-cleared": {
+    "alpha": "none",
+    "beta": "none"
+  },
+  "viewport-input-0": {
+    "width": 0,
+    "height": 0,
+    "fields": "||15",
+    "enabled": true,
+    "inputWidth": "",
+    "inputHeight": ""
+  },
+  "viewport-input-1": {
+    "width": 200,
+    "height": 4096,
+    "fields": "200|4096|15",
+    "enabled": true,
+    "inputWidth": "199",
+    "inputHeight": "4100"
+  },
+  "viewport-input-2": {
+    "width": 200,
+    "height": 4096,
+    "fields": "200|4096|15",
+    "enabled": true,
+    "inputWidth": "200",
+    "inputHeight": "4096"
+  },
+  "viewport-input-3": {
+    "width": 200,
+    "height": 4096,
+    "fields": "0|0|15",
+    "enabled": true,
+    "inputWidth": "0",
+    "inputHeight": "0"
+  },
+  "viewport-input-4": {
+    "width": 200,
+    "height": 4096,
+    "fields": "|500|15",
+    "enabled": true,
+    "inputWidth": "abc",
+    "inputHeight": "500"
+  },
+  "viewport-input-5": {
+    "width": 400,
+    "height": 600,
+    "fields": "400|600|15",
+    "enabled": true,
+    "inputWidth": " 400 ",
+    "inputHeight": " 600 "
+  },
+  "viewport-input-6": {
+    "width": 500,
+    "height": 600,
+    "fields": "500|600|15",
+    "enabled": true,
+    "inputWidth": "500",
+    "inputHeight": "600"
+  },
+  "layout": {
+    "headingLeft": 16,
+    "headingTop": 73.14286,
+    "headingFont": 16,
+    "headingWeight": 600,
+    "headingLineHeight": 24,
+    "uaLeft": 16,
+    "uaTop": 124.95238,
+    "uaFont": 14,
+    "uaWeight": 600,
+    "uaLineHeight": 20,
+    "mobileLeft": 64,
+    "mobileTop": 157.33333,
+    "mobileFont": 14,
+    "mobileWeight": 400,
+    "mobileLineHeight": 23,
+    "viewportLeft": 16,
+    "viewportTop": 374.09525,
+    "viewportFont": 14,
+    "viewportWeight": 600,
+    "viewportLineHeight": 20,
+    "idleLeft": 16,
+    "idleTop": 567.619,
+    "idleFont": 14,
+    "idleWeight": 600,
+    "idleLineHeight": 20,
+    "cookiesLeft": 16,
+    "cookiesTop": 733.7143,
+    "cookiesFont": 14,
+    "cookiesWeight": 600,
+    "cookiesLineHeight": 20
+  },
+  "viewport-editor": {
+    "width": 0,
+    "height": 0,
+    "fields": "||15"
+  },
+  "preset-phone": {
+    "width": 412,
+    "height": 915,
+    "fields": "412|915|15"
+  },
+  "preset-phone-pro": {
+    "width": 430,
+    "height": 932,
+    "fields": "430|932|15"
+  },
+  "preset-tablet": {
+    "width": 820,
+    "height": 1180,
+    "fields": "820|1180|15"
+  },
+  "preset-laptop": {
+    "width": 1280,
+    "height": 800,
+    "fields": "1280|800|15"
+  },
+  "preset-desktop": {
+    "width": 1440,
+    "height": 900,
+    "fields": "1440|900|15"
+  },
+  "preset-full-hd": {
+    "width": 1920,
+    "height": 1080,
+    "fields": "1920|1080|15"
+  },
+  "viewport-reset": {
+    "width": 0,
+    "height": 0,
+    "fields": "15"
+  },
+  "dom-storage": {
+    "before": "\"saved\"",
+    "after": "null"
+  },
+  "cookies-after-accessible-clear": {
+    "alpha": "fixture=1",
+    "beta": "fixture=1"
+  },
+  "live-ua-initial": {
+    "agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36"
+  },
+  "live-ua-desktop": {
+    "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+  },
+  "live-ua-custom-empty": {
+    "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+  },
+  "live-ua-before-apply": {
+    "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36"
+  },
+  "live-ua-after-apply": {
+    "agent": "Fixture-UA/3.0"
+  },
+  "cookies-without-history": {
+    "labels": "412 × 915|Apply|Browser Settings|Clear All Cookies & Data|Close sheet|Cookies & Website Data|Cookies are stored on this device|Custom|Default (auto by UA)|Desktop Chrome (Linux)|Done|Drag handle|Idle Tab Timeout|Minutes|Mobile Chrome (Android)|Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Mobile Safari/537.36|Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36|Not set|Set your own width × height|Unused tabs are closed after this many minutes to free memory. (default 15, range 1–240).|User Agent|Using UA default 412 × 915. Set a custom size to override.|Web Viewport"
+  }
+}

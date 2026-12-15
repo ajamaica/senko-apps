@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">Một thư mục được kết nối đã dùng tên này.</string>
+    <string name="mount_name_normalized">Đã lưu thành: %1$s</string>
+    <string name="mount_save_failed">Không thể lưu các thay đổi này. Hãy kiểm tra tên và thử lại.</string>
+    <string name="mount_badge_unavailable">Không khả dụng</string>
+    <string name="shared_folder_readonly">Chỉ đọc</string>
+</resources>

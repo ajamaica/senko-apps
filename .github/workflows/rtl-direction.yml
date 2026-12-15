@@ -1,0 +1,34 @@
+name: RTL direction
+# Keeps right-to-left hazards out of iOS and Android code: left/right-only symbols and icons, direct layout-direction
+# comparisons, and arrow/chevron vector drawables that do not mirror. Needs no build.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/ios/**'
+      - 'src/android/**'
+      - 'scripts/rtl/**'
+      - '.github/workflows/rtl-direction.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/ios/**'
+      - 'src/android/**'
+      - 'scripts/rtl/**'
+      - '.github/workflows/rtl-direction.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  rtl-direction:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      # The check's own tests first: each rule must still flag a broken fixture.
+      - run: python3 scripts/rtl/test_check_direction.py
+      - run: python3 scripts/rtl/check_direction.py --summary

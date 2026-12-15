@@ -1,0 +1,24 @@
+{
+  "source_commit": "33894e2e8a8beba2ad722ffaedfa9072f73696da",
+  "results": [
+    {
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "scripts.tests.test_ios_simulator_architectures",
+        "scripts.tests.test_check_docs_no_ooxml"
+      ],
+      "returncode": 0,
+      "output": "..............\n----------------------------------------------------------------------\nRan 14 tests in 7.178s\n\nOK\n"
+    },
+    {
+      "command": [
+        "python3",
+        "scripts/tests/check_docs_no_ooxml.py"
+      ],
+      "returncode": 0,
+      "output": "PASS: no OOXML in Swift/Kotlin app code (3675 files checked).\n"
+    }
+  ]
+}

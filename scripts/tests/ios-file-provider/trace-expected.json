@@ -1,0 +1,44 @@
+{
+  "first": "[2023-11-14 14:13:20.000] [FPSyncTrace] fixture first\n",
+  "second": "[2023-11-14 14:13:20.000] [FPSyncTrace] fixture first\n[2023-11-14 14:13:20.000] [FPSyncTrace] fixture second\ncontinued\n",
+  "size-1048576": {
+    "count": 131129,
+    "prefix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "suffix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx[2023-11-14 14:13:20.000] [FPSyncTrace] after large file\n"
+  },
+  "size-128000": {
+    "count": 128057,
+    "prefix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "suffix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx[2023-11-14 14:13:20.000] [FPSyncTrace] after large file\n"
+  },
+  "size-2097152": {
+    "count": 131129,
+    "prefix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "suffix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx[2023-11-14 14:13:20.000] [FPSyncTrace] after large file\n"
+  },
+  "size-256000": {
+    "count": 256057,
+    "prefix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "suffix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx[2023-11-14 14:13:20.000] [FPSyncTrace] after large file\n"
+  },
+  "size-262143": {
+    "count": 262200,
+    "prefix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "suffix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx[2023-11-14 14:13:20.000] [FPSyncTrace] after large file\n"
+  },
+  "size-262144": {
+    "count": 262201,
+    "prefix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "suffix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx[2023-11-14 14:13:20.000] [FPSyncTrace] after large file\n"
+  },
+  "size-262145": {
+    "count": 131129,
+    "prefix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "suffix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx[2023-11-14 14:13:20.000] [FPSyncTrace] after large file\n"
+  },
+  "size-512000": {
+    "count": 131129,
+    "prefix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "suffix": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx[2023-11-14 14:13:20.000] [FPSyncTrace] after large file\n"
+  }
+}

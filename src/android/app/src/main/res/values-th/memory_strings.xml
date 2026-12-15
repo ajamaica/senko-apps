@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_settings_empty_global">ยังไม่มีค่ากำหนดที่บันทึกไว้ เปิดไฟล์นี้เพื่อเพิ่ม</string>
+</resources>

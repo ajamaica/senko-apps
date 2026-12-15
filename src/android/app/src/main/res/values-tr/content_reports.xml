@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Yanıtı bildir</string>
+    <string name="report_image_menu">Görseli bildir</string>
+    <string name="report_more_actions">Diğer</string>
+    <string name="report_reply_title">Bu yanıtı bildir</string>
+    <string name="report_image_title">Bu görseli bildir</string>
+    <string name="report_reply_body">Sorunun ne olduğunu bize bildirin. Yanıt, incelenmek üzere Senko ekibine gönderilir.</string>
+    <string name="report_image_body">Sorunun ne olduğunu bize bildirin. Görselin küçük bir kopyası, incelenmek üzere Senko ekibine gönderilir.</string>
+    <string name="report_reason_offensive">Rahatsız edici veya nefret içerikli</string>
+    <string name="report_reason_sexual">Cinsel içerik</string>
+    <string name="report_reason_violent">Şiddet içeren veya tehlikeli</string>
+    <string name="report_reason_harassment">Taciz veya zorbalık</string>
+    <string name="report_reason_misleading">Yanlış veya yanıltıcı</string>
+    <string name="report_reason_other">Başka bir neden</string>
+    <string name="report_note_label">Ayrıntılar (isteğe bağlı)</string>
+    <string name="report_send">Bildirimi gönder</string>
+    <string name="report_sent_toast">Teşekkürler. İnceleyeceğiz.</string>
+    <string name="report_failed_toast">Bildirim gönderilemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
+</resources>

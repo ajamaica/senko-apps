@@ -1,0 +1,8 @@
+{
+  "source_parent": "a8552b078400c16ed4218846e219dd45a9ce11d3",
+  "gate": "../ios-composer-utilities/full-app-gate.json",
+  "tested_commit": "8252b8847fd2e0192697d2d11b8764ba8e35a58c",
+  "tests": 1060,
+  "suites": 109,
+  "note": "Target original bytes are unchanged from the passing parent. Dedicated probes add text utility and voice boundaries; parent coverage is not exhaustive."
+}

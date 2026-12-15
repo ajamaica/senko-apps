@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">Gata</string>
+    <string name="editor_saved">Salvat</string>
+    <string name="editor_editing">Se editează…</string>
+    <string name="editor_not_saved">Nesalvat</string>
+    <string name="editor_rename">Redenumește</string>
+    <string name="editor_rename_menu">Redenumește…</string>
+    <string name="editor_close_panel">Închide panoul</string>
+    <string name="editor_eyedropper">Pipetă</string>
+    <string name="editor_color_custom">Particularizat…</string>
+    <string name="editor_color_white">Alb</string>
+    <string name="editor_color_black">Negru</string>
+    <string name="editor_color_ember">Jar</string>
+    <string name="editor_color_slate">Ardezie</string>
+    <string name="editor_color_dialog_title">Culoare personalizată</string>
+    <string name="editor_hue">Nuanță</string>
+    <string name="editor_saturation">Saturație</string>
+    <string name="editor_brightness">Luminozitate</string>
+    <string name="editor_opacity">Opacitate</string>
+    <string name="editor_apply">Aplică</string>
+    <string name="editor_cancel">Anulează</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">Istoric</string>
+    <string name="editor_history_current">Pasul curent</string>
+    <string name="editor_history_undone">Anulat</string>
+    <string name="editor_ask">Întreabă-l pe Senko</string>
+    <string name="editor_ask_settings">Deschide configurările AI</string>
+    <string name="editor_ask_updated">Actualizat de Senko</string>
+    <string name="editor_ask_undo">Anulează</string>
+    <string name="editor_chat_about">Despre: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="one">Mai devreme în acest document · %d mesaj</item>
+        <item quantity="few">Mai devreme în acest document · %d mesaje</item>
+        <item quantity="other">Mai devreme în acest document · %d de mesaje</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="one">Mai devreme în acest chat · %d mesaj</item>
+        <item quantity="few">Mai devreme în acest chat · %d mesaje</item>
+        <item quantity="other">Mai devreme în acest chat · %d de mesaje</item>
+    </plurals>
+    <string name="editor_chat_minimize">Minimizează „Întreabă-l pe Senko”</string>
+    <string name="browser_ask_working">Se procesează…</string>
+    <string name="editor_chat_expand">Extinde</string>
+    <string name="editor_chat_collapse">Restrânge</string>
+    <string name="editor_chat_model">Model</string>
+    <string name="editor_chat_remove">Elimină %1$s</string>
+    <string name="editor_chat_resize">Redimensionează Întreabă-l pe Senko</string>
+    <string name="editor_chat_collapsed">Restrâns</string>
+    <string name="editor_chat_half">Jumătate de înălțime</string>
+    <string name="editor_chat_full">Înălțime completă</string>
+    <string name="editor_chat_close">Închide „Întreabă-l pe Senko”</string>
+</resources>

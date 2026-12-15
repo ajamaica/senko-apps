@@ -1,0 +1,241 @@
+[
+  {
+    "index": 13,
+    "input": "a\r\nb\nc",
+    "field": "plain",
+    "original": "a\r b c",
+    "replacement": "a b c"
+  },
+  {
+    "index": 65,
+    "input": "a 文  ",
+    "field": "tags",
+    "original": [
+      {
+        "tag": "x",
+        "token": "a"
+      },
+      {
+        "tag": "x",
+        "token": " "
+      },
+      {
+        "tag": "n",
+        "token": "文"
+      }
+    ],
+    "replacement": [
+      {
+        "tag": "x",
+        "token": "a"
+      },
+      {
+        "tag": "n",
+        "token": "文"
+      }
+    ]
+  },
+  {
+    "index": 81,
+    "input": "中 b  ",
+    "field": "tags",
+    "original": [
+      {
+        "tag": "f",
+        "token": "中"
+      },
+      {
+        "tag": "x",
+        "token": " "
+      },
+      {
+        "tag": "x",
+        "token": "b"
+      }
+    ],
+    "replacement": [
+      {
+        "tag": "f",
+        "token": "中"
+      },
+      {
+        "tag": "x",
+        "token": "b"
+      }
+    ]
+  },
+  {
+    "index": 83,
+    "input": "中 文  ",
+    "field": "tags",
+    "original": [
+      {
+        "tag": "f",
+        "token": "中"
+      },
+      {
+        "tag": "x",
+        "token": " "
+      },
+      {
+        "tag": "n",
+        "token": "文"
+      }
+    ],
+    "replacement": [
+      {
+        "tag": "f",
+        "token": "中"
+      },
+      {
+        "tag": "n",
+        "token": "文"
+      }
+    ]
+  },
+  {
+    "index": 85,
+    "input": "中 é  ",
+    "field": "tags",
+    "original": [
+      {
+        "tag": "f",
+        "token": "中"
+      },
+      {
+        "tag": "x",
+        "token": " "
+      },
+      {
+        "tag": "x",
+        "token": "é"
+      }
+    ],
+    "replacement": [
+      {
+        "tag": "f",
+        "token": "中"
+      },
+      {
+        "tag": "x",
+        "token": "é"
+      }
+    ]
+  },
+  {
+    "index": 97,
+    "input": "中 ?  ",
+    "field": "tags",
+    "original": [
+      {
+        "tag": "f",
+        "token": "中"
+      },
+      {
+        "tag": "x",
+        "token": " "
+      },
+      {
+        "tag": "x",
+        "token": "?"
+      }
+    ],
+    "replacement": [
+      {
+        "tag": "f",
+        "token": "中"
+      },
+      {
+        "tag": "x",
+        "token": "?"
+      }
+    ]
+  },
+  {
+    "index": 101,
+    "input": "😀 文  ",
+    "field": "tags",
+    "original": [
+      {
+        "tag": "x",
+        "token": "😀"
+      },
+      {
+        "tag": "x",
+        "token": " "
+      },
+      {
+        "tag": "n",
+        "token": "文"
+      }
+    ],
+    "replacement": [
+      {
+        "tag": "x",
+        "token": "😀"
+      },
+      {
+        "tag": "n",
+        "token": "文"
+      }
+    ]
+  },
+  {
+    "index": 191,
+    "input": "' 文  ",
+    "field": "tags",
+    "original": [
+      {
+        "tag": "x",
+        "token": "'"
+      },
+      {
+        "tag": "x",
+        "token": " "
+      },
+      {
+        "tag": "n",
+        "token": "文"
+      }
+    ],
+    "replacement": [
+      {
+        "tag": "x",
+        "token": "'"
+      },
+      {
+        "tag": "n",
+        "token": "文"
+      }
+    ]
+  },
+  {
+    "index": 209,
+    "input": "! 文  ",
+    "field": "tags",
+    "original": [
+      {
+        "tag": "x",
+        "token": "!"
+      },
+      {
+        "tag": "x",
+        "token": " "
+      },
+      {
+        "tag": "n",
+        "token": "文"
+      }
+    ],
+    "replacement": [
+      {
+        "tag": "x",
+        "token": "!"
+      },
+      {
+        "tag": "n",
+        "token": "文"
+      }
+    ]
+  }
+]

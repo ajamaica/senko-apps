@@ -1,0 +1,94 @@
+## blocks
+Paragraph raw="Here's a summary of the **results**:"
+  inline "Here's a summary of the **results**:"
+Heading raw="## Findings" level="2" text="Findings"
+  inline "Findings"
+OrderedList raw="1. The first finding uses `foo()`.\n2. The second cites [docs](https://docs.example)." items="2" start="1"
+  inline "The first finding uses `foo()`."
+  inline "The second cites [docs](https://docs.example)."
+BlockQuote raw="> Note: values are approximate."
+    Paragraph raw="Note: values are approximate."
+      inline "Note: values are approximate."
+CodeBlock raw="```bash\n./gradlew test\n```" language="bash" code="./gradlew test"
+Table raw="| Metric | Value |\n|---|---|\n| p50 | 12ms |" headers="Metric\u0001Value" rows="1" row0="p50\u000112ms"
+  inline "Metric"
+  inline "Value"
+  inline "p50"
+  inline "12ms"
+Paragraph raw="The formula $e^{i\\pi} + 1 = 0$ holds."
+  inline "The formula $e^{i\\pi} + 1 = 0$ holds."
+HorizontalRule raw="---"
+TaskList raw="- [x] shipped\n- [ ] pending" item0="true" item1="false"
+  inline "shipped"
+  inline "pending"
+## inline
+- "Here's a summary of the **results**:"
+    text="Here's a summary of the results:"
+      span[24,31) w=700
+    
+- "Findings"
+    text="Findings"
+    
+- "The first finding uses `foo()`."
+    text="The first finding uses \u2006foo()\u2006."
+      span[23,24) family=FontFamily.Monospace color=ff44444400000000
+      span[24,29) family=FontFamily.Monospace color=ff44444400000000
+      span[29,30) family=FontFamily.Monospace color=ff44444400000000
+      ann[24,29) inline_code=""
+    
+- "The second cites [docs](https://docs.example)."
+    text="The second cites docs."
+      span[17,21) deco=TextDecoration.Underline color=ff0000ee00000000
+      ann[17,21) url="https://docs.example"
+    
+- "Note: values are approximate."
+    text="Note: values are approximate."
+    
+- "Metric"
+    text="Metric"
+    
+- "Value"
+    text="Value"
+    
+- "p50"
+    text="p50"
+    
+- "12ms"
+    text="12ms"
+    
+- "The formula $e^{i\\pi} + 1 = 0$ holds."
+    text="The formula e^{i\\pi} + 1 = 0 holds."
+      ann[12,28) androidx.compose.foundation.text.inlineContent="katex_inline:e^{i\\pi} + 1 = 0"
+    
+    math="e^{i\\pi} + 1 = 0"
+    size "e^{i\\pi} + 1 = 0" w=121.6 h=27.2
+- "shipped"
+    text="shipped"
+    
+- "pending"
+    text="pending"
+    
+## fragments
+- "Here's a summary of the **results**:"
+- "## Findings"
+- "1. The first finding uses `foo()`.\n2. The second cites [docs](https://docs.example)."
+- "> Note: values are approximate."
+- "```bash\n./gradlew test\n```"
+- "| Metric | Value |\n|---|---|\n| p50 | 12ms |"
+- "The formula $e^{i\\pi} + 1 = 0$ holds."
+- "---"
+- "- [x] shipped\n- [ ] pending"
+## coalesced(2000)
+- "Here's a summary of the **results**:\n\n## Findings\n\n1. The first finding uses `foo()`.\n2. The second cites [docs](https://docs.example).\n\n> Note: values are approximate."
+- "```bash\n./gradlew test\n```"
+- "| Metric | Value |\n|---|---|\n| p50 | 12ms |\n\nThe formula $e^{i\\pi} + 1 = 0$ holds.\n\n---\n\n- [x] shipped\n- [ ] pending"
+## coalesced(40)
+- "Here's a summary of the **results**:"
+- "## Findings"
+- "1. The first finding uses `foo()`.\n2. The second cites [docs](https://docs.example)."
+- "> Note: values are approximate."
+- "```bash\n./gradlew test\n```"
+- "| Metric | Value |\n|---|---|\n| p50 | 12ms |"
+- "The formula $e^{i\\pi} + 1 = 0$ holds."
+- "---\n\n- [x] shipped\n- [ ] pending"
+## safeSplit=51

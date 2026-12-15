@@ -1,0 +1,57 @@
+name: Images native core
+on:
+  pull_request:
+    paths:
+      - 'src/shared/core/**'
+      - 'deps/prepare_patched_upstream.sh'
+      - 'deps/prepare_gridcraft_patched.sh'
+      - 'deps/prepare_wordcraft_patched.sh'
+      - 'scripts/tests/test_images_bridge.sh'
+      - 'scripts/tests/test_senko_core_profiles.py'
+      - 'scripts/ci/prepare_images_rust.py'
+      - 'deps/build_senko_core_*.sh'
+      - '.github/workflows/images-core.yml'
+  push:
+    paths:
+      - 'src/shared/core/**'
+      - 'deps/prepare_patched_upstream.sh'
+      - 'deps/prepare_gridcraft_patched.sh'
+      - 'deps/prepare_wordcraft_patched.sh'
+      - 'scripts/tests/test_images_bridge.sh'
+      - 'scripts/tests/test_senko_core_profiles.py'
+      - 'scripts/ci/prepare_images_rust.py'
+      - 'deps/build_senko_core_*.sh'
+      - '.github/workflows/images-core.yml'
+permissions:
+  contents: read
+concurrency:
+  group: images-native-core-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  linux-core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/build/images-target
+      CARGO_BUILD_JOBS: '2'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check native build profile routing
+        run: python3 scripts/tests/test_senko_core_profiles.py
+      - uses: actions/cache@v4
+        with:
+          path: |
+            build/photocraft-rust
+            build/images-target
+          key: images-core-linux-rust-1.95.0-${{ hashFiles('src/shared/core/Cargo.lock', 'src/shared/core/**/Cargo.toml') }}
+      - name: Make room for native build
+        # This isolated host-only job uses Rust and cc. The preinstalled mobile
+        # and .NET SDKs are unused; retain senko-core's disk guard.
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          df -h "$GITHUB_WORKSPACE"
+      - name: Prepare pinned compiler
+        run: python3 scripts/ci/prepare_images_rust.py aarch64-linux-android
+      - name: Test real workspace and native C boundary
+        run: sh scripts/tests/test_images_bridge.sh

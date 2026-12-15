@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_incomplete">Sesetengah fail tidak dapat dibaca atau dipadam. Saiz yang ditunjukkan mungkin tidak lengkap.</string>
+</resources>

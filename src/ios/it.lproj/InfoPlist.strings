@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko usa la tua posizione per eseguire automazioni nei luoghi che scegli e mantenere attive le attività in background.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko usa la tua posizione per eseguire automazioni nei luoghi che scegli e mantenere attive le attività in background.";
+"NSCalendarsUsageDescription" = "Consenti a Senko di leggere e modificare gli eventi del calendario quando lo chiedi.";
+"NSCalendarsFullAccessUsageDescription" = "Consenti a Senko di leggere e modificare gli eventi del calendario quando lo chiedi.";
+"NSRemindersUsageDescription" = "Consenti a Senko di leggere e modificare i promemoria quando lo chiedi.";
+"NSRemindersFullAccessUsageDescription" = "Consenti a Senko di leggere e modificare i promemoria quando lo chiedi.";
+"NSCameraUsageDescription" = "Usa la fotocamera per aggiungere foto alle chat e scansionare codici.";
+"NSPhotoLibraryUsageDescription" = "Consenti a Senko di leggere la tua libreria foto per le attività che richiedi.";
+"NSPhotoLibraryAddUsageDescription" = "Salva immagini e video da Senko nella tua libreria foto.";
+"NSHealthShareUsageDescription" = "Consenti a Senko di leggere i dati sanitari per le attività che richiedi.";
+"NSHealthUpdateUsageDescription" = "Consenti a Senko di aggiungere dati sanitari quando lo chiedi.";
+"NSContactsUsageDescription" = "Consenti a Senko di trovare e aggiornare i contatti quando lo chiedi.";
+"NSAppleMusicUsageDescription" = "Consenti a Senko di sfogliare la tua libreria musicale e controllare la riproduzione quando lo chiedi.";
+"NSMicrophoneUsageDescription" = "Registra la tua voce per i messaggi vocali e le conversazioni a voce.";
+"NSSpeechRecognitionUsageDescription" = "Trasforma la tua voce nel testo dei messaggi.";
+"NSHomeKitUsageDescription" = "Consenti a Senko di controllare e gestire i tuoi accessori di Casa quando lo chiedi.";
+"NSAlarmKitUsageDescription" = "Consenti a Senko di creare e gestire sveglie quando lo chiedi.";
+"NSLocalNetworkUsageDescription" = "Connettiti a provider di IA e altri servizi sulla tua rete locale.";
+"NSMotionUsageDescription" = "Leggi i dati del sensore di movimento per le attività che richiedi.";

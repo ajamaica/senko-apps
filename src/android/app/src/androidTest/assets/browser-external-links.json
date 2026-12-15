@@ -1,0 +1,1338 @@
+{
+  "handle-null-USER_INITIATED": {
+    "result": false,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-null-AGENT_BACKGROUND": {
+    "result": false,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-empty-USER_INITIATED": {
+    "result": false,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-empty-AGENT_BACKGROUND": {
+    "result": false,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-space-USER_INITIATED": {
+    "result": false,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-space-AGENT_BACKGROUND": {
+    "result": false,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-relative-USER_INITIATED": {
+    "result": false,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-relative-AGENT_BACKGROUND": {
+    "result": false,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-https-USER_INITIATED": {
+    "result": false,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-https-AGENT_BACKGROUND": {
+    "result": false,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-tel-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "tel:12345",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-tel-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "tel:12345",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-mailto-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "mailto:fixture@example.invalid",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-mailto-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "mailto:fixture@example.invalid",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-unknown-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-unknown-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-data-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "data:text/plain,Fixture",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-data-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-javascript-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "javascript:void(0)",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-javascript-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-senko-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "senko://fixture/path",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-senko-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-intent-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-intent-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-fallback-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=https://fixture.invalid/fallback"
+      }
+    ]
+  },
+  "handle-fallback-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=https://fixture.invalid/fallback"
+      }
+    ]
+  },
+  "handle-fallback-non-web-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=tel:12345"
+      }
+    ]
+  },
+  "handle-fallback-non-web-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=tel:12345"
+      }
+    ]
+  },
+  "handle-component-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "fixture.app/fixture.app.Hidden",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "fixture=hello"
+      }
+    ]
+  },
+  "handle-component-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "fixture.app/fixture.app.Hidden",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "fixture=hello"
+      }
+    ]
+  },
+  "handle-selector-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-selector-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-android-app-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "https://fixture.invalid/page",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-android-app-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "https://fixture.invalid/page",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-malformed-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-malformed-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "failure-tel-first": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "tel:12345",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "failure-intent-first": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "failure-fallback-first": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=https://fixture.invalid/fallback"
+      },
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "https://fixture.invalid/fallback",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "failure-fallback-non-web-first": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=tel:12345"
+      },
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "tel:12345",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "failure-tel-always": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "tel:12345",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "failure-intent-always": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "failure-fallback-always": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=https://fixture.invalid/fallback"
+      },
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "https://fixture.invalid/fallback",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "failure-fallback-non-web-always": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=tel:12345"
+      },
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "tel:12345",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "failure-tel-security": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "tel:12345",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "failure-intent-security": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "failure-fallback-security": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "fixture.app",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=https://fixture.invalid/fallback"
+      },
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "https://fixture.invalid/fallback",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "failure-fallback-non-web-security": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing/one",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=tel:12345"
+      },
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "tel:12345",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "uri-0": {
+    "result": false,
+    "intents": []
+  },
+  "uri-1": {
+    "result": false,
+    "intents": []
+  },
+  "uri-2": {
+    "result": true,
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "tel:12345",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "uri-3": {
+    "result": true,
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://route",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "route-0": {
+    "scheme": "<null>",
+    "user": "LOAD_IN_WEBVIEW",
+    "agent": "LOAD_IN_WEBVIEW"
+  },
+  "route-1": {
+    "scheme": "",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-2": {
+    "scheme": "http",
+    "user": "LOAD_IN_WEBVIEW",
+    "agent": "LOAD_IN_WEBVIEW"
+  },
+  "route-3": {
+    "scheme": "https",
+    "user": "LOAD_IN_WEBVIEW",
+    "agent": "LOAD_IN_WEBVIEW"
+  },
+  "route-4": {
+    "scheme": "about",
+    "user": "LOAD_IN_WEBVIEW",
+    "agent": "LOAD_IN_WEBVIEW"
+  },
+  "route-5": {
+    "scheme": "file",
+    "user": "LOAD_IN_WEBVIEW",
+    "agent": "LOAD_IN_WEBVIEW"
+  },
+  "route-6": {
+    "scheme": "data",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-7": {
+    "scheme": "blob",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-8": {
+    "scheme": "javascript",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-9": {
+    "scheme": "senko",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-10": {
+    "scheme": "content",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-11": {
+    "scheme": "intent",
+    "user": "PARSE_URI",
+    "agent": "PARSE_URI"
+  },
+  "route-12": {
+    "scheme": "android-app",
+    "user": "PARSE_URI",
+    "agent": "PARSE_URI"
+  },
+  "route-13": {
+    "scheme": "tel",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-14": {
+    "scheme": "mailto",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-15": {
+    "scheme": "sms",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-16": {
+    "scheme": "smsto",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-17": {
+    "scheme": "mms",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-18": {
+    "scheme": "mmsto",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-19": {
+    "scheme": "geo",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-20": {
+    "scheme": "market",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-21": {
+    "scheme": "weixin",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-22": {
+    "scheme": "wechat",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-23": {
+    "scheme": "whatsapp",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-24": {
+    "scheme": "alipay",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-25": {
+    "scheme": "alipays",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-26": {
+    "scheme": "taobao",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-27": {
+    "scheme": "androidamap",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-28": {
+    "scheme": "imeituan",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-29": {
+    "scheme": "ctrip",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-30": {
+    "scheme": "qqmusic",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-31": {
+    "scheme": "orpheus",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-32": {
+    "scheme": "dianping",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-33": {
+    "scheme": "snssdk141",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-34": {
+    "scheme": "weibo",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-35": {
+    "scheme": "toutiao",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-36": {
+    "scheme": "ftp",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-37": {
+    "scheme": "ftps",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-38": {
+    "scheme": "rtsp",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-39": {
+    "scheme": "spotify",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-40": {
+    "scheme": "vnd.youtube",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-41": {
+    "scheme": "tg",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-42": {
+    "scheme": "skype",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-43": {
+    "scheme": "sip",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-44": {
+    "scheme": "sips",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-45": {
+    "scheme": "someapplaunchedtomorrow",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-46": {
+    "scheme": "HTTPS",
+    "user": "LOAD_IN_WEBVIEW",
+    "agent": "LOAD_IN_WEBVIEW"
+  },
+  "route-47": {
+    "scheme": "Intent",
+    "user": "PARSE_URI",
+    "agent": "PARSE_URI"
+  },
+  "route-48": {
+    "scheme": "TEL",
+    "user": "VIEW_INTENT",
+    "agent": "VIEW_INTENT"
+  },
+  "route-49": {
+    "scheme": "AndroidAmap",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "route-50": {
+    "scheme": " https ",
+    "user": "VIEW_INTENT",
+    "agent": "BLOCK"
+  },
+  "detect-0": {
+    "url": "<null>",
+    "external": false
+  },
+  "detect-1": {
+    "url": "",
+    "external": false
+  },
+  "detect-2": {
+    "url": "  ",
+    "external": false
+  },
+  "detect-3": {
+    "url": "relative/path",
+    "external": false
+  },
+  "detect-4": {
+    "url": "https://fixture.invalid/page",
+    "external": false
+  },
+  "detect-5": {
+    "url": "HTTPS://fixture.invalid/page",
+    "external": false
+  },
+  "detect-6": {
+    "url": "about:blank",
+    "external": false
+  },
+  "detect-7": {
+    "url": "file:///fixture.html",
+    "external": false
+  },
+  "detect-8": {
+    "url": "data:text/plain,Fixture",
+    "external": true
+  },
+  "detect-9": {
+    "url": "blob:https://fixture.invalid/id",
+    "external": true
+  },
+  "detect-10": {
+    "url": "javascript:void(0)",
+    "external": true
+  },
+  "detect-11": {
+    "url": "senko://browser/fixture",
+    "external": true
+  },
+  "detect-12": {
+    "url": "content://fixture/path",
+    "external": true
+  },
+  "detect-13": {
+    "url": "tel:12345",
+    "external": true
+  },
+  "detect-14": {
+    "url": "mailto:fixture@example.invalid",
+    "external": true
+  },
+  "detect-15": {
+    "url": "androidamap://route",
+    "external": true
+  },
+  "detect-16": {
+    "url": "intent://fixture#Intent;scheme=fixtureapp;end",
+    "external": true
+  },
+  "detect-17": {
+    "url": "android-app://fixture.app/https/fixture.invalid",
+    "external": true
+  },
+  "detect-18": {
+    "url": " https://fixture.invalid ",
+    "external": true
+  },
+  "detect-19": {
+    "url": "not a url:fixture",
+    "external": true
+  },
+  "handle-leading-web-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": " https://fixture.invalid ",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-leading-web-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-trailing-tel-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "tel:12345 ",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-trailing-tel-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "tel:12345 ",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-uppercase-intent-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "INTENT://thing#Intent;scheme=fixtureapp;end",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-uppercase-intent-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "INTENT://thing#Intent;scheme=fixtureapp;end",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-bare-intent-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "intent:fixture",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-bare-intent-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "intent:fixture",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": ""
+      }
+    ]
+  },
+  "handle-unterminated-intent-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-unterminated-intent-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": []
+  },
+  "handle-empty-fallback-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url="
+      }
+    ]
+  },
+  "handle-empty-fallback-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url="
+      }
+    ]
+  },
+  "handle-space-fallback-USER_INITIATED": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=  "
+      }
+    ]
+  },
+  "handle-space-fallback-AGENT_BACKGROUND": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=  "
+      }
+    ]
+  },
+  "failure-empty-fallback-first": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url="
+      }
+    ]
+  },
+  "failure-space-fallback-first": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=  "
+      }
+    ]
+  },
+  "failure-empty-fallback-always": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url="
+      }
+    ]
+  },
+  "failure-space-fallback-always": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=  "
+      }
+    ]
+  },
+  "failure-empty-fallback-security": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url="
+      }
+    ]
+  },
+  "failure-space-fallback-security": {
+    "result": true,
+    "thrown": "<none>",
+    "intents": [
+      {
+        "action": "android.intent.action.VIEW",
+        "data": "fixtureapp://thing",
+        "flags": 268435456,
+        "package": "<null>",
+        "component": "<null>",
+        "categories": "android.intent.category.BROWSABLE",
+        "selector": "<null>",
+        "extras": "browser_fallback_url=  "
+      }
+    ]
+  },
+  "toast-blocked": {
+    "messages": "Blocked link to external app (fixtureapp)"
+  },
+  "toast-no-handler": {
+    "messages": "No app available to open this link."
+  },
+  "toast-malformed": {
+    "messages": ""
+  },
+  "toast-security": {
+    "messages": ""
+  },
+  "toast-intent-no-handler": {
+    "messages": "No app available to open this link."
+  },
+  "toast-intent-security": {
+    "messages": "No app available to open this link."
+  },
+  "toast-fallback-exhausted": {
+    "messages": "No app available to open this link."
+  },
+  "toast-fallback-success": {
+    "messages": ""
+  }
+}

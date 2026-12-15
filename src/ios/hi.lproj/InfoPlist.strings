@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko आपकी लोकेशन का इस्तेमाल आपकी चुनी हुई जगहों पर ऑटोमेशन चलाने और बैकग्राउंड में टास्क चलते रखने के लिए करता है।";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko आपकी लोकेशन का इस्तेमाल आपकी चुनी हुई जगहों पर ऑटोमेशन चलाने और बैकग्राउंड में टास्क चलते रखने के लिए करता है।";
+"NSCalendarsUsageDescription" = "आपके कहने पर Senko को कैलेंडर इवेंट पढ़ने और बदलने दें।";
+"NSCalendarsFullAccessUsageDescription" = "आपके कहने पर Senko को कैलेंडर इवेंट पढ़ने और बदलने दें।";
+"NSRemindersUsageDescription" = "आपके कहने पर Senko को रिमाइंडर पढ़ने और बदलने दें।";
+"NSRemindersFullAccessUsageDescription" = "आपके कहने पर Senko को रिमाइंडर पढ़ने और बदलने दें।";
+"NSCameraUsageDescription" = "चैट में फ़ोटो जोड़ने और कोड स्कैन करने के लिए कैमरा इस्तेमाल करें।";
+"NSPhotoLibraryUsageDescription" = "आपके बताए टास्क के लिए Senko को आपकी फ़ोटो लाइब्रेरी पढ़ने दें।";
+"NSPhotoLibraryAddUsageDescription" = "Senko से इमेज और वीडियो अपनी फ़ोटो लाइब्रेरी में सहेजें।";
+"NSHealthShareUsageDescription" = "आपके बताए टास्क के लिए Senko को हेल्थ रिकॉर्ड पढ़ने दें।";
+"NSHealthUpdateUsageDescription" = "आपके कहने पर Senko को हेल्थ रिकॉर्ड जोड़ने दें।";
+"NSContactsUsageDescription" = "आपके कहने पर Senko को संपर्क ढूँढने और अपडेट करने दें।";
+"NSAppleMusicUsageDescription" = "आपके कहने पर Senko को आपकी म्यूज़िक लाइब्रेरी देखने और प्लेबैक कंट्रोल करने दें।";
+"NSMicrophoneUsageDescription" = "बोले गए मैसेज और वॉइस बातचीत के लिए अपनी आवाज़ रिकॉर्ड करें।";
+"NSSpeechRecognitionUsageDescription" = "अपनी बोली को मैसेज के टेक्स्ट में बदलें।";
+"NSHomeKitUsageDescription" = "आपके कहने पर Senko को आपकी Home एक्सेसरी जाँचने और कंट्रोल करने दें।";
+"NSAlarmKitUsageDescription" = "आपके कहने पर Senko को अलार्म बनाने और मैनेज करने दें।";
+"NSLocalNetworkUsageDescription" = "अपने लोकल नेटवर्क पर AI प्रोवाइडर और दूसरी सेवाओं से कनेक्ट करें।";
+"NSMotionUsageDescription" = "आपके बताए टास्क के लिए मोशन सेंसर डेटा पढ़ें।";

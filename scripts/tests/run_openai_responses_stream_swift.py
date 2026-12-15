@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Run Responses decoding tests with the app's real event, replay, usage and error types."""
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+REPO = Path(__file__).resolve().parents[2]
+IOS = REPO / "src/ios"
+
+
+def prepare(target):
+    shutil.copy(IOS / "Providers/OpenAI/OpenAIResponsesStreamDecoder.swift", target)
+    shutil.copy(IOS / "SenkoProviders/Models/AgentMessages.swift", target)
+    shutil.copy(IOS / "SenkoProviders/Models/AgentTools.swift", target)
+    shutil.copy(IOS / "SenkoProviders/Models/AgentEvents.swift", target)
+    shutil.copy(IOS / "SenkoProviders/Models/ToolArgumentsJSON.swift", target)
+    shutil.copy(IOS / "SenkoProviders/Models/LLMMessages.swift", target)
+    shutil.copy(IOS / "SenkoProviders/Transport/LLMError.swift", target)
+    for name in ["OpenAIResponsesStreamDecoderTests", "OpenAIResponsesStreamTransportTests"]:
+        source = IOS / f"SenkoTests/{name}.swift"
+        if source.exists():
+            (target / source.name).write_text(source.read_text().replace("@testable import Senko", ""))
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="senko-responses-stream.") as temporary:
+        package = Path(temporary)
+        target = package / "Tests"
+        target.mkdir()
+        (package / "Package.swift").write_text('''// swift-tools-version: 6.0
+import PackageDescription
+let package = Package(name: "SenkoResponsesChecks", platforms: [.macOS(.v13)],
+    targets: [.testTarget(name: "ResponsesTests", path: "Tests")], swiftLanguageModes: [.v5])
+''')
+        prepare(target)
+        subprocess.run(["swift", "test", "--package-path", str(package), "--jobs", "2", *sys.argv[1:]], check=True)
+
+
+if __name__ == "__main__":
+    main()

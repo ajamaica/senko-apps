@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="videos_speech_recording_frame">Perekaman dimulai pada bingkai %1$d di posisi playhead.</string>
+</resources>

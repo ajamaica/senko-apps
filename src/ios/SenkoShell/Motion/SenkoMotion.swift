@@ -1,0 +1,127 @@
+import SwiftUI
+import UIKit
+
+/// Shared motion tokens (approved direction: purposeful, eased out, no bounce). Reduced motion shows the
+/// finished state without movement: reach for `withSenkoAnimation`, `.senkoAnimation(_:value:)` or
+/// `SenkoMotion.animation(_:reduceMotion:)`, which all apply that rule, before `SenkoMotion.ease`.
+enum SenkoMotion {
+    /// The four durations every animation picks from.
+    enum Token: CaseIterable {
+        /// Taps, toggles and other instant feedback.
+        case quick
+        /// Small state changes: selection, show/hide.
+        case standard
+        /// Layout changes: expanding, sliding between places.
+        case emphasized
+        /// Entrances.
+        case entrance
+
+        var duration: TimeInterval {
+            switch self {
+            case .quick: SenkoMotion.quick
+            case .standard: SenkoMotion.standard
+            case .emphasized: SenkoMotion.emphasized
+            case .entrance: SenkoMotion.entrance
+            }
+        }
+    }
+
+    /// Taps, toggles and other instant feedback.
+    static let quick: Double = 0.12
+    /// Small state changes: selection, show/hide.
+    static let standard: Double = 0.22
+    /// Layout changes: expanding, sliding between places.
+    static let emphasized: Double = 0.32
+    /// Entrances.
+    static let entrance: Double = 0.48
+    /// How long a short passing note stays up (seconds).
+    static let toastShort: Double = 1.6
+    /// How long a long passing note stays up (seconds).
+    static let toastLong: Double = 4.0
+    /// One pass of an onboarding example; the style guide caps illustrated passes at 5.2 seconds.
+    static let examplePass: Double = 2.8
+
+    /// The settle spring's response (seconds) and damping fraction: things that come to rest where a finger left
+    /// them, such as a dragged panel snapping into place.
+    static let settleResponse: Double = 0.35
+    static let settleDamping: Double = 0.86
+    /// The settle spring. Does not check Reduce Motion: pair it with `@Environment(\.accessibilityReduceMotion)`.
+    static var settle: Animation { .spring(response: settleResponse, dampingFraction: settleDamping) }
+
+    /// The shared curve's control points, cubic-bezier(0.25, 1, 0.5, 1).
+    static let easeCurve: (x1: Double, y1: Double, x2: Double, y2: Double) = (0.25, 1, 0.5, 1)
+
+    /// Ease-out quart: fast start, gentle settle.
+    static func ease(_ duration: Double) -> Animation {
+        .timingCurve(easeCurve.x1, easeCurve.y1, easeCurve.x2, easeCurve.y2, duration: duration)
+    }
+
+    /// The eased progress of a step that runs from `start` to `end` within an overall 0…1 progress.
+    static func step(_ progress: CGFloat, _ start: CGFloat, _ end: CGFloat) -> CGFloat {
+        let local = min(max((progress - start) / max(end - start, 0.0001), 0), 1)
+        return 1 - pow(1 - local, 4)
+    }
+
+    /// The token's animation, or nil (the change lands at once) under Reduce Motion. Views pass
+    /// `@Environment(\.accessibilityReduceMotion)`; other code takes the system setting.
+    static func animation(_ token: Token, reduceMotion: Bool = UIAccessibility.isReduceMotionEnabled) -> Animation? {
+        reduceMotion ? nil : .senko(token)
+    }
+
+    /// `UIView.animate` on the shared curve. Under Reduce Motion the change lands at once (after `delay`).
+    /// `options` carries behaviour flags only; the curve is always the shared ease-out. Main thread only, like
+    /// `UIView.animate`; not annotated so that the UIKit code that is not actor-annotated can call it.
+    static func animate(_ token: Token, delay: TimeInterval = 0, options: UIView.AnimationOptions = [],
+                        reduceMotion: Bool = UIAccessibility.isReduceMotionEnabled,
+                        animations: @escaping () -> Void, completion: (() -> Void)? = nil) {
+        nonisolated(unsafe) let animations = animations
+        nonisolated(unsafe) let completion = completion
+        MainActor.assumeIsolated {
+            if reduceMotion {
+                let land = {
+                    UIView.performWithoutAnimation(animations)
+                    completion?()
+                }
+                if delay > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: land) } else { land() }
+                return
+            }
+            CATransaction.begin()
+            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(controlPoints: Float(easeCurve.x1), Float(easeCurve.y1),
+                                                                                   Float(easeCurve.x2), Float(easeCurve.y2)))
+            UIView.animate(withDuration: token.duration, delay: delay, options: options.union(.curveEaseOut),
+                           animations: animations) { _ in completion?() }
+            CATransaction.commit()
+        }
+    }
+}
+
+extension Animation {
+    /// The shared ease-out curve at the token's duration. Does not check Reduce Motion: prefer
+    /// `SenkoMotion.animation(_:reduceMotion:)` unless the animated change is a plain fade.
+    static func senko(_ token: SenkoMotion.Token) -> Animation { SenkoMotion.ease(token.duration) }
+}
+
+/// `withAnimation` on a shared token; under Reduce Motion the change lands at once.
+@discardableResult
+func withSenkoAnimation<Result>(_ token: SenkoMotion.Token = .standard,
+                                reduceMotion: Bool = UIAccessibility.isReduceMotionEnabled,
+                                _ body: () throws -> Result) rethrows -> Result {
+    try withAnimation(SenkoMotion.animation(token, reduceMotion: reduceMotion), body)
+}
+
+extension View {
+    /// `.animation(_:value:)` on a shared token; under Reduce Motion the change lands at once.
+    func senkoAnimation<Value: Equatable>(_ token: SenkoMotion.Token, value: Value) -> some View {
+        modifier(SenkoAnimationModifier(token: token, value: value))
+    }
+}
+
+private struct SenkoAnimationModifier<Value: Equatable>: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let token: SenkoMotion.Token
+    let value: Value
+
+    func body(content: Content) -> some View {
+        content.animation(SenkoMotion.animation(token, reduceMotion: reduceMotion), value: value)
+    }
+}

@@ -1,0 +1,17 @@
+{
+  "old-anchor": {
+    "anchorPresent": false,
+    "deleted": [],
+    "errorCode": -1002,
+    "errorDomain": "NSFileProviderErrorDomain",
+    "items": [],
+    "more": false,
+    "updated": []
+  },
+  "retained-1": 1,
+  "retained-128": 16,
+  "retained-150": 16,
+  "retained-16": 16,
+  "retained-32": 16,
+  "retained-64": 16
+}

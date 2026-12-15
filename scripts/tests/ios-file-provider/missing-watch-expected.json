@@ -1,0 +1,21 @@
+{
+  "file-created": [
+    "info:[FPSyncTrace] reconcile rootKey=shared depth=0 added=1 removed=0",
+    "domain:com.usesenko.app.files",
+    "signal:shared",
+    "debug:[FPSyncTrace] signalled id=shared",
+    "domain:com.usesenko.app.files",
+    "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+    "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+  ],
+  "foreground": [],
+  "providerRootCreated": true,
+  "restart": [],
+  "root-created": [],
+  "start": [
+    "info:[FPSyncTrace] root=shared path=<ROOT>/SenkoFileProvider/shared watchesAttached=1 topLevelChildren=0",
+    "info:[FPSyncTrace] root=skills path=<ROOT>/SenkoFileProvider/skills watchesAttached=1 topLevelChildren=0",
+    "info:[FPSyncTrace] root=memory path=<ROOT>/SenkoFileProvider/memory watchesAttached=1 topLevelChildren=0",
+    "info:started \u2014 watching 3 directories"
+  ]
+}

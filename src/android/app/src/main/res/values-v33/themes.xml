@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Senko.Launch" parent="Theme.Senko">
+        <item name="android:windowBackground">@color/senko_launch_background</item>
+        <item name="android:windowSplashScreenBackground">@color/senko_launch_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/senko_launch_mark</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
+    </style>
+</resources>

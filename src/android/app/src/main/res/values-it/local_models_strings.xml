@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Modelli sul dispositivo</string>
+    <string name="local_models_provider_label">Sul dispositivo</string>
+    <string name="local_models_model_label">Sul dispositivo · %1$s</string>
+    <string name="local_models_entry_subtitle">Scarica modelli aperti che funzionano offline su questo telefono</string>
+    <string name="local_models_intro">Scarica modelli aperti che funzionano offline su questo telefono. I modelli installati compaiono nel selettore dei modelli. Non serve una chiave API.</string>
+    <string name="local_models_footer">I modelli vengono scaricati da Hugging Face. Solo chat testuale e strumenti del telefono; gli allegati immagine non sono supportati. I modelli più piccoli commettono più errori.</string>
+    <string name="local_models_summary_qwen3_0_6b">Download più leggero. Solo chat brevi, senza strumenti del telefono.</string>
+    <string name="local_models_summary_qwen3_1_7b">Veloce e leggero. Adatto a chat brevi e strumenti del telefono.</string>
+    <string name="local_models_summary_gemma4_e2b">Risposte migliori. Richiede un telefono più recente.</string>
+    <string name="local_models_summary_gemma4_e4b">Il più capace. Ideale su telefoni con 12 GB di memoria.</string>
+    <string name="local_models_status_size">Download di %1$s</string>
+    <string name="local_models_status_installed">Installato · %1$s</string>
+    <string name="local_models_status_downloading">Download · %1$s di %2$s</string>
+    <string name="local_models_status_verifying">Verifica del download…</string>
+    <string name="local_models_status_too_big">Richiede %1$d GB di memoria. Questo telefono ne ha %2$d GB.</string>
+    <string name="local_models_download">Scarica</string>
+    <string name="local_models_delete_title">Eliminare %1$s?</string>
+    <string name="local_models_delete_message">Verranno liberati %1$s. Potrai scaricarlo di nuovo in seguito.</string>
+    <string name="local_models_download_failed">Download non riuscito. Riprova.</string>
+    <string name="local_models_error_space">Spazio libero insufficiente per %1$s.</string>
+    <string name="local_models_error_http">Download non riuscito (HTTP %1$d). Riprova più tardi.</string>
+    <string name="local_models_error_corrupt">%1$s non è stato scaricato correttamente. Scaricalo di nuovo.</string>
+    <string name="local_models_error_unknown">Questo modello sul dispositivo non è più disponibile.</string>
+    <string name="local_models_error_not_downloaded">%1$s non è scaricato su questo telefono. Scaricalo nelle impostazioni Modelli sul dispositivo.</string>
+    <string name="local_models_error_memory">%1$s richiede almeno %2$d GB di memoria. Scegli un modello sul dispositivo più piccolo.</string>
+    <string name="local_models_error_load">Impossibile caricare %1$s su questo telefono.</string>
+    <string name="local_models_error_generation">Il modello sul dispositivo si è interrotto con un errore. Riprova o scegli un altro modello.</string>
+    <string name="local_models_error_empty">Il modello sul dispositivo non ha risposto. Prova a riformulare, avvia una nuova chat o scegli un altro modello.</string>
+</resources>

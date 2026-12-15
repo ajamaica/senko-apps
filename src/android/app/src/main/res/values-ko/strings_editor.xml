@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">완료</string>
+    <string name="editor_saved">저장됨</string>
+    <string name="editor_editing">편집 중…</string>
+    <string name="editor_not_saved">저장 안 됨</string>
+    <string name="editor_rename">이름 변경</string>
+    <string name="editor_rename_menu">이름 변경…</string>
+    <string name="editor_close_panel">패널 닫기</string>
+    <string name="editor_eyedropper">스포이트</string>
+    <string name="editor_color_custom">사용자 지정…</string>
+    <string name="editor_color_white">흰색</string>
+    <string name="editor_color_black">검정</string>
+    <string name="editor_color_ember">잉걸불</string>
+    <string name="editor_color_slate">슬레이트</string>
+    <string name="editor_color_dialog_title">사용자 지정 색상</string>
+    <string name="editor_hue">색조</string>
+    <string name="editor_saturation">채도</string>
+    <string name="editor_brightness">밝기</string>
+    <string name="editor_opacity">불투명도</string>
+    <string name="editor_apply">적용</string>
+    <string name="editor_cancel">취소</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">기록</string>
+    <string name="editor_history_current">현재 단계</string>
+    <string name="editor_history_undone">실행 취소됨</string>
+    <string name="editor_ask">Senko에게 묻기</string>
+    <string name="editor_ask_settings">AI 설정 열기</string>
+    <string name="editor_ask_updated">Senko가 업데이트함</string>
+    <string name="editor_ask_undo">실행 취소</string>
+    <string name="editor_chat_about">대상: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="other">이 문서의 이전 메시지 · %d개</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="other">이 채팅의 이전 메시지 · %d개</item>
+    </plurals>
+    <string name="editor_chat_minimize">\'Senko에게 묻기\' 최소화</string>
+    <string name="browser_ask_working">작업 중…</string>
+    <string name="editor_chat_expand">펼치기</string>
+    <string name="editor_chat_collapse">접기</string>
+    <string name="editor_chat_model">모델</string>
+    <string name="editor_chat_remove">%1$s 제거</string>
+    <string name="editor_chat_resize">Senko에게 묻기 크기 조절</string>
+    <string name="editor_chat_collapsed">접힘</string>
+    <string name="editor_chat_half">절반 높이</string>
+    <string name="editor_chat_full">전체 높이</string>
+    <string name="editor_chat_close">\'Senko에게 묻기\' 닫기</string>
+</resources>

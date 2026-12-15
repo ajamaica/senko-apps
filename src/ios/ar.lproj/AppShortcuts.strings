@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Arabic). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "اسأل ${applicationName}";
+"Ask ${applicationName} a question" = "اطرح سؤالًا على ${applicationName}";
+"Talk to ${applicationName}" = "تحدث إلى ${applicationName}";
+"New ${applicationName} chat" = "دردشة جديدة في ${applicationName}";
+"Run a ${applicationName} quick task" = "شغّل مهمة سريعة في ${applicationName}";
+"Use ${applicationName} quick task" = "استخدم مهمة سريعة في ${applicationName}";
+"Run ${task} in ${applicationName}" = "شغّل ${task} في ${applicationName}";
+"Send a prompt to ${applicationName}" = "أرسل موجّهًا إلى ${applicationName}";
+"Ask ${applicationName} something" = "اسأل ${applicationName} عن شيء";
+"Start a ${applicationName} task" = "ابدأ مهمة في ${applicationName}";
+"List ${applicationName} sessions" = "اعرض جلسات ${applicationName}";
+"Show ${applicationName} chats" = "اعرض دردشات ${applicationName}";
+"Follow up a ${applicationName} session" = "تابع جلسة في ${applicationName}";
+"Continue a ${applicationName} session" = "استأنف جلسة في ${applicationName}";
+"Open a ${applicationName} session" = "افتح جلسة في ${applicationName}";
+"Open ${session} in ${applicationName}" = "افتح ${session} في ${applicationName}";
+"Continue ${session} in ${applicationName}" = "استأنف ${session} في ${applicationName}";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "افتح عنصرًا في ${applicationName}";
+"Open ${artifact} in ${applicationName}" = "افتح ${artifact} في ${applicationName}";
+"Start a voice conversation with ${applicationName}" = "ابدأ محادثة صوتية مع ${applicationName}";
+"Speak to ${applicationName}" = "كلّم ${applicationName}";
+"Stop the current ${applicationName} task" = "أوقف مهمة ${applicationName} الحالية";
+"Stop a task in ${applicationName}" = "أوقف مهمة في ${applicationName}";

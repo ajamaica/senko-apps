@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">檢舉回覆</string>
+    <string name="report_image_menu">檢舉圖片</string>
+    <string name="report_more_actions">更多</string>
+    <string name="report_reply_title">檢舉這則回覆</string>
+    <string name="report_image_title">檢舉這張圖片</string>
+    <string name="report_reply_body">請告訴我們哪裡有問題。這則回覆將傳送給 Senko 團隊審查。</string>
+    <string name="report_image_body">請告訴我們哪裡有問題。圖片的縮小副本將傳送給 Senko 團隊審查。</string>
+    <string name="report_reason_offensive">冒犯或仇恨內容</string>
+    <string name="report_reason_sexual">色情內容</string>
+    <string name="report_reason_violent">暴力或危險內容</string>
+    <string name="report_reason_harassment">騷擾或霸凌</string>
+    <string name="report_reason_misleading">不實或誤導性內容</string>
+    <string name="report_reason_other">其他原因</string>
+    <string name="report_note_label">詳細說明（選填）</string>
+    <string name="report_send">傳送檢舉</string>
+    <string name="report_sent_toast">謝謝。我們會進行審查。</string>
+    <string name="report_failed_toast">無法傳送檢舉。請檢查網路連線後再試一次。</string>
+</resources>

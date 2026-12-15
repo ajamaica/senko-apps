@@ -1,0 +1,56 @@
+## blocks
+Paragraph raw="Above rule"
+  inline "Above rule"
+HorizontalRule raw="---"
+HorizontalRule raw="***"
+HorizontalRule raw="___"
+UnorderedList raw="- - -" items="1"
+  inline "- -"
+Paragraph raw="Below rule"
+  inline "Below rule"
+Image raw="![chart](senko://attachments/chart.png)" alt="chart" url="senko://attachments/chart.png"
+Video raw="![clip](senko://attachments/clip.mp4)" alt="clip" url="senko://attachments/clip.mp4"
+Audio raw="![song](senko://attachments/song%20one.mp3)" alt="song" url="senko://attachments/song%20one.mp3"
+Video raw="![hash](senko://attachments/foo%23China.MOV)" alt="hash" url="senko://attachments/foo%23China.MOV"
+Image raw="![](https://example.com/x.webm?raw=1)" alt="" url="https://example.com/x.webm?raw=1"
+Paragraph raw="Here is the video:"
+  inline "Here is the video:"
+Video raw="![robot](senko://attachments/robot.mp4)" alt="robot" url="senko://attachments/robot.mp4"
+Paragraph raw="and more text.\nImage stays inline: ![pic](senko://attachments/p.jpg) end.\nTwo media"
+  inline "and more text.\nImage stays inline: ![pic](senko://attachments/p.jpg) end.\nTwo media"
+Audio raw="![a](a.mp3)" alt="a" url="a.mp3"
+Paragraph raw="mid"
+  inline "mid"
+Video raw="![b](b.mkv)" alt="b" url="b.mkv"
+Paragraph raw="tail."
+  inline "tail."
+## inline
+- "Above rule"
+    text="Above rule"
+    
+- "- -"
+    text="- -"
+    
+- "Below rule"
+    text="Below rule"
+    
+- "Here is the video:"
+    text="Here is the video:"
+    
+- "and more text.\nImage stays inline: ![pic](senko://attachments/p.jpg) end.\nTwo media"
+    text="and more text.\nImage stays inline: [pic] end.\nTwo media"
+      span[35,40) color=ff0000ee00000000
+    
+- "mid"
+    text="mid"
+    
+- "tail."
+    text="tail."
+    
+## fragments
+- "Above rule\n---\n***\n___\n- - -\nBelow rule\n![chart](senko://attachments/chart.png)\n![clip](senko://attachments/clip.mp4)\n![song](senko://attachments/song%20one.mp3)\n![hash](senko://attachments/foo%23China.MOV)\n![](https://example.com/x.webm?raw=1)\nHere is the video: ![robot](senko://attachments/robot.mp4) and more text.\nImage stays inline: ![pic](senko://attachments/p.jpg) end.\nTwo media ![a](a.mp3) mid ![b](b.mkv) tail."
+## coalesced(2000)
+- "Above rule\n---\n***\n___\n- - -\nBelow rule\n![chart](senko://attachments/chart.png)\n![clip](senko://attachments/clip.mp4)\n![song](senko://attachments/song%20one.mp3)\n![hash](senko://attachments/foo%23China.MOV)\n![](https://example.com/x.webm?raw=1)\nHere is the video: ![robot](senko://attachments/robot.mp4) and more text.\nImage stays inline: ![pic](senko://attachments/p.jpg) end.\nTwo media ![a](a.mp3) mid ![b](b.mkv) tail."
+## coalesced(40)
+- "Above rule\n---\n***\n___\n- - -\nBelow rule\n![chart](senko://attachments/chart.png)\n![clip](senko://attachments/clip.mp4)\n![song](senko://attachments/song%20one.mp3)\n![hash](senko://attachments/foo%23China.MOV)\n![](https://example.com/x.webm?raw=1)\nHere is the video: ![robot](senko://attachments/robot.mp4) and more text.\nImage stays inline: ![pic](senko://attachments/p.jpg) end.\nTwo media ![a](a.mp3) mid ![b](b.mkv) tail."
+## safeSplit=15

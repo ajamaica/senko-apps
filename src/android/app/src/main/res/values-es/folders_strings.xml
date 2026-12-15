@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">Una carpeta conectada ya usa este nombre.</string>
+    <string name="mount_name_normalized">Se guardará como: %1$s</string>
+    <string name="mount_save_failed">No se pudieron guardar estos cambios. Comprueba el nombre e inténtalo de nuevo.</string>
+    <string name="mount_badge_unavailable">No disponible</string>
+    <string name="shared_folder_readonly">Solo lectura</string>
+</resources>

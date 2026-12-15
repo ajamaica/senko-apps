@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">裝置端模型</string>
+    <string name="local_models_provider_label">裝置端</string>
+    <string name="local_models_model_label">裝置端 · %1$s</string>
+    <string name="local_models_entry_subtitle">下載可在這支手機上離線執行的開放模型</string>
+    <string name="local_models_intro">下載可在這支手機上離線執行的開放模型。已安裝的模型會顯示在模型選擇器中。不需要 API 金鑰。</string>
+    <string name="local_models_footer">模型從 Hugging Face 下載。僅支援文字聊天和手機工具，不支援圖片附件。模型越小，出錯越多。</string>
+    <string name="local_models_summary_qwen3_0_6b">下載最小。僅限簡短聊天，無法使用手機工具。</string>
+    <string name="local_models_summary_qwen3_1_7b">快速小巧。適合簡短聊天和手機工具。</string>
+    <string name="local_models_summary_gemma4_e2b">回答更好。需要較新的手機。</string>
+    <string name="local_models_summary_gemma4_e4b">能力最強。最適合 12 GB 記憶體的手機。</string>
+    <string name="local_models_status_size">下載 %1$s</string>
+    <string name="local_models_status_installed">已安裝 · %1$s</string>
+    <string name="local_models_status_downloading">正在下載 · %1$s / %2$s</string>
+    <string name="local_models_status_verifying">正在檢查下載…</string>
+    <string name="local_models_status_too_big">需要 %1$d GB 記憶體。這支手機有 %2$d GB。</string>
+    <string name="local_models_download">下載</string>
+    <string name="local_models_delete_title">要刪除 %1$s 嗎？</string>
+    <string name="local_models_delete_message">將釋出 %1$s。之後可以重新下載。</string>
+    <string name="local_models_download_failed">下載失敗。請再試一次。</string>
+    <string name="local_models_error_space">可用儲存空間不足，無法下載 %1$s。</string>
+    <string name="local_models_error_http">下載失敗（HTTP %1$d）。請稍後再試。</string>
+    <string name="local_models_error_corrupt">%1$s 未正確下載。請重新下載。</string>
+    <string name="local_models_error_unknown">這個裝置端模型已無法使用。</string>
+    <string name="local_models_error_not_downloaded">這支手機尚未下載 %1$s。請在「裝置端模型」設定中下載。</string>
+    <string name="local_models_error_memory">%1$s 至少需要 %2$d GB 記憶體。請選擇較小的裝置端模型。</string>
+    <string name="local_models_error_load">無法在這支手機上載入 %1$s。</string>
+    <string name="local_models_error_generation">裝置端模型因錯誤停止。請再試一次或選擇其他模型。</string>
+    <string name="local_models_error_empty">裝置端模型沒有回覆。請換個說法、開始新的聊天或選擇其他模型。</string>
+</resources>

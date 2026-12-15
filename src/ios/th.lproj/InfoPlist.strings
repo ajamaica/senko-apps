@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko ใช้ตำแหน่งของคุณเพื่อเรียกใช้การทำงานอัตโนมัติในสถานที่ที่คุณเลือก และให้งานทำงานต่อในเบื้องหลัง";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko ใช้ตำแหน่งของคุณเพื่อเรียกใช้การทำงานอัตโนมัติในสถานที่ที่คุณเลือก และให้งานทำงานต่อในเบื้องหลัง";
+"NSCalendarsUsageDescription" = "อนุญาตให้ Senko อ่านและเปลี่ยนกิจกรรมในปฏิทินเมื่อคุณร้องขอ";
+"NSCalendarsFullAccessUsageDescription" = "อนุญาตให้ Senko อ่านและเปลี่ยนกิจกรรมในปฏิทินเมื่อคุณร้องขอ";
+"NSRemindersUsageDescription" = "อนุญาตให้ Senko อ่านและเปลี่ยนรายการเตือนความจำเมื่อคุณร้องขอ";
+"NSRemindersFullAccessUsageDescription" = "อนุญาตให้ Senko อ่านและเปลี่ยนรายการเตือนความจำเมื่อคุณร้องขอ";
+"NSCameraUsageDescription" = "ใช้กล้องเพื่อเพิ่มรูปภาพในแชตและสแกนรหัส";
+"NSPhotoLibraryUsageDescription" = "อนุญาตให้ Senko อ่านคลังรูปภาพสำหรับงานที่คุณร้องขอ";
+"NSPhotoLibraryAddUsageDescription" = "บันทึกรูปภาพและวิดีโอจาก Senko ลงในคลังรูปภาพของคุณ";
+"NSHealthShareUsageDescription" = "อนุญาตให้ Senko อ่านข้อมูลสุขภาพสำหรับงานที่คุณร้องขอ";
+"NSHealthUpdateUsageDescription" = "อนุญาตให้ Senko เพิ่มข้อมูลสุขภาพเมื่อคุณร้องขอ";
+"NSContactsUsageDescription" = "อนุญาตให้ Senko ค้นหาและอัปเดตรายชื่อเมื่อคุณร้องขอ";
+"NSAppleMusicUsageDescription" = "อนุญาตให้ Senko เรียกดูคลังเพลงและควบคุมการเล่นเมื่อคุณร้องขอ";
+"NSMicrophoneUsageDescription" = "บันทึกเสียงของคุณสำหรับข้อความเสียงและการสนทนาด้วยเสียง";
+"NSSpeechRecognitionUsageDescription" = "เปลี่ยนคำพูดของคุณเป็นข้อความในแชต";
+"NSHomeKitUsageDescription" = "อนุญาตให้ Senko ตรวจสอบและควบคุมอุปกรณ์เสริมในบ้านเมื่อคุณร้องขอ";
+"NSAlarmKitUsageDescription" = "อนุญาตให้ Senko สร้างและจัดการนาฬิกาปลุกเมื่อคุณร้องขอ";
+"NSLocalNetworkUsageDescription" = "เชื่อมต่อกับผู้ให้บริการ AI และบริการอื่นบนเครือข่ายภายในของคุณ";
+"NSMotionUsageDescription" = "อ่านข้อมูลเซ็นเซอร์การเคลื่อนไหวสำหรับงานที่คุณร้องขอ";

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">記録された構成の変更がここに表示されます。一部の設定変更は記録されません。</string>
+    <string name="logs_config_latest">最新の200件を表示しています。</string>
+</resources>

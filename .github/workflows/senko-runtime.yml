@@ -1,0 +1,46 @@
+name: Rust runtime foundation
+on:
+  pull_request:
+    paths:
+      - 'src/shared/core/runtime/**'
+      - 'src/shared/core/Cargo.toml'
+      - 'src/shared/core/Cargo.lock'
+      - 'scripts/tests/test_senko_runtime.sh'
+      - '.github/workflows/senko-runtime.yml'
+  push:
+    paths:
+      - 'src/shared/core/runtime/**'
+      - 'src/shared/core/Cargo.toml'
+      - 'src/shared/core/Cargo.lock'
+      - 'scripts/tests/test_senko_runtime.sh'
+      - '.github/workflows/senko-runtime.yml'
+permissions:
+  contents: read
+concurrency:
+  group: runtime-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  interpreter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Rust and ELF tools
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy
+          rustup target add --toolchain 1.95.0 aarch64-apple-ios aarch64-linux-android
+          sudo apt-get update
+          sudo apt-get install -y clang lld qemu-user
+      - name: Runtime tests and independent ELF execution comparison
+        env:
+          SENKO_RUNTIME_QEMU: qemu-aarch64
+        run: sh scripts/tests/test_senko_runtime.sh
+      - name: Check the shared library on both mobile targets
+        run: |
+          cargo +1.95.0 check --locked --manifest-path src/shared/core/Cargo.toml -p senko-runtime -p senko-runtime-bridge --lib --target aarch64-apple-ios
+          cargo +1.95.0 check --locked --manifest-path src/shared/core/Cargo.toml -p senko-runtime -p senko-runtime-bridge --lib --target aarch64-linux-android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-fixtures
+          path: deps/.cache/core-target/runtime-fixtures/

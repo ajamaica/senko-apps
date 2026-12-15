@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">기록된 구성 변경 사항이 여기에 표시됩니다. 일부 설정 변경은 기록되지 않습니다.</string>
+    <string name="logs_config_latest">최근 기록 200개를 표시합니다.</string>
+</resources>

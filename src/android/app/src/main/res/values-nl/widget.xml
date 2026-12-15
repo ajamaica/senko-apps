@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Senko</string>
+    <string name="widget_description">Start een chat, spreek een verzoek in of open je Home-snelkoppelingen.</string>
+    <string name="widget_new_chat">Nieuwe chat</string>
+    <string name="widget_voice">Spreek</string>
+    <string name="widget_empty">Zet taken vast in Senko Home</string>
+    <string name="widget_preview_event">Voeg een activiteit toe</string>
+    <string name="widget_preview_contacts">Zoek een contact</string>
+</resources>

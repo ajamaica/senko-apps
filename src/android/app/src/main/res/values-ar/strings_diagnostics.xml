@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">تظهر هنا تغييرات الإعدادات المسجّلة. لا يتم تسجيل بعض تغييرات الإعدادات.</string>
+    <string name="logs_config_latest">يتم عرض أحدث 200 سجل.</string>
+</resources>

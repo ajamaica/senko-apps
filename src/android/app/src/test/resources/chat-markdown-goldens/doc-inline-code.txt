@@ -1,0 +1,50 @@
+## blocks
+Paragraph raw="Use `ls -la` or `git status` here.\nCode with stars `a**b` and `**` glob and `$` sign.\nEmpty `` pair and ```triple``` inline.\nUnclosed `backtick runs to end of line\nnext line `closed` here.\nCode next to CJK：放在`Hermes Agent notes.md`和`Senko tutorial.md`旁边。"
+  inline "Use `ls -la` or `git status` here.\nCode with stars `a**b` and `**` glob and `$` sign.\nEmpty `` pair and ```triple``` inline.\nUnclosed `backtick runs to end of line\nnext line `closed` here.\nCode next to CJK：放在`Hermes Agent notes.md`和`Senko tutorial.md`旁边。"
+## inline
+- "Use `ls -la` or `git status` here.\nCode with stars `a**b` and `**` glob and `$` sign.\nEmpty `` pair and ```triple``` inline.\nUnclosed `backtick runs to end of line\nnext line `closed` here.\nCode next to CJK：放在`Hermes Agent notes.md`和`Senko tutorial.md`旁边。"
+    text="Use \u2006ls -la\u2006 or \u2006git status\u2006 here.\nCode with stars \u2006a**b\u2006 and \u2006**\u2006 glob and \u2006$\u2006 sign.\nEmpty \u2006\u2006 pair and ```triple``` inline.\nUnclosed `backtick runs to end of line\nnext line \u2006closed\u2006 here.\nCode next to CJK：放在\u2006Hermes Agent notes.md\u2006和\u2006Senko tutorial.md\u2006旁边。"
+      span[4,5) family=FontFamily.Monospace color=ff44444400000000
+      span[5,11) family=FontFamily.Monospace color=ff44444400000000
+      span[11,12) family=FontFamily.Monospace color=ff44444400000000
+      span[16,17) family=FontFamily.Monospace color=ff44444400000000
+      span[17,27) family=FontFamily.Monospace color=ff44444400000000
+      span[27,28) family=FontFamily.Monospace color=ff44444400000000
+      span[51,52) family=FontFamily.Monospace color=ff44444400000000
+      span[52,56) family=FontFamily.Monospace color=ff44444400000000
+      span[56,57) family=FontFamily.Monospace color=ff44444400000000
+      span[62,63) family=FontFamily.Monospace color=ff44444400000000
+      span[63,65) family=FontFamily.Monospace color=ff44444400000000
+      span[65,66) family=FontFamily.Monospace color=ff44444400000000
+      span[76,77) family=FontFamily.Monospace color=ff44444400000000
+      span[77,78) family=FontFamily.Monospace color=ff44444400000000
+      span[78,79) family=FontFamily.Monospace color=ff44444400000000
+      span[92,93) family=FontFamily.Monospace color=ff44444400000000
+      span[93,93) family=FontFamily.Monospace color=ff44444400000000
+      span[93,94) family=FontFamily.Monospace color=ff44444400000000
+      span[174,175) family=FontFamily.Monospace color=ff44444400000000
+      span[175,181) family=FontFamily.Monospace color=ff44444400000000
+      span[181,182) family=FontFamily.Monospace color=ff44444400000000
+      span[208,209) family=FontFamily.Monospace color=ff44444400000000
+      span[209,230) family=FontFamily.Monospace color=ff44444400000000
+      span[230,231) family=FontFamily.Monospace color=ff44444400000000
+      span[232,233) family=FontFamily.Monospace color=ff44444400000000
+      span[233,250) family=FontFamily.Monospace color=ff44444400000000
+      span[250,251) family=FontFamily.Monospace color=ff44444400000000
+      ann[5,11) inline_code=""
+      ann[17,27) inline_code=""
+      ann[52,56) inline_code=""
+      ann[63,65) inline_code=""
+      ann[77,78) inline_code=""
+      ann[93,93) inline_code=""
+      ann[175,181) inline_code=""
+      ann[209,230) inline_code=""
+      ann[233,250) inline_code=""
+    
+## fragments
+- "Use `ls -la` or `git status` here.\nCode with stars `a**b` and `**` glob and `$` sign.\nEmpty `` pair and ```triple``` inline.\nUnclosed `backtick runs to end of line\nnext line `closed` here.\nCode next to CJK：放在`Hermes Agent notes.md`和`Senko tutorial.md`旁边。"
+## coalesced(2000)
+- "Use `ls -la` or `git status` here.\nCode with stars `a**b` and `**` glob and `$` sign.\nEmpty `` pair and ```triple``` inline.\nUnclosed `backtick runs to end of line\nnext line `closed` here.\nCode next to CJK：放在`Hermes Agent notes.md`和`Senko tutorial.md`旁边。"
+## coalesced(40)
+- "Use `ls -la` or `git status` here.\nCode with stars `a**b` and `**` glob and `$` sign.\nEmpty `` pair and ```triple``` inline.\nUnclosed `backtick runs to end of line\nnext line `closed` here.\nCode next to CJK：放在`Hermes Agent notes.md`和`Senko tutorial.md`旁边。"
+## safeSplit=0

@@ -1,0 +1,182 @@
+# Paths are relative to the repository root. Release builds are dispatched by GitHub.
+format_version: '26'
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: ios
+app:
+  envs:
+  - BITRISE_PROJECT_PATH: src/ios/Senko.xcodeproj
+    opts:
+      is_expand: false
+  - BITRISE_SCHEME: Senko
+    opts:
+      is_expand: false
+  - BITRISE_DISTRIBUTION_METHOD: app-store
+    opts:
+      is_expand: false
+workflows:
+  upload_store_metadata:
+    summary: Manually upload localized listing text from main without publishing a release.
+    envs:
+    - APP_STORE_VERSION: '2.0.10'
+      opts:
+        is_expand: false
+    steps:
+    - activate-ssh-key@4:
+        run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
+    - git-clone@8:
+        inputs:
+        - update_submodules: 'no'
+    - fastlane@3:
+        inputs:
+        - lane: ios metadata
+        - work_dir: $BITRISE_SOURCE_DIR
+        - connection: api_key
+        - update_fastlane: 'false'
+        - verbose_log: 'no'
+    - deploy-to-bitrise-io@2: {}
+  _checkout:
+    steps:
+    - activate-ssh-key@4:
+        run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
+    - git-clone@8:
+        inputs:
+        - update_submodules: 'no'
+    - script@1:
+        title: Assign CI build number
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            python3 scripts/ci/set_build_number.py ios
+    - restore-spm-cache@3: {}
+  run_tests:
+    summary: Build real simulator dependencies and run the Senko unit tests.
+    description: The UI tests are compiled here but run in run_ui_tests, which takes well
+      over an hour on one simulator.
+    before_run:
+    - _checkout
+    - _prepare_simulator
+    steps:
+    - xcode-test@6:
+        inputs:
+        - project_path: $BITRISE_PROJECT_PATH
+        - scheme: $BITRISE_SCHEME
+        - destination: platform=iOS Simulator,name=Bitrise iOS default,OS=latest
+        - xcodebuild_options: -parallel-testing-enabled NO -only-testing:SenkoTests
+        - test_repetition_mode: none
+        - cache_level: none
+    after_run:
+    - _report_tests
+    # Only PRs that touch iOS code, shared assets, or CI tooling; the other
+    # platform's changes don't run this suite.
+    triggers:
+      pull_request:
+      - source_branch: '*'
+        changed_files:
+          regex: '^(src/ios/|src/shared/|deps/|scripts/|fastlane/|Gemfile)'
+  run_ui_tests:
+    summary: Manually run the SenkoUITests suite on any branch.
+    description: Start it manually on a PR branch (Start/Schedule a Build → workflow
+      run_ui_tests) when a change touches UI flows.
+    before_run:
+    - _checkout
+    - _prepare_simulator
+    steps:
+    - xcode-test@6:
+        inputs:
+        - project_path: $BITRISE_PROJECT_PATH
+        - scheme: $BITRISE_SCHEME
+        - destination: platform=iOS Simulator,name=Bitrise iOS default,OS=latest
+        - xcodebuild_options: -parallel-testing-enabled NO -only-testing:SenkoUITests
+        - test_repetition_mode: none
+        - cache_level: none
+    after_run:
+    - _report_tests
+  _prepare_simulator:
+    steps:
+    - script@1:
+        title: Prepare simulator dependencies
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            bash src/ios/ci_scripts/bitrise_prepare.sh simulator
+  _report_tests:
+    steps:
+    - script@1:
+        title: Summarize failing tests
+        is_always_run: true
+        inputs:
+        - content: |-
+            #!/bin/bash
+            python3 scripts/ci/summarize_xcresult.py "${BITRISE_XCRESULT_PATH:-}"
+    - save-spm-cache@1:
+        is_always_run: true
+    - deploy-to-bitrise-io@2:
+        is_always_run: true
+  archive_and_export_app:
+    summary: Build numbered development icons and upload each main commit to TestFlight.
+    description: Release workflow reuses this build with pristine icons.
+    before_run:
+    - _checkout
+    steps:
+    - script@1:
+        title: Prepare store version and launcher icons
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            bash scripts/ci/prepare_store_build.sh ios
+    - script@1:
+        title: Prepare device dependencies
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            bash src/ios/ci_scripts/bitrise_prepare.sh device
+    - xcode-archive@6:
+        inputs:
+        - project_path: $BITRISE_PROJECT_PATH
+        - scheme: $BITRISE_SCHEME
+        - configuration: Release
+        - distribution_method: $BITRISE_DISTRIBUTION_METHOD
+        - automatic_code_signing: api-key
+    - save-spm-cache@1: {}
+    - deploy-to-bitrise-io@2: {}
+    - deploy-to-itunesconnect-application-loader@1:
+        title: Upload to TestFlight
+        inputs:
+        - connection: api_key
+        - ipa_path: $BITRISE_IPA_PATH
+        - platform: ios
+    triggers:
+      push:
+      - branch: main
+  release_store:
+    summary: 'Published GitHub release: original icons, TestFlight and metadata.'
+    before_run:
+    - _release_mode
+    - archive_and_export_app
+    steps:
+    - fastlane@3:
+        inputs:
+        - lane: ios metadata
+        - work_dir: $BITRISE_SOURCE_DIR
+        - connection: api_key
+        - update_fastlane: 'false'
+        - verbose_log: 'no'
+  _release_mode:
+    steps:
+    - script@1:
+        title: Select tagged release mode
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            test -n "${BITRISE_GIT_TAG:-}"
+            test -z "${BITRISE_PULL_REQUEST:-}"
+            envman add --key SENKO_RELEASE_BUILD --value true
+meta:
+  bitrise.io:
+    stack: osx-xcode-27.1.x
+    machine_type_id: g2.mac.medium

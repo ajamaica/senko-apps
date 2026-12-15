@@ -1,0 +1,22 @@
+{
+  "ref": "a76fc1805edde5057d7013e080df3f40ce6d7431",
+  "source": {
+    "src/ios/FileProvider/FileProviderItem.swift": "0a968d0a2740a04f90cf4947b280f7bfcc5ec60d965cebb3f25de0cbdce18378",
+    "src/ios/FileProvider/FileProviderEnumerator.swift": "7ec86281442705ebd08f71ba949a89b864e28dae78fcd44a96656e3e71e03a6a",
+    "src/ios/FileProvider/FileProviderRules.swift": "023a924f5d9e4a9d22a57951b57eb9714368d00cef828bc43cf2c6ac8b45c32b",
+    "src/ios/FileProvider/FileProviderDisk.swift": "ffb92a8b239f567e86584562250b5b50c74981dfb816f8d6173bc940cb12bd2d"
+  },
+  "fixtures": {
+    "/Users/jarvis/Library/Caches/senko-zero/future-file-provider/EnumerationProbe.swift": "0e9fd297955a9d118cf124674cb96e7dc3c59bf9fe8d8211ab1b49fbd3e5b65a",
+    "/Users/jarvis/Development/senko-ios-environment-zero/scripts/tests/FileProviderTestSupport.swift": "1342924bf44b0b46e9edf6200acc3efdf3af2afe239556924f2072b91304da90"
+  },
+  "started_at": 1794849574.053779,
+  "compileExit": 0,
+  "runExit": 0,
+  "records": 9,
+  "observations_sha256": "ecf03b55820d36a13c698d0dd373a2d4e75a905486bba2078b8887843d9f649f",
+  "finished_at": 1794849638.3277361,
+  "normalizationRoot": "/Users/jarvis/Library/Caches/senko-zero/file-provider-enumeration-capture-v1-replay",
+  "compile_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "executable_sha256": "4a1fbf5bbcd15b534dce7aaeca7f3f788a449ed6bde5df12a950d9a19e961197"
+}

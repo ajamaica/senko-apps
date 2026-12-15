@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Code's keyboard-bar glyph for a semicolon (docs/design/code/icons.md, custom ic_code_semicolon), 24-point grid. Code, so never mirrored. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:autoMirrored="false">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M13.4,15.3c0,2.1 -0.8,3.5 -2.4,4.5" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12,7a1.5,1.5 0,1 1,0 3a1.5,1.5 0,1 1,0 -3zM12,13.5a1.5,1.5 0,1 1,0 3a1.5,1.5 0,1 1,0 -3z" />
+</vector>

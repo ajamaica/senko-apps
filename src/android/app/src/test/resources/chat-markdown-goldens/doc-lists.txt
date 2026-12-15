@@ -1,0 +1,66 @@
+## blocks
+UnorderedList raw="- one\n- two with **bold**\n* star item\n+ plus item\n- after blank continues\n- back" items="6"
+  inline "one"
+  inline "two with **bold**"
+  inline "star item"
+  inline "plus item"
+  inline "after blank continues\ncontinuation line\n- nested bullet\n- deeper"
+  inline "back"
+OrderedList raw="1. first\n2. second\n3) paren\n10. ten\n5. starts at five\n6. six" items="6" start="1"
+  inline "first"
+  inline "second"
+  inline "paren"
+  inline "ten"
+  inline "starts at five"
+  inline "six\nnested text\n1. nested number"
+## inline
+- "one"
+    text="one"
+    
+- "two with **bold**"
+    text="two with bold"
+      span[9,13) w=700
+    
+- "star item"
+    text="star item"
+    
+- "plus item"
+    text="plus item"
+    
+- "after blank continues\ncontinuation line\n- nested bullet\n- deeper"
+    text="after blank continues\ncontinuation line\n- nested bullet\n- deeper"
+    
+- "back"
+    text="back"
+    
+- "first"
+    text="first"
+    
+- "second"
+    text="second"
+    
+- "paren"
+    text="paren"
+    
+- "ten"
+    text="ten"
+    
+- "starts at five"
+    text="starts at five"
+    
+- "six\nnested text\n1. nested number"
+    text="six\nnested text\n1. nested number"
+    
+## fragments
+- "- one\n- two with **bold**\n* star item\n+ plus item"
+- "- after blank continues\n  continuation line\n  - nested bullet\n    - deeper\n- back"
+- "1. first\n2. second\n3) paren\n10. ten"
+- "5. starts at five\n6. six\n   nested text\n   1. nested number"
+## coalesced(2000)
+- "- one\n- two with **bold**\n* star item\n+ plus item\n\n- after blank continues\n  continuation line\n  - nested bullet\n    - deeper\n- back\n\n1. first\n2. second\n3) paren\n10. ten\n\n5. starts at five\n6. six\n   nested text\n   1. nested number"
+## coalesced(40)
+- "- one\n- two with **bold**\n* star item\n+ plus item"
+- "- after blank continues\n  continuation line\n  - nested bullet\n    - deeper\n- back"
+- "1. first\n2. second\n3) paren\n10. ten"
+- "5. starts at five\n6. six\n   nested text\n   1. nested number"
+## safeSplit=0

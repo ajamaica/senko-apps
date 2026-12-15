@@ -1,0 +1,76 @@
+import Foundation
+import Combine
+enum SlotCancellationQueue {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var callbacks: [@MainActor () -> Void] = []
+    static func enqueue(_ work: @escaping @MainActor () -> Void) { lock.withLock { callbacks.append(work) } }
+    @MainActor static func drain() {
+        while let work = lock.withLock({ callbacks.isEmpty ? nil : callbacks.removeFirst() }) { work() }
+    }
+}
+@@SLOTS@@
+
+@main struct Main {
+@MainActor static func main() async throws {
+    let manager = SessionConcurrencyManager()
+    for i in 0..<manager.maxConcurrent { try await manager.acquireSlot(sessionId: "s\(i)") }
+    let queued = Task { try await manager.acquireSlot(sessionId: "queued") }
+    while !manager.suspendedSessions.contains("queued") { await Task.yield() }
+    var freshReturned = false
+    // Both operations run in one actor turn: an arriving chat competes with the handoff.
+    let fresh = Task { @MainActor in
+        manager.releaseSlot(sessionId: "s0")
+        try await manager.acquireSlot(sessionId: "fresh")
+        freshReturned = true
+    }
+    _ = try await queued.value
+    print("R21: active after handoff=\(manager.runningSessions.count), fresh returned=\(freshReturned)")
+    require(manager.runningSessions.count == manager.maxConcurrent, "handoff must preserve the concurrency cap")
+    require(!freshReturned && manager.suspendedSessions.contains("fresh"), "an arriving chat must queue behind the reserved slot")
+    manager.releaseSlot(sessionId: "s1")
+    try await fresh.value
+    require(manager.runningSessions.count == manager.maxConcurrent, "next queued chat receives one freed slot")
+    for id in Array(manager.runningSessions) { manager.releaseSlot(sessionId: id) }
+
+    // Cancellation after a handoff must release the reservation for the next waiter.
+    for i in 0..<manager.maxConcurrent { try await manager.acquireSlot(sessionId: "c\(i)") }
+    let cancelled = Task { try await manager.acquireSlot(sessionId: "cancelled") }
+    while !manager.suspendedSessions.contains("cancelled") { await Task.yield() }
+    let successor = Task { try await manager.acquireSlot(sessionId: "successor") }
+    while !manager.suspendedSessions.contains("successor") { await Task.yield() }
+    manager.releaseSlot(sessionId: "c0")
+    cancelled.cancel()
+    do { _ = try await cancelled.value; require(false, "cancelled handoff must throw") } catch is CancellationError {}
+    _ = try await successor.value
+    require(manager.runningSessions.count == manager.maxConcurrent && !manager.runningSessions.contains("cancelled"), "cancelled reservation must pass to the next waiter")
+    SlotCancellationQueue.drain()
+    for id in Array(manager.runningSessions) { manager.releaseSlot(sessionId: id) }
+    for i in 0..<manager.maxConcurrent { try await manager.acquireSlot(sessionId: "r\(i)") }
+    let old = Task { try await manager.acquireSlot(sessionId: "reused") }
+    while !manager.suspendedSessions.contains("reused") { await Task.yield() }
+    old.cancel()
+    manager.cancelWait(sessionId: "reused")
+    do { _ = try await old.value; require(false, "old acquisition must cancel") } catch is CancellationError {}
+    let replacement = Task { try await manager.acquireSlot(sessionId: "reused") }
+    while !manager.suspendedSessions.contains("reused") { await Task.yield() }
+    // Execute the old cancellation callback only after a new acquisition queues.
+    SlotCancellationQueue.drain()
+    require(manager.suspendedSessions.contains("reused"), "old cancellation must not cancel a new acquisition of the same chat")
+    manager.releaseSlot(sessionId: "r0")
+    #if TICKETED_SLOTS
+    let replacementTicket = try await replacement.value
+    var duplicateReturned = false
+    let duplicate = Task { try await manager.acquireSlot(sessionId: "reused"); duplicateReturned = true }
+    while !manager.suspendedSessions.contains("reused") { await Task.yield() }
+    require(!duplicateReturned, "an already-owned session must queue a second acquisition")
+    manager.releaseSlot(sessionId: "reused", ticket: UUID())
+    require(manager.runningSessions.contains("reused"), "stale release tickets cannot release a new owner")
+    manager.releaseSlot(sessionId: "reused", ticket: replacementTicket)
+    try await duplicate.value
+    require(duplicateReturned && manager.runningSessions.count == manager.maxConcurrent, "a duplicate acquisition takes ownership only after its predecessor releases")
+    #else
+    _ = try await replacement.value
+    #endif
+    print("R21 PASS")
+}
+}

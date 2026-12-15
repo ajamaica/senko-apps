@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_settings_read_failed">Не удалось прочитать этот файл навыка.</string>
+    <string name="skill_settings_catalog_changed">Каталог изменился. Откройте его заново и повторите попытку.</string>
+    <string name="skill_file_save_failed">Не удалось сохранить файл. Ваши изменения остались здесь.</string>
+</resources>

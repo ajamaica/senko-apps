@@ -1,0 +1,1423 @@
+import SwiftUI
+import UIKit
+import XCTest
+@testable import Senko
+
+/// The Style 1.0 components: metrics at default and largest text size, the old names, and right-to-left order.
+@MainActor
+final class StyleComponentTests: XCTestCase {
+    /// The size `view` asks for, hosted in a controller, with `width` offered (nil = as wide as it wants).
+    private func fit<V: View>(_ view: V, width: CGFloat? = nil, size: DynamicTypeSize? = nil) -> CGSize {
+        let root = view.environment(\.dynamicTypeSize, size ?? .large)
+        let controller = UIHostingController(rootView: root)
+        let target = CGSize(width: width ?? UIView.layoutFittingExpandedSize.width, height: UIView.layoutFittingExpandedSize.height)
+        return controller.sizeThatFits(in: target)
+    }
+
+    /// The frame of the anchor `key` carries, with `view` hosted in a window.
+    private func frame<V: View, K: PreferenceKey>(of key: K.Type, in view: V, width: CGFloat = 320) -> CGRect where K.Value == Anchor<CGRect>? {
+        var result: CGRect = .zero
+        let probe = view.frame(width: width)
+            .overlayPreferenceValue(key) { anchor in
+                GeometryReader { proxy in
+                    Color.clear.onAppear { if let anchor { result = proxy[anchor] } }
+                }
+            }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: 400))
+        let controller = UIHostingController(rootView: probe)
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        return result
+    }
+
+    /// Hosted unit tests don't start XCUITest's accessibility automation; without it SwiftUI exposes no accessibility
+    /// nodes (the same private API and pattern as CodeLayoutTests and SlidesHosting; tests only). Restored at teardown.
+    private func exposeAccessibility() throws {
+        let root = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
+        guard let handle = dlopen(root + "/usr/lib/libAccessibility.dylib", RTLD_LOCAL),
+              let get = dlsym(handle, "_AXSAutomationEnabled"), let set = dlsym(handle, "_AXSSetAutomationEnabled") else {
+            throw XCTSkip("accessibility automation symbols are not available")
+        }
+        let enabled = unsafeBitCast(get, to: (@convention(c) () -> Int32).self)
+        let enable = unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)
+        let previous = enabled()
+        enable(1)
+        addTeardownBlock { enable(previous); dlclose(handle) }
+    }
+
+    /// Every accessibility label under `view`.
+    private func labels(in view: UIView) -> [String] {
+        elements(in: view) { ($0 as? NSObject)?.accessibilityLabel }
+    }
+
+    /// The accessibility identifiers in the hosted view's tree.
+    private func identifiers(in view: UIView) -> [String] {
+        // SwiftUI's accessibility nodes answer `accessibilityIdentifier` without declaring the protocol.
+        elements(in: view) { object in
+            guard let element = object as? NSObject, element.responds(to: Selector(("accessibilityIdentifier"))) else { return nil }
+            return element.value(forKey: "accessibilityIdentifier") as? String
+        }
+    }
+
+    private func elements(in view: UIView, _ pick: (Any) -> String?) -> [String] {
+        var found: [String] = []
+        var seen = Set<ObjectIdentifier>()
+        func walk(_ object: Any) {
+            if let element = object as? NSObject {
+                guard seen.insert(ObjectIdentifier(element)).inserted else { return }
+            }
+            if let value = pick(object), !value.isEmpty { found.append(value) }
+            if let view = object as? UIView {
+                for sub in view.subviews { walk(sub) }
+                for element in view.accessibilityElements ?? [] { walk(element) }
+            } else if let element = object as? NSObject {
+                for index in 0..<element.accessibilityElementCount() where element.accessibilityElementCount() != NSNotFound {
+                    if let child = element.accessibilityElement(at: index) { walk(child) }
+                }
+            }
+        }
+        walk(view)
+        return found
+    }
+
+    func testActionButtonHeights() {
+        let regular = fit(Button { } label: { Label("Save", systemImage: "checkmark") }.buttonStyle(.senko(.primary, size: .regular)))
+        XCTAssertEqual(regular.height, 48, accuracy: 0.5)
+        let compact = fit(Button { } label: { Label("Save", systemImage: "checkmark") }.buttonStyle(.senko(.secondary, size: .compact)))
+        XCTAssertEqual(compact.height, 48, accuracy: 0.5, "compact keeps a 48 hit frame")
+        XCTAssertEqual(SenkoActionButtonStyle.Size.compact.drawnHeight, 40)
+        let drawn = frame(of: SenkoActionDrawnKey.self, in: Button { } label: { Label("Save", systemImage: "checkmark") }
+            .buttonStyle(.senko(.secondary, size: .compact)))
+        XCTAssertEqual(drawn.height, 40, accuracy: 0.5, "the capsule is drawn 40 tall")
+        XCTAssertLessThan(drawn.height, compact.height, "inside the 48 hit frame")
+        let drawnRegular = frame(of: SenkoActionDrawnKey.self, in: Button { } label: { Label("Save", systemImage: "checkmark") }
+            .buttonStyle(.senko(.primary)))
+        XCTAssertEqual(drawnRegular.height, 48, accuracy: 0.5)
+        XCTAssertEqual(SenkoActionButtonStyle.Size.compact.hitHeight, 48)
+        XCTAssertEqual(SenkoActionButtonStyle.Size.regular.drawnHeight, 48)
+    }
+
+    func testActionButtonGrowsAtLargestTextSize() {
+        func button() -> some View {
+            Button { } label: { Label("Delete project", systemImage: "trash") }.buttonStyle(.senko(.destructive))
+        }
+        let normal = fit(button())
+        let large = fit(button(), size: .accessibility5)
+        XCTAssertGreaterThanOrEqual(large.height, 48)
+        XCTAssertGreaterThan(large.width, normal.width, "the label scales instead of truncating")
+
+        // The chip draws 48 and, at the largest size in a narrow row, wraps its title and grows instead of cutting it.
+        func chip() -> some View { SenkoChip("Show every shared file", systemImage: "folder", isSelected: true) { } }
+        XCTAssertEqual(fit(chip()).height, 48, accuracy: 0.5)
+        let narrow = fit(chip(), width: 200, size: .accessibility5)
+        XCTAssertLessThanOrEqual(narrow.width, 200.5)
+        XCTAssertGreaterThan(narrow.height, 48, "the chip grows to hold its wrapped title")
+    }
+
+    func testCircleButtonMetrics() {
+        let size = fit(SenkoCircleButton("plus", label: "Add") { })
+        XCTAssertEqual(size.width, 48, accuracy: 0.5)
+        XCTAssertEqual(size.height, 48, accuracy: 0.5)
+        let close = fit(SenkoCloseButton { })
+        XCTAssertEqual(close.height, 48, accuracy: 0.5)
+    }
+
+    /// The filled form (Videos' Play) keeps the 48 target with its 40 disc; the progress ring draws differently from the
+    /// plain disc, and a disabled filled disc differs from an enabled one.
+    @MainActor func testFilledCircleButton() throws {
+        let filled = fit(SenkoCircleButton("play.fill", spoken: Text(verbatim: "Play"), filled: true) { })
+        XCTAssertEqual(filled.width, 48, accuracy: 0.5)
+        XCTAssertEqual(filled.height, 48, accuracy: 0.5)
+        func render(_ view: some View) throws -> Data {
+            let renderer = ImageRenderer(content: view.environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        let play = try render(SenkoCircleButton("play.fill", spoken: Text(verbatim: "Play"), filled: true) { })
+        XCTAssertNotEqual(play, try render(SenkoCircleButton("play.fill", spoken: Text(verbatim: "Play"), filled: true) { }.disabled(true)))
+        XCTAssertNotEqual(play, try render(SenkoCircleButton("play.fill", spoken: Text(verbatim: "Play"), filled: true, progress: 0.5) { }))
+        XCTAssertNotEqual(play, try render(SenkoCircleButton("play.fill", label: "Play") { }))
+    }
+
+    /// `senkoMono`: the role's size and weight in the system's fixed-width face (Code's paths and branch names in
+    /// chrome), scaling with the text size; `when: false` is the role's Manrope.
+    @MainActor func testMonoTypeKeepsTheRoleSizeInAFixedWidthFace() {
+        let mono = SenkoType.footnote.uiFont(monospaced: true, sizeCategory: .large)
+        XCTAssertEqual(mono.pointSize, SenkoType.footnote.size, accuracy: 0.01)
+        XCTAssertTrue(mono.fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
+        XCTAssertGreaterThan(SenkoType.footnote.uiFont(monospaced: true, sizeCategory: .accessibilityLarge).pointSize, mono.pointSize)
+        XCTAssertFalse(SenkoType.footnote.uiFont(sizeCategory: .large).fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
+        let wide = fit(Text(verbatim: "iiiiii").senkoMono(.body).fixedSize())
+        let narrow = fit(Text(verbatim: "iiiiii").senkoMono(.body, when: false).fixedSize())
+        XCTAssertGreaterThan(wide.width, narrow.width)
+    }
+
+    /// SenkoChip's status form (Code's language-server chip): a 30 capsule that never grows the status line; the icon
+    /// alone is narrower than icon and label.
+    @MainActor func testChipStatusFormIsThirtyTall() {
+        let full = fit(SenkoChip(status: Text(verbatim: "Python · Mac"), systemImage: "server.rack") { }.fixedSize())
+        let icon = fit(SenkoChip(status: Text(verbatim: "Python · Mac"), systemImage: "server.rack", showsLabel: false) { }.fixedSize())
+        XCTAssertEqual(SenkoChip.statusHeight, 30)
+        XCTAssertEqual(full.height, 30, accuracy: 0.5)
+        XCTAssertLessThan(icon.width, full.width)
+    }
+
+    /// `senkoCard(accent:)` draws the border in ember instead of `line`, at the same size.
+    @MainActor func testCardAccentChangesOnlyTheBorder() throws {
+        func card(_ accent: Bool) -> some View {
+            Color.clear.frame(width: 60, height: 40).senkoCard(accent: accent).environment(\.colorScheme, .light)
+        }
+        func render(_ view: some View) throws -> Data {
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(card(true)), try render(card(false)))
+        XCTAssertEqual(fit(card(true)), fit(card(false)))
+    }
+
+    /// The asset-image chip lays its glyph in the same 18 box as the system-symbol chip: the same height.
+    @MainActor func testChipAssetImageFormMatchesTheSymbolForm() {
+        let asset = fit(SenkoChip("Regex", image: "code.regex", isSelected: false) { }.fixedSize())
+        let symbol = fit(SenkoChip("Regex", systemImage: "textformat", isSelected: false) { }.fixedSize())
+        XCTAssertGreaterThanOrEqual(asset.height, 48)
+        XCTAssertEqual(asset.height, symbol.height, accuracy: 0.5)
+    }
+
+    /// The badge's glyph sits before the label on the same line: wider, not taller.
+    @MainActor func testBadgeGlyphWidensWithoutGrowing() {
+        let plain = fit(SenkoBadge("2 to push", tone: .neutral).fixedSize())
+        let glyph = fit(SenkoBadge("2 to push", tone: .neutral, systemImage: "arrow.up").fixedSize())
+        XCTAssertEqual(glyph.width, plain.width + SenkoIconSize.small + SenkoSpace.s4, accuracy: 2)
+        XCTAssertEqual(glyph.height, plain.height, accuracy: 0.5)
+    }
+
+    /// The search field's field form is the same 48 well around the caller's input; the built-in form's magnifier is
+    /// the only difference in width use.
+    @MainActor func testSearchFieldFieldFormKeepsTheWell() {
+        let form = fit(SenkoSearchField(focused: true) { Text(verbatim: "query") }, width: 320)
+        XCTAssertGreaterThanOrEqual(form.height, SenkoControl.Field.height)
+        let glyph = fit(SenkoSearchField(focused: false, systemImage: "magnifyingglass") { Text(verbatim: "query") }, width: 320)
+        XCTAssertEqual(form.height, glyph.height, accuracy: 0.5)
+    }
+
+    func testChipAndIconButtonHitArea() {
+        XCTAssertGreaterThanOrEqual(fit(SenkoChip("Filter", systemImage: "line.3.horizontal.decrease", isSelected: false) { }).height, 48)
+        XCTAssertGreaterThanOrEqual(fit(SenkoChip("Filter", systemImage: "line.3.horizontal.decrease", isSelected: true) { }).height, 48)
+        XCTAssertGreaterThanOrEqual(fit(SenkoIconButton("star", label: "Favourite") { }).height, 48)
+        XCTAssertGreaterThanOrEqual(fit(SenkoIconButton("star", label: "Favourite", isSelected: true) { }).height, 48)
+    }
+
+    func testFillSlotIconButtonTakesItsSlotAndTheGlyphFormKeepsTheTarget() {
+        let slot = fit(SenkoIconButton("chevron.backward", label: "Back", fillSlot: true) { }.frame(width: 120), width: 120)
+        XCTAssertEqual(slot.width, 120, accuracy: 0.5)
+        XCTAssertEqual(slot.height, 48, accuracy: 0.5)
+        let plain = fit(SenkoIconButton("chevron.backward", label: "Back") { })
+        XCTAssertEqual(plain.width, 48, accuracy: 0.5)
+        let glyph = fit(SenkoIconButton(label: Text("3 open tabs")) { } glyph: { Text(verbatim: "3") })
+        XCTAssertEqual(glyph.width, 48, accuracy: 0.5)
+        XCTAssertEqual(glyph.height, 48, accuracy: 0.5)
+    }
+
+    func testDenseCompactButtonIsNarrowerAndKeepsItsHeight() {
+        func button(dense: Bool) -> some View {
+            Button { } label: { Label("Directions", systemImage: "arrow.triangle.turn.up.right.diamond.fill") }
+                .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false, dense: dense))
+        }
+        let normal = fit(button(dense: false))
+        let dense = fit(button(dense: true))
+        XCTAssertEqual(dense.height, 48, accuracy: 0.5, "dense keeps the 48 hit frame")
+        XCTAssertGreaterThanOrEqual(normal.width - dense.width, 2 * (SenkoControl.Action.paddingHorizontal - SenkoSpace.s12),
+                                    "12 side padding and a 6 icon gap")
+        // Three equal shares on the Duo outer display's card width hold whole English labels.
+        let row = HStack(spacing: SenkoSpace.s6) {
+            ForEach(["Call", "Directions", "Website"], id: \.self) { title in
+                Button { } label: { Label(title, systemImage: "phone.fill").lineLimit(1).frame(maxWidth: .infinity) }
+                    .buttonStyle(.senko(.secondary, size: .compact, dense: true))
+            }
+        }
+        XCTAssertEqual(fit(row, width: 306).height, 48, accuracy: 0.5)
+    }
+
+    func testValueChipDrawsFortyInTheTouchAreaAndReadsSelected() throws {
+        let chip = SenkoChip(value: "20%", isSelected: true) { }
+        XCTAssertEqual(fit(chip).height, 48, accuracy: 0.5)
+        let drawn = frame(of: SenkoChipDrawnKey.self, in: chip, width: 120)
+        XCTAssertEqual(drawn.height, 40, accuracy: 0.5, "the capsule is drawn 40 tall")
+        XCTAssertGreaterThan(fit(SenkoChip(value: "20%", isSelected: false) { }, size: .accessibility5).height, 48,
+                             "the value grows at the largest text size")
+        // Five tip values fit one Duo outer card row at the default size, so all five stay visible.
+        let row = HStack(spacing: SenkoSpace.s6) {
+            ForEach(["10%", "15%", "18%", "20%", "25%"], id: \.self) { SenkoChip(value: $0, isSelected: $0 == "18%") { } }
+        }
+        XCTAssertLessThanOrEqual(fit(row).width, 306)
+    }
+
+    func testVerbatimBadgeShowsItsTextAsWritten() {
+        let badge = SenkoBadge(verbatim: "Q4 2:31", tone: .ember)
+        let size = fit(badge)
+        XCTAssertGreaterThan(size.width, 0)
+        XCTAssertEqual(size.height, fit(SenkoBadge("Done", tone: .success)).height, accuracy: 0.5, "same height as the keyed form")
+    }
+
+    /// The filled count form: at least 18 square for one digit, wider (not taller) for two.
+    func testCountBadgeIsAtLeastEighteenSquare() {
+        let one = fit(SenkoBadge(count: 3))
+        XCTAssertGreaterThanOrEqual(one.width, SenkoBadge.countMinSide - 0.5)
+        XCTAssertGreaterThanOrEqual(one.height, SenkoBadge.countMinSide - 0.5)
+        let two = fit(SenkoBadge(count: 12))
+        XCTAssertGreaterThan(two.width, one.width, "two digits widen the capsule")
+        XCTAssertEqual(two.height, one.height, accuracy: 0.5)
+    }
+
+    /// At the largest text size the count grows, and the badge stays on its host's top-trailing corner.
+    func testCountBadgeStaysOnItsHostsCornerAtTheLargestTextSize() {
+        let host = Color.clear.frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+            .overlay(alignment: .topTrailing) {
+                SenkoBadge(count: 12).anchorPreference(key: BadgeFrameKey.self, value: .bounds) { $0 }
+            }
+            .environment(\.dynamicTypeSize, .accessibility5)
+        let badge = frame(of: BadgeFrameKey.self, in: host, width: SenkoControl.hitArea)
+        XCTAssertGreaterThan(badge.height, fit(SenkoBadge(count: 12)).height, "the count grows with the text size")
+        XCTAssertEqual(badge.maxX, SenkoControl.hitArea, accuracy: 0.5, "anchored to the host's trailing edge")
+        XCTAssertEqual(badge.minY, 0, accuracy: 0.5, "anchored to the host's top edge")
+    }
+
+    /// The borderless card keeps the card's size: the border is drawn inside it, so dropping it changes nothing else.
+    func testBorderlessCardKeepsTheCardsSize() {
+        let text = Text(verbatim: "Card").padding(SenkoSpace.s16)
+        XCTAssertEqual(fit(text.senkoCard(large: true, border: false)), fit(text.senkoCard(large: true)))
+    }
+
+    /// `border: false` really drops the border: the card's edge is drawn in its fill, not in `line`.
+    func testBorderlessCardDrawsNoBorder() throws {
+        func edge(border: Bool) throws -> UIColor {
+            let card = Color.clear.frame(width: 120, height: 80).senkoCard(large: true, border: border)
+                .padding(SenkoSpace.s8).background(SenkoColor.paper).environment(\.colorScheme, .light)
+            let renderer = ImageRenderer(content: card)
+            renderer.scale = 1
+            let image = try XCTUnwrap(renderer.cgImage)
+            // Halfway down the card's leading edge, on the stroke (inside the frame, 8 in from the image's edge).
+            return try XCTUnwrap(pixel(image, x: 8, y: image.height / 2))
+        }
+        let line = UIColor(SenkoColor.line).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        let fill = UIColor(SenkoColor.surface).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        XCTAssertTrue(close(try edge(border: true), line), "the bordered card's edge is the line colour")
+        XCTAssertTrue(close(try edge(border: false), fill), "the borderless card's edge is its fill, no stroke")
+    }
+
+    private func pixel(_ image: CGImage, x: Int, y: Int) -> UIColor? {
+        var data = [UInt8](repeating: 0, count: 4)
+        guard let context = CGContext(data: &data, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.draw(image, in: CGRect(x: -x, y: -(image.height - 1 - y), width: image.width, height: image.height))
+        return UIColor(red: CGFloat(data[0]) / 255, green: CGFloat(data[1]) / 255, blue: CGFloat(data[2]) / 255, alpha: 1)
+    }
+
+    private func close(_ a: UIColor, _ b: UIColor, tolerance: CGFloat = 0.04) -> Bool {
+        var (r1, g1, b1, a1, r2, g2, b2, a2) = (CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0), CGFloat(0))
+        a.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+        b.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+        return abs(r1 - r2) < tolerance && abs(g1 - g2) < tolerance && abs(b1 - b2) < tolerance
+    }
+
+    /// A label that wraps keeps 8 clear above and below inside the capsule ("Find your plan" at the largest size).
+    func testWrappedActionLabelIsPaddedInsideTheCapsule() {
+        let title = "Find the plan that suits you"
+        let width: CGFloat = 160
+        let button = Button {} label: { Label(title, systemImage: "arrow.forward") }
+            .buttonStyle(.senko(.primary, arrangement: .forward))
+            .frame(width: width)
+        let text = Label(title, systemImage: "arrow.forward").labelStyle(.titleOnly)
+            .senkoType(.body, emphasis: true)
+            .frame(width: width - SenkoControl.Action.paddingHorizontal * 2 - SenkoIconSize.control - SenkoSpace.s8)
+        let drawn = fit(button, width: width, size: .accessibility5).height
+        let lines = fit(text, width: width, size: .accessibility5).height
+        XCTAssertGreaterThan(lines, SenkoControl.Action.height, "the label wraps past one line")
+        XCTAssertGreaterThanOrEqual(drawn + 1, lines + SenkoControl.Action.paddingVertical * 2,
+                                    "padded above and below, so no descender leaves the capsule")
+        XCTAssertEqual(fit(Button {} label: { Text(verbatim: "Go") }.buttonStyle(.senko(.primary))).height,
+                       SenkoControl.hitArea, accuracy: 0.5, "one line keeps the 48 height")
+    }
+
+    /// `uiFont(plain:)`: headline's plain form is the regular face at the same size; a role with no plain form ignores it.
+    func testUIFontPlainIsHeadlinesRegularForm() {
+        let medium = SenkoType.headline.uiFont(sizeCategory: .large)
+        let plain = SenkoType.headline.uiFont(plain: true, sizeCategory: .large)
+        XCTAssertEqual(plain.pointSize, medium.pointSize, accuracy: 0.01)
+        XCTAssertNotEqual(plain.fontName, medium.fontName, "plain is another face")
+        XCTAssertEqual(plain.fontName, SenkoType.body.uiFont(sizeCategory: .large).fontName, "the regular face, as body's")
+        XCTAssertEqual(SenkoType.title.uiFont(plain: true, sizeCategory: .large).fontName,
+                       SenkoType.title.uiFont(sizeCategory: .large).fontName, "title has no plain form")
+        XCTAssertEqual(SenkoType.body.uiFont(emphasis: true, plain: true, sizeCategory: .large).fontName,
+                       SenkoType.body.uiFont(emphasis: true, sizeCategory: .large).fontName, "body's emphasis stays medium")
+    }
+
+    /// `monospacedDigits` gives every figure one width: "1111" draws as wide as "8888", which it does not without it.
+    func testBadgeMonospacedDigitsGivesFiguresOneWidth() {
+        let ones = fit(SenkoBadge("1111", tone: .ember, monospacedDigits: true)).width
+        let eights = fit(SenkoBadge("8888", tone: .ember, monospacedDigits: true)).width
+        XCTAssertEqual(ones, eights, accuracy: 0.5, "tabular figures")
+        XCTAssertNotEqual(fit(SenkoBadge("1111", tone: .ember)).width, fit(SenkoBadge("8888", tone: .ember)).width,
+                          "without it the figures are proportional")
+    }
+
+    /// The icon button's tone colours its glyph: ember draws differently from ink.
+    @MainActor func testIconButtonToneColoursTheGlyph() throws {
+        func render(_ tone: SenkoIconTone) throws -> Data {
+            let renderer = ImageRenderer(content: SenkoIconButton("arrow.uturn.backward", label: "Undo", tone: tone) {}
+                .environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(.ember), try render(.ink))
+        XCTAssertNotEqual(try render(.error), try render(.muted))
+        XCTAssertEqual(fit(SenkoIconButton("xmark", label: "Close", tone: .muted) {}), fit(SenkoIconButton("xmark", label: "Close") {}))
+    }
+
+    /// The chip button style: a 48 touch height, and with `fillsWidth` the whole width it is offered.
+    func testChipButtonStyleHitHeightAndFill() {
+        let filled = fit(Button {} label: { Text(verbatim: "Left") }.buttonStyle(SenkoChipButtonStyle(fillsWidth: true)), width: 200)
+        let own = fit(Button {} label: { Text(verbatim: "Left") }.buttonStyle(SenkoChipButtonStyle()), width: 200)
+        XCTAssertGreaterThanOrEqual(filled.height, SenkoControl.hitArea)
+        XCTAssertEqual(filled.width, 200, accuracy: 0.5)
+        XCTAssertLessThan(own.width, 200)
+    }
+
+    /// The panel header keeps the tabs beside the actions while they fit, and stacks the actions above them when not.
+    func testPanelHeaderStacksWhenTheTabsDoNotFitBeside() {
+        func header() -> some View {
+            SenkoPanelHeader {
+                Picker(selection: .constant(0)) {
+                    Text(verbatim: "Formatvorlagen").tag(0); Text(verbatim: "Absatz").tag(1); Text(verbatim: "Einfügen").tag(2)
+                } label: { Text(verbatim: "Tab") }
+                .pickerStyle(.segmented)
+            } actions: {
+                SenkoIconButton("arrow.uturn.backward", label: "Undo", tone: .ember) {}
+                SenkoIconButton("arrow.uturn.forward", label: "Redo", tone: .ember) {}
+                SenkoCloseButton {}
+            }
+        }
+        let wide = fit(header(), width: 700).height
+        let narrow = fit(header(), width: 300).height
+        XCTAssertGreaterThan(narrow, wide + SenkoSpace.s16, "narrow: the actions get a row of their own")
+    }
+
+    /// The editor title row is one button at least as tall as its title, the state in error colour when saving failed.
+    @MainActor func testEditorTitleShowsTheErrorState() throws {
+        func render(_ error: Bool) throws -> Data {
+            let renderer = ImageRenderer(content: SenkoEditorTitle(title: "Budget", state: "Saved", stateIsError: error) {}
+                .frame(width: 280).environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(true), try render(false))
+        XCTAssertGreaterThanOrEqual(fit(SenkoEditorTitle(title: "Budget", state: "Saved") {}, width: 280).height,
+                                    SenkoType.title.uiFont().lineHeight.rounded(.down))
+    }
+
+    /// At the accessibility sizes the title row stacks the state under the name (taller than one line of each).
+    func testEditorTitleStacksAtAccessibilitySizes() {
+        let stacked = fit(SenkoEditorTitle(title: "Budget", state: "Saved") {}, width: 600, size: .accessibility2).height
+        let name = SenkoType.title.uiFont(sizeCategory: .accessibilityLarge).lineHeight
+        let state = SenkoType.footnote.uiFont(sizeCategory: .accessibilityLarge).lineHeight
+        XCTAssertGreaterThanOrEqual(stacked, (name + state).rounded(.down), "the state goes under the name")
+    }
+
+    /// Ask Senko's pill on an editor's tab row: at least 44 tall at the default size, one line, as wide as its label.
+    func testAskPillKeepsItsHeight() {
+        let size = fit(SenkoAskPill {}, width: 600)
+        XCTAssertGreaterThanOrEqual(size.height, 44)
+        XCTAssertLessThan(size.width, 300, "the pill hugs its label")
+    }
+
+    /// A section header's View all is small text with a chevron, at the 48 touch height, the header no taller than that
+    /// plus its 8 above and 4 below.
+    func testSectionHeaderKeepsTheTouchHeight() {
+        let height = fit(SenkoSectionHeader(title: "On the web") {}, width: 360).height
+        XCTAssertGreaterThanOrEqual(height, SenkoControl.hitArea + SenkoSpace.s8 + SenkoSpace.s4)
+        XCTAssertLessThanOrEqual(height, SenkoControl.hitArea + SenkoSpace.s8 + SenkoSpace.s4 + 1)
+    }
+
+    /// A format sheet's tool row is at least the 48 touch height, and grows past it when its two-line label needs more
+    /// (large text), rather than clip it.
+    func testToolRowKeepsTheTouchHeight() {
+        let short = fit(SenkoToolRow("Merge Cells", symbol: "rectangle.compress.vertical") {}, width: 360).height
+        XCTAssertGreaterThanOrEqual(short, SenkoControl.hitArea)
+        let wrapped = fit(SenkoToolRow("Auto-fit Column Width to the widest cell", symbol: "arrow.left.and.right") {},
+                          width: 200, size: .accessibility3).height
+        XCTAssertGreaterThan(wrapped, SenkoControl.hitArea)
+    }
+
+    /// The find bar: the field, the count and the two steps at the 48 touch height.
+    func testFindBarKeepsTheTouchHeight() {
+        struct Bar: View {
+            @State var query = "warm"
+            @FocusState var focused: Bool
+            var body: some View {
+                SenkoFindBar(query: $query, placeholder: "Find", count: "2 of 5", focus: $focused,
+                             ids: .init(field: "f", count: "c", previous: "p", next: "n"),
+                             onSubmit: {}, onPrevious: {}, onNext: {}) { EmptyView() } below: { EmptyView() }
+            }
+        }
+        XCTAssertGreaterThanOrEqual(fit(Bar(), width: 360).height, SenkoControl.hitArea)
+    }
+
+    /// A disabled Settings row draws dimmed (Run now greys out until the automation can run).
+    @MainActor func testDisabledSettingsRowDims() throws {
+        func render(_ enabled: Bool) throws -> Data {
+            let row = SenkoSettingsRowLabel(title: "Run now", symbol: "play", color: SenkoColor.ember)
+                .frame(width: 320).disabled(!enabled).environment(\.colorScheme, .light)
+            let renderer = ImageRenderer(content: row)
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(true), try render(false))
+    }
+
+    /// At the accessibility sizes the Settings row's glyph sits above its title, so the title has the row's full width;
+    /// below them it sits beside.
+    func testSettingsRowPutsTheGlyphAboveAtAccessibilitySizes() {
+        func frames(_ size: DynamicTypeSize) -> (glyph: CGRect, title: CGRect) {
+            let row = SenkoSettingsRowLabel(title: "New automation", symbol: "plus").environment(\.dynamicTypeSize, size)
+            return (frame(of: SenkoSettingsRowGlyphKey.self, in: row), frame(of: SenkoSettingsRowTitleKey.self, in: row))
+        }
+        let large = frames(.large)
+        XCTAssertLessThan(large.glyph.maxX, large.title.minX, "beside at the default size")
+        let largest = frames(.accessibility5)
+        XCTAssertLessThanOrEqual(largest.glyph.maxY, largest.title.minY + 0.5, "above at the largest size")
+        XCTAssertEqual(largest.title.minX, largest.glyph.minX, accuracy: 0.5, "the title starts at the row's leading edge")
+        XCTAssertTrue(SenkoSettingsRowLabel.stacksGlyph(at: .accessibility1))
+        XCTAssertFalse(SenkoSettingsRowLabel.stacksGlyph(at: .xxxLarge))
+    }
+
+    /// The in-place passing note shows while its text is set, under its identifier, and clears it after its duration;
+    /// with no duration it holds.
+    func testInPlacePassingNoteClearsAfterItsDuration() throws {
+        final class Box { var text: String? }
+        let box = Box()
+        box.text = "Pasted as one line"
+        let binding = Binding(get: { box.text }, set: { box.text = $0 })
+        try exposeAccessibility()
+        let controller = host(SenkoInPlacePassingNote(text: binding, systemImage: "doc.on.clipboard",
+                                                      duration: .seconds(4), identifier: "note"))
+        XCTAssertTrue(waitForLabel("Pasted as one line", in: controller.view).contains { $0.contains("Pasted as one line") },
+                      "shown and read while its text is set")
+        XCTAssertTrue(identifiers(in: controller.view).contains("note"), "the note carries its identifier")
+        XCTAssertNotNil(box.text)
+        RunLoop.main.run(until: Date().addingTimeInterval(5.0))
+        XCTAssertNil(box.text, "cleared after the duration")
+
+        let held = Box()
+        held.text = "Held"
+        _ = host(SenkoInPlacePassingNote(text: Binding(get: { held.text }, set: { held.text = $0 }), systemImage: "bell",
+                                         duration: nil, identifier: "held"))
+        RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+        XCTAssertEqual(held.text, "Held", "no duration holds the note")
+        XCTAssertEqual(SenkoPassingNote.defaultDuration, .milliseconds(1600))
+    }
+
+    /// The Style button styles the old forwarders pointed at (primary, compact secondary, the stretched chip) draw a
+    /// disabled button dimmed: each reads the button's own enabled state.
+    @MainActor func testStyleButtonStylesDimADisabledButton() throws {
+        func render<S: ButtonStyle>(_ style: S, enabled: Bool) throws -> Data {
+            let button = Button {} label: { Label("Clone", systemImage: "arrow.down.circle") }
+                .buttonStyle(style).disabled(!enabled).frame(width: 240).environment(\.colorScheme, .light)
+            let renderer = ImageRenderer(content: button)
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(.senko(.primary), enabled: true), try render(.senko(.primary), enabled: false))
+        XCTAssertNotEqual(try render(.senko(.secondary, size: .compact), enabled: true), try render(.senko(.secondary, size: .compact), enabled: false))
+        XCTAssertNotEqual(try render(SenkoChipButtonStyle(fillsWidth: true), enabled: true), try render(SenkoChipButtonStyle(fillsWidth: true), enabled: false))
+    }
+
+    func testSliderRowTouchHeight() {
+        @State var value = 0.5
+        let size = fit(SenkoSliderRow("Opacity", value: $value, in: 0...1, format: { "\(Int($0 * 100))%" }), width: 320)
+        XCTAssertGreaterThanOrEqual(size.height, 48)
+        XCTAssertEqual(SenkoControl.Slider.touchHeight, 48)
+        let touch = frame(of: SenkoSliderTouchKey.self, in: SenkoSliderRow("Opacity", value: $value, in: 0...1, format: { "\(Int($0 * 100))%" }))
+        XCTAssertGreaterThanOrEqual(touch.height, 48, "the slider control itself is a 48 touch target")
+    }
+
+    /// Slides' ember tools: `emberLabel` draws a secondary button's label in ember, the same size; other kinds ignore it.
+    @MainActor func testEmberLabelColoursTheSecondaryLabelOnly() throws {
+        func render(_ kind: SenkoActionButtonStyle.Kind, ember: Bool) throws -> Data {
+            let renderer = ImageRenderer(content: Button {} label: { Label("Split", systemImage: "rectangle.split.2x1") }
+                .buttonStyle(.senko(kind, emberLabel: ember)).frame(width: 200).environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(.secondary, ember: true), try render(.secondary, ember: false))
+        XCTAssertEqual(try render(.primary, ember: true), try render(.primary, ember: false), "a primary label is onEmber either way")
+        let plain = Button {} label: { Label("Split", systemImage: "rectangle.split.2x1") }.buttonStyle(.senko(.secondary))
+        let ember = Button {} label: { Label("Split", systemImage: "rectangle.split.2x1") }.buttonStyle(.senko(.secondary, emberLabel: true))
+        XCTAssertEqual(fit(ember), fit(plain))
+    }
+
+    /// Slides' Accent chips: `emberSelected` fills the selected value chip with ember's tone; unselected looks the same.
+    @MainActor func testEmberSelectedValueChip() throws {
+        func render(selected: Bool, ember: Bool) throws -> Data {
+            let renderer = ImageRenderer(content: SenkoChip(value: "Accent 1", isSelected: selected) {}.emberSelected(ember)
+                .environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(selected: true, ember: true), try render(selected: true, ember: false))
+        XCTAssertEqual(try render(selected: false, ember: true), try render(selected: false, ember: false))
+    }
+
+    /// Code's find and search options: `emberSelected()` on the symbol and asset forms draws the selected chip in ember
+    /// (fill and label) at the same size; unselected looks the same.
+    @MainActor func testEmberSelectedIconAndAssetChips() throws {
+        func render(_ chip: SenkoChip) throws -> Data {
+            let renderer = ImageRenderer(content: chip.fixedSize().environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        for selected in [true, false] {
+            let symbol = SenkoChip("Match case", systemImage: "textformat", isSelected: selected) {}
+            let asset = SenkoChip("Regex", image: "code.regex", isSelected: selected) {}
+            if selected {
+                XCTAssertNotEqual(try render(symbol.emberSelected()), try render(symbol))
+                XCTAssertNotEqual(try render(asset.emberSelected()), try render(asset))
+            } else {
+                XCTAssertEqual(try render(symbol.emberSelected()), try render(symbol))
+                XCTAssertEqual(try render(asset.emberSelected()), try render(asset))
+            }
+            XCTAssertEqual(fit(symbol.emberSelected()), fit(symbol))
+        }
+        XCTAssertNotEqual(try render(SenkoChip("Match case", systemImage: "textformat", isSelected: true) {}.emberSelected()),
+                          try render(SenkoChip("Match case", systemImage: "textformat", isSelected: true) {}.emberSelected(false)))
+    }
+
+    /// `toneFilled` (Photos' Looks open) draws a secondary button differently at the same size; other kinds ignore it.
+    @MainActor func testToneFilledSecondary() throws {
+        func button(_ kind: SenkoActionButtonStyle.Kind, _ filled: Bool) -> some View {
+            Button {} label: { Label("Looks", systemImage: "camera.filters") }
+                .buttonStyle(.senko(kind, size: .compact, fullWidth: false, emberLabel: true, toneFilled: filled)).fixedSize()
+        }
+        func render(_ view: some View) throws -> Data {
+            let renderer = ImageRenderer(content: view.environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(button(.secondary, true)), try render(button(.secondary, false)))
+        XCTAssertEqual(fit(button(.secondary, true)), fit(button(.secondary, false)))
+        XCTAssertFalse(SenkoActionButtonStyle(.primary, toneFilled: true).toneFilled)
+    }
+
+    /// `bodyLabel` keeps a compact button's label at the regular size's role: wider than the caption label, still 48 tall.
+    func testBodyLabelKeepsTheCompactLabelAtBodySize() {
+        func button(_ body: Bool) -> some View {
+            Button {} label: { Label("Media", systemImage: "plus") }
+                .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false, bodyLabel: body)).fixedSize()
+        }
+        XCTAssertGreaterThan(fit(button(true)).width, fit(button(false)).width)
+        XCTAssertEqual(fit(button(true)).height, 48, accuracy: 0.5)
+        XCTAssertEqual(SenkoActionButtonStyle(.secondary, size: .compact, bodyLabel: true).labelRole, .body)
+        XCTAssertEqual(SenkoActionButtonStyle(.secondary, size: .regular, bodyLabel: true).labelRole, .body)
+        XCTAssertEqual(SenkoActionButtonStyle(.secondary, size: .compact).labelRole, .caption)
+    }
+
+    /// The row draws the typed-value field in the value text's place, at least 44 × 32 (so the name line is at least
+    /// 32 tall); `fillFrom` keeps the row's size (its track is a system slider's background, which `ImageRenderer` does
+    /// not draw: the Videos captures show it).
+    @MainActor func testSliderRowValueFieldAndFillFrom() throws {
+        @State var value = 0.75
+        func row() -> SenkoSliderRow { SenkoSliderRow("Pan", value: $value, in: 0...1, format: { "\(Int($0 * 100))%" }) }
+        XCTAssertEqual(SenkoSliderRow.Metrics.valueFieldMinWidth, 44)
+        XCTAssertEqual(SenkoSliderRow.Metrics.valueFieldMinHeight, 32)
+        let field = row().withValueField(text: .constant("0"), id: "pan.value")
+        XCTAssertGreaterThanOrEqual(fit(field, width: 320).height,
+                                    SenkoSliderRow.Metrics.valueFieldMinHeight + SenkoControl.Slider.touchHeight - 0.5)
+        XCTAssertGreaterThanOrEqual(fit(field, width: 320).height, fit(row(), width: 320).height)
+        XCTAssertEqual(fit(row().fillingFrom(0.5), width: 320), fit(row(), width: 320))
+    }
+
+    /// The popover menu: rows at least 44 tall (the system menu's), the menu at least 220 wide with 6 above and below.
+    @MainActor func testPopoverMenuRowsAndWidth() {
+        let row = SenkoPopoverMenuRow(Text(verbatim: "Copy"), symbol: "doc.on.doc") {}
+        XCTAssertEqual(SenkoPopoverMenuMetrics.rowMinHeight, 44)
+        XCTAssertGreaterThanOrEqual(fit(row, width: 240).height, SenkoPopoverMenuMetrics.rowMinHeight - 0.5)
+        let menu = SenkoPopoverMenu { SenkoPopoverMenuRow(Text(verbatim: "Cut"), symbol: "scissors") {} }
+        let size = fit(menu)
+        XCTAssertGreaterThanOrEqual(size.width, SenkoPopoverMenuMetrics.minWidth - 0.5)
+        XCTAssertGreaterThanOrEqual(size.height, SenkoPopoverMenuMetrics.rowMinHeight + SenkoSpace.s6 * 2 - 0.5)
+    }
+
+    /// The bare slider row draws only the track (no name row) and keeps the 48 touch height.
+    func testBareSliderRowHasNoNameRow() {
+        @State var value = 0.5
+        let full = fit(SenkoSliderRow("Zoom", value: $value, in: 0...1, format: { "\(Int($0 * 100))%" }), width: 200)
+        let bare = fit(SenkoSliderRow("Zoom", value: $value, in: 0...1, format: { "\(Int($0 * 100))%" }).hidingLabel(), width: 200)
+        XCTAssertLessThan(bare.height, full.height)
+        XCTAssertGreaterThanOrEqual(bare.height, SenkoControl.Slider.touchHeight)
+    }
+
+    /// The centred slider row (Photos' straighten) keeps the touch height and is one element read with its value.
+    func testCentredSliderRowReadsItsValue() throws {
+        @State var value = -12.5
+        let row = SenkoSliderRow("Straighten", value: $value, in: -45...45, origin: 0, adjustStep: 1,
+                                 format: { String(format: "%.1f°", $0) })
+        XCTAssertGreaterThanOrEqual(frame(of: SenkoSliderTouchKey.self, in: row).height, SenkoControl.Slider.touchHeight)
+        let controller = host(row.frame(width: 320))
+        try exposeAccessibility()
+        var found: [String] = []
+        for _ in 0..<20 {
+            controller.view.setNeedsLayout(); controller.view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+            found = labels(in: controller.view).filter { $0 == "Straighten" }
+            if !found.isEmpty { break }
+        }
+        XCTAssertEqual(found.count, 1, "the centred row is one element named by its title")
+    }
+
+    /// The inline field (no label) is the well alone, shorter than the labelled field by the label line.
+    func testInlineFieldHasNoVisibleLabel() {
+        let labelled = fit(SenkoField("Layer name") { Text("Layer 1") }, width: 320)
+        let inline = fit(SenkoField("Layer name", showsLabel: false) { Text("Layer 1") }, width: 320)
+        XCTAssertLessThan(inline.height, labelled.height)
+        XCTAssertGreaterThanOrEqual(inline.height, SenkoControl.Field.height)
+    }
+
+    /// Photos' adjust ruler: 48 tall as a ruler and as the slim row (the review's ruling: as Android); the finger's position maps to the value with the
+    /// travel inset 8 from each end; the dial readout shrinks to 60% at most.
+    func testAdjustRulerMetricsAndReadoutFloor() {
+        let ruler = SenkoAdjustRuler(value: 0, range: -100...100, origin: 0, form: .ruler, label: Text("Exposure"),
+                                     valueText: "0", nudge: 1, onSet: { _ in }, onDrag: { _ in }, onEnd: {}, onStep: { _ in })
+        XCTAssertEqual(fit(ruler, width: 300).height, SenkoAdjustRuler.rulerHeight)
+        XCTAssertEqual(SenkoAdjustRuler.rulerHeight, 48)
+        let slim = SenkoAdjustRuler(value: 0, range: -100...100, origin: nil, form: .slim, label: Text("Exposure"),
+                                    valueText: "0", nudge: 1, onSet: { _ in }, onDrag: { _ in }, onEnd: {}, onStep: { _ in })
+        XCTAssertEqual(fit(slim, width: 300).height, 48)
+        XCTAssertEqual(SenkoAdjustRuler.value(at: 8, width: 216, range: -100...100), -100)
+        XCTAssertEqual(SenkoAdjustRuler.value(at: 108, width: 216, range: -100...100), 0)
+        XCTAssertEqual(SenkoAdjustRuler.value(at: 208, width: 216, range: -100...100), 100)
+        XCTAssertEqual(SenkoAdjustRuler.position(0, width: 216, range: -100...100), 108)
+        XCTAssertEqual(SenkoAdjustDialReadout.minScale, 0.6)
+        let readout = fit(SenkoAdjustDialReadout(text: "\u{2212}100", color: SenkoColor.ink).frame(width: 44), width: 44)
+        XCTAssertLessThanOrEqual(readout.height, SenkoType.micro.uiFont(emphasis: true, sizeCategory: .large).lineHeight + 1,
+                                 "a long value stays on one line")
+    }
+
+    func testFieldMetrics() {
+        XCTAssertEqual(SenkoField<EmptyView>.wellMinHeight, SenkoControl.Field.height)
+        XCTAssertEqual(SenkoControl.Field.height, 48)
+        let size = fit(SenkoField("Name") { Text("Senko") }, width: 320)
+        XCTAssertGreaterThanOrEqual(size.height, SenkoControl.Field.height + SenkoControl.Field.labelGap)
+        @State var text = ""
+        XCTAssertGreaterThanOrEqual(fit(SenkoSearchField(text: $text, prompt: "Search"), width: 320).height, 48)
+    }
+
+    @MainActor func testDisabledFieldDims() throws {
+        func render(_ enabled: Bool) throws -> Data {
+            let view = SenkoField("Name") { Text("Senko") }.frame(width: 320).disabled(!enabled)
+            let renderer = ImageRenderer(content: view)
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(true), try render(false))
+    }
+
+    func testFieldAnnouncesItsLabel() throws {
+        @State var text = ""
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        let controller = UIHostingController(rootView: SenkoField("Project name") { TextField("", text: $text) }.frame(width: 320))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        try exposeAccessibility()
+        var found: [String] = []
+        for _ in 0..<20 {
+            controller.view.setNeedsLayout(); controller.view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+            found = labels(in: controller.view).filter { $0 == "Project name" }
+            if !found.isEmpty { break }
+        }
+        XCTAssertEqual(found.count, 1, "the wrapped field is announced by the label, once")
+    }
+
+    /// `fieldSpeaks`: the field inside keeps its own spoken name (Code's commit message reads its placeholder, as before
+    /// it moved into the Style field); the shown label is not announced instead.
+    func testFieldSpeaksKeepsTheInnerFieldsName() throws {
+        @State var text = ""
+        let controller = host(SenkoField("Message", fieldSpeaks: true) {
+            TextField("What this commit does", text: $text)
+        }.frame(width: 320))
+        try exposeAccessibility()
+        let found = waitForLabel("What this commit does", in: controller.view)
+        XCTAssertTrue(found.contains("What this commit does"), "the field keeps its own name: \(found)")
+        XCTAssertFalse(found.contains("Message"), "the shown label does not replace it: \(found)")
+    }
+
+    /// `reveal`: changing the id scrolls the sheet's body so that view sits at the top (Code's server sheet start card).
+    func testSheetScaffoldRevealScrollsToTheView() throws {
+        final class Reveal: ObservableObject { @Published var id: String? }
+        struct Probe: View {
+            @ObservedObject var reveal: Reveal
+            var body: some View {
+                SenkoSheetScaffold(title: "Sheet", close: nil, reveal: reveal.id) {
+                    ForEach(0..<30, id: \.self) { i in Text(verbatim: "Row \(i)").frame(height: 44).id("row.\(i)") }
+                } footer: { EmptyView() }
+            }
+        }
+        let reveal = Reveal()
+        // A window in the app's scene: the sheet's scroll position updates only on a scene's render loop.
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 320, height: 500)
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        let controller = UIHostingController(rootView: Probe(reveal: reveal))
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        func scrollViews(in view: UIView) -> [UIScrollView] {
+            ((view as? UIScrollView).map { [$0] } ?? []) + view.subviews.flatMap { scrollViews(in: $0) }
+        }
+        let scrolls = scrollViews(in: controller.view)
+        XCTAssertFalse(scrolls.isEmpty)
+        let start = scrolls.map(\.contentOffset.y)
+        reveal.id = "row.29"
+        func moved() -> Bool { zip(scrolls, start).contains { $0.contentOffset.y > $1 + 100 } }
+        for _ in 0..<40 where !moved() {
+            controller.view.layoutIfNeeded(); RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        XCTAssertTrue(moved(), "the body scrolled to the revealed row: \(scrolls.map(\.contentOffset.y)) from \(start)")
+    }
+
+    /// `view` hosted in a key window of `size`, laid out and given a moment to settle.
+    private func host<V: View>(_ view: V, size: CGSize = CGSize(width: 320, height: 400)) -> UIHostingController<V> {
+        let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+        // Nothing else holds a window that has no scene: keep it until the test ends.
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        let controller = UIHostingController(rootView: view)
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        return controller
+    }
+
+    /// Every accessibility label under the hosted view, polled until one contains `wanted` (or 5 s pass).
+    private func waitForLabel(_ wanted: String, in view: UIView) -> [String] {
+        var found: [String] = []
+        for _ in 0..<20 {
+            view.setNeedsLayout(); view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+            found = labels(in: view)
+            if found.contains(where: { $0.contains(wanted) }) { break }
+        }
+        return found
+    }
+
+    /// The spinner's element frame (its nominal square) stays put while the arc turns: VoiceOver's cursor and the
+    /// recorded accessibility trees do not move with the rotation.
+    func testSpinnerFrameIsTheSameAtTwoMomentsOfItsTurn() throws {
+        XCTAssertEqual(fit(SenkoSpinner()).width, SenkoControl.Spinner.regular, accuracy: 0.5, "the nominal size: no caller grows")
+        XCTAssertEqual(fit(SenkoSpinner(.small)).height, SenkoControl.Spinner.small, accuracy: 0.5)
+        try exposeAccessibility()
+        let controller = host(SenkoSpinner().padding(40))
+        func spinnerFrame() -> CGRect? {
+            var result: CGRect?
+            var seen = Set<ObjectIdentifier>()
+            func walk(_ object: Any) {
+                guard result == nil, let element = object as? NSObject,
+                      seen.insert(ObjectIdentifier(element)).inserted else { return }
+                if element.accessibilityLabel == "In progress" { result = element.accessibilityFrame; return }
+                if let view = object as? UIView {
+                    for sub in view.subviews { walk(sub) }
+                    for child in view.accessibilityElements ?? [] { walk(child) }
+                }
+                let count = element.accessibilityElementCount()
+                if count != NSNotFound { for index in 0..<count { if let child = element.accessibilityElement(at: index) { walk(child) } } }
+            }
+            controller.view.setNeedsLayout(); controller.view.layoutIfNeeded()
+            walk(controller.view as Any)
+            return result
+        }
+        _ = waitForLabel("In progress", in: controller.view)
+        let first = try XCTUnwrap(spinnerFrame(), "the spinner is one element")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.35))   // about a third of a turn later
+        let second = try XCTUnwrap(spinnerFrame())
+        // Equal but for float noise in the accessibility frame's conversion (thousandths of a point).
+        XCTAssertEqual(first.minX, second.minX, accuracy: 0.05, "the frame does not follow the turning arc")
+        XCTAssertEqual(first.minY, second.minY, accuracy: 0.05, "the frame does not follow the turning arc")
+        XCTAssertEqual(first.width, second.width, accuracy: 0.05)
+        XCTAssertEqual(first.height, second.height, accuracy: 0.05)
+        XCTAssertEqual(first.width, SenkoControl.Spinner.regular, accuracy: 0.5)
+    }
+
+    func testActionButtonLoadingDrawsSpinner() throws {
+        func button(loading: Bool) -> some View {
+            Button { } label: { Label("Save", systemImage: "checkmark") }
+                .buttonStyle(.senko(.primary)).senkoLoading(loading)
+                .frame(width: 320, height: 120)
+        }
+        let idle = host(button(loading: false), size: CGSize(width: 320, height: 120))
+        let busy = host(button(loading: true), size: CGSize(width: 320, height: 120))
+        XCTAssertEqual(fit(button(loading: true)).height, fit(button(loading: false)).height, accuracy: 0.5,
+                       "loading keeps the button's size")
+        try exposeAccessibility()
+        let found = waitForLabel("In progress", in: busy.view)
+        XCTAssertTrue(found.contains { $0.contains("In progress") }, "the spinner is drawn: \(found)")
+        XCTAssertFalse(waitForLabel("In progress", in: idle.view).contains { $0.contains("In progress") }, "no spinner while idle")
+    }
+
+    /// Every accessibility element under `view`.
+    private func elements(in view: UIView) -> [NSObject] {
+        var found: [NSObject] = []
+        var seen = Set<ObjectIdentifier>()
+        func walk(_ object: NSObject) {
+            guard seen.insert(ObjectIdentifier(object)).inserted else { return }
+            if object.isAccessibilityElement { found.append(object) }
+            if let view = object as? UIView { view.subviews.forEach(walk) }
+            for child in object.accessibilityElements ?? [] { if let c = child as? NSObject { walk(c) } }
+            let count = object.accessibilityElementCount()
+            if count != NSNotFound, count > 0 {
+                for index in 0..<count { if let c = object.accessibilityElement(at: index) as? NSObject { walk(c) } }
+            }
+        }
+        walk(view)
+        return found
+    }
+
+    /// VoiceOver's activate (the same action as a tap) runs an idle button and not a loading one, which reads dimmed.
+    func testActionButtonLoadingIgnoresActivation() throws {
+        final class Count { var value = 0 }
+        try exposeAccessibility()
+        func activate(loading: Bool) throws -> (presses: Int, traits: UIAccessibilityTraits) {
+            let count = Count()
+            let controller = host(Button { count.value += 1 } label: { Label("Save", systemImage: "checkmark") }
+                .buttonStyle(.senko(.primary)).senkoLoading(loading).frame(width: 320, height: 120),
+                                  size: CGSize(width: 320, height: 120))
+            _ = waitForLabel("Save", in: controller.view)
+            let element = try XCTUnwrap(elements(in: controller.view).first { ($0.accessibilityLabel ?? "").contains("Save") },
+                                        "the button stays in the accessibility tree (loading: \(loading))")
+            _ = element.accessibilityActivate()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+            return (count.value, element.accessibilityTraits)
+        }
+        let idle = try activate(loading: false)
+        XCTAssertEqual(idle.presses, 1, "an idle button runs its action")
+        XCTAssertFalse(idle.traits.contains(.notEnabled))
+        let busy = try activate(loading: true)
+        XCTAssertEqual(busy.presses, 0, "a loading button does not")
+        XCTAssertTrue(busy.traits.contains(.notEnabled), "a loading button reads dimmed")
+    }
+
+    func testFieldErrorLine() throws {
+        XCTAssertEqual(SenkoField<EmptyView>.edge(focused: false, hasError: true), SenkoColor.error)
+        XCTAssertEqual(SenkoField<EmptyView>.edge(focused: true, hasError: true), SenkoColor.error, "the error wins over focus")
+        XCTAssertEqual(SenkoField<EmptyView>.edge(focused: true, hasError: false), SenkoColor.ember)
+        XCTAssertEqual(SenkoField<EmptyView>.edge(focused: false, hasError: false), SenkoColor.line)
+        let plain = fit(SenkoField("Name") { Text("Senko") }, width: 320)
+        let withHelp = fit(SenkoField("Name", help: "Shown on the cover") { Text("Senko") }, width: 320)
+        XCTAssertGreaterThan(withHelp.height, plain.height, "the help line takes room below the well")
+        @State var text = ""
+        let controller = host(SenkoField("Project name", error: "A name is required") { TextField("", text: $text) }
+            .frame(width: 320))
+        try exposeAccessibility()
+        let found = waitForLabel("A name is required", in: controller.view)
+        XCTAssertTrue(found.contains { $0.contains("A name is required") }, "the error text is announced: \(found)")
+    }
+
+    func testSectionEmptyFitsNarrowWidth() {
+        let size = fit(SenkoSectionEmpty("Nothing here yet", systemImage: "tray",
+                                         message: "Things you add will show up in this section."), width: 280)
+        XCTAssertGreaterThan(size.height, 0)
+        XCTAssertTrue(size.height.isFinite)
+        XCTAssertLessThanOrEqual(size.width, 280.5)
+        let withAction = fit(SenkoSectionEmpty("Nothing here yet", message: "Add one.") {
+            Button { } label: { Label("Add", systemImage: "plus") }.buttonStyle(.senko(.secondary, size: .compact))
+        }, width: 280)
+        XCTAssertGreaterThan(withAction.height, fit(SenkoSectionEmpty("Nothing here yet", message: "Add one."), width: 280).height,
+                             "the action slot takes room only when given")
+    }
+
+    /// A title and its message: two texts, the message on its own line, read as one element "title, message".
+    func testBannerTitleAndMessageAreSeparateTextsReadInOrder() throws {
+        func banner(_ message: Text?) -> some View {
+            SenkoBanner(text: Text(verbatim: "Sync paused"), message: message, symbol: "exclamationmark.triangle.fill",
+                        lines: .wrap, severity: .warning) { EmptyView() }
+        }
+        let titleOnly = fit(banner(nil), width: 360)
+        let withMessage = fit(banner(Text(verbatim: "Turn on iCloud")), width: 360)
+        XCTAssertGreaterThan(withMessage.height, titleOnly.height + 10, "the message starts its own line")
+
+        try exposeAccessibility()
+        let controller = host(banner(Text(verbatim: "Turn on iCloud")).frame(width: 360), size: CGSize(width: 360, height: 200))
+        let found = waitForLabel("Sync paused", in: controller.view)
+        let element = try XCTUnwrap(found.first { $0.contains("Sync paused") })
+        let title = try XCTUnwrap(element.range(of: "Sync paused")), message = try XCTUnwrap(element.range(of: "Turn on iCloud"))
+        XCTAssertLessThan(title.lowerBound, message.lowerBound, "the title is read before the message")
+        XCTAssertFalse(found.contains("Turn on iCloud"), "the message is not a separate element")
+    }
+
+    func testWrapBannerKeepsActionsBesideWhileTheTextFitsWrapped() {
+        func banner(_ lines: SenkoBannerLines) -> some View {
+            SenkoBanner(text: Text(verbatim: "Background task interrupted. Enable enhanced background"),
+                        symbol: "exclamationmark.triangle.fill", lines: lines) {
+                Button { } label: { Label("Later", systemImage: "clock") }
+                    .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+            }
+        }
+        // Wide enough for the text to keep half the banner beside the action: `.wrap` lays out like `.two`.
+        XCTAssertEqual(fit(banner(.wrap), width: 560).height, fit(banner(.two), width: 560).height, accuracy: 1,
+                       "the action stays beside the wrapped text")
+        // Beside the action the text would get less than half: the action moves under it.
+        XCTAssertGreaterThan(fit(banner(.wrap), width: 250).height, fit(banner(.two), width: 250).height + 20,
+                             "the action moves under the text")
+    }
+
+    /// A labelled action ending the row under the text: the bottom inset matches the 12 leading inset (an icon
+    /// button's row keeps the 6), so a capsule never meets the card's bottom edge.
+    func testWrapBannerBottomInsetUnderALabelledActionMatchesTheLeadingInset() {
+        func banner(_ edge: SenkoBannerActionEdge) -> some View {
+            SenkoBanner(text: Text(verbatim: "Background task interrupted. Enable enhanced background"),
+                        symbol: "exclamationmark.triangle.fill", lines: .wrap, actionEdge: edge) {
+                Button { } label: { Label("Later", systemImage: "clock") }
+                    .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+            }
+        }
+        let icon = fit(banner(.icon), width: 250).height
+        let control = fit(banner(.control), width: 250).height
+        XCTAssertGreaterThanOrEqual(control - icon, SenkoSpace.s12 - SenkoSpace.s6 - 0.5,
+                                    "the bottom inset under the action row is the leading inset")
+    }
+
+    /// Two actions under a one-line text: beside while the text keeps half the banner, then one row under it, then
+    /// stacked only when that row does not fit.
+    func testWrapBannerPutsTwoActionsInOneRowUnderTheTextBeforeStacking() {
+        func banner() -> some View {
+            SenkoBanner(text: Text(verbatim: "Sync paused"), symbol: "exclamationmark.triangle.fill", lines: .wrap) {
+                Button { } label: { Label("Later", systemImage: "clock") }
+                    .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+                Button { } label: { Label("Turn on", systemImage: "icloud") }
+                    .buttonStyle(.senko(.primary, size: .compact, fullWidth: false))
+            }
+        }
+        let beside = fit(banner(), width: 640).height
+        let oneRow = fit(banner(), width: 300).height
+        let stacked = fit(banner(), width: 160).height
+        XCTAssertGreaterThan(oneRow, beside + 10, "under the text, not beside it")
+        XCTAssertLessThan(oneRow, beside + SenkoControl.hitArea, "the two actions share one row")
+        XCTAssertGreaterThan(stacked, oneRow + SenkoControl.hitArea - 8, "a row too wide for the banner stacks")
+    }
+
+    /// A value near 0 keeps the track's round end: the bar's top-leading corner stays empty (a capsule of the fill's own
+    /// width drew a square-edged tick there).
+    @MainActor func testProgressBarSliverFollowsTheRoundEnd() throws {
+        let renderer = ImageRenderer(content: SenkoProgressBar(value: 0.001).frame(width: 300).environment(\.colorScheme, .light))
+        renderer.scale = 3
+        let image = try XCTUnwrap(renderer.cgImage)
+        let data = try XCTUnwrap(image.dataProvider?.data as Data?)
+        let alphaInfo = image.alphaInfo
+        let alphaIndex = (alphaInfo == .premultipliedFirst || alphaInfo == .first) ? 0 : 3
+        XCTAssertEqual(data[alphaIndex], 0, "the top-leading corner is outside the round end")
+    }
+
+    /// The indeterminate bar: the token's 4 pt, or a shorter parent's height (the 2 pt strip), read as in progress.
+    func testIndeterminateProgressBarTakesAShorterParentAndReadsInProgress() throws {
+        XCTAssertEqual(fit(SenkoProgressBar(), width: 300).height, SenkoControl.progressBarHeight, accuracy: 0.5)
+        XCTAssertEqual(fit(SenkoProgressBar().frame(height: SenkoSpace.s2), width: 300).height, SenkoSpace.s2, accuracy: 0.5)
+        XCTAssertEqual(fit(SenkoProgressBar(value: 0.5), width: 300).height, SenkoControl.progressBarHeight, accuracy: 0.5)
+        try exposeAccessibility()
+        let controller = host(SenkoProgressBar().frame(width: 300), size: CGSize(width: 320, height: 100))
+        let found = waitForLabel("In progress", in: controller.view)
+        XCTAssertTrue(found.contains("In progress"), "announced as progress with no measure: \(found)")
+    }
+
+    /// The in-card size: a fixed-height rich card's action hugs its label (12 / 6 on tokens, no minimum height or hit
+    /// frame) and keeps the card's type role; the other sizes keep their metrics.
+    func testInCardActionSize() {
+        let inCard = SenkoActionButtonStyle.Size.inCard
+        XCTAssertEqual(inCard.drawnHeight, 0)
+        XCTAssertEqual(inCard.hitHeight, 0)
+        XCTAssertEqual(inCard.padding.horizontal, SenkoSpace.s12)
+        XCTAssertEqual(inCard.padding.vertical, SenkoSpace.s6)
+        XCTAssertFalse(SenkoActionButtonStyle(.secondary, size: .inCard).appliesLabelRole)
+        XCTAssertTrue(SenkoActionButtonStyle(.secondary, size: .compact).appliesLabelRole)
+        XCTAssertEqual(SenkoActionButtonStyle.Size.regular.padding.horizontal, 20)
+        XCTAssertEqual(SenkoActionButtonStyle.Size.compact.padding.vertical, 8)
+    }
+
+    /// The tool row button style: a destructive role draws its label in error on the same tile; disabled dims it.
+    @MainActor func testToolRowStyleDestructiveAndDisabled() throws {
+        func render(role: ButtonRole?, enabled: Bool = true) throws -> Data {
+            let renderer = ImageRenderer(content: Button(role: role) {} label: { Label("Remove point", systemImage: "minus.circle") }
+                .buttonStyle(.senkoTool).disabled(!enabled).frame(width: 240).environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(role: .destructive), try render(role: nil))
+        XCTAssertNotEqual(try render(role: nil, enabled: false), try render(role: nil))
+    }
+
+    /// Fit text: a role's font at a fitted scale or capped to a line height, never under the fit floor (9).
+    func testFitTextScalesAndStopsAtTheFloor() {
+        let micro = UIFont.systemFont(ofSize: 11)
+        XCTAssertEqual(SenkoType.fitFloor, 9)
+        XCTAssertEqual(SenkoFitText.font(micro, scale: 0.85).pointSize, 11 * 0.85, accuracy: 0.0001)
+        XCTAssertEqual(SenkoFitText.font(micro, scale: 1).pointSize, 11)
+        XCTAssertEqual(SenkoFitText.font(micro, scale: 0.5).pointSize, 9)
+        let large = UIFont.systemFont(ofSize: 30)
+        XCTAssertEqual(SenkoFitText.font(large, lineHeightAtMost: 100).pointSize, 30)
+        let capped = SenkoFitText.font(large, lineHeightAtMost: 29)
+        XCTAssertEqual(capped.pointSize, floor(30 * 29 / large.lineHeight * 10) / 10, accuracy: 0.0001)
+        XCTAssertLessThanOrEqual(capped.lineHeight, 29 + 0.5)
+        XCTAssertEqual(SenkoFitText.font(large, lineHeightAtMost: 2).pointSize, 9)
+    }
+
+    func testModeControlEmptyStateAndBannerBuild() {
+        _ = SenkoCircleLabel(symbol: "xmark")
+        let modes = [SenkoMode(id: 1, title: "A", symbol: "star"), SenkoMode(id: 2, title: "B", symbol: "heart")]
+        _ = SenkoModeControl(modes: modes, selection: .constant(1))
+        _ = SenkoEmptyState(title: "T", message: "M", symbol: "tray") { EmptyView() }
+        _ = SenkoBanner(text: Text("Working"), symbol: "bolt") { EmptyView() }
+        _ = SenkoMark.image(size: .control)
+        _ = SenkoBanner(text: Text("Working"), symbol: nil) { EmptyView() }
+    }
+
+    /// The banner draws text, title, detail and action labels in `body` emphasis and a message in `body`: 15, as
+    /// Android's `labelLarge` (it was the system footnote on iOS).
+    func testBannerTextIsTheBodyRoleAsAndroidsLabelLarge() {
+        XCTAssertEqual(SenkoBannerRules.textType, .body)
+        XCTAssertEqual(SenkoBannerRules.textType.size, 15)
+        XCTAssertTrue(SenkoBannerRules.textType.hasEmphasis, "the text and actions use the medium form")
+        // At the largest size a title and its message still fit a phone-wide banner beside a labelled action.
+        let banner = SenkoBanner(text: Text(verbatim: "Hintergrundaufgabe unterbrochen"),
+                                 message: Text(verbatim: "Erweiterte Hintergrundausführung aktivieren"),
+                                 symbol: "exclamationmark.triangle.fill", lines: .wrap, actionEdge: .control) {
+            Button { } label: { Label("Später", systemImage: "clock") }
+                .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+        }
+        let size = fit(banner, width: 360, size: .accessibility5)
+        XCTAssertLessThanOrEqual(size.width, 360.5, "the banner keeps to its width at AX5")
+        XCTAssertTrue(size.height.isFinite)
+    }
+
+    /// Every banner form moves its actions under the text when beside it the text would keep less than its share
+    /// (a third; half for `.wrap`), and stacks them when one row under it does not fit either.
+    func testBannerArrangementRule() {
+        func arrangement(_ lines: SenkoBannerLines, _ content: CGFloat, actions: CGFloat, bar: CGFloat = 0) -> SenkoBannerArrangement {
+            SenkoBannerRules.arrangement(lines: lines, contentWidth: content, glyphWidth: 20, barWidth: bar,
+                                         actionsWidth: actions, hasActions: true)
+        }
+        // 20 glyph + 10 + share + 20 + actions.
+        XCTAssertEqual(arrangement(.one, 300, actions: 150), .beside)   // 20 + 10 + 100 + 20 + 150 = 300
+        XCTAssertEqual(arrangement(.one, 300, actions: 151), .under)
+        XCTAssertEqual(arrangement(.two, 300, actions: 151), .under)
+        XCTAssertEqual(arrangement(.wrap, 300, actions: 100), .beside)  // 20 + 10 + 150 + 20 + 100 = 300
+        XCTAssertEqual(arrangement(.wrap, 300, actions: 101), .under)
+        XCTAssertEqual(arrangement(.one, 300, actions: 290), .under)    // 10 + 290 = 300 under the text
+        XCTAssertEqual(arrangement(.one, 300, actions: 291), .stacked)
+        XCTAssertEqual(arrangement(.one, 300, actions: 76, bar: 64), .beside)  // 20 + 10 + 100 + 20 + 74 + 76 = 300
+        XCTAssertEqual(arrangement(.one, 300, actions: 77, bar: 64), .under, "the bar counts beside the text")
+        XCTAssertEqual(SenkoBannerRules.arrangement(lines: .one, contentWidth: 10, glyphWidth: 20, barWidth: 0,
+                                                    actionsWidth: 0, hasActions: false), .beside, "no actions: nothing moves")
+    }
+
+    /// A one-line banner with labelled actions at the largest text size and long labels keeps to its width: the
+    /// actions move under the text (then stack) instead of running past the edge, as they do at 640.
+    func testOneLineBannerWithLongLabelsMovesItsActionsUnderAtTheLargestSize() {
+        func banner() -> some View {
+            SenkoBanner(text: Text(verbatim: "Sprachaufnahme 0:42"), symbol: "mic", actionEdge: .control) {
+                Button { } label: { Label("Остановить и сохранить", systemImage: "stop.circle") }
+                    .buttonStyle(.senko(.primary, size: .compact, fullWidth: false))
+                Button { } label: { Label("Отклонить", systemImage: "trash") }
+                    .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+            }
+        }
+        let wide = fit(banner(), width: 900)
+        let phone = fit(banner(), width: 390)
+        let largest = fit(banner(), width: 390, size: .accessibility5)
+        XCTAssertLessThanOrEqual(phone.width, 390.5, "the banner keeps to the phone's width")
+        XCTAssertGreaterThan(phone.height, wide.height + 20, "on a phone the actions sit under the text")
+        XCTAssertLessThanOrEqual(largest.width, 390.5, "at AX5 the banner keeps to its width")
+        XCTAssertGreaterThan(largest.height, phone.height + SenkoControl.hitArea - 8, "at AX5 the long actions stack")
+    }
+
+    /// Actions under the text: the card keeps the leading inset above the text too (it sat about 1 pt from the top
+    /// edge); beside them the old insets stay (none over one line, 6 over several).
+    func testBannerTopInsetIsTheLeadingInsetWhenTheActionsSitUnderTheText() {
+        for inset in [SenkoSpace.s12, SenkoSpace.s14] {
+            XCTAssertEqual(SenkoBannerRules.topInset(.under, multiline: false, leadingInset: inset), inset)
+            XCTAssertEqual(SenkoBannerRules.topInset(.stacked, multiline: false, leadingInset: inset), inset)
+            XCTAssertEqual(SenkoBannerRules.topInset(.under, multiline: true, leadingInset: inset), inset)
+            XCTAssertEqual(SenkoBannerRules.topInset(.beside, multiline: false, leadingInset: inset), SenkoSpace.s0)
+            XCTAssertEqual(SenkoBannerRules.topInset(.beside, multiline: true, leadingInset: inset), SenkoSpace.s6)
+        }
+        // Rendered: the voice-over notice at a phone's width, default size, actions under the text. Its height is the
+        // top inset, the text's line, the row gap, the action row and the bottom inset: both insets the leading 12.
+        let action = Button { } label: { Label("Stop and save", systemImage: "record.circle") }
+            .buttonStyle(.senko(.primary, size: .compact, fullWidth: false))
+        let banner = SenkoBanner(text: Text(verbatim: "Voice-over · 42 s"), symbol: "mic.fill") {
+            action
+            Button { } label: { Label("Discard", systemImage: "trash") }
+                .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+        }
+        let line = fit(Text(verbatim: "Voice-over · 42 s").senkoType(SenkoBannerRules.textType, emphasis: true)).height
+        let row = fit(action).height
+        // The banner's own outer bottom margin (8) when it is not floating.
+        let height = fit(banner, width: 300).height - SenkoSpace.s8
+        XCTAssertGreaterThan(height, row + line, "at 300 the actions sit under the text")
+        XCTAssertGreaterThanOrEqual(height + 0.5, SenkoSpace.s12 + line + SenkoBannerRules.rowGap + row + SenkoSpace.s12,
+                                    "12 above the text as below the action row")
+    }
+
+    /// The trailing edge comes from the last action: a labelled one gets the leading inset, an icon button's square
+    /// target the small one, as when the caller named the edge.
+    func testBannerReadsItsActionEdgeFromTheLastAction() {
+        func labelled(_ edge: SenkoBannerActionEdge?) -> some View {
+            SenkoBanner(text: Text(verbatim: "Background task interrupted. Enable enhanced background"),
+                        symbol: "exclamationmark.triangle.fill", lines: .wrap, actionEdge: edge) {
+                Button { } label: { Label("Later", systemImage: "clock") }
+                    .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+            }
+        }
+        func icon(_ edge: SenkoBannerActionEdge?) -> some View {
+            SenkoBanner(text: Text(verbatim: "Background task interrupted. Enable enhanced background"),
+                        symbol: "exclamationmark.triangle.fill", lines: .wrap, actionEdge: edge) {
+                Button { } label: { Label("Later", systemImage: "clock") }
+                    .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+                SenkoIconButton("xmark", label: "Dismiss") { }
+            }
+        }
+        XCTAssertEqual(fit(labelled(nil), width: 250).height, fit(labelled(.control), width: 250).height, accuracy: 0.5)
+        XCTAssertGreaterThan(fit(labelled(nil), width: 250).height, fit(labelled(.icon), width: 250).height + 4,
+                             "a labelled last action is read as the control edge")
+        XCTAssertEqual(fit(icon(nil), width: 250).height, fit(icon(.icon), width: 250).height, accuracy: 0.5,
+                       "an icon button's square target is read as the icon edge")
+    }
+
+    /// At the accessibility text sizes a labelled action goes under the text at any width, as the per-caller switches
+    /// it replaces did; an icon-only dismiss may stay beside.
+    func testBannerPutsLabelledActionsUnderTheTextAtAccessibilitySizesOnWideWindows() {
+        let labelled = SenkoBanner(text: Text(verbatim: "Updated by Senko"), symbol: nil) {
+            Button { } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+        }
+        let icon = SenkoBanner(text: Text(verbatim: "Updated by Senko"), symbol: nil) {
+            SenkoIconButton("xmark", label: "Dismiss") { }
+        }
+        let text = fit(Text(verbatim: "Updated by Senko").senkoType(SenkoBannerRules.textType, emphasis: true),
+                       size: .accessibility3).height
+        let action = fit(Button { } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+            .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false)), size: .accessibility3).height
+        XCTAssertGreaterThan(fit(labelled, width: 900, size: .accessibility3).height, text + action,
+                             "under the text on a wide window")
+        XCTAssertLessThan(fit(labelled, width: 900).height, text + action, "beside it at the default size")
+        XCTAssertLessThan(fit(icon, width: 900, size: .accessibility3).height, text + SenkoControl.hitArea,
+                          "an icon-only dismiss stays beside")
+        XCTAssertEqual(SenkoBannerRules.arrangement(lines: .one, contentWidth: 900, glyphWidth: 20, barWidth: 0,
+                                                    actionsWidth: 80, hasActions: true, besideAllowed: false), .under)
+        XCTAssertEqual(SenkoBannerRules.arrangement(lines: .one, contentWidth: 100, glyphWidth: 20, barWidth: 0,
+                                                    actionsWidth: 95, hasActions: true, besideAllowed: false), .stacked)
+    }
+
+    /// History's Select all in select mode, in a List row of the sidebar's header width: one line at its own width in
+    /// the 48 hit height, not the list row's label look (an 80 × 164 capsule with only its icon drawn).
+    func testHistorySelectAllKeepsOneLineInAListRow() throws {
+        try exposeAccessibility()
+        let list = List {
+            HStack {
+                Text(verbatim: "1 selected").senkoType(.micro)
+                Spacer()
+                SenkoHome.selectAllAction(allSelected: false, accessibilitySize: false) { }
+            }
+        }
+        .listStyle(.plain)
+        let controller = host(list.frame(width: 272, height: 300), size: CGSize(width: 272, height: 300))
+        _ = waitForLabel("Select all", in: controller.view)
+        let element = try XCTUnwrap(elements(in: controller.view).first { $0.accessibilityLabel == "Select all" },
+                                    "the control is one element")
+        let frame = element.accessibilityFrame
+        XCTAssertLessThanOrEqual(frame.height, SenkoControl.hitArea + 0.5, "one line: \(frame)")
+        XCTAssertGreaterThan(frame.width, frame.height * 2, "icon and title side by side: \(frame)")
+    }
+
+    /// `wideActions`: the three full-size actions of Code's empty library keep one row on the Duo's inner display
+    /// (they no longer fit the 472 column with the Style sizes), and still wrap on a phone.
+    func testEmptyStateWideActionsKeepOneRowOnAWideWindow() throws {
+        XCTAssertEqual(SenkoEmptyState<EmptyView>.actionsWidth(page: 951), (951 - 48 + 472) / 2, accuracy: 0.01)
+        XCTAssertEqual(SenkoEmptyState<EmptyView>.actionsWidth(page: 390), 390 - 48, accuracy: 0.01)
+        @ViewBuilder func actions() -> some View {
+            Button { } label: { Label("New project", systemImage: "plus") }.buttonStyle(.senko(.primary))
+            Button { } label: { Label("Clone from URL", systemImage: "arrow.down.circle") }.buttonStyle(.senko(.secondary))
+            Button { } label: { Label("Open folder", systemImage: "folder") }.buttonStyle(.senko(.secondary))
+        }
+        func state(_ wide: Bool) -> some View {
+            SenkoEmptyState(title: "No projects yet", message: "Start a new project.", symbol: "folder", wideActions: wide) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: SenkoSpace.s8) { actions() }
+                    VStack(alignment: .leading, spacing: SenkoSpace.s8) { actions() }
+                }
+            }
+        }
+        try exposeAccessibility()
+        func frames(_ view: some View, width: CGFloat) -> [CGRect] {
+            let controller = host(view.frame(width: width, height: 600), size: CGSize(width: width, height: 600))
+            _ = waitForLabel("Open folder", in: controller.view)
+            let found = elements(in: controller.view)
+            return ["New project", "Clone from URL", "Open folder"].compactMap { name in
+                found.first { $0.accessibilityLabel == name }?.accessibilityFrame
+            }
+        }
+        let wide = frames(state(true), width: 951)
+        XCTAssertEqual(wide.count, 3)
+        XCTAssertEqual(Set(wide.map { Int($0.midY.rounded()) }).count, 1, "one row on the wide display: \(wide)")
+        let column = frames(state(false), width: 951)
+        XCTAssertEqual(Set(column.map { Int($0.midY.rounded()) }).count, 3, "the 472 column alone stacks them: \(column)")
+        let phone = frames(state(true), width: 390)
+        XCTAssertEqual(Set(phone.map { Int($0.midY.rounded()) }).count, 3, "a phone still wraps: \(phone)")
+    }
+
+    /// The gallery's wrapped forward label at its own width (4 hit areas): the title wraps whole inside the capsule,
+    /// never squeezed to an ellipsis. Rendered to STYLE_SHOTS for the capture.
+    func testForwardLabelWrapsWholeAtTheGalleryWidth() throws {
+        let title = "Find the plan that suits the way you work"
+        let width = SenkoControl.hitArea * 4
+        let button = Button {} label: { Label(title, systemImage: "arrow.forward") }
+            .buttonStyle(.senko(.primary, arrangement: .forward))
+            .frame(maxWidth: width)
+        let oneLine = fit(Text(verbatim: "Find").senkoType(.body, emphasis: true)).height
+        // As the gallery lays it out: a leading column of a page's width, the button capped at 4 hit areas.
+        let state = VStack(alignment: .leading) { button }.frame(width: SenkoControl.hitArea * 12, alignment: .leading)
+            .environment(\.colorScheme, .light)
+        XCTAssertGreaterThanOrEqual(fit(state, width: SenkoControl.hitArea * 12).height,
+                                    oneLine * 3 + SenkoControl.Action.paddingVertical * 2 - 1, "the title wraps whole over several lines")
+        if let folder = ProcessInfo.processInfo.environment["STYLE_SHOTS"] {
+            let shot = ImageRenderer(content: state.padding(SenkoSpace.s16).background(SenkoColor.paper))
+            shot.scale = 3
+            try shot.uiImage?.pngData()?.write(to: URL(fileURLWithPath: folder).appendingPathComponent("style-gallery-wrapped-label.png"))
+        }
+    }
+
+    /// The fit rule's named degrees, and the Style and screen constants built on them.
+    func testFitScalesAreTheNamedDegrees() {
+        XCTAssertEqual(SenkoFitScale.allCases.map(\.factor), [0.85, 0.8, 0.7, 0.6])
+        XCTAssertEqual(SenkoAdjustDialReadout.minScale, SenkoFitScale.most.factor)
+        XCTAssertEqual(SenkoToolRowStyle.labelMinScale, SenkoFitScale.slight.factor)
+        XCTAssertEqual(SlideRibbon.captionScale, 0.85, accuracy: 0.0001)
+        XCTAssertEqual(EditorChipRow.minScale, 0.7, accuracy: 0.0001)
+        // A label that fits its room is drawn at full size whatever its degree.
+        let plain = fit(Text(verbatim: "Crop").senkoType(.micro).lineLimit(1).fixedSize())
+        let fitted = fit(Text(verbatim: "Crop").senkoType(.micro).lineLimit(1).senkoFit(.most).fixedSize())
+        XCTAssertEqual(plain.width, fitted.width, accuracy: 0.5)
+    }
+
+    /// The mark and the row glyph column take named sizes only: the icon tokens and the named Style sizes.
+    func testMarkSizesAndGlyphColumnsAreNamedSizes() {
+        XCTAssertEqual(SenkoMarkSize.small.points, SenkoIconSize.small)
+        XCTAssertEqual(SenkoMarkSize.inline.points, SenkoIconSize.inline)
+        XCTAssertEqual(SenkoMarkSize.control.points, SenkoIconSize.control)
+        XCTAssertEqual(SenkoMarkSize.large.points, SenkoIconSize.large)
+        XCTAssertEqual(SenkoMarkSize.display.points, SenkoIconSize.display)
+        XCTAssertEqual(SenkoMarkSize.hero.points, SenkoIconSize.hero)
+        XCTAssertEqual(SenkoMarkSize.mode.points, 20)
+        XCTAssertEqual(SenkoMarkSize.emptyState.points, 35)
+        XCTAssertEqual(SenkoMarkSize.lockup.points, 56)
+        // A scaled mark starts at its named size and grows with the text, never past its cap.
+        XCTAssertEqual(fit(SenkoMark.scaledImage(base: .large, relativeTo: .body, upTo: .display)).width, 24, accuracy: 0.5)
+        XCTAssertGreaterThan(fit(SenkoMark.scaledImage(base: .small, relativeTo: .body), size: .accessibility3).width, 14.5)
+        XCTAssertEqual(fit(SenkoMark.scaledImage(base: .large, relativeTo: .body, upTo: .display), size: .accessibility5).width,
+                       SenkoMarkSize.display.points, accuracy: 0.5)
+        XCTAssertEqual(fit(SenkoMark.image(size: .emptyState)).width, 35, accuracy: 0.5)
+
+        XCTAssertEqual(SenkoGlyphColumn.settings.points, 28)
+        XCTAssertEqual(SenkoGlyphColumn.circle.points, SenkoControl.Circle.diameter)
+        XCTAssertEqual(SenkoGlyphColumn.large.points, SenkoIconSize.large)
+        XCTAssertEqual(fit(SenkoRowGlyph("star")).width, 28, accuracy: 0.5, "the Settings column by default")
+        let square = fit(SenkoRowGlyph("plus", width: .circle, square: true))
+        XCTAssertEqual(square.width, 40, accuracy: 0.5)
+        XCTAssertEqual(square.height, 40, accuracy: 0.5)
+    }
+
+    func testPassingNoteReplacesPrevious() {
+        SenkoPassingNote.show("First", systemImage: "checkmark")
+        SenkoPassingNote.show("Second", systemImage: "checkmark", duration: .milliseconds(50))
+        XCTAssertEqual(SenkoPassingNote.currentText, "Second")
+        XCTAssertEqual(SenkoPassingNote.visibleCount, 1)
+    }
+
+    /// The window-hosted note sits over the composer and bottom controls: taps under it must reach them.
+    func testWindowHostedPassingNoteLetsTouchesThrough() throws {
+        let id = SenkoPassingNote.show("Copied", systemImage: "checkmark", duration: nil)
+        defer { if let id { SenkoPassingNote.dismiss(id) } }
+        XCTAssertEqual(try XCTUnwrap(SenkoPassingNote.hostTakesTouches, "the note is hosted in the key window"), false)
+    }
+
+    func testPassingNoteHeldUntilReplacedOrDismissed() throws {
+        SenkoPassingNote.show("Pulling", systemImage: "icloud.and.arrow.up", duration: nil)
+        RunLoop.main.run(until: Date().addingTimeInterval(2.0))
+        XCTAssertEqual(SenkoPassingNote.currentText, "Pulling", "a held note outlives the default duration")
+        SenkoPassingNote.show("Pulled", systemImage: "icloud.and.arrow.up", duration: .milliseconds(4000))
+        XCTAssertEqual(SenkoPassingNote.currentText, "Pulled")
+        XCTAssertEqual(SenkoPassingNote.visibleCount, 1)
+        let held = SenkoPassingNote.show("Held again", systemImage: "icloud.and.arrow.up", duration: nil)
+        SenkoPassingNote.dismiss(try XCTUnwrap(held))
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        XCTAssertNil(SenkoPassingNote.currentText, "dismiss takes a held note away")
+    }
+
+    /// The UIKit twin of a role measures at the size the app draws at: the in-app text size moves it as it moves the
+    /// SwiftUI form.
+    func testUIFontFollowsTheInAppTextSize() {
+        let saved = SenkoType.appSizeCategory
+        defer { SenkoType.appSizeCategory = saved }
+        let large = SenkoType.body.uiFont(sizeCategory: .large).pointSize
+        let bigger = SenkoType.body.uiFont(sizeCategory: .extraExtraLarge).pointSize
+        XCTAssertGreaterThan(bigger, large)
+        SenkoType.appSizeCategory = { .extraExtraLarge }
+        XCTAssertEqual(SenkoType.body.uiFont().pointSize, bigger, accuracy: 0.01, "the app's size, not the system's")
+        XCTAssertEqual(SenkoType.micro.uiFont(monospacedDigits: true).pointSize,
+                       SenkoType.micro.uiFont(monospacedDigits: true, sizeCategory: .extraExtraLarge).pointSize, accuracy: 0.01)
+    }
+
+    func testUnrelatedNoteSurvivesTheSyncNoteClearing() throws {
+        let sync = try XCTUnwrap(SenkoPassingNote.show("Pulling", systemImage: "icloud.and.arrow.down", duration: nil))
+        let copied = try XCTUnwrap(SenkoPassingNote.show("Table copied", systemImage: "checkmark.circle.fill", duration: nil))
+        SenkoPassingNote.dismiss(sync)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        XCTAssertEqual(SenkoPassingNote.currentText, "Table copied", "clearing the sync note leaves a newer note alone")
+        SenkoPassingNote.dismiss(copied)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        XCTAssertNil(SenkoPassingNote.currentText)
+    }
+
+    func testRightToLeftMirrorsLabelOrder() {
+        func iconMidX(_ direction: LayoutDirection) -> CGFloat {
+            var frame: CGRect = .zero
+            let chip = SenkoChip("Filter", systemImage: "line.3.horizontal.decrease", isSelected: false) { }
+                .frame(width: 200)
+                .overlayPreferenceValue(SenkoChipIconKey.self) { anchor in
+                    GeometryReader { proxy in
+                        Color.clear.onAppear { if let anchor { frame = proxy[anchor] } }
+                    }
+                }
+                .environment(\.layoutDirection, direction)
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 100))
+            let controller = UIHostingController(rootView: chip)
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+            controller.view.layoutIfNeeded()
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            return frame.midX
+        }
+        let ltr = iconMidX(.leftToRight), rtl = iconMidX(.rightToLeft)
+        XCTAssertLessThan(ltr, 100, "icon leads on the left in English")
+        XCTAssertGreaterThan(rtl, 100, "icon leads on the right in Arabic")
+    }
+}
+
+private struct BadgeFrameKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}

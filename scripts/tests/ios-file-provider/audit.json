@@ -1,0 +1,6070 @@
+{
+  "policy": "ios-native-source-v1",
+  "ref": "8098ba8533fea6aa7a43298fa50022686dca69d1",
+  "authors": [
+    "Ethan",
+    "Ethan Wang",
+    "Open Minis",
+    "ethan"
+  ],
+  "scope": "Tracked .swift/.m/.mm/.h/.c under src/ios, excluding path components containing Tests. Includes debug code and native bridges; excludes resources and dependencies. Attribution, not functional completeness or license clearance.",
+  "ios": {
+    "files": 1210,
+    "lines": 242348,
+    "inherited": 2006,
+    "percent": 0.8277353227590077,
+    "files_remaining": 47
+  },
+  "rows": [
+    {
+      "path": "src/ios/Agent/Automations/AutomationIntents.swift",
+      "lines": 113,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Automations/PlaceMonitor.swift",
+      "lines": 93,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Automations/SenkoAutomation.swift",
+      "lines": 133,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Background/BackgroundInterruptionPresentation.swift",
+      "lines": 129,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/BrowserUse/BrowserChrome.swift",
+      "lines": 721,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AIChatViewModel+ComposerMenus.swift",
+      "lines": 245,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AIChatViewModel+HistoryEdits.swift",
+      "lines": 318,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AIChatViewModel+Lifecycle.swift",
+      "lines": 290,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AIChatViewModel+ModelInfo.swift",
+      "lines": 73,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AIChatViewModel+Queue.swift",
+      "lines": 187,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AIChatViewModel+Resume.swift",
+      "lines": 243,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AIChatViewModel+RichBlockActions.swift",
+      "lines": 45,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AIChatViewModel+Send.swift",
+      "lines": 230,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AIChatViewModel+Stop.swift",
+      "lines": 292,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AIChatViewModel+StreamingUI.swift",
+      "lines": 206,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AgentPrompt.swift",
+      "lines": 241,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/AgentToolCatalogue.swift",
+      "lines": 107,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/BackgroundRun.swift",
+      "lines": 92,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ChatPersistenceStore.swift",
+      "lines": 457,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ChatPresentationModels.swift",
+      "lines": 206,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ChatViewModelState.swift",
+      "lines": 314,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/CompactPlan.swift",
+      "lines": 205,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ComposerMenus.swift",
+      "lines": 221,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ContextBudgets.swift",
+      "lines": 441,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ContextWindowPolicy.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ConversationArchives.swift",
+      "lines": 114,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ConversationAttachments.swift",
+      "lines": 178,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ConversationBackground.swift",
+      "lines": 223,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ConversationCompaction.swift",
+      "lines": 282,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ConversationFileMentions.swift",
+      "lines": 81,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ConversationPersistence.swift",
+      "lines": 223,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ConversationResourcePaths.swift",
+      "lines": 11,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ConversationRouting.swift",
+      "lines": 178,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ConversationStreaming.swift",
+      "lines": 198,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ConversationTitles.swift",
+      "lines": 157,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ConversationURLServices.swift",
+      "lines": 95,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/DailyMemoryTools.swift",
+      "lines": 68,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/FileMentionRanking.swift",
+      "lines": 127,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/FileMentionScan.swift",
+      "lines": 125,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/FileToolText.swift",
+      "lines": 187,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/GuestFileTools.swift",
+      "lines": 168,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/HistoryCuts.swift",
+      "lines": 99,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ImageReencoder.swift",
+      "lines": 65,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/LegacyStorageMigration.swift",
+      "lines": 118,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/MemoryToolText.swift",
+      "lines": 173,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ModelCapabilities.swift",
+      "lines": 62,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ModelRequestLimits.swift",
+      "lines": 49,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Records/ChatRecords.swift",
+      "lines": 446,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Records/MessagePresentationMapper.swift",
+      "lines": 467,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Records/PartFlags.swift",
+      "lines": 68,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/RequestMediaBudget.swift",
+      "lines": 79,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/SenkoPaths.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Session/CompactDividerPlacement.swift",
+      "lines": 148,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Session/SessionBindingResolver.swift",
+      "lines": 221,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Session/SessionTranscriptLoader.swift",
+      "lines": 336,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Session/ToolSnapshotRestorer.swift",
+      "lines": 45,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Session/TurnPersister.swift",
+      "lines": 133,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/SessionExport.swift",
+      "lines": 399,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/SessionLifecycle.swift",
+      "lines": 387,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/SessionTitles.swift",
+      "lines": 258,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ShellCommandExecution.swift",
+      "lines": 93,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Speech/ReplySpeechController.swift",
+      "lines": 351,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Speech/SpeechSegmenter.swift",
+      "lines": 179,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/StopCleanup.swift",
+      "lines": 98,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Store/ChatSchemaMigrator.swift",
+      "lines": 370,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Store/ChatSearchIndex.swift",
+      "lines": 572,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Store/CompactMarkerRepository.swift",
+      "lines": 205,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Store/FolderRepository.swift",
+      "lines": 284,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Store/MessageRepository.swift",
+      "lines": 643,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Store/SQLiteConnection.swift",
+      "lines": 134,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Store/SessionMediaStore.swift",
+      "lines": 81,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Store/SessionRepairer.swift",
+      "lines": 189,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Store/SessionRepository.swift",
+      "lines": 535,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Store/UsageStatsQuery.swift",
+      "lines": 123,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/StreamingText.swift",
+      "lines": 101,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Sync/ChatBackupRestorer.swift",
+      "lines": 136,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Sync/DeletionTombstones.swift",
+      "lines": 116,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Sync/LocalDataEraser.swift",
+      "lines": 64,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Sync/RemoteMessageMerger.swift",
+      "lines": 207,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Sync/RemoteSessionMerger.swift",
+      "lines": 209,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Sync/SessionFileScan.swift",
+      "lines": 109,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Sync/SyncDeviceRegistry.swift",
+      "lines": 53,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Sync/SyncDirtyLedger.swift",
+      "lines": 365,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Sync/SyncRecordTypes.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Sync/SyncSQL.swift",
+      "lines": 189,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Sync/SyncSizeEstimator.swift",
+      "lines": 55,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/TerminalOutput.swift",
+      "lines": 41,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ToolArgumentAdmission.swift",
+      "lines": 98,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/ToolInvocationPipeline.swift",
+      "lines": 406,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Turn/AgentHistorySanitizer.swift",
+      "lines": 434,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Turn/AgentTurnRunner.swift",
+      "lines": 1117,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Turn/CompactionMath.swift",
+      "lines": 366,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Turn/StreamConsumer.swift",
+      "lines": 136,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Turn/StreamEventReducer.swift",
+      "lines": 495,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Turn/ToolCallExecutor.swift",
+      "lines": 102,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/Turn/ToolInputPreviewParser.swift",
+      "lines": 283,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Chat/UserTurnBuilder.swift",
+      "lines": 123,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/ArtifactAndVoiceIntents.swift",
+      "lines": 116,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/ConversationFollowUpAction.swift",
+      "lines": 67,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/IntentAgentRun.swift",
+      "lines": 230,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/IntentSnippetViews.swift",
+      "lines": 189,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/SenkoSpotlightIndex.swift",
+      "lines": 227,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/SenkoWidgetAppBridge.swift",
+      "lines": 39,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/SessionListAction.swift",
+      "lines": 28,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/SessionOpenAction.swift",
+      "lines": 24,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/SessionStatusAction.swift",
+      "lines": 70,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/ShareToSenkoIntent.swift",
+      "lines": 53,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/ShortcutCatalog.swift",
+      "lines": 17,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/ShortcutPromptResult.swift",
+      "lines": 24,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/ShortcutSessionEntity.swift",
+      "lines": 91,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/ShortcutTaskAction.swift",
+      "lines": 137,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Intents/SpokenPromptAction.swift",
+      "lines": 48,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Markdown/MarkdownMathExtractor.swift",
+      "lines": 340,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Markdown/MarkdownNodes.swift",
+      "lines": 62,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/CollectionViewMessageListV3.swift",
+      "lines": 62,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListCoordinator+Rows.swift",
+      "lines": 374,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListCoordinator+Screenshot.swift",
+      "lines": 388,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListCoordinator+Scrolling.swift",
+      "lines": 545,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListCoordinator+Snapshot.swift",
+      "lines": 293,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListCoordinator+Updates.swift",
+      "lines": 541,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListCoordinator.swift",
+      "lines": 192,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListHeightEstimator.swift",
+      "lines": 315,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListLayoutModel.swift",
+      "lines": 256,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListNotifications.swift",
+      "lines": 14,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListPlan.swift",
+      "lines": 242,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListRows.swift",
+      "lines": 440,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/MessageList/MessageListScrollPolicy.swift",
+      "lines": 246,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Offload/ContactsCommand.swift",
+      "lines": 284,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Runtime/CommandHistory.swift",
+      "lines": 52,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Runtime/RuntimeBoot.swift",
+      "lines": 24,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Runtime/SenkoFsRouter.swift",
+      "lines": 125,
+      "inherited": 97
+    },
+    {
+      "path": "src/ios/Agent/SenkoWatchBridge.swift",
+      "lines": 225,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Session/SkillArchive.swift",
+      "lines": 66,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Session/SkillDownloadLifecycle.swift",
+      "lines": 33,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Session/SkillGitHubDownloader.swift",
+      "lines": 144,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Session/SkillGitHubSource.swift",
+      "lines": 61,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Shell/BashAvailability.swift",
+      "lines": 70,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Shell/ShellSyntaxCheck.swift",
+      "lines": 85,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Shell/ShellSyntaxReminder.swift",
+      "lines": 36,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Sync/ProviderConfigSyncMerge.swift",
+      "lines": 773,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/ToolExecutionLoopGuard.swift",
+      "lines": 191,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Wait/WaitCommand.swift",
+      "lines": 125,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Wait/WaitPlanner.swift",
+      "lines": 123,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Wait/WaitScheduler.swift",
+      "lines": 387,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Agent/Wait/WaitStore.swift",
+      "lines": 88,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/AgentWidget/AgentLiveActivityWidget.swift",
+      "lines": 189,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/AgentWidget/AgentWidgetBundle.swift",
+      "lines": 18,
+      "inherited": 8
+    },
+    {
+      "path": "src/ios/AgentWidget/MeetingRecordingLiveActivityWidget.swift",
+      "lines": 92,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/AgentWidget/SenkoControls.swift",
+      "lines": 42,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/AgentWidget/SenkoTasksWidget.swift",
+      "lines": 292,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Debug/AgentRequestTrace.swift",
+      "lines": 154,
+      "inherited": 55
+    },
+    {
+      "path": "src/ios/Debug/AttributeQueryRecorder.h",
+      "lines": 22,
+      "inherited": 14
+    },
+    {
+      "path": "src/ios/Debug/AttributeQueryRecorder.m",
+      "lines": 138,
+      "inherited": 22
+    },
+    {
+      "path": "src/ios/Debug/AutoTouch.h",
+      "lines": 13,
+      "inherited": 9
+    },
+    {
+      "path": "src/ios/Debug/AutoTouch.m",
+      "lines": 135,
+      "inherited": 18
+    },
+    {
+      "path": "src/ios/Debug/DebugAuth.swift",
+      "lines": 345,
+      "inherited": 80
+    },
+    {
+      "path": "src/ios/Debug/DebugJSONRPC.swift",
+      "lines": 1054,
+      "inherited": 79
+    },
+    {
+      "path": "src/ios/Debug/DebugLocalDispatch.swift",
+      "lines": 57,
+      "inherited": 18
+    },
+    {
+      "path": "src/ios/Debug/DebugMethodRegistry.swift",
+      "lines": 171,
+      "inherited": 13
+    },
+    {
+      "path": "src/ios/Debug/DebugRPCConfig.swift",
+      "lines": 69,
+      "inherited": 36
+    },
+    {
+      "path": "src/ios/Debug/DebugRPCHangDetector.swift",
+      "lines": 36,
+      "inherited": 17
+    },
+    {
+      "path": "src/ios/Debug/DebugRPCMCP.swift",
+      "lines": 40,
+      "inherited": 25
+    },
+    {
+      "path": "src/ios/Debug/DebugRPCPerfTrace.swift",
+      "lines": 23,
+      "inherited": 16
+    },
+    {
+      "path": "src/ios/Debug/DebugRPCProviderChat.swift",
+      "lines": 1277,
+      "inherited": 65
+    },
+    {
+      "path": "src/ios/Debug/DebugServer.swift",
+      "lines": 446,
+      "inherited": 69
+    },
+    {
+      "path": "src/ios/Debug/DebugViewInspector.swift",
+      "lines": 331,
+      "inherited": 45
+    },
+    {
+      "path": "src/ios/Debug/DebugViewOverlay.swift",
+      "lines": 91,
+      "inherited": 20
+    },
+    {
+      "path": "src/ios/Debug/HangDetector.h",
+      "lines": 33,
+      "inherited": 19
+    },
+    {
+      "path": "src/ios/Debug/HangDetector.m",
+      "lines": 306,
+      "inherited": 54
+    },
+    {
+      "path": "src/ios/Debug/MarkdownSnapshotCollector.swift",
+      "lines": 218,
+      "inherited": 23
+    },
+    {
+      "path": "src/ios/Debug/PerfTrace.swift",
+      "lines": 100,
+      "inherited": 21
+    },
+    {
+      "path": "src/ios/Debug/SessionDataSimulator.swift",
+      "lines": 167,
+      "inherited": 20
+    },
+    {
+      "path": "src/ios/Debug/StreamingHangLogger.swift",
+      "lines": 146,
+      "inherited": 36
+    },
+    {
+      "path": "src/ios/Debug/VoiceCorrectionDebugRPC.swift",
+      "lines": 205,
+      "inherited": 52
+    },
+    {
+      "path": "src/ios/Debug/VoiceCorrectionTrace.swift",
+      "lines": 146,
+      "inherited": 69
+    },
+    {
+      "path": "src/ios/Debug/VoiceInputCapture.swift",
+      "lines": 162,
+      "inherited": 53
+    },
+    {
+      "path": "src/ios/Decks/Agent/DeckProjectCard.swift",
+      "lines": 50,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/Ask/SlidesAsk.swift",
+      "lines": 476,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/Ask/SlidesAskCard.swift",
+      "lines": 350,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/Ask/SlidesAskImages.swift",
+      "lines": 103,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/Ask/SlidesAskModel.swift",
+      "lines": 527,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/Ask/SlidesAskRunner.swift",
+      "lines": 73,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/Core/DeckAudioOutput.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/Core/DeckExternalDisplay.swift",
+      "lines": 36,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/Core/DeckPlacement.swift",
+      "lines": 46,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/Core/DeckSession.swift",
+      "lines": 41,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/Core/DeckTypes.swift",
+      "lines": 62,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/Core/DeckWorker.swift",
+      "lines": 358,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/DeckModel.swift",
+      "lines": 471,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/DeckCanvas.swift",
+      "lines": 268,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/DeckExport.swift",
+      "lines": 87,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/DeckMedia.swift",
+      "lines": 25,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/DeckReview.swift",
+      "lines": 35,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/DeckScreen.swift",
+      "lines": 655,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/DeckShowView.swift",
+      "lines": 102,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/DeckTableEditor.swift",
+      "lines": 60,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/DeckTextEditor.swift",
+      "lines": 256,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/DeckTools.swift",
+      "lines": 364,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/DeckViews.swift",
+      "lines": 192,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlideCanvas.swift",
+      "lines": 90,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlideCatalogNames.swift",
+      "lines": 46,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlideContextMenu.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlideGallery.swift",
+      "lines": 157,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlideKeys.swift",
+      "lines": 134,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlideMoreTools.swift",
+      "lines": 62,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlideRibbon.swift",
+      "lines": 471,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlideSelectionFormat.swift",
+      "lines": 132,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlideShapeGlyphs.swift",
+      "lines": 155,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlideSwatches.swift",
+      "lines": 81,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlidesCanvasInput.swift",
+      "lines": 266,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlidesCanvasMenu.swift",
+      "lines": 190,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlidesCanvasTools.swift",
+      "lines": 234,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlidesControls.swift",
+      "lines": 1437,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlidesFormatSheet.swift",
+      "lines": 153,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlidesKeyCommands.swift",
+      "lines": 378,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlidesKeyboardBar.swift",
+      "lines": 161,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlidesMoreTools.swift",
+      "lines": 157,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlidesRibbon.swift",
+      "lines": 163,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/Office/SlidesRouting.swift",
+      "lines": 81,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/SlidesInfoSheet.swift",
+      "lines": 29,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/SlidesLayout.swift",
+      "lines": 64,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/SlidesMessages.swift",
+      "lines": 40,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Decks/UI/SlidesRail.swift",
+      "lines": 134,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/FileProvider/FileProviderDisk.swift",
+      "lines": 947,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/FileProvider/FileProviderRules.swift",
+      "lines": 332,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/FileProvider/ProviderDirectoryEnumerator.swift",
+      "lines": 113,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/FileProvider/ProviderDirectoryWatcher.swift",
+      "lines": 130,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/FileProvider/ProviderFileRecord.swift",
+      "lines": 46,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/FileProvider/ProviderSyncTrace.swift",
+      "lines": 36,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/FileProvider/SenkoFilesExtension.swift",
+      "lines": 304,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Agent/ImagesOffloadBridge.swift",
+      "lines": 182,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Agent/ImagesProjectCard.swift",
+      "lines": 71,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Ask/ImagesAsk.swift",
+      "lines": 317,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Ask/ImagesAskCard.swift",
+      "lines": 339,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Ask/ImagesAskModel.swift",
+      "lines": 751,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Ask/ImagesAskPictures.swift",
+      "lines": 209,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Core/ImagesCanvasGeometry.swift",
+      "lines": 195,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Core/ImagesCoordinator.swift",
+      "lines": 402,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Core/ImagesDocument.swift",
+      "lines": 134,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Core/ImagesHistoryBudget.swift",
+      "lines": 29,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Core/ImagesImportedImage.swift",
+      "lines": 125,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Core/ImagesLayout.swift",
+      "lines": 58,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Core/ImagesStore.swift",
+      "lines": 247,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Core/ImagesTestFixture.swift",
+      "lines": 8,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Core/ImagesTypes.swift",
+      "lines": 154,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Core/ImagesVectorGeometry.swift",
+      "lines": 71,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/Core/PhotoCraftSession.swift",
+      "lines": 136,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/ImagesEditorModel.swift",
+      "lines": 935,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/ImagesStagedPreview.swift",
+      "lines": 47,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/ImagesThumbnails.swift",
+      "lines": 64,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/ImagesVectorEditing.swift",
+      "lines": 362,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesCanvasOverlay.swift",
+      "lines": 188,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesCanvasTools.swift",
+      "lines": 321,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesCanvasTouchSurface.swift",
+      "lines": 293,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesChrome.swift",
+      "lines": 133,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesCommandForm.swift",
+      "lines": 250,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesCommandLabelTable.swift",
+      "lines": 194,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesCommandLabels.swift",
+      "lines": 126,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesControlStyles.swift",
+      "lines": 61,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesCropBar.swift",
+      "lines": 111,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesEditorView.swift",
+      "lines": 1344,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesHistoryLabelTable.swift",
+      "lines": 241,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesHistoryPanel.swift",
+      "lines": 66,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesImageSizeSheet.swift",
+      "lines": 64,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesKeyCommands.swift",
+      "lines": 404,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesLayerRow.swift",
+      "lines": 174,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesLayersPanel.swift",
+      "lines": 562,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesLibraryView.swift",
+      "lines": 336,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesMoveBar.swift",
+      "lines": 288,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesPresenter.swift",
+      "lines": 125,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesToneControls.swift",
+      "lines": 187,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesVectorControls.swift",
+      "lines": 136,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Images/UI/ImagesWideChrome.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Linux/RootfsManager.swift",
+      "lines": 135,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/AlarmBridge.swift",
+      "lines": 127,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/AlarmBridgeValues.swift",
+      "lines": 86,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/AlarmLabelDatabase.swift",
+      "lines": 123,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/AlarmTool.swift",
+      "lines": 285,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/BluetoothTool.swift",
+      "lines": 710,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/BrowserBridge.swift",
+      "lines": 89,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/BrowserBridgeOutput.swift",
+      "lines": 76,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/BrowserUseTool.swift",
+      "lines": 252,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/CalendarBlockBridge.swift",
+      "lines": 92,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/CalendarTool+Reminders.swift",
+      "lines": 346,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/CalendarTool.swift",
+      "lines": 704,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/ClipboardTool.swift",
+      "lines": 185,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/ConfigTool.swift",
+      "lines": 219,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/ContactsTool.swift",
+      "lines": 172,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/DebugTool.swift",
+      "lines": 201,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/DecksOffloadBridge.swift",
+      "lines": 128,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/DecksTool.swift",
+      "lines": 32,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/DeviceTool.swift",
+      "lines": 170,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/DocsOffloadBridge.swift",
+      "lines": 347,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/DocsTool.swift",
+      "lines": 100,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/FFmpegRuntime.c",
+      "lines": 153,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/FFmpegRuntime.h",
+      "lines": 29,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/FFmpegTool.swift",
+      "lines": 163,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/HealthKitOffloadBridge.swift",
+      "lines": 170,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/HealthTool+Batch.swift",
+      "lines": 201,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/HealthTool+Clinical.swift",
+      "lines": 272,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/HealthTool+Dashboard.swift",
+      "lines": 122,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/HealthTool+Log.swift",
+      "lines": 280,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/HealthTool+Samples.swift",
+      "lines": 311,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/HealthTool+Types.swift",
+      "lines": 478,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/HealthTool+Workouts.swift",
+      "lines": 122,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/HealthTool.swift",
+      "lines": 549,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/HomeKitBlockBridge.swift",
+      "lines": 96,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/HomeKitTool.swift",
+      "lines": 540,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/LocationTool.swift",
+      "lines": 255,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/MapsTool.swift",
+      "lines": 396,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/MediaTool.swift",
+      "lines": 244,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/ModelUseBridge.swift",
+      "lines": 374,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/ModelUseInput.swift",
+      "lines": 188,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/ModelUseManagedMCP.swift",
+      "lines": 77,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/ModelUseMedia.swift",
+      "lines": 316,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/ModelUseOptions.swift",
+      "lines": 87,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/ModelUseRun.swift",
+      "lines": 681,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/ModelUseTool.swift",
+      "lines": 420,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/NFCTool+EMV.swift",
+      "lines": 661,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/NFCTool+Tags.swift",
+      "lines": 576,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/NFCTool.swift",
+      "lines": 434,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/NLPTool.swift",
+      "lines": 210,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/NativeTool.swift",
+      "lines": 287,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/NativeToolCatalog.swift",
+      "lines": 79,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/NotificationTool.swift",
+      "lines": 279,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/OpenTool.swift",
+      "lines": 82,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/PhotosTool.swift",
+      "lines": 736,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/PlayerBridgeValues.swift",
+      "lines": 100,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/PlayerPlaybackServices.swift",
+      "lines": 105,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/PlayerPresentation.swift",
+      "lines": 138,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/PlayerSessions.swift",
+      "lines": 283,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/PlayerTool.swift",
+      "lines": 117,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/RemindersTool.swift",
+      "lines": 137,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/SensorsOffloadBridge.swift",
+      "lines": 226,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/SensorsTool.swift",
+      "lines": 63,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/SessionsBridge.swift",
+      "lines": 274,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/SessionsBridgeResults.swift",
+      "lines": 126,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/SessionsTool.swift",
+      "lines": 201,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/SpeakTool.swift",
+      "lines": 210,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/SpeechTool.swift",
+      "lines": 282,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/VideosOffloadBridge.swift",
+      "lines": 41,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/VideosTool.swift",
+      "lines": 26,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/VisionTool.swift",
+      "lines": 469,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/WaitOffloadBridge.swift",
+      "lines": 86,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/WaitTool.swift",
+      "lines": 34,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/WeatherBridge.swift",
+      "lines": 85,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/WeatherBridgeMapping.swift",
+      "lines": 66,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/WeatherBridgeValues.swift",
+      "lines": 99,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/NativeOffloads/WeatherTool.swift",
+      "lines": 256,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Core/DocsCard.swift",
+      "lines": 161,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Core/DocsCommand.swift",
+      "lines": 745,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Core/DocumentSession.swift",
+      "lines": 198,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Core/DocumentStore.swift",
+      "lines": 202,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Core/OfficeLayout.swift",
+      "lines": 150,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Core/OfficeRibbonFit.swift",
+      "lines": 43,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Core/OfficeShortcuts.swift",
+      "lines": 227,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Docs/DocsCanvasCore.swift",
+      "lines": 121,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Docs/DocsCanvasModel.swift",
+      "lines": 656,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Docs/DocsCanvasSession.swift",
+      "lines": 818,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Docs/DocsCanvasView.swift",
+      "lines": 1368,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Docs/DocsEditorSetup.swift",
+      "lines": 51,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Docs/DocsEngine.swift",
+      "lines": 388,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Docs/DocsEngineCore.swift",
+      "lines": 76,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Docs/DocsFontFeed.swift",
+      "lines": 301,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Docs/DocsPrototypeScreen.swift",
+      "lines": 87,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Draft/DocDraftRunner.swift",
+      "lines": 105,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Draft/OfficeDraftCard.swift",
+      "lines": 799,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Draft/OfficeDraftModel.swift",
+      "lines": 422,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Draft/OfficeDraftText.swift",
+      "lines": 67,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/CanvasPencil.swift",
+      "lines": 96,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/DocImageImport.swift",
+      "lines": 79,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/DocsKeyboardBar.swift",
+      "lines": 147,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/EngineUndoManager.swift",
+      "lines": 21,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeChrome.swift",
+      "lines": 129,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeEditorModel.swift",
+      "lines": 628,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeEditorView.swift",
+      "lines": 917,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeExport.swift",
+      "lines": 28,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeFormatControls.swift",
+      "lines": 523,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeFormatQueue.swift",
+      "lines": 109,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeFormatSheet.swift",
+      "lines": 178,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeHardwareKeyboard.swift",
+      "lines": 39,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeKeyCommands.swift",
+      "lines": 115,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeKeyboard.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeRibbon.swift",
+      "lines": 464,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Editor/OfficeSpeech.swift",
+      "lines": 15,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/OfficeEnvironment.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/OfficeLinks.swift",
+      "lines": 21,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/OfficeOpenDocuments.swift",
+      "lines": 258,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/Agent/SheetsAgentEngine.swift",
+      "lines": 54,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/Agent/SheetsAsk.swift",
+      "lines": 515,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/Agent/SheetsAskCard.swift",
+      "lines": 206,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/Agent/SheetsCard.swift",
+      "lines": 151,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/Agent/SheetsCommand.swift",
+      "lines": 852,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/Agent/SheetsOffloadBridge.swift",
+      "lines": 101,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/Agent/SpreadsheetCardView.swift",
+      "lines": 144,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetCellCache.swift",
+      "lines": 225,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetGeometry.swift",
+      "lines": 122,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetGridView.swift",
+      "lines": 2021,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetModels.swift",
+      "lines": 341,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetPalette.swift",
+      "lines": 135,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetRenderer.swift",
+      "lines": 677,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetWarningText.swift",
+      "lines": 159,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsChartPainter.swift",
+      "lines": 242,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsCharts.swift",
+      "lines": 383,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsDocumentModel.swift",
+      "lines": 1443,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsEditing.swift",
+      "lines": 470,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsEngine.swift",
+      "lines": 247,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsExport.swift",
+      "lines": 107,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsFormat.swift",
+      "lines": 646,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsFormatModel.swift",
+      "lines": 444,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsFormatUI.swift",
+      "lines": 1077,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsLane.swift",
+      "lines": 43,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsLocale.swift",
+      "lines": 27,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsPdfOptions.swift",
+      "lines": 43,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsPivots.swift",
+      "lines": 298,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsScreen.swift",
+      "lines": 1328,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsSeries.swift",
+      "lines": 539,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsWave2Model.swift",
+      "lines": 714,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/Sheets/SheetsWave2UI.swift",
+      "lines": 431,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/UI/IncomingURLGate.swift",
+      "lines": 154,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/UI/OfficeDocumentPresenter.swift",
+      "lines": 156,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/UI/OfficeDocumentsModel.swift",
+      "lines": 366,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/UI/OfficeDocumentsView.swift",
+      "lines": 454,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/UI/OfficeOpenWith.swift",
+      "lines": 123,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/UI/OfficePreview.swift",
+      "lines": 32,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/UI/OfficeRenameSheet.swift",
+      "lines": 76,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/UI/OfficeTemplatePicker.swift",
+      "lines": 44,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Office/UI/SenkoCoreLicensesView.swift",
+      "lines": 296,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/AIDataSharing.swift",
+      "lines": 175,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/AgentToolJSONEncoder.swift",
+      "lines": 57,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/Anthropic/AnthropicErrorPolicy.swift",
+      "lines": 82,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/AppleAgentProvider.swift",
+      "lines": 510,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/Gemini/GoogleResponseDecoder.swift",
+      "lines": 129,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/LiveModelDiscovery.swift",
+      "lines": 170,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/LocalModels.swift",
+      "lines": 591,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ModelDiscoveryCache.swift",
+      "lines": 32,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ModelsDevCatalog.swift",
+      "lines": 337,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ModelsDevStore.swift",
+      "lines": 108,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/OpenAI/OpenAIChatHistoryEncoder.swift",
+      "lines": 119,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/OpenAI/OpenAIChatStreamDecoder.swift",
+      "lines": 191,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/OpenAI/OpenAIMessageEncoder.swift",
+      "lines": 44,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/OpenAI/OpenAIResponsesHistoryEncoder.swift",
+      "lines": 109,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/OpenAI/OpenAIResponsesStreamDecoder.swift",
+      "lines": 210,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/OpenAI/OpenAIResultDecoder.swift",
+      "lines": 77,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/OpenAI/OpenAIToolHistory.swift",
+      "lines": 119,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/OpenAI/ThinkPrefixDecoder.swift",
+      "lines": 83,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderAliasLearning.swift",
+      "lines": 22,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderCatalogIndex.swift",
+      "lines": 56,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderCatalogRefresh.swift",
+      "lines": 99,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderConfigJSONLoader.swift",
+      "lines": 74,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderConfigLoadLifecycle.swift",
+      "lines": 102,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderConfigPersistence.swift",
+      "lines": 97,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderConfigReferenceTransforms.swift",
+      "lines": 144,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderEntryEdits.swift",
+      "lines": 94,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderGroupDefaults.swift",
+      "lines": 74,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderGroupEdits.swift",
+      "lines": 76,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderInstanceEdits.swift",
+      "lines": 117,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderKeychainStorage.swift",
+      "lines": 177,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderModelLoader.swift",
+      "lines": 212,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderModelRefreshLifecycle.swift",
+      "lines": 145,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderShareCodec.swift",
+      "lines": 191,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderSyncApplyLifecycle.swift",
+      "lines": 84,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderSyncDirtyPlan.swift",
+      "lines": 43,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderThinkingRulesLifecycle.swift",
+      "lines": 76,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/ProviderVoiceTemplateCatalog.swift",
+      "lines": 83,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/SenkoManaged.swift",
+      "lines": 1128,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/SenkoPurchases.swift",
+      "lines": 167,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/Thinking/ThinkingEmission.swift",
+      "lines": 154,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/Thinking/ThinkingNativePolicy.swift",
+      "lines": 60,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/Voice/CloudVoiceCodec.swift",
+      "lines": 244,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/Voice/VoiceRequestTransport.swift",
+      "lines": 44,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Providers/VoiceShadowCatalog.swift",
+      "lines": 82,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoApp-Bridging-Header.h",
+      "lines": 18,
+      "inherited": 8
+    },
+    {
+      "path": "src/ios/SenkoBackground/AgentLiveActivityManager.swift",
+      "lines": 594,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/AlarmItem.swift",
+      "lines": 160,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/AlarmListModel.swift",
+      "lines": 134,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/AlarmListView.swift",
+      "lines": 216,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/KeepAlive/BackgroundKeepAliveManager.swift",
+      "lines": 368,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/KeepAlive/CacheKeepAliveManager.swift",
+      "lines": 61,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/KeepAlive/KeepAliveAudio.swift",
+      "lines": 181,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/KeepAlive/KeepAliveLocation.swift",
+      "lines": 175,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/LiveActivityClock.swift",
+      "lines": 50,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/LiveActivityContent.swift",
+      "lines": 159,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/LiveActivityHost.swift",
+      "lines": 129,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/ShortcutActions/RetryRunIntent.swift",
+      "lines": 111,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/ShortcutActions/SendPromptIntent.swift",
+      "lines": 149,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/ShortcutActions/ShortcutNotifications.swift",
+      "lines": 92,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/ShortcutEntities/ModelSelectionEntity.swift",
+      "lines": 106,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/ShortcutEntities/UserMessageEntity.swift",
+      "lines": 68,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackground/Shortcuts/ShortcutRunTracker.swift",
+      "lines": 202,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Archive/BackupDeflate.swift",
+      "lines": 93,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Archive/BackupPaths.swift",
+      "lines": 81,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Archive/BackupZipReader.swift",
+      "lines": 368,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Archive/BackupZipWriter.swift",
+      "lines": 328,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Crypto/BackupCrypto.swift",
+      "lines": 219,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Debug/DebugRPCBackup.swift",
+      "lines": 146,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Engine/BackupActivityLock.swift",
+      "lines": 32,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Engine/BackupError.swift",
+      "lines": 66,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Engine/BackupExportJournal.swift",
+      "lines": 103,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Engine/BackupExporter.swift",
+      "lines": 615,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Engine/BackupFileTree.swift",
+      "lines": 295,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Engine/BackupImporter+Categories.swift",
+      "lines": 411,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Engine/BackupImporter.swift",
+      "lines": 290,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Engine/BackupPackageName.swift",
+      "lines": 78,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Engine/BackupRestoreFiles.swift",
+      "lines": 91,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Engine/BackupRestoreJournal.swift",
+      "lines": 167,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Engine/BackupSecrets.swift",
+      "lines": 168,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Format/BackupCategory.swift",
+      "lines": 53,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Format/BackupJSON.swift",
+      "lines": 152,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Format/BackupJSONL.swift",
+      "lines": 128,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Format/BackupManifest.swift",
+      "lines": 223,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Format/BackupRecords.swift",
+      "lines": 506,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Lifecycle/BackupDelivery.swift",
+      "lines": 133,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Lifecycle/BackupDestinations.swift",
+      "lines": 80,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Lifecycle/BackupHistory.swift",
+      "lines": 241,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Lifecycle/BackupOpenRouter.swift",
+      "lines": 100,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/Lifecycle/BackupRunController.swift",
+      "lines": 103,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/UI/BackupAndRestoreView.swift",
+      "lines": 62,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/UI/BackupHistoryDetailView.swift",
+      "lines": 215,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/UI/BackupStyle.swift",
+      "lines": 119,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/UI/BackupTabView.swift",
+      "lines": 555,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/UI/RestoreSession.swift",
+      "lines": 269,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBackup/UI/RestoreTabView.swift",
+      "lines": 246,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserActionModel.swift",
+      "lines": 318,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserDownloadCenter.swift",
+      "lines": 184,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserDownloadsUI.swift",
+      "lines": 309,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserHistory.swift",
+      "lines": 215,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserJSReturn.swift",
+      "lines": 138,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserManagementView.swift",
+      "lines": 354,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserPageScripts.swift",
+      "lines": 631,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserResultFormatter.swift",
+      "lines": 220,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserSenkoScheme.swift",
+      "lines": 106,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserSheetView.swift",
+      "lines": 599,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserSupport.swift",
+      "lines": 222,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserSupportScripts.swift",
+      "lines": 219,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserTabPool+Execute.swift",
+      "lines": 264,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserTabPool.swift",
+      "lines": 438,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserTabPoolRegistry.swift",
+      "lines": 111,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserTabSupport.swift",
+      "lines": 135,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserUseManager+Actions.swift",
+      "lines": 430,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserUseManager+Data.swift",
+      "lines": 264,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserUseManager+Downloads.swift",
+      "lines": 114,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/BrowserUseManager.swift",
+      "lines": 518,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoBrowser/CookieBackupStore.swift",
+      "lines": 330,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoChatMarkdown/Fade/TextFadeAnimator.swift",
+      "lines": 216,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoChatMarkdown/Math/LaTeXUnicodeFallback.swift",
+      "lines": 263,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoChatMarkdown/Math/MathRenderScheduler.swift",
+      "lines": 64,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoChatMarkdown/Math/SwiftMathRenderer.swift",
+      "lines": 237,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoChatMarkdown/Pagination/MarkdownSegments.swift",
+      "lines": 44,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoChatMarkdown/Pagination/PaginatedMarkdownView.swift",
+      "lines": 99,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoChatMarkdown/Parser/MarkdownContent.swift",
+      "lines": 224,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoChatMarkdown/Prep/CJKEmphasisFix.swift",
+      "lines": 191,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoChatMarkdown/Prep/MarkdownLines.swift",
+      "lines": 160,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoChatMarkdown/Prep/MarkdownPrep.swift",
+      "lines": 192,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoClip/ClipExperienceView.swift",
+      "lines": 254,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoClip/ClipInvocation.swift",
+      "lines": 15,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoClip/ClipInvocationRouter.swift",
+      "lines": 13,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoClip/SenkoClipApp.swift",
+      "lines": 30,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigAuditLog.swift",
+      "lines": 306,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigBuiltins.swift",
+      "lines": 509,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigCollections.swift",
+      "lines": 548,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigConfirmSheet.swift",
+      "lines": 113,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigConfirmationGate.swift",
+      "lines": 140,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigField.swift",
+      "lines": 178,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigOffloadBridge.swift",
+      "lines": 117,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigRegistry.swift",
+      "lines": 113,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigSchema.swift",
+      "lines": 141,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigService.swift",
+      "lines": 376,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigSummaries.swift",
+      "lines": 115,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/ConfigValue.swift",
+      "lines": 357,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoConfig/SenkoConfigPermissionStore.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/BrowserResourceMonitor.swift",
+      "lines": 248,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/CrashReportStore.swift",
+      "lines": 80,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/CrashReporter.swift",
+      "lines": 275,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/DiagnosticsFiles.swift",
+      "lines": 63,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/InjectedLibraryScan.swift",
+      "lines": 44,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/MetricKitReport.swift",
+      "lines": 137,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/MetricKitSubscriber.swift",
+      "lines": 61,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/PreviousRunClassifier.swift",
+      "lines": 158,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/PreviousRunReport.swift",
+      "lines": 140,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/RunContext.swift",
+      "lines": 200,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/RunContextCollector.swift",
+      "lines": 67,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/RunContextSources.swift",
+      "lines": 104,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/SenkoLogReader.swift",
+      "lines": 135,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoDiagnostics/UncaughtExceptionLogger.swift",
+      "lines": 33,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Anthropic/AnthropicAgentProvider.swift",
+      "lines": 85,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Anthropic/AnthropicAgentStream.swift",
+      "lines": 84,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Anthropic/AnthropicHTTPCapture.swift",
+      "lines": 57,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Anthropic/AnthropicHTTPClient.swift",
+      "lines": 228,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Anthropic/AnthropicHistory.swift",
+      "lines": 142,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Anthropic/AnthropicProvider.swift",
+      "lines": 168,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Anthropic/AnthropicRequestPatcher.swift",
+      "lines": 168,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Catalog/ModelReleaseIndex.swift",
+      "lines": 71,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Catalog/ModelsDevAPI.swift",
+      "lines": 33,
+      "inherited": 14
+    },
+    {
+      "path": "src/ios/SenkoProviders/Construction/AIChatViewModel+Construction.swift",
+      "lines": 85,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Construction/AIChatViewModel+Resolution.swift",
+      "lines": 109,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Construction/LLMProviderFactory.swift",
+      "lines": 153,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Diagnostics/LastAPIErrorBody.swift",
+      "lines": 28,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Diagnostics/ProviderRequestCapture.swift",
+      "lines": 323,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Discovery/AnthropicModelsAPI.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Discovery/AntigravityModelsAPI.swift",
+      "lines": 28,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Discovery/GeminiModelsAPI.swift",
+      "lines": 46,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Discovery/ModelDiscoveryEndpoint.swift",
+      "lines": 14,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Discovery/OpenAIModelsAPI.swift",
+      "lines": 87,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Discovery/OpenRouterModelsAPI.swift",
+      "lines": 19,
+      "inherited": 9
+    },
+    {
+      "path": "src/ios/SenkoProviders/Discovery/SubscriptionModelCatalogs.swift",
+      "lines": 20,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Google/GeminiAgentProvider.swift",
+      "lines": 100,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Google/GeminiProvider.swift",
+      "lines": 208,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Google/GeminiWireFormat.swift",
+      "lines": 31,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Google/GoogleSignInRetirement.swift",
+      "lines": 132,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Google/RetiredGoogleProvider.swift",
+      "lines": 21,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/AgentEvents.swift",
+      "lines": 24,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/AgentMessages.swift",
+      "lines": 38,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/AgentTools.swift",
+      "lines": 24,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/BuiltInModels.swift",
+      "lines": 63,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/LLMMessages.swift",
+      "lines": 45,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/LLMModel.swift",
+      "lines": 137,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/ModelEntry.swift",
+      "lines": 115,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/ModelGroup.swift",
+      "lines": 53,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/ProviderCredentialCache.swift",
+      "lines": 49,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/ProviderInstance.swift",
+      "lines": 122,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/ProviderModelCapabilities.swift",
+      "lines": 59,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/ProviderType.swift",
+      "lines": 56,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/SessionModelBinding.swift",
+      "lines": 44,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Models/ToolArgumentsJSON.swift",
+      "lines": 74,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/NativeSpeech/NativeSpeechOperation.swift",
+      "lines": 85,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/NativeSpeech/NativeSpeechServices.swift",
+      "lines": 95,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/NativeSpeech/NativeSpeechWAV.swift",
+      "lines": 115,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/NativeSpeech/SystemVoiceProvider.swift",
+      "lines": 116,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/ClaudeOAuthManager.swift",
+      "lines": 111,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/ClaudeOAuthRefreshCoordinator.swift",
+      "lines": 21,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/ClaudeOAuthWire.swift",
+      "lines": 60,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/CodexOAuthManager.swift",
+      "lines": 102,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/CodexOAuthWire.swift",
+      "lines": 56,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/KimiDeviceFlow.swift",
+      "lines": 45,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/KimiOAuthManager.swift",
+      "lines": 96,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/KimiOAuthRefreshCoordinator.swift",
+      "lines": 36,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/KimiOAuthWire.swift",
+      "lines": 24,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/OAuthCallbackServer.swift",
+      "lines": 292,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/OAuthPKCE.swift",
+      "lines": 18,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/OAuthRefreshCoordinator.swift",
+      "lines": 107,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/OAuthRefreshSingleFlight.swift",
+      "lines": 16,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/OpenRouterOAuthManager.swift",
+      "lines": 47,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/OpenRouterOAuthWire.swift",
+      "lines": 29,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/XAIOAuthManager.swift",
+      "lines": 90,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/XAIOAuthWire.swift",
+      "lines": 91,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OAuth/XAITokenStorage.swift",
+      "lines": 14,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OpenAI/OpenAIAgentProvider.swift",
+      "lines": 230,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OpenAI/OpenAIMedia.swift",
+      "lines": 187,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OpenAI/OpenAIProvider.swift",
+      "lines": 213,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/OpenAI/OpenAITransport.swift",
+      "lines": 302,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Persistence/ProviderConfigDB.swift",
+      "lines": 97,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Persistence/ProviderDatabaseInbound.swift",
+      "lines": 75,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Persistence/ProviderDatabaseRules.swift",
+      "lines": 57,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Persistence/ProviderDatabaseSchema.swift",
+      "lines": 81,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Persistence/ProviderDatabaseSnapshot.swift",
+      "lines": 103,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Persistence/ProviderSQLite.swift",
+      "lines": 90,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Routing/ModelGroupRouter.swift",
+      "lines": 55,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Routing/VisionAttemptTimeout.swift",
+      "lines": 61,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Routing/VisionGroupResolver.swift",
+      "lines": 147,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/AddCustomModelSheet.swift",
+      "lines": 70,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/AddProviderView.swift",
+      "lines": 197,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/AgentLoopModelsView.swift",
+      "lines": 96,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/GroupSlotPicker.swift",
+      "lines": 54,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/KimiDeviceLoginSheet.swift",
+      "lines": 69,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/MCPDraft.swift",
+      "lines": 131,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/MCPFormSheet.swift",
+      "lines": 163,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/MCPFormState.swift",
+      "lines": 103,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/MCPImportDraft.swift",
+      "lines": 28,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/MCPIntegrationsView.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/MCPJSONImportSheet.swift",
+      "lines": 44,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/MCPSettingsState.swift",
+      "lines": 125,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/MCPToolsSheet.swift",
+      "lines": 45,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ModelDisplayTraits.swift",
+      "lines": 34,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ModelEntryDetailSheet.swift",
+      "lines": 68,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ModelGroupDetailView.swift",
+      "lines": 178,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ModelGroupEditing.swift",
+      "lines": 82,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ModelGroupsView.swift",
+      "lines": 163,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ModelPickerSelection.swift",
+      "lines": 27,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ModelQuickTestSheet.swift",
+      "lines": 129,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ProviderInstanceDetailView.swift",
+      "lines": 312,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ProviderInstancesView.swift",
+      "lines": 119,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ProviderListPresentation.swift",
+      "lines": 44,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ProviderModelChoice.swift",
+      "lines": 57,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ProviderRowCredentialCache.swift",
+      "lines": 71,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/SessionMCPsView.swift",
+      "lines": 48,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/SessionModelDisplay.swift",
+      "lines": 50,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/SessionModelPicker.swift",
+      "lines": 34,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/SessionModelSelection.swift",
+      "lines": 123,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ShadowVoiceProviderDetailView.swift",
+      "lines": 32,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ThinkingFormatChoice.swift",
+      "lines": 60,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ThinkingRuleEditorState.swift",
+      "lines": 154,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ThinkingRuleEditorView.swift",
+      "lines": 102,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/ThinkingRulesSection.swift",
+      "lines": 97,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/UnifiedModelPicker.swift",
+      "lines": 238,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Settings/VoiceDirection.swift",
+      "lines": 35,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Store/ProviderConfig.swift",
+      "lines": 68,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Store/ProviderConfigStore.swift",
+      "lines": 195,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Store/ProviderKeychainHelper.swift",
+      "lines": 21,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Store/ProviderMigration.swift",
+      "lines": 105,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Store/ProviderStoreEdits.swift",
+      "lines": 153,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Store/ProviderStoreManaged.swift",
+      "lines": 42,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Store/ProviderStoreServices.swift",
+      "lines": 119,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Store/ProviderStoreSharing.swift",
+      "lines": 47,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Thinking/ThinkingContext.swift",
+      "lines": 45,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Thinking/ThinkingLevelCatalog.swift",
+      "lines": 12,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Thinking/ThinkingRule.swift",
+      "lines": 42,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Thinking/ThinkingRuleCache.swift",
+      "lines": 19,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Thinking/ThinkingRuleCoding.swift",
+      "lines": 80,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Thinking/ThinkingRuleResolver.swift",
+      "lines": 55,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Thinking/ThinkingWireFormat.swift",
+      "lines": 24,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Transport/AgentProvider.swift",
+      "lines": 21,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Transport/LLMError.swift",
+      "lines": 54,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Transport/LLMProvider.swift",
+      "lines": 11,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Transport/URLBuilding.swift",
+      "lines": 89,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Voice/CompatibleSpeechProviders.swift",
+      "lines": 92,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Voice/HTTPSpeechProviders.swift",
+      "lines": 131,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Voice/VoiceProvider.swift",
+      "lines": 130,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Voice/VoiceRequests.swift",
+      "lines": 88,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/Voice/XunfeiVoiceProvider.swift",
+      "lines": 107,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/VoiceCapture/AudioSessionCoordinator.swift",
+      "lines": 174,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/VoiceCapture/CaptureSignal.swift",
+      "lines": 106,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/VoiceCapture/VoiceActivityDetector.swift",
+      "lines": 345,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/VoiceCatalogs/SystemVoiceCatalog.swift",
+      "lines": 167,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/VoiceCatalogs/VoiceProviderTemplate.swift",
+      "lines": 90,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/VoicePlayback/PlaybackAudio.swift",
+      "lines": 97,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/VoicePlayback/VoiceOutputPlayer.swift",
+      "lines": 237,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/VoicePlayback/VoiceOutputPreferences.swift",
+      "lines": 20,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/VoicePlayback/VoiceTextSanitizer.swift",
+      "lines": 53,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/VoiceRouting/VoiceLog.swift",
+      "lines": 9,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoProviders/VoiceRouting/VoiceProviderFactory.swift",
+      "lines": 73,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/AppFontScale.swift",
+      "lines": 57,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/AppLanguage.swift",
+      "lines": 61,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/AppLaunchSequence.swift",
+      "lines": 55,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/AppNotifications.swift",
+      "lines": 11,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/AppPresentationState.swift",
+      "lines": 79,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/AppStorageLifecycle.swift",
+      "lines": 64,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/AppWindowRoot.swift",
+      "lines": 209,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Browser/LocalWebAppScreen.swift",
+      "lines": 160,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Browser/SaveWebAppSheet.swift",
+      "lines": 230,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Browser/WebLoadErrorCard.swift",
+      "lines": 21,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Browser/WebLoadErrorModel.swift",
+      "lines": 65,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Browser/WebPreviewDismissal.swift",
+      "lines": 88,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Browser/WebPreviewHolder.swift",
+      "lines": 140,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Browser/WebPreviewPresentations.swift",
+      "lines": 137,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/AssistantBlockContent.swift",
+      "lines": 121,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/ChatActivityMotion.swift",
+      "lines": 127,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/ChatMessageSignals.swift",
+      "lines": 87,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/ChatScreenshotSheet.swift",
+      "lines": 310,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/ChatSupport.swift",
+      "lines": 62,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/Composer/AttachmentTileLayout.swift",
+      "lines": 77,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/Composer/ComposerAttachmentGrid.swift",
+      "lines": 373,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/Composer/ComposerField.swift",
+      "lines": 381,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/Composer/ComposerHelpers.swift",
+      "lines": 121,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/Composer/ComposerPasteAndDrop.swift",
+      "lines": 288,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/Composer/ComposerTextView.swift",
+      "lines": 605,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/Composer/SentAttachments.swift",
+      "lines": 201,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/FullErrorSheet.swift",
+      "lines": 41,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/MemoryInspectorDetail.swift",
+      "lines": 219,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/MemoryWriteRevocation.swift",
+      "lines": 78,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/MessagePreviewCard.swift",
+      "lines": 58,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/MessageRows.swift",
+      "lines": 260,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/SessionMemoryModel.swift",
+      "lines": 221,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/ThinkingCard.swift",
+      "lines": 245,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/ToolActivityCapsule.swift",
+      "lines": 248,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Chat/ToolDetailsReport.swift",
+      "lines": 70,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/ChatSettings/ChatSkillSelection.swift",
+      "lines": 63,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/ChatSettings/ChatSkillsView.swift",
+      "lines": 123,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Direction/AppDirection.swift",
+      "lines": 124,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Direction/ContentDirection.swift",
+      "lines": 288,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Direction/DirectionModifiers.swift",
+      "lines": 59,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/ExternalFolders/Deadline.swift",
+      "lines": 57,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/ExternalFolders/ExternalFolderOperations.swift",
+      "lines": 111,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/ExternalFolders/ExternalFolderStore.swift",
+      "lines": 283,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/ExternalFolders/ExternalFolderValues.swift",
+      "lines": 47,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/ExternalFolders/FolderAccessViews.swift",
+      "lines": 183,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/ExternalFolders/SharedFolderViews.swift",
+      "lines": 76,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/ExternalFolders/SharedFolderVisibility.swift",
+      "lines": 13,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/FileProviderLifecycle.swift",
+      "lines": 123,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/LaunchWindowPolicy.swift",
+      "lines": 63,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/AudioPreviewArtwork.swift",
+      "lines": 105,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/AudioPreviewView.swift",
+      "lines": 200,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/ChatAudioPlayer.swift",
+      "lines": 255,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/ChatFilePreviews.swift",
+      "lines": 296,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/ChatFileResolution.swift",
+      "lines": 135,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/ChatFileTiles.swift",
+      "lines": 132,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/ChatImageGallery.swift",
+      "lines": 97,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/ChatVideoPlayer.swift",
+      "lines": 287,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/GalleryImageCache.swift",
+      "lines": 34,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/GalleryRouting.swift",
+      "lines": 41,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/ImagePreviewActions.swift",
+      "lines": 128,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/ImagePreviewView.swift",
+      "lines": 113,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/NativeImageViewport.swift",
+      "lines": 169,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/ShareURLPreparation.swift",
+      "lines": 33,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/SystemPrintPresenter.swift",
+      "lines": 53,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Media/SystemShareSheet.swift",
+      "lines": 14,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/MessageList/MessageListHarness.swift",
+      "lines": 139,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/MessageList/NativeMessageLayout.swift",
+      "lines": 481,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/MessageList/NativeMessageRows.swift",
+      "lines": 305,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Permissions/PermissionGate.swift",
+      "lines": 153,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Permissions/PermissionPrompt.swift",
+      "lines": 58,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Permissions/PermissionRegistry.swift",
+      "lines": 44,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Permissions/PermissionSettingsViews.swift",
+      "lines": 116,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Permissions/PermissionValues.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Permissions/PermissionWindow.swift",
+      "lines": 60,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/PlatformDelegate.swift",
+      "lines": 70,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/ProviderRecoveryFiles.swift",
+      "lines": 118,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/QuickActionWorkflow.swift",
+      "lines": 232,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/RootActionState.swift",
+      "lines": 86,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/RootNavigationState.swift",
+      "lines": 170,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/RootSessionCommands.swift",
+      "lines": 225,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/SceneLifecycle.swift",
+      "lines": 132,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/SenkoApplication.swift",
+      "lines": 67,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/SenkoMascotStore.swift",
+      "lines": 165,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/SenkoRootView.swift",
+      "lines": 677,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/AppAboutView.swift",
+      "lines": 35,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/AppSecurityView.swift",
+      "lines": 91,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/AssistantIdentityView.swift",
+      "lines": 166,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/ChatStorageState.swift",
+      "lines": 195,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/ConfigurationHistoryView.swift",
+      "lines": 80,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/DiagnosticsState.swift",
+      "lines": 81,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/DiagnosticsView.swift",
+      "lines": 98,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/EnvironmentSettingsView.swift",
+      "lines": 139,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/IdentityEnvironmentDrafts.swift",
+      "lines": 67,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/LockSettingsActions.swift",
+      "lines": 41,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/LockWindowHost.swift",
+      "lines": 245,
+      "inherited": 3
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/MemorySettingsFiles.swift",
+      "lines": 168,
+      "inherited": 7
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/MemorySettingsView.swift",
+      "lines": 78,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/NativeBackgroundSettings.swift",
+      "lines": 264,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Settings/StorageSettingsView.swift",
+      "lines": 78,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Share/ShareTransferStore.swift",
+      "lines": 109,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Skills/SkillCatalogClient.swift",
+      "lines": 86,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Skills/SkillCatalogViews.swift",
+      "lines": 109,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Skills/SkillDetailViews.swift",
+      "lines": 196,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Skills/SkillImportViews.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Skills/SkillLibraryView.swift",
+      "lines": 98,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Skills/SkillSettingsSupport.swift",
+      "lines": 153,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Usage/UsageOverviewModel.swift",
+      "lines": 123,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Usage/UsageOverviewView.swift",
+      "lines": 77,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/ChatSpeechMenu.swift",
+      "lines": 92,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/InlineVoicePanel.swift",
+      "lines": 434,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/SpeechControlState.swift",
+      "lines": 107,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/SpeechProtectedRegions.swift",
+      "lines": 58,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceConversation.swift",
+      "lines": 319,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceInputFailure.swift",
+      "lines": 47,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceInputViewModel.swift",
+      "lines": 860,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceLiveCaptions.swift",
+      "lines": 70,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceRecognitionLanguages.swift",
+      "lines": 83,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceRecognizerRoutes.swift",
+      "lines": 102,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceRouting.swift",
+      "lines": 130,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceSelectionState.swift",
+      "lines": 22,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceSettingsSheet.swift",
+      "lines": 97,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceStatusText.swift",
+      "lines": 54,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceTextPaste.swift",
+      "lines": 35,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceTranscriptCorrector.swift",
+      "lines": 79,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceWavSegments.swift",
+      "lines": 52,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/VoiceWaveform.swift",
+      "lines": 19,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/Voice/WaveformSamples.swift",
+      "lines": 16,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/WindowAppearance.swift",
+      "lines": 45,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/WindowRegistry.swift",
+      "lines": 107,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoShell/WindowRouting.swift",
+      "lines": 117,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSpeech/Legacy/SpeechRecognitionManager.swift",
+      "lines": 53,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/BiometricAuth.swift",
+      "lines": 77,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/MCPOAuthController.swift",
+      "lines": 531,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/MCPServerConfig.swift",
+      "lines": 331,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/MCPStore.swift",
+      "lines": 477,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/PromptTags.swift",
+      "lines": 82,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/SessionForkManager.swift",
+      "lines": 69,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/SessionLockStore.swift",
+      "lines": 258,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/Skill.swift",
+      "lines": 212,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/SkillStore+Creator.swift",
+      "lines": 69,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/SkillStore.swift",
+      "lines": 858,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/SoulDocument.swift",
+      "lines": 104,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/SoulIcon.swift",
+      "lines": 305,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/SoulStore.swift",
+      "lines": 148,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/StoresDatabase.swift",
+      "lines": 157,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoStores/Voice/VoiceCorrectionDB.swift",
+      "lines": 392,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/ChatRecordHydrators.swift",
+      "lines": 242,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/CloudKitPollRules.swift",
+      "lines": 168,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/CloudKitRecordCache.swift",
+      "lines": 198,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/CloudKitRecordCodec.swift",
+      "lines": 233,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/CloudKitSeams.swift",
+      "lines": 242,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/CloudKitSendRules.swift",
+      "lines": 198,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/ForceSyncHelper.swift",
+      "lines": 67,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/HydratorRegistration.swift",
+      "lines": 22,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/HydratorSupport.swift",
+      "lines": 92,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/ICloudSharedZoneTransport.swift",
+      "lines": 645,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/LegacyZoneTools.swift",
+      "lines": 144,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/MemoryRecordHydrators.swift",
+      "lines": 241,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/MigrationEngine.swift",
+      "lines": 526,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/PortableRecord.swift",
+      "lines": 276,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/ProviderRecordHydrators.swift",
+      "lines": 379,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/SessionFileChangeTracker.swift",
+      "lines": 227,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/StoreRecordHydrators.swift",
+      "lines": 306,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/SyncCore.swift",
+      "lines": 555,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/SyncCoreHydrators.swift",
+      "lines": 72,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/SyncDirtyScanner.swift",
+      "lines": 213,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/SyncTransport.swift",
+      "lines": 83,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/SyncV2Bootstrap.swift",
+      "lines": 156,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/SyncableTypeRegistry.swift",
+      "lines": 138,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/SyncedRecordTypes.swift",
+      "lines": 155,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/SyncedRecords.swift",
+      "lines": 436,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/TombstoneManager.swift",
+      "lines": 40,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/UI/CloudSyncSettingsV2View.swift",
+      "lines": 185,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/UI/SyncMigrationDetailView.swift",
+      "lines": 525,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/UI/SyncStatusRules.swift",
+      "lines": 214,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/UI/SyncStyle.swift",
+      "lines": 183,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoSync/UploadPolicy.swift",
+      "lines": 162,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Environment/MirrorCatalog.swift",
+      "lines": 149,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Environment/MirrorSpeedTest.swift",
+      "lines": 271,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Environment/MirrorSpeedTestView.swift",
+      "lines": 182,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Files/DocumentExportView.swift",
+      "lines": 32,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Files/FileBatchBar.swift",
+      "lines": 105,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Files/FileBrowserRow.swift",
+      "lines": 111,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Files/FileBrowserSideEffects.swift",
+      "lines": 88,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Files/FileBrowserUITestFixture.swift",
+      "lines": 29,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Files/FileBrowserView.swift",
+      "lines": 352,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Files/FileBrowserViewModel.swift",
+      "lines": 325,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Files/FileItem.swift",
+      "lines": 195,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Files/FilePreview.swift",
+      "lines": 246,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Files/FolderPickerView.swift",
+      "lines": 153,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/Files/RuntimeBrowserFiles.swift",
+      "lines": 318,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/LinuxTerminalView.swift",
+      "lines": 173,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/LinuxTerminalViewModel.swift",
+      "lines": 271,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/RootfsEnvironmentModel.swift",
+      "lines": 202,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalBuffer.swift",
+      "lines": 231,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalCanvasView.swift",
+      "lines": 509,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalCell.swift",
+      "lines": 67,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalCellMetrics.swift",
+      "lines": 59,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalCharacterWidth.swift",
+      "lines": 65,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalEmulator.swift",
+      "lines": 505,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalKeyEncoder.swift",
+      "lines": 103,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalKeyInputView.swift",
+      "lines": 434,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalKeyboardAccessory.swift",
+      "lines": 112,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalLinkDetector.swift",
+      "lines": 59,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalPalette.swift",
+      "lines": 54,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalParser.swift",
+      "lines": 245,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalTextDocument.swift",
+      "lines": 202,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoTerminal/TerminalTextStyler.swift",
+      "lines": 169,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/ContextTruncation.swift",
+      "lines": 33,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/ConversationContextMining.swift",
+      "lines": 308,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/EditAdmission.swift",
+      "lines": 165,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/PhoneticKeys.swift",
+      "lines": 90,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/Runtime/CorrectionSignals.swift",
+      "lines": 64,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/Runtime/CorrectionStrategy.swift",
+      "lines": 126,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/Runtime/TypedVocabularyBuilder.swift",
+      "lines": 65,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/Runtime/VoiceCorrectionEngine.swift",
+      "lines": 224,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/Runtime/VoiceCorrectionRecorder.swift",
+      "lines": 37,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/TokenDiff.swift",
+      "lines": 154,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/VocabularyScreening.swift",
+      "lines": 144,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/VoiceLexicon+Generated.swift",
+      "lines": 61,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoVoice/VoiceLexicon.swift",
+      "lines": 69,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoWatch/SenkoWatchApp.swift",
+      "lines": 289,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoWatch/WatchConnection.swift",
+      "lines": 130,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/SenkoWatch/WatchIntents.swift",
+      "lines": 147,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/ShareExtension/Transfer/ShareAttachmentCollector.swift",
+      "lines": 83,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/ShareExtension/Transfer/ShareEntryController.swift",
+      "lines": 89,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/AgentActivityAttributes.swift",
+      "lines": 140,
+      "inherited": 19
+    },
+    {
+      "path": "src/ios/Shared/AgentActivityPresentation.swift",
+      "lines": 115,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/AppLocalization.swift",
+      "lines": 114,
+      "inherited": 78
+    },
+    {
+      "path": "src/ios/Shared/AudioTogglePlaybackIntent.swift",
+      "lines": 53,
+      "inherited": 51
+    },
+    {
+      "path": "src/ios/Shared/CategoryLogger.swift",
+      "lines": 25,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/ConnectionPathMonitor.swift",
+      "lines": 31,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/ContextTokenCounter.swift",
+      "lines": 167,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/EnvironmentPrivacyPreference.swift",
+      "lines": 20,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/EnvironmentValueRedaction.swift",
+      "lines": 30,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/EnvironmentVariableStorage.swift",
+      "lines": 251,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/FontSettings.swift",
+      "lines": 146,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/HomeActionRouter.swift",
+      "lines": 83,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/IncomingFileImporter.swift",
+      "lines": 32,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/IncomingLinkRoutes.swift",
+      "lines": 100,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/IncomingShareCoordinator.swift",
+      "lines": 118,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/LanguageWordSegmentation.swift",
+      "lines": 52,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/Maps/MapBlock.swift",
+      "lines": 139,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/Maps/MapRouteStore.swift",
+      "lines": 39,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/Maps/Polyline6.swift",
+      "lines": 57,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/MarkdownSearchText.swift",
+      "lines": 59,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/MeetingRecordingActivity.swift",
+      "lines": 41,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/NSTextContainerSetSizeGuard.h",
+      "lines": 40,
+      "inherited": 39
+    },
+    {
+      "path": "src/ios/Shared/NSTextContainerSetSizeGuard.m",
+      "lines": 193,
+      "inherited": 190
+    },
+    {
+      "path": "src/ios/Shared/ObjCExceptionCatcher.h",
+      "lines": 22,
+      "inherited": 20
+    },
+    {
+      "path": "src/ios/Shared/ObjCExceptionCatcher.m",
+      "lines": 13,
+      "inherited": 12
+    },
+    {
+      "path": "src/ios/Shared/PendingNavigationRequests.swift",
+      "lines": 93,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/PersistentDeviceIdentity.swift",
+      "lines": 171,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/ProcessLogCapture.swift",
+      "lines": 333,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/ProviderUserAgent.swift",
+      "lines": 9,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/AgendaBlock.swift",
+      "lines": 217,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/ArtifactBlock.swift",
+      "lines": 77,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/ChartBlock.swift",
+      "lines": 270,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/ChecklistBlock.swift",
+      "lines": 94,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/ChecklistTickStore.swift",
+      "lines": 64,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/ChoicesBlock.swift",
+      "lines": 87,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/ClockBlock.swift",
+      "lines": 51,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/ContactBlock.swift",
+      "lines": 104,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/CountdownBlock.swift",
+      "lines": 38,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/DocumentBlock.swift",
+      "lines": 24,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/HealthBlock.swift",
+      "lines": 241,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/HomeBlock.swift",
+      "lines": 220,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/LenientDecoding.swift",
+      "lines": 74,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/ReceiptBlock.swift",
+      "lines": 119,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/RecipeBlock.swift",
+      "lines": 39,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/RichBlockAction.swift",
+      "lines": 93,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/RichBlockActionPerformer.swift",
+      "lines": 52,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/ScoreBlock.swift",
+      "lines": 90,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/SenseBlock.swift",
+      "lines": 148,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/StockBlock.swift",
+      "lines": 89,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/TableBlock.swift",
+      "lines": 77,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/TrackBlock.swift",
+      "lines": 138,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/TripBlock.swift",
+      "lines": 70,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/WeatherBlock.swift",
+      "lines": 228,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/RichBlocks/WeatherBlockBuilder.swift",
+      "lines": 101,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/SafeKVCSetTrue.h",
+      "lines": 11,
+      "inherited": 11
+    },
+    {
+      "path": "src/ios/Shared/SafeKVCSetTrue.m",
+      "lines": 16,
+      "inherited": 16
+    },
+    {
+      "path": "src/ios/Shared/SenkoControlIntents.swift",
+      "lines": 68,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/SenkoHomeTask.swift",
+      "lines": 165,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/SenkoWatchProtocol.swift",
+      "lines": 150,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/SenkoWidgetIntents.swift",
+      "lines": 197,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/SenkoWordDictionary.h",
+      "lines": 12,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/SenkoWordDictionary.mm",
+      "lines": 87,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/SentenceBoundaries.swift",
+      "lines": 22,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/ServiceIntegration.swift",
+      "lines": 146,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/SessionBadgeQueue.swift",
+      "lines": 148,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/SharePayload.swift",
+      "lines": 11,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/SharedLanguage.swift",
+      "lines": 71,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Shared/StreamingSessionPool.swift",
+      "lines": 24,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/ExecutionCoordinator.swift",
+      "lines": 138,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RuntimeCPUGovernor.swift",
+      "lines": 81,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RuntimeHostServices.h",
+      "lines": 5,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RuntimeHostServices.m",
+      "lines": 47,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RuntimeMountObserver.swift",
+      "lines": 104,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RuntimeSeed.swift",
+      "lines": 148,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RuntimeTerminalOutput.swift",
+      "lines": 49,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RustCommandExecutor.swift",
+      "lines": 139,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RustNativeInvocation.swift",
+      "lines": 79,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RustNativeRegistry.swift",
+      "lines": 79,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RustRuntimeFiles.swift",
+      "lines": 84,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RustRuntimeKernel.swift",
+      "lines": 331,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RustRuntimeLegacyImport.swift",
+      "lines": 102,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RustRuntimeNativeIO.swift",
+      "lines": 141,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RustRuntimeProcess.swift",
+      "lines": 230,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/RustRuntimeSession.swift",
+      "lines": 160,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/SandboxKernel.swift",
+      "lines": 380,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Terminal/ShellExecutor.swift",
+      "lines": 112,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/Ask/VideosAsk.swift",
+      "lines": 437,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/Ask/VideosAskModel.swift",
+      "lines": 574,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/Core/VideoNativeEncoder.swift",
+      "lines": 137,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/Core/VideoPickerFile.swift",
+      "lines": 25,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/Core/VideoPlayback.swift",
+      "lines": 364,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/Core/VideoSession.swift",
+      "lines": 42,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/Core/VideoTransfer.swift",
+      "lines": 41,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/Core/VideoTypes.swift",
+      "lines": 39,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/Core/VideoVoiceCapture.swift",
+      "lines": 71,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/Core/VideosWorker.swift",
+      "lines": 269,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoAdvancedTools.swift",
+      "lines": 436,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoCommandLabels.swift",
+      "lines": 163,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoContextBar.swift",
+      "lines": 469,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoControls.swift",
+      "lines": 755,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoHistory.swift",
+      "lines": 77,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoHistoryLabelTable.swift",
+      "lines": 255,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoInspector.swift",
+      "lines": 199,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoKeyCommands.swift",
+      "lines": 428,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoMonitor.swift",
+      "lines": 86,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoPreviewGeometry.swift",
+      "lines": 350,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoPreviewOverlay.swift",
+      "lines": 469,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoTimeline.swift",
+      "lines": 1007,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoTitlePanel.swift",
+      "lines": 196,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoTools.swift",
+      "lines": 1026,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoTransitionPanel.swift",
+      "lines": 204,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideoTransport.swift",
+      "lines": 112,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideosChrome.swift",
+      "lines": 172,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideosLayout.swift",
+      "lines": 232,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/UI/VideosScreen.swift",
+      "lines": 1302,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/VideoPreviewModel.swift",
+      "lines": 665,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/VideoPreviewShapes.swift",
+      "lines": 241,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/VideoTitleEditing.swift",
+      "lines": 339,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Videos/VideosModel.swift",
+      "lines": 1330,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ChatComposerParts.swift",
+      "lines": 496,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ChatScreen/AIChatView.swift",
+      "lines": 1646,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ChatScreen/ChatComposerBar.swift",
+      "lines": 202,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ChatScreen/ChatInputPopups.swift",
+      "lines": 387,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ChatScreen/ChatMessagesArea.swift",
+      "lines": 139,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ChatScreen/ChatScreenChrome.swift",
+      "lines": 379,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ChatScreen/ChatScreenModel.swift",
+      "lines": 177,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ChatScreen/ChatScreenModifiers.swift",
+      "lines": 317,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ChatScreen/ChatScreenRules.swift",
+      "lines": 477,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ChatScreen/ChatSessionSheets.swift",
+      "lines": 523,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ChatScreen/ChatToolbar.swift",
+      "lines": 445,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Maps/ChatMapCardView.swift",
+      "lines": 219,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Maps/MapAttachment.swift",
+      "lines": 31,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/Attachments/AttachmentViewProviding.swift",
+      "lines": 17,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/Attachments/AudioAttachment.swift",
+      "lines": 268,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/Attachments/CodeBlockAttachment.swift",
+      "lines": 296,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/Attachments/ImageAttachment.swift",
+      "lines": 607,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/Attachments/MathAttachment.swift",
+      "lines": 313,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/Attachments/MediaViewerWrapper.swift",
+      "lines": 26,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/Attachments/TableAttachment.swift",
+      "lines": 1007,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/Attachments/TableCells.swift",
+      "lines": 596,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/Attachments/ThematicBreakAttachment.swift",
+      "lines": 36,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/Attachments/VideoAttachment.swift",
+      "lines": 264,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/MarkdownNSRenderer.swift",
+      "lines": 1051,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/MarkdownSupport.swift",
+      "lines": 154,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/NativeMediaImageCache.swift",
+      "lines": 165,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SelectableMarkdownTextView+AttachmentViews.swift",
+      "lines": 788,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SelectableMarkdownTextView+Blockquote.swift",
+      "lines": 112,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SelectableMarkdownTextView+Layout.swift",
+      "lines": 633,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SelectableMarkdownTextView+Selection.swift",
+      "lines": 686,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SelectableMarkdownTextView.swift",
+      "lines": 342,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SelectableMarkdownTheme.swift",
+      "lines": 71,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SelectableMarkdownView+Coordinator.swift",
+      "lines": 299,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SelectableMarkdownView+Sizing.swift",
+      "lines": 532,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SelectableMarkdownView+Update.swift",
+      "lines": 679,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SelectableMarkdownView+Watchdog.swift",
+      "lines": 79,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SelectableMarkdownView.swift",
+      "lines": 88,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SenkoLayoutManager.swift",
+      "lines": 162,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/Markdown/SenkoToast.swift",
+      "lines": 80,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/MemoryInspectorState.swift",
+      "lines": 131,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/AgendaCard.swift",
+      "lines": 341,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/ArtifactCardView.swift",
+      "lines": 85,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/ChartBlockViews.swift",
+      "lines": 273,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/ChecklistCard.swift",
+      "lines": 229,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/ChoicesBlockViews.swift",
+      "lines": 177,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/ClockCardView.swift",
+      "lines": 116,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/ContactCardView.swift",
+      "lines": 121,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/CountdownCardView.swift",
+      "lines": 95,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/DocumentCardView.swift",
+      "lines": 98,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/HealthBlockViews.swift",
+      "lines": 275,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/HomeCardView.swift",
+      "lines": 447,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/HostedCardAttachment.swift",
+      "lines": 162,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/ReceiptCardView.swift",
+      "lines": 239,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/RecipeCardView.swift",
+      "lines": 210,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/RichBlockActionRouter.swift",
+      "lines": 50,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/RichBlockFences.swift",
+      "lines": 82,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/RichBlockRegistry.swift",
+      "lines": 37,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/RichCardActions.swift",
+      "lines": 216,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/ScoreCardView.swift",
+      "lines": 267,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/SenseBlockViews.swift",
+      "lines": 218,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/StockCardView.swift",
+      "lines": 277,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/TableCardView.swift",
+      "lines": 143,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/TrackCardView.swift",
+      "lines": 289,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/TripCardView.swift",
+      "lines": 174,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/WeatherCardModel.swift",
+      "lines": 142,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/RichBlocks/WeatherCardView.swift",
+      "lines": 325,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/SessionMemoryView.swift",
+      "lines": 140,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ToolLive/FloatingToolBar.swift",
+      "lines": 346,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ToolLive/ToolLiveCards.swift",
+      "lines": 754,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ToolLive/ToolLiveModel.swift",
+      "lines": 403,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ToolLive/ToolLiveSheet.swift",
+      "lines": 340,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ToolLive/ToolLiveSupport.swift",
+      "lines": 60,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ToolLive/ToolOutputText.swift",
+      "lines": 282,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/ToolLive/ToolSheetChrome.swift",
+      "lines": 282,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Chat/WaitBanner.swift",
+      "lines": 50,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/ChatDataSettings.swift",
+      "lines": 194,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/EditorKit/EditorAskCard.swift",
+      "lines": 500,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/EditorKit/EditorControls.swift",
+      "lines": 387,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/EditorKit/EditorHeaderRules.swift",
+      "lines": 91,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/EditorKit/EditorHistoryList.swift",
+      "lines": 160,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/EditorKit/EditorPanelTabs.swift",
+      "lines": 63,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/EditorKit/EditorTransformBox.swift",
+      "lines": 132,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/EditorKit/SuiteControls.swift",
+      "lines": 178,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/EditorKit/SuiteFileThumbnail.swift",
+      "lines": 141,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/EditorKit/SuitePreviewWork.swift",
+      "lines": 64,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/ExportPreviewSheet.swift",
+      "lines": 208,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/FolderIcons.swift",
+      "lines": 73,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/FolderSheets.swift",
+      "lines": 310,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/LaunchDestination.swift",
+      "lines": 64,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/ModelEditorAdapter.swift",
+      "lines": 66,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/ModelEditorFields.swift",
+      "lines": 119,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/ModelEditorPolicy.swift",
+      "lines": 108,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/ModelPickerConfiguration.swift",
+      "lines": 128,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/ModelPickerInventory.swift",
+      "lines": 141,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/ProviderDetailAccount.swift",
+      "lines": 74,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/ProviderDetailActivity.swift",
+      "lines": 54,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/ProviderDetailSettings.swift",
+      "lines": 82,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/ProviderSetupDraft.swift",
+      "lines": 86,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/ProviderSetupServices.swift",
+      "lines": 36,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/ProviderSetupSession.swift",
+      "lines": 88,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/QuickTestAudioClip.swift",
+      "lines": 101,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/QuickTestRequests.swift",
+      "lines": 77,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Providers/QuickTestSession.swift",
+      "lines": 76,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Rootfs/RootfsManagementView.swift",
+      "lines": 208,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/SenkoCameraARMeasure.swift",
+      "lines": 242,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/SenkoCameraCapture.swift",
+      "lines": 413,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/SenkoCameraDraft.swift",
+      "lines": 245,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/SenkoCameraImageProcessor.swift",
+      "lines": 35,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/SenkoCameraLiveText.swift",
+      "lines": 299,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/SenkoCameraTaskView.swift",
+      "lines": 1214,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/SenkoHome.swift",
+      "lines": 2576,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/SenkoVoiceView.swift",
+      "lines": 1808,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/SessionActions.swift",
+      "lines": 116,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/SessionNavigation.swift",
+      "lines": 141,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/SessionSheets.swift",
+      "lines": 270,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/AppearanceSettingsAdapter.swift",
+      "lines": 30,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/AppearanceSettingsModel.swift",
+      "lines": 59,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/AppearanceSettingsView.swift",
+      "lines": 440,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/AutomationsView.swift",
+      "lines": 218,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/BackgroundSettingsAdapter.swift",
+      "lines": 126,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/BackgroundSettingsModel.swift",
+      "lines": 143,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/IntegrationsView.swift",
+      "lines": 247,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/LocalModelsSettingsView.swift",
+      "lines": 119,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/PermissionSettingsAdapter.swift",
+      "lines": 41,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/PermissionSettingsModel.swift",
+      "lines": 67,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/SettingsNavigationState.swift",
+      "lines": 83,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/Settings/SettingsSheet.swift",
+      "lines": 244,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/VoiceTranslate.swift",
+      "lines": 319,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/Views/WindowMetrics.swift",
+      "lines": 373,
+      "inherited": 0
+    },
+    {
+      "path": "src/ios/WebApp/WebAppHtmlMetadata.swift",
+      "lines": 152,
+      "inherited": 152
+    },
+    {
+      "path": "src/ios/WebApp/WebAppIconCache.swift",
+      "lines": 4,
+      "inherited": 4
+    },
+    {
+      "path": "src/ios/WebApp/WebAppPathClassifier.swift",
+      "lines": 83,
+      "inherited": 77
+    },
+    {
+      "path": "src/ios/WebApp/WebAppPathResolver.swift",
+      "lines": 142,
+      "inherited": 137
+    },
+    {
+      "path": "src/ios/WebApp/WebAppShortcut.swift",
+      "lines": 107,
+      "inherited": 106
+    }
+  ]
+}

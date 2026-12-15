@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <color name="senko_launch_background">#201E1A</color>
+    <color name="senko_launch_accent">#FFAB7D</color>
+    <style name="Theme.Senko" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/senko_launch_background</item>
+        <item name="android:colorBackground">@color/senko_launch_background</item>
+        <item name="android:statusBarColor">@color/senko_launch_background</item>
+        <item name="android:navigationBarColor">@color/senko_launch_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:alertDialogTheme">@style/Theme.Senko.AlertDialog</item>
+    </style>
+
+    <!-- View dialogs (crash recovery, permission gates): Senko paper, copper actions, sentence case. -->
+    <style name="Theme.Senko.AlertDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/senko_launch_accent</item>
+        <item name="android:colorBackground">@color/senko_launch_background</item>
+        <item name="android:buttonBarButtonStyle">@style/Widget.Senko.DialogButton</item>
+        <item name="android:dialogCornerRadius" tools:targetApi="p">24dp</item>
+    </style>
+</resources>

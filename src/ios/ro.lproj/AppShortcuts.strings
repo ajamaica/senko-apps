@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Romanian). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "Întreabă ${applicationName}";
+"Ask ${applicationName} a question" = "Pune o întrebare lui ${applicationName}";
+"Talk to ${applicationName}" = "Vorbește cu ${applicationName}";
+"New ${applicationName} chat" = "Conversație nouă ${applicationName}";
+"Run a ${applicationName} quick task" = "Rulează o sarcină rapidă ${applicationName}";
+"Use ${applicationName} quick task" = "Folosește o sarcină rapidă ${applicationName}";
+"Run ${task} in ${applicationName}" = "Rulează ${task} în ${applicationName}";
+"Send a prompt to ${applicationName}" = "Trimite un prompt către ${applicationName}";
+"Ask ${applicationName} something" = "Întreabă ${applicationName} ceva";
+"Start a ${applicationName} task" = "Începe o sarcină ${applicationName}";
+"List ${applicationName} sessions" = "Listează sesiunile ${applicationName}";
+"Show ${applicationName} chats" = "Arată conversațiile ${applicationName}";
+"Follow up a ${applicationName} session" = "Urmărește o sesiune ${applicationName}";
+"Continue a ${applicationName} session" = "Continuă o sesiune ${applicationName}";
+"Open a ${applicationName} session" = "Deschide o sesiune ${applicationName}";
+"Open ${session} in ${applicationName}" = "Deschide ${session} în ${applicationName}";
+"Continue ${session} in ${applicationName}" = "Continuă ${session} în ${applicationName}";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "Deschide un artefact în ${applicationName}";
+"Open ${artifact} in ${applicationName}" = "Deschide ${artifact} în ${applicationName}";
+"Start a voice conversation with ${applicationName}" = "Începe o conversație vocală cu ${applicationName}";
+"Speak to ${applicationName}" = "Spune-i lui ${applicationName}";
+"Stop the current ${applicationName} task" = "Oprește sarcina curentă ${applicationName}";
+"Stop a task in ${applicationName}" = "Oprește o sarcină în ${applicationName}";

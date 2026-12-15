@@ -1,0 +1,21 @@
+## blocks
+Paragraph raw="    leading spaces paragraph\ntrailing spaces\n\ttab start\nline with only spaces follows"
+  inline "    leading spaces paragraph\ntrailing spaces\n\ttab start\nline with only spaces follows"
+Paragraph raw="end"
+  inline "end"
+## inline
+- "    leading spaces paragraph\ntrailing spaces\n\ttab start\nline with only spaces follows"
+    text="    leading spaces paragraph\ntrailing spaces\n\ttab start\nline with only spaces follows"
+    
+- "end"
+    text="end"
+    
+## fragments
+- "    leading spaces paragraph\ntrailing spaces\n\ttab start\nline with only spaces follows"
+- "end"
+## coalesced(2000)
+- "    leading spaces paragraph\ntrailing spaces\n\ttab start\nline with only spaces follows\n\nend"
+## coalesced(40)
+- "    leading spaces paragraph\ntrailing spaces\n\ttab start\nline with only spaces follows"
+- "end"
+## safeSplit=0

@@ -1,0 +1,16 @@
+[
+  {
+    "ref": "ff45230d3ff59f324818f71e8f4c0c59cfae2b09",
+    "path": "src/ios/Providers/Voice/AudioSessionCoordinator.swift",
+    "sha256": "27f42bfd301eac81c23c272200d7bc95490b858d666ecf9fd64e9f0ed8806421",
+    "lines": 336,
+    "inherited": 335
+  },
+  {
+    "ref": "ff45230d3ff59f324818f71e8f4c0c59cfae2b09",
+    "path": "src/ios/Providers/Voice/VoiceActivityDetector.swift",
+    "sha256": "4e2d366393b13ed5c2224e23f7fc56113ca55c66477d49e1ae7fbb73ee344e05",
+    "lines": 804,
+    "inherited": 786
+  }
+]

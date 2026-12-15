@@ -1,0 +1,116 @@
+## blocks
+Table raw="| Name | Role | Amount |\n|------|:----:|-------:|\n| Alice Smith | Engineer | 1,200 |\n| 张三 | 项目经理 | $5 |\n| | empty first | |\n| pipes | a \\| b | `x|y` |" headers="Name\u0001Role\u0001Amount" rows="4" row0="Alice Smith\u0001Engineer\u00011,200" row1="张三\u0001项目经理\u0001$5" row2="\u0001empty first\u0001" row3="pipes\u0001a \\\u0001b\u0001`x\u0001y`"
+  inline "Name"
+  inline "Role"
+  inline "Amount"
+  inline "Alice Smith"
+  inline "Engineer"
+  inline "1,200"
+  inline "张三"
+  inline "项目经理"
+  inline "$5"
+  inline ""
+  inline "empty first"
+  inline ""
+  inline "pipes"
+  inline "a \\"
+  inline "b"
+  inline "`x"
+  inline "y`"
+Paragraph raw="Trailing text after table."
+  inline "Trailing text after table."
+Table raw="no | leading pipe\n--- | ---\na | b" headers="no\u0001leading pipe" rows="1" row0="a\u0001b"
+  inline "no"
+  inline "leading pipe"
+  inline "a"
+  inline "b"
+Table raw="| only header |\n|---|" headers="only header" rows="0"
+  inline "only header"
+Paragraph raw="Not a table | because no separator\nnext line"
+  inline "Not a table | because no separator\nnext line"
+## inline
+- "Name"
+    text="Name"
+    
+- "Role"
+    text="Role"
+    
+- "Amount"
+    text="Amount"
+    
+- "Alice Smith"
+    text="Alice Smith"
+    
+- "Engineer"
+    text="Engineer"
+    
+- "1,200"
+    text="1,200"
+    
+- "张三"
+    text="张三"
+    
+- "项目经理"
+    text="项目经理"
+    
+- "$5"
+    text="$5"
+    
+- ""
+    text=""
+    
+- "empty first"
+    text="empty first"
+    
+- ""
+    text=""
+    
+- "pipes"
+    text="pipes"
+    
+- "a \\"
+    text="a \\"
+    
+- "b"
+    text="b"
+    
+- "`x"
+    text="`x"
+    
+- "y`"
+    text="y`"
+    
+- "Trailing text after table."
+    text="Trailing text after table."
+    
+- "no"
+    text="no"
+    
+- "leading pipe"
+    text="leading pipe"
+    
+- "a"
+    text="a"
+    
+- "b"
+    text="b"
+    
+- "only header"
+    text="only header"
+    
+- "Not a table | because no separator\nnext line"
+    text="Not a table | because no separator\nnext line"
+    
+## fragments
+- "| Name | Role | Amount |\n|------|:----:|-------:|\n| Alice Smith | Engineer | 1,200 |\n| 张三 | 项目经理 | $5 |\n| | empty first | |\n| pipes | a \\| b | `x|y` |\nTrailing text after table."
+- "no | leading pipe\n--- | ---\na | b"
+- "| only header |\n|---|"
+- "Not a table | because no separator\nnext line"
+## coalesced(2000)
+- "| Name | Role | Amount |\n|------|:----:|-------:|\n| Alice Smith | Engineer | 1,200 |\n| 张三 | 项目经理 | $5 |\n| | empty first | |\n| pipes | a \\| b | `x|y` |\nTrailing text after table.\n\nno | leading pipe\n--- | ---\na | b\n\n| only header |\n|---|\n\nNot a table | because no separator\nnext line"
+## coalesced(40)
+- "| Name | Role | Amount |\n|------|:----:|-------:|\n| Alice Smith | Engineer | 1,200 |\n| 张三 | 项目经理 | $5 |\n| | empty first | |\n| pipes | a \\| b | `x|y` |\nTrailing text after table."
+- "no | leading pipe\n--- | ---\na | b"
+- "| only header |\n|---|"
+- "Not a table | because no separator\nnext line"
+## safeSplit=25

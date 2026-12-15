@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Modele pe dispozitiv</string>
+    <string name="local_models_provider_label">Pe dispozitiv</string>
+    <string name="local_models_model_label">Pe dispozitiv · %1$s</string>
+    <string name="local_models_entry_subtitle">Descarcă modele deschise care rulează offline pe acest telefon</string>
+    <string name="local_models_intro">Descarcă modele deschise care rulează offline pe acest telefon. Modelele instalate apar în selectorul de modele. Nu e nevoie de cheie API.</string>
+    <string name="local_models_footer">Modelele se descarcă de pe Hugging Face. Doar chat text și instrumente ale telefonului; atașamentele imagine nu sunt acceptate. Modelele mai mici greșesc mai des.</string>
+    <string name="local_models_summary_qwen3_0_6b">Cea mai mică descărcare. Doar chaturi scurte, fără instrumentele telefonului.</string>
+    <string name="local_models_summary_qwen3_1_7b">Rapid și mic. Bun pentru chaturi scurte și instrumentele telefonului.</string>
+    <string name="local_models_summary_gemma4_e2b">Răspunsuri mai bune. Necesită un telefon mai nou.</string>
+    <string name="local_models_summary_gemma4_e4b">Cel mai capabil. Ideal pe telefoane cu 12 GB de memorie.</string>
+    <string name="local_models_status_size">Descărcare de %1$s</string>
+    <string name="local_models_status_installed">Instalat · %1$s</string>
+    <string name="local_models_status_downloading">Se descarcă · %1$s din %2$s</string>
+    <string name="local_models_status_verifying">Se verifică descărcarea…</string>
+    <string name="local_models_status_too_big">Necesită %1$d GB de memorie. Acest telefon are %2$d GB.</string>
+    <string name="local_models_download">Descarcă</string>
+    <string name="local_models_delete_title">Ștergi %1$s?</string>
+    <string name="local_models_delete_message">Eliberează %1$s. Îl poți descărca din nou mai târziu.</string>
+    <string name="local_models_download_failed">Descărcarea a eșuat. Încearcă din nou.</string>
+    <string name="local_models_error_space">Spațiu liber insuficient pentru %1$s.</string>
+    <string name="local_models_error_http">Descărcarea a eșuat (HTTP %1$d). Încearcă mai târziu.</string>
+    <string name="local_models_error_corrupt">%1$s nu s-a descărcat corect. Descarcă-l din nou.</string>
+    <string name="local_models_error_unknown">Acest model pe dispozitiv nu mai este disponibil.</string>
+    <string name="local_models_error_not_downloaded">%1$s nu este descărcat pe acest telefon. Descarcă-l din setările Modele pe dispozitiv.</string>
+    <string name="local_models_error_memory">%1$s necesită cel puțin %2$d GB de memorie. Alege un model pe dispozitiv mai mic.</string>
+    <string name="local_models_error_load">%1$s nu a putut fi încărcat pe acest telefon.</string>
+    <string name="local_models_error_generation">Modelul pe dispozitiv s-a oprit cu o eroare. Încearcă din nou sau alege alt model.</string>
+    <string name="local_models_error_empty">Modelul pe dispozitiv nu a răspuns. Reformulează, începe un chat nou sau alege alt model.</string>
+</resources>

@@ -1,0 +1,272 @@
+import XCTest
+@testable import Senko
+
+/// Ask Senko in the Browser (spec 2026-11-25 §4.2, §4.5, §4.6): the panel's model on a scripted chat. The Home browser
+/// lends its pool to the Browser chat while the panel is open and takes it back on close; a chat-opened browser only
+/// lends its tools to that chat, whose run outlives the panel (Review Focus #1); a Browser chat that runs with the
+/// browser closed uses its own hidden pool (Review Focus #2); the empty-state suggestions follow the page.
+@MainActor
+final class BrowserAskModelTests: XCTestCase {
+    private typealias S = AgentScript
+    private var h: AgentLoopHarness!
+    private var pool: BrowserTabPool!
+    private var ui: FakeBrowserHostUI!
+    private var bookmarks: BrowserBookmarkStore!
+    private var history: BrowserHistoryStore!
+    private var folder: URL!
+    private var model: BrowserAskModel?
+    private var savedActive: String?
+
+    override func setUp() async throws {
+        savedActive = AIChatViewModel.activeSessionId
+        AIChatViewModel.activeSessionId = "other"
+        h = AgentLoopHarness()
+        await h.start()
+        h.vm.kernelStatus = .booted
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("BrowserAskModelTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        bookmarks = BrowserBookmarkStore(fileURL: folder.appendingPathComponent("bookmarks.json"))
+        history = BrowserHistoryStore(fileURL: folder.appendingPathComponent("history.json"))
+        pool = BrowserTabPool()
+        pool.createTab(id: 1, inUse: false, restore: false)
+        pool.selectedTabId = 1
+        ui = FakeBrowserHostUI()
+    }
+
+    override func tearDown() async throws {
+        model?.close()
+        model = nil
+        h.vm.detach()
+        if let pool { h.vm.returnBrowserPool(pool) }
+        for t in pool?.tabs ?? [] { _ = pool.closeTab(id: t.id) }
+        await h.stop()
+        h = nil
+        if let folder { try? FileManager.default.removeItem(at: folder) }
+        pool = nil; ui = nil; bookmarks = nil; history = nil
+        AIChatViewModel.activeSessionId = savedActive
+    }
+
+    private func makeModel(_ target: BrowserAskModel.Target) -> BrowserAskModel {
+        let vm = h.vm!
+        let model = BrowserAskModel(pool: pool, target: target, ui: ui, bookmarks: bookmarks, history: history,
+                                    loadVM: { _ in vm })
+        self.model = model
+        return model
+    }
+
+    // MARK: Targets
+
+    func testHomeOpenBorrowsAndCloseReturns() async throws {
+        let model = makeModel(.home)
+        await model.open()
+        XCTAssertTrue(model.isOpen)
+        XCTAssertNotNil(model.host)
+        XCTAssertTrue(h.vm.isEmbedded, "the Home browser's chat is the Browser document's")
+        XCTAssertEqual(h.vm.documentRef, BrowserEditorHost.documentRef)
+        XCTAssertTrue(h.vm.browserTabPool === pool, "the Browser chat drives the Home tabs while the panel is open")
+        XCTAssertTrue(pool.followsVisibleTab)
+
+        model.close()
+        XCTAssertFalse(model.isOpen)
+        XCTAssertNil(model.host, "the host is released and dropped")
+        XCTAssertFalse(pool.followsVisibleTab, "the release gave the visible-tab routing back")
+        XCTAssertTrue(h.vm.browserTabPool === h.vm.ownBrowserTabPool, "the pool went back to the Home browser")
+        XCTAssertNil(h.vm.editorHost)
+    }
+
+    /// Minimize hides the Home panel and leaves everything attached: the run goes on, the pool stays lent, and the Ask
+    /// ring shows while it works. Ask brings the panel back; a close still ends it all.
+    func testHomeMinimizeKeepsTheRunGoing() async throws {
+        let model = makeModel(.home)
+        await model.open()
+        h.provider.script(.stall(S.text("done") + [S.endTurn]))
+        h.vm.inputText = "find the deals page"
+        h.vm.send()
+        let started = await h.waitUntil(timeout: 20) { self.h.provider.requests.count >= 1 && self.h.vm.isProcessing }
+        XCTAssertTrue(started)
+
+        model.minimize()
+        XCTAssertTrue(model.isOpen)
+        XCTAssertTrue(model.isMinimized)
+        XCTAssertFalse(model.isShowing, "the panel is hidden")
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertTrue(h.vm.isProcessing, "minimizing doesn't stop the run")
+        XCTAssertTrue(model.isWorking, "the Ask button rings while Senko works")
+        XCTAssertNotNil(model.host)
+        XCTAssertTrue(h.vm.browserTabPool === pool, "the pool stays lent")
+
+        await model.open()
+        XCTAssertTrue(model.isShowing, "Ask brings the panel back")
+        XCTAssertFalse(model.isMinimized)
+
+        h.provider.releaseStalls()
+        let finished = await h.waitUntil(timeout: 20) { !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+        XCTAssertFalse(model.isWorking)
+
+        model.minimize()
+        model.close()
+        XCTAssertFalse(model.isOpen)
+        XCTAssertFalse(model.isMinimized, "a close clears minimized")
+        XCTAssertTrue(h.vm.browserTabPool === h.vm.ownBrowserTabPool, "the pool went back to the Home browser")
+    }
+
+    func testMinimizeWhenClosedDoesNothing() {
+        let model = makeModel(.home)
+        model.minimize()
+        XCTAssertFalse(model.isMinimized)
+        XCTAssertFalse(model.isShowing)
+    }
+
+    /// C4 + Review Focus #1: a chat-opened browser attaches tools-only to the chat that owns the pool; closing the panel
+    /// mid-run leaves that chat's run going and never makes a Browser document draft.
+    func testChatTargetIsToolsOnly() async throws {
+        let model = makeModel(.chat(h.vm))
+        await model.open()
+        XCTAssertTrue(model.isOpen)
+        XCTAssertFalse(h.vm.isEmbedded)
+        XCTAssertEqual(h.vm.editorAttachMode, .toolsOnly)
+        XCTAssertNil(h.vm.documentRef, "the chat stays a normal chat")
+        XCTAssertTrue(h.vm.browserTabPool === h.vm.ownBrowserTabPool, "a chat's browser is its own pool: nothing borrowed")
+
+        h.provider.script(.stall(S.text("done") + [S.endTurn]))
+        h.vm.inputText = "what's on this page?"
+        h.vm.send()
+        let started = await h.waitUntil(timeout: 20) { self.h.provider.requests.count >= 1 && self.h.vm.isProcessing }
+        XCTAssertTrue(started)
+
+        model.close()
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertTrue(h.vm.isProcessing, "closing the panel doesn't stop the chat's run")
+        XCTAssertNil(h.vm.editorHost)
+        XCTAssertFalse(ViewModelCache.shared.hasDraft(for: BrowserEditorHost.documentRef), "no Browser document draft")
+        h.provider.releaseStalls()
+        let finished = await h.waitUntil(timeout: 20) { !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+    }
+
+    /// Review Focus #2: the Browser chat sent from the panel, then the panel closed; a later run of the same chat (from
+    /// the chat list, the browser closed) uses the chat's own hidden pool, never the Home tabs.
+    func testBrowserChatSentWithBrowserClosedUsesOwnPool() async throws {
+        let model = makeModel(.home)
+        await model.open()
+        h.provider.script(.reply(S.text("Hello") + [S.endTurn]), .reply(S.text("Again") + [S.endTurn]))
+        h.vm.inputText = "hi"
+        h.vm.send()
+        let first = await h.waitUntil(timeout: 20) { self.h.provider.requests.count >= 1 && !self.h.vm.isProcessing }
+        XCTAssertTrue(first)
+        XCTAssertNotNil(h.vm.sessionId, "the send made the session")
+        model.close()
+
+        h.vm.inputText = "again"
+        h.vm.send()
+        let second = await h.waitUntil(timeout: 20) { self.h.provider.requests.count >= 2 && !self.h.vm.isProcessing }
+        XCTAssertTrue(second)
+        XCTAssertTrue(h.vm.browserTabPool === h.vm.ownBrowserTabPool)
+        XCTAssertFalse(h.vm.browserTabPool === pool)
+    }
+
+    /// Final fix wave (minor 7): a model dropped while open, as when an iPad scene is destroyed without onDisappear,
+    /// still gives the Home pool back and releases its host (no dead window's pool left borrowed, no deinit assert).
+    func testDroppedOpenModelReturnsPoolAndReleasesHost() async throws {
+        let vm = h.vm!
+        var dropped: BrowserAskModel? = BrowserAskModel(pool: pool, target: .home, ui: ui, bookmarks: bookmarks,
+                                                        history: history, loadVM: { _ in vm })
+        await dropped?.open()
+        weak var host = dropped?.host
+        XCTAssertNotNil(host)
+        XCTAssertTrue(vm.browserTabPool === pool)
+        weak var gone = dropped
+        dropped = nil
+        XCTAssertNil(gone, "nothing else keeps the model")
+        for _ in 0..<200 where vm.browserTabPool === pool || host?.released == false {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertTrue(vm.browserTabPool === vm.ownBrowserTabPool, "the Home pool went back")
+        XCTAssertFalse(pool.followsVisibleTab, "the host was released")
+        XCTAssertNil(vm.editorHost, "the session closed")
+        XCTAssertTrue(host?.released ?? true, "the host was released before it went")
+    }
+
+    /// Final fix wave (minor 8), parity with Android: a browser opened from an editor's panel chat (embedded) has no Ask;
+    /// a normal chat's browser asks tools-only on that chat.
+    func testEmbeddedChatsBrowserHasNoAsk() async throws {
+        guard case .chat(let target)? = BrowserAskModel.Target.forChat(h.vm) else { return XCTFail("a normal chat asks") }
+        XCTAssertTrue(target === h.vm)
+        let model = makeModel(.home)
+        await model.open()
+        XCTAssertTrue(h.vm.isEmbedded)
+        XCTAssertNil(BrowserAskModel.Target.forChat(h.vm), "an editor's panel chat gets no Ask in its browser")
+    }
+
+    /// Fix round 1, item 2: two windows' Home browsers share the Browser chat. Window A closing its panel after window B
+    /// opened one leaves B's borrow and B's host in place.
+    func testOlderPanelCloseKeepsNewerBorrow() async throws {
+        let other = BrowserTabPool()
+        defer { for t in other.tabs { _ = other.closeTab(id: t.id) } }
+        let vm = h.vm!
+        let a = makeModel(.home)
+        let b = BrowserAskModel(pool: other, target: .home, ui: ui, bookmarks: bookmarks, history: history,
+                                loadVM: { _ in vm })
+        await a.open()
+        await b.open()
+        XCTAssertTrue(vm.browserTabPool === other)
+        a.close()
+        XCTAssertTrue(vm.browserTabPool === other, "B's pool stays borrowed")
+        XCTAssertTrue(vm.editorHost === b.host, "B's host stays attached")
+        b.close()
+        XCTAssertTrue(vm.browserTabPool === vm.ownBrowserTabPool)
+    }
+
+    /// Fix round 1, minor 3: a panel request the Home browser never took expires, so a later ordinary open has no panel.
+    func testAskRequestExpires() {
+        let start = Date()
+        BrowserEditorDocuments.noteAskRequest(at: start)
+        XCTAssertTrue(BrowserEditorDocuments.takeAskRequest(now: start.addingTimeInterval(1)))
+        XCTAssertFalse(BrowserEditorDocuments.takeAskRequest(now: start.addingTimeInterval(1)), "taken once")
+        BrowserEditorDocuments.noteAskRequest(at: start)
+        XCTAssertFalse(BrowserEditorDocuments.takeAskRequest(now: start.addingTimeInterval(30)), "expired")
+    }
+
+    // MARK: Suggestions
+
+    /// No form and one tab: Summarize, Add to favorites, Find. A form and two tabs: all five. A favorite hides its row.
+    func testSuggestionsFollowPage() async throws {
+        let model = makeModel(.home)
+        await model.open()
+        let host = try XCTUnwrap(model.host)
+        try await loadPage(tab: 1, "<p>Plain page</p>", url: "https://example.com/plain")
+        await host.refreshSuggestions()
+        XCTAssertEqual(host.state.suggestions.map(\.id), ["summarize", "addFavorite", "find"])
+        XCTAssertEqual(host.state.suggestions.map(\.symbol), ["doc.text.magnifyingglass", "star", "magnifyingglass"])
+
+        try await loadPage(tab: 1, "<form><input name=name><input type=email name=mail></form>",
+                           url: "https://example.com/form")
+        pool.createTab(id: 2, inUse: false, restore: false)
+        await host.refreshSuggestions()
+        XCTAssertEqual(host.state.suggestions.map(\.id), ["summarize", "fillForm", "addFavorite", "find", "closeOtherTabs"])
+        XCTAssertEqual(host.state.suggestions.first { $0.id == "fillForm" }?.symbol, "pencil.and.list.clipboard")
+        XCTAssertEqual(host.state.suggestions.first { $0.id == "closeOtherTabs" }?.symbol, "xmark.square")
+        XCTAssertFalse(host.state.suggestions.contains { $0.prompt.isEmpty })
+        XCTAssertEqual(host.state.suggestions.filter { !$0.sends }.map(\.id), ["find"],
+                       "Find needs a search term: it fills the composer instead of sending")
+
+        bookmarks.add(url: try XCTUnwrap(pool.tab(1)?.manager.currentURL), title: "Form")
+        await host.refreshSuggestions()
+        XCTAssertFalse(host.state.suggestions.contains { $0.id == "addFavorite" }, "already a favorite")
+    }
+
+    /// Loads `html` into `tab` and waits until it is up, with `url` as its address.
+    private func loadPage(tab id: Int, _ html: String, url: String) async throws {
+        let manager = try XCTUnwrap(pool.tab(id)?.manager)
+        let token = "p" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        manager.webView.loadHTMLString(html + "<p id=\(token)>ready</p>", baseURL: nil)
+        var ready = false
+        for _ in 0..<100 where !ready {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            ready = ((try? await manager.webView.evaluateJavaScript("document.getElementById('\(token)') !== null")) as? Bool) == true
+        }
+        XCTAssertTrue(ready, "the local page loaded")
+        manager.currentURL = url
+    }
+}

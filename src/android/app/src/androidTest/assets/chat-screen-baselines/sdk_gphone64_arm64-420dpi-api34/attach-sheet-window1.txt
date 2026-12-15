@@ -1,0 +1,9 @@
+desc=Close sheet click @0,0 1080x2400
+desc=Drag handle @498,1594 84x11
+text=Add attachment @63,1663 324x63
+click @63,1769 954x147
+  text=Take photo @195,1808 229x69
+click @63,1948 954x147
+  text=Photos & videos @195,1987 330x69
+click @63,2127 954x147
+  text=Choose file @195,2166 236x69

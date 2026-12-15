@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko использует вашу геопозицию, чтобы запускать автоматизации в выбранных местах и продолжать задачи в фоновом режиме.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko использует вашу геопозицию, чтобы запускать автоматизации в выбранных местах и продолжать задачи в фоновом режиме.";
+"NSCalendarsUsageDescription" = "Разрешите Senko читать и изменять события календаря по вашему запросу.";
+"NSCalendarsFullAccessUsageDescription" = "Разрешите Senko читать и изменять события календаря по вашему запросу.";
+"NSRemindersUsageDescription" = "Разрешите Senko читать и изменять напоминания по вашему запросу.";
+"NSRemindersFullAccessUsageDescription" = "Разрешите Senko читать и изменять напоминания по вашему запросу.";
+"NSCameraUsageDescription" = "Используйте камеру для добавления фото в чаты и сканирования кодов.";
+"NSPhotoLibraryUsageDescription" = "Разрешите Senko читать вашу медиатеку для выполнения запрошенных задач.";
+"NSPhotoLibraryAddUsageDescription" = "Сохраняйте изображения и видео из Senko в вашу медиатеку.";
+"NSHealthShareUsageDescription" = "Разрешите Senko читать данные о здоровье для выполнения запрошенных задач.";
+"NSHealthUpdateUsageDescription" = "Разрешите Senko добавлять данные о здоровье по вашему запросу.";
+"NSContactsUsageDescription" = "Разрешите Senko искать и обновлять контакты по вашему запросу.";
+"NSAppleMusicUsageDescription" = "Разрешите Senko просматривать музыкальную медиатеку и управлять воспроизведением по вашему запросу.";
+"NSMicrophoneUsageDescription" = "Записывайте голос для голосовых сообщений и разговоров.";
+"NSSpeechRecognitionUsageDescription" = "Преобразуйте речь в текст сообщений.";
+"NSHomeKitUsageDescription" = "Разрешите Senko проверять аксессуары приложения «Дом» и управлять ими по вашему запросу.";
+"NSAlarmKitUsageDescription" = "Разрешите Senko создавать будильники и управлять ими по вашему запросу.";
+"NSLocalNetworkUsageDescription" = "Подключайтесь к поставщикам ИИ и другим сервисам в локальной сети.";
+"NSMotionUsageDescription" = "Читайте данные датчиков движения для выполнения запрошенных задач.";

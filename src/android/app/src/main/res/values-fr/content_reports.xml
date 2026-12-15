@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Signaler la réponse</string>
+    <string name="report_image_menu">Signaler l’image</string>
+    <string name="report_more_actions">Plus</string>
+    <string name="report_reply_title">Signaler cette réponse</string>
+    <string name="report_image_title">Signaler cette image</string>
+    <string name="report_reply_body">Expliquez-nous le problème. La réponse sera envoyée à l’équipe Senko pour examen.</string>
+    <string name="report_image_body">Expliquez-nous le problème. Une petite copie de l’image sera envoyée à l’équipe Senko pour examen.</string>
+    <string name="report_reason_offensive">Contenu offensant ou haineux</string>
+    <string name="report_reason_sexual">Contenu sexuel</string>
+    <string name="report_reason_violent">Contenu violent ou dangereux</string>
+    <string name="report_reason_harassment">Harcèlement ou intimidation</string>
+    <string name="report_reason_misleading">Informations fausses ou trompeuses</string>
+    <string name="report_reason_other">Autre motif</string>
+    <string name="report_note_label">Détails (facultatif)</string>
+    <string name="report_send">Envoyer le signalement</string>
+    <string name="report_sent_toast">Merci. Nous examinerons votre signalement.</string>
+    <string name="report_failed_toast">Impossible d’envoyer le signalement. Vérifiez votre connexion et réessayez.</string>
+</resources>

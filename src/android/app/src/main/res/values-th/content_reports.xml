@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">รายงานคำตอบ</string>
+    <string name="report_image_menu">รายงานรูปภาพ</string>
+    <string name="report_more_actions">เพิ่มเติม</string>
+    <string name="report_reply_title">รายงานคำตอบนี้</string>
+    <string name="report_image_title">รายงานรูปภาพนี้</string>
+    <string name="report_reply_body">บอกเราว่ามีปัญหาอะไร ระบบจะส่งคำตอบนี้ให้ทีม Senko ตรวจสอบ</string>
+    <string name="report_image_body">บอกเราว่ามีปัญหาอะไร ระบบจะส่งสำเนารูปภาพขนาดเล็กให้ทีม Senko ตรวจสอบ</string>
+    <string name="report_reason_offensive">เนื้อหาที่ไม่เหมาะสมหรือแสดงความเกลียดชัง</string>
+    <string name="report_reason_sexual">เนื้อหาทางเพศ</string>
+    <string name="report_reason_violent">เนื้อหาที่รุนแรงหรือเป็นอันตราย</string>
+    <string name="report_reason_harassment">การคุกคามหรือกลั่นแกล้ง</string>
+    <string name="report_reason_misleading">ข้อมูลเท็จหรือทำให้เข้าใจผิด</string>
+    <string name="report_reason_other">อื่น ๆ</string>
+    <string name="report_note_label">รายละเอียด (ไม่บังคับ)</string>
+    <string name="report_send">ส่งรายงาน</string>
+    <string name="report_sent_toast">ขอบคุณ เราจะตรวจสอบเรื่องนี้</string>
+    <string name="report_failed_toast">ส่งรายงานไม่ได้ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+</resources>

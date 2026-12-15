@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">返信を報告</string>
+    <string name="report_image_menu">画像を報告</string>
+    <string name="report_more_actions">その他</string>
+    <string name="report_reply_title">この返信を報告</string>
+    <string name="report_image_title">この画像を報告</string>
+    <string name="report_reply_body">問題の内容を教えてください。確認のため、この返信がSenkoチームに送信されます。</string>
+    <string name="report_image_body">問題の内容を教えてください。確認のため、この画像の縮小コピーがSenkoチームに送信されます。</string>
+    <string name="report_reason_offensive">不快な内容やヘイト表現</string>
+    <string name="report_reason_sexual">性的な内容</string>
+    <string name="report_reason_violent">暴力的または危険な内容</string>
+    <string name="report_reason_harassment">嫌がらせやいじめ</string>
+    <string name="report_reason_misleading">虚偽または誤解を招く内容</string>
+    <string name="report_reason_other">その他の問題</string>
+    <string name="report_note_label">詳細（任意）</string>
+    <string name="report_send">報告を送信</string>
+    <string name="report_sent_toast">ありがとうございます。内容を確認します。</string>
+    <string name="report_failed_toast">報告を送信できませんでした。接続を確認して、もう一度お試しください。</string>
+</resources>

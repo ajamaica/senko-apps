@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="videos_speech_recording_frame">Nagrywanie zaczyna się od klatki %1$d w pozycji głowicy odtwarzania.</string>
+</resources>

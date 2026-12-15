@@ -1,0 +1,65 @@
+{
+  "items": {
+    "records": 18,
+    "sha256": "7e8705c8e88b21379a7bb45f46db041e43abf83cf6a94e7e697d4937d6855a21",
+    "capture": "items-original-v5"
+  },
+  "enumeration": {
+    "records": 9,
+    "sha256": "c5a0cfb5f01aa83ac08a3bb74346b547ee1afa8339cc8ed22bb330903d8f43f1",
+    "capture": "enumeration-capture-v1"
+  },
+  "retention": {
+    "records": 7,
+    "sha256": "ec37db3ea1bc7c81a509b67a4c47f0110d3276224754bde16f863019fa4d73b2",
+    "capture": "retention-original-v1"
+  },
+  "upgrade": {
+    "records": 2,
+    "sha256": "8641997a4817173d2aece5abf9a9781b00c69656a108af45d7af2db0c47bf2c8",
+    "capture": "upgrade-original-v1"
+  },
+  "trace": {
+    "records": 10,
+    "sha256": "e4e2ea3a3d29b2c1fc030742b7a48c6f99e32de111d1144b87e9a1c7f715eea1",
+    "capture": "trace-original-v2"
+  },
+  "watch": {
+    "records": 15,
+    "sha256": "576fe8a5cff4cc9b2179475db968afa9997b8fc81d752573385e35e4c1b78131",
+    "capture": "watch-original-v4"
+  },
+  "missing-watch": {
+    "records": 6,
+    "sha256": "8c2d4c5a3f81d60a80863c15d1574244786141071ef6d22b155ef8b201dcdf28",
+    "capture": "missing-watch-original-v1"
+  },
+  "dynamic-watch": {
+    "records": 8,
+    "sha256": "b7a7f4c16fbbd7a2c71bde201dca412c781d44b7e6ee2209d1a76f08554e3790",
+    "capture": "dynamic-watch-original-v1"
+  },
+  "upgrade-seed": {
+    "anchors.json": "837bcad157779a5337007148a9c5966bccaa5297054cc71f36ea79e0d23eeb67",
+    "SenkoFileProvider/mounted-folders.json": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/.hidden/x": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/memory/note.md": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/other/x.txt": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/shared/.hidden": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/shared/mounted-folders.json": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/shared/new.txt": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/NSFileProviderTrashContainerItemIdentifier/x": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/logs/hidden.txt": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/skills/tool.txt": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/shared/NSFileProviderWorkingSetContainerItemIdentifier/x": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/shared/sub/b.txt": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoFileProvider/shared/logs/visible.txt": "f16d05ec6b29248d2c61adb1e9263f78e4f7bace1b955014a2d17872cfe4064d",
+    "SenkoConfig/FileProviderSync/8b833b3b671b4100bfeab81475e4d9f984edf75ce77260fccde892452a1181b6/3847ddccb156494b.json": "2aff95896fc87e1f9a68db5c61544914cc04e7a9857b055b05798021a821293c",
+    "SenkoConfig/FileProviderSync/8b833b3b671b4100bfeab81475e4d9f984edf75ce77260fccde892452a1181b6/881d30b695359516.json": "b1b8d1fa1e8972ba5ea9bc77b3c7f6087ff79e36c78758e292f6d36a0f06e856",
+    "SenkoConfig/FileProviderSync/2037ea856a898a41659bd4427d47d9cdbf048133baa8a7fd1d30391ba8b09808/4feff31f34a1c5b1.json": "08f43b4169bcaabe0dba4e54a1692530bdb7d4b1005b8b3287b7606ede61d51a",
+    "SenkoConfig/FileProviderSync/f462f92c358be92c8bcc24d079105ca4c5ce0cfe3c8b90ebc1c7372992f638ec/851ffcfc82fbd525.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "SenkoConfig/FileProviderSync/2d3e9b0323b48e465b7fd635bfaac0dc34c2c4fdc9eb3686d47453027e948e90/cc9dc8cc2823c128.json": "91d6e1172b5f3fa7d2ae77fdf1168b0c893821f4a7550d1a7b3f0deb40a281cc",
+    "SenkoConfig/FileProviderSync/2d3e9b0323b48e465b7fd635bfaac0dc34c2c4fdc9eb3686d47453027e948e90/4db718ca59b758d1.json": "f669d0c518b6888f967213c668083a7a2d83aa448bf71293ea25b23ca703d911",
+    "SenkoConfig/FileProviderSync/140ef6071d55df327a85844730650786877fef182db9a285d17dbd3e0d75e8ad/b50026737d43476b.json": "a205760dac154445913bb22850f6227abb6bb56b0e22a69354a13922bbdc52ed"
+  }
+}

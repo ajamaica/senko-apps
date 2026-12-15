@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Zgłoś odpowiedź</string>
+    <string name="report_image_menu">Zgłoś obraz</string>
+    <string name="report_more_actions">Więcej</string>
+    <string name="report_reply_title">Zgłoś tę odpowiedź</string>
+    <string name="report_image_title">Zgłoś ten obraz</string>
+    <string name="report_reply_body">Powiedz nam, co jest nie tak. Ta odpowiedź zostanie wysłana do zespołu Senko do sprawdzenia.</string>
+    <string name="report_image_body">Powiedz nam, co jest nie tak. Pomniejszona kopia obrazu zostanie wysłana do zespołu Senko do sprawdzenia.</string>
+    <string name="report_reason_offensive">Treści obraźliwe lub szerzące nienawiść</string>
+    <string name="report_reason_sexual">Treści seksualne</string>
+    <string name="report_reason_violent">Przemoc lub niebezpieczne treści</string>
+    <string name="report_reason_harassment">Nękanie lub zastraszanie</string>
+    <string name="report_reason_misleading">Treści fałszywe lub wprowadzające w błąd</string>
+    <string name="report_reason_other">Inny problem</string>
+    <string name="report_note_label">Szczegóły (opcjonalnie)</string>
+    <string name="report_send">Wyślij zgłoszenie</string>
+    <string name="report_sent_toast">Dziękujemy. Sprawdzimy to.</string>
+    <string name="report_failed_toast">Nie udało się wysłać zgłoszenia. Sprawdź połączenie i spróbuj ponownie.</string>
+</resources>

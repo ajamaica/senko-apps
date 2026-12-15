@@ -1,0 +1,38 @@
+name: Style
+# Senko Style 1.0 check: a plain ban on raw colours, fonts, radii, borders and system controls in native UI
+# (docs/design/senko-style.md). Any finding without a valid `// style: exception (<class>: <reason>)` marker fails.
+# Needs no build.
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - 'src/ios/**'
+      - 'src/android/**'
+      - 'scripts/style/**'
+      - 'docs/design/senko-style.md'
+      - '.github/workflows/style.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  style:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      # The scripts' tests first: each rule must still flag a broken fixture, and the class list must match the spec.
+      - name: Style script tests
+        run: |
+          set -e
+          for test in scripts/style/test_*.py; do
+            echo "== $test"
+            python3 "$test"
+          done
+      - name: Style check
+        run: python3 scripts/style/check_style.py --summary

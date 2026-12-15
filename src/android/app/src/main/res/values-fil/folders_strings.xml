@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">May nakakonektang folder na gumagamit na ng pangalang ito.</string>
+    <string name="mount_name_normalized">Ise-save bilang: %1$s</string>
+    <string name="mount_save_failed">Hindi ma-save ang mga pagbabagong ito. Suriin ang pangalan at subukan muli.</string>
+    <string name="mount_badge_unavailable">Hindi available</string>
+    <string name="shared_folder_readonly">Basa lang</string>
+</resources>

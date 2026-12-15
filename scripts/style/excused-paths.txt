@@ -1,0 +1,17 @@
+# Paths the style check skips for the `colour` rule only. These are content colours (build/style/families/colours.json,
+# variants ios-content-colours and android-content-colours, outcome "exception"): code, terminals, canvases and
+# timelines, and document code blocks keep their own colours. Every other rule still applies. Globs: `**` crosses
+# folders, `*` stays in one. List a file here only when the inventory names its colours as content.
+src/ios/Linux/**  # the Linux terminal environment's own colours
+src/ios/SenkoTerminal/TerminalPalette.swift  # xterm 256-colour palette and terminal defaults
+src/android/app/src/main/java/com/usesenko/app/ui/terminal/emulator/TerminalStyleValues.kt  # terminal palette
+src/ios/Code/Core/CodeSyntaxPalette.swift  # code syntax colours (src/shared/code/ui/syntax-palette.json)
+src/android/app/src/main/java/com/usesenko/app/code/core/CodeSyntaxPalette.kt  # code syntax colours, same file
+src/ios/Images/UI/ImagesCanvasStyle.swift  # canvas pasteboard and checker (src/shared/images/ui/canvas-colors.json)
+src/android/app/src/main/java/com/usesenko/app/images/ui/ImagesCanvasStyle.kt  # canvas pasteboard and checker, same file
+src/ios/Videos/UI/VideoClipColors.swift  # timeline clip content colours
+src/android/app/src/main/java/com/usesenko/app/videos/VideoClipColors.kt  # timeline clip content colours
+src/ios/Views/Chat/Markdown/SelectableMarkdownTheme.swift  # code-block colours of the Markdown renderer
+src/android/app/src/main/java/com/usesenko/app/ui/markdown/MarkdownText.kt  # code-block colours of the Markdown renderer
+src/ios/Debug/**  # debug-only view inspector and overlay; not product chrome
+src/android/app/src/main/java/com/usesenko/app/debug/**  # debug-only RPC inspector and overlay; not product chrome

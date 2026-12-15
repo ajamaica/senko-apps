@@ -1,0 +1,65 @@
+package com.usesenko.app.office.editor
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.usesenko.app.ui.components.SenkoStackedToolButton
+
+/**
+ * One tab of the editors' bottom tool bar: its icon and label, its test tag, whether its tools are open ([selected]),
+ * and whether it can be used now.
+ */
+data class OfficeToolBarItem(
+    val icon: ImageVector,
+    val label: String,
+    val tag: String,
+    val selected: Boolean = false,
+    val enabled: Boolean = true,
+    val onClick: () -> Unit,
+)
+
+/**
+ * The editors' phone shell (Docs, Slides, Sheets; iOS twin `OfficeToolBar`): the ribbon's tabs at the bottom, each an
+ * icon over its name, as Videos' and Photos' tool strips. A hairline over it ([divider]: off where the chrome draws its
+ * own), on [background]. The keyboard covers it: it never rides up on the keyboard, so it draws nothing while the
+ * keyboard is up (the editors' keyboard bars hold the formatting row then).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun OfficeToolBar(
+    items: List<OfficeToolBarItem>,
+    modifier: Modifier = Modifier,
+    background: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface,
+    divider: Boolean = true,
+) {
+    if (WindowInsets.isImeVisible) return
+    Column(modifier.fillMaxWidth().background(background).testTag("office.toolBar")) {
+        if (divider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            items.forEach { item ->
+                SenkoStackedToolButton(
+                    item.icon, item.label, item.label, enabled = item.enabled,
+                    modifier = Modifier.weight(1f).heightIn(min = 52.dp).testTag(item.tag),
+                    selected = item.selected, singleLine = true, onClick = item.onClick,
+                )
+            }
+        }
+    }
+}

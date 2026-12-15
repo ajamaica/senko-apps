@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">Uma pasta conectada já usa esse nome.</string>
+    <string name="mount_name_normalized">Salvo como: %1$s</string>
+    <string name="mount_save_failed">Não foi possível salvar estas alterações. Verifique o nome e tente novamente.</string>
+    <string name="mount_badge_unavailable">Indisponível</string>
+    <string name="shared_folder_readonly">Somente leitura</string>
+</resources>

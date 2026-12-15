@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko usa tu ubicación para ejecutar automatizaciones en los lugares que elijas y mantener las tareas en segundo plano.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko usa tu ubicación para ejecutar automatizaciones en los lugares que elijas y mantener las tareas en segundo plano.";
+"NSCalendarsUsageDescription" = "Permite que Senko lea y cambie eventos del calendario cuando lo pidas.";
+"NSCalendarsFullAccessUsageDescription" = "Permite que Senko lea y cambie eventos del calendario cuando lo pidas.";
+"NSRemindersUsageDescription" = "Permite que Senko lea y cambie recordatorios cuando lo pidas.";
+"NSRemindersFullAccessUsageDescription" = "Permite que Senko lea y cambie recordatorios cuando lo pidas.";
+"NSCameraUsageDescription" = "Usa la cámara para añadir fotos a los chats y escanear códigos.";
+"NSPhotoLibraryUsageDescription" = "Permite que Senko lea tu fototeca para las tareas que solicites.";
+"NSPhotoLibraryAddUsageDescription" = "Guarda imágenes y vídeos de Senko en tu fototeca.";
+"NSHealthShareUsageDescription" = "Permite que Senko lea registros de salud para las tareas que solicites.";
+"NSHealthUpdateUsageDescription" = "Permite que Senko añada registros de salud cuando lo pidas.";
+"NSContactsUsageDescription" = "Permite que Senko busque y actualice contactos cuando lo pidas.";
+"NSAppleMusicUsageDescription" = "Permite que Senko explore tu biblioteca musical y controle la reproducción cuando lo pidas.";
+"NSMicrophoneUsageDescription" = "Graba tu voz para mensajes y conversaciones de voz.";
+"NSSpeechRecognitionUsageDescription" = "Convierte tu voz en texto para mensajes.";
+"NSHomeKitUsageDescription" = "Permite que Senko consulte y controle tus accesorios de Casa cuando lo pidas.";
+"NSAlarmKitUsageDescription" = "Permite que Senko cree y gestione alarmas cuando lo pidas.";
+"NSLocalNetworkUsageDescription" = "Conecta con proveedores de IA y otros servicios en tu red local.";
+"NSMotionUsageDescription" = "Lee datos del sensor de movimiento para las tareas que solicites.";

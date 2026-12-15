@@ -1,0 +1,21 @@
+{
+  "original": false,
+  "originalRef": "a76fc1805edde5057d7013e080df3f40ce6d7431",
+  "started_at": 1794853287.906399,
+  "sources": {
+    "src/ios/FileProvider/ProviderDirectoryWatcher.swift": "cee1693f311ba069c18debae5c123f59b4428ab661ac7a7c5335cb7899ddc247"
+  },
+  "fixtures": {
+    "scripts/tests/ios-file-provider/MissingWatchProbe.swift": "487bd29ec5db36859e766e8635ef623a94704d7e686bba9b5b35e34c0d1c5693",
+    "scripts/tests/ios-file-provider/WatchServices.swift": "6d31bb095171feb630f2abb9e682d4305970d52bdb67bd2f3b0d1346d7b69400"
+  },
+  "compileExit": 0,
+  "compile_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "executable_sha256": "3c58fbc34e73333045cd4061dce5de2c5e6f17c1c90816c4604bd74e35bed8ec",
+  "runExit": 0,
+  "records": 6,
+  "observations_sha256": "14d0072dbb81b05804f7cc607a1fec26f7fca124e49c60d5af106f9abd1ed219",
+  "passed": true,
+  "finished_at": 1794853294.3704362,
+  "normalizationRoot": "/Users/jarvis/Library/Caches/senko-zero/file-provider-shipped-missing-watch-v1"
+}

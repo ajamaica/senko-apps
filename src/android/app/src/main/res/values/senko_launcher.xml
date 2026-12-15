@@ -1,0 +1,7 @@
+<resources>
+    <color name="senko_launcher_paper">#F7F3EC</color>
+    <color name="senko_launcher_fixed_light">#F7F3EC</color>
+    <color name="senko_launcher_fixed_dark">#201E1A</color>
+    <color name="senko_launcher_ink">#BA4B1F</color>
+    <color name="senko_launcher_ink_dark">#FFBA8F</color>
+</resources>

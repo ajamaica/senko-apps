@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Senko launcher mark, sized for the adaptive-icon safe zone (66dp circle
+     in a 108dp canvas). Transparent so the <background> layer shows through. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#00000000" android:strokeColor="#FF000000"
+        android:strokeWidth="5.74" android:strokeLineCap="round"
+        android:pathData="M62.47,37.67 A18.50,18.50 0,1 0,70.12,45.31" />
+    <path android:fillColor="#FF000000" android:pathData="M67.44,37.47 a4.07,4.07 0,1 0,8.14,0 a4.07,4.07 0,1 0,-8.14,0" />
+</vector>

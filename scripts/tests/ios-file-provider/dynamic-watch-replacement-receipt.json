@@ -1,0 +1,56 @@
+{
+  "original": false,
+  "originalRef": "a76fc1805edde5057d7013e080df3f40ce6d7431",
+  "started_at": 1794853291.312587,
+  "sources": {
+    "src/ios/FileProvider/ProviderDirectoryWatcher.swift": "cee1693f311ba069c18debae5c123f59b4428ab661ac7a7c5335cb7899ddc247"
+  },
+  "fixtures": {
+    "scripts/tests/ios-file-provider/DynamicWatchProbe.swift": "9146ec3a8fb83d2001ef6c59b10e84ae423eabfb749457f88aba9d5600882b83",
+    "scripts/tests/ios-file-provider/WatchServices.swift": "6d31bb095171feb630f2abb9e682d4305970d52bdb67bd2f3b0d1346d7b69400"
+  },
+  "compileExit": 0,
+  "compile_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "executable_sha256": "25b9f42401874aa47357c8e59495183655c4879bbb3bfe9aa548bdf2cdfc2167",
+  "runExit": 0,
+  "records": 8,
+  "observations_sha256": "48666e76f272ba2d9e7744080439822be905a99e8fe7fc4f22c8af8810d33112",
+  "diagnostic_deltas": {
+    "delete-tree": {
+      "expected": [
+        "info:[FPSyncTrace] reconcile rootKey=shared depth=2 added=0 removed=2",
+        "info:[FPSyncTrace] reconcile rootKey=shared depth=0 added=0 removed=1",
+        "domain:com.usesenko.app.files",
+        "signal:shared/renamed/deep",
+        "debug:[FPSyncTrace] signalled id=shared/renamed/deep",
+        "domain:com.usesenko.app.files",
+        "signal:shared/renamed",
+        "debug:[FPSyncTrace] signalled id=shared/renamed",
+        "domain:com.usesenko.app.files",
+        "signal:shared",
+        "debug:[FPSyncTrace] signalled id=shared",
+        "domain:com.usesenko.app.files",
+        "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+        "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+      ],
+      "actual": [
+        "info:[FPSyncTrace] reconcile rootKey=shared depth=0 added=0 removed=1",
+        "domain:com.usesenko.app.files",
+        "signal:shared/renamed/deep",
+        "debug:[FPSyncTrace] signalled id=shared/renamed/deep",
+        "domain:com.usesenko.app.files",
+        "signal:shared/renamed",
+        "debug:[FPSyncTrace] signalled id=shared/renamed",
+        "domain:com.usesenko.app.files",
+        "signal:shared",
+        "debug:[FPSyncTrace] signalled id=shared",
+        "domain:com.usesenko.app.files",
+        "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+        "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+      ]
+    }
+  },
+  "passed": true,
+  "finished_at": 1794853300.3724082,
+  "normalizationRoot": "/Users/jarvis/Library/Caches/senko-zero/file-provider-shipped-dynamic-watch-v1"
+}

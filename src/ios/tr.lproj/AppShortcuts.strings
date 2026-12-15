@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Turkish). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "${applicationName}'ya sor";
+"Ask ${applicationName} a question" = "${applicationName}'ya bir soru sor";
+"Talk to ${applicationName}" = "${applicationName} ile konuş";
+"New ${applicationName} chat" = "Yeni ${applicationName} sohbeti";
+"Run a ${applicationName} quick task" = "${applicationName} hızlı görevi çalıştır";
+"Use ${applicationName} quick task" = "${applicationName} hızlı görevini kullan";
+"Run ${task} in ${applicationName}" = "${applicationName}'da ${task} çalıştır";
+"Send a prompt to ${applicationName}" = "${applicationName}'ya bir istem gönder";
+"Ask ${applicationName} something" = "${applicationName}'ya bir şey sor";
+"Start a ${applicationName} task" = "${applicationName} görevi başlat";
+"List ${applicationName} sessions" = "${applicationName} oturumlarını listele";
+"Show ${applicationName} chats" = "${applicationName} sohbetlerini göster";
+"Follow up a ${applicationName} session" = "${applicationName} oturumunu takip et";
+"Continue a ${applicationName} session" = "${applicationName} oturumuna devam et";
+"Open a ${applicationName} session" = "${applicationName} oturumu aç";
+"Open ${session} in ${applicationName}" = "${applicationName}'da ${session} aç";
+"Continue ${session} in ${applicationName}" = "${applicationName}'da ${session} devam et";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "${applicationName}'da bir artifact aç";
+"Open ${artifact} in ${applicationName}" = "${applicationName}'da ${artifact} aç";
+"Start a voice conversation with ${applicationName}" = "${applicationName} ile sesli sohbet başlat";
+"Speak to ${applicationName}" = "${applicationName}'ya seslen";
+"Stop the current ${applicationName} task" = "Mevcut ${applicationName} görevini durdur";
+"Stop a task in ${applicationName}" = "${applicationName}'da bir görevi durdur";

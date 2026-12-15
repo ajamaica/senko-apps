@@ -1,0 +1,214 @@
+diff --git a/src/android/app/src/main/java/com/usesenko/app/images/ImagesModel.kt b/src/android/app/src/main/java/com/usesenko/app/images/ImagesModel.kt
+index 7d0272aa2..8465fc311 100644
+--- a/src/android/app/src/main/java/com/usesenko/app/images/ImagesModel.kt
++++ b/src/android/app/src/main/java/com/usesenko/app/images/ImagesModel.kt
+@@ -387,7 +387,7 @@ class ImagesModel(private val application: Application, private val storageRoot:
+             resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+                 if (it.moveToFirst()) it.getString(0) else null
+             }
+-        }.getOrNull()
++        }.getOrNull() ?: uri.takeIf { com.usesenko.app.BuildConfig.DEBUG && it.scheme == "file" }?.lastPathSegment
+         val extension = when (resolver.getType(uri)) {
+             "image/jpeg" -> "jpg"; "image/webp" -> "webp"; "image/heic", "image/heif" -> "heic"; else -> "png"
+         }
+diff --git a/src/android/app/src/main/java/com/usesenko/app/main/MainDeepLinks.kt b/src/android/app/src/main/java/com/usesenko/app/main/MainDeepLinks.kt
+index e6f41e029..d7031f4e7 100644
+--- a/src/android/app/src/main/java/com/usesenko/app/main/MainDeepLinks.kt
++++ b/src/android/app/src/main/java/com/usesenko/app/main/MainDeepLinks.kt
+@@ -27,7 +27,28 @@ internal enum class LinkStack {
+ }
+ 
+ internal object MainDeepLinks {
++    /** DEBUG only: opens a store screenshot scene (`senko://store/sheet?path=...`). */
++    private fun openStoreScene(uri: Uri, context: Context) {
++        val file = uri.getQueryParameter("path")?.let { java.io.File(it) }
++        val app = context.applicationContext as android.app.Application
++        when (uri.path) {
++            "/sheet" -> context.startActivity(com.usesenko.app.office.sheets.SheetsActivity.intent(context, file!!))
++            "/doc" -> context.startActivity(com.usesenko.app.office.editor.OfficeEditorActivity.intent(context, file!!))
++            "/image" -> {
++                context.startActivity(Intent(context, com.usesenko.app.images.ui.ImagesActivity::class.java))
++                val model = com.usesenko.app.images.ImagesModel.get(app)
++                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ model.import(Uri.fromFile(file!!)) }, 2500)
++            }
++            "/video" -> context.startActivity(Intent(context, com.usesenko.app.videos.VideosActivity::class.java))
++            "/voice" -> com.usesenko.app.ui.voice.openStoreVoice(app as com.usesenko.app.SenkoApp)
++        }
++    }
++
+     fun handle(uri: Uri?, nav: NavController?, context: Context) {
++        if (com.usesenko.app.BuildConfig.DEBUG && uri?.scheme == "senko" && uri.host == "store") {
++            openStoreScene(uri, context)
++            return
++        }
+         if (uri?.scheme == "senko" && uri.host == "auth" && uri.path == "/callback") {
+             SenkoAuthCallback.pending?.complete(uri)
+             return
+diff --git a/src/android/app/src/main/java/com/usesenko/app/ui/sessions/SenkoHomeScreen.kt b/src/android/app/src/main/java/com/usesenko/app/ui/sessions/SenkoHomeScreen.kt
+index 4b43b2f39..205c9eba0 100644
+--- a/src/android/app/src/main/java/com/usesenko/app/ui/sessions/SenkoHomeScreen.kt
++++ b/src/android/app/src/main/java/com/usesenko/app/ui/sessions/SenkoHomeScreen.kt
+@@ -106,9 +106,12 @@ fun SessionListScreen(
+     }
+     androidx.activity.compose.BackHandler(history && !selectingHistory) { dismissHistory() }
+     // Keyed on settingUp: a successful Retry restores the session without changing config.
+-    val canStart = remember(config, settingUp) {
++    // DEBUG only: store screenshots run with no account or connection.
++    val storeCapture = com.usesenko.app.BuildConfig.DEBUG && java.io.File(context.filesDir, "videos-store-clips").exists()
++    val setupReady = remember(config, settingUp) {
+         homeCanStart(config, providerRepository.lastUsedEntryId, providerRepository::hasAnyCredential)
+     }
++    val canStart = storeCapture || setupReady
+     val homeFocus = remember { FocusRequester() }
+     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+@@ -127,6 +130,7 @@ fun SessionListScreen(
+         viewModel.isSearchActive.value = false
+     }
+     suspend fun prepare(retry: Boolean = false) {
++        if (storeCapture) { settingUp = false; return }
+         settingUp = true
+         setupError = null
+         try {
+@@ -302,7 +306,7 @@ fun SessionListScreen(
+                             Text(setupError!!, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error)
+                             TextButton(onClick = { scope.launch { prepare(true) } }) { Text(stringResource(R.string.retry)) }
+                         }
+-                        if (!settingUp && !canStart && setupError == null) {
++                        if (!storeCapture && !settingUp && !canStart && setupError == null) {
+                             TextButton(onClick = onAddProviderClick) { Text(stringResource(R.string.home_setup_ai_access)) }
+                         }
+                     }
+@@ -335,7 +339,7 @@ fun SessionListScreen(
+                     Box(Modifier.padding(top = 10.dp)) { SenkoTaskShortcuts(canStart) { start(it) } }
+                 }
+                 Column(Modifier.padding(top = 25.dp)) {
+-                    com.usesenko.app.managed.SenkoSubscriptionCard(onOpenAIConnection, compact = true)
++                    if (!storeCapture) com.usesenko.app.managed.SenkoSubscriptionCard(onOpenAIConnection, compact = true)
+                     HomeReminders(canStart) { start("Schedule a reminder notification with android-notification. Ask me what to remember and when before scheduling it.") }
+                 }
+                 }
+diff --git a/src/android/app/src/main/java/com/usesenko/app/ui/voice/SenkoVoiceScreen.kt b/src/android/app/src/main/java/com/usesenko/app/ui/voice/SenkoVoiceScreen.kt
+index e2467d1c1..6a3be9a77 100644
+--- a/src/android/app/src/main/java/com/usesenko/app/ui/voice/SenkoVoiceScreen.kt
++++ b/src/android/app/src/main/java/com/usesenko/app/ui/voice/SenkoVoiceScreen.kt
+@@ -42,6 +42,20 @@ private val COMMON_LANGUAGES = listOf("en-US", "en-GB", "es-ES", "es-MX", "fr-FR
+  * Whether Voice is open, and its tabs' workspaces. Kept at process level so a layout change
+  * (rotation moves Home between its phone and sidebar layouts) reopens the same conversation.
+  */
++/** DEBUG only: Voice on its Translate tab, with screenshot data (iOS: `-voiceTranslateFixture`). */
++internal fun openStoreVoice(app: SenkoApp) {
++    val prefs = VoicePrefs(app)
++    prefs.tab = VoiceMode.TRANSLATE
++    prefs.setLanguage("language_a", "es-419"); prefs.setLanguage("language_b", "en-US")
++    VoiceSession.models.getOrPut(VoiceMode.TRANSLATE) { VoiceWorkspaceModel(app, VoiceMode.TRANSLATE) }.turns.apply {
++        clear()
++        add(VoiceTurn(1, SIDE_A, "es-419", "en-US", "Hola", "Hello"))
++        add(VoiceTurn(2, SIDE_B, "en-US", "es-419", "How are you?", "\u00bfC\u00f3mo est\u00e1s?"))
++        add(VoiceTurn(3, SIDE_A, "es-419", "en-US", "Bien, \u00bfy t\u00fa?", "Alright, and you?"))
++    }
++    VoiceSession.open = true
++}
++
+ internal object VoiceSession {
+     var open by mutableStateOf(false)
+     val models = mutableMapOf<VoiceMode, VoiceWorkspaceModel>()
+diff --git a/src/android/app/src/main/java/com/usesenko/app/videos/VideosModel.kt b/src/android/app/src/main/java/com/usesenko/app/videos/VideosModel.kt
+index a4577500d..7c1d4f629 100644
+--- a/src/android/app/src/main/java/com/usesenko/app/videos/VideosModel.kt
++++ b/src/android/app/src/main/java/com/usesenko/app/videos/VideosModel.kt
+@@ -579,19 +579,32 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
+         perform(stopsPlayback = false) { projects = list() }
+     }
+     private suspend fun openFixture() {
+-        val name = "Transport fixture" // l10n-ok: a DEBUG test fixture
++        // `files/videos-store-clips`: the project title, then one clip path per line (store screenshots).
++        val store = File(getApplication<Application>().filesDir, "videos-store-clips").takeIf { it.exists() }?.readLines().orEmpty()
++        val name = store.firstOrNull() ?: "Transport fixture" // l10n-ok: a DEBUG test fixture
+         // Also the fixtures a rename test left behind ("Transport fixture 2").
+         list().filter { it.name.startsWith(name) }.forEach { old -> withContext(worker) { old.root.deleteRecursively() } }
+         val folder = withContext(worker) { File(directory(), UUID.randomUUID().toString()) }
+         fun edit(id: String, params: JSONObject) = call(5, JSONObject().put("id", id).put("params", params)).toString(Charsets.UTF_8).let(::JSONObject)
+         snapshot = withContext(worker) {
+             call(1, JSONObject().put("root", folder.path).put("params", JSONObject().put("name", name).put("width", 1280).put("height", 720).put("fps", 24).put("video", 2).put("audio", 1)))
++            if (store.size > 1) {
++                store.drop(1).forEachIndexed { index, path ->
++                    val source = File(path); val asset = "${UUID.randomUUID()}__${source.name}"
++                    File(folder, "assets").mkdirs(); source.copyTo(File(File(folder, "assets"), asset))
++                    val imported = JSONObject(call(7, JSONObject().put("name", asset)).toString(Charsets.UTF_8)).getJSONObject("output").getJSONArray("items").getLong(0)
++                    edit("timeline.place", JSONObject().put("item", imported).put("track", "V1").put("frame", index * 144))
++                }
++                edit("playhead.set", JSONObject().put("frame", 60))
++                edit("graphics.newText", JSONObject().put("text", "Kyoto").put("size", 96).put("seconds", 3).put("position", JSONArray(listOf(640, 560)))) // l10n-ok: a DEBUG fixture
++            } else {
+             val matte = edit("file.newColorMatte", JSONObject().put("color", "#b5633d").put("seconds", 6)).getJSONObject("output").getLong("item")
+             edit("timeline.place", JSONObject().put("item", matte).put("track", "V1").put("audio", false))
+             edit("playhead.set", JSONObject().put("frame", 0))
+             edit("graphics.newText", JSONObject().put("text", "Senko") // l10n-ok: the fixture's title
+                                 .put("size", 72).put("seconds", 2).put("position", JSONArray(listOf(640, 360))))
+             edit("playhead.set", JSONObject().put("frame", 12))
++            }
+         }
+         root = folder; open = true; update()
+         debugSeams()
+diff --git a/src/ios/Images/Core/ImagesTestFixture.swift b/src/ios/Images/Core/ImagesTestFixture.swift
+index c09193614..9f53ac5fd 100644
+--- a/src/ios/Images/Core/ImagesTestFixture.swift
++++ b/src/ios/Images/Core/ImagesTestFixture.swift
+@@ -3,6 +3,10 @@ import Foundation
+ 
+ /// Generated RGBA pixels: opaque red, half-transparent green. Test launch only.
+ enum ImagesTestFixture {
+-    static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAD0lEQVR4nGP4z8DwHwgbABB5A359Y87XAAAAAElFTkSuQmCC")!
++    static var png: Data {
++        if let path = UserDefaults.standard.string(forKey: "imagesStoreFixture"), let data = try? Data(contentsOf: URL(fileURLWithPath: path)) { return data }
++        return fallback
++    }
++    private static let fallback = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAD0lEQVR4nGP4z8DwHwgbABB5A359Y87XAAAAAElFTkSuQmCC")!
+ }
+ #endif
+diff --git a/src/ios/Images/UI/ImagesLibraryView.swift b/src/ios/Images/UI/ImagesLibraryView.swift
+index 774797fc8..c4388ccfd 100644
+--- a/src/ios/Images/UI/ImagesLibraryView.swift
++++ b/src/ios/Images/UI/ImagesLibraryView.swift
+@@ -327,7 +327,7 @@ struct ImagesLibraryView: View {
+               listing.projects.isEmpty, listing.unreadableCount == 0 else { return }
+         do {
+             let owner = UUID()
+-            let value = try await coordinator.importPNG(ImagesTestFixture.png, title: "UI Test Image", owner: owner)
++            let value = try await coordinator.importPNG(ImagesTestFixture.png, title: UserDefaults.standard.string(forKey: "imagesStoreFixtureTitle") ?? "UI Test Image", owner: owner)
+             try await coordinator.close(value.version.project, owner: owner)
+             await refresh()
+         } catch { self.error = ImagesEditorModel.message(error) }
+diff --git a/src/ios/Videos/Core/VideosWorker.swift b/src/ios/Videos/Core/VideosWorker.swift
+index 2456b4280..ac1902b23 100644
+--- a/src/ios/Videos/Core/VideosWorker.swift
++++ b/src/ios/Videos/Core/VideosWorker.swift
+@@ -239,12 +239,26 @@ actor VideosWorker {
+     /// color matte under a 2 s title, replacing the previous fixture.
+     func createFixture() throws -> VideoJSON {
+         try close()
+-        let name = "Transport fixture" // l10n-ok: a DEBUG test fixture
++        let storeClips = UserDefaults.standard.string(forKey: "videosStoreClips")
++        let name = storeClips == nil ? "Transport fixture" : (UserDefaults.standard.string(forKey: "videosStoreTitle") ?? "Kyoto trip") // l10n-ok: a DEBUG test fixture
+         // Also the fixtures a rename test left behind ("Transport fixture 2").
+         for project in try list() where project.title.hasPrefix(name) { try? FileManager.default.removeItem(at: project.root) }
+         let root = try Self.directory().appendingPathComponent(UUID().uuidString)
+         session = try VideoSession(root: root, create: VideoJSON.object(["name": .string(name), "width": .integer(1280), "height": .integer(720), "fps": .integer(24), "video": .integer(2), "audio": .integer(1)]).data())
+         self.root = root
++        if let storeClips {
++            var frame: Int64 = 0
++            for path in storeClips.split(separator: "|") {
++                let imported = try importMedia(URL(fileURLWithPath: String(path)), transfer: VideoTransfer())
++                guard let item = imported["output"]["items"].array.first else { continue }
++                _ = try execute("timeline.place", ["item": item, "track": .string("V1"), "frame": .integer(frame)])
++                frame += 144
++            }
++            _ = try execute("playhead.set", ["frame": .integer(60)])
++            _ = try execute("graphics.newText", ["text": .string("Kyoto"), // l10n-ok: a DEBUG test fixture
++                              "size": .integer(96), "seconds": .integer(3), "position": .array([.integer(640), .integer(560)])])
++            return try inspect()
++        }
+         let matte = try execute("file.newColorMatte", ["color": .string("#c03020"), "seconds": .integer(6)])["output"]["item"]
+         _ = try execute("timeline.place", ["item": matte, "track": .string("V1"), "audio": .bool(false)])
+         _ = try execute("playhead.set", ["frame": .integer(0)])

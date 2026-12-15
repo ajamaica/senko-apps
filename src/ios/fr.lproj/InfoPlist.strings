@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko utilise votre position pour lancer des automatisations aux lieux que vous choisissez et poursuivre les tâches en arrière-plan.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko utilise votre position pour lancer des automatisations aux lieux que vous choisissez et poursuivre les tâches en arrière-plan.";
+"NSCalendarsUsageDescription" = "Autorisez Senko à lire et modifier les événements du calendrier à votre demande.";
+"NSCalendarsFullAccessUsageDescription" = "Autorisez Senko à lire et modifier les événements du calendrier à votre demande.";
+"NSRemindersUsageDescription" = "Autorisez Senko à lire et modifier les rappels à votre demande.";
+"NSRemindersFullAccessUsageDescription" = "Autorisez Senko à lire et modifier les rappels à votre demande.";
+"NSCameraUsageDescription" = "Utilisez l’appareil photo pour ajouter des photos aux discussions et scanner des codes.";
+"NSPhotoLibraryUsageDescription" = "Autorisez Senko à lire votre photothèque pour les tâches que vous demandez.";
+"NSPhotoLibraryAddUsageDescription" = "Enregistrez les images et vidéos de Senko dans votre photothèque.";
+"NSHealthShareUsageDescription" = "Autorisez Senko à lire les données de santé pour les tâches que vous demandez.";
+"NSHealthUpdateUsageDescription" = "Autorisez Senko à ajouter des données de santé à votre demande.";
+"NSContactsUsageDescription" = "Autorisez Senko à rechercher et mettre à jour des contacts à votre demande.";
+"NSAppleMusicUsageDescription" = "Autorisez Senko à parcourir votre bibliothèque musicale et à contrôler la lecture à votre demande.";
+"NSMicrophoneUsageDescription" = "Enregistrez votre voix pour les messages et les conversations vocales.";
+"NSSpeechRecognitionUsageDescription" = "Transformez votre parole en texte pour vos messages.";
+"NSHomeKitUsageDescription" = "Autorisez Senko à consulter et contrôler vos accessoires Maison à votre demande.";
+"NSAlarmKitUsageDescription" = "Autorisez Senko à créer et gérer des alarmes à votre demande.";
+"NSLocalNetworkUsageDescription" = "Connectez-vous aux fournisseurs d’IA et aux autres services de votre réseau local.";
+"NSMotionUsageDescription" = "Lisez les données des capteurs de mouvement pour les tâches que vous demandez.";

@@ -1,0 +1,24 @@
+{
+  "started_at": 1794850761.109426,
+  "sources": {
+    "src/ios/FileProvider/SenkoFilesExtension.swift": "3b76ac7dfbc5f955661fc712d18d412706a5517586ec83faf39f1e0e15a4b8d7",
+    "src/ios/FileProvider/FileProviderRules.swift": "023a924f5d9e4a9d22a57951b57eb9714368d00cef828bc43cf2c6ac8b45c32b",
+    "src/ios/FileProvider/FileProviderDisk.swift": "ffb92a8b239f567e86584562250b5b50c74981dfb816f8d6173bc940cb12bd2d",
+    "src/ios/FileProvider/FileProviderItem.swift": "0a968d0a2740a04f90cf4947b280f7bfcc5ec60d965cebb3f25de0cbdce18378",
+    "src/ios/FileProvider/FileProviderEnumerator.swift": "7ec86281442705ebd08f71ba949a89b864e28dae78fcd44a96656e3e71e03a6a",
+    "src/ios/FileProvider/FPSyncTraceLog.swift": "2cfeedbdd056538b2dc920fc562f72f6558ff89395d9d64a02e285f3812adbf6",
+    "src/ios/SenkoShell/ExternalFolders/SharedFolderVisibility.swift": "db2c99e7efa72d2931dbc70adebec2cae721ffe59e1cb1c564d8d08d427ba0ee",
+    "scripts/tests/file-provider-extension/run.sh": "26540fbc67701462d2c64966419f0518d587b3369e629fc0d9d86510b432ccdb",
+    "scripts/tests/file-provider-extension/ExtensionChecks.swift": "48d9d7b29753bddfbd7a28c3b7231b0e44cee3a6b1cda4e418ba7703e7f2732a"
+  },
+  "returncode": 1,
+  "finished_at": 1794850903.874999,
+  "run_log_sha256": "ff6ef8f0031d9c65d8504b90344905a6b09287d06175f00cb18a503dea5f975e",
+  "test_summary": [
+    "Test Suite 'ExtensionChecks' started at 2026-11-16 09:41:33.272.",
+    "Test Suite 'ExtensionChecks' failed at 2026-11-16 09:41:43.797.",
+    "\t Executed 32 tests, with 1 failure (0 unexpected) in 10.523 (10.525) seconds",
+    "\t Executed 32 tests, with 1 failure (0 unexpected) in 10.523 (10.525) seconds",
+    "\t Executed 32 tests, with 1 failure (0 unexpected) in 10.523 (warning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system."
+  ]
+}

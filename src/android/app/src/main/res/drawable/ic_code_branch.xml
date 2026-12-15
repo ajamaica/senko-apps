@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Code's branch glyph (docs/design/code/icons.md, custom ic_code_branch): two commits and a fork, 24-point grid. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:autoMirrored="false">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M6,3a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM6,17a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM18,5a2,2 0,1 1,0 4a2,2 0,1 1,0 -4zM6,7v10M18,9c0,4 -12,2 -12,8" />
+</vector>

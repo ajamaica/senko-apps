@@ -1,0 +1,16 @@
+{
+  "source": "Original executable persisted snapshot paths and JSON, not implementation source",
+  "scopeEncoding": "UTF-8 container identifier, newline, directory or recursive",
+  "directory": "SHA256(scopeEncoding) lowercase hex",
+  "snapshotName": "anchor raw bytes lowercase hex + .json",
+  "snapshotContents": "JSON array of sorted relative item identifiers",
+  "confirmedScopes": [
+    "shared",
+    "shared/sub",
+    "shared/missing",
+    "NSFileProviderRootContainerItemIdentifier (directory)",
+    "NSFileProviderRootContainerItemIdentifier (recursive)"
+  ],
+  "locationIndependent": true,
+  "compatibility": "Replacement reads existing namespaced JSON arrays and reports deletions from old anchors. New anchor bytes may differ, as opaque File Provider tokens, without changing identifier or snapshot formats."
+}

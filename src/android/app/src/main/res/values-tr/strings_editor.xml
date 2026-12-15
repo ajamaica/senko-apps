@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">Bitti</string>
+    <string name="editor_saved">Kaydedildi</string>
+    <string name="editor_editing">Düzenleniyor…</string>
+    <string name="editor_not_saved">Kaydedilmedi</string>
+    <string name="editor_rename">Yeniden Adlandır</string>
+    <string name="editor_rename_menu">Yeniden Adlandır…</string>
+    <string name="editor_close_panel">Paneli kapat</string>
+    <string name="editor_eyedropper">Damlalık</string>
+    <string name="editor_color_custom">Özel…</string>
+    <string name="editor_color_white">Beyaz</string>
+    <string name="editor_color_black">Siyah</string>
+    <string name="editor_color_ember">Kor</string>
+    <string name="editor_color_slate">Arduvaz</string>
+    <string name="editor_color_dialog_title">Özel renk</string>
+    <string name="editor_hue">Ton</string>
+    <string name="editor_saturation">Doygunluk</string>
+    <string name="editor_brightness">Parlaklık</string>
+    <string name="editor_opacity">Opaklık</string>
+    <string name="editor_apply">Uygula</string>
+    <string name="editor_cancel">İptal</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">Geçmiş</string>
+    <string name="editor_history_current">Geçerli adım</string>
+    <string name="editor_history_undone">Geri alındı</string>
+    <string name="editor_ask">Senko\'ya Sor</string>
+    <string name="editor_ask_settings">Yapay zekâ ayarlarını aç</string>
+    <string name="editor_ask_updated">Senko tarafından güncellendi</string>
+    <string name="editor_ask_undo">Geri al</string>
+    <string name="editor_chat_about">Konu: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="one">Bu belgede daha önce · %d mesaj</item>
+        <item quantity="other">Bu belgede daha önce · %d mesaj</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="one">Bu sohbette daha önce · %d mesaj</item>
+        <item quantity="other">Bu sohbette daha önce · %d mesaj</item>
+    </plurals>
+    <string name="editor_chat_minimize">\"Senko\'ya Sor\" panelini küçült</string>
+    <string name="browser_ask_working">İşleniyor…</string>
+    <string name="editor_chat_expand">Genişlet</string>
+    <string name="editor_chat_collapse">Daralt</string>
+    <string name="editor_chat_model">Model</string>
+    <string name="editor_chat_remove">%1$s öğesini kaldır</string>
+    <string name="editor_chat_resize">Senko\'ya Sor panelini yeniden boyutlandır</string>
+    <string name="editor_chat_collapsed">Daraltıldı</string>
+    <string name="editor_chat_half">Yarım yükseklik</string>
+    <string name="editor_chat_full">Tam yükseklik</string>
+    <string name="editor_chat_close">\"Senko\'ya Sor\" panelini kapat</string>
+</resources>

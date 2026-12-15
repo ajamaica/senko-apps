@@ -1,0 +1,63 @@
+import Foundation
+
+// Catalog data observed through the pre-rewrite public API at 75de1d8f.
+extension LLMModel {
+    static let agClaudeOpus46Thinking = LLMModel(id: "claude-opus-4-6-thinking", displayName: "Claude Opus 4.6 Thinking", provider: "Antigravity")
+    static let agClaudeSonnet45 = LLMModel(id: "claude-sonnet-4-5", displayName: "Claude Sonnet 4.5", provider: "Antigravity")
+    static let agClaudeSonnet45Thinking = LLMModel(id: "claude-sonnet-4-5-thinking", displayName: "Claude Sonnet 4.5 Thinking", provider: "Antigravity")
+    static let agClaudeSonnet46 = LLMModel(id: "claude-sonnet-4-6", displayName: "Claude Sonnet 4.6", provider: "Antigravity")
+    static let agGemini31ProHigh = LLMModel(id: "gemini-3.1-pro-high", displayName: "Gemini 3.1 Pro (High)", provider: "Antigravity")
+    static let agGemini31ProLow = LLMModel(id: "gemini-3.1-pro-low", displayName: "Gemini 3.1 Pro (Low)", provider: "Antigravity")
+    static let agGemini3Flash = LLMModel(id: "gemini-3-flash", displayName: "Gemini 3 Flash", provider: "Antigravity")
+    static let agGemini3ProHigh = LLMModel(id: "gemini-3-pro-high", displayName: "Gemini 3 Pro (High)", provider: "Antigravity")
+    static let agGemini3ProImage = LLMModel(id: "gemini-3-pro-image", displayName: "Gemini 3 Pro (Image)", provider: "Antigravity")
+    static let agGemini3ProLow = LLMModel(id: "gemini-3-pro-low", displayName: "Gemini 3 Pro (Low)", provider: "Antigravity")
+    static let claudeFable5 = LLMModel(id: "claude-fable-5", displayName: "Claude Fable 5", provider: "Anthropic", contextWindow: 1000000, maxOutputTokens: 128000)
+    static let claudeHaiku45 = LLMModel(id: "claude-haiku-4-5", displayName: "Claude Haiku 4.5", provider: "Anthropic", contextWindow: 200000, maxOutputTokens: 64000)
+    static let claudeOpus46 = LLMModel(id: "claude-opus-4-6", displayName: "Claude Opus 4.6", provider: "Anthropic", contextWindow: 1000000, maxOutputTokens: 128000)
+    static let claudeOpus48 = LLMModel(id: "claude-opus-4-8", displayName: "Claude Opus 4.8", provider: "Anthropic", contextWindow: 1000000, maxOutputTokens: 128000)
+    static let claudeOpus5 = LLMModel(id: "claude-opus-5", displayName: "Claude Opus 5", provider: "Anthropic", contextWindow: 1000000, maxOutputTokens: 128000)
+    static let claudeSonnet46 = LLMModel(id: "claude-sonnet-4-6", displayName: "Claude Sonnet 4.6", provider: "Anthropic", contextWindow: 1000000, maxOutputTokens: 64000)
+    static let claudeSonnet5 = LLMModel(id: "claude-sonnet-5", displayName: "Claude Sonnet 5", provider: "Anthropic", contextWindow: 1000000, maxOutputTokens: 64000)
+    static let codexMini = LLMModel(id: "codex-mini-latest", displayName: "Codex Mini", provider: "OpenAI")
+    static let gemini25Flash = LLMModel(id: "gemini-2.5-flash", displayName: "Gemini 2.5 Flash", provider: "Google")
+    static let gemini25FlashLite = LLMModel(id: "gemini-2.5-flash-lite", displayName: "Gemini 2.5 Flash Lite", provider: "Google")
+    static let gemini25Pro = LLMModel(id: "gemini-2.5-pro", displayName: "Gemini 2.5 Pro", provider: "Google")
+    static let gemini31ProPreview = LLMModel(id: "gemini-3.1-pro-preview", displayName: "Gemini 3.1 Pro (Preview)", provider: "Google")
+    static let gemini3FlashPreview = LLMModel(id: "gemini-3-flash-preview", displayName: "Gemini 3 Flash (Preview)", provider: "Google")
+    static let gemini3ProPreview = LLMModel(id: "gemini-3-pro-preview", displayName: "Gemini 3 Pro (Preview)", provider: "Google")
+    static let gpt41 = LLMModel(id: "gpt-4.1", displayName: "GPT-4.1", provider: "OpenAI")
+    static let gpt4o = LLMModel(id: "gpt-4o", displayName: "GPT-4o", provider: "OpenAI")
+    static let gpt4oMini = LLMModel(id: "gpt-4o-mini", displayName: "GPT-4o Mini", provider: "OpenAI")
+    static let gpt5 = LLMModel(id: "gpt-5", displayName: "GPT-5", provider: "OpenAI")
+    static let gpt51Codex = LLMModel(id: "gpt-5.1-codex", displayName: "GPT-5.1 Codex", provider: "OpenAI")
+    static let gpt51CodexMax = LLMModel(id: "gpt-5.1-codex-max", displayName: "GPT-5.1 Codex Max", provider: "OpenAI")
+    static let gpt52 = LLMModel(id: "gpt-5.2", displayName: "GPT-5.2", provider: "OpenAI")
+    static let gpt52Codex = LLMModel(id: "gpt-5.2-codex", displayName: "GPT-5.2 Codex", provider: "OpenAI")
+    static let gpt53 = LLMModel(id: "gpt-5.3", displayName: "GPT-5.3", provider: "OpenAI")
+    static let gpt53Codex = LLMModel(id: "gpt-5.3-codex", displayName: "GPT-5.3 Codex", provider: "OpenAI")
+    static let gpt53CodexSpark = LLMModel(id: "gpt-5.3-codex-spark", displayName: "GPT-5.3 Codex Spark", provider: "OpenAI")
+    static let gpt54 = LLMModel(id: "gpt-5.4", displayName: "GPT-5.4", provider: "OpenAI")
+    static let gpt54Mini = LLMModel(id: "gpt-5.4-mini", displayName: "GPT-5.4 Mini", provider: "OpenAI")
+    static let gpt55 = LLMModel(id: "gpt-5.5", displayName: "GPT-5.5", provider: "OpenAI")
+    static let gpt56Luna = LLMModel(id: "gpt-5.6-luna", displayName: "GPT-5.6 Luna", provider: "OpenAI")
+    static let gpt56Sol = LLMModel(id: "gpt-5.6-sol", displayName: "GPT-5.6 Sol", provider: "OpenAI")
+    static let gpt56Terra = LLMModel(id: "gpt-5.6-terra", displayName: "GPT-5.6 Terra", provider: "OpenAI")
+    static let gpt5Codex = LLMModel(id: "gpt-5-codex", displayName: "GPT-5 Codex", provider: "OpenAI")
+    static let gpt5CodexMini = LLMModel(id: "gpt-5-codex-mini", displayName: "GPT-5 Codex Mini", provider: "OpenAI")
+    static let gptImage2 = LLMModel(id: "gpt-image-2", displayName: "GPT Image 2", provider: "OpenAI", modalityOverride: ModelModality(rawValue: 69))
+    static let o3 = LLMModel(id: "o3", displayName: "o3", provider: "OpenAI")
+    static let o3Mini = LLMModel(id: "o3-mini", displayName: "o3 Mini", provider: "OpenAI")
+    static let o4Mini = LLMModel(id: "o4-mini", displayName: "o4 Mini", provider: "OpenAI")
+    static let orClaudeSonnet4 = LLMModel(id: "anthropic/claude-sonnet-4", displayName: "Claude Sonnet 4", provider: "OpenRouter")
+    static let orGPT4o = LLMModel(id: "openai/gpt-4o", displayName: "GPT-4o", provider: "OpenRouter")
+    static let orGemini25Flash = LLMModel(id: "google/gemini-2.5-flash", displayName: "Gemini 2.5 Flash", provider: "OpenRouter")
+    static let orLlama4Maverick = LLMModel(id: "meta-llama/llama-4-maverick", displayName: "Llama 4 Maverick", provider: "OpenRouter")
+    static let allAnthropic: [LLMModel] = [claudeFable5, claudeOpus5, claudeOpus48, claudeOpus46, claudeSonnet5, claudeSonnet46, claudeHaiku45]
+    static let allAntigravity: [LLMModel] = [agGemini31ProHigh, agGemini31ProLow, agGemini3ProHigh, agGemini3ProLow, agGemini3ProImage, agGemini3Flash, agClaudeOpus46Thinking, agClaudeSonnet46, agClaudeSonnet45Thinking, agClaudeSonnet45]
+    static let allGemini: [LLMModel] = [gemini31ProPreview, gemini3ProPreview, gemini3FlashPreview, gemini25Pro, gemini25Flash, gemini25FlashLite]
+    static let allOpenAI: [LLMModel] = [gpt54, gpt52, gpt5, gpt41, gpt4o, gpt4oMini, o3, o4Mini, codexMini]
+    static let allOpenAICodexOAuth: [LLMModel] = [gpt56Sol, gpt56Terra, gpt56Luna, gpt55, gpt54, gpt54Mini, gptImage2]
+    static let allOpenRouter: [LLMModel] = [orClaudeSonnet4, orGemini25Flash, orGPT4o, orLlama4Maverick]
+    static let allModels = allAnthropic + allGemini + allOpenAI + allAntigravity + allOpenRouter
+}

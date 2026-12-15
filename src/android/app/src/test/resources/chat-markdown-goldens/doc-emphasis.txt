@@ -1,0 +1,29 @@
+## blocks
+Paragraph raw="Plain **bold** and __bold__ and *italic* and _italic_ and ***both*** and ~~strike~~.\nNested **bold with *italic* inside** and *italic with **bold** inside*.\nUnclosed **bold and *italic and ~~strike and `code\nSnake_case_identifier and 2*3*4 and a * b * c and ** spaced ** and __init__.\nEscapes: \\*not italic\\* \\_no\\_ \\`no code\\` \\\\ backslash \\# hash.\nMixed ***bold italic** tail* and **~~bold strike~~** and ~~**strike bold**~~.\nUnderscore inside word: foo_bar_baz and file_name.txt"
+  inline "Plain **bold** and __bold__ and *italic* and _italic_ and ***both*** and ~~strike~~.\nNested **bold with *italic* inside** and *italic with **bold** inside*.\nUnclosed **bold and *italic and ~~strike and `code\nSnake_case_identifier and 2*3*4 and a * b * c and ** spaced ** and __init__.\nEscapes: \\*not italic\\* \\_no\\_ \\`no code\\` \\\\ backslash \\# hash.\nMixed ***bold italic** tail* and **~~bold strike~~** and ~~**strike bold**~~.\nUnderscore inside word: foo_bar_baz and file_name.txt"
+## inline
+- "Plain **bold** and __bold__ and *italic* and _italic_ and ***both*** and ~~strike~~.\nNested **bold with *italic* inside** and *italic with **bold** inside*.\nUnclosed **bold and *italic and ~~strike and `code\nSnake_case_identifier and 2*3*4 and a * b * c and ** spaced ** and __init__.\nEscapes: \\*not italic\\* \\_no\\_ \\`no code\\` \\\\ backslash \\# hash.\nMixed ***bold italic** tail* and **~~bold strike~~** and ~~**strike bold**~~.\nUnderscore inside word: foo_bar_baz and file_name.txt"
+    text="Plain bold and bold and italic and italic and both and strike.\nNested bold with *italic* inside and italic with bold* inside.\nUnclosed bold and italic and strike and `code\nSnake_case_identifier and 2*3*4 and a * b * c and ** spaced ** and __init__.\nEscapes: *not italic* _no_ `no code` \\ backslash # hash.\nMixed ***bold italic** tail* and **bold strike** and strike bold~~.\nUnderscore inside word: foobarbaz and file_name.txt"
+      span[6,10) w=700
+      span[15,19) w=700
+      span[24,30) style=Italic
+      span[35,41) style=Italic
+      span[46,50) w=700 style=Italic
+      span[55,61) deco=TextDecoration.LineThrough
+      span[70,95) w=700
+      span[100,112) style=Italic
+      span[112,116) style=Italic
+      span[124,135) style=Italic
+      span[135,144) style=Italic
+      span[155,341) deco=TextDecoration.LineThrough
+      span[352,359) deco=TextDecoration.LineThrough
+      span[359,370) w=700
+      span[401,404) style=Italic
+    
+## fragments
+- "Plain **bold** and __bold__ and *italic* and _italic_ and ***both*** and ~~strike~~.\nNested **bold with *italic* inside** and *italic with **bold** inside*.\nUnclosed **bold and *italic and ~~strike and `code\nSnake_case_identifier and 2*3*4 and a * b * c and ** spaced ** and __init__.\nEscapes: \\*not italic\\* \\_no\\_ \\`no code\\` \\\\ backslash \\# hash.\nMixed ***bold italic** tail* and **~~bold strike~~** and ~~**strike bold**~~.\nUnderscore inside word: foo_bar_baz and file_name.txt"
+## coalesced(2000)
+- "Plain **bold** and __bold__ and *italic* and _italic_ and ***both*** and ~~strike~~.\nNested **bold with *italic* inside** and *italic with **bold** inside*.\nUnclosed **bold and *italic and ~~strike and `code\nSnake_case_identifier and 2*3*4 and a * b * c and ** spaced ** and __init__.\nEscapes: \\*not italic\\* \\_no\\_ \\`no code\\` \\\\ backslash \\# hash.\nMixed ***bold italic** tail* and **~~bold strike~~** and ~~**strike bold**~~.\nUnderscore inside word: foo_bar_baz and file_name.txt"
+## coalesced(40)
+- "Plain **bold** and __bold__ and *italic* and _italic_ and ***both*** and ~~strike~~.\nNested **bold with *italic* inside** and *italic with **bold** inside*.\nUnclosed **bold and *italic and ~~strike and `code\nSnake_case_identifier and 2*3*4 and a * b * c and ** spaced ** and __init__.\nEscapes: \\*not italic\\* \\_no\\_ \\`no code\\` \\\\ backslash \\# hash.\nMixed ***bold italic** tail* and **~~bold strike~~** and ~~**strike bold**~~.\nUnderscore inside word: foo_bar_baz and file_name.txt"
+## safeSplit=157

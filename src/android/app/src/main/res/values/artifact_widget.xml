@@ -1,0 +1,6 @@
+<?xml version="1.0" ?>
+<resources>
+    <string name="artifact_widget_name">Artifacts</string>
+    <string name="artifact_widget_description">Open your pinned Senko creations.</string>
+    <string name="artifact_widget_empty">Pin creations in Senko to see them here.</string>
+</resources>

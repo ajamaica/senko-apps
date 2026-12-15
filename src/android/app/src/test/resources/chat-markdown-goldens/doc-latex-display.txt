@@ -1,0 +1,32 @@
+## blocks
+Paragraph raw="Before display.\n$$E = mc^2$$\n$$\n\\int_0^1 x\\,dx\n$$\n$$ 1 + 2 = 3\n$$\n\\[ a^2 + b^2 = c^2 \\]\n\\[\n\\frac{1}{2}\n\\]\n$$ unclosed display math"
+  inline "Before display.\n$$E = mc^2$$\n$$\n\\int_0^1 x\\,dx\n$$\n$$ 1 + 2 = 3\n$$\n\\[ a^2 + b^2 = c^2 \\]\n\\[\n\\frac{1}{2}\n\\]\n$$ unclosed display math"
+Paragraph raw="Paragraph after unclosed.\n$$ opens"
+  inline "Paragraph after unclosed.\n$$ opens"
+CodeBlock raw="```\n$$ inside fence\n```" language="" code="$$ inside fence"
+MathDisplay raw="$$ prose $$ mid-line closer plain" latex="prose"
+MathDisplay raw="$$ x $$ trailing" latex="x"
+MathDisplay raw="$$\nbody with ^ glyph $$ tail" latex="body with ^ glyph"
+MathDisplay raw="$$$$" latex=""
+## inline
+- "Before display.\n$$E = mc^2$$\n$$\n\\int_0^1 x\\,dx\n$$\n$$ 1 + 2 = 3\n$$\n\\[ a^2 + b^2 = c^2 \\]\n\\[\n\\frac{1}{2}\n\\]\n$$ unclosed display math"
+    text="Before display.\n$$E = mc^2$$\n$$\nint_0^1 x,dx\n$$\n$$ 1 + 2 = 3\n$$\n[ a^2 + b^2 = c^2 ]\n[\nfrac{1}{2}\n]\n$$ unclosed display math"
+    
+- "Paragraph after unclosed.\n$$ opens"
+    text="Paragraph after unclosed.\n$$ opens"
+    
+## fragments
+- "Before display.\n$$E = mc^2$$\n$$\n\\int_0^1 x\\,dx\n$$\n$$ 1 + 2 = 3\n$$\n\\[ a^2 + b^2 = c^2 \\]\n\\[\n\\frac{1}{2}\n\\]\n$$ unclosed display math"
+- "Paragraph after unclosed.\n$$ opens"
+- "```\n$$ inside fence\n```"
+- "$$ prose $$ mid-line closer plain\n$$ x $$ trailing\n$$\nbody with ^ glyph $$ tail\n$$$$"
+## coalesced(2000)
+- "Before display.\n$$E = mc^2$$\n$$\n\\int_0^1 x\\,dx\n$$\n$$ 1 + 2 = 3\n$$\n\\[ a^2 + b^2 = c^2 \\]\n\\[\n\\frac{1}{2}\n\\]\n$$ unclosed display math\n\nParagraph after unclosed.\n$$ opens"
+- "```\n$$ inside fence\n```"
+- "$$ prose $$ mid-line closer plain\n$$ x $$ trailing\n$$\nbody with ^ glyph $$ tail\n$$$$"
+## coalesced(40)
+- "Before display.\n$$E = mc^2$$\n$$\n\\int_0^1 x\\,dx\n$$\n$$ 1 + 2 = 3\n$$\n\\[ a^2 + b^2 = c^2 \\]\n\\[\n\\frac{1}{2}\n\\]\n$$ unclosed display math"
+- "Paragraph after unclosed.\n$$ opens"
+- "```\n$$ inside fence\n```"
+- "$$ prose $$ mid-line closer plain\n$$ x $$ trailing\n$$\nbody with ^ glyph $$ tail\n$$$$"
+## safeSplit=16

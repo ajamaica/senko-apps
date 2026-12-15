@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Моделі на пристрої</string>
+    <string name="local_models_provider_label">На пристрої</string>
+    <string name="local_models_model_label">На пристрої · %1$s</string>
+    <string name="local_models_entry_subtitle">Завантажуйте відкриті моделі, які працюють офлайн на цьому телефоні</string>
+    <string name="local_models_intro">Завантажуйте відкриті моделі, які працюють офлайн на цьому телефоні. Установлені моделі з’являються у виборі моделі. Ключ API не потрібен.</string>
+    <string name="local_models_footer">Моделі завантажуються з Hugging Face. Лише текстовий чат та інструменти телефона; вкладені зображення не підтримуються. Менші моделі помиляються частіше.</string>
+    <string name="local_models_summary_qwen3_0_6b">Найменше завантаження. Лише короткі чати, без інструментів телефона.</string>
+    <string name="local_models_summary_qwen3_1_7b">Швидка й мала. Добре для коротких чатів та інструментів телефона.</string>
+    <string name="local_models_summary_gemma4_e2b">Кращі відповіді. Потрібен новіший телефон.</string>
+    <string name="local_models_summary_gemma4_e4b">Найпотужніша. Найкраще на телефонах із 12 ГБ пам’яті.</string>
+    <string name="local_models_status_size">Завантаження: %1$s</string>
+    <string name="local_models_status_installed">Установлено · %1$s</string>
+    <string name="local_models_status_downloading">Завантаження · %1$s з %2$s</string>
+    <string name="local_models_status_verifying">Перевірка завантаження…</string>
+    <string name="local_models_status_too_big">Потрібно %1$d ГБ пам’яті. На цьому телефоні %2$d ГБ.</string>
+    <string name="local_models_download">Завантажити</string>
+    <string name="local_models_delete_title">Видалити %1$s?</string>
+    <string name="local_models_delete_message">Це звільнить %1$s. Ви зможете завантажити її знову пізніше.</string>
+    <string name="local_models_download_failed">Не вдалося завантажити. Повторіть спробу.</string>
+    <string name="local_models_error_space">Недостатньо вільного місця для %1$s.</string>
+    <string name="local_models_error_http">Не вдалося завантажити (HTTP %1$d). Спробуйте пізніше.</string>
+    <string name="local_models_error_corrupt">%1$s завантажено з помилками. Завантажте її знову.</string>
+    <string name="local_models_error_unknown">Ця модель на пристрої більше недоступна.</string>
+    <string name="local_models_error_not_downloaded">%1$s не завантажено на цей телефон. Завантажте її в налаштуваннях «Моделі на пристрої».</string>
+    <string name="local_models_error_memory">%1$s потребує щонайменше %2$d ГБ пам’яті. Виберіть меншу модель на пристрої.</string>
+    <string name="local_models_error_load">Не вдалося запустити %1$s на цьому телефоні.</string>
+    <string name="local_models_error_generation">Модель на пристрої зупинилася з помилкою. Повторіть спробу або виберіть іншу модель.</string>
+    <string name="local_models_error_empty">Модель на пристрої не відповіла. Переформулюйте запит, почніть новий чат або виберіть іншу модель.</string>
+</resources>

@@ -1,0 +1,18 @@
+## blocks
+Paragraph raw="Intro paragraph."
+  inline "Intro paragraph."
+CodeBlock raw="```js\nconst a = 1;\nconst b = 2;" language="js" code="const a = 1;\nconst b = 2;"
+## inline
+- "Intro paragraph."
+    text="Intro paragraph."
+    
+## fragments
+- "Intro paragraph."
+- "```js\nconst a = 1;\nconst b = 2;"
+## coalesced(2000)
+- "Intro paragraph."
+- "```js\nconst a = 1;\nconst b = 2;"
+## coalesced(40)
+- "Intro paragraph."
+- "```js\nconst a = 1;\nconst b = 2;"
+## safeSplit=0

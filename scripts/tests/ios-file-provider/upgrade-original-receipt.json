@@ -1,0 +1,32 @@
+{
+  "ref": "a76fc1805edde5057d7013e080df3f40ce6d7431",
+  "source": {
+    "src/ios/FileProvider/FileProviderItem.swift": "0a968d0a2740a04f90cf4947b280f7bfcc5ec60d965cebb3f25de0cbdce18378",
+    "src/ios/FileProvider/FileProviderEnumerator.swift": "7ec86281442705ebd08f71ba949a89b864e28dae78fcd44a96656e3e71e03a6a",
+    "src/ios/FileProvider/FileProviderRules.swift": "023a924f5d9e4a9d22a57951b57eb9714368d00cef828bc43cf2c6ac8b45c32b",
+    "src/ios/FileProvider/FileProviderDisk.swift": "ffb92a8b239f567e86584562250b5b50c74981dfb816f8d6173bc940cb12bd2d"
+  },
+  "fixtures": {
+    "/Users/jarvis/Library/Caches/senko-zero/future-file-provider/UpgradeProbe.swift": "cf25da9784ebdb7b0689d4dd1b34649c393e546fd529b33c73a04143450abed6",
+    "/Users/jarvis/Development/senko-ios-environment-zero/scripts/tests/FileProviderTestSupport.swift": "1342924bf44b0b46e9edf6200acc3efdf3af2afe239556924f2072b91304da90"
+  },
+  "started_at": 1794850243.341286,
+  "compileExit": 0,
+  "seed_files": {
+    "SenkoConfig/FileProviderSync/8b833b3b671b4100bfeab81475e4d9f984edf75ce77260fccde892452a1181b6/3847ddccb156494b.json": "2aff95896fc87e1f9a68db5c61544914cc04e7a9857b055b05798021a821293c",
+    "SenkoConfig/FileProviderSync/8b833b3b671b4100bfeab81475e4d9f984edf75ce77260fccde892452a1181b6/881d30b695359516.json": "b1b8d1fa1e8972ba5ea9bc77b3c7f6087ff79e36c78758e292f6d36a0f06e856",
+    "SenkoConfig/FileProviderSync/2037ea856a898a41659bd4427d47d9cdbf048133baa8a7fd1d30391ba8b09808/4feff31f34a1c5b1.json": "08f43b4169bcaabe0dba4e54a1692530bdb7d4b1005b8b3287b7606ede61d51a",
+    "SenkoConfig/FileProviderSync/f462f92c358be92c8bcc24d079105ca4c5ce0cfe3c8b90ebc1c7372992f638ec/851ffcfc82fbd525.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "SenkoConfig/FileProviderSync/2d3e9b0323b48e465b7fd635bfaac0dc34c2c4fdc9eb3686d47453027e948e90/cc9dc8cc2823c128.json": "91d6e1172b5f3fa7d2ae77fdf1168b0c893821f4a7550d1a7b3f0deb40a281cc",
+    "SenkoConfig/FileProviderSync/2d3e9b0323b48e465b7fd635bfaac0dc34c2c4fdc9eb3686d47453027e948e90/4db718ca59b758d1.json": "f669d0c518b6888f967213c668083a7a2d83aa448bf71293ea25b23ca703d911",
+    "SenkoConfig/FileProviderSync/140ef6071d55df327a85844730650786877fef182db9a285d17dbd3e0d75e8ad/b50026737d43476b.json": "a205760dac154445913bb22850f6227abb6bb56b0e22a69354a13922bbdc52ed"
+  },
+  "seed_anchors_sha256": "837bcad157779a5337007148a9c5966bccaa5297054cc71f36ea79e0d23eeb67",
+  "runExit": 0,
+  "records": 2,
+  "observations_sha256": "2024bc68308c9ef569576d0514750f1a918ca45979b75b5c931b83ffb39a0b2e",
+  "finished_at": 1794850244.745488,
+  "normalizationRoot": "/Users/jarvis/Library/Caches/senko-zero/file-provider-upgrade-original-v1",
+  "compile_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "executable_sha256": "8f0534d1760805f5c7e150de3b806e7eb68f64cc555c8c2bcdbca05541bef57d"
+}

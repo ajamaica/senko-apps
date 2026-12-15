@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_settings_read_failed">Fail kemahiran ini tidak dapat dibaca.</string>
+    <string name="skill_settings_catalog_changed">Katalog telah berubah. Buka semula dan cuba lagi.</string>
+    <string name="skill_file_save_failed">Fail ini tidak dapat disimpan. Perubahan anda masih ada di sini.</string>
+</resources>

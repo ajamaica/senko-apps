@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Modèles sur l’appareil</string>
+    <string name="local_models_provider_label">Sur l’appareil</string>
+    <string name="local_models_model_label">Sur l’appareil · %1$s</string>
+    <string name="local_models_entry_subtitle">Téléchargez des modèles ouverts qui fonctionnent hors ligne sur ce téléphone</string>
+    <string name="local_models_intro">Téléchargez des modèles ouverts qui fonctionnent hors ligne sur ce téléphone. Les modèles installés apparaissent dans le sélecteur de modèles. Aucune clé API requise.</string>
+    <string name="local_models_footer">Les modèles sont téléchargés depuis Hugging Face. Chat texte et outils du téléphone uniquement ; les images jointes ne sont pas prises en charge. Les petits modèles font plus d’erreurs.</string>
+    <string name="local_models_summary_qwen3_0_6b">Le plus petit téléchargement. Courtes discussions uniquement, sans outils du téléphone.</string>
+    <string name="local_models_summary_qwen3_1_7b">Rapide et léger. Idéal pour de courtes discussions et les outils du téléphone.</string>
+    <string name="local_models_summary_gemma4_e2b">Meilleures réponses. Nécessite un téléphone récent.</string>
+    <string name="local_models_summary_gemma4_e4b">Le plus performant. Idéal sur les téléphones avec 12 Go de mémoire.</string>
+    <string name="local_models_status_size">Téléchargement de %1$s</string>
+    <string name="local_models_status_installed">Installé · %1$s</string>
+    <string name="local_models_status_downloading">Téléchargement · %1$s sur %2$s</string>
+    <string name="local_models_status_verifying">Vérification du téléchargement…</string>
+    <string name="local_models_status_too_big">Nécessite %1$d Go de mémoire. Ce téléphone en a %2$d Go.</string>
+    <string name="local_models_download">Télécharger</string>
+    <string name="local_models_delete_title">Supprimer %1$s ?</string>
+    <string name="local_models_delete_message">Libère %1$s. Vous pourrez le télécharger à nouveau plus tard.</string>
+    <string name="local_models_download_failed">Échec du téléchargement. Réessayez.</string>
+    <string name="local_models_error_space">Espace de stockage insuffisant pour %1$s.</string>
+    <string name="local_models_error_http">Échec du téléchargement (HTTP %1$d). Réessayez plus tard.</string>
+    <string name="local_models_error_corrupt">%1$s n’a pas été téléchargé correctement. Téléchargez-le à nouveau.</string>
+    <string name="local_models_error_unknown">Ce modèle sur l’appareil n’est plus disponible.</string>
+    <string name="local_models_error_not_downloaded">%1$s n’est pas téléchargé sur ce téléphone. Téléchargez-le dans les réglages Modèles sur l’appareil.</string>
+    <string name="local_models_error_memory">%1$s nécessite au moins %2$d Go de mémoire. Choisissez un modèle sur l’appareil plus petit.</string>
+    <string name="local_models_error_load">Impossible de charger %1$s sur ce téléphone.</string>
+    <string name="local_models_error_generation">Le modèle sur l’appareil s’est arrêté sur une erreur. Réessayez ou choisissez un autre modèle.</string>
+    <string name="local_models_error_empty">Le modèle sur l’appareil n’a pas répondu. Reformulez, lancez une nouvelle discussion ou choisissez un autre modèle.</string>
+</resources>

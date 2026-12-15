@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_incomplete">ไม่สามารถอ่านหรือลบบางไฟล์ได้ ขนาดที่แสดงอาจไม่ครบถ้วน</string>
+</resources>

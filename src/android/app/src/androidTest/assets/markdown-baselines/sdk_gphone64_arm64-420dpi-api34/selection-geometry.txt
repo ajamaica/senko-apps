@@ -1,0 +1,216 @@
+size mdblock:m:0 = 600 x 147 lines=3
+size mdblock:m:1 = 113 x 49 lines=1
+size mdblock:m:2 = 600 x 183 lines=3
+size mdblock:m:3 = 600 x 147 lines=3
+hit 0.0,0.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=0)
+strict 0.0,0.0 = null
+hit 0.0,41.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=0)
+strict 0.0,41.0 = null
+hit 0.0,60.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=0)
+strict 0.0,60.0 = null
+hit 0.0,100.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=28)
+strict 0.0,100.0 = null
+hit 0.0,150.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=57)
+strict 0.0,150.0 = null
+hit 0.0,200.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=0)
+strict 0.0,200.0 = null
+hit 0.0,260.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=0)
+strict 0.0,260.0 = null
+hit 0.0,330.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:2), charOffset=0)
+strict 0.0,330.0 = null
+hit 0.0,500.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:3), charOffset=0)
+strict 0.0,500.0 = null
+hit 25.0,0.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=0)
+strict 25.0,0.0 = null
+hit 25.0,41.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=0)
+strict 25.0,41.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=0)
+hit 25.0,60.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=0)
+strict 25.0,60.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=0)
+hit 25.0,100.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=28)
+strict 25.0,100.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=28)
+hit 25.0,150.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=57)
+strict 25.0,150.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=57)
+hit 25.0,200.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=0)
+strict 25.0,200.0 = null
+hit 25.0,260.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=0)
+strict 25.0,260.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=0)
+hit 25.0,330.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:2), charOffset=0)
+strict 25.0,330.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:2), charOffset=0)
+hit 25.0,500.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:3), charOffset=0)
+strict 25.0,500.0 = null
+hit 100.0,0.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=4)
+strict 100.0,0.0 = null
+hit 100.0,41.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=4)
+strict 100.0,41.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=4)
+hit 100.0,60.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=4)
+strict 100.0,60.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=4)
+hit 100.0,100.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=31)
+strict 100.0,100.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=31)
+hit 100.0,150.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=61)
+strict 100.0,150.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=61)
+hit 100.0,200.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=3)
+strict 100.0,200.0 = null
+hit 100.0,260.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=3)
+strict 100.0,260.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=3)
+hit 100.0,330.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:2), charOffset=2)
+strict 100.0,330.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:2), charOffset=2)
+hit 100.0,500.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:3), charOffset=4)
+strict 100.0,500.0 = null
+hit 300.0,0.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=15)
+strict 300.0,0.0 = null
+hit 300.0,41.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=15)
+strict 300.0,41.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=15)
+hit 300.0,60.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=15)
+strict 300.0,60.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=15)
+hit 300.0,100.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=42)
+strict 300.0,100.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=42)
+hit 300.0,150.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=74)
+strict 300.0,150.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=74)
+hit 300.0,200.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=6)
+strict 300.0,200.0 = null
+hit 300.0,260.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=6)
+strict 300.0,260.0 = null
+hit 300.0,330.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:2), charOffset=7)
+strict 300.0,330.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:2), charOffset=7)
+hit 300.0,500.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:3), charOffset=14)
+strict 300.0,500.0 = null
+hit 620.0,0.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=27)
+strict 620.0,0.0 = null
+hit 620.0,41.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=27)
+strict 620.0,41.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=27)
+hit 620.0,60.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=27)
+strict 620.0,60.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=27)
+hit 620.0,100.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=56)
+strict 620.0,100.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=56)
+hit 620.0,150.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=80)
+strict 620.0,150.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=80)
+hit 620.0,200.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=6)
+strict 620.0,200.0 = null
+hit 620.0,260.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=6)
+strict 620.0,260.0 = null
+hit 620.0,330.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:2), charOffset=13)
+strict 620.0,330.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:2), charOffset=13)
+hit 620.0,500.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:3), charOffset=34)
+strict 620.0,500.0 = null
+hit 900.0,0.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=27)
+strict 900.0,0.0 = null
+hit 900.0,41.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=27)
+strict 900.0,41.0 = null
+hit 900.0,60.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=27)
+strict 900.0,60.0 = null
+hit 900.0,100.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=56)
+strict 900.0,100.0 = null
+hit 900.0,150.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:0), charOffset=80)
+strict 900.0,150.0 = null
+hit 900.0,200.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=6)
+strict 900.0,200.0 = null
+hit 900.0,260.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:1), charOffset=6)
+strict 900.0,260.0 = null
+hit 900.0,330.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:2), charOffset=13)
+strict 900.0,330.0 = null
+hit 900.0,500.0 = TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:3), charOffset=34)
+strict 900.0,500.0 = null
+sel0 start = Offset(117.0, 89.0)
+sel0 end = Offset(265.4, 138.0)
+sel0 centerX = 191.18945
+sel0 startLine = Rect.fromLTRB(117.0, 40.0, 141.0, 89.0)
+sel0 endLine = Rect.fromLTRB(242.4, 89.0, 265.4, 138.0)
+sel0 visibleEnd = Rect.fromLTRB(242.4, 89.0, 265.4, 138.0)
+sel0 visible = Rect.fromLTRB(117.0, 40.0, 265.4, 138.0)
+sel0 text = paragraph with enough words to wra
+sel0 grab Offset(30.0, 80.0) = Start
+sel0 grab Offset(200.0, 120.0) = Start
+sel0 grab Offset(400.0, 300.0) = End
+sel0 paint mdblock:m:0 = d7ac750f27ca0618 red=32879
+sel0 paint-solo mdblock:m:0 = d7ac750f27ca0618 red=32879
+sel0 paint mdblock:m:1 = 790efef59eef1f64 red=0
+sel0 paint-solo mdblock:m:1 = 790efef59eef1f64 red=0
+sel0 paint mdblock:m:2 = 58dc60533e9f5fb3 red=0
+sel0 paint-solo mdblock:m:2 = 58dc60533e9f5fb3 red=0
+sel0 paint mdblock:m:3 = 19f0212a2c85ff55 red=0
+sel0 paint-solo mdblock:m:3 = 19f0212a2c85ff55 red=0
+sel1 start = Offset(235.0, 187.0)
+sel1 end = Offset(402.0, 357.0)
+sel1 centerX = 318.5
+sel1 startLine = Rect.fromLTRB(235.0, 138.0, 258.0, 187.0)
+sel1 endLine = Rect.fromLTRB(360.0, 296.0, 402.0, 357.0)
+sel1 visibleEnd = Rect.fromLTRB(360.0, 296.0, 402.0, 357.0)
+sel1 visible = Rect.fromLTRB(24.0, 138.0, 414.0, 357.0)
+sel1 text = his width.
+Short.
+张三，项目经理。第
+sel1 grab Offset(30.0, 80.0) = null
+sel1 grab Offset(200.0, 120.0) = Start
+sel1 grab Offset(400.0, 300.0) = End
+sel1 paint mdblock:m:0 = 3cfe38cd53265ca4 red=8771
+sel1 paint-solo mdblock:m:0 = dd85f65ecce06129 red=63357
+sel1 paint mdblock:m:1 = 1f6daee33b8a3d75 red=5537
+sel1 paint-solo mdblock:m:1 = 790efef59eef1f64 red=0
+sel1 paint mdblock:m:2 = a111a952bdd842e4 red=23058
+sel1 paint-solo mdblock:m:2 = 591acd921c329086 red=53802
+sel1 paint mdblock:m:3 = 19f0212a2c85ff55 red=0
+sel1 paint-solo mdblock:m:3 = 19f0212a2c85ff55 red=0
+sel2 start = Offset(72.0, 266.0)
+sel2 end = Offset(250.0, 558.0)
+sel2 centerX = 160.98438
+sel2 startLine = Rect.fromLTRB(72.0, 217.0, 96.0, 266.0)
+sel2 endLine = Rect.fromLTRB(236.8, 509.0, 250.0, 558.0)
+sel2 visibleEnd = Rect.fromLTRB(236.8, 509.0, 250.0, 558.0)
+sel2 visible = Rect.fromLTRB(24.0, 217.0, 250.0, 558.0)
+sel2 text = ort.
+张三，项目经理。第二句话在这里，继续写一些中文内容让它换行。
+Third paragr
+sel2 grab Offset(30.0, 80.0) = null
+sel2 grab Offset(200.0, 120.0) = null
+sel2 grab Offset(400.0, 300.0) = null
+sel2 paint mdblock:m:0 = 19f0212a2c85ff55 red=0
+sel2 paint-solo mdblock:m:0 = 19f0212a2c85ff55 red=0
+sel2 paint mdblock:m:1 = 09a1679bb5e9517e red=3185
+sel2 paint-solo mdblock:m:1 = 09a1679bb5e9517e red=3185
+sel2 paint mdblock:m:2 = 0c92632c3645e83a red=76860
+sel2 paint-solo mdblock:m:2 = 58dc60533e9f5fb3 red=0
+sel2 paint mdblock:m:3 = 1b39ecb6d0c94159 red=11074
+sel2 paint-solo mdblock:m:3 = 1b39ecb6d0c94159 red=11074
+sel3 start = Offset(24.0, 357.0)
+sel3 end = Offset(108.0, 479.0)
+sel3 centerX = 66.0
+sel3 startLine = Rect.fromLTRB(24.0, 296.0, 66.0, 357.0)
+sel3 endLine = Rect.fromLTRB(66.0, 418.0, 108.0, 479.0)
+sel3 visibleEnd = Rect.fromLTRB(66.0, 418.0, 108.0, 479.0)
+sel3 visible = Rect.fromLTRB(24.0, 296.0, 108.0, 479.0)
+sel3 text = 张三，项目经理。第二句话在这里，继续写一些中文内容让它换行。
+sel3 grab Offset(30.0, 80.0) = null
+sel3 grab Offset(200.0, 120.0) = null
+sel3 grab Offset(400.0, 300.0) = null
+sel3 paint mdblock:m:0 = 19f0212a2c85ff55 red=0
+sel3 paint-solo mdblock:m:0 = 19f0212a2c85ff55 red=0
+sel3 paint mdblock:m:1 = 790efef59eef1f64 red=0
+sel3 paint-solo mdblock:m:1 = 790efef59eef1f64 red=0
+sel3 paint mdblock:m:2 = 0c92632c3645e83a red=76860
+sel3 paint-solo mdblock:m:2 = 0c92632c3645e83a red=76860
+sel3 paint mdblock:m:3 = 19f0212a2c85ff55 red=0
+sel3 paint-solo mdblock:m:3 = 19f0212a2c85ff55 red=0
+sel4 start = Offset(96.0, 266.0)
+sel4 end = Offset(96.0, 266.0)
+sel4 centerX = 96.0
+sel4 startLine = Rect.fromLTRB(96.0, 217.0, 111.0, 266.0)
+sel4 endLine = Rect.fromLTRB(72.0, 217.0, 96.0, 266.0)
+sel4 visibleEnd = Rect.fromLTRB(72.0, 217.0, 96.0, 266.0)
+sel4 visible = null
+sel4 text = 
+sel4 grab Offset(30.0, 80.0) = null
+sel4 grab Offset(200.0, 120.0) = null
+sel4 grab Offset(400.0, 300.0) = null
+sel4 paint mdblock:m:0 = 19f0212a2c85ff55 red=0
+sel4 paint-solo mdblock:m:0 = 19f0212a2c85ff55 red=0
+sel4 paint mdblock:m:1 = 790efef59eef1f64 red=0
+sel4 paint-solo mdblock:m:1 = 790efef59eef1f64 red=0
+sel4 paint mdblock:m:2 = 58dc60533e9f5fb3 red=0
+sel4 paint-solo mdblock:m:2 = 58dc60533e9f5fb3 red=0
+sel4 paint mdblock:m:3 = 19f0212a2c85ff55 red=0
+sel4 paint-solo mdblock:m:3 = 19f0212a2c85ff55 red=0
+gone visibleEnd = Rect.fromLTRB(24.0, 217.0, 137.0, 266.0)
+gone visible = Rect.fromLTRB(24.0, 138.0, 414.0, 266.0)
+gone end = null
+word = TextSelection(start=TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:3), charOffset=17), end=TextPosition(shard=TextShardId(messageId=m, shardId=mdblock:m:3), charOffset=26))
+word start = Offset(338.0, 558.0)

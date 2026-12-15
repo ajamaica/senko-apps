@@ -1,0 +1,42 @@
+# Senko Style 1.0 files: the tokens, the components and the debug gallery. check_style.py skips every rule in these
+# files, because this is where the raw values are allowed to live. Everything else, including other files in the same
+# folders, is checked. A new style file needs a line here, so the exemption is visible in review. Globs: `**` crosses
+# folders, `*` stays in one; `#` starts a comment.
+
+# iOS
+src/ios/SenkoStyle/Tokens/**
+src/ios/SenkoStyle/Components/**
+src/ios/SenkoStyle/Gallery/**
+
+# Android tokens and theme
+src/android/app/src/main/java/com/usesenko/app/ui/theme/SenkoTokens.kt
+src/android/app/src/main/java/com/usesenko/app/ui/theme/SenkoPalette.kt
+src/android/app/src/main/java/com/usesenko/app/ui/theme/SenkoTheme.kt
+src/android/app/src/main/java/com/usesenko/app/ui/theme/SenkoMotion.kt
+
+# Android components (the component table in docs/design/senko-style.md)
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoActionButton.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoAdjustRuler.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoBadge.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoBanner.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoCard.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoCheckbox.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoChip.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoChoiceRow.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoCloseButton.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoDialog.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoEditorChrome.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoEmptyState.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoField.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoFitText.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoIconButton.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoMark.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoMenu.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoModeControl.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoPassingNote.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoProgress.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSectionEmpty.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSegmented.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSheetScaffold.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSheetHeader.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSliderRow.kt

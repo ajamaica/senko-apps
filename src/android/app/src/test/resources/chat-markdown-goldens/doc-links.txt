@@ -1,0 +1,25 @@
+## blocks
+Paragraph raw="A [link](https://example.com) and [spaced]( https://x.y/z ) and [empty]().\nImage inline ![alt text](https://img/x.png) and ![](https://img/y.png).\nBroken [label](no-close and ![alt](also-broken\nLink with **bold** label [**bold**](https://b) and nested [a [b] c](https://c).\nBang then link !![x](https://d) and text!."
+  inline "A [link](https://example.com) and [spaced]( https://x.y/z ) and [empty]().\nImage inline ![alt text](https://img/x.png) and ![](https://img/y.png).\nBroken [label](no-close and ![alt](also-broken\nLink with **bold** label [**bold**](https://b) and nested [a [b] c](https://c).\nBang then link !![x](https://d) and text!."
+## inline
+- "A [link](https://example.com) and [spaced]( https://x.y/z ) and [empty]().\nImage inline ![alt text](https://img/x.png) and ![](https://img/y.png).\nBroken [label](no-close and ![alt](also-broken\nLink with **bold** label [**bold**](https://b) and nested [a [b] c](https://c).\nBang then link !![x](https://d) and text!."
+    text="A link and spaced and empty.\nImage inline [alt text] and [image].\nBroken label and nested [a [b] c](https://c).\nBang then link ![x] and text!."
+      span[2,6) deco=TextDecoration.Underline color=ff0000ee00000000
+      span[11,17) deco=TextDecoration.Underline color=ff0000ee00000000
+      span[22,27) deco=TextDecoration.Underline color=ff0000ee00000000
+      span[42,52) color=ff0000ee00000000
+      span[57,64) color=ff0000ee00000000
+      span[73,78) deco=TextDecoration.Underline color=ff0000ee00000000
+      span[128,131) color=ff0000ee00000000
+      ann[2,6) url="https://example.com"
+      ann[11,17) url="https://x.y/z"
+      ann[22,27) url=""
+      ann[73,78) url="no-close and ![alt](also-broken\nLink with **bold** label [**bold**](https://b"
+    
+## fragments
+- "A [link](https://example.com) and [spaced]( https://x.y/z ) and [empty]().\nImage inline ![alt text](https://img/x.png) and ![](https://img/y.png).\nBroken [label](no-close and ![alt](also-broken\nLink with **bold** label [**bold**](https://b) and nested [a [b] c](https://c).\nBang then link !![x](https://d) and text!."
+## coalesced(2000)
+- "A [link](https://example.com) and [spaced]( https://x.y/z ) and [empty]().\nImage inline ![alt text](https://img/x.png) and ![](https://img/y.png).\nBroken [label](no-close and ![alt](also-broken\nLink with **bold** label [**bold**](https://b) and nested [a [b] c](https://c).\nBang then link !![x](https://d) and text!."
+## coalesced(40)
+- "A [link](https://example.com) and [spaced]( https://x.y/z ) and [empty]().\nImage inline ![alt text](https://img/x.png) and ![](https://img/y.png).\nBroken [label](no-close and ![alt](also-broken\nLink with **bold** label [**bold**](https://b) and nested [a [b] c](https://c).\nBang then link !![x](https://d) and text!."
+## safeSplit=0

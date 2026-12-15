@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">โมเดลบนอุปกรณ์</string>
+    <string name="local_models_provider_label">บนอุปกรณ์</string>
+    <string name="local_models_model_label">บนอุปกรณ์ · %1$s</string>
+    <string name="local_models_entry_subtitle">ดาวน์โหลดโมเดลแบบเปิดที่ทำงานออฟไลน์บนโทรศัพท์เครื่องนี้</string>
+    <string name="local_models_intro">ดาวน์โหลดโมเดลแบบเปิดที่ทำงานออฟไลน์บนโทรศัพท์เครื่องนี้ โมเดลที่ติดตั้งจะแสดงในตัวเลือกโมเดล ไม่ต้องใช้คีย์ API</string>
+    <string name="local_models_footer">โมเดลดาวน์โหลดจาก Hugging Face ใช้ได้เฉพาะแชตข้อความและเครื่องมือของโทรศัพท์ ไม่รองรับไฟล์แนบรูปภาพ โมเดลที่เล็กกว่าจะผิดพลาดบ่อยกว่า</string>
+    <string name="local_models_summary_qwen3_0_6b">ดาวน์โหลดเล็กที่สุด แชตสั้นๆ เท่านั้น ใช้เครื่องมือของโทรศัพท์ไม่ได้</string>
+    <string name="local_models_summary_qwen3_1_7b">เร็วและเล็ก เหมาะกับแชตสั้นๆ และเครื่องมือของโทรศัพท์</string>
+    <string name="local_models_summary_gemma4_e2b">คำตอบดีขึ้น ต้องใช้โทรศัพท์รุ่นใหม่กว่า</string>
+    <string name="local_models_summary_gemma4_e4b">ความสามารถสูงสุด เหมาะกับโทรศัพท์ที่มีหน่วยความจำ 12 GB</string>
+    <string name="local_models_status_size">ดาวน์โหลด %1$s</string>
+    <string name="local_models_status_installed">ติดตั้งแล้ว · %1$s</string>
+    <string name="local_models_status_downloading">กำลังดาวน์โหลด · %1$s จาก %2$s</string>
+    <string name="local_models_status_verifying">กำลังตรวจสอบการดาวน์โหลด…</string>
+    <string name="local_models_status_too_big">ต้องใช้หน่วยความจำ %1$d GB โทรศัพท์เครื่องนี้มี %2$d GB</string>
+    <string name="local_models_download">ดาวน์โหลด</string>
+    <string name="local_models_delete_title">ลบ %1$s ไหม</string>
+    <string name="local_models_delete_message">จะได้พื้นที่คืน %1$s ดาวน์โหลดใหม่ได้ภายหลัง</string>
+    <string name="local_models_download_failed">ดาวน์โหลดไม่สำเร็จ ลองอีกครั้ง</string>
+    <string name="local_models_error_space">พื้นที่เก็บข้อมูลว่างไม่พอสำหรับ %1$s</string>
+    <string name="local_models_error_http">ดาวน์โหลดไม่สำเร็จ (HTTP %1$d) ลองอีกครั้งภายหลัง</string>
+    <string name="local_models_error_corrupt">ดาวน์โหลด %1$s ไม่สมบูรณ์ โปรดดาวน์โหลดอีกครั้ง</string>
+    <string name="local_models_error_unknown">โมเดลบนอุปกรณ์นี้ไม่พร้อมใช้งานแล้ว</string>
+    <string name="local_models_error_not_downloaded">ยังไม่ได้ดาวน์โหลด %1$s ในโทรศัพท์เครื่องนี้ ดาวน์โหลดได้ในการตั้งค่าโมเดลบนอุปกรณ์</string>
+    <string name="local_models_error_memory">%1$s ต้องใช้หน่วยความจำอย่างน้อย %2$d GB โปรดเลือกโมเดลบนอุปกรณ์ที่เล็กกว่า</string>
+    <string name="local_models_error_load">โหลด %1$s บนโทรศัพท์เครื่องนี้ไม่ได้</string>
+    <string name="local_models_error_generation">โมเดลบนอุปกรณ์หยุดทำงานเพราะข้อผิดพลาด ลองอีกครั้งหรือเลือกโมเดลอื่น</string>
+    <string name="local_models_error_empty">โมเดลบนอุปกรณ์ไม่ได้ตอบ ลองเปลี่ยนคำถาม เริ่มแชตใหม่ หรือเลือกโมเดลอื่น</string>
+</resources>

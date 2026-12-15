@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Antwoord melden</string>
+    <string name="report_image_menu">Afbeelding melden</string>
+    <string name="report_more_actions">Meer</string>
+    <string name="report_reply_title">Dit antwoord melden</string>
+    <string name="report_image_title">Deze afbeelding melden</string>
+    <string name="report_reply_body">Vertel ons wat er mis is. Dit antwoord wordt ter beoordeling naar het Senko-team gestuurd.</string>
+    <string name="report_image_body">Vertel ons wat er mis is. Een verkleinde kopie van de afbeelding wordt ter beoordeling naar het Senko-team gestuurd.</string>
+    <string name="report_reason_offensive">Aanstootgevend of haatdragend</string>
+    <string name="report_reason_sexual">Seksuele inhoud</string>
+    <string name="report_reason_violent">Gewelddadig of gevaarlijk</string>
+    <string name="report_reason_harassment">Intimidatie of pesten</string>
+    <string name="report_reason_misleading">Onjuist of misleidend</string>
+    <string name="report_reason_other">Iets anders</string>
+    <string name="report_note_label">Details (optioneel)</string>
+    <string name="report_send">Stuur melding</string>
+    <string name="report_sent_toast">Bedankt. We zullen het beoordelen.</string>
+    <string name="report_failed_toast">De melding kon niet worden verstuurd. Controleer je verbinding en probeer het opnieuw.</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Senko</string>
+    <string name="widget_description">Inizia una chat, pronuncia una richiesta o apri le scorciatoie della Home.</string>
+    <string name="widget_new_chat">Nuova chat</string>
+    <string name="widget_voice">Parla</string>
+    <string name="widget_empty">Fissa attività nella Home di Senko</string>
+    <string name="widget_preview_event">Aggiungi un evento</string>
+    <string name="widget_preview_contacts">Trova un contatto</string>
+</resources>

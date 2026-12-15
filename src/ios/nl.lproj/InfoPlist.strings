@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko gebruikt je locatie om automatiseringen uit te voeren op plekken die je kiest en om taken op de achtergrond actief te houden.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko gebruikt je locatie om automatiseringen uit te voeren op plekken die je kiest en om taken op de achtergrond actief te houden.";
+"NSCalendarsUsageDescription" = "Laat Senko agenda-afspraken lezen en wijzigen wanneer je daarom vraagt.";
+"NSCalendarsFullAccessUsageDescription" = "Laat Senko agenda-afspraken lezen en wijzigen wanneer je daarom vraagt.";
+"NSRemindersUsageDescription" = "Laat Senko herinneringen lezen en wijzigen wanneer je daarom vraagt.";
+"NSRemindersFullAccessUsageDescription" = "Laat Senko herinneringen lezen en wijzigen wanneer je daarom vraagt.";
+"NSCameraUsageDescription" = "Gebruik de camera om foto’s aan chats toe te voegen en codes te scannen.";
+"NSPhotoLibraryUsageDescription" = "Laat Senko je fotobibliotheek lezen voor de taken die je vraagt.";
+"NSPhotoLibraryAddUsageDescription" = "Bewaar afbeeldingen en video’s uit Senko in je fotobibliotheek.";
+"NSHealthShareUsageDescription" = "Laat Senko gezondheidsgegevens lezen voor de taken die je vraagt.";
+"NSHealthUpdateUsageDescription" = "Laat Senko gezondheidsgegevens toevoegen wanneer je daarom vraagt.";
+"NSContactsUsageDescription" = "Laat Senko contacten zoeken en bijwerken wanneer je daarom vraagt.";
+"NSAppleMusicUsageDescription" = "Laat Senko door je muziekbibliotheek bladeren en het afspelen bedienen wanneer je daarom vraagt.";
+"NSMicrophoneUsageDescription" = "Neem je stem op voor gesproken berichten en spraakgesprekken.";
+"NSSpeechRecognitionUsageDescription" = "Zet je spraak om in berichttekst.";
+"NSHomeKitUsageDescription" = "Laat Senko je Woning-accessoires controleren en bedienen wanneer je daarom vraagt.";
+"NSAlarmKitUsageDescription" = "Laat Senko wekkers aanmaken en beheren wanneer je daarom vraagt.";
+"NSLocalNetworkUsageDescription" = "Maak verbinding met AI-providers en andere diensten op je lokale netwerk.";
+"NSMotionUsageDescription" = "Lees bewegingssensorgegevens voor de taken die je vraagt.";

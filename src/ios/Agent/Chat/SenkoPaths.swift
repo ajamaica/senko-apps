@@ -1,0 +1,56 @@
+import Foundation
+
+/// The /var/senko file area the app and the guest runtime share.
+///
+/// The guest sees one set of folders (`/var/senko/attachments`, `offloads`,
+/// `workspace`, `browser`) whatever the chat; each command gets its own chat's
+/// folders mounted there. On the host they live per chat under
+/// Library/SenkoChat/senko/<session>/. Memory, skills and shared files are
+/// common to all chats and sit in the App Group so the Files extension can show them.
+enum SenkoPaths {
+    enum Guest {
+        static let base = "/var/senko"
+        static let attachments = "/var/senko/attachments"
+        static let offloads = "/var/senko/offloads"
+        static let workspace = "/var/senko/workspace"
+        static let browser = "/var/senko/browser"
+        static let memory = "/var/senko/memory"
+        static let skills = "/var/senko/skills"
+        static let shared = "/var/senko/shared"
+        static let mcpServers = "/var/senko/mcp-servers"
+        static let mounts = "/var/senko/mounts"
+    }
+
+    /// Library/SenkoChat/senko — one folder per chat.
+    static var sessionsRoot: URL {
+        FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("SenkoChat/senko", isDirectory: true)
+    }
+
+    /// A chat's host folder for one of the guest folders ("offloads", "workspace"…).
+    static func session(_ sid: String, _ folder: String) -> URL {
+        sessionsRoot.appendingPathComponent(sid, isDirectory: true).appendingPathComponent(folder, isDirectory: true)
+    }
+
+    /// The App Group folder the Files extension exposes. Only user-facing
+    /// folders belong here; anything else shows up in "On My iPhone → Senko".
+    static var filesRoot: URL { appGroup("SenkoFileProvider") }
+
+    /// The App Group's private metadata folder (never shown in Files); created on first use.
+    static var configRoot: URL {
+        let url = appGroup("SenkoConfig")
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    static var memory: URL { filesRoot.appendingPathComponent("memory", isDirectory: true) }
+    static var skills: URL { filesRoot.appendingPathComponent("skills", isDirectory: true) }
+    static var shared: URL { filesRoot.appendingPathComponent("shared", isDirectory: true) }
+    /// MCP configs hold credentials, so they stay in the private config folder.
+    static var mcpServers: URL { configRoot.appendingPathComponent("mcp-servers", isDirectory: true) }
+
+    private static func appGroup(_ name: String) -> URL {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedContainerStore.appGroupID)!
+            .appendingPathComponent(name, isDirectory: true)
+    }
+}

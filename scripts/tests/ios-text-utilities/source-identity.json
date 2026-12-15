@@ -1,0 +1,54 @@
+{
+  "fixed_baseline": "aa30720bb518d3a9a366f772cf55633e044771eb",
+  "originals": [
+    {
+      "path": "src/ios/Shared/BPETokenizer.swift",
+      "lines": 270,
+      "inherited": 270,
+      "sha256": "f5187e02890fd3742f05fddd533ab66ef72d1d779be6e5c23724c925382c2ef5",
+      "bytes": 10969,
+      "matches_fixed_baseline": true
+    },
+    {
+      "path": "src/ios/Shared/MarkdownStripper.swift",
+      "lines": 99,
+      "inherited": 99,
+      "sha256": "25fc8a3786d0aef75da494280f35ddff8fdb263be7bc0a90cdbf96ccdf28981c",
+      "bytes": 3591,
+      "matches_fixed_baseline": true
+    },
+    {
+      "path": "src/ios/Shared/SentenceSplitter.swift",
+      "lines": 42,
+      "inherited": 42,
+      "sha256": "ccd040d89c66349dc21965cdcc9aa9eeeb0130ce0b93c2fbd287d94d81cdced8",
+      "bytes": 1772,
+      "matches_fixed_baseline": true
+    },
+    {
+      "path": "src/ios/Shared/TextSegmenter.swift",
+      "lines": 104,
+      "inherited": 104,
+      "sha256": "4fab0ddca98ee4db4bcca5ff02cd478388787ae8a045ae0b7fa6a23708eb41cc",
+      "bytes": 4583,
+      "matches_fixed_baseline": true
+    },
+    {
+      "path": "src/ios/Shared/JiebaWrapper.h",
+      "lines": 47,
+      "inherited": 45,
+      "sha256": "31107d3e7ebe9d3691260f12540a6a23d5e04a4ac875cffcdbaa73bc938559ba",
+      "bytes": 1967,
+      "matches_fixed_baseline": true
+    },
+    {
+      "path": "src/ios/Shared/JiebaWrapper.mm",
+      "lines": 161,
+      "inherited": 159,
+      "sha256": "23dbf8bd18c62cd847d7a8e35bd3004d0a2c5a8eb910cd20527ece0da8c56087",
+      "bytes": 6596,
+      "matches_fixed_baseline": true
+    }
+  ],
+  "source_commit": "a8552b078400c16ed4218846e219dd45a9ce11d3"
+}

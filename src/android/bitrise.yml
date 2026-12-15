@@ -1,0 +1,272 @@
+# Paths are relative to the repository root. Release builds are dispatched by GitHub.
+format_version: '26'
+default_step_lib_source: https://github.com/bitrise-io/bitrise-steplib.git
+project_type: android
+app:
+  envs:
+  - PROJECT_LOCATION: src/android
+    opts:
+      is_expand: false
+  - MODULE: app
+    opts:
+      is_expand: false
+  - VARIANT: debug
+    opts:
+      is_expand: false
+workflows:
+  upload_play_store:
+    summary: Build and upload each main commit to Play internal testing as a draft.
+    description: Numbered icons on main; pristine icons when chained from release_store. Uses the existing Play
+      secret and upload keystore.
+    before_run:
+    - _play_upload_guard
+    - build_release
+    steps:
+    - fastlane@3:
+        inputs:
+        - lane: android upload_build
+        - work_dir: $BITRISE_SOURCE_DIR
+        - connection: 'off'
+        - update_fastlane: 'false'
+        - verbose_log: 'no'
+    triggers:
+      push:
+      - branch: main
+  _play_upload_guard:
+    steps:
+    - script@1:
+        title: Check Google Play upload context
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            if [[ -n "${BITRISE_PULL_REQUEST:-}" ]]; then
+              echo "Store uploads cannot run from pull requests." >&2
+              exit 1
+            fi
+            if [[ "${SENKO_RELEASE_BUILD:-}" == true ]]; then
+              test -n "${BITRISE_GIT_TAG:-}"
+            else
+              test "${BITRISE_GIT_BRANCH:-}" = main
+              test -z "${BITRISE_GIT_TAG:-}"
+            fi
+            if [[ -z "${SUPPLY_JSON_KEY_DATA:-}" ]]; then
+              echo "Add SUPPLY_JSON_KEY_DATA to this Bitrise app's Secrets." >&2
+              exit 1
+            fi
+  upload_store_metadata:
+    summary: Manually upload localized listing text from main without publishing a release.
+    steps:
+    - activate-ssh-key@4:
+        run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
+    - git-clone@8:
+        inputs:
+        - update_submodules: 'no'
+    - fastlane@3:
+        inputs:
+        - lane: android metadata
+        - work_dir: $BITRISE_SOURCE_DIR
+        - connection: 'off'
+        - update_fastlane: 'false'
+        - verbose_log: 'no'
+    - deploy-to-bitrise-io@2: {}
+  _prepare:
+    steps:
+    - activate-ssh-key@4:
+        run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
+    - git-clone@8:
+        inputs:
+        - update_submodules: 'no'
+    - script@1:
+        title: Assign CI build number
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            python3 scripts/ci/set_build_number.py android
+    - set-java-version@1:
+        inputs:
+        - set_java_version: '17'
+    - restore-gradle-cache@3: {}
+    - script@1:
+        title: Prepare Android native dependencies
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            bash src/android/ci_scripts/bitrise_prepare.sh
+    - install-missing-android-tools@3:
+        inputs:
+        - gradlew_path: $PROJECT_LOCATION/gradlew
+  _checks:
+    steps:
+    - android-unit-test@1:
+        inputs:
+        - project_location: $PROJECT_LOCATION
+        - module: $MODULE
+        - variant: debug
+        - cache_level: none
+    - android-lint@0:
+        inputs:
+        - project_location: $PROJECT_LOCATION
+        - module: $MODULE
+        - variant: debug
+        - cache_level: none
+  _finish:
+    steps:
+    - save-gradle-cache@1: {}
+    - deploy-to-bitrise-io@2: {}
+  run_tests:
+    summary: Prepare native dependencies and run debug unit tests and lint.
+    before_run:
+    - _prepare
+    - _checks
+    after_run:
+    - _finish
+    # Only PRs that touch Android code, shared assets, or CI tooling; the other
+    # platform's changes don't run this suite.
+    triggers:
+      pull_request:
+      - source_branch: '*'
+        changed_files:
+          regex: '^(src/android/|src/shared/|assets/|scripts/|fastlane/|Gemfile)'
+  build_apk:
+    summary: Check and export an installable ARM64 debug APK.
+    description: Uses debug signing for internal testing. Assigns a CI version code and does not publish to Google
+      Play.
+    before_run:
+    - _prepare
+    - _checks
+    steps:
+    - script@1:
+        title: Prepare store version and launcher icons
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            bash scripts/ci/prepare_store_build.sh android
+    - android-build@1:
+        inputs:
+        - project_location: $PROJECT_LOCATION
+        - module: $MODULE
+        - variant: $VARIANT
+        - build_type: apk
+        - cache_level: none
+    after_run:
+    - _finish
+  _release_signing:
+    steps:
+    - script@1:
+        title: Check upload signing configuration
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            for name in BITRISEIO_ANDROID_KEYSTORE_URL BITRISEIO_ANDROID_KEYSTORE_PASSWORD BITRISEIO_ANDROID_KEYSTORE_ALIAS BITRISEIO_ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD; do
+              if [[ -z "${!name:-}" ]]; then
+                echo "Missing $name. Upload the keystore and save its metadata in Bitrise Code signing." >&2
+                exit 1
+              fi
+            done
+  _release_core:
+    steps:
+    - script@1:
+        title: Build the release Rust core
+        inputs:
+        - content: |-
+            #!/bin/bash
+            # Fat LTO links every engine into one module and needs most of the runner's
+            # memory. Build it before any Gradle or Kotlin daemon starts; Gradle's
+            # buildCoreNativeRelease then finds cargo up to date and only relinks the shims.
+            set -euo pipefail
+            free -h
+            ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.0.12433566" \
+            SENKO_CORE_PROFILE=release \
+            SENKO_CORE_JNI_OUTPUT="$PWD/$PROJECT_LOCATION/app/build/generated/coreJni/release" \
+                sh deps/build_senko_core_android.sh aarch64-linux-android
+  build_release:
+    summary: Build and sign a production AAB with the Senko upload key.
+    description: Manually triggered. Requires the Android keystore and metadata in Bitrise Code signing. Exports
+      the signed AAB; does not upload to Google Play.
+    envs:
+    - VARIANT: release
+    - SENKO_UPLOAD_CERT_SHA256: 63:F4:B7:96:26:F5:30:D8:05:F4:DB:51:A6:E3:AE:30:E6:E1:26:C0:54:13:27:2E:07:6E:D9:CE:DF:27:31:53
+    before_run:
+    - _release_signing
+    - _prepare
+    - _release_core
+    - _checks
+    steps:
+    - script@1:
+        title: Prepare store version and launcher icons
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            bash scripts/ci/prepare_store_build.sh android
+    - script@1:
+        title: Free memory for the release build
+        inputs:
+        - content: |-
+            #!/bin/bash
+            # The unit test and lint daemons (Gradle 4 GB, Kotlin 6 GB) would otherwise
+            # stay resident through R8 and any Rust relink.
+            set -euo pipefail
+            "$PROJECT_LOCATION/gradlew" -p "$PROJECT_LOCATION" --stop
+            pkill -f KotlinCompileDaemon || true
+    - android-build@1:
+        inputs:
+        - project_location: $PROJECT_LOCATION
+        - module: $MODULE
+        - variant: release
+        - build_type: aab
+        - cache_level: none
+    - sign-apk@2:
+        inputs:
+        - android_app: $BITRISE_AAB_PATH
+        - keystore_url: $BITRISEIO_ANDROID_KEYSTORE_URL
+        - keystore_password: $BITRISEIO_ANDROID_KEYSTORE_PASSWORD
+        - keystore_alias: $BITRISEIO_ANDROID_KEYSTORE_ALIAS
+        - private_key_password: $BITRISEIO_ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD
+        - debuggable_permitted: 'false'
+        - output_name: senko-release-$BITRISE_BUILD_NUMBER
+        - verbose_log: 'false'
+    - script@1:
+        title: Verify signed bundle
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            test -s "$BITRISE_SIGNED_AAB_PATH"
+            python3 scripts/ci/test_verify_signed_bundle.py
+            python3 scripts/ci/verify_signed_bundle.py "$BITRISE_SIGNED_AAB_PATH"
+    after_run:
+    - _finish
+  release_store:
+    summary: 'Published GitHub release: original icons, Play AAB and metadata.'
+    before_run:
+    - _release_mode
+    - upload_play_store
+    steps:
+    - fastlane@3:
+        inputs:
+        - lane: android metadata
+        - work_dir: $BITRISE_SOURCE_DIR
+        - connection: 'off'
+        - update_fastlane: 'false'
+        - verbose_log: 'no'
+  _release_mode:
+    steps:
+    - script@1:
+        title: Select tagged release mode
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            test -n "${BITRISE_GIT_TAG:-}"
+            test -z "${BITRISE_PULL_REQUEST:-}"
+            envman add --key SENKO_RELEASE_BUILD --value true
+meta:
+  bitrise.io:
+    stack: ubuntu-noble-24.04-bitrise-2025-android
+    machine_type_id: g2.linux.medium

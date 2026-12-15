@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_settings_empty_global">尚未保存偏好。打开此文件即可添加。</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="artifact_widget_name">العناصر المنتَجة</string>
+    <string name="artifact_widget_description">فتح إبداعات Senko المثبّتة.</string>
+    <string name="artifact_widget_empty">ثبّت إبداعاتك في Senko لتراها هنا.</string>
+</resources>

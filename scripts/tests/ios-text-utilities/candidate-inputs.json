@@ -1,0 +1,36 @@
+{
+  "spec": "docs/cleanroom/ios/shared-utilities-ios.md B.10\u2013B.15",
+  "frozen_before_authorship_commit": "ac567995222912f5df3131ef0c8490c99b295a5e",
+  "original_replay": "original-strict-replay-gate.json",
+  "sequence": "All five collections were committed before drafts. The strict original replay ran while candidates were authored separately in /tmp; originals remained byte-identical until installation after the replay passed.",
+  "sources": [
+    "behavior specification",
+    "frozen original outputs and existing black-box tests",
+    "owned public callers and AgentMessages.swift",
+    "unchanged MIT CppJieba public dependency API",
+    "canonical OpenAI tiktoken cl100k pattern with MIT notice retained"
+  ],
+  "support_header_note": "After all six candidate drafts were complete, the first 12 lines of TestSupport_AppLogger.swift were read to verify direct test-target membership. Its header describes a logger binding in the already-retired ToolLoopDetector. No current inherited text-utility implementation body, comment or private declaration was displayed. The candidate drafts were unchanged from that header read through initial installation. Later corrections respond to frozen-output differences, independently of that header. Earlier parent provenance exceptions remain separately documented.",
+  "reference_updates": [
+    "project.pbxproj retains existing app/test build reference identities",
+    "SenkoApp-Bridging-Header.h changes only the opaque old wrapper import filename",
+    "TestSupport_AppLogger.swift updates its target-membership comment"
+  ],
+  "intentional_behavior_changes": [],
+  "initial_candidate_files": {
+    "ContextTokenCounter.swift": "295a1897f8b96d2b07096d569e30d9ee548547aa403519471d46514430458306",
+    "MarkdownSearchText.swift": "68bddae13eebd9f4772d1de5aad6241ca31ee246956215bebf324b7e8c2fa86c",
+    "SentenceBoundaries.swift": "6895df90ecef2385f7438c9188a8fe7061a834bca5b0347efb55ea53416d53fe",
+    "LanguageWordSegmentation.swift": "b01c81f3ec26f15ea41b9ae93ac730bf15d727e0230a6112c4d4b6a5cd36fc78",
+    "SenkoWordDictionary.h": "07bb43f3c3adf45c88c9cf600c10cb2b21384bc3f35ff4bb8f5fc57ecebc042e",
+    "SenkoWordDictionary.mm": "0c67b1ded165ae7a22abcb69d033c7477cc11210701f5253d6b68cf2363f04da"
+  },
+  "parity_corrections": {
+    "receipt": "replacement-test-attempt-v1.json",
+    "differences": "replacement-differences-v1.json",
+    "changes": [
+      "Keep internal whitespace in POS tag results; ordinary/search segmentation still filters whitespace",
+      "Split Markdown lines at LF and trim horizontal whitespace, preserving the observed internal CR"
+    ]
+  }
+}

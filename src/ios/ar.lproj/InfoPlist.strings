@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "يستخدم Senko موقعك لتشغيل الأتمتة في الأماكن التي تختارها ولمواصلة تشغيل المهام في الخلفية.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "يستخدم Senko موقعك لتشغيل الأتمتة في الأماكن التي تختارها ولمواصلة تشغيل المهام في الخلفية.";
+"NSCalendarsUsageDescription" = "السماح لـ Senko بقراءة أحداث التقويم وتغييرها عندما تطلب ذلك.";
+"NSCalendarsFullAccessUsageDescription" = "السماح لـ Senko بقراءة أحداث التقويم وتغييرها عندما تطلب ذلك.";
+"NSRemindersUsageDescription" = "السماح لـ Senko بقراءة التذكيرات وتغييرها عندما تطلب ذلك.";
+"NSRemindersFullAccessUsageDescription" = "السماح لـ Senko بقراءة التذكيرات وتغييرها عندما تطلب ذلك.";
+"NSCameraUsageDescription" = "استخدام الكاميرا لإضافة الصور إلى الدردشات ومسح الرموز.";
+"NSPhotoLibraryUsageDescription" = "السماح لـ Senko بقراءة مكتبة الصور لديك لتنفيذ المهام التي تطلبها.";
+"NSPhotoLibraryAddUsageDescription" = "حفظ الصور ومقاطع الفيديو من Senko في مكتبة الصور لديك.";
+"NSHealthShareUsageDescription" = "السماح لـ Senko بقراءة السجلات الصحية لتنفيذ المهام التي تطلبها.";
+"NSHealthUpdateUsageDescription" = "السماح لـ Senko بإضافة سجلات صحية عندما تطلب ذلك.";
+"NSContactsUsageDescription" = "السماح لـ Senko بالبحث عن جهات الاتصال وتحديثها عندما تطلب ذلك.";
+"NSAppleMusicUsageDescription" = "السماح لـ Senko بتصفح مكتبة الموسيقى لديك والتحكم في التشغيل عندما تطلب ذلك.";
+"NSMicrophoneUsageDescription" = "تسجيل صوتك للرسائل المنطوقة والمحادثات الصوتية.";
+"NSSpeechRecognitionUsageDescription" = "تحويل كلامك إلى نص رسالة.";
+"NSHomeKitUsageDescription" = "السماح لـ Senko بالتحقق من ملحقات المنزل لديك والتحكم فيها عندما تطلب ذلك.";
+"NSAlarmKitUsageDescription" = "السماح لـ Senko بإنشاء المنبهات وإدارتها عندما تطلب ذلك.";
+"NSLocalNetworkUsageDescription" = "الاتصال بمزوّدي الذكاء الاصطناعي والخدمات الأخرى على شبكتك المحلية.";
+"NSMotionUsageDescription" = "قراءة بيانات مستشعر الحركة لتنفيذ المهام التي تطلبها.";

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/senko_launcher_paper" />
+    <foreground>
+        <inset android:drawable="@drawable/senko_cat_icon" android:inset="16%" />
+    </foreground>
+</adaptive-icon>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">Terminé</string>
+    <string name="editor_saved">Enregistré</string>
+    <string name="editor_editing">Modification…</string>
+    <string name="editor_not_saved">Non enregistré</string>
+    <string name="editor_rename">Renommer</string>
+    <string name="editor_rename_menu">Renommer…</string>
+    <string name="editor_close_panel">Fermer le panneau</string>
+    <string name="editor_eyedropper">Pipette</string>
+    <string name="editor_color_custom">Personnalisé…</string>
+    <string name="editor_color_white">Blanc</string>
+    <string name="editor_color_black">Noir</string>
+    <string name="editor_color_ember">Braise</string>
+    <string name="editor_color_slate">Ardoise</string>
+    <string name="editor_color_dialog_title">Couleur personnalisée</string>
+    <string name="editor_hue">Teinte</string>
+    <string name="editor_saturation">Saturation</string>
+    <string name="editor_brightness">Luminosité</string>
+    <string name="editor_opacity">Opacité</string>
+    <string name="editor_apply">Appliquer</string>
+    <string name="editor_cancel">Annuler</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">Historique</string>
+    <string name="editor_history_current">Étape actuelle</string>
+    <string name="editor_history_undone">Annulé</string>
+    <string name="editor_ask">Demander à Senko</string>
+    <string name="editor_ask_settings">Ouvrir les réglages IA</string>
+    <string name="editor_ask_updated">Mis à jour par Senko</string>
+    <string name="editor_ask_undo">Annuler</string>
+    <string name="editor_chat_about">À propos de : %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="one">Plus tôt dans ce document · %d message</item>
+        <item quantity="many">Plus tôt dans ce document · %d messages</item>
+        <item quantity="other">Plus tôt dans ce document · %d messages</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="one">Plus tôt dans cette discussion · %d message</item>
+        <item quantity="many">Plus tôt dans cette discussion · %d messages</item>
+        <item quantity="other">Plus tôt dans cette discussion · %d messages</item>
+    </plurals>
+    <string name="editor_chat_minimize">Réduire « Demander à Senko »</string>
+    <string name="browser_ask_working">En cours…</string>
+    <string name="editor_chat_expand">Développer</string>
+    <string name="editor_chat_collapse">Réduire</string>
+    <string name="editor_chat_model">Modèle</string>
+    <string name="editor_chat_remove">Retirer %1$s</string>
+    <string name="editor_chat_resize">Redimensionner Demander à Senko</string>
+    <string name="editor_chat_collapsed">Réduit</string>
+    <string name="editor_chat_half">Mi-hauteur</string>
+    <string name="editor_chat_full">Pleine hauteur</string>
+    <string name="editor_chat_close">Fermer « Demander à Senko »</string>
+</resources>

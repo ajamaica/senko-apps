@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Modele na urządzeniu</string>
+    <string name="local_models_provider_label">Na urządzeniu</string>
+    <string name="local_models_model_label">Na urządzeniu · %1$s</string>
+    <string name="local_models_entry_subtitle">Pobierz otwarte modele działające offline na tym telefonie</string>
+    <string name="local_models_intro">Pobierz otwarte modele, które działają offline na tym telefonie. Zainstalowane modele pojawią się w wyborze modelu. Klucz API nie jest potrzebny.</string>
+    <string name="local_models_footer">Modele są pobierane z Hugging Face. Tylko czat tekstowy i narzędzia telefonu; załączniki graficzne nie są obsługiwane. Mniejsze modele częściej się mylą.</string>
+    <string name="local_models_summary_qwen3_0_6b">Najmniejsze pobieranie. Tylko krótkie czaty, bez narzędzi telefonu.</string>
+    <string name="local_models_summary_qwen3_1_7b">Szybki i mały. Dobry do krótkich czatów i narzędzi telefonu.</string>
+    <string name="local_models_summary_gemma4_e2b">Lepsze odpowiedzi. Wymaga nowszego telefonu.</string>
+    <string name="local_models_summary_gemma4_e4b">Najbardziej zaawansowany. Najlepszy na telefonach z 12 GB pamięci.</string>
+    <string name="local_models_status_size">Pobieranie: %1$s</string>
+    <string name="local_models_status_installed">Zainstalowano · %1$s</string>
+    <string name="local_models_status_downloading">Pobieranie · %1$s z %2$s</string>
+    <string name="local_models_status_verifying">Sprawdzanie pobranego pliku…</string>
+    <string name="local_models_status_too_big">Wymaga %1$d GB pamięci. Ten telefon ma %2$d GB.</string>
+    <string name="local_models_download">Pobierz</string>
+    <string name="local_models_delete_title">Usunąć %1$s?</string>
+    <string name="local_models_delete_message">Zwolni to %1$s. Możesz pobrać go ponownie później.</string>
+    <string name="local_models_download_failed">Pobieranie nie powiodło się. Spróbuj ponownie.</string>
+    <string name="local_models_error_space">Za mało wolnego miejsca na %1$s.</string>
+    <string name="local_models_error_http">Pobieranie nie powiodło się (HTTP %1$d). Spróbuj później.</string>
+    <string name="local_models_error_corrupt">%1$s nie został poprawnie pobrany. Pobierz go ponownie.</string>
+    <string name="local_models_error_unknown">Ten model na urządzeniu nie jest już dostępny.</string>
+    <string name="local_models_error_not_downloaded">%1$s nie jest pobrany na ten telefon. Pobierz go w ustawieniach Modele na urządzeniu.</string>
+    <string name="local_models_error_memory">%1$s wymaga co najmniej %2$d GB pamięci. Wybierz mniejszy model na urządzeniu.</string>
+    <string name="local_models_error_load">Nie można wczytać %1$s na tym telefonie.</string>
+    <string name="local_models_error_generation">Model na urządzeniu zatrzymał się z błędem. Spróbuj ponownie lub wybierz inny model.</string>
+    <string name="local_models_error_empty">Model na urządzeniu nie odpowiedział. Przeformułuj, zacznij nowy czat lub wybierz inny model.</string>
+</resources>

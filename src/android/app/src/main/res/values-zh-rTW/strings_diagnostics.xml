@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">此處顯示已記錄的設定變更。部分設定變更不會被記錄。</string>
+    <string name="logs_config_latest">顯示最近200筆記錄。</string>
+</resources>

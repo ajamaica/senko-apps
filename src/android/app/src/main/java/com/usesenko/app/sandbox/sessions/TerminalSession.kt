@@ -1,0 +1,147 @@
+package com.usesenko.app.sandbox
+
+import android.content.Context
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import java.lang.ref.WeakReference
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** A restartable terminal. A generation owns all of its asynchronous I/O. */
+class TerminalSession(private val context: Context) {
+    enum class State { IDLE, BOOTING, RUNNING, STOPPED }
+    private val status = MutableStateFlow(State.IDLE)
+    private val bytes = MutableSharedFlow<ByteArray>(extraBufferCapacity = 64)
+    private val clears = MutableStateFlow(0)
+    val state: StateFlow<State> = status.asStateFlow()
+    val outputBytes: SharedFlow<ByteArray> = bytes.asSharedFlow()
+    val clearVersion: StateFlow<Int> = clears.asStateFlow()
+    val isRunning: Boolean get() = status.value == State.RUNNING
+    private val lifecycle = Any()
+    private class Owner {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        var process: RustRuntimeProcess? = null
+        val input = kotlinx.coroutines.channels.Channel<ByteArray>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        /** The guest paths this terminal's process has mounted. */
+        @Volatile var mounted: Set<String> = emptySet()
+    }
+    private var owner: Owner? = null
+    private var columns = DEFAULT_COLS
+    private var rows = DEFAULT_ROWS
+    init { terminals.add(WeakReference(this)) }
+
+    fun start(sessionId: String? = null, initialCols: Int = DEFAULT_COLS, initialRows: Int = DEFAULT_ROWS) {
+        synchronized(lifecycle) {
+            if (owner != null) return
+            columns = initialCols.coerceIn(1, 65535); rows = initialRows.coerceIn(1, 65535)
+            val fresh = Owner()
+            owner = fresh
+            status.value = State.BOOTING
+            fresh.scope.launch {
+                try {
+                    SandboxKernel.boot(context)
+                    val configuration = sessionId?.let { ExecutionCoordinator.oneShotContext(context, it) }
+                    // A Code project's conversation: oneShotContext already left out the GitHub and SSH credentials, so
+                    // the person's variables aren't added again on top.
+                    val ownsShell = sessionId != null && ExecutionCoordinator.ownsShell(sessionId)
+                    val variables = if (ownsShell) emptyMap() else ExecutionCoordinator.envVarRepository?.allAsDict().orEmpty()
+                    val environment = GuestEnvironment.compose(SandboxKernel.customEnvironment + configuration?.second.orEmpty(), variables) + mapOf(
+                        "LANG" to "C.UTF-8", "LC_ALL" to "C.UTF-8", "TZ" to SandboxKernel.posixTz(), "TERM" to "xterm-256color", "PS1" to "\\w # ",
+                    )
+                    // A resize that arrived while booting decides the size the process starts with.
+                    val (startColumns, startRows) = synchronized(lifecycle) {
+                        if (owner !== fresh) return@launch
+                        columns to rows
+                    }
+                    val bindings = configuration?.first ?: ExecutionCoordinator.sharedMounts()
+                    fresh.mounted = bindings.keys.toSet()
+                    val process = SandboxKernel.runtime.startProcess(
+                            arguments = listOf("/bin/sh", "-c", "cd ${if (sessionId == null) "/root" else GuestPaths.ROOT} || exit; exec /bin/sh -l -i"),
+                            environment = environment,
+                            mounts = SandboxKernel.runtimeMounts(bindings),
+                            scope = { SandboxKernel.runtimeScope(sessionId) },
+                            columns = startColumns, rows = startRows, renewableBudget = true,
+                        )
+                    synchronized(lifecycle) {
+                        if (owner !== fresh) { process.destroyForcibly(); return@launch }
+                        fresh.process = process
+                        status.value = State.RUNNING
+                    }
+                    fresh.scope.launch {
+                        try { for (chunk in fresh.input) { process.outputStream.write(chunk); process.outputStream.flush() } }
+                        catch (_: java.io.IOException) { /* The reader reports process termination. */ }
+                    }
+                    process.inputStream.use { input ->
+                        val buffer = ByteArray(4096)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            bytes.emit(buffer.copyOf(count))
+                        }
+                    }
+                    val exit = process.waitFor()
+                    if (synchronized(lifecycle) { owner === fresh }) bytes.emit("\r\n[Process exited: $exit]\r\n".toByteArray())
+                } catch (cancelled: CancellationException) { throw cancelled
+                } catch (failure: Exception) {
+                    if (synchronized(lifecycle) { owner === fresh }) bytes.emit("Error: ${failure.message}\r\n".toByteArray())
+                } finally {
+                    synchronized(lifecycle) {
+                        if (owner === fresh) {
+                            owner = null
+                            status.value = State.STOPPED
+                            fresh.process?.takeIf { it.isAlive }?.destroyForcibly()
+                        }
+                    }
+                    fresh.input.close()
+                    fresh.scope.cancel()
+                }
+            }
+        }
+    }
+
+    fun sendRawBytes(bytes: ByteArray) {
+        if (bytes.isEmpty()) return
+        synchronized(lifecycle) {
+            owner?.takeIf { it.process != null }?.input?.trySend(bytes.copyOf())
+        }
+    }
+    fun sendText(text: String) { sendRawBytes(text.replace("\r\n", "\n").replace("\n", "\r").toByteArray(Charsets.UTF_8)) }
+    fun setWindowSize(newCols: Int, newRows: Int) {
+        if (newCols <= 0 || newRows <= 0) return
+        synchronized(lifecycle) {
+            columns = newCols.coerceAtMost(65535); rows = newRows.coerceAtMost(65535)
+            owner?.process?.let { runCatching { it.resize(columns, rows) } }
+        }
+    }
+    fun stop() {
+        synchronized(lifecycle) {
+            val previous = owner
+            owner = null
+            status.value = State.STOPPED
+            previous?.process?.destroyForcibly()
+            previous?.input?.close()
+            previous?.scope?.cancel()
+        }
+    }
+    private fun mounts(paths: Collection<String>): Boolean =
+        synchronized(lifecycle) { owner?.mounted.orEmpty().let { mounted -> paths.any { it in mounted } } }
+    fun clearOutput() { clears.value += 1 }
+
+    companion object {
+        const val DEFAULT_COLS = 80
+        const val DEFAULT_ROWS = 24
+        private val terminals = CopyOnWriteArrayList<WeakReference<TerminalSession>>()
+        private fun each(body: (TerminalSession) -> Unit) {
+            terminals.forEach { reference -> reference.get()?.let(body) ?: terminals.remove(reference) }
+        }
+        fun stopAll() { each { it.stop() } }
+        /** Stops the terminals whose process mounts one of [removed]. */
+        fun stopMounting(removed: Collection<String>) {
+            each { terminal -> if (terminal.mounts(removed)) terminal.stop() }
+        }
+        fun broadcastTimezone(tz: String) { broadcastProxy(mapOf("TZ" to tz)) }
+        fun broadcastProxy(env: Map<String, String>) {
+            val script = env.entries.joinToString("") { (key, value) -> "export $key='${value.replace("'", "'\\''")}'\n" }
+            each { it.sendText(script) }
+        }
+    }
+}

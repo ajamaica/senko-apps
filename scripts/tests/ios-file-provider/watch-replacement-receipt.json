@@ -1,0 +1,44 @@
+{
+  "original": false,
+  "originalRef": "a76fc1805edde5057d7013e080df3f40ce6d7431",
+  "started_at": 1794853286.720683,
+  "sources": {
+    "src/ios/FileProvider/ProviderDirectoryWatcher.swift": "cee1693f311ba069c18debae5c123f59b4428ab661ac7a7c5335cb7899ddc247"
+  },
+  "fixtures": {
+    "scripts/tests/ios-file-provider/WatchProbe.swift": "1c436bd73adc8bdb3f36516bddf68f8a580d02909e41708c393bb02999810ff0",
+    "scripts/tests/ios-file-provider/WatchServices.swift": "6d31bb095171feb630f2abb9e682d4305970d52bdb67bd2f3b0d1346d7b69400"
+  },
+  "compileExit": 0,
+  "compile_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "executable_sha256": "96fcb3cd1457d0ab44cca7feaba245450b9bcdcd1fa02e57a04f04d0b61d3de8",
+  "runExit": 0,
+  "records": 15,
+  "observations_sha256": "e1ae2da183497c4f6fc2629812581e9b9cbb2e2bc050ec3db99b8234ff9bdbb1",
+  "diagnostic_deltas": {
+    "atomic-modify": {
+      "expected": [
+        "info:[FPSyncTrace] reconcile rootKey=shared depth=0 added=1 removed=0",
+        "info:[FPSyncTrace] reconcile rootKey=shared depth=0 added=0 removed=1",
+        "domain:com.usesenko.app.files",
+        "signal:shared",
+        "debug:[FPSyncTrace] signalled id=shared",
+        "domain:com.usesenko.app.files",
+        "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+        "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+      ],
+      "actual": [
+        "info:[FPSyncTrace] reconcile rootKey=shared depth=0 added=0 removed=0",
+        "domain:com.usesenko.app.files",
+        "signal:shared",
+        "debug:[FPSyncTrace] signalled id=shared",
+        "domain:com.usesenko.app.files",
+        "signal:NSFileProviderWorkingSetContainerItemIdentifier",
+        "debug:[FPSyncTrace] signalled id=NSFileProviderWorkingSetContainerItemIdentifier"
+      ]
+    }
+  },
+  "passed": true,
+  "finished_at": 1794853308.510018,
+  "normalizationRoot": "/Users/jarvis/Library/Caches/senko-zero/file-provider-shipped-watch-v1"
+}

@@ -1,0 +1,31 @@
+desc=Close sheet click @0,0 1080x2400
+desc=Drag handle @498,227 84x11
+text=Chat options @53,319 818x80
+role=Button click @871,307 156x105
+  text=Done @903,333 92x53
+role=Switch toggle=Off click @848,485 137x84
+text=Spoken replies @200,493 305x69
+click @53,611 974x126
+  text=Change model @180,648 249x53
+click @53,737 974x126
+  text=New Chat @180,774 167x53
+text=On this phone @95,909 222x43
+click @53,973 974x126
+  text=Open Terminal @180,1010 246x53
+click @53,1099 974x126
+  text=Open Browser @180,1136 238x53
+click @53,1225 974x126
+  text=Browse Chat Files @180,1262 302x53
+click @53,1376 974x147
+  text=Chat details @95,1415 252x69
+click @53,1548 974x126
+  text=Token Usage @180,1585 220x53
+click @53,1699 974x147
+  text=Advanced @95,1738 204x69
+click @53,1846 974x126
+  text=Auto Compact @180,1883 249x53
+  role=Switch toggle=Off click @858,1867 137x84
+click @53,1997 974x126
+  text=Trigger crash (Debug) @180,2034 378x53
+click @53,2123 974x126
+  text=Clear Chat @180,2160 183x53

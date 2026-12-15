@@ -1,0 +1,28 @@
+<?xml version="1.0" ?>
+<!-- RemoteViews uses framework ImageView; app:tint requires AppCompat inflation. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="UseAppTint" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp" android:background="@drawable/widget_background">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="28dp" android:gravity="center_vertical">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/senko_mark" android:tint="@color/widget_accent" android:importantForAccessibility="no"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/widget_name" android:fontFamily="sans-serif-medium" android:textSize="20sp" android:letterSpacing="-0.025" android:textColor="@color/widget_ink"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="8dp" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical">
+            <LinearLayout android:id="@+id/widget_new" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp" android:gravity="center_vertical" android:paddingHorizontal="10dp" android:background="@drawable/widget_button" android:contentDescription="@string/widget_new_chat">
+                <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/widget_compose" android:tint="@color/widget_accent" android:importantForAccessibility="no"/>
+                <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/widget_new_chat" android:textColor="@color/widget_ink" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/widget_voice" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="4dp" android:gravity="center_vertical" android:paddingHorizontal="10dp" android:background="@drawable/widget_button" android:contentDescription="@string/widget_voice">
+                <ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/ic_shortcut_voice_chat" android:tint="@color/widget_accent" android:importantForAccessibility="no"/>
+                <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/widget_voice" android:textColor="@color/widget_ink" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_tasks" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginStart="8dp" android:orientation="vertical">
+            <TextView android:id="@+id/widget_task_0" android:text="@string/widget_preview_event" android:drawableLeft="@drawable/widget_calendar" android:drawablePadding="6dp" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="8dp" android:textColor="@color/widget_ink" android:textSize="13sp" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/widget_task_1" android:text="@string/widget_preview_contacts" android:drawableLeft="@drawable/widget_person" android:drawablePadding="6dp" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="8dp" android:textColor="@color/widget_ink" android:textSize="13sp" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/widget_task_2" android:visibility="gone" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="8dp" android:textColor="@color/widget_ink" android:textSize="13sp" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/widget_task_3" android:visibility="gone" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical" android:paddingHorizontal="8dp" android:textColor="@color/widget_ink" android:textSize="13sp" android:maxLines="1" android:ellipsize="end"/>
+            <TextView android:id="@+id/widget_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:text="@string/widget_empty" android:textSize="13sp" android:textColor="@color/widget_ink" android:visibility="gone"/>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko używa Twojej lokalizacji, aby uruchamiać automatyzacje w wybranych miejscach i kontynuować zadania w tle.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko używa Twojej lokalizacji, aby uruchamiać automatyzacje w wybranych miejscach i kontynuować zadania w tle.";
+"NSCalendarsUsageDescription" = "Pozwól Senko odczytywać i zmieniać wydarzenia w kalendarzu na Twoją prośbę.";
+"NSCalendarsFullAccessUsageDescription" = "Pozwól Senko odczytywać i zmieniać wydarzenia w kalendarzu na Twoją prośbę.";
+"NSRemindersUsageDescription" = "Pozwól Senko odczytywać i zmieniać przypomnienia na Twoją prośbę.";
+"NSRemindersFullAccessUsageDescription" = "Pozwól Senko odczytywać i zmieniać przypomnienia na Twoją prośbę.";
+"NSCameraUsageDescription" = "Używaj aparatu do dodawania zdjęć do czatów i skanowania kodów.";
+"NSPhotoLibraryUsageDescription" = "Pozwól Senko odczytywać bibliotekę zdjęć na potrzeby zleconych zadań.";
+"NSPhotoLibraryAddUsageDescription" = "Zapisuj obrazy i filmy z Senko w bibliotece zdjęć.";
+"NSHealthShareUsageDescription" = "Pozwól Senko odczytywać dane zdrowotne na potrzeby zleconych zadań.";
+"NSHealthUpdateUsageDescription" = "Pozwól Senko dodawać dane zdrowotne na Twoją prośbę.";
+"NSContactsUsageDescription" = "Pozwól Senko wyszukiwać i aktualizować kontakty na Twoją prośbę.";
+"NSAppleMusicUsageDescription" = "Pozwól Senko przeglądać bibliotekę muzyczną i sterować odtwarzaniem na Twoją prośbę.";
+"NSMicrophoneUsageDescription" = "Nagrywaj głos na potrzeby wiadomości i rozmów głosowych.";
+"NSSpeechRecognitionUsageDescription" = "Zamieniaj mowę na tekst wiadomości.";
+"NSHomeKitUsageDescription" = "Pozwól Senko sprawdzać akcesoria aplikacji Dom i sterować nimi na Twoją prośbę.";
+"NSAlarmKitUsageDescription" = "Pozwól Senko tworzyć alarmy i zarządzać nimi na Twoją prośbę.";
+"NSLocalNetworkUsageDescription" = "Łącz się z dostawcami AI i innymi usługami w sieci lokalnej.";
+"NSMotionUsageDescription" = "Odczytuj dane czujników ruchu na potrzeby zleconych zadań.";

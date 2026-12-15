@@ -1,0 +1,68 @@
+import SwiftUI
+import UIKit
+
+@main
+@MainActor struct SenkoApp: App {
+    // This must precede wrappers that can initialize a store or open the database.
+    private let migratedStorage: Void = LegacyStorageMigration.runAtLaunch()
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var share = ShareCoordinator.shared
+    @AppStorage("appLanguage") private var language = ""
+    @Environment(\.scenePhase) private var phase
+    static let processLaunchedAt = Date()
+    #if DEBUG
+    private let debugServer = DebugServer()
+    #endif
+
+    init() {
+        UncaughtExceptionLogger.install()
+        UserDefaults.standard.register(defaults: ["autoGroupingEnabled": true])
+        _ = Self.processLaunchedAt
+        #if DEBUG
+        try? debugServer.start(port: 8321)
+        #endif
+        NSTextContainerSetSizeGuard.install()
+        SenkoType.appSizeCategory = { FontSettings.shared.appCategory }
+        #if DEBUG
+        AttributeQueryRecorder.install()
+        #endif
+        Bundle.enableLanguageOverride()
+        Bundle.setLanguage(UserDefaults.standard.string(forKey: "appLanguage"))
+        AppDirection.apply(Self.direction(for: UserDefaults.standard.string(forKey: "appLanguage") ?? ""))
+        SoulStore.refreshCache()
+        BiometricAuth.prewarm()
+        AgentLiveActivityManager.shared.cleanupStaleActivities(source: "SenkoApp.init")
+        Task { @MainActor in KeepScreenAwakeController.shared.start() }
+    }
+
+    /// Senko's direction override for its own language, or nil to follow the system (AppDirection).
+    private static func direction(for language: String) -> LayoutDirection? {
+        AppDirection.layoutDirection(appLanguage: language, shipsLocalization: AppDirection.shipsLocalization)
+    }
+
+    var body: some Scene {
+        WindowGroup("Senko", for: SenkoWindowRoute.self) { route in
+            AppWindowRoot(windowRoute: route, share: share)
+                .tracksWindowSize()
+                .id(language)
+                .environment(\.locale, language.isEmpty ? .current : Locale(identifier: language))
+                .appDirection(Self.direction(for: language))
+                // At launch `apply` ran before this window's scene connected: give the scene its trait now (none while
+                // following the system), so sheets presented in it follow Senko's language too.
+                .onAppear { AppDirection.apply(Self.direction(for: language)) }
+                .onChange(of: language) { _, value in
+                    Bundle.setLanguage(value)
+                    AppDirection.apply(Self.direction(for: value))
+                }
+                .onChange(of: phase) { _, value in
+                    if value == .active { Task { await SenkoPurchases.shared.recover() } }
+                    #if DEBUG
+                    SceneLifecycle.shared.handle(value, share: share) { debugServer.restartIfDead(port: 8321) }
+                    #else
+                    SceneLifecycle.shared.handle(value, share: share)
+                    #endif
+                }
+        }
+        .commands { SenkoWindowCommands() }
+    }
+}

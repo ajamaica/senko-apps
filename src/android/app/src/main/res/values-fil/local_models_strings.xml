@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Mga model sa device</string>
+    <string name="local_models_provider_label">Sa device</string>
+    <string name="local_models_model_label">Sa device · %1$s</string>
+    <string name="local_models_entry_subtitle">Mag-download ng mga open model na tumatakbo offline sa teleponong ito</string>
+    <string name="local_models_intro">Mag-download ng mga open model na tumatakbo offline sa teleponong ito. Lalabas ang mga naka-install na model sa pagpili ng model. Hindi kailangan ng API key.</string>
+    <string name="local_models_footer">Dina-download ang mga model mula sa Hugging Face. Text chat at mga tool ng telepono lang; hindi suportado ang mga larawang attachment. Mas maraming mali ang mas maliliit na model.</string>
+    <string name="local_models_summary_qwen3_0_6b">Pinakamaliit na download. Maiikling chat lang, walang tool ng telepono.</string>
+    <string name="local_models_summary_qwen3_1_7b">Mabilis at maliit. Maganda para sa maiikling chat at mga tool ng telepono.</string>
+    <string name="local_models_summary_gemma4_e2b">Mas mahusay na sagot. Kailangan ng mas bagong telepono.</string>
+    <string name="local_models_summary_gemma4_e4b">Pinakamahusay. Pinakamainam sa teleponong may 12 GB na memory.</string>
+    <string name="local_models_status_size">%1$s na download</string>
+    <string name="local_models_status_installed">Naka-install · %1$s</string>
+    <string name="local_models_status_downloading">Nagda-download · %1$s ng %2$s</string>
+    <string name="local_models_status_verifying">Sinusuri ang download…</string>
+    <string name="local_models_status_too_big">Kailangan ng %1$d GB na memory. May %2$d GB ang teleponong ito.</string>
+    <string name="local_models_download">I-download</string>
+    <string name="local_models_delete_title">I-delete ang %1$s?</string>
+    <string name="local_models_delete_message">Magbabakante ito ng %1$s. Puwede mo itong i-download ulit mamaya.</string>
+    <string name="local_models_download_failed">Nabigo ang download. Subukan ulit.</string>
+    <string name="local_models_error_space">Kulang ang libreng storage para sa %1$s.</string>
+    <string name="local_models_error_http">Nabigo ang download (HTTP %1$d). Subukan ulit mamaya.</string>
+    <string name="local_models_error_corrupt">Hindi na-download nang tama ang %1$s. I-download ulit.</string>
+    <string name="local_models_error_unknown">Hindi na available ang model na ito sa device.</string>
+    <string name="local_models_error_not_downloaded">Hindi naka-download ang %1$s sa teleponong ito. I-download ito sa settings ng Mga model sa device.</string>
+    <string name="local_models_error_memory">Kailangan ng %1$s ng hindi bababa sa %2$d GB na memory. Pumili ng mas maliit na model sa device.</string>
+    <string name="local_models_error_load">Hindi ma-load ang %1$s sa teleponong ito.</string>
+    <string name="local_models_error_generation">Huminto ang model sa device dahil sa error. Subukan ulit o pumili ng ibang model.</string>
+    <string name="local_models_error_empty">Walang sagot ang model sa device. Ibahin ang tanong, magsimula ng bagong chat, o pumili ng ibang model.</string>
+</resources>

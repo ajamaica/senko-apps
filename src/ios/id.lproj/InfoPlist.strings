@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko menggunakan lokasi Anda untuk menjalankan otomatisasi di tempat pilihan Anda dan menjaga tugas tetap berjalan di latar belakang.";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko menggunakan lokasi Anda untuk menjalankan otomatisasi di tempat pilihan Anda dan menjaga tugas tetap berjalan di latar belakang.";
+"NSCalendarsUsageDescription" = "Izinkan Senko membaca dan mengubah acara kalender saat Anda memintanya.";
+"NSCalendarsFullAccessUsageDescription" = "Izinkan Senko membaca dan mengubah acara kalender saat Anda memintanya.";
+"NSRemindersUsageDescription" = "Izinkan Senko membaca dan mengubah pengingat saat Anda memintanya.";
+"NSRemindersFullAccessUsageDescription" = "Izinkan Senko membaca dan mengubah pengingat saat Anda memintanya.";
+"NSCameraUsageDescription" = "Gunakan kamera untuk menambahkan foto ke obrolan dan memindai kode.";
+"NSPhotoLibraryUsageDescription" = "Izinkan Senko membaca perpustakaan foto untuk tugas yang Anda minta.";
+"NSPhotoLibraryAddUsageDescription" = "Simpan gambar dan video dari Senko ke perpustakaan foto Anda.";
+"NSHealthShareUsageDescription" = "Izinkan Senko membaca catatan kesehatan untuk tugas yang Anda minta.";
+"NSHealthUpdateUsageDescription" = "Izinkan Senko menambahkan catatan kesehatan saat Anda memintanya.";
+"NSContactsUsageDescription" = "Izinkan Senko mencari dan memperbarui kontak saat Anda memintanya.";
+"NSAppleMusicUsageDescription" = "Izinkan Senko menelusuri perpustakaan musik dan mengontrol pemutaran saat Anda memintanya.";
+"NSMicrophoneUsageDescription" = "Rekam suara Anda untuk pesan dan percakapan suara.";
+"NSSpeechRecognitionUsageDescription" = "Ubah ucapan Anda menjadi teks pesan.";
+"NSHomeKitUsageDescription" = "Izinkan Senko memeriksa dan mengontrol aksesori Rumah saat Anda memintanya.";
+"NSAlarmKitUsageDescription" = "Izinkan Senko membuat dan mengelola alarm saat Anda memintanya.";
+"NSLocalNetworkUsageDescription" = "Hubungkan ke penyedia AI dan layanan lain di jaringan lokal Anda.";
+"NSMotionUsageDescription" = "Baca data sensor gerak untuk tugas yang Anda minta.";

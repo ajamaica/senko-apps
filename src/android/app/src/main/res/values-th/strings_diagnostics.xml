@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">การเปลี่ยนแปลงการกำหนดค่าที่บันทึกไว้จะแสดงที่นี่ การเปลี่ยนแปลงการตั้งค่าบางอย่างจะไม่ถูกบันทึก</string>
+    <string name="logs_config_latest">แสดง 200 รายการล่าสุด</string>
+</resources>

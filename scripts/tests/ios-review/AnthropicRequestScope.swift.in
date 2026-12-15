@@ -1,0 +1,114 @@
+import Foundation
+struct AppLogger { init(category: String) {}; func info(_ s: String) {}; func error(_ s: String) {}; func warning(_ s: String) {}; func debug(_ s: String) {} }
+enum AnthropicProvider {
+@@ANTHROPIC_MODEL_HELPERS@@
+}
+protocol HTTPClient {
+    func data(for request: HTTPRequest) async throws -> (Data, HTTPResponse)
+    func bytes(for request: HTTPRequest) async throws -> (HTTPByteStream, HTTPResponse)
+}
+struct HTTPRequest { var url: URL; var headers: [String: String]; var body: Data }
+struct HTTPResponse { var statusCode: Int }
+enum HTTPByteStream { case lines(AsyncThrowingStream<String, Error>) }
+// Models the SDK boundary: HTTPRequest's body/headers are materialized into a
+// URLRequest by the adapter, before the configured URLProtocols start loading.
+final class URLSessionHTTPClientAdapter {
+    let session: URLSession
+    nonisolated(unsafe) static var failBeforeLoading = false
+    init(urlSession: URLSession) { session = urlSession }
+    private func urlRequest(_ request: HTTPRequest) -> URLRequest {
+        var r = URLRequest(url: request.url)
+        r.httpMethod = "POST"
+        r.httpBody = request.body
+        for (key, value) in request.headers { r.setValue(value, forHTTPHeaderField: key) }
+        return r
+    }
+    func data(for request: HTTPRequest) async throws -> (Data, HTTPResponse) {
+        if Self.failBeforeLoading { throw URLError(.cancelled) }
+        let (data, response) = try await session.data(for: urlRequest(request))
+        return (data, HTTPResponse(statusCode: (response as! HTTPURLResponse).statusCode))
+    }
+    func bytes(for request: HTTPRequest) async throws -> (HTTPByteStream, HTTPResponse) {
+        let (bytes, response) = try await session.bytes(for: urlRequest(request))
+        let stream = AsyncThrowingStream<String, Error> { c in
+            let task = Task {
+                do { for try await line in bytes.lines { c.yield(line) }; c.finish() }
+                catch { c.finish(throwing: error) }
+            }
+            c.onTermination = { _ in task.cancel() }
+        }
+        return (.lines(stream), HTTPResponse(statusCode: (response as! HTTPURLResponse).statusCode))
+    }
+}
+@@ANTHROPIC_TRANSPORT@@
+func makeRequest(_ base: URL, path: String = "messages") throws -> HTTPRequest {
+    let body: [String: Any] = ["model": "deepseek-v4-pro", "max_tokens": 4096, "messages": [
+        ["role": "assistant", "content": "reply"],
+        ["role": "user", "content": [["type": "tool_result", "tool_use_id": "same-tool-id", "content": "result", "cache_control": ["type": "ephemeral"]]]]]]
+    return HTTPRequest(url: base.appendingPathComponent(path), headers: ["x-api-key": "test-key", "Content-Type": "application/json"], body: try JSONSerialization.data(withJSONObject: body))
+}
+func echoed(_ data: Data) throws -> (String, [String: String]) {
+    let object = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+    return (object["body"] as! String, object["headers"] as! [String: String])
+}
+@main struct Main {
+static func main() async throws {
+#if REQUEST_SCOPED_PATCHER
+    let base = URL(string: ProcessInfo.processInfo.environment["SENKO_TEST_HTTP_URL"]!)!
+    let clients: [any HTTPClient] = [EagerStreamingHTTPClient(), DualAuthHTTPClient(), OAuthHTTPClient(tokenProvider: { "oauth-test-token" })]
+    var aOptions = RequestBodyPatcher.Options()
+    aOptions.reasoningHistory = ["PRIVATE reasoning belonging to session A"]
+    aOptions.injectReasoningPlaceholder = true
+    aOptions.toolResultImages = ["same-tool-id": (data: Data("image A".utf8), mimeType: "image/png")]
+    aOptions.extendedCacheTTL = true
+    aOptions.thinkingBudget = 1024
+    for client in clients {
+        // A's SDK call is delayed while a request from another chat/provider
+        // reaches this same transport first. The URLProtocol has no task context.
+        try await RequestBodyPatcher.$currentOptions.withValue(aOptions) {
+            let b = try await RequestBodyPatcher.$currentOptions.withValue(.init()) {
+                try await client.data(for: makeRequest(base))
+            }
+            let (bBody, bHeaders) = try echoed(b.0)
+            require(!bBody.contains("PRIVATE") && !bBody.contains("thinking") && !bBody.contains("1h") && !bBody.contains("image A"), "session B cannot consume session A's request options")
+            require(!bHeaders.keys.contains { $0.lowercased().contains("senko-patch") }, "private scoping header must be stripped on every transport")
+            for _ in 0..<2 {
+                let a = try await client.data(for: makeRequest(base))
+                let (aBody, aHeaders) = try echoed(a.0)
+                require(aBody.contains("PRIVATE reasoning belonging to session A") && aBody.contains("1h"), "session A and its retry must retain reasoning and cache options")
+                require(aBody.contains(Data("image A".utf8).base64EncodedString()) && aBody.contains("budget_tokens"), "session A and its retry retain tool images and thinking config")
+                require(!aHeaders.keys.contains { $0.lowercased().contains("senko-patch") }, "scope header cannot reach the endpoint")
+            }
+            let (stream, _) = try await client.bytes(for: makeRequest(base))
+            if case .lines(let lines) = stream {
+                var body = ""
+                for try await line in lines { body += line }
+                require(body.contains("PRIVATE reasoning belonging to session A"), "streaming requests keep their immutable options through completion")
+            }
+        }
+        require(RequestPatchOptionsRegistry.shared.pendingCount == 0, "completed requests cannot leak registered options")
+        URLSessionHTTPClientAdapter.failBeforeLoading = true
+        do { _ = try await client.data(for: makeRequest(base)); require(false, "the adapter should simulate cancellation before loading") } catch {}
+        URLSessionHTTPClientAdapter.failBeforeLoading = false
+        require(RequestPatchOptionsRegistry.shared.pendingCount == 0, "cancellation before URLProtocol starts must release options")
+        let cancelled = Task { try await client.data(for: makeRequest(base, path: "slow")) }
+        try await Task.sleep(for: .milliseconds(50))
+        cancelled.cancel()
+        do { _ = try await cancelled.value; require(false, "cancelled transport must stop") } catch {}
+        require(RequestPatchOptionsRegistry.shared.pendingCount == 0, "cancellation before response headers cannot leak registered options")
+    }
+    print("R01 PASS: all three transports, request interleaving, retry, stream completion and cancellation")
+#else
+    let a = NSMutableURLRequest(url: URL(string: "https://proxy-A.example/v1/messages")!)
+    let b = NSMutableURLRequest(url: URL(string: "https://proxy-B.example/v1/messages")!)
+    a.httpBody = try makeRequest(URL(string: "https://proxy-A.example")!).body
+    b.httpBody = try makeRequest(URL(string: "https://proxy-B.example")!).body
+    RequestBodyPatcher.setReasoningHistory(["PRIVATE reasoning belonging to session A"], injectPlaceholder: true)
+    RequestBodyPatcher.injectThinkingBlocksForCompatProxy(into: b)
+    RequestBodyPatcher.injectThinkingBlocksForCompatProxy(into: a)
+    print("R01: session B body=\(String(data: b.httpBody!, encoding: .utf8)!)")
+    require(!String(data: b.httpBody!, encoding: .utf8)!.contains("PRIVATE"), "session B cannot consume session A's request options")
+    require(String(data: a.httpBody!, encoding: .utf8)!.contains("PRIVATE"), "session A must keep its own reasoning")
+#endif
+}
+}

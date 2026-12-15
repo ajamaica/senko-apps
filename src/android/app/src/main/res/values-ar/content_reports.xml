@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">الإبلاغ عن الرد</string>
+    <string name="report_image_menu">الإبلاغ عن الصورة</string>
+    <string name="report_more_actions">المزيد</string>
+    <string name="report_reply_title">الإبلاغ عن هذا الرد</string>
+    <string name="report_image_title">الإبلاغ عن هذه الصورة</string>
+    <string name="report_reply_body">أخبرنا بالمشكلة. سيُرسل الرد إلى فريق Senko لمراجعته.</string>
+    <string name="report_image_body">أخبرنا بالمشكلة. ستُرسل نسخة صغيرة من الصورة إلى فريق Senko لمراجعتها.</string>
+    <string name="report_reason_offensive">إساءة أو كراهية</string>
+    <string name="report_reason_sexual">محتوى جنسي</string>
+    <string name="report_reason_violent">عنف أو خطر</string>
+    <string name="report_reason_harassment">تحرش أو تنمر</string>
+    <string name="report_reason_misleading">معلومات كاذبة أو مضللة</string>
+    <string name="report_reason_other">سبب آخر</string>
+    <string name="report_note_label">التفاصيل (اختياري)</string>
+    <string name="report_send">إرسال البلاغ</string>
+    <string name="report_sent_toast">شكرًا. سنراجع البلاغ.</string>
+    <string name="report_failed_toast">تعذّر إرسال البلاغ. تحقّق من اتصالك وحاول مرة أخرى.</string>
+</resources>

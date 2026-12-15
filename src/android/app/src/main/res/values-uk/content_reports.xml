@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Поскаржитися на відповідь</string>
+    <string name="report_image_menu">Поскаржитися на зображення</string>
+    <string name="report_more_actions">Більше</string>
+    <string name="report_reply_title">Поскаржитися на цю відповідь</string>
+    <string name="report_image_title">Поскаржитися на це зображення</string>
+    <string name="report_reply_body">Розкажіть, що не так. Відповідь буде надіслано команді Senko на перевірку.</string>
+    <string name="report_image_body">Розкажіть, що не так. Зменшену копію зображення буде надіслано команді Senko на перевірку.</string>
+    <string name="report_reason_offensive">Образи або розпалювання ненависті</string>
+    <string name="report_reason_sexual">Сексуальний вміст</string>
+    <string name="report_reason_violent">Насильство або небезпечний вміст</string>
+    <string name="report_reason_harassment">Домагання або цькування</string>
+    <string name="report_reason_misleading">Неправдива або оманлива інформація</string>
+    <string name="report_reason_other">Інше</string>
+    <string name="report_note_label">Подробиці (необов’язково)</string>
+    <string name="report_send">Надіслати скаргу</string>
+    <string name="report_sent_toast">Дякуємо. Ми розглянемо вашу скаргу.</string>
+    <string name="report_failed_toast">Не вдалося надіслати скаргу. Перевірте з’єднання та спробуйте ще раз.</string>
+</resources>

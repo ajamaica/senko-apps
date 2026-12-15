@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Laporkan balasan</string>
+    <string name="report_image_menu">Laporkan gambar</string>
+    <string name="report_more_actions">Lainnya</string>
+    <string name="report_reply_title">Laporkan balasan ini</string>
+    <string name="report_image_title">Laporkan gambar ini</string>
+    <string name="report_reply_body">Beri tahu kami apa masalahnya. Balasan akan dikirim ke tim Senko untuk ditinjau.</string>
+    <string name="report_image_body">Beri tahu kami apa masalahnya. Salinan kecil gambar akan dikirim ke tim Senko untuk ditinjau.</string>
+    <string name="report_reason_offensive">Menyinggung atau penuh kebencian</string>
+    <string name="report_reason_sexual">Konten seksual</string>
+    <string name="report_reason_violent">Kekerasan atau bahaya</string>
+    <string name="report_reason_harassment">Pelecehan atau perundungan</string>
+    <string name="report_reason_misleading">Palsu atau menyesatkan</string>
+    <string name="report_reason_other">Alasan lain</string>
+    <string name="report_note_label">Detail (opsional)</string>
+    <string name="report_send">Kirim laporan</string>
+    <string name="report_sent_toast">Terima kasih. Kami akan meninjaunya.</string>
+    <string name="report_failed_toast">Laporan tidak dapat dikirim. Periksa koneksi Anda dan coba lagi.</string>
+</resources>

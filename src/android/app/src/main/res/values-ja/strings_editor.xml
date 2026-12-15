@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">完了</string>
+    <string name="editor_saved">保存済み</string>
+    <string name="editor_editing">編集中…</string>
+    <string name="editor_not_saved">未保存</string>
+    <string name="editor_rename">名前を変更</string>
+    <string name="editor_rename_menu">名前を変更…</string>
+    <string name="editor_close_panel">パネルを閉じる</string>
+    <string name="editor_eyedropper">スポイト</string>
+    <string name="editor_color_custom">ユーザー定義…</string>
+    <string name="editor_color_white">白</string>
+    <string name="editor_color_black">黒</string>
+    <string name="editor_color_ember">熾火</string>
+    <string name="editor_color_slate">スレート</string>
+    <string name="editor_color_dialog_title">カスタムカラー</string>
+    <string name="editor_hue">色相</string>
+    <string name="editor_saturation">彩度</string>
+    <string name="editor_brightness">明るさ</string>
+    <string name="editor_opacity">不透明度</string>
+    <string name="editor_apply">適用</string>
+    <string name="editor_cancel">キャンセル</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">履歴</string>
+    <string name="editor_history_current">現在のステップ</string>
+    <string name="editor_history_undone">取り消し済み</string>
+    <string name="editor_ask">Senko に聞く</string>
+    <string name="editor_ask_settings">AI 設定を開く</string>
+    <string name="editor_ask_updated">Senkoが更新しました</string>
+    <string name="editor_ask_undo">取り消す</string>
+    <string name="editor_chat_about">対象: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="other">このドキュメントの以前のメッセージ · %d件</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="other">このチャットの以前のメッセージ · %d件</item>
+    </plurals>
+    <string name="editor_chat_minimize">「Senko に聞く」を最小化</string>
+    <string name="browser_ask_working">実行中…</string>
+    <string name="editor_chat_expand">展開</string>
+    <string name="editor_chat_collapse">折りたたむ</string>
+    <string name="editor_chat_model">モデル</string>
+    <string name="editor_chat_remove">%1$sを削除</string>
+    <string name="editor_chat_resize">「Senko に聞く」のサイズを変更</string>
+    <string name="editor_chat_collapsed">折りたたみ</string>
+    <string name="editor_chat_half">半分の高さ</string>
+    <string name="editor_chat_full">最大の高さ</string>
+    <string name="editor_chat_close">「Senko に聞く」を閉じる</string>
+</resources>

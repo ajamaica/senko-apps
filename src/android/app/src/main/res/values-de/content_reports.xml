@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="report_reply_menu">Antwort melden</string>
+    <string name="report_image_menu">Bild melden</string>
+    <string name="report_more_actions">Mehr</string>
+    <string name="report_reply_title">Diese Antwort melden</string>
+    <string name="report_image_title">Dieses Bild melden</string>
+    <string name="report_reply_body">Bitte beschreiben Sie das Problem. Die Antwort wird zur Überprüfung an das Senko-Team gesendet.</string>
+    <string name="report_image_body">Bitte beschreiben Sie das Problem. Eine kleine Kopie des Bildes wird zur Überprüfung an das Senko-Team gesendet.</string>
+    <string name="report_reason_offensive">Beleidigend oder hasserfüllt</string>
+    <string name="report_reason_sexual">Sexuelle Inhalte</string>
+    <string name="report_reason_violent">Gewalttätig oder gefährlich</string>
+    <string name="report_reason_harassment">Belästigung oder Mobbing</string>
+    <string name="report_reason_misleading">Falsch oder irreführend</string>
+    <string name="report_reason_other">Etwas anderes</string>
+    <string name="report_note_label">Details (optional)</string>
+    <string name="report_send">Meldung senden</string>
+    <string name="report_sent_toast">Danke. Wir werden die Meldung prüfen.</string>
+    <string name="report_failed_toast">Die Meldung konnte nicht gesendet werden. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.</string>
+</resources>

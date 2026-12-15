@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_settings_read_failed">Không thể đọc tệp kỹ năng này.</string>
+    <string name="skill_settings_catalog_changed">Danh mục đã thay đổi. Hãy mở lại và thử lại.</string>
+    <string name="skill_file_save_failed">Không thể lưu tệp này. Các thay đổi của bạn vẫn còn ở đây.</string>
+</resources>

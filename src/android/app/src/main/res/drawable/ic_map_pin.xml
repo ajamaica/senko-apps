@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chat map card pin (SymbolLayer "marker"). Anchored at its bottom tip. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#E53935"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.2"
+        android:pathData="M12,23 C9,19 4.5,14 4.5,9.5 A7.5,7.5 0,1 1,19.5,9.5 C19.5,14 15,19 12,23 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M14.6,9.5 A2.6,2.6 0,1 1,9.4,9.5 A2.6,2.6 0,1 1,14.6,9.5 Z" />
+</vector>

@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Vietnamese). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "Hỏi ${applicationName}";
+"Ask ${applicationName} a question" = "Đặt câu hỏi cho ${applicationName}";
+"Talk to ${applicationName}" = "Nói chuyện với ${applicationName}";
+"New ${applicationName} chat" = "Cuộc trò chuyện ${applicationName} mới";
+"Run a ${applicationName} quick task" = "Chạy tác vụ nhanh ${applicationName}";
+"Use ${applicationName} quick task" = "Dùng tác vụ nhanh ${applicationName}";
+"Run ${task} in ${applicationName}" = "Chạy ${task} trong ${applicationName}";
+"Send a prompt to ${applicationName}" = "Gửi lời nhắc đến ${applicationName}";
+"Ask ${applicationName} something" = "Hỏi ${applicationName} một điều";
+"Start a ${applicationName} task" = "Bắt đầu tác vụ ${applicationName}";
+"List ${applicationName} sessions" = "Liệt kê các phiên ${applicationName}";
+"Show ${applicationName} chats" = "Hiển thị cuộc trò chuyện ${applicationName}";
+"Follow up a ${applicationName} session" = "Tiếp nối một phiên ${applicationName}";
+"Continue a ${applicationName} session" = "Tiếp tục một phiên ${applicationName}";
+"Open a ${applicationName} session" = "Mở một phiên ${applicationName}";
+"Open ${session} in ${applicationName}" = "Mở ${session} trong ${applicationName}";
+"Continue ${session} in ${applicationName}" = "Tiếp tục ${session} trong ${applicationName}";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "Mở một artifact trong ${applicationName}";
+"Open ${artifact} in ${applicationName}" = "Mở ${artifact} trong ${applicationName}";
+"Start a voice conversation with ${applicationName}" = "Bắt đầu trò chuyện bằng giọng nói với ${applicationName}";
+"Speak to ${applicationName}" = "Nói với ${applicationName}";
+"Stop the current ${applicationName} task" = "Dừng tác vụ ${applicationName} hiện tại";
+"Stop a task in ${applicationName}" = "Dừng một tác vụ trong ${applicationName}";

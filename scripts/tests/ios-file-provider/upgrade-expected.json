@@ -1,0 +1,43 @@
+{
+  "shared": {
+    "anchorPresent": true,
+    "deleted": [
+      "shared/a.txt"
+    ],
+    "errorCode": 0,
+    "errorDomain": "",
+    "items": [],
+    "more": false,
+    "updated": [
+      "shared/logs",
+      "shared/mounted-folders.json",
+      "shared/new.txt",
+      "shared/sub"
+    ]
+  },
+  "working": {
+    "anchorPresent": true,
+    "deleted": [
+      "shared/a.txt"
+    ],
+    "errorCode": 0,
+    "errorDomain": "",
+    "items": [],
+    "more": false,
+    "updated": [
+      "memory",
+      "memory/note.md",
+      "other",
+      "other/x.txt",
+      "shared",
+      "shared/logs",
+      "shared/logs/visible.txt",
+      "shared/mounted-folders.json",
+      "shared/new.txt",
+      "shared/sub",
+      "shared/sub/b.txt",
+      "skills",
+      "skills/tool.txt"
+    ]
+  }
+}

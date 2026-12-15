@@ -1,0 +1,10 @@
+## blocks
+MathDisplay raw="\\[\nx = 1\nnever closed" latex="x = 1\nnever closed"
+## inline
+## fragments
+- "\\[\nx = 1\nnever closed"
+## coalesced(2000)
+- "\\[\nx = 1\nnever closed"
+## coalesced(40)
+- "\\[\nx = 1\nnever closed"
+## safeSplit=0

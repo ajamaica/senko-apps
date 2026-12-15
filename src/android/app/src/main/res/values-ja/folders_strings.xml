@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">接続済みのフォルダでこの名前が使われています。</string>
+    <string name="mount_name_normalized">保存名：%1$s</string>
+    <string name="mount_save_failed">変更を保存できませんでした。名前を確認して、もう一度お試しください。</string>
+    <string name="mount_badge_unavailable">利用不可</string>
+    <string name="shared_folder_readonly">読み取り専用</string>
+</resources>

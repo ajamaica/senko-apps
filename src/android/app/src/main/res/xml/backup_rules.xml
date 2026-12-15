@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What Android's own backup may copy off the phone: nothing. Provider keys and sign-in tokens sit in
+  keystore-encrypted preferences and files (useless on another device, and a half-restored store
+  fails to open), the chat and provider databases hold chats and settings, and the files folder holds
+  the guest's folders and runtime. Every domain is left out, so a restored or transferred phone starts
+  Senko fresh; Settings › Backup &amp; Restore moves data between devices instead.
+-->
+<!-- Android 11 and earlier: the same, for full backup. -->
+<full-backup-content>
+    <exclude domain="root" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="external" path="." />
+    <exclude domain="device_root" path="." />
+    <exclude domain="device_file" path="." />
+    <exclude domain="device_database" path="." />
+    <exclude domain="device_sharedpref" path="." />
+    <!-- Senko Code's app data (build machines, their last connection results, each project's settings) stays on this
+         device: a restored list would call a machine "Connected" with no key or pin to match. Already left out with the
+         whole file domain above; named so it stays out if that rule is ever narrowed. -->
+    <exclude domain="file" path="code/" />
+</full-backup-content>

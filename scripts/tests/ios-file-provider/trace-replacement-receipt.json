@@ -1,0 +1,21 @@
+{
+  "original": false,
+  "originalRef": "a76fc1805edde5057d7013e080df3f40ce6d7431",
+  "started_at": 1794853285.571008,
+  "sources": {
+    "src/ios/FileProvider/ProviderSyncTrace.swift": "b60edfa464a22b45b616d88fa0ac6cbf1c34d74a15c5e90d3220efbc3e493548"
+  },
+  "fixtures": {
+    "scripts/tests/ios-file-provider/TraceProbe.swift": "190589fc7bc3a40f39e6a10a74d16490cfffc0fc2f3948a7edfa0e01218ae984"
+  },
+  "clock_substitutions": 1,
+  "compileExit": 0,
+  "compile_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "executable_sha256": "34f7772ab612ee02de3ad49b71966b4f4fed0f595684a1b4327085ac0e2dfe5c",
+  "runExit": 0,
+  "records": 10,
+  "observations_sha256": "126b8aab902db49ceacc3f27719bb373e63a52c0eeca6cecc92dd71e2a248c32",
+  "passed": true,
+  "finished_at": 1794853291.2550468,
+  "normalizationRoot": "/Users/jarvis/Library/Caches/senko-zero/file-provider-shipped-trace-v1"
+}

@@ -1,0 +1,605 @@
+--- a/fftools/ffmpeg.c
++++ b/fftools/ffmpeg.c
+@@ -356,9 +356,11 @@
+     return -1;
+ }
+ 
++#include "libavutil/file_open.h"
++
+ static int decode_interrupt_cb(void *ctx)
+ {
+-    return received_nb_signals > atomic_load(&transcode_init_done);
++    return avpriv_senko_interrupted() || received_nb_signals > atomic_load(&transcode_init_done);
+ }
+ 
+ const AVIOInterruptCB int_cb = { decode_interrupt_cb, NULL };
+@@ -1195,7 +1197,7 @@
+ 
+     timer_start = av_gettime_relative();
+ 
+-    while (!received_sigterm) {
++    while (!received_sigterm && !avpriv_senko_interrupted()) {
+         OutputStream *ost;
+         int64_t cur_time= av_gettime_relative();
+ 
+@@ -1225,6 +1227,8 @@
+         /* dump report by using the output first video and audio streams */
+         print_report(0, timer_start, cur_time);
+     }
++
++    if (avpriv_senko_interrupted()) return AVERROR_EXIT;
+ 
+     /* at the end of stream, we must flush the decoder buffers */
+     for (ist = ist_iter(NULL); ist; ist = ist_iter(ist)) {
+--- a/fftools/ffmpeg_demux.c
++++ b/fftools/ffmpeg_demux.c
+@@ -1,3 +1,4 @@
++#include "libavutil/file_open.h"
+ /*
+  * This file is part of FFmpeg.
+  *
+@@ -515,8 +516,10 @@
+         stream_ts_offset = FFMAX(ds->first_dts != AV_NOPTS_VALUE ? ds->first_dts : 0, file_start);
+         pts = av_rescale(ds->dts, 1000000, AV_TIME_BASE);
+         now = (av_gettime_relative() - d->wallclock_start) * f->readrate + stream_ts_offset;
+-        if (pts - burst_until > now)
+-            av_usleep(pts - burst_until - now);
++        while (pts - burst_until > now && !avpriv_senko_interrupted()) {
++            av_usleep(FFMIN(20000, pts - burst_until - now));
++            now = (av_gettime_relative() - d->wallclock_start) * f->readrate + stream_ts_offset;
++        }
+     }
+ }
+ 
+@@ -565,6 +568,7 @@
+     while (1) {
+         DemuxMsg msg = { NULL };
+ 
++        if (avpriv_senko_interrupted()) { ret = AVERROR_EXIT; break; }
+         ret = av_read_frame(f->ctx, pkt);
+ 
+         if (ret == AVERROR(EAGAIN)) {
+@@ -662,6 +666,7 @@
+ 
+     if (!d->in_thread_queue)
+         return;
++    if (f->audio_duration_queue) av_thread_message_queue_set_err_recv(f->audio_duration_queue, AVERROR_EOF);
+     av_thread_message_queue_set_err_send(d->in_thread_queue, AVERROR_EOF);
+     while (av_thread_message_queue_recv(d->in_thread_queue, &msg, 0) >= 0)
+         av_packet_free(&msg.pkt);
+--- a/fftools/thread_queue.c
++++ b/fftools/thread_queue.c
+@@ -28,6 +28,18 @@
+ 
+ #include "objpool.h"
+ #include "thread_queue.h"
++#include "libavutil/file_open.h"
++
++#include <time.h>
++static void senko_cond_wait(pthread_cond_t *condition, pthread_mutex_t *lock)
++{
++    struct timespec deadline;
++    clock_gettime(CLOCK_REALTIME, &deadline);
++    deadline.tv_nsec += 20000000;
++    if (deadline.tv_nsec >= 1000000000) { deadline.tv_sec++; deadline.tv_nsec -= 1000000000; }
++    pthread_cond_timedwait(condition, lock, &deadline);
++}
++
+ 
+ enum {
+     FINISHED_SEND = (1 << 0),
+@@ -127,13 +139,16 @@
+ 
+     pthread_mutex_lock(&tq->lock);
+ 
++    if (avpriv_senko_interrupted()) { ret = AVERROR_EXIT; goto finish; }
+     if (*finished & FINISHED_SEND) {
+         ret = AVERROR(EINVAL);
+         goto finish;
+     }
+ 
+-    while (!(*finished & FINISHED_RECV) && !av_fifo_can_write(tq->fifo))
+-        pthread_cond_wait(&tq->cond, &tq->lock);
++    while (!(*finished & FINISHED_RECV) && !av_fifo_can_write(tq->fifo)) {
++        if (avpriv_senko_interrupted()) { ret = AVERROR_EXIT; goto finish; }
++        senko_cond_wait(&tq->cond, &tq->lock);
++    }
+ 
+     if (*finished & FINISHED_RECV) {
+         ret = AVERROR_EOF;
+@@ -199,7 +214,8 @@
+     while (1) {
+         ret = receive_locked(tq, stream_idx, data);
+         if (ret == AVERROR(EAGAIN)) {
+-            pthread_cond_wait(&tq->cond, &tq->lock);
++            if (avpriv_senko_interrupted()) { ret = AVERROR_EXIT; break; }
++            senko_cond_wait(&tq->cond, &tq->lock);
+             continue;
+         }
+ 
+--- a/libavformat/cache.c
++++ b/libavformat/cache.c
+@@ -85,7 +85,7 @@
+         return c->fd;
+     }
+ 
+-    ret = unlink(buffername);
++    ret = avpriv_senko_unlink(buffername);
+ 
+     if (ret >= 0)
+         av_freep(&buffername);
+@@ -305,7 +305,7 @@
+ 
+     close(c->fd);
+     if (c->filename) {
+-        ret = unlink(c->filename);
++        ret = avpriv_senko_unlink(c->filename);
+         if (ret < 0)
+             av_log(h, AV_LOG_ERROR, "Could not delete %s.\n", c->filename);
+         av_freep(&c->filename);
+--- a/libavformat/file.c
++++ b/libavformat/file.c
+@@ -171,17 +171,17 @@
+ 
+     {
+ #if HAVE_ACCESS && defined(R_OK)
+-    if (access(filename, F_OK) < 0)
++    if (avpriv_senko_access(filename, F_OK) < 0)
+         return AVERROR(errno);
+     if (mask&AVIO_FLAG_READ)
+-        if (access(filename, R_OK) >= 0)
++        if (avpriv_senko_access(filename, R_OK) >= 0)
+             ret |= AVIO_FLAG_READ;
+     if (mask&AVIO_FLAG_WRITE)
+-        if (access(filename, W_OK) >= 0)
++        if (avpriv_senko_access(filename, W_OK) >= 0)
+             ret |= AVIO_FLAG_WRITE;
+ #else
+     struct stat st;
+-    ret = stat(filename, &st);
++    ret = avpriv_senko_stat(filename, &st);
+     if (ret < 0)
+         return AVERROR(errno);
+ 
+@@ -248,13 +248,13 @@
+     const char *filename = h->filename;
+     av_strstart(filename, "file:", &filename);
+ 
+-    ret = rmdir(filename);
++    ret = avpriv_senko_rmdir(filename);
+     if (ret < 0 && (errno == ENOTDIR
+ #   ifdef _WIN32
+         || errno == EINVAL
+ #   endif
+         ))
+-        ret = unlink(filename);
++        ret = avpriv_senko_unlink(filename);
+     if (ret < 0)
+         return AVERROR(errno);
+ 
+@@ -271,7 +271,7 @@
+     av_strstart(filename_src, "file:", &filename_src);
+     av_strstart(filename_dst, "file:", &filename_dst);
+ 
+-    if (rename(filename_src, filename_dst) < 0)
++    if (avpriv_senko_rename(filename_src, filename_dst) < 0)
+         return AVERROR(errno);
+ 
+     return 0;
+@@ -323,7 +323,7 @@
+ #if HAVE_LSTAT
+     FileContext *c = h->priv_data;
+ 
+-    c->dir = opendir(h->filename);
++    c->dir = avpriv_senko_opendir(h->filename);
+     if (!c->dir)
+         return AVERROR(errno);
+ 
+@@ -355,7 +355,7 @@
+     fullpath = av_append_path_component(h->filename, dir->d_name);
+     if (fullpath) {
+         struct stat st;
+-        if (!lstat(fullpath, &st)) {
++        if (!avpriv_senko_lstat(fullpath, &st)) {
+             if (S_ISDIR(st.st_mode))
+                 (*next)->type = AVIO_ENTRY_DIRECTORY;
+             else if (S_ISFIFO(st.st_mode))
+@@ -445,6 +445,8 @@
+         c->fd = fd;
+     }
+ 
++    c->fd = avpriv_senko_descriptor(c->fd);
++    if (c->fd < 0) return AVERROR(errno);
+     c->fd = fd_dup(h, c->fd);
+     if (c->fd == -1)
+         return AVERROR(errno);
+@@ -487,7 +489,8 @@
+             c->fd = 0;
+         }
+     }
+-    if (fstat(c->fd, &st) < 0)
++    c->fd = avpriv_senko_descriptor(c->fd);
++    if (c->fd < 0 || fstat(c->fd, &st) < 0)
+         return AVERROR(errno);
+     h->is_streamed = !(S_ISREG(st.st_mode) || S_ISBLK(st.st_mode));
+     c->fd = fd_dup(h, c->fd);
+--- a/libavformat/hdsenc.c
++++ b/libavformat/hdsenc.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "libavutil/file_open.h"
+ #include "config.h"
+ #if HAVE_UNISTD_H
+ #include <unistd.h>
+@@ -317,7 +318,7 @@
+     const AVOutputFormat *oformat;
+     int ret = 0, i;
+ 
+-    if (mkdir(s->url, 0777) == -1 && errno != EEXIST) {
++    if (avpriv_senko_mkdir(s->url, 0777) == -1 && errno != EEXIST) {
+         av_log(s, AV_LOG_ERROR , "Failed to create directory %s\n", s->url);
+         return AVERROR(errno);
+     }
+@@ -483,7 +484,7 @@
+             remove = os->nb_fragments;
+         if (remove > 0) {
+             for (i = 0; i < remove; i++) {
+-                unlink(os->fragments[i]->file);
++                avpriv_senko_unlink(os->fragments[i]->file);
+                 av_freep(&os->fragments[i]);
+             }
+             os->nb_fragments -= remove;
+@@ -540,12 +541,12 @@
+     if (c->remove_at_exit) {
+         char filename[1024];
+         snprintf(filename, sizeof(filename), "%s/index.f4m", s->url);
+-        unlink(filename);
++        avpriv_senko_unlink(filename);
+         for (i = 0; i < c->nb_streams; i++) {
+             snprintf(filename, sizeof(filename), "%s/stream%d.abst", s->url, i);
+-            unlink(filename);
+-        }
+-        rmdir(s->url);
++            avpriv_senko_unlink(filename);
++        }
++        avpriv_senko_rmdir(s->url);
+     }
+ 
+     return 0;
+--- a/libavformat/hlsenc.c
++++ b/libavformat/hlsenc.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "libavutil/file_open.h"
+ #include "config.h"
+ #include "config_components.h"
+ #include <stdint.h>
+@@ -592,7 +593,7 @@
+ 
+         //Nothing to write
+         hlsenc_io_close(avf, &hls->http_delete, path);
+-    } else if (unlink(path) < 0) {
++    } else if (avpriv_senko_unlink(path) < 0) {
+         av_log(hls, AV_LOG_ERROR, "failed to delete old segment %s: %s\n",
+                path, strerror(errno));
+     }
+--- a/libavformat/img2dec.c
++++ b/libavformat/img2dec.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "libavutil/file_open.h"
+ #include "config_components.h"
+ 
+ #define _DEFAULT_SOURCE
+@@ -269,7 +270,7 @@
+             *p = 0;
+             av_free(dup);
+ 
+-            gerr = glob(s->path, GLOB_NOCHECK|GLOB_BRACE|GLOB_NOMAGIC, NULL, &s->globstate);
++            gerr = avpriv_senko_glob(s->path, GLOB_NOCHECK|GLOB_BRACE|GLOB_NOMAGIC, NULL, &s->globstate);
+             if (gerr != 0) {
+                 return AVERROR(ENOENT);
+             }
+@@ -289,7 +290,7 @@
+         } else if (s->pattern_type == PT_GLOB) {
+ #if HAVE_GLOB
+             int gerr;
+-            gerr = glob(s->path, GLOB_NOCHECK|GLOB_BRACE|GLOB_NOMAGIC, NULL, &s->globstate);
++            gerr = avpriv_senko_glob(s->path, GLOB_NOCHECK|GLOB_BRACE|GLOB_NOMAGIC, NULL, &s->globstate);
+             if (gerr != 0) {
+                 return AVERROR(ENOENT);
+             }
+@@ -504,7 +505,7 @@
+     if (s->ts_from_file) {
+         struct stat img_stat;
+         av_assert0(!s->is_pipe); // The ts_from_file option is not supported by piped input demuxers
+-        if (stat(filename, &img_stat)) {
++        if (avpriv_senko_stat(filename, &img_stat)) {
+             res = AVERROR(EIO);
+             goto fail;
+         }
+--- a/libavformat/smoothstreamingenc.c
++++ b/libavformat/smoothstreamingenc.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "libavutil/file_open.h"
+ #include "config.h"
+ #if HAVE_UNISTD_H
+ #include <unistd.h>
+@@ -288,7 +289,7 @@
+     int ret = 0, i;
+     const AVOutputFormat *oformat;
+ 
+-    if (mkdir(s->url, 0777) == -1 && errno != EEXIST) {
++    if (avpriv_senko_mkdir(s->url, 0777) == -1 && errno != EEXIST) {
+         av_log(s, AV_LOG_ERROR, "mkdir failed\n");
+         return AVERROR(errno);
+     }
+@@ -317,7 +318,7 @@
+             snprintf(os->dirname, sizeof(os->dirname), "%s/QualityLevels(%"PRId64")", s->url, s->streams[i]->codecpar->bit_rate);
+         }
+ 
+-        if (mkdir(os->dirname, 0777) == -1 && errno != EEXIST) {
++        if (avpriv_senko_mkdir(os->dirname, 0777) == -1 && errno != EEXIST) {
+             av_log(s, AV_LOG_ERROR, "mkdir failed\n");
+             return AVERROR(errno);
+         }
+@@ -564,15 +565,15 @@
+                 remove = os->nb_fragments;
+             if (remove > 0) {
+                 for (j = 0; j < remove; j++) {
+-                    unlink(os->fragments[j]->file);
+-                    unlink(os->fragments[j]->infofile);
++                    avpriv_senko_unlink(os->fragments[j]->file);
++                    avpriv_senko_unlink(os->fragments[j]->infofile);
+                     av_freep(&os->fragments[j]);
+                 }
+                 os->nb_fragments -= remove;
+                 memmove(os->fragments, os->fragments + remove, os->nb_fragments * sizeof(*os->fragments));
+             }
+             if (final && c->remove_at_exit)
+-                rmdir(os->dirname);
++                avpriv_senko_rmdir(os->dirname);
+         }
+     }
+ 
+@@ -615,8 +616,8 @@
+     if (c->remove_at_exit) {
+         char filename[1024];
+         snprintf(filename, sizeof(filename), "%s/Manifest", s->url);
+-        unlink(filename);
+-        rmdir(s->url);
++        avpriv_senko_unlink(filename);
++        avpriv_senko_rmdir(s->url);
+     }
+ 
+     return 0;
+--- a/libavformat/utils.c
++++ b/libavformat/utils.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "libavutil/file_open.h"
+ #include <stdint.h>
+ 
+ #include "config.h"
+@@ -439,13 +440,13 @@
+         if (*pos == '/' || *pos == '\\') {
+             tmp_ch = *pos;
+             *pos = '\0';
+-            ret = mkdir(temp, 0755);
++            ret = avpriv_senko_mkdir(temp, 0755);
+             *pos = tmp_ch;
+         }
+     }
+ 
+     if ((*(pos - 1) != '/') && (*(pos - 1) != '\\')) {
+-        ret = mkdir(temp, 0755);
++        ret = avpriv_senko_mkdir(temp, 0755);
+     }
+ 
+     av_free(temp);
+--- a/libavutil/file_open.c
++++ b/libavutil/file_open.c
+@@ -64,6 +64,86 @@
+ #define open win32_open
+ #endif
+ 
++
++#include <stdatomic.h>
++#include <stdlib.h>
++#include <errno.h>
++#include "random_seed.h"
++
++static void *senko_context;
++static char *(*senko_resolve)(void *, const char *, int);
++static int senko_fds[3] = { -1, -1, -1 };
++static atomic_int senko_aborted;
++
++void avpriv_senko_set_runtime(void *context, char *(*resolve)(void *, const char *, int), int input, int output, int error)
++{
++    senko_context = context;
++    senko_resolve = resolve;
++    senko_fds[0] = input; senko_fds[1] = output; senko_fds[2] = error;
++    atomic_store(&senko_aborted, 0);
++}
++void avpriv_senko_request_abort(void) { atomic_store(&senko_aborted, 1); }
++int avpriv_senko_interrupted(void) { return atomic_load(&senko_aborted); }
++int avpriv_senko_descriptor(int fd)
++{
++    if (senko_fds[0] < 0) return fd;
++    if (fd < 0 || fd > 2) { errno = EBADF; return -1; }
++    return senko_fds[fd];
++}
++static char *senko_path(const char *path, int writing)
++{
++    char *mapped;
++    if (avpriv_senko_interrupted()) { errno = EINTR; return NULL; }
++    mapped = senko_resolve ? senko_resolve(senko_context, path, writing) : strdup(path);
++    if (!mapped) errno = EACCES;
++    return mapped;
++}
++#define SENKO_PATH_OP(name, operation, writing, signature) \
++int avpriv_senko_##name signature { \
++    char *mapped = senko_path(path, writing); int result, saved; \
++    if (!mapped) return -1; \
++    result = (operation); saved = errno; free(mapped); errno = saved; return result; \
++}
++SENKO_PATH_OP(stat, stat(mapped, st), 0, (const char *path, struct stat *st))
++SENKO_PATH_OP(lstat, lstat(mapped, st), 0, (const char *path, struct stat *st))
++SENKO_PATH_OP(access, access(mapped, mode), !!(mode & W_OK), (const char *path, int mode))
++SENKO_PATH_OP(unlink, unlink(mapped), 1, (const char *path))
++SENKO_PATH_OP(rmdir, rmdir(mapped), 1, (const char *path))
++SENKO_PATH_OP(mkdir, mkdir(mapped, mode), 1, (const char *path, mode_t mode))
++#undef SENKO_PATH_OP
++int avpriv_senko_rename(const char *old, const char *next)
++{
++    char *a = senko_path(old, 1), *b = senko_path(next, 1);
++    int result = a && b ? rename(a, b) : -1;
++    int saved = errno; free(a); free(b); errno = saved; return result;
++}
++DIR *avpriv_senko_opendir(const char *path)
++{
++    char *mapped = senko_path(path, 0);
++    DIR *result;
++    int saved;
++    if (!mapped) return NULL;
++    result = opendir(mapped); saved = errno; free(mapped); errno = saved; return result;
++}
++
++// Keep glob results in the guest namespace. Every traversal/stat goes through
++// the resolver, so a host symlink cannot make glob walk outside a mounted root.
++static void *senko_glob_open(const char *path) { return avpriv_senko_opendir(path); }
++static struct dirent *senko_glob_read(void *directory) { return readdir(directory); }
++static void senko_glob_close(void *directory) { closedir(directory); }
++int avpriv_senko_glob(const char *pattern, int flags, int (*error)(const char *, int), glob_t *result)
++{
++    if (senko_resolve) {
++        result->gl_opendir = senko_glob_open;
++        result->gl_readdir = senko_glob_read;
++        result->gl_closedir = senko_glob_close;
++        result->gl_lstat = avpriv_senko_lstat;
++        result->gl_stat = avpriv_senko_stat;
++        flags |= GLOB_ALTDIRFUNC;
++    }
++    return glob(pattern, flags, error, result);
++}
++
+ int avpriv_open(const char *filename, int flags, ...)
+ {
+     int fd;
+@@ -82,7 +162,13 @@
+     flags |= O_NOINHERIT;
+ #endif
+ 
+-    fd = open(filename, flags, mode);
++    {
++        char *mapped = senko_path(filename, !!(flags & (O_WRONLY | O_RDWR | O_CREAT | O_TRUNC)));
++        int saved;
++        if (!mapped) return -1;
++        fd = open(mapped, flags, mode);
++        saved = errno; free(mapped); errno = saved;
++    }
+ #if HAVE_FCNTL
+     if (fd != -1) {
+         if (fcntl(fd, F_SETFD, FD_CLOEXEC) == -1)
+@@ -112,6 +198,16 @@
+ {
+     FileLogContext file_log_ctx = { &file_log_ctx_class, log_offset, log_ctx };
+     int fd = -1;
++    if (senko_resolve) {
++        // Keep temporary names in the guest namespace, including later unlink.
++        // The private checkout root already isolates these from other jobs.
++        *filename = av_malloc(strlen(prefix) + 32);
++        if (!*filename) return AVERROR(ENOMEM);
++        snprintf(*filename, strlen(prefix) + 32, "/tmp/%s%08x%08x", prefix, av_get_random_seed(), av_get_random_seed());
++        fd = avpriv_open(*filename, O_RDWR | O_CREAT | O_EXCL, 0600);
++        if (fd < 0) { int saved = AVERROR(errno); av_freep(filename); return saved; }
++        return fd;
++    }
+ #if !HAVE_MKSTEMP
+     void *ptr= tempnam(NULL, prefix);
+     if(!ptr)
+--- a/libavutil/file_open.h
++++ b/libavutil/file_open.h
+@@ -54,4 +54,24 @@
+  */
+ int avpriv_tempfile(const char *prefix, char **filename, int log_offset, void *log_ctx);
+ 
++
++/* Senko's serialized in-process invocation owns callbacks until all FFmpeg
++ * workers have exited. The resolver returns malloc memory, or NULL on denial. */
++#include <dirent.h>
++#include <glob.h>
++#include <sys/stat.h>
++void avpriv_senko_set_runtime(void *context, char *(*resolve)(void *, const char *, int), int input, int output, int error);
++void avpriv_senko_request_abort(void);
++int avpriv_senko_interrupted(void);
++int avpriv_senko_descriptor(int fd);
++int avpriv_senko_stat(const char *path, struct stat *st);
++int avpriv_senko_lstat(const char *path, struct stat *st);
++int avpriv_senko_access(const char *path, int mode);
++int avpriv_senko_unlink(const char *path);
++int avpriv_senko_rmdir(const char *path);
++int avpriv_senko_mkdir(const char *path, mode_t mode);
++int avpriv_senko_glob(const char *pattern, int flags, int (*error)(const char *, int), glob_t *result);
++int avpriv_senko_rename(const char *old, const char *next);
++DIR *avpriv_senko_opendir(const char *path);
++
+ #endif /* AVUTIL_FILE_OPEN_H */
+--- a/libavutil/threadmessage.c
++++ b/libavutil/threadmessage.c
+@@ -26,6 +26,18 @@
+ #include "mem.h"
+ #include "threadmessage.h"
+ #include "thread.h"
++#include "file_open.h"
++
++#include <time.h>
++static void senko_cond_wait(pthread_cond_t *condition, pthread_mutex_t *lock)
++{
++    struct timespec deadline;
++    clock_gettime(CLOCK_REALTIME, &deadline);
++    deadline.tv_nsec += 20000000;
++    if (deadline.tv_nsec >= 1000000000) { deadline.tv_sec++; deadline.tv_nsec -= 1000000000; }
++    pthread_cond_timedwait(condition, lock, &deadline);
++}
++
+ 
+ struct AVThreadMessageQueue {
+ #if HAVE_THREADS
+@@ -126,10 +138,12 @@
+                                                void *msg,
+                                                unsigned flags)
+ {
++    if (avpriv_senko_interrupted()) return AVERROR_EXIT;
+     while (!mq->err_send && !av_fifo_can_write(mq->fifo)) {
++        if (avpriv_senko_interrupted()) return AVERROR_EXIT;
+         if ((flags & AV_THREAD_MESSAGE_NONBLOCK))
+             return AVERROR(EAGAIN);
+-        pthread_cond_wait(&mq->cond_send, &mq->lock);
++        senko_cond_wait(&mq->cond_send, &mq->lock);
+     }
+     if (mq->err_send)
+         return mq->err_send;
+@@ -144,9 +158,10 @@
+                                                unsigned flags)
+ {
+     while (!mq->err_recv && !av_fifo_can_read(mq->fifo)) {
++        if (avpriv_senko_interrupted()) return AVERROR_EXIT;
+         if ((flags & AV_THREAD_MESSAGE_NONBLOCK))
+             return AVERROR(EAGAIN);
+-        pthread_cond_wait(&mq->cond_recv, &mq->lock);
++        senko_cond_wait(&mq->cond_recv, &mq->lock);
+     }
+     if (!av_fifo_can_read(mq->fifo))
+         return mq->err_recv;

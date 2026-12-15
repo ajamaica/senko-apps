@@ -1,0 +1,60 @@
+## blocks
+Heading raw="# 标题：中文" level="1" text="标题：中文"
+  inline "标题：中文"
+Paragraph raw="这是一个段落，包含**粗体**和*斜体*，以及`代码`。第二句！第三句？\n日本語のテキスト、カタカナ、ひらがな。\n한국어 문장입니다.\nمرحبا بالعالم **عريض** و *مائل*.\nשלום עולם [קישור](https://he.example)\nEmoji 👍🏽 family 👨‍👩‍👧 flags 🇵🇹 and **bold 🎉** and `code 🚀`."
+  inline "这是一个段落，包含**粗体**和*斜体*，以及`代码`。第二句！第三句？\n日本語のテキスト、カタカナ、ひらがな。\n한국어 문장입니다.\nمرحبا بالعالم **عريض** و *مائل*.\nשלום עולם [קישור](https://he.example)\nEmoji 👍🏽 family 👨‍👩‍👧 flags 🇵🇹 and **bold 🎉** and `code 🚀`."
+UnorderedList raw="- 列表项一\n- 列表项二 ✅" items="2"
+  inline "列表项一"
+  inline "列表项二 ✅"
+Table raw="| 名称 | 值 |\n|---|---|\n| 苹果 🍎 | 5 |" headers="名称\u0001值" rows="1" row0="苹果 🍎\u00015"
+  inline "名称"
+  inline "值"
+  inline "苹果 🍎"
+  inline "5"
+## inline
+- "标题：中文"
+    text="标题：中文"
+    
+- "这是一个段落，包含**粗体**和*斜体*，以及`代码`。第二句！第三句？\n日本語のテキスト、カタカナ、ひらがな。\n한국어 문장입니다.\nمرحبا بالعالم **عريض** و *مائل*.\nשלום עולם [קישור](https://he.example)\nEmoji 👍🏽 family 👨‍👩‍👧 flags 🇵🇹 and **bold 🎉** and `code 🚀`."
+    text="这是一个段落，包含粗体和斜体，以及\u2006代码\u2006。第二句！第三句？\n日本語のテキスト、カタカナ、ひらがな。\n한국어 문장입니다.\nمرحبا بالعالم عريض و مائل.\nשלום עולם קישור\nEmoji 👍🏽 family 👨‍👩‍👧 flags 🇵🇹 and bold 🎉 and \u2006code 🚀\u2006."
+      span[9,11) w=700
+      span[12,14) style=Italic
+      span[17,18) family=FontFamily.Monospace color=ff44444400000000
+      span[18,20) family=FontFamily.Monospace color=ff44444400000000
+      span[20,21) family=FontFamily.Monospace color=ff44444400000000
+      span[76,80) w=700
+      span[83,87) style=Italic
+      span[99,104) deco=TextDecoration.Underline color=ff0000ee00000000
+      span[147,154) w=700
+      span[159,160) family=FontFamily.Monospace color=ff44444400000000
+      span[160,167) family=FontFamily.Monospace color=ff44444400000000
+      span[167,168) family=FontFamily.Monospace color=ff44444400000000
+      ann[18,20) inline_code=""
+      ann[99,104) url="https://he.example"
+      ann[160,167) inline_code=""
+    
+- "列表项一"
+    text="列表项一"
+    
+- "列表项二 ✅"
+    text="列表项二 ✅"
+    
+- "名称"
+    text="名称"
+    
+- "值"
+    text="值"
+    
+- "苹果 🍎"
+    text="苹果 🍎"
+    
+- "5"
+    text="5"
+    
+## fragments
+- "# 标题：中文\n这是一个段落，包含**粗体**和*斜体*，以及`代码`。第二句！第三句？\n日本語のテキスト、カタカナ、ひらがな。\n한국어 문장입니다.\nمرحبا بالعالم **عريض** و *مائل*.\nשלום עולם [קישור](https://he.example)\nEmoji 👍🏽 family 👨‍👩‍👧 flags 🇵🇹 and **bold 🎉** and `code 🚀`.\n- 列表项一\n- 列表项二 ✅\n| 名称 | 值 |\n|---|---|\n| 苹果 🍎 | 5 |"
+## coalesced(2000)
+- "# 标题：中文\n这是一个段落，包含**粗体**和*斜体*，以及`代码`。第二句！第三句？\n日本語のテキスト、カタカナ、ひらがな。\n한국어 문장입니다.\nمرحبا بالعالم **عريض** و *مائل*.\nשלום עולם [קישור](https://he.example)\nEmoji 👍🏽 family 👨‍👩‍👧 flags 🇵🇹 and **bold 🎉** and `code 🚀`.\n- 列表项一\n- 列表项二 ✅\n| 名称 | 值 |\n|---|---|\n| 苹果 🍎 | 5 |"
+## coalesced(40)
+- "# 标题：中文\n这是一个段落，包含**粗体**和*斜体*，以及`代码`。第二句！第三句？\n日本語のテキスト、カタカナ、ひらがな。\n한국어 문장입니다.\nمرحبا بالعالم **عريض** و *مائل*.\nשלום עולם [קישור](https://he.example)\nEmoji 👍🏽 family 👨‍👩‍👧 flags 🇵🇹 and **bold 🎉** and `code 🚀`.\n- 列表项一\n- 列表项二 ✅\n| 名称 | 值 |\n|---|---|\n| 苹果 🍎 | 5 |"
+## safeSplit=8

@@ -1,0 +1,131 @@
+{
+  "changed": {
+    "anchorPresent": true,
+    "deleted": [
+      "shared/a.txt"
+    ],
+    "errorCode": 0,
+    "errorDomain": "",
+    "items": [],
+    "more": false,
+    "updated": [
+      "shared/logs",
+      "shared/mounted-folders.json",
+      "shared/new.txt",
+      "shared/sub"
+    ]
+  },
+  "missing": {
+    "anchorPresent": false,
+    "deleted": [],
+    "errorCode": 0,
+    "errorDomain": "",
+    "items": [],
+    "more": false,
+    "updated": []
+  },
+  "nested": {
+    "anchorPresent": false,
+    "deleted": [],
+    "errorCode": 0,
+    "errorDomain": "",
+    "items": [
+      "shared/sub/b.txt"
+    ],
+    "more": false,
+    "updated": []
+  },
+  "root": {
+    "anchorPresent": false,
+    "deleted": [],
+    "errorCode": 0,
+    "errorDomain": "",
+    "items": [
+      "memory",
+      "other",
+      "shared",
+      "skills"
+    ],
+    "more": false,
+    "updated": []
+  },
+  "shared": {
+    "anchorPresent": false,
+    "deleted": [],
+    "errorCode": 0,
+    "errorDomain": "",
+    "items": [
+      "shared/a.txt",
+      "shared/logs",
+      "shared/mounted-folders.json",
+      "shared/sub"
+    ],
+    "more": false,
+    "updated": []
+  },
+  "unchanged": {
+    "anchorPresent": true,
+    "deleted": [],
+    "errorCode": 0,
+    "errorDomain": "",
+    "items": [],
+    "more": false,
+    "updated": []
+  },
+  "unknown": {
+    "anchorPresent": false,
+    "deleted": [],
+    "errorCode": -1002,
+    "errorDomain": "NSFileProviderErrorDomain",
+    "items": [],
+    "more": false,
+    "updated": []
+  },
+  "visibility": {
+    "anchorPresent": true,
+    "deleted": [
+      "shared",
+      "shared/a.txt",
+      "shared/logs",
+      "shared/logs/visible.txt",
+      "shared/mounted-folders.json",
+      "shared/sub",
+      "shared/sub/b.txt",
+      "skills",
+      "skills/tool.txt"
+    ],
+    "errorCode": 0,
+    "errorDomain": "",
+    "items": [],
+    "more": false,
+    "updated": [
+      "memory",
+      "memory/note.md",
+      "other",
+      "other/x.txt"
+    ]
+  },
+  "working": {
+    "anchorPresent": false,
+    "deleted": [],
+    "errorCode": 0,
+    "errorDomain": "",
+    "items": [
+      "memory",
+      "memory/note.md",
+      "other",
+      "other/x.txt",
+      "shared",
+      "shared/a.txt",
+      "shared/logs",
+      "shared/logs/visible.txt",
+      "shared/mounted-folders.json",
+      "shared/sub",
+      "shared/sub/b.txt",
+      "skills",
+      "skills/tool.txt"
+    ],
+    "more": false,
+    "updated": []
+  }
+}

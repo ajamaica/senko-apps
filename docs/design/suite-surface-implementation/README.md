@@ -1,0 +1,28 @@
+# Suite surfaces — native implementation
+
+Implemented from the [approved mockups](../suite-surface-proposal/README.md), October 30, 2026. This is a reskin of Voice, Browser, Office and Production on iOS and Android; the editors and Home/Files/History workflows retain their existing structure.
+
+- Shared icon-and-label mode controls: Voice at the bottom; Office and Production beneath compact headers. Circular close, add, pencil and row menus have 48-point/dp targets. Standalone settings actions retain visible button boundaries.
+- Office rows show cached, local content previews, with file-type fallbacks. Both platforms render Office previews through the existing document, spreadsheet and slide engines. iOS retains Quick Look as a fallback. Preview generation reads source bytes without saving changes. iOS permits one active preview, removes cancelled waiting rows before engine work, checks cancellation between engine calls, and awaits session cleanup before allowing another preview. Memory caches are capped at 8 MiB and keyed by file path and modification time; Android also includes file length. Android serializes preview engines and falls back for files over 32 MiB. Images and Videos reuse their native preview loaders; video previews refresh after edits.
+- A tap still opens the original editor directly. Existing long-press/swipe actions and confirmation dialogs remain; the circular row menu exposes the same actions. Video library actions remain Delete only. Terminal remains one permanent workspace.
+- Browser tabs use square in-memory snapshots of each actual WebView, with independent close controls, selection, tab limits and automation restrictions. Settings opens identity, page size, and website-data details; Android keeps idle timeout. Custom UA, viewport presets, filtering and cookie deletion retain the existing models. An unset custom identity leaves the live user agent in place until Apply. Android applies page-size changes in the pool’s scope, serializing UI requests so Back or sheet dismissal cannot interrupt updates to later tabs. iOS waits for the menu sheet to dismiss before opening Settings or another sheet. The browser start page uses Manrope.
+- Translate keeps opposing language bubbles above the microphone. Typing replaces them with the selected inline bubble and uses the native keyboard; drafts, language selection, capture pausing, replay and iOS live translation remain. Status text occupies a stable area. Android shows the selected microphone language with a neutral outline and checkmark. Compact landscape uses the two idle bubbles side by side; accessibility text remains scrollable. The header remains available while typing.
+- Library empty states use the approved leading-aligned layout, restrained icons, short descriptions and explicit 48-point/dp create/import buttons. Document editors close through a circled X, preserving save-and-close behavior. Android browser chrome keeps an 8dp gap between close and address controls.
+- Existing theme palettes and CI build numbering are unchanged. Preview artwork keeps its actual colors in dark mode.
+
+Open the [native screenshot gallery](index.html).
+
+Screenshots are captures of native simulator/emulator builds, not the HTML mockups. Review samples use bundled document/spreadsheet templates and the local OFFBEAT website example. Empty libraries show their actual native empty state.
+
+## Validation
+
+Review follow-up: five iOS preview scheduling/cancellation tests pass, along with the native document create/rename/preview/delete workflow. Android's held-reload regression verifies that Back and sheet dismissal still update both real WebViews. Four Translate tests pass, covering the visible selected-speaker indicator, language drafts, keyboard dismissal, microphone entry and busy input. Keyboard tests used Gboard on the task emulator rather than its headless automation IME.
+
+- iOS Debug build and build-for-testing succeed on the Senko Identity Review simulator.
+- iOS UI tests pass: typed translation and mode switching; portrait/landscape drafts and keyboard dismissal (including header access); document creation, rename and swipe-delete confirmation; presentation creation, mode selection, editor round trip and deletion; browser tab creation/closing, menu-to-settings presentation, all three settings detail pages and return Home.
+- Native iOS DOCX/XLSX preview capture leaves both source-file SHA-256 hashes unchanged.
+- Android Debug build succeeds. All 16 DocumentStore unit tests pass.
+- All 14 isolated Android browser-settings instrumentation tests pass, covering identities, custom UA application, timeout bounds, viewport presets/input bounds, per-domain cookies, confirmation and DOM storage clearing. The old viewport baseline counted the timeout field on the same page; the test now compares only the viewport fields. Obsolete whole-sheet text/geometry snapshots are replaced with navigation and data assertions.
+- Maestro native flows exercise direct document opening, all workspace modes, circular file menus, browser page/tab previews and settings navigation. The follow-up visual check also verifies new/import empty-state actions and document close. Light/dark screenshots are in `~/Desktop/Senko built suite`; representative final captures are copied alongside this document.
+
+Builds use existing marketing versions and local build numbers. No release or store submission is part of this change. Microphone/network-dependent translation and live capture were not end-to-end certified by the visual pass; existing permissions and lifecycle logic remain in place.

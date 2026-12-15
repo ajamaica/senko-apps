@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_settings_read_failed">تعذّرت قراءة ملف المهارة هذا.</string>
+    <string name="skill_settings_catalog_changed">تغيّر الكتالوج. أعد فتحه وحاول مرة أخرى.</string>
+    <string name="skill_file_save_failed">تعذّر حفظ هذا الملف. لا تزال تغييراتك هنا.</string>
+</resources>

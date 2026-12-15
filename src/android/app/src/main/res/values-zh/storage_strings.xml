@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_incomplete">部分文件无法读取或删除。显示的大小可能不完整。</string>
+</resources>

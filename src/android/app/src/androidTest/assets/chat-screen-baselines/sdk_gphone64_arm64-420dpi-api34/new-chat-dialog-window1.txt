@@ -1,0 +1,6 @@
+text=New Chat @63,63 256x80
+text=A task is running in this chat. Starting a new chat will stop it. @63,164 714x122
+role=Button click @272,349 184x126
+  text=Cancel @304,386 120x53
+role=Button click @467,349 352x126
+  text=Stop & New Chat @499,386 288x53

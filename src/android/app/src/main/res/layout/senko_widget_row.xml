@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- RemoteViews uses framework ImageView; app:tint requires AppCompat inflation. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" tools:ignore="UseAppTint"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingHorizontal="8dp"
+    android:background="@drawable/widget_background">
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="6dp"
+        android:contentDescription="@string/widget_new_chat">
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/senko_mark"
+            android:tint="@color/widget_accent"
+            android:importantForAccessibility="no"/>
+        <TextView
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/widget_name"
+            android:fontFamily="sans-serif-medium"
+            android:textSize="16sp"
+            android:textColor="@color/widget_ink"
+            android:maxLines="1"
+            android:ellipsize="end"/>
+    </LinearLayout>
+    <ImageView
+        android:id="@+id/widget_new"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:padding="12dp"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_compose"
+        android:tint="@color/widget_accent"
+        android:contentDescription="@string/widget_new_chat"/>
+    <ImageView
+        android:id="@+id/widget_voice"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:padding="12dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_shortcut_voice_chat"
+        android:tint="@color/widget_accent"
+        android:contentDescription="@string/widget_voice"/>
+</LinearLayout>

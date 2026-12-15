@@ -1,0 +1,19 @@
+{
+  "ref": "a76fc1805edde5057d7013e080df3f40ce6d7431",
+  "source": {
+    "src/ios/FileProvider/FPSyncTraceLog.swift": "2cfeedbdd056538b2dc920fc562f72f6558ff89395d9d64a02e285f3812adbf6"
+  },
+  "fixtures": {
+    "/Users/jarvis/Library/Caches/senko-zero/future-file-provider/TraceProbe.swift": "190589fc7bc3a40f39e6a10a74d16490cfffc0fc2f3948a7edfa0e01218ae984"
+  },
+  "started_at": 1794850393.3059251,
+  "clock_substitutions": 1,
+  "compileExit": 0,
+  "runExit": 0,
+  "records": 10,
+  "observations_sha256": "126b8aab902db49ceacc3f27719bb373e63a52c0eeca6cecc92dd71e2a248c32",
+  "finished_at": 1794850872.960331,
+  "normalizationRoot": "/Users/jarvis/Library/Caches/senko-zero/file-provider-trace-original-v2",
+  "compile_log_sha256": "819be2e33708788c58e7162af4da1e8ee20830c96436cf0aee6bcb2ee87dbdbb",
+  "executable_sha256": "cb5ebd7a5feeb4cd9d3968e849ceed4175bc6f90662f82f8b89107ff11c4f248"
+}

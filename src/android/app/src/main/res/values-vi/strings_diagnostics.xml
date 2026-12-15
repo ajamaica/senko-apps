@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">Các thay đổi cấu hình được ghi nhận sẽ xuất hiện ở đây. Một số thay đổi cài đặt không được ghi nhận.</string>
+    <string name="logs_config_latest">Đang hiển thị 200 bản ghi mới nhất.</string>
+</resources>

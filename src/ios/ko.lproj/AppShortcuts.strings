@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Korean). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "${applicationName}에게 물어보기";
+"Ask ${applicationName} a question" = "${applicationName}에게 질문하기";
+"Talk to ${applicationName}" = "${applicationName}와 대화하기";
+"New ${applicationName} chat" = "새 ${applicationName} 채팅";
+"Run a ${applicationName} quick task" = "${applicationName} 빠른 작업 실행";
+"Use ${applicationName} quick task" = "${applicationName} 빠른 작업 사용";
+"Run ${task} in ${applicationName}" = "${applicationName}에서 ${task} 실행";
+"Send a prompt to ${applicationName}" = "${applicationName}에 프롬프트 보내기";
+"Ask ${applicationName} something" = "${applicationName}에게 뭐 좀 물어보기";
+"Start a ${applicationName} task" = "${applicationName} 작업 시작";
+"List ${applicationName} sessions" = "${applicationName} 세션 목록";
+"Show ${applicationName} chats" = "${applicationName} 채팅 보기";
+"Follow up a ${applicationName} session" = "${applicationName} 세션 후속 질문하기";
+"Continue a ${applicationName} session" = "${applicationName} 세션 계속하기";
+"Open a ${applicationName} session" = "${applicationName} 세션 열기";
+"Open ${session} in ${applicationName}" = "${applicationName}에서 ${session} 열기";
+"Continue ${session} in ${applicationName}" = "${applicationName}에서 ${session} 계속하기";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "${applicationName}에서 아티팩트 열기";
+"Open ${artifact} in ${applicationName}" = "${applicationName}에서 ${artifact} 열기";
+"Start a voice conversation with ${applicationName}" = "${applicationName}와 음성 대화 시작";
+"Speak to ${applicationName}" = "${applicationName}에게 말하기";
+"Stop the current ${applicationName} task" = "현재 ${applicationName} 작업 중지";
+"Stop a task in ${applicationName}" = "${applicationName}에서 작업 중지";

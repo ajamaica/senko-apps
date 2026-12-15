@@ -1,0 +1,11 @@
+click @32,0 1016x190
+  text=/clear @147,26 117x69
+  text=Clear all messages in this session @147,95 571x69
+click @32,190 1016x190
+  text=/compact @147,216 192x69
+  text=Compress conversation history into summary @147,285 765x69
+click @32,380 1016x190
+  text=/memory @147,406 180x69
+  text=Writes on — tap to toggle @147,475 427x69
+text=/thinking @147,596 186x34
+text=Not supported by current model @0,0 0x0

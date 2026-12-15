@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">Підключена папка вже має цю назву.</string>
+    <string name="mount_name_normalized">Збережено як: %1$s</string>
+    <string name="mount_save_failed">Не вдалося зберегти ці зміни. Перевірте назву й повторіть спробу.</string>
+    <string name="mount_badge_unavailable">Недоступно</string>
+    <string name="shared_folder_readonly">Лише читання</string>
+</resources>

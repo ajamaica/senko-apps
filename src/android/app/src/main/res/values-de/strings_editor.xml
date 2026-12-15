@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">Fertig</string>
+    <string name="editor_saved">Gesichert</string>
+    <string name="editor_editing">Wird bearbeitet …</string>
+    <string name="editor_not_saved">Nicht gesichert</string>
+    <string name="editor_rename">Umbenennen</string>
+    <string name="editor_rename_menu">Umbenennen …</string>
+    <string name="editor_close_panel">Bereich schließen</string>
+    <string name="editor_eyedropper">Pipette</string>
+    <string name="editor_color_custom">Benutzerdefiniert …</string>
+    <string name="editor_color_white">Weiß</string>
+    <string name="editor_color_black">Schwarz</string>
+    <string name="editor_color_ember">Glut</string>
+    <string name="editor_color_slate">Schiefer</string>
+    <string name="editor_color_dialog_title">Eigene Farbe</string>
+    <string name="editor_hue">Farbton</string>
+    <string name="editor_saturation">Sättigung</string>
+    <string name="editor_brightness">Helligkeit</string>
+    <string name="editor_opacity">Deckkraft</string>
+    <string name="editor_apply">Anwenden</string>
+    <string name="editor_cancel">Abbrechen</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">Verlauf</string>
+    <string name="editor_history_current">Aktueller Schritt</string>
+    <string name="editor_history_undone">Widerrufen</string>
+    <string name="editor_ask">Senko fragen</string>
+    <string name="editor_ask_settings">KI-Einstellungen öffnen</string>
+    <string name="editor_ask_updated">Von Senko aktualisiert</string>
+    <string name="editor_ask_undo">Widerrufen</string>
+    <string name="editor_chat_about">Betrifft: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="one">Früher in diesem Dokument · %d Nachricht</item>
+        <item quantity="other">Früher in diesem Dokument · %d Nachrichten</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="one">Früher in diesem Chat · %d Nachricht</item>
+        <item quantity="other">Früher in diesem Chat · %d Nachrichten</item>
+    </plurals>
+    <string name="editor_chat_minimize">„Senko fragen“ minimieren</string>
+    <string name="browser_ask_working">Arbeitet …</string>
+    <string name="editor_chat_expand">Erweitern</string>
+    <string name="editor_chat_collapse">Einklappen</string>
+    <string name="editor_chat_model">Modell</string>
+    <string name="editor_chat_remove">%1$s entfernen</string>
+    <string name="editor_chat_resize">Größe von „Senko fragen“ ändern</string>
+    <string name="editor_chat_collapsed">Reduziert</string>
+    <string name="editor_chat_half">Halbe Höhe</string>
+    <string name="editor_chat_full">Volle Höhe</string>
+    <string name="editor_chat_close">„Senko fragen“ schließen</string>
+</resources>

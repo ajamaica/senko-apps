@@ -1,0 +1,7 @@
+{
+  "source_commit": "2f66c71f1b0e9b57f45d7ce37ec48c3efdf35762",
+  "seconds": 42.434694051742554,
+  "requests": 32,
+  "fixture": "SharedTokenConcurrencyTests",
+  "note": "One Debug simulator observation, not a statistical benchmark or a timing assertion. Counts are frozen separately."
+}

@@ -1,0 +1,83 @@
+## blocks
+Paragraph raw="Inline $x$, $n$, $pi$, $abc$ and $x+y$ and $\\alpha$ and \\(\\beta + 1\\).\nPrice $5 and $10.99, and $x$ after money; cost $5, and $x+y$ here.\nDown $3.78 today and was $336.08 before.\nBold **$\\approx$** and *$x$* and ~~$a$~~ and **\\(\\gamma\\)**.\nTable artifact | $20|$ **3** | and escaped \\$ dollar.\nNorm $\\|v\\|$ and abs $|x|$ and odd $|x$.\nSpaces $ x $ and $$ and $ leading.\nWide inline"
+  inline "Inline $x$, $n$, $pi$, $abc$ and $x+y$ and $\\alpha$ and \\(\\beta + 1\\).\nPrice $5 and $10.99, and $x$ after money; cost $5, and $x+y$ here.\nDown $3.78 today and was $336.08 before.\nBold **$\\approx$** and *$x$* and ~~$a$~~ and **\\(\\gamma\\)**.\nTable artifact | $20|$ **3** | and escaped \\$ dollar.\nNorm $\\|v\\|$ and abs $|x|$ and odd $|x$.\nSpaces $ x $ and $$ and $ leading.\nWide inline"
+MathDisplay raw="$\\frac{a}{b}$" latex="\\frac{a}{b}"
+Paragraph raw="and"
+  inline "and"
+MathDisplay raw="$\\begin{pmatrix}1\\\\2\\end{pmatrix}$" latex="\\begin{pmatrix}1\\\\2\\end{pmatrix}"
+Paragraph raw="promoted.\nLong"
+  inline "promoted.\nLong"
+MathDisplay raw="$a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7$" latex="a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7"
+Paragraph raw="promoted too.\nShort"
+  inline "promoted too.\nShort"
+MathDisplay raw="$\\sqrt{2}$" latex="\\sqrt{2}"
+Paragraph raw="promoted, $x^2$ stays.\nParen wide"
+  inline "promoted, $x^2$ stays.\nParen wide"
+MathDisplay raw="\\(\\sum_{i=1}^{n} i\\)" latex="\\sum_{i=1}^{n} i"
+Paragraph raw="promoted."
+  inline "promoted."
+## inline
+- "Inline $x$, $n$, $pi$, $abc$ and $x+y$ and $\\alpha$ and \\(\\beta + 1\\).\nPrice $5 and $10.99, and $x$ after money; cost $5, and $x+y$ here.\nDown $3.78 today and was $336.08 before.\nBold **$\\approx$** and *$x$* and ~~$a$~~ and **\\(\\gamma\\)**.\nTable artifact | $20|$ **3** | and escaped \\$ dollar.\nNorm $\\|v\\|$ and abs $|x|$ and odd $|x$.\nSpaces $ x $ and $$ and $ leading.\nWide inline"
+    text="Inline x, n, pi, abc and x+y and \\alpha and \\beta + 1.\nPrice $5 and $10.99, and x after money; cost $5, and x+y here.\nDown $3.78 today and was $336.08 before.\nBold \\approx and x and a and \\gamma.\nTable artifact | $20|$ 3 | and escaped $ dollar.\nNorm \\|v\\| and abs |x| and odd $|x$.\nSpaces $ x $ and $$ and $ leading.\nWide inline"
+      span[164,171) w=700
+      span[176,177) style=Italic
+      span[182,183) deco=TextDecoration.LineThrough
+      span[188,194) w=700
+      span[219,220) w=700
+      ann[7,8) androidx.compose.foundation.text.inlineContent="katex_inline:x"
+      ann[10,11) androidx.compose.foundation.text.inlineContent="katex_inline:n"
+      ann[13,15) androidx.compose.foundation.text.inlineContent="katex_inline:pi"
+      ann[17,20) androidx.compose.foundation.text.inlineContent="katex_inline:abc"
+      ann[25,28) androidx.compose.foundation.text.inlineContent="katex_inline:x+y"
+      ann[33,39) androidx.compose.foundation.text.inlineContent="katex_inline:\\alpha"
+      ann[44,53) androidx.compose.foundation.text.inlineContent="katex_inline:\\beta + 1"
+      ann[80,81) androidx.compose.foundation.text.inlineContent="katex_inline:x"
+      ann[108,111) androidx.compose.foundation.text.inlineContent="katex_inline:x+y"
+      ann[164,171) androidx.compose.foundation.text.inlineContent="katex_inline:\\approx"
+      ann[176,177) androidx.compose.foundation.text.inlineContent="katex_inline:x"
+      ann[182,183) androidx.compose.foundation.text.inlineContent="katex_inline:a"
+      ann[188,194) androidx.compose.foundation.text.inlineContent="katex_inline:\\gamma"
+      ann[250,255) androidx.compose.foundation.text.inlineContent="katex_inline:\\|v\\|"
+      ann[264,267) androidx.compose.foundation.text.inlineContent="katex_inline:|x|"
+    
+    math="x" | "n" | "pi" | "abc" | "x+y" | "\\alpha" | "\\beta + 1" | "x" | "x+y" | "\\approx" | "x" | "a" | "\\gamma" | "\\|v\\|" | "|x|"
+    size "x" w=24.0 h=27.2
+    size "n" w=24.0 h=27.2
+    size "pi" w=30.4 h=27.2
+    size "abc" w=45.6 h=27.2
+    size "x+y" w=45.6 h=27.2
+    size "\\alpha" w=24.0 h=27.2
+    size "\\beta + 1" w=45.6 h=27.2
+    size "x" w=24.0 h=27.2
+    size "x+y" w=45.6 h=27.2
+    size "\\approx" w=24.0 h=27.2
+    size "x" w=24.0 h=27.2
+    size "a" w=24.0 h=27.2
+    size "\\gamma" w=24.0 h=27.2
+    size "\\|v\\|" w=76.0 h=27.2
+    size "|x|" w=45.6 h=27.2
+- "and"
+    text="and"
+    
+- "promoted.\nLong"
+    text="promoted.\nLong"
+    
+- "promoted too.\nShort"
+    text="promoted too.\nShort"
+    
+- "promoted, $x^2$ stays.\nParen wide"
+    text="promoted, x^2 stays.\nParen wide"
+      ann[10,13) androidx.compose.foundation.text.inlineContent="katex_inline:x^2"
+    
+    math="x^2"
+    size "x^2" w=45.6 h=27.2
+- "promoted."
+    text="promoted."
+    
+## fragments
+- "Inline $x$, $n$, $pi$, $abc$ and $x+y$ and $\\alpha$ and \\(\\beta + 1\\).\nPrice $5 and $10.99, and $x$ after money; cost $5, and $x+y$ here.\nDown $3.78 today and was $336.08 before.\nBold **$\\approx$** and *$x$* and ~~$a$~~ and **\\(\\gamma\\)**.\nTable artifact | $20|$ **3** | and escaped \\$ dollar.\nNorm $\\|v\\|$ and abs $|x|$ and odd $|x$.\nSpaces $ x $ and $$ and $ leading.\nWide inline $\\frac{a}{b}$ and $\\begin{pmatrix}1\\\\2\\end{pmatrix}$ promoted.\nLong $a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7$ promoted too.\nShort $\\sqrt{2}$ promoted, $x^2$ stays.\nParen wide \\(\\sum_{i=1}^{n} i\\) promoted."
+## coalesced(2000)
+- "Inline $x$, $n$, $pi$, $abc$ and $x+y$ and $\\alpha$ and \\(\\beta + 1\\).\nPrice $5 and $10.99, and $x$ after money; cost $5, and $x+y$ here.\nDown $3.78 today and was $336.08 before.\nBold **$\\approx$** and *$x$* and ~~$a$~~ and **\\(\\gamma\\)**.\nTable artifact | $20|$ **3** | and escaped \\$ dollar.\nNorm $\\|v\\|$ and abs $|x|$ and odd $|x$.\nSpaces $ x $ and $$ and $ leading.\nWide inline $\\frac{a}{b}$ and $\\begin{pmatrix}1\\\\2\\end{pmatrix}$ promoted.\nLong $a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7$ promoted too.\nShort $\\sqrt{2}$ promoted, $x^2$ stays.\nParen wide \\(\\sum_{i=1}^{n} i\\) promoted."
+## coalesced(40)
+- "Inline $x$, $n$, $pi$, $abc$ and $x+y$ and $\\alpha$ and \\(\\beta + 1\\).\nPrice $5 and $10.99, and $x$ after money; cost $5, and $x+y$ here.\nDown $3.78 today and was $336.08 before.\nBold **$\\approx$** and *$x$* and ~~$a$~~ and **\\(\\gamma\\)**.\nTable artifact | $20|$ **3** | and escaped \\$ dollar.\nNorm $\\|v\\|$ and abs $|x|$ and odd $|x$.\nSpaces $ x $ and $$ and $ leading.\nWide inline $\\frac{a}{b}$ and $\\begin{pmatrix}1\\\\2\\end{pmatrix}$ promoted.\nLong $a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7$ promoted too.\nShort $\\sqrt{2}$ promoted, $x^2$ stays.\nParen wide \\(\\sum_{i=1}^{n} i\\) promoted."
+## safeSplit=294

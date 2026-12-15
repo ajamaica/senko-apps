@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="videos_speech_recording_frame">De opname begint bij frame %1$d van de afspeelkop.</string>
+</resources>

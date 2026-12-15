@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_settings_read_failed">No se pudo leer este archivo de habilidad.</string>
+    <string name="skill_settings_catalog_changed">El catálogo ha cambiado. Vuelve a abrirlo e inténtalo de nuevo.</string>
+    <string name="skill_file_save_failed">No se pudo guardar este archivo. Tus cambios siguen aquí.</string>
+</resources>

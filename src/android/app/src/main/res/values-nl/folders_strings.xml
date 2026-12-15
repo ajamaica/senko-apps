@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">Een gekoppelde map gebruikt deze naam al.</string>
+    <string name="mount_name_normalized">Bewaard als: %1$s</string>
+    <string name="mount_save_failed">Kan deze wijzigingen niet bewaren. Controleer de naam en probeer het opnieuw.</string>
+    <string name="mount_badge_unavailable">Niet beschikbaar</string>
+    <string name="shared_folder_readonly">Alleen-lezen</string>
+</resources>

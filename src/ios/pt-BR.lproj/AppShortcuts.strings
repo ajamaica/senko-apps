@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Brazilian Portuguese). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "Pergunte ao ${applicationName}";
+"Ask ${applicationName} a question" = "Faça uma pergunta ao ${applicationName}";
+"Talk to ${applicationName}" = "Converse com o ${applicationName}";
+"New ${applicationName} chat" = "Nova conversa no ${applicationName}";
+"Run a ${applicationName} quick task" = "Execute uma tarefa rápida do ${applicationName}";
+"Use ${applicationName} quick task" = "Use uma tarefa rápida do ${applicationName}";
+"Run ${task} in ${applicationName}" = "Execute ${task} no ${applicationName}";
+"Send a prompt to ${applicationName}" = "Envie um prompt ao ${applicationName}";
+"Ask ${applicationName} something" = "Pergunte algo ao ${applicationName}";
+"Start a ${applicationName} task" = "Inicie uma tarefa no ${applicationName}";
+"List ${applicationName} sessions" = "Liste as sessões do ${applicationName}";
+"Show ${applicationName} chats" = "Mostre as conversas do ${applicationName}";
+"Follow up a ${applicationName} session" = "Acompanhe uma sessão do ${applicationName}";
+"Continue a ${applicationName} session" = "Continue uma sessão do ${applicationName}";
+"Open a ${applicationName} session" = "Abra uma sessão do ${applicationName}";
+"Open ${session} in ${applicationName}" = "Abra ${session} no ${applicationName}";
+"Continue ${session} in ${applicationName}" = "Continue ${session} no ${applicationName}";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "Abra um artefato no ${applicationName}";
+"Open ${artifact} in ${applicationName}" = "Abra ${artifact} no ${applicationName}";
+"Start a voice conversation with ${applicationName}" = "Inicie uma conversa por voz com o ${applicationName}";
+"Speak to ${applicationName}" = "Fale com o ${applicationName}";
+"Stop the current ${applicationName} task" = "Pare a tarefa atual do ${applicationName}";
+"Stop a task in ${applicationName}" = "Pare uma tarefa no ${applicationName}";

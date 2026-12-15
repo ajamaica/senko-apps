@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Automation can return directly to the production editor without changing release exposure. -->
+        <activity-alias android:name=".decks.DeckQAEntry"
+            android:targetActivity=".decks.DeckActivity" android:exported="true" />
+        <activity android:name=".decks.DeckNativeProofActivity" android:exported="true" />
+        <!-- D2b: the WordCraft Docs editor prototype (debug builds only; the normal Docs editor stays the default). -->
+        <activity android:name=".office.docs.DocsCanvasActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|density|locale|layoutDirection"
+            android:theme="@style/Theme.Senko" android:windowSoftInputMode="adjustResize" />
+        <!-- The Ask Senko chat panel over a fake document (EditorChatPlaygroundActivity; extras scripted, demo, detent, theme). -->
+        <activity android:name=".ui.editor.panel.EditorChatPlaygroundActivity" android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|density|locale|layoutDirection"
+            android:theme="@style/Theme.Senko" android:windowSoftInputMode="adjustResize" />
+        <!-- Publish screens with made-up data, for screenshots (PublishPlaygroundActivity; extras show, theme). -->
+        <activity android:name=".publish.PublishPlaygroundActivity" android:exported="true"
+            android:theme="@style/Theme.Senko" />
+        <!-- Voice's banners with made-up state, for screenshots (VoicePlaygroundActivity; extras show, theme). -->
+        <activity android:name=".ui.voice.VoicePlaygroundActivity" android:exported="true"
+            android:theme="@style/Theme.Senko" />
+        <!-- Settings > Style (debug only): every Senko Style 1.0 token and component, live (StyleGalleryActivity; extras theme, scale). -->
+        <activity android:name=".ui.style.StyleGalleryActivity" android:exported="false"
+            android:theme="@style/Theme.Senko" />
+    </application>
+</manifest>

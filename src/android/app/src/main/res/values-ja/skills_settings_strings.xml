@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_settings_read_failed">このスキルファイルを読み込めませんでした。</string>
+    <string name="skill_settings_catalog_changed">カタログが更新されました。開き直してもう一度お試しください。</string>
+    <string name="skill_file_save_failed">このファイルを保存できませんでした。変更内容はここに残っています。</string>
+</resources>

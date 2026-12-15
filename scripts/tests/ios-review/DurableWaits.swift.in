@@ -1,0 +1,73 @@
+import Foundation
+func AppLocalized(_ value:String)->String{value}
+@@WAIT_MODELS@@
+@@WAIT_PROTOCOLS@@
+@MainActor final class WaitScheduler {
+private let store:WaitStore
+private let checker:WaitChecker
+private let resumer:WaitResumer
+private let notifier:WaitNotifier
+private let clock:()->Int
+private let isForeground:()->Bool={true}
+private var ticking=false
+private var inFlight:[String:[Wait]]=[:]
+private var withdrawn:Set<String>=[]
+init(store:WaitStore,checker:WaitChecker,resumer:WaitResumer,notifier:WaitNotifier,clock:@escaping()->Int){self.store=store;self.checker=checker;self.resumer=resumer;self.notifier=notifier;self.clock=clock}
+private func changed(){}
+@@WAIT_MUTATIONS@@
+
+}
+struct Checker:WaitChecker{func run(sessionId:String,command:String) async->(exit:Int,output:String){(0,"")}}
+struct Notifier:WaitNotifier{func schedule(_ wait:Wait,at:Date,title:String,body:String){};func remove(waitIds:[String]){};func post(sessionId:String,title:String,body:String){}}
+@MainActor final class ControlledResumer: WaitResumer {
+    var entered = false
+    var finish: CheckedContinuation<WaitResumeResult, Never>?
+    var content: (@Sendable @MainActor () -> (hiddenNote: String, visibleText: String)?)?
+    func resume(sessionId: String, content: @escaping @Sendable @MainActor () -> (hiddenNote: String, visibleText: String)?) async -> WaitResumeResult {
+        self.content = content
+        entered = true
+        return await withCheckedContinuation { finish = $0 }
+    }
+}
+@main struct Main {
+@MainActor static func main() async throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("senko-wait-regression-\(UUID().uuidString).json")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let persistence = FileWaitPersistence(url: url)
+    let store = WaitStore(persistence: persistence)
+    func add(_ id: String) { store.put(WaitPlanner.make(.wait(seconds: 60, note: id), sessionId: "s1", now: 1000, id: id)) }
+    add("w1")
+    let resumer = ControlledResumer()
+    let scheduler = WaitScheduler(store: store, checker: Checker(), resumer: resumer, notifier: Notifier(), clock: { 1060 })
+    let task = Task { await scheduler.tick() }
+    while !resumer.entered { await Task.yield() }
+    let reopened = WaitStore(persistence: persistence)
+    print("R07: waits surviving a restart before delivery=\(reopened.all.count)")
+    require(reopened.get("w1") != nil, "a wait must remain durable while its chat is busy")
+    resumer.finish!.resume(returning: .busy)
+    await task.value
+    require(store.get("w1")?.nextAt == 1120, "busy resumes rearm without losing the wait")
+    store.remove(["w1"])
+    add("w2")
+    let delivery = ControlledResumer()
+    let deliveryScheduler = WaitScheduler(store: store, checker: Checker(), resumer: delivery, notifier: Notifier(), clock: { 1060 })
+    let deliveryTask = Task { await deliveryScheduler.tick() }
+    while !delivery.entered { await Task.yield() }
+    require(delivery.content?()?.visibleText.contains("w2") == true, "the pending note must be delivered")
+    delivery.finish!.resume(returning: .started)
+    await deliveryTask.value
+    require(WaitStore(persistence: persistence).all.isEmpty, "confirmed delivery consumes the durable wait")
+    require(store.resumes("s1", now: 1060).count == 1, "confirmed delivery counts once")
+    add("w3")
+    let cancelled = ControlledResumer()
+    let cancelScheduler = WaitScheduler(store: store, checker: Checker(), resumer: cancelled, notifier: Notifier(), clock: { 1060 })
+    let cancelTask = Task { await cancelScheduler.tick() }
+    while !cancelled.entered { await Task.yield() }
+    require(cancelScheduler.cancel(sessionId: "s1", id: "w3") == ["w3"], "in-flight cancellation reports each wait once")
+    require(cancelled.content?() == nil, "cancelled waits cannot be sent")
+    cancelled.finish!.resume(returning: .busy)
+    await cancelTask.value
+    require(WaitStore(persistence: persistence).all.isEmpty, "a busy result cannot resurrect cancellation")
+    print("R07 PASS")
+}
+}

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">تم</string>
+    <string name="editor_saved">تم الحفظ</string>
+    <string name="editor_editing">جارٍ التعديل…</string>
+    <string name="editor_not_saved">غير محفوظ</string>
+    <string name="editor_rename">إعادة التسمية</string>
+    <string name="editor_rename_menu">إعادة التسمية…</string>
+    <string name="editor_close_panel">إغلاق اللوحة</string>
+    <string name="editor_eyedropper">القطارة</string>
+    <string name="editor_color_custom">مخصص…</string>
+    <string name="editor_color_white">أبيض</string>
+    <string name="editor_color_black">أسود</string>
+    <string name="editor_color_ember">جمرة</string>
+    <string name="editor_color_slate">رمادي أردوازي</string>
+    <string name="editor_color_dialog_title">لون مخصص</string>
+    <string name="editor_hue">تدرج اللون</string>
+    <string name="editor_saturation">التشبع</string>
+    <string name="editor_brightness">السطوع</string>
+    <string name="editor_opacity">التعتيم</string>
+    <string name="editor_apply">تطبيق</string>
+    <string name="editor_cancel">إلغاء</string>
+    <string name="editor_dimensions">%1$d × %2$d بكسل</string>
+    <string name="editor_history_title">المحفوظات</string>
+    <string name="editor_history_current">الخطوة الحالية</string>
+    <string name="editor_history_undone">تم التراجع</string>
+    <string name="editor_ask">اسأل Senko</string>
+    <string name="editor_ask_settings">فتح إعدادات الذكاء الاصطناعي</string>
+    <string name="editor_ask_updated">حدّثه Senko</string>
+    <string name="editor_ask_undo">تراجع</string>
+    <string name="editor_chat_about">حول: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="zero">سابقًا في هذا المستند · الرسائل: %d</item>
+        <item quantity="one">سابقًا في هذا المستند · الرسائل: %d</item>
+        <item quantity="two">سابقًا في هذا المستند · الرسائل: %d</item>
+        <item quantity="few">سابقًا في هذا المستند · الرسائل: %d</item>
+        <item quantity="many">سابقًا في هذا المستند · الرسائل: %d</item>
+        <item quantity="other">سابقًا في هذا المستند · الرسائل: %d</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="zero">سابقًا في هذه الدردشة · الرسائل: %d</item>
+        <item quantity="one">سابقًا في هذه الدردشة · الرسائل: %d</item>
+        <item quantity="two">سابقًا في هذه الدردشة · الرسائل: %d</item>
+        <item quantity="few">سابقًا في هذه الدردشة · الرسائل: %d</item>
+        <item quantity="many">سابقًا في هذه الدردشة · الرسائل: %d</item>
+        <item quantity="other">سابقًا في هذه الدردشة · الرسائل: %d</item>
+    </plurals>
+    <string name="editor_chat_minimize">تصغير «اسأل Senko»</string>
+    <string name="browser_ask_working">جارٍ العمل…</string>
+    <string name="editor_chat_expand">توسيع</string>
+    <string name="editor_chat_collapse">طي</string>
+    <string name="editor_chat_model">النموذج</string>
+    <string name="editor_chat_remove">إزالة %1$s</string>
+    <string name="editor_chat_resize">تغيير حجم «اسأل Senko»</string>
+    <string name="editor_chat_collapsed">مطوي</string>
+    <string name="editor_chat_half">نصف الارتفاع</string>
+    <string name="editor_chat_full">الارتفاع الكامل</string>
+    <string name="editor_chat_close">إغلاق «اسأل Senko»</string>
+</resources>

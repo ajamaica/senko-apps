@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skill_settings_read_failed">Impossibile leggere questo file di competenza.</string>
+    <string name="skill_settings_catalog_changed">Il catalogo è cambiato. Riaprilo e riprova.</string>
+    <string name="skill_file_save_failed">Impossibile salvare questo file. Le modifiche sono ancora qui.</string>
+</resources>

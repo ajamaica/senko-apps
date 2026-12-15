@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="artifact_widget_name">आर्टिफ़ैक्ट</string>
+    <string name="artifact_widget_description">अपनी पिन की हुई Senko रचनाएँ खोलें।</string>
+    <string name="artifact_widget_empty">Senko में अपनी रचनाएँ पिन करें, वे यहाँ दिखाई देंगी।</string>
+</resources>

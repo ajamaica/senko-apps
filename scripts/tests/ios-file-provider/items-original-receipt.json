@@ -1,0 +1,20 @@
+{
+  "ref": "a76fc1805edde5057d7013e080df3f40ce6d7431",
+  "source": {
+    "src/ios/FileProvider/FileProviderItem.swift": "0a968d0a2740a04f90cf4947b280f7bfcc5ec60d965cebb3f25de0cbdce18378"
+  },
+  "fixtures": {
+    "/Users/jarvis/Library/Caches/senko-zero/future-file-provider/ItemProbe.swift": "a31c8850d2e93afed41a98b4942bde98215ff30327abad54e06f05105f5cc337",
+    "/Users/jarvis/Development/senko-ios-environment-zero/scripts/tests/FileProviderTestSupport.swift": "1342924bf44b0b46e9edf6200acc3efdf3af2afe239556924f2072b91304da90"
+  },
+  "started_at": 1794850628.458029,
+  "clock_substitutions": 1,
+  "compileExit": 0,
+  "runExit": 0,
+  "records": 18,
+  "observations_sha256": "88208ca96aade332d6d031252b1e39dc64470844cc411b67ca5c34e508688742",
+  "finished_at": 1794850874.993333,
+  "normalizationRoot": "/Users/jarvis/Library/Caches/senko-zero/file-provider-items-original-v5",
+  "compile_log_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "executable_sha256": "e77fdcfab4a0d0bb03bdbce7811aea8ebafea66a3228ff35f0c1e26c61531ee6"
+}

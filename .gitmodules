@@ -1,0 +1,4 @@
+[submodule "src/shared"]
+	path = src/shared
+	url = ../senko-core.git
+	branch = main

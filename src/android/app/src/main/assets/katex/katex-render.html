@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- The bitmap maths on the Kotlin side assumes 1 CSS px = 1 dp. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<link rel="stylesheet" href="katex.min.css">
+<script src="katex.min.js"></script>
+<script src="mhchem.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    overflow: hidden;
+    /* Kotlin already folds the user's font scale into fontSize. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body.light { color: #000; }
+  body.dark { color: #fff; }
+  /* Shrink-to-fit box: its bounding rectangle is the formula's size. */
+  #math {
+    display: inline-block;
+    padding: 2px 4px;
+  }
+  #math .katex-display { margin: 0; }
+  /*
+    Equation numbers: KaTeX pins the tag to the right edge of the row, which in a
+    shrink-to-fit box lands on top of the formula. Only when a tag is present, give
+    the row the full width plus a gutter for the number.
+  */
+  #math.numbered .katex-display > .katex > .katex-html {
+    min-width: 100%;
+    padding-right: 3.5em;
+  }
+</style>
+</head>
+<body class="light">
+<span id="math"></span>
+<script>
+(function () {
+  var box = document.getElementById('math');
+
+  function report(width, height, error) {
+    try {
+      AndroidBridge.onRendered(width, height, error);
+    } catch (ignored) {
+      // No bridge (e.g. opened in a desktop browser): nothing to tell.
+    }
+  }
+
+  function failure(e) {
+    var text = e && e.message ? String(e.message) : '';
+    report(0, 0, text || 'KaTeX could not render this formula');
+  }
+
+  function afterPaint(done) {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(done);
+    });
+  }
+
+  function measure() {
+    try {
+      var rect = box.getBoundingClientRect();
+      report(Math.ceil(rect.width), Math.ceil(rect.height), '');
+    } catch (e) {
+      failure(e);
+    }
+  }
+
+  window.renderMath = function (latex, displayMode, fontSize, isDark) {
+    try {
+      document.body.className = isDark ? 'dark' : 'light';
+      box.style.fontSize = fontSize + 'px';
+      box.classList.remove('numbered');
+      katex.render(String(latex), box, {
+        displayMode: !!displayMode,
+        throwOnError: true,
+        strict: false,
+        trust: true,
+        output: 'html'
+      });
+      if (box.querySelector('.katex-html > .tag')) {
+        box.classList.add('numbered');
+      }
+    } catch (e) {
+      box.textContent = '';
+      failure(e);
+      return;
+    }
+    var fontsReady = document.fonts && document.fonts.ready
+      ? document.fonts.ready
+      : Promise.resolve();
+    fontsReady.then(function () {
+      afterPaint(measure);
+    }, function () {
+      afterPaint(measure);
+    });
+  };
+})();
+</script>
+</body>
+</html>

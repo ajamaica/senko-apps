@@ -1,0 +1,2 @@
+# Vector drawables named *arrow* or *chevron* that are deliberately NOT mirrored in right-to-left layouts.
+# One file name per line (extension optional); `#` starts a comment. Say why above each entry.

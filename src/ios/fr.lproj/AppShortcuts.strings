@@ -1,0 +1,27 @@
+/* Siri invocation phrases (French). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "Demande à ${applicationName}";
+"Ask ${applicationName} a question" = "Pose une question à ${applicationName}";
+"Talk to ${applicationName}" = "Parle à ${applicationName}";
+"New ${applicationName} chat" = "Nouvelle conversation ${applicationName}";
+"Run a ${applicationName} quick task" = "Lance une tâche rapide ${applicationName}";
+"Use ${applicationName} quick task" = "Utilise une tâche rapide ${applicationName}";
+"Run ${task} in ${applicationName}" = "Lance ${task} dans ${applicationName}";
+"Send a prompt to ${applicationName}" = "Envoie une requête à ${applicationName}";
+"Ask ${applicationName} something" = "Demande quelque chose à ${applicationName}";
+"Start a ${applicationName} task" = "Démarre une tâche ${applicationName}";
+"List ${applicationName} sessions" = "Liste les sessions ${applicationName}";
+"Show ${applicationName} chats" = "Affiche les conversations ${applicationName}";
+"Follow up a ${applicationName} session" = "Fais le suivi d’une session ${applicationName}";
+"Continue a ${applicationName} session" = "Reprends une session ${applicationName}";
+"Open a ${applicationName} session" = "Ouvre une session ${applicationName}";
+"Open ${session} in ${applicationName}" = "Ouvre ${session} dans ${applicationName}";
+"Continue ${session} in ${applicationName}" = "Reprends ${session} dans ${applicationName}";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "Ouvre un artefact dans ${applicationName}";
+"Open ${artifact} in ${applicationName}" = "Ouvre ${artifact} dans ${applicationName}";
+"Start a voice conversation with ${applicationName}" = "Démarre une conversation vocale avec ${applicationName}";
+"Speak to ${applicationName}" = "Parle à voix haute à ${applicationName}";
+"Stop the current ${applicationName} task" = "Arrête la tâche en cours dans ${applicationName}";
+"Stop a task in ${applicationName}" = "Arrête une tâche dans ${applicationName}";

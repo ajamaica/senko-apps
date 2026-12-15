@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">Gereed</string>
+    <string name="editor_saved">Bewaard</string>
+    <string name="editor_editing">Wijzigen…</string>
+    <string name="editor_not_saved">Niet bewaard</string>
+    <string name="editor_rename">Wijzig naam</string>
+    <string name="editor_rename_menu">Wijzig naam…</string>
+    <string name="editor_close_panel">Sluit paneel</string>
+    <string name="editor_eyedropper">Pipet</string>
+    <string name="editor_color_custom">Aangepast…</string>
+    <string name="editor_color_white">Wit</string>
+    <string name="editor_color_black">Zwart</string>
+    <string name="editor_color_ember">Gloed</string>
+    <string name="editor_color_slate">Leisteen</string>
+    <string name="editor_color_dialog_title">Aangepaste kleur</string>
+    <string name="editor_hue">Kleurtoon</string>
+    <string name="editor_saturation">Verzadiging</string>
+    <string name="editor_brightness">Helderheid</string>
+    <string name="editor_opacity">Dekking</string>
+    <string name="editor_apply">Pas toe</string>
+    <string name="editor_cancel">Annuleer</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">Historie</string>
+    <string name="editor_history_current">Huidige stap</string>
+    <string name="editor_history_undone">Hersteld</string>
+    <string name="editor_ask">Vraag Senko</string>
+    <string name="editor_ask_settings">Open AI-instellingen</string>
+    <string name="editor_ask_updated">Bijgewerkt door Senko</string>
+    <string name="editor_ask_undo">Herstel</string>
+    <string name="editor_chat_about">Over: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="one">Eerder in dit document · %d bericht</item>
+        <item quantity="other">Eerder in dit document · %d berichten</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="one">Eerder in deze chat · %d bericht</item>
+        <item quantity="other">Eerder in deze chat · %d berichten</item>
+    </plurals>
+    <string name="editor_chat_minimize">‘Vraag Senko’ minimaliseren</string>
+    <string name="browser_ask_working">Bezig…</string>
+    <string name="editor_chat_expand">Vouw uit</string>
+    <string name="editor_chat_collapse">Klap in</string>
+    <string name="editor_chat_model">Model</string>
+    <string name="editor_chat_remove">Haal %1$s weg</string>
+    <string name="editor_chat_resize">Formaat van Vraag Senko wijzigen</string>
+    <string name="editor_chat_collapsed">Ingeklapt</string>
+    <string name="editor_chat_half">Halve hoogte</string>
+    <string name="editor_chat_full">Volledige hoogte</string>
+    <string name="editor_chat_close">‘Vraag Senko’ sluiten</string>
+</resources>

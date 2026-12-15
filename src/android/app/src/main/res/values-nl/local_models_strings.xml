@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Modellen op apparaat</string>
+    <string name="local_models_provider_label">Op apparaat</string>
+    <string name="local_models_model_label">Op apparaat · %1$s</string>
+    <string name="local_models_entry_subtitle">Download open modellen die offline op deze telefoon werken</string>
+    <string name="local_models_intro">Download open modellen die offline op deze telefoon werken. Geïnstalleerde modellen verschijnen in de modelkiezer. Geen API-sleutel nodig.</string>
+    <string name="local_models_footer">Modellen worden gedownload van Hugging Face. Alleen tekstchat en telefoontools; afbeeldingsbijlagen worden niet ondersteund. Kleinere modellen maken meer fouten.</string>
+    <string name="local_models_summary_qwen3_0_6b">Kleinste download. Alleen korte chats, geen telefoontools.</string>
+    <string name="local_models_summary_qwen3_1_7b">Snel en klein. Goed voor korte chats en telefoontools.</string>
+    <string name="local_models_summary_gemma4_e2b">Betere antwoorden. Vereist een nieuwere telefoon.</string>
+    <string name="local_models_summary_gemma4_e4b">Krachtigst. Werkt het best op telefoons met 12 GB geheugen.</string>
+    <string name="local_models_status_size">Download: %1$s</string>
+    <string name="local_models_status_installed">Geïnstalleerd · %1$s</string>
+    <string name="local_models_status_downloading">Downloaden · %1$s van %2$s</string>
+    <string name="local_models_status_verifying">Download controleren…</string>
+    <string name="local_models_status_too_big">Heeft %1$d GB geheugen nodig. Deze telefoon heeft %2$d GB.</string>
+    <string name="local_models_download">Download</string>
+    <string name="local_models_delete_title">%1$s verwijderen?</string>
+    <string name="local_models_delete_message">Hiermee komt %1$s vrij. Je kunt het later opnieuw downloaden.</string>
+    <string name="local_models_download_failed">Download mislukt. Probeer het opnieuw.</string>
+    <string name="local_models_error_space">Niet genoeg vrije opslag voor %1$s.</string>
+    <string name="local_models_error_http">Download mislukt (HTTP %1$d). Probeer het later opnieuw.</string>
+    <string name="local_models_error_corrupt">%1$s is niet goed gedownload. Download het opnieuw.</string>
+    <string name="local_models_error_unknown">Dit model op het apparaat is niet meer beschikbaar.</string>
+    <string name="local_models_error_not_downloaded">%1$s is niet gedownload op deze telefoon. Download het in de instellingen voor modellen op het apparaat.</string>
+    <string name="local_models_error_memory">%1$s heeft minstens %2$d GB geheugen nodig. Kies een kleiner model op het apparaat.</string>
+    <string name="local_models_error_load">%1$s kon niet worden geladen op deze telefoon.</string>
+    <string name="local_models_error_generation">Het model op het apparaat stopte met een fout. Probeer het opnieuw of kies een ander model.</string>
+    <string name="local_models_error_empty">Het model op het apparaat gaf geen antwoord. Formuleer het anders, start een nieuwe chat of kies een ander model.</string>
+</resources>

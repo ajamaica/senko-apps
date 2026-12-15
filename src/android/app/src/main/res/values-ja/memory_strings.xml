@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="memory_settings_empty_global">保存した設定や好みはまだありません。このファイルを開いて追加できます。</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">Perubahan konfigurasi yang direkodkan dipaparkan di sini. Sesetengah perubahan tetapan tidak direkodkan.</string>
+    <string name="logs_config_latest">Memaparkan 200 rekod terkini.</string>
+</resources>

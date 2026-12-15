@@ -1,0 +1,47 @@
+{
+  "source_commit": "2f66c71f1b0e9b57f45d7ce37ec48c3efdf35762",
+  "observations": 718,
+  "collections": [
+    {
+      "name": "markup-matrix",
+      "marker": "MARKUP_MATRIX",
+      "file": "markup-matrix-original.json.gz",
+      "sha256": "979e1f2ab4d668dfc28c1761fd4f1c72f78f6bdc90ee096cd3f5f7a386643161",
+      "bytes": 15477,
+      "observations": 299
+    },
+    {
+      "name": "sentence-matrix",
+      "marker": "SENTENCE_MATRIX",
+      "file": "sentence-matrix-original.json.gz",
+      "sha256": "eb255f33142dca30a5870ce7fb3cd4159200587129e0d53ba74f438af7dbe2f9",
+      "bytes": 13165,
+      "observations": 138
+    },
+    {
+      "name": "shared-text",
+      "marker": "SHARED_TEXT",
+      "file": "shared-text-original.json.gz",
+      "sha256": "5cbc720107faf3ff03c394c6679df542a0a33e748f03b8afbe902fc9d5d6efef",
+      "bytes": 59404,
+      "observations": 224
+    },
+    {
+      "name": "token-concurrency",
+      "marker": "TOKEN_CONCURRENCY",
+      "file": "token-concurrency-original.json.gz",
+      "sha256": "1be97358441ca59d0d54084722b716bc70ad0081f41b8a1c3e7df9a22bac33e6",
+      "bytes": 169,
+      "observations": 32
+    },
+    {
+      "name": "token-media",
+      "marker": "TOKEN_MEDIA",
+      "file": "token-media-original.json.gz",
+      "sha256": "bd3d9b2bfb7f3fd39b0c29615caa8f1f741c2c9a16c344a093593bf6377d3f35",
+      "bytes": 2070,
+      "observations": 25
+    }
+  ],
+  "note": "All complete original canonical JSON bytes are frozen before candidate authorship; captures match independent emitted SHA-256 values."
+}

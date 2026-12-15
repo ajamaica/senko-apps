@@ -1,0 +1,35 @@
+## blocks
+TaskList raw="- [ ] todo\n- [x] done\n- [X] done upper\n* [ ] star todo" item0="false" item1="true" item2="true" item3="false"
+  inline "todo"
+  inline "done"
+  inline "done upper"
+  inline "star todo"
+UnorderedList raw="- [] not a task\n- [y] not a task either" items="2"
+  inline "[] not a task"
+  inline "[y] not a task either"
+## inline
+- "todo"
+    text="todo"
+    
+- "done"
+    text="done"
+    
+- "done upper"
+    text="done upper"
+    
+- "star todo"
+    text="star todo"
+    
+- "[] not a task"
+    text="[] not a task"
+    
+- "[y] not a task either"
+    text="[y] not a task either"
+    
+## fragments
+- "- [ ] todo\n- [x] done\n- [X] done upper\n* [ ] star todo\n- [] not a task\n- [y] not a task either"
+## coalesced(2000)
+- "- [ ] todo\n- [x] done\n- [X] done upper\n* [ ] star todo\n- [] not a task\n- [y] not a task either"
+## coalesced(40)
+- "- [ ] todo\n- [x] done\n- [X] done upper\n* [ ] star todo\n- [] not a task\n- [y] not a task either"
+## safeSplit=0

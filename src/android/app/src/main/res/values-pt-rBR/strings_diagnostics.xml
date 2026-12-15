@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">As alterações de configuração registradas aparecem aqui. Algumas mudanças nos ajustes não são registradas.</string>
+    <string name="logs_config_latest">Mostrando os 200 registros mais recentes.</string>
+</resources>

@@ -1,0 +1,127 @@
+{
+  "history-grouped": {
+    "labels": "11:23|12:34|13:45|Clear|Close sheet|Done|Drag handle|Fixture Alpha|Fixture Beta|History|OLDER_DAY|Search history|Today|Yesterday|gamma.library.invalid|https://alpha.library.invalid/one|https://beta.library.invalid/two|https://gamma.library.invalid/three"
+  },
+  "history-search": {
+    "labels": "12:34|Clear|Close sheet|Done|Drag handle|Fixture Beta|History|Results|https://beta.library.invalid/two"
+  },
+  "history-no-match": {
+    "labels": "Clear|Close sheet|Done|Drag handle|History|History is kept for 7 days|No browsing history"
+  },
+  "history-navigation": {
+    "events": "navigate:https://alpha.library.invalid/one"
+  },
+  "downloads-empty": {
+    "labels": "Close sheet|Downloads|Drag handle|No downloads"
+  },
+  "history-confirmation": {
+    "labels": "11:23|12:34|13:45|Cancel|Clear|Clear Browsing History?|Close sheet|Done|Drag handle|Fixture Alpha|Fixture Beta|History|OLDER_DAY|Search history|This will remove all browsing history. This cannot be undone.|Today|Yesterday|gamma.library.invalid|https://alpha.library.invalid/one|https://beta.library.invalid/two|https://gamma.library.invalid/three"
+  },
+  "history-cancel-clear": {
+    "remaining": 3
+  },
+  "history-cleared": {
+    "labels": "Clear|Close sheet|Done|Drag handle|History|History is kept for 7 days|No browsing history|Search history",
+    "remaining": 0
+  },
+  "history-empty": {
+    "labels": "Clear|Close sheet|Done|Drag handle|History|History is kept for 7 days|No browsing history|Search history"
+  },
+  "history-done": {
+    "events": "dismiss"
+  },
+  "downloads-states": {
+    "labels": "1.0 MB|25% \u00b7 256 B / 1.0 kB|4.1 kB|Cancel download|Clear|Close sheet|Downloads|Drag handle|Fixture network failure|Open|completed.txt|failed.bin|known.bin|unknown.bin",
+    "seen": "101:false|102:false|103:true|104:true"
+  },
+  "downloads-clear-finished": {
+    "labels": "25% \u00b7 256 B / 1.0 kB|4.1 kB|Cancel download|Close sheet|Downloads|Drag handle|known.bin|unknown.bin",
+    "remaining": "101|102"
+  },
+  "downloads-failure-fallback": {
+    "labels": "Clear|Close sheet|Downloads|Drag handle|Failed|failed-without-reason.txt"
+  },
+  "open-text": {
+    "count": 1,
+    "outerAction": "android.intent.action.CHOOSER",
+    "outerFlags": 1,
+    "action": "android.intent.action.VIEW",
+    "flags": 268435457,
+    "mime": "text/plain",
+    "scheme": "content",
+    "authority": "com.usesenko.app.browserchecks.fileprovider",
+    "filename": "fixture.txt"
+  },
+  "open-image": {
+    "count": 1,
+    "outerAction": "android.intent.action.CHOOSER",
+    "outerFlags": 1,
+    "action": "android.intent.action.VIEW",
+    "flags": 268435457,
+    "mime": "image/jpeg",
+    "scheme": "content",
+    "authority": "com.usesenko.app.browserchecks.fileprovider",
+    "filename": "fixture.jpg"
+  },
+  "open-unknown": {
+    "count": 1,
+    "outerAction": "android.intent.action.CHOOSER",
+    "outerFlags": 1,
+    "action": "android.intent.action.VIEW",
+    "flags": 268435457,
+    "mime": "*/*",
+    "scheme": "content",
+    "authority": "com.usesenko.app.browserchecks.fileprovider",
+    "filename": "fixture.senko_fixture"
+  },
+  "open-missing": {
+    "count": 0,
+    "outerAction": "none",
+    "outerFlags": 0,
+    "action": "none",
+    "flags": 0,
+    "mime": "none",
+    "scheme": "none",
+    "authority": "none",
+    "filename": "none"
+  },
+  "open-null": {
+    "count": 0,
+    "outerAction": "none",
+    "outerFlags": 0,
+    "action": "none",
+    "flags": 0,
+    "mime": "none",
+    "scheme": "none",
+    "authority": "none",
+    "filename": "none"
+  },
+  "open-no-handler": {
+    "threw": false
+  },
+  "downloads-open-action": {
+    "chooserCount": 1
+  },
+  "downloads-live-cancel": {
+    "before": "DOWNLOADING",
+    "after": "FAILED",
+    "reason": "Cancelled",
+    "remaining": 1
+  },
+  "history-search-url": {
+    "labels": "11:23|Clear|Close sheet|Done|Drag handle|Fixture Alpha|History|Results|https://alpha.library.invalid/one"
+  },
+  "history-search-blank": {
+    "labels": "11:23|12:34|13:45|Clear|Close sheet|Done|Drag handle|Fixture Alpha|Fixture Beta|History|OLDER_DAY|Today|Yesterday|gamma.library.invalid|https://alpha.library.invalid/one|https://beta.library.invalid/two|https://gamma.library.invalid/three"
+  },
+  "downloads-late-terminal": {
+    "states": "101:COMPLETED:false|102:FAILED:false|103:COMPLETED:true|104:FAILED:true"
+  },
+  "downloads-long-name": {
+    "labels": "42 B|Clear|Close sheet|Downloads|Drag handle|Open|Quarterly-report-aaaaaaa\u2026aaaaa.tar.gz"
+  },
+  "downloads-mark-seen-race": {
+    "interleaved": true,
+    "states": "501:DOWNLOADING:false|502:COMPLETED:true"
+  }
+}

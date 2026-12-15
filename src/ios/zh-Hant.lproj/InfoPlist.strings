@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senko 使用你的位置在你選擇的地點執行自動化，並讓任務在背景繼續執行。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senko 使用你的位置在你選擇的地點執行自動化，並讓任務在背景繼續執行。";
+"NSCalendarsUsageDescription" = "允許Senko依您的要求讀取及更改行事曆行程。";
+"NSCalendarsFullAccessUsageDescription" = "允許Senko依您的要求讀取及更改行事曆行程。";
+"NSRemindersUsageDescription" = "允許Senko依您的要求讀取及更改提醒事項。";
+"NSRemindersFullAccessUsageDescription" = "允許Senko依您的要求讀取及更改提醒事項。";
+"NSCameraUsageDescription" = "使用相機將照片加入聊天並掃描QR碼等條碼。";
+"NSPhotoLibraryUsageDescription" = "允許Senko讀取照片圖庫，以完成您要求的任務。";
+"NSPhotoLibraryAddUsageDescription" = "將Senko中的影像和影片儲存到照片圖庫。";
+"NSHealthShareUsageDescription" = "允許Senko讀取健康記錄，以完成您要求的任務。";
+"NSHealthUpdateUsageDescription" = "允許Senko依您的要求新增健康記錄。";
+"NSContactsUsageDescription" = "允許Senko依您的要求尋找及更新聯絡人。";
+"NSAppleMusicUsageDescription" = "允許Senko依您的要求瀏覽音樂資料庫並控制播放。";
+"NSMicrophoneUsageDescription" = "錄製您的聲音，用於語音訊息和語音對話。";
+"NSSpeechRecognitionUsageDescription" = "將您的語音轉換為訊息文字。";
+"NSHomeKitUsageDescription" = "允許Senko依您的要求查看及控制家庭配件。";
+"NSAlarmKitUsageDescription" = "允許Senko依您的要求建立及管理鬧鐘。";
+"NSLocalNetworkUsageDescription" = "連接到區域網路上的AI供應商和其他服務。";
+"NSMotionUsageDescription" = "讀取動作感測器資料，以完成您要求的任務。";

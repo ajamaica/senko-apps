@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="logs_config_explanation">Les modifications de configuration enregistrées apparaissent ici. Certaines modifications de réglages ne sont pas enregistrées.</string>
+    <string name="logs_config_latest">Affichage des 200 derniers enregistrements.</string>
+</resources>

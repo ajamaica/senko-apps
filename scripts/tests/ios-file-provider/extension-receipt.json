@@ -1,0 +1,25 @@
+{
+  "started_at": 1794853313.3631191,
+  "sources": {
+    "src/ios/FileProvider/SenkoFilesExtension.swift": "3b76ac7dfbc5f955661fc712d18d412706a5517586ec83faf39f1e0e15a4b8d7",
+    "src/ios/FileProvider/FileProviderRules.swift": "023a924f5d9e4a9d22a57951b57eb9714368d00cef828bc43cf2c6ac8b45c32b",
+    "src/ios/FileProvider/FileProviderDisk.swift": "ffb92a8b239f567e86584562250b5b50c74981dfb816f8d6173bc940cb12bd2d",
+    "src/ios/FileProvider/ProviderFileRecord.swift": "0803464d9040c7dfa30d593d3ad7cb963a3582486bb3fba8901926781d6222e6",
+    "src/ios/FileProvider/ProviderDirectoryEnumerator.swift": "e13ca809704364246969529af24c5d2f086524f63058c10e9164dbdca2bcc593",
+    "src/ios/FileProvider/ProviderSyncTrace.swift": "b60edfa464a22b45b616d88fa0ac6cbf1c34d74a15c5e90d3220efbc3e493548",
+    "src/ios/SenkoShell/ExternalFolders/SharedFolderVisibility.swift": "db2c99e7efa72d2931dbc70adebec2cae721ffe59e1cb1c564d8d08d427ba0ee",
+    "scripts/tests/file-provider-extension/run.sh": "820fd152c38bb77dff0f51eeb4d20a68333691b53e66c578def5bed0ae760270",
+    "scripts/tests/file-provider-extension/ExtensionChecks.swift": "04811299ff513f454cd525d0a2e1f3b3304205005c21cd231ed17bf1657ab3c8"
+  },
+  "returncode": 0,
+  "finished_at": 1794853341.284841,
+  "run_log_sha256": "40a43929d62c2c24ce559d07255899bdae18cba98e32330ed270c356d31e4fc9",
+  "summary": [
+    "\t Executed 32 tests, with 0 failures (0 unexpected) in 10.229 (10.231) seconds",
+    "\t Executed 32 tests, with 0 failures (0 unexpected) in 10.229 (10.231) seconds",
+    "\t Executed 32 tests, with 0 failures (0 unexpected) in 10.229 (10.231) seconds",
+    "\t Executed 1 test, with 0 failures (0 unexpected) in 0.071 (0.071) seconds",
+    "\t Executed 1 test, with 0 failures (0 unexpected) in 0.071 (0.072) seconds",
+    "\t Executed 1 test, with 0 failures (0 unexpected) in 0.071 (0.072) seconds"
+  ]
+}

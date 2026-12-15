@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">Un dosar conectat folosește deja acest nume.</string>
+    <string name="mount_name_normalized">Se salvează ca: %1$s</string>
+    <string name="mount_save_failed">Modificările nu au putut fi salvate. Verifică numele și încearcă din nou.</string>
+    <string name="mount_badge_unavailable">Indisponibil</string>
+    <string name="shared_folder_readonly">Doar citire</string>
+</resources>

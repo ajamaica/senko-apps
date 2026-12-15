@@ -1,0 +1,38 @@
+name: Docs no OOXML in app code
+# Docs D4 exit check (design 2026-10-11 §7.4, exit criterion 1): Office Open XML is read and written
+# only by senko-core (WordCraft). Fails when Swift or Kotlin app code under src/ios or src/android
+# names an OOXML part or WordprocessingML element, or opens a .docx package with a zip or XML reader.
+# Needs no build.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/ios/**'
+      - 'src/android/**'
+      - 'scripts/tests/check_docs_no_ooxml.py'
+      - 'scripts/tests/test_check_docs_no_ooxml.py'
+      - '.github/workflows/docs-no-ooxml.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/ios/**'
+      - 'src/android/**'
+      - 'scripts/tests/check_docs_no_ooxml.py'
+      - 'scripts/tests/test_check_docs_no_ooxml.py'
+      - '.github/workflows/docs-no-ooxml.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+jobs:
+  no-ooxml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      # The check's own tests first: each rule must still fail on a violation.
+      - run: python3 scripts/tests/test_check_docs_no_ooxml.py
+      - run: python3 scripts/tests/check_docs_no_ooxml.py

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">يستخدم مجلد متصل هذا الاسم بالفعل.</string>
+    <string name="mount_name_normalized">حُفظ باسم: %1$s</string>
+    <string name="mount_save_failed">تعذّر حفظ هذه التغييرات. تحقق من الاسم وأعِد المحاولة.</string>
+    <string name="mount_badge_unavailable">غير متاح</string>
+    <string name="shared_folder_readonly">للقراءة فقط</string>
+</resources>

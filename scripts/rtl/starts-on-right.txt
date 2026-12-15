@@ -1,0 +1,14 @@
+# Kotlin uses of LayoutDirection.startsOnRight outside ui/direction (rule e): `<path> <top-level symbol>  # reason`.
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoMenu.kt usesRightEdge  # popup x: the menu's end edge is the physical right only in LTR
+src/android/app/src/main/java/com/usesenko/app/decks/office/SlidesControls.kt SlidesGalleryPosition  # popup x: the gallery opens end-aligned under its tool
+src/android/app/src/main/java/com/usesenko/app/ui/navigation/ChatSplitScaffold.kt SidebarResizeHandle  # draggable reports physical deltas; the sidebar grows toward the reading end
+src/android/app/src/main/java/com/usesenko/app/ui/chat/ChatMiscViews.kt SwipeToSendHint  # the cue is placed at the physical fingertip with its disc on the start edge
+src/android/app/src/main/java/com/usesenko/app/ui/editor/panel/EditorChatPanel.kt EditorChatPanel  # hinge placement: the panel takes the screen half on the reading end, in physical px
+src/android/app/src/debug/java/com/usesenko/app/ui/editor/panel/EditorChatPlaygroundActivity.kt PlaygroundScreen  # debug playground mirrors EditorChatPanel's hinge placement
+src/android/app/src/main/java/com/usesenko/app/decks/DeckScreen.kt DeckScreen  # hinge panes in reading order: the editor keeps the reading-start physical pane, Ask Senko's panel the one beyond the hinge (EditorChatPanel's BeyondHinge)
+src/android/app/src/main/java/com/usesenko/app/office/sheets/SheetsScreen.kt SheetsScreen  # hinge placement: the editor gives up the physical pane beyond the hinge (EditorChatPanel's BeyondHinge, the reading end) while Ask Senko's panel is there
+src/android/app/src/main/java/com/usesenko/app/office/editor/OfficeEditorScreen.kt Editor  # hinge placement: Ask Senko's panel takes the pane after the hinge in reading order (EditorChatPanelPlacement)
+src/android/app/src/main/java/com/usesenko/app/ui/browser/BrowserPanel.kt BrowserSheet  # hinge placement: the browser takes the pane after the hinge in reading order (EditorChatPanelPlacement)
+src/android/app/src/main/java/com/usesenko/app/images/ui/ImagesScreen.kt ImagesScreen  # hinge placement: the editor keeps the reading-start pane, Ask Senko's panel the one beyond the hinge
+src/android/app/src/main/java/com/usesenko/app/videos/VideosScreen.kt VideosScreen  # hinge placement: the editor keeps the reading-start pane, Ask Senko's panel the one beyond the hinge
+src/android/app/src/main/java/com/usesenko/app/publish/PublishPreviewMenu.kt ofOwnersText  # owner text reads in its own direction (Content) but aligns to the app's reading start, a physical side

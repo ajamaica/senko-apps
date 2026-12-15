@@ -1,0 +1,425 @@
+- ""
+    text=""
+    
+    math=
+    safeSplit=0
+- "*"
+    text="*"
+    
+    math=
+    safeSplit=0
+- "**"
+    text="**"
+    
+    math=
+    safeSplit=0
+- "***"
+    text="***"
+    
+    math=
+    safeSplit=0
+- "_"
+    text="_"
+    
+    math=
+    safeSplit=0
+- "__"
+    text="__"
+    
+    math=
+    safeSplit=0
+- "~~"
+    text="~~"
+    
+    math=
+    safeSplit=0
+- "`"
+    text="`"
+    
+    math=
+    safeSplit=0
+- "``"
+    text="\u2006\u2006"
+      span[0,1) family=FontFamily.Monospace color=ff44444400000000
+      span[1,1) family=FontFamily.Monospace color=ff44444400000000
+      span[1,2) family=FontFamily.Monospace color=ff44444400000000
+      ann[1,1) inline_code=""
+    
+    math=
+    safeSplit=0
+- "```"
+    text="```"
+    
+    math=
+    safeSplit=0
+- "$"
+    text="$"
+    
+    math=
+    safeSplit=0
+- "$$"
+    text="$$"
+    
+    math=
+    safeSplit=0
+- "\\"
+    text="\\"
+    
+    math=
+    safeSplit=0
+- "\\("
+    text="\\("
+    
+    math=
+    safeSplit=0
+- "\\)"
+    text=")"
+    
+    math=
+    safeSplit=0
+- "["
+    text="["
+    
+    math=
+    safeSplit=0
+- "]"
+    text="]"
+    
+    math=
+    safeSplit=0
+- "!["
+    text="!["
+    
+    math=
+    safeSplit=0
+- "[]()"
+    text=""
+      span[0,0) deco=TextDecoration.Underline color=ff0000ee00000000
+      ann[0,0) url=""
+    
+    math=
+    safeSplit=0
+- "*a*"
+    text="a"
+      span[0,1) style=Italic
+    
+    math=
+    safeSplit=0
+- "**a**"
+    text="a"
+      span[0,1) w=700
+    
+    math=
+    safeSplit=0
+- "***a***"
+    text="a"
+      span[0,1) w=700 style=Italic
+    
+    math=
+    safeSplit=0
+- "_a_"
+    text="a"
+      span[0,1) style=Italic
+    
+    math=
+    safeSplit=0
+- "__a__"
+    text="a"
+      span[0,1) w=700
+    
+    math=
+    safeSplit=0
+- "~~a~~"
+    text="a"
+      span[0,1) deco=TextDecoration.LineThrough
+    
+    math=
+    safeSplit=0
+- "`a`"
+    text="\u2006a\u2006"
+      span[0,1) family=FontFamily.Monospace color=ff44444400000000
+      span[1,2) family=FontFamily.Monospace color=ff44444400000000
+      span[2,3) family=FontFamily.Monospace color=ff44444400000000
+      ann[1,2) inline_code=""
+    
+    math=
+    safeSplit=0
+- "[a](b)"
+    text="a"
+      span[0,1) deco=TextDecoration.Underline color=ff0000ee00000000
+      ann[0,1) url="b"
+    
+    math=
+    safeSplit=0
+- "![a](b)"
+    text="[a]"
+      span[0,3) color=ff0000ee00000000
+    
+    math=
+    safeSplit=0
+- "\\(a\\)"
+    text="a"
+      ann[0,1) androidx.compose.foundation.text.inlineContent="katex_inline:a"
+    
+    math="a"
+    safeSplit=0
+- "$a$"
+    text="a"
+      ann[0,1) androidx.compose.foundation.text.inlineContent="katex_inline:a"
+    
+    math="a"
+    safeSplit=0
+- "*a"
+    text="*a"
+    
+    math=
+    safeSplit=0
+- "a*"
+    text="a*"
+    
+    math=
+    safeSplit=0
+- "**a"
+    text="**a"
+    
+    math=
+    safeSplit=0
+- "a**"
+    text="a**"
+    
+    math=
+    safeSplit=0
+- "*a **b** c*"
+    text="a b* c*"
+      span[0,2) style=Italic
+      span[2,3) style=Italic
+    
+    math=
+    safeSplit=0
+- "**a *b* c**"
+    text="a *b* c"
+      span[0,7) w=700
+    
+    math=
+    safeSplit=0
+- "~~a **b** c~~"
+    text="a **b** c"
+      span[0,9) deco=TextDecoration.LineThrough
+    
+    math=
+    safeSplit=0
+- "**a ~~b~~ c**"
+    text="a b c"
+      span[0,5) w=700
+      span[2,3) deco=TextDecoration.LineThrough
+    
+    math=
+    safeSplit=0
+- "**a `b**c` d**"
+    text="a `bc` d**"
+      span[0,4) w=700
+    
+    math=
+    safeSplit=0
+- "`**`"
+    text="\u2006**\u2006"
+      span[0,1) family=FontFamily.Monospace color=ff44444400000000
+      span[1,3) family=FontFamily.Monospace color=ff44444400000000
+      span[3,4) family=FontFamily.Monospace color=ff44444400000000
+      ann[1,3) inline_code=""
+    
+    math=
+    safeSplit=0
+- "*`code`*"
+    text="\u2006code\u2006"
+      span[0,6) style=Italic
+      span[0,1) family=FontFamily.Monospace color=ff44444400000000
+      span[1,5) family=FontFamily.Monospace color=ff44444400000000
+      span[5,6) family=FontFamily.Monospace color=ff44444400000000
+      ann[1,5) inline_code=""
+    
+    math=
+    safeSplit=0
+- "**[link](u)**"
+    text="link"
+      span[0,4) w=700
+      span[0,4) deco=TextDecoration.Underline color=ff0000ee00000000
+      ann[0,4) url="u"
+    
+    math=
+    safeSplit=0
+- "*[l](u)*"
+    text="l"
+      span[0,1) style=Italic
+      span[0,1) deco=TextDecoration.Underline color=ff0000ee00000000
+      ann[0,1) url="u"
+    
+    math=
+    safeSplit=0
+- "~~[l](u)~~"
+    text="l"
+      span[0,1) deco=TextDecoration.LineThrough
+      span[0,1) deco=TextDecoration.Underline color=ff0000ee00000000
+      ann[0,1) url="u"
+    
+    math=
+    safeSplit=0
+- "a\nb"
+    text="a\nb"
+    
+    math=
+    safeSplit=0
+- "**a\nb**"
+    text="a\nb"
+      span[0,3) w=700
+    
+    math=
+    safeSplit=0
+- "*a\nb*"
+    text="a\nb"
+      span[0,3) style=Italic
+    
+    math=
+    safeSplit=0
+- "`a\nb`"
+    text="`a\nb`"
+    
+    math=
+    safeSplit=0
+- "$a\nb$"
+    text="$a\nb$"
+    
+    math=
+    safeSplit=0
+- "[a\nb](c)"
+    text="a\nb"
+      span[0,3) deco=TextDecoration.Underline color=ff0000ee00000000
+      ann[0,3) url="c"
+    
+    math=
+    safeSplit=0
+- "[a](b\nc)"
+    text="a"
+      span[0,1) deco=TextDecoration.Underline color=ff0000ee00000000
+      ann[0,1) url="b\nc"
+    
+    math=
+    safeSplit=0
+- "\\*x\\*"
+    text="*x*"
+    
+    math=
+    safeSplit=0
+- "\\\\"
+    text="\\"
+    
+    math=
+    safeSplit=0
+- "\\n"
+    text="n"
+    
+    math=
+    safeSplit=0
+- "x\\"
+    text="x\\"
+    
+    math=
+    safeSplit=0
+- "$5 and $x$"
+    text="$5 and x"
+      ann[7,8) androidx.compose.foundation.text.inlineContent="katex_inline:x"
+    
+    math="x"
+    safeSplit=0
+- "$x$5"
+    text="$x$5"
+    
+    math=
+    safeSplit=0
+- "$$x$$"
+    text="$$x$$"
+    
+    math=
+    safeSplit=0
+- "$ x$"
+    text="$ x$"
+    
+    math=
+    safeSplit=0
+- "$x $"
+    text="$x $"
+    
+    math=
+    safeSplit=0
+- "_a_b_"
+    text="ab_"
+      span[0,1) style=Italic
+    
+    math=
+    safeSplit=0
+- "a_b_c"
+    text="abc"
+      span[1,2) style=Italic
+    
+    math=
+    safeSplit=0
+- "*a*b*"
+    text="ab*"
+      span[0,1) style=Italic
+    
+    math=
+    safeSplit=0
+- "**a**b**"
+    text="ab**"
+      span[0,1) w=700
+    
+    math=
+    safeSplit=0
+- "____"
+    text=""
+      span[0,0) w=700
+    
+    math=
+    safeSplit=0
+- "****"
+    text="****"
+    
+    math=
+    safeSplit=0
+- "~~~~"
+    text=""
+      span[0,0) deco=TextDecoration.LineThrough
+    
+    math=
+    safeSplit=0
+- "a~~b"
+    text="a~~b"
+    
+    math=
+    safeSplit=0
+- "x**"
+    text="x**"
+    
+    math=
+    safeSplit=0
+- "**x"
+    text="**x"
+    
+    math=
+    safeSplit=0
+- "\u2006pad\u2006"
+    text="\u2006pad\u2006"
+    
+    math=
+    safeSplit=0
+- "tab\tand\ttabs"
+    text="tab\tand\ttabs"
+    
+    math=
+    safeSplit=0
+- "emoji 👍 **b👍**"
+    text="emoji 👍 b👍"
+      span[9,12) w=700
+    
+    math=
+    safeSplit=0

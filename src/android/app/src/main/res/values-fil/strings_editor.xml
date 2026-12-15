@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The shared editor kit (com.usesenko.app.ui.editor): Photos and Videos. Checked by scripts/office/office_strings.py (source editor). -->
+<resources>
+    <string name="editor_done">Tapos</string>
+    <string name="editor_saved">Na-save</string>
+    <string name="editor_editing">Ine-edit…</string>
+    <string name="editor_not_saved">Hindi naka-save</string>
+    <string name="editor_rename">Palitan ang pangalan</string>
+    <string name="editor_rename_menu">Palitan ang pangalan…</string>
+    <string name="editor_close_panel">Isara ang panel</string>
+    <string name="editor_eyedropper">Eyedropper</string>
+    <string name="editor_color_custom">Custom…</string>
+    <string name="editor_color_white">Puti</string>
+    <string name="editor_color_black">Itim</string>
+    <string name="editor_color_ember">Baga</string>
+    <string name="editor_color_slate">Slate</string>
+    <string name="editor_color_dialog_title">Custom na kulay</string>
+    <string name="editor_hue">Hue</string>
+    <string name="editor_saturation">Saturation</string>
+    <string name="editor_brightness">Liwanag</string>
+    <string name="editor_opacity">Opacity</string>
+    <string name="editor_apply">Ilapat</string>
+    <string name="editor_cancel">Kanselahin</string>
+    <string name="editor_dimensions">%1$d × %2$d px</string>
+    <string name="editor_history_title">History</string>
+    <string name="editor_history_current">Kasalukuyang hakbang</string>
+    <string name="editor_history_undone">Na-undo</string>
+    <string name="editor_ask">Tanungin ang Senko</string>
+    <string name="editor_ask_settings">Buksan ang AI Settings</string>
+    <string name="editor_ask_updated">In-update ni Senko</string>
+    <string name="editor_ask_undo">I-undo</string>
+    <string name="editor_chat_about">Tungkol sa: %1$s</string>
+    <plurals name="editor_chat_earlier">
+        <item quantity="one">Mas maaga sa dokumentong ito · %d mensahe</item>
+        <item quantity="other">Mas maaga sa dokumentong ito · %d mensahe</item>
+    </plurals>
+    <plurals name="editor_chat_earlier_chat">
+        <item quantity="one">Mas maaga sa chat na ito · %d mensahe</item>
+        <item quantity="other">Mas maaga sa chat na ito · %d mensahe</item>
+    </plurals>
+    <string name="editor_chat_minimize">I-minimize ang \"Tanungin ang Senko\"</string>
+    <string name="browser_ask_working">Pinoproseso…</string>
+    <string name="editor_chat_expand">Palawakin</string>
+    <string name="editor_chat_collapse">I-collapse</string>
+    <string name="editor_chat_model">Model</string>
+    <string name="editor_chat_remove">Alisin ang %1$s</string>
+    <string name="editor_chat_resize">Baguhin ang laki ng Tanungin ang Senko</string>
+    <string name="editor_chat_collapsed">Nakasara</string>
+    <string name="editor_chat_half">Kalahating taas</string>
+    <string name="editor_chat_full">Buong taas</string>
+    <string name="editor_chat_close">Isara ang \"Tanungin ang Senko\"</string>
+</resources>

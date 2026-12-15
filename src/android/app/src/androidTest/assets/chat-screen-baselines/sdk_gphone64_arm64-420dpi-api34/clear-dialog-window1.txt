@@ -1,0 +1,6 @@
+text=Clear Chat @63,63 281x80
+text=Remove all messages from this session? Files in workspace, attachments, and offloads are kept. @63,164 714x183
+role=Button click @469,410 184x126
+  text=Cancel @501,447 120x53
+role=Button click @664,410 155x126
+  text=Clear @696,447 91x53

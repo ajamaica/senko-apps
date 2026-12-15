@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="videos_speech_recording_frame">錄音將從播放頭所在的第 %1$d 影格開始。</string>
+</resources>

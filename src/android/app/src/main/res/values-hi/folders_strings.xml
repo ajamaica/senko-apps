@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">इस नाम का एक कनेक्ट किया हुआ फ़ोल्डर पहले से है।</string>
+    <string name="mount_name_normalized">इस नाम से सहेजा गया: %1$s</string>
+    <string name="mount_save_failed">ये बदलाव नहीं सहेजे जा सके। नाम जाँचें और फिर कोशिश करें।</string>
+    <string name="mount_badge_unavailable">उपलब्ध नहीं</string>
+    <string name="shared_folder_readonly">सिर्फ़ पढ़ने के लिए</string>
+</resources>

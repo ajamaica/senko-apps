@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_incomplete">Unele fișiere nu au putut fi citite sau șterse. Dimensiunile afișate pot fi incomplete.</string>
+</resources>

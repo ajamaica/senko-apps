@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_incomplete">Beberapa file tidak dapat dibaca atau dihapus. Ukuran yang ditampilkan mungkin tidak lengkap.</string>
+</resources>

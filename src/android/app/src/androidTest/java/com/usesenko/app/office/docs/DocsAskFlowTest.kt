@@ -1,0 +1,592 @@
+package com.usesenko.app.office.docs
+
+import android.graphics.Rect
+import android.os.Bundle
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.inputmethod.EditorInfo
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.usesenko.app.R
+import com.usesenko.app.office.OfficeEnvironment
+import com.usesenko.app.office.docs.ask.DocsAsk
+import com.usesenko.app.office.docs.ask.DocsAskPanel
+import com.usesenko.app.office.docs.ask.DocsDocumentId
+import com.usesenko.app.office.docs.core.DocsEngine
+import com.usesenko.app.office.docs.editor.DocsCanvasView
+import com.usesenko.app.office.editor.OfficeEditorActivity
+import com.usesenko.app.office.editor.OfficeEditorModel
+import com.usesenko.app.office.editor.OfficeTestAssets
+import com.usesenko.app.office.editor.boundsDp
+import com.usesenko.app.office.editor.click
+import com.usesenko.app.office.editor.findCanvas
+import com.usesenko.app.office.editor.idle
+import com.usesenko.app.office.editor.node
+import com.usesenko.app.office.editor.onMain
+import com.usesenko.app.office.editor.requireEnglishStrings
+import com.usesenko.app.office.editor.resetWindow
+import com.usesenko.app.office.editor.selectInBlock
+import com.usesenko.app.office.editor.shell
+import com.usesenko.app.office.editor.shownMarkdown
+import com.usesenko.app.office.editor.waitFor
+import com.usesenko.app.ui.chat.ChatViewModel
+import com.usesenko.app.ui.chat.ChatViewModelStore
+import com.usesenko.app.ui.editor.host.ScriptedEditorChatProvider
+import com.usesenko.app.ui.editor.host.ScriptedEditorTurns
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * Ask Senko in the Docs editor on WordCraft and the shared chat panel (phase 5 Task 6; spec §4, §4.8), with the panel's
+ * chat answering from a script (ScriptedEditorChatProvider; the DEBUG `docsAskFake` extra runs the built-in one; no model
+ * call). The top bar, the keyboard bar and the format sheet open `docs.ask.panel` at half (the last two with the
+ * selection on the chip); a send edits the page while the panel collapses, with no "Updated by Senko" banner; while Senko
+ * holds the document typing and the editor's Undo wait; the panel's Undo takes the message back; Done and the app going
+ * to the background mid-message stop it, and the file keeps Senko's edits; reopened, the panel shows the earlier messages;
+ * a chat-list row opens the document with the panel; a fold in book posture puts the panel beyond the hinge. iOS twin:
+ * OfficeDocsAskUITests and DocsAskPanelTests.
+ */
+@RunWith(AndroidJUnit4::class)
+class DocsAskFlowTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val documents = OfficeEnvironment.documentsDir(context)
+    private val made = mutableListOf<File>()
+    private val ids = mutableListOf<String>()
+    private var savedActive: String? = null
+    private var scenario: ActivityScenario<OfficeEditorActivity>? = null
+
+    @Before fun setUp() {
+        requireEnglishStrings()
+        documents.mkdirs()
+        savedActive = ChatViewModelStore.activeSessionId
+    }
+
+    @After fun tearDown() {
+        scenario?.close()
+        resetWindow()
+        idle(800)
+        val chats = (context.applicationContext as com.usesenko.app.SenkoApp).chatRepositoryOrNull
+        if (chats != null) runBlocking {
+            for (id in ids) {
+                while (true) {
+                    val row = chats.newestSessionForDocument("docs", id) ?: break
+                    chats.deleteSession(row.id)
+                    onMain { ChatViewModelStore.release(row.id) }
+                }
+            }
+        }
+        made.forEach { it.delete() }
+    }
+
+    /** A phone-sized window (the fold AVD boots unfolded, which is the page view with a side column). */
+    private fun phone() {
+        shell("wm size 1080x2400")
+        shell("wm density 420")
+        idle(1500)
+    }
+
+    private fun document(name: String, markdown: String = "Agenda\n\nNotes from the meeting"): File =
+        File(documents, name).apply { writeBytes(OfficeTestAssets.docx(markdown)) }.also { made += it }
+
+    private fun <T> onActivity(block: (OfficeEditorActivity) -> T): T {
+        var out: Result<T>? = null
+        scenario!!.onActivity { out = runCatching { block(it) } }
+        return out!!.getOrThrow()
+    }
+
+    private val panel: DocsAskPanel get() = onActivity { it.askPanel }
+    private val model: OfficeEditorModel get() = onActivity { it.shortcutModel!! }
+    private val chat: ChatViewModel? get() = onActivity { it.askPanel.session?.vm?.value }
+    private val answering: Boolean get() = chat?.isStreaming?.value == true
+    private val canvas: DocsCanvasView get() = onActivity { findCanvas(it.window.decorView)!! }
+
+    private fun launch(file: File, ask: Boolean = false, fake: String? = null) {
+        ids += DocsDocumentId.id(file)
+        val intent = OfficeEditorActivity.intent(context, file, ask = ask)
+        fake?.let { intent.putExtra(OfficeEditorActivity.EXTRA_FAKE_ASK, it) }
+        scenario = ActivityScenario.launch(intent)
+        waitFor(15_000) {
+            true.takeIf { runCatching { onActivity { a -> a.shortcutModel?.wordcraft?.let { it.isOpen && it.pages.isNotEmpty() } } }.getOrNull() == true }
+        } ?: throw AssertionError("the editor never showed the document")
+        idle(600)
+    }
+
+    /** The panel's chat answers from [turns] (calls without a name are `senko_docs_edit`). */
+    private fun script(vararg turns: ScriptedEditorTurns.Turn) = onMain {
+        panel.scriptedProvider = ScriptedEditorChatProvider(ScriptedEditorTurns(turns.toList(), delayMs = 60, defaultName = DocsAsk.TOOL_NAME), "Docs")
+    }
+
+    private fun outlineIds(): List<String> = runBlocking(Dispatchers.Main) {
+        val blocks = JSONObject(model.coreSession!!.outline()).getJSONArray("blocks")
+        List(blocks.length()) { blocks.getJSONObject(it).getString("id") }
+    }
+
+    private fun edit(id: String, markdown: String) = JSONObject().put("action", "edit")
+        .put("ops", JSONArray().put(JSONObject().put("op", "replace").put("id", id).put("markdown", markdown)).toString())
+
+    private fun append(markdown: String) = JSONObject().put("action", "append").put("markdown", markdown)
+
+    /** Rewrites the first block, then says so. */
+    private fun rewriteScript() = script(
+        ScriptedEditorTurns.Turn("Rewriting the first line. ", edit(outlineIds()[0], "Rewritten by Senko")),
+        ScriptedEditorTurns.Turn("I rewrote the first line."),
+        ScriptedEditorTurns.Turn("It is shorter now."),
+    )
+
+    /** Two changes, then a turn that waits until the message stops: Senko holds the document with both landed. */
+    private fun holdScript() = script(
+        ScriptedEditorTurns.Turn("", edit(outlineIds()[0], "First by Senko")),
+        ScriptedEditorTurns.Turn("", append("Second by Senko")),
+        ScriptedEditorTurns.Turn("", waitForever = true),
+    )
+
+    private fun text(): String = runBlocking(Dispatchers.Main) { model.shownMarkdown() }
+    private suspend fun onDisk(file: File): String = DocsEngine.open(file.name, file.readBytes()).use { it.markdown() }
+    private fun bounds(tag: String): Rect = Rect().also { (waitFor { node(tag) } ?: throw AssertionError("no $tag")).getBoundsInScreen(it) }
+    private fun detent(): String? = node("docs.ask.grabber")?.stateDescription?.toString()
+
+    private fun shown(text: String): Boolean {
+        val automation = instrumentation.uiAutomation
+        automation.clearCache()
+        fun has(n: AccessibilityNodeInfo): Boolean =
+            n.text?.contains(text) == true || (0 until n.childCount).any { i -> n.getChild(i)?.let(::has) == true }
+        return automation.windows.mapNotNull { it.root }.any(::has)
+    }
+
+    private fun waitForChat() {
+        waitFor(15_000) { node("docs.ask.panel") } ?: throw AssertionError("no Ask Senko panel")
+        waitFor(15_000) { node("docs.ask.field")?.takeIf { chat != null && panel.session?.isOpen?.value == true } }
+            ?: throw AssertionError("the panel's chat never attached")
+    }
+
+    private fun closePanel() {
+        click("docs.ask.minimize")
+        waitFor(5_000) { true.takeIf { node("docs.ask.panel") == null } } ?: throw AssertionError("the panel stayed")
+    }
+
+    private fun send(text: String) {
+        val field = waitFor { node("docs.ask.field") } ?: throw AssertionError("no field")
+        field.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val arguments = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+        check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)) { "the field refused the text" }
+        waitFor { chat?.inputText?.value?.takeIf { it == text } } ?: throw AssertionError("the text never reached the chat")
+        click("docs.ask.send")
+    }
+
+    private fun replies(): Int = chat?.uiMessages?.value?.count { it.role == "assistant" } ?: 0
+
+    private fun askAndWait(text: String) {
+        val before = replies()
+        send(text)
+        waitFor(30_000) { true.takeIf { !answering && !model.askHolding && replies() > before } }
+            ?: throw AssertionError("the message never finished")
+        idle(400)
+    }
+
+    private fun holdTheDocument() {
+        click("office.editor.topDraft")
+        waitForChat()
+        send("Change the first line and add a second")
+        waitFor(30_000) { true.takeIf { model.askHolding && answering && text().contains("Second by Senko") } }
+            ?: throw AssertionError("Senko never held the document with both changes")
+    }
+
+    private fun selectFirstLine() {
+        runBlocking(Dispatchers.Main) { model.selectInBlock(0, 0, "Agenda".length) }
+        idle(300)
+    }
+
+    /**
+     * Step 1: the top bar opens the panel at half with no chip; the keyboard bar's and the format sheet's Ask Senko put the
+     * selection on the chip ("Selection · 1 word"). Each is labelled Ask Senko.
+     */
+    @Test fun theThreeEntriesOpenThePanel() {
+        phone()
+        launch(document("Ask entries.docx"))
+        rewriteScript()
+        assertEquals(context.getString(R.string.office_ask), node("office.editor.topDraft")?.contentDescription?.toString())
+        click("office.editor.topDraft")
+        waitForChat()
+        assertEquals("the panel opens at half", context.getString(R.string.editor_chat_half), detent())
+        assertNull("the top bar opens it with no chip", node("docs.ask.chip"))
+        closePanel()
+
+        selectFirstLine()
+        assertEquals(context.getString(R.string.office_ask), node("office.editor.draft")?.contentDescription?.toString())
+        click("office.editor.draft")
+        waitForChat()
+        assertNotNull("the keyboard bar puts the selection on the chip", waitFor { node("docs.ask.chip") })
+        assertEquals("Selection · 1 word", waitFor { panel.host?.state?.chip?.value?.label })
+        closePanel()
+
+        selectFirstLine()
+        click("office.editor.format")
+        val entry = waitFor { node("office.format.draft") } ?: throw AssertionError("no Ask Senko in the format sheet")
+        assertEquals(context.getString(R.string.office_ask), entry.contentDescription?.toString())
+        click("office.format.draft")
+        waitForChat()
+        assertNull("the format sheet stepped aside", node("office.format.sheet"))
+        assertNotNull("the format sheet puts the selection on the chip", waitFor { node("docs.ask.chip") })
+        assertEquals("the chat screen's active chat is untouched", savedActive, ChatViewModelStore.activeSessionId)
+    }
+
+    /**
+     * Step 1: a send edits the page while the panel collapses, with no banner; the panel's Undo takes the whole message
+     * back; closed and reopened, the panel shows the earlier messages; the file follows.
+     */
+    @Test fun aSendEditsThePageAndThePanelsUndoTakesItBack() {
+        phone()
+        val file = document("Ask send.docx")
+        launch(file)
+        rewriteScript()
+        val before = text()
+        click("office.editor.topDraft")
+        waitForChat()
+        askAndWait("Make the first line shorter")
+        assertTrue("the page shows Senko's edit: ${text()}", text().contains("Rewritten by Senko"))
+        assertEquals("the panel collapsed while Senko edited", context.getString(R.string.editor_chat_collapsed), detent())
+        assertNull("the panel's own edit raises no banner", node("office.editor.agentBanner"))
+        assertFalse(model.showsAgentBanner)
+
+        click("docs.ask.expand")
+        waitFor(10_000) { node("docs.ask.undo") } ?: throw AssertionError("no Undo")
+        click("docs.ask.undo")
+        assertNotNull("one Undo takes the message back", waitFor(10_000) { true.takeIf { text() == before } })
+
+        askAndWait("What did you change?")
+        closePanel()
+        assertFalse(panel.isOpen)
+        click("office.editor.topDraft")
+        waitForChat()
+        click(waitFor(10_000) { "docs.ask.earlier".takeIf { node(it) != null } } ?: throw AssertionError("no Earlier pill"))
+        assertNotNull("the reopened panel shows the earlier messages", waitFor(15_000) {
+            true.takeIf { shown("Make the first line shorter") }
+                ?: run { node("docs.ask.transcript")?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD); idle(300); null }
+        })
+        scenario!!.close()
+        scenario = null
+        idle(1500)
+        assertFalse("the file follows the Undo", runBlocking { onDisk(file) }.contains("Rewritten by Senko"))
+    }
+
+    /** Step 1: while Senko holds the document typing is refused and the editor's Undo waits; Stop lets go. */
+    @Test fun whileSenkoEditsTypingIsRefused() {
+        phone()
+        launch(document("Ask lock.docx"))
+        holdScript()
+        holdTheDocument()
+        val held = text()
+        onMain { canvas.onCreateInputConnection(EditorInfo())?.commitText("Z", 1) }
+        idle(400)
+        assertEquals("nothing typed landed", held, text())
+        assertFalse("the editor's Undo waits", node("office.editor.undo")!!.isEnabled)
+        assertTrue("Done stays", node("office.editor.done")!!.isEnabled)
+        assertNotNull("Stop is on screen", node("docs.ask.stop"))
+        click("docs.ask.stop")
+        waitFor(20_000) { true.takeIf { !model.askHolding && !answering } } ?: throw AssertionError("Stop never let go")
+        assertTrue("both changes stay", text().contains("First by Senko") && text().contains("Second by Senko"))
+    }
+
+    /** Review Focus 2: Done mid-message stops Ask, which squashes and lets go before the editor saves and closes. */
+    @Test fun doneMidMessageSavesAndCloses() {
+        phone()
+        val file = document("Ask done.docx")
+        launch(file)
+        holdScript()
+        holdTheDocument()
+        click("office.editor.done")
+        waitFor(20_000) { true.takeIf { scenario!!.state == Lifecycle.State.DESTROYED } } ?: throw AssertionError("the editor never closed")
+        assertNull("no couldn't-save prompt", node("office.editor.title"))
+        scenario = null
+        idle(1500)
+        val saved = runBlocking { onDisk(file) }
+        assertTrue("both of Senko's changes were saved: $saved", saved.contains("First by Senko") && saved.contains("Second by Senko"))
+        assertEquals("the id is kept", ids.last(), DocsDocumentId.stored(file))
+    }
+
+    /** Review Focus 2: the app going to the background is Stop: the message squashes, lets go and saves; the editor stays. */
+    @Test fun backgroundingMidMessageStopsSavesAndKeepsTheEditor() {
+        phone()
+        val file = document("Ask background.docx")
+        launch(file)
+        holdScript()
+        holdTheDocument()
+        val process = ProcessLifecycleOwner.get().lifecycle as LifecycleRegistry
+        onMain { process.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE); process.handleLifecycleEvent(Lifecycle.Event.ON_STOP) }
+        try {
+            waitFor(20_000) { true.takeIf { !model.askHolding && !answering } } ?: throw AssertionError("Ask never let go")
+            assertFalse(panel.isOpen)
+            assertNotNull("saved after the squash", waitFor(10_000) {
+                true.takeIf { runBlocking { onDisk(file) }.let { it.contains("First by Senko") && it.contains("Second by Senko") } }
+            })
+        } finally {
+            onMain { process.handleLifecycleEvent(Lifecycle.Event.ON_START); process.handleLifecycleEvent(Lifecycle.Event.ON_RESUME) }
+        }
+        val host = panel.host
+        assertNotNull("the host stays for the reopened panel", host)
+        click("office.editor.topDraft")
+        waitForChat()
+        assertTrue("the reopened panel offers the message's Undo", panel.host === host && host!!.canUndo)
+    }
+
+    private fun imeVisible(): Boolean = onActivity {
+        androidx.core.view.ViewCompat.getRootWindowInsets(it.window.decorView)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+    }
+
+    private fun pressBack() = onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+    /**
+     * R7 fix 1: the screen's own Back minimizes the panel and, when the page takes typing, gives it the focus and the
+     * keyboard back (Draft's close did). While Senko holds the document Back minimizes it too: the message goes on, the top
+     * bar's Ask Senko says Senko is working, and the keyboard stays away; Ask Senko brings the panel back with its Stop.
+     */
+    @Test fun backMinimizesThePanelAndTheKeyboardReturns() {
+        phone()
+        launch(document("Ask back.docx"))
+        rewriteScript()
+        click("office.editor.topDraft")
+        waitForChat()
+        pressBack()
+        waitFor(5_000) { true.takeIf { node("docs.ask.panel") == null } } ?: throw AssertionError("Back left the panel")
+        assertNotNull("the page has the focus and the keyboard", waitFor(5_000) { true.takeIf { onMain { canvas.hasFocus() } && imeVisible() } })
+
+        onActivity { a -> androidx.core.view.ViewCompat.getWindowInsetsController(a.window.decorView)?.hide(androidx.core.view.WindowInsetsCompat.Type.ime()) }
+        waitFor(5_000) { true.takeIf { !imeVisible() } } ?: throw AssertionError("the keyboard stayed")
+        holdScript()
+        holdTheDocument()
+        pressBack()
+        waitFor(5_000) { true.takeIf { node("docs.ask.panel") == null } } ?: throw AssertionError("Back left the panel")
+        assertTrue("Back minimized the panel", panel.isMinimized)
+        assertTrue("the message goes on, Senko holding the document", answering && model.askHolding)
+        assertEquals("the top bar's Ask Senko says Senko is working", context.getString(R.string.browser_ask_working),
+            waitFor(5_000) { node("office.editor.topDraft")?.stateDescription?.toString()?.takeIf { it.isNotEmpty() } })
+        idle(1_000)
+        assertFalse("no keyboard while Senko holds the document", imeVisible())
+        click("office.editor.topDraft")
+        waitForChat()
+        assertFalse(panel.isMinimized)
+        click(waitFor(5_000) { "docs.ask.stop".takeIf { node(it) != null } } ?: throw AssertionError("no Stop on the brought-back panel"))
+        waitFor(20_000) { true.takeIf { !model.askHolding && !answering } } ?: throw AssertionError("Stop never let go")
+    }
+
+    /** R7 fix 6: while a message runs Aa is shown disabled (it used to do nothing silently); after Stop it works again. */
+    @Test fun formatWaitsWhileAMessageRuns() {
+        phone()
+        launch(document("Ask format.docx"))
+        holdScript()
+        holdTheDocument()
+        assertFalse("Aa is disabled while Senko edits", node("office.editor.format")!!.isEnabled)
+        click("docs.ask.stop")
+        waitFor(20_000) { true.takeIf { !model.askHolding && !answering } } ?: throw AssertionError("Stop never let go")
+        assertNotNull("Aa is back", waitFor(5_000) { node("office.editor.format")?.takeIf { it.isEnabled } })
+    }
+
+    /**
+     * R7 fix 4 and 5: a phone's top bar folds Share into ⋯ (iOS compactBar), so it keeps five trailing icons; a wide window
+     * keeps Share in the bar. Ask Senko's button is a 48 dp target.
+     */
+    @Test fun aPhoneFoldsShareIntoMore() {
+        phone()
+        launch(document("Ask share.docx"))
+        assertNull("no Share in a phone's bar", node("office.editor.share"))
+        val ask = boundsDp(node("office.editor.topDraft")!!)
+        assertTrue("Ask Senko is 48 dp: $ask", ask.width() >= 47.5f && ask.height() >= 47.5f)
+        click("office.editor.more")
+        click(waitFor { "office.editor.share".takeIf { node(it) != null } } ?: throw AssertionError("no Share in ⋯"))
+        assertNotNull("⋯ › Share lists the formats", waitFor { node("office.editor.share.pdf") })
+        assertNotNull(node("office.editor.share.word"))
+        assertNotNull(node("office.editor.share.markdown"))
+        click("office.editor.share.up")
+        assertNotNull("back to ⋯", waitFor { node("office.editor.rename") })
+        // The system Back goes to the menu's own window (the screen's Back would be Done).
+        shell("input keyevent 4")
+        waitFor { true.takeIf { node("office.editor.rename") == null } } ?: throw AssertionError("⋯ stayed")
+
+        shell("wm size 2560x1600")
+        shell("wm density 320")
+        idle(1500)
+        assertNotNull("a wide window keeps Share in the bar", waitFor { node("office.editor.share") })
+    }
+
+    /** R7 fix 3: the bold-text setting (fontWeightAdjustment) never re-creates the editor while Senko may hold the document. */
+    @Test fun theBoldTextSettingKeepsTheEditor() {
+        val info = context.packageManager.getActivityInfo(android.content.ComponentName(context, OfficeEditorActivity::class.java), 0)
+        assertTrue("configChanges has fontWeightAdjustment",
+            info.configChanges and android.content.pm.ActivityInfo.CONFIG_FONT_WEIGHT_ADJUSTMENT != 0)
+    }
+
+    /**
+     * Task 7 shots: the shortest landscape phone (`wm size 2100x945`, 360 dp) with the panel's keyboard up. Under the top
+     * bar the sheet had no room for its composer, which went under the keyboard; it now rises over the bar while typing.
+     */
+    @Test fun aShortLandscapeKeepsTheComposerAboveTheKeyboard() {
+        shell("wm size 2100x945")
+        shell("wm density 420")
+        idle(1500)
+        launch(document("Ask short.docx"))
+        rewriteScript()
+        click("office.editor.topDraft")
+        waitForChat()
+        click("docs.ask.field")
+        waitFor(5_000) { true.takeIf { imeVisible() } } ?: throw AssertionError("no keyboard")
+        idle(800)
+        val keyboardTop = onActivity { a ->
+            val insets = androidx.core.view.ViewCompat.getRootWindowInsets(a.window.decorView)!!
+            a.window.decorView.height - insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom
+        }
+        for (tag in listOf("docs.ask.field", "docs.ask.send")) {
+            val box = bounds(tag)
+            assertTrue("$tag whole above the keyboard: $box, keyboard top $keyboardTop", box.height() > 0 && box.bottom <= keyboardTop + 1)
+        }
+    }
+
+    /**
+     * Task 7 shots: Senko's edit below the fold (an append to a long document) is scrolled into view above the collapsed
+     * panel, though the page doesn't have the keyboard.
+     */
+    @Test fun senkosEditScrollsIntoViewAboveTheCollapsedPanel() {
+        phone()
+        val long = (1..30).joinToString("\n\n") { "Paragraph $it of the meeting notes, long enough to wrap onto a second line on a phone." }
+        launch(document("Ask reveal.docx", long))
+        script(ScriptedEditorTurns.Turn("", append("Senko's closing line")), ScriptedEditorTurns.Turn("Added a closing line."))
+        val before = onMain { canvas.scrollY }
+        click("office.editor.topDraft")
+        waitForChat()
+        askAndWait("Add a closing line")
+        assertEquals(context.getString(R.string.editor_chat_collapsed), detent())
+        idle(800)
+        val after = onMain { canvas.scrollY }
+        assertTrue("the page scrolled down to the edit: $before → $after", after > before + 200)
+    }
+
+    /** Fix round 1: Aa is disabled while a message streams before Senko's first change (no hold yet), not only while held. */
+    @Test fun formatWaitsWhileAMessageStreamsBeforeAnyChange() {
+        phone()
+        launch(document("Ask format stream.docx"))
+        script(ScriptedEditorTurns.Turn("Thinking about it", waitForever = true))
+        click("office.editor.topDraft")
+        waitForChat()
+        send("Think first")
+        waitFor(15_000) { true.takeIf { answering && !model.askHolding } } ?: throw AssertionError("the message never streamed")
+        assertNotNull("Aa is disabled while the message streams", waitFor(5_000) { node("office.editor.format")?.takeIf { !it.isEnabled } })
+        assertFalse("Senko holds nothing yet", model.askHolding)
+        click("docs.ask.stop")
+        waitFor(20_000) { true.takeIf { !answering } } ?: throw AssertionError("Stop never ended the message")
+        assertNotNull("Aa is back", waitFor(5_000) { node("office.editor.format")?.takeIf { it.isEnabled } })
+    }
+
+    /**
+     * Fix round 1: on a short book-posture fold (density raised so the window is under 480 dp tall) the panel beyond the
+     * hinge keeps under the top bar and ribbon while its keyboard is up; only the phone sheet rises over the bar.
+     * Skipped without a separating vertical hinge (`adb emu posture 2`).
+     */
+    @Test fun onAShortFoldThePanelKeepsUnderTheBarWhileTyping() {
+        shell("wm density 640")
+        idle(1500)
+        launch(document("Ask fold typing.docx"))
+        rewriteScript()
+        val activity = onActivity { it }
+        val hinge = runBlocking {
+            kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                androidx.window.layout.WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity).first()
+            }
+        }?.displayFeatures?.filterIsInstance<androidx.window.layout.FoldingFeature>()?.firstOrNull {
+            it.orientation == androidx.window.layout.FoldingFeature.Orientation.VERTICAL && it.isSeparating
+        }
+        assumeTrue("a fold in book posture", hinge != null)
+        click("office.editor.topDraft")
+        waitForChat()
+        idle(600)
+        val bar = maxOf(bounds("office.editor.done").bottom, node("office.ribbon")?.let { n -> Rect().also(n::getBoundsInScreen).bottom } ?: 0)
+        click("docs.ask.field")
+        waitFor(5_000) { true.takeIf { imeVisible() } } ?: throw AssertionError("no keyboard")
+        idle(800)
+        val panel = bounds("docs.ask.panel")
+        android.util.Log.i("DocsAskFlow", "short fold typing: bar bottom $bar, panel $panel")
+        assertTrue("the panel stays under the bar: $panel, bar bottom $bar", panel.top >= bar - 1)
+        assertNotNull("the bar's Ask Senko stays reachable", node("office.editor.topDraft"))
+    }
+
+    /** A chat-list row (EditorDocumentCatalog → OfficeEditorActivity's ask extra) opens the document with the panel at half. */
+    @Test fun aChatListRowOpensTheDocumentWithThePanel() {
+        phone()
+        val file = document("Ask row.docx")
+        launch(file, ask = true, fake = "YES")
+        waitForChat()
+        assertEquals(context.getString(R.string.editor_chat_half), detent())
+        assertEquals(DocsDocumentId.id(file), panel.host!!.documentId)
+        assertNull("a row opens it with no chip", node("docs.ask.chip"))
+        // The built-in script (docsAskFake): Senko adds a line at the end.
+        askAndWait("Add next steps")
+        assertTrue(text(), text().contains("Next steps from Senko"))
+    }
+
+    /** A tablet-sized window: the panel is a side column on the trailing edge and the page moves over, never under it. */
+    @Test fun aWideWindowGetsTheSideColumn() {
+        shell("wm size 2560x1600")
+        shell("wm density 320")
+        idle(1500)
+        launch(document("Ask tablet.docx"))
+        rewriteScript()
+        click("office.editor.topDraft")
+        waitForChat()
+        assertNull("a side column has no grabber", node("docs.ask.grabber"))
+        val column = bounds("docs.ask.panel")
+        val page = bounds("office.editor.page")
+        assertTrue("beside the page on the trailing edge: $column $page", page.right <= column.left + 2)
+        assertNotNull("the bar stays reachable", node("office.editor.done"))
+    }
+
+    /**
+     * A book-posture fold (`adb emu posture 2`, a separating vertical hinge): the panel takes the pane beyond the hinge in
+     * reading order and the page keeps the other. Skipped without such a hinge.
+     */
+    @Test fun onAFoldThePanelTakesThePaneBeyondTheHinge() {
+        launch(document("Ask fold.docx"))
+        rewriteScript()
+        val activity = onActivity { it }
+        val hinge = runBlocking {
+            kotlinx.coroutines.withTimeoutOrNull(5_000) {
+                androidx.window.layout.WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity).first()
+            }
+        }?.displayFeatures?.filterIsInstance<androidx.window.layout.FoldingFeature>()?.firstOrNull {
+            it.orientation == androidx.window.layout.FoldingFeature.Orientation.VERTICAL && it.isSeparating
+        }?.bounds
+        assumeTrue("a fold in book posture", hinge != null)
+        hinge!!
+        val rtl = onActivity { it.resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL }
+        click("office.editor.topDraft")
+        waitForChat()
+        idle(800)
+        val column = bounds("docs.ask.panel")
+        val page = bounds("office.editor.page")
+        android.util.Log.i("DocsAskFlow", "fold (rtl $rtl): hinge $hinge, panel $column, page $page")
+        if (rtl) {
+            assertTrue("the panel takes the left pane: $column, hinge $hinge", column.left <= 1 && column.right <= hinge.left + 1)
+            assertTrue("the page keeps the right pane: $page, hinge $hinge", page.width() > 0 && page.left >= hinge.right - 1)
+        } else {
+            assertTrue("the panel takes the right pane: $column, hinge $hinge", column.left >= hinge.right - 1)
+            assertTrue("the page keeps the left pane: $page, hinge $hinge", page.width() > 0 && page.right <= hinge.left + 1)
+        }
+        askAndWait("Make the first line shorter")
+        assertTrue(text().contains("Rewritten by Senko"))
+    }
+}

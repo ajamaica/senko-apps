@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="videos" path="Videos/" />
+    <!-- Scope: app cache dir. Used by provider-config export (JSON files
+         written to ${context.cacheDir}/shared/). -->
+    <cache-path name="shared" path="shared/" />
+    <!-- Debug RPC attachment staging — chat.prompt's base64 payload lands here. -->
+    <cache-path name="rpc-attachments" path="rpc-attachments/" />
+    <!-- Camera-captured photos staged for the composer's "Take Photo" entry.
+         Kept under filesDir (not cacheDir) because some MIUI builds clear
+         cache while the camera Activity is in flight, leaving the FileProvider
+         URI pointing at nothing by the time the result returns. -->
+    <files-path name="camera-photos" path="camera-photos/" />
+    <!-- PNG images staged by the gallery's Copy and Share actions. -->
+    <cache-path name="share" path="share/" />
+    <!-- Legacy Alpine rootfs folder (pre-Rust-runtime install; deleted once the
+         runtime store is active). Expose so inline video/audio cards can hand the
+         host file to the system player via ACTION_VIEW. -->
+    <files-path name="rootfs" path="alpine-rootfs/" />
+    <!-- Per-session attachments/workspace/etc. where agent downloads land. -->
+    <files-path name="sessions" path="senko-sessions/" />
+    <files-path name="global" path="senko-global/" />
+    <!-- The log folder is not served: a shared log is a copy staged under shared/log-export,
+         and the crash-report zip is staged under shared/crash-export. -->
+    <cache-path name="images-export" path="images-export/" />
+    <cache-path name="deck-exports" path="DeckExports/" />
+    <!-- A collapsed large chat message's Export (LargeMessagePresentation), shared as a text file. -->
+    <cache-path name="large-messages" path="large-messages/" />
+</paths>

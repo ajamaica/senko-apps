@@ -1,0 +1,28 @@
+## blocks
+Paragraph raw="First line of a paragraph\ncontinues here."
+  inline "First line of a paragraph\ncontinues here."
+Paragraph raw="Second paragraph."
+  inline "Second paragraph."
+Paragraph raw="Third after two blank lines.\n   indented continuation"
+  inline "Third after two blank lines.\n   indented continuation"
+## inline
+- "First line of a paragraph\ncontinues here."
+    text="First line of a paragraph\ncontinues here."
+    
+- "Second paragraph."
+    text="Second paragraph."
+    
+- "Third after two blank lines.\n   indented continuation"
+    text="Third after two blank lines.\n   indented continuation"
+    
+## fragments
+- "First line of a paragraph\ncontinues here."
+- "Second paragraph."
+- "Third after two blank lines.\n   indented continuation"
+## coalesced(2000)
+- "First line of a paragraph\ncontinues here.\n\nSecond paragraph.\n\nThird after two blank lines.\n   indented continuation"
+## coalesced(40)
+- "First line of a paragraph\ncontinues here."
+- "Second paragraph."
+- "Third after two blank lines.\n   indented continuation"
+## safeSplit=0

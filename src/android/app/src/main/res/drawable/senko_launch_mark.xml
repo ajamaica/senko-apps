@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="@android:color/transparent" android:strokeColor="@color/senko_launch_accent"
+        android:strokeWidth="7.2" android:strokeLineCap="round"
+        android:pathData="M63.5,32.3 A23.8,23.8 0,1 0,75.4,43.8" />
+    <path android:fillColor="@color/senko_launch_accent" android:pathData="M71.5,32.5 a5.2,5.2 0,1 0,10.4 0 a5.2,5.2 0,1 0,-10.4 0" />
+</vector>

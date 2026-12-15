@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mount_name_taken">Ein verbundener Ordner verwendet bereits diesen Namen.</string>
+    <string name="mount_name_normalized">Gespeichert als: %1$s</string>
+    <string name="mount_save_failed">Die Änderungen konnten nicht gespeichert werden. Prüfe den Namen und versuche es erneut.</string>
+    <string name="mount_badge_unavailable">Nicht verfügbar</string>
+    <string name="shared_folder_readonly">Schreibgeschützt</string>
+</resources>

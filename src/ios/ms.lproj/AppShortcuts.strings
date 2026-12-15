@@ -1,0 +1,27 @@
+/* Siri invocation phrases (Malay). Keys = English code phrases. */
+
+"Ask ${applicationName}" = "Tanya ${applicationName}";
+"Ask ${applicationName} a question" = "Tanya ${applicationName} satu soalan";
+"Talk to ${applicationName}" = "Bercakap dengan ${applicationName}";
+"New ${applicationName} chat" = "Sembang ${applicationName} baharu";
+"Run a ${applicationName} quick task" = "Jalankan tugasan pantas ${applicationName}";
+"Use ${applicationName} quick task" = "Guna tugasan pantas ${applicationName}";
+"Run ${task} in ${applicationName}" = "Jalankan ${task} dalam ${applicationName}";
+"Send a prompt to ${applicationName}" = "Hantar gesaan kepada ${applicationName}";
+"Ask ${applicationName} something" = "Tanya ${applicationName} sesuatu";
+"Start a ${applicationName} task" = "Mulakan tugasan ${applicationName}";
+"List ${applicationName} sessions" = "Senaraikan sesi ${applicationName}";
+"Show ${applicationName} chats" = "Tunjukkan sembang ${applicationName}";
+"Follow up a ${applicationName} session" = "Susuli sesi ${applicationName}";
+"Continue a ${applicationName} session" = "Teruskan sesi ${applicationName}";
+"Open a ${applicationName} session" = "Buka sesi ${applicationName}";
+"Open ${session} in ${applicationName}" = "Buka ${session} dalam ${applicationName}";
+"Continue ${session} in ${applicationName}" = "Teruskan ${session} dalam ${applicationName}";
+
+/* Artifact, voice, and cancellation shortcuts. */
+"Open an artifact in ${applicationName}" = "Buka artifak dalam ${applicationName}";
+"Open ${artifact} in ${applicationName}" = "Buka ${artifact} dalam ${applicationName}";
+"Start a voice conversation with ${applicationName}" = "Mulakan perbualan suara dengan ${applicationName}";
+"Speak to ${applicationName}" = "Bersuara kepada ${applicationName}";
+"Stop the current ${applicationName} task" = "Hentikan tugasan ${applicationName} semasa";
+"Stop a task in ${applicationName}" = "Hentikan tugasan dalam ${applicationName}";

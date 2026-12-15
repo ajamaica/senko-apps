@@ -1,0 +1,31 @@
+# provider-customization.properties.example
+#
+# Template for build-time customization values. Copy this file to
+# provider-customization.properties (same directory) and fill in the values.
+#
+# Leaving a value empty is allowed for building; the app fails at runtime the
+# first time that value is actually needed.
+
+# Only needed to sign in with Claude OAuth credentials (API keys do not need
+# it). Requests authenticated with OAuth must open their system prompt with
+# the identifying line Anthropic's own client sends, or the endpoint rejects them.
+# We ship no value — supply your own. Other open-source projects talking to
+# the same endpoint declare the same identifier, e.g.
+# https://github.com/Wei-Shaw/claude-relay-service
+ANTHROPIC_OAUTH_IDENTIFIER_PROMPT=
+
+# Public HTTPS release backend origin; blank uses production (api.senko.computer).
+# Enabled guest config provisions device access automatically. Never put tokens here.
+SENKO_API_BASE_URL=
+
+# Public HTTPS debug/emulator origin; blank uses the isolated Apple sandbox.
+# Independent of SENKO_API_BASE_URL: debug installs never default to production.
+SENKO_DEBUG_API_BASE_URL=
+
+# Optional Google Cloud project number for Play Integrity guest attestation.
+# Blank uses the Cloud project linked to the app in Play Console.
+PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER=
+
+# 1 marks an internal build. Leave blank for store builds.
+# Senko Code is available in both.
+SENKO_INTERNAL_BUILD=

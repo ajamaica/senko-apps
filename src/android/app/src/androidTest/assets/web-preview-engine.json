@@ -1,0 +1,116 @@
+{
+  "configuration": {
+    "cache": -1,
+    "contentAccess": false,
+    "database": false,
+    "defaultAgent": true,
+    "displayZoomControls": true,
+    "domStorage": true,
+    "fileAccess": false,
+    "fileUrlAccess": false,
+    "initialDesktop": false,
+    "initialLoading": true,
+    "initialTitle": "",
+    "initialUrl": true,
+    "javascript": true,
+    "javascriptWindows": false,
+    "mediaGesture": true,
+    "mixedContent": 1,
+    "multipleWindows": false,
+    "overview": true,
+    "textZoom": 100,
+    "thirdPartyCookies": false,
+    "universalFileAccess": false,
+    "unloaded": true,
+    "wideViewport": true,
+    "zoom": true,
+    "zoomControls": false
+  },
+  "desktop": {
+    "agentChanged": true,
+    "agentHasAndroid": false,
+    "agentHasMobile": false,
+    "cssWidth": "device",
+    "enabled": true,
+    "overview": true,
+    "styles": "\"{\\\"root\\\":\\\"\\\",\\\"body\\\":\\\"\\\"}\"",
+    "viewport": "\"width=device-width\"",
+    "wideViewport": true
+  },
+  "google-auth": {
+    "action": "android.intent.action.VIEW",
+    "flags": 0,
+    "handled": true,
+    "intents": 1
+  },
+  "mobileAndTitle": {
+    "agentRestored": true,
+    "disabled": true,
+    "emptyTitle": "Updated title",
+    "overview": false,
+    "styles": "\"{\\\"root\\\":\\\"\\\",\\\"body\\\":\\\"\\\"}\"",
+    "updatedTitle": "Updated title",
+    "viewport": "\"width=device-width\"",
+    "wideViewport": false
+  },
+  "remoteConfiguration": {
+    "contentAccess": false,
+    "fileAccess": false,
+    "fileUrlAccess": false,
+    "overview": true,
+    "universalFileAccess": false,
+    "wideViewport": true
+  },
+  "remoteDesktop": {
+    "cssWidth": "1408",
+    "styles": "\"{\\\"root\\\":\\\"\\\",\\\"body\\\":\\\"\\\"}\"",
+    "viewport": "\"width=device-width\""
+  },
+  "remoteMobile": {
+    "cssWidth": "1408",
+    "styles": "\"{\\\"root\\\":\\\"\\\",\\\"body\\\":\\\"\\\"}\"",
+    "viewport": "\"width=device-width\""
+  },
+  "scheme-about": {
+    "action": "",
+    "flags": 0,
+    "handled": false,
+    "intents": 0
+  },
+  "scheme-blob": {
+    "action": "android.intent.action.VIEW",
+    "flags": 268435456,
+    "handled": true,
+    "intents": 1
+  },
+  "scheme-data": {
+    "action": "android.intent.action.VIEW",
+    "flags": 268435456,
+    "handled": true,
+    "intents": 1
+  },
+  "scheme-file": {
+    "action": "",
+    "flags": 0,
+    "handled": true,
+    "intents": 0
+  },
+  "scheme-fixture-external": {
+    "action": "android.intent.action.VIEW",
+    "flags": 268435456,
+    "handled": true,
+    "intents": 1
+  },
+  "scheme-http": {
+    "action": "",
+    "flags": 0,
+    "handled": false,
+    "intents": 0
+  },
+  "scheme-https": {
+    "action": "",
+    "flags": 0,
+    "handled": false,
+    "intents": 0
+  }
+}

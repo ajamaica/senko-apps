@@ -1,0 +1,64 @@
+## blocks
+Heading raw="# Title" level="1" text="Title"
+  inline "Title"
+Heading raw="## Second **bold**" level="2" text="Second **bold**"
+  inline "Second **bold**"
+Heading raw="### Third with `code`" level="3" text="Third with `code`"
+  inline "Third with `code`"
+Heading raw="#### Four" level="4" text="Four"
+  inline "Four"
+Heading raw="##### Five" level="5" text="Five"
+  inline "Five"
+Heading raw="###### Six" level="6" text="Six"
+  inline "Six"
+Heading raw="####### Seven hashes" level="6" text="# Seven hashes"
+  inline "# Seven hashes"
+Heading raw="#" level="1" text=""
+  inline ""
+Heading raw="#" level="1" text=""
+  inline ""
+Paragraph raw="Text under headings."
+  inline "Text under headings."
+## inline
+- "Title"
+    text="Title"
+    
+- "Second **bold**"
+    text="Second bold"
+      span[7,11) w=700
+    
+- "Third with `code`"
+    text="Third with \u2006code\u2006"
+      span[11,12) family=FontFamily.Monospace color=ff44444400000000
+      span[12,16) family=FontFamily.Monospace color=ff44444400000000
+      span[16,17) family=FontFamily.Monospace color=ff44444400000000
+      ann[12,16) inline_code=""
+    
+- "Four"
+    text="Four"
+    
+- "Five"
+    text="Five"
+    
+- "Six"
+    text="Six"
+    
+- "# Seven hashes"
+    text="# Seven hashes"
+    
+- ""
+    text=""
+    
+- ""
+    text=""
+    
+- "Text under headings."
+    text="Text under headings."
+    
+## fragments
+- "# Title\n## Second **bold**\n### Third with `code`\n#### Four\n##### Five\n###### Six\n####### Seven hashes\n#\n#\nText under headings."
+## coalesced(2000)
+- "# Title\n## Second **bold**\n### Third with `code`\n#### Four\n##### Five\n###### Six\n####### Seven hashes\n#\n#\nText under headings."
+## coalesced(40)
+- "# Title\n## Second **bold**\n### Third with `code`\n#### Four\n##### Five\n###### Six\n####### Seven hashes\n#\n#\nText under headings."
+## safeSplit=0

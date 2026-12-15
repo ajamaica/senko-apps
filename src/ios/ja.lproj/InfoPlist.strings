@@ -1,0 +1,20 @@
+// Permission purposes for actions requested in Senko.
+"NSLocationWhenInUseUsageDescription" = "Senkoは、選択した場所でオートメーションを実行し、バックグラウンドでタスクを続けるために位置情報を使用します。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Senkoは、選択した場所でオートメーションを実行し、バックグラウンドでタスクを続けるために位置情報を使用します。";
+"NSCalendarsUsageDescription" = "依頼に応じて、Senkoがカレンダーの予定を読み取り、変更できるようにします。";
+"NSCalendarsFullAccessUsageDescription" = "依頼に応じて、Senkoがカレンダーの予定を読み取り、変更できるようにします。";
+"NSRemindersUsageDescription" = "依頼に応じて、Senkoがリマインダーを読み取り、変更できるようにします。";
+"NSRemindersFullAccessUsageDescription" = "依頼に応じて、Senkoがリマインダーを読み取り、変更できるようにします。";
+"NSCameraUsageDescription" = "カメラを使ってチャットに写真を追加したり、コードをスキャンしたりします。";
+"NSPhotoLibraryUsageDescription" = "依頼されたタスクのために、Senkoが写真ライブラリを読み取れるようにします。";
+"NSPhotoLibraryAddUsageDescription" = "Senkoの画像や動画を写真ライブラリに保存します。";
+"NSHealthShareUsageDescription" = "依頼されたタスクのために、Senkoがヘルスケアの記録を読み取れるようにします。";
+"NSHealthUpdateUsageDescription" = "依頼に応じて、Senkoがヘルスケアの記録を追加できるようにします。";
+"NSContactsUsageDescription" = "依頼に応じて、Senkoが連絡先を検索し、更新できるようにします。";
+"NSAppleMusicUsageDescription" = "依頼に応じて、Senkoがミュージックライブラリを閲覧し、再生を操作できるようにします。";
+"NSMicrophoneUsageDescription" = "音声メッセージや音声での会話のために、声を録音します。";
+"NSSpeechRecognitionUsageDescription" = "話した内容をメッセージのテキストに変換します。";
+"NSHomeKitUsageDescription" = "依頼に応じて、Senkoがホームのアクセサリを確認し、操作できるようにします。";
+"NSAlarmKitUsageDescription" = "依頼に応じて、Senkoがアラームを作成し、管理できるようにします。";
+"NSLocalNetworkUsageDescription" = "ローカルネットワーク上のAIプロバイダーやその他のサービスに接続します。";
+"NSMotionUsageDescription" = "依頼されたタスクのために、モーションセンサーのデータを読み取ります。";

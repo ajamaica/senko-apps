@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_models_title">Cihazdaki modeller</string>
+    <string name="local_models_provider_label">Cihazda</string>
+    <string name="local_models_model_label">Cihazda · %1$s</string>
+    <string name="local_models_entry_subtitle">Bu telefonda çevrimdışı çalışan açık modelleri indirin</string>
+    <string name="local_models_intro">Bu telefonda çevrimdışı çalışan açık modelleri indirin. Yüklenen modeller model seçicide görünür. API anahtarı gerekmez.</string>
+    <string name="local_models_footer">Modeller Hugging Face’ten indirilir. Yalnızca metin sohbeti ve telefon araçları; görsel ekler desteklenmez. Küçük modeller daha sık hata yapar.</string>
+    <string name="local_models_summary_qwen3_0_6b">En küçük indirme. Yalnızca kısa sohbetler, telefon araçları yok.</string>
+    <string name="local_models_summary_qwen3_1_7b">Hızlı ve küçük. Kısa sohbetler ve telefon araçları için iyi.</string>
+    <string name="local_models_summary_gemma4_e2b">Daha iyi yanıtlar. Daha yeni bir telefon gerekir.</string>
+    <string name="local_models_summary_gemma4_e4b">En yetenekli. 12 GB belleğe sahip telefonlarda en iyisi.</string>
+    <string name="local_models_status_size">%1$s indirme</string>
+    <string name="local_models_status_installed">Yüklendi · %1$s</string>
+    <string name="local_models_status_downloading">İndiriliyor · %1$s / %2$s</string>
+    <string name="local_models_status_verifying">İndirme denetleniyor…</string>
+    <string name="local_models_status_too_big">%1$d GB bellek gerekir. Bu telefonda %2$d GB var.</string>
+    <string name="local_models_download">İndir</string>
+    <string name="local_models_delete_title">%1$s silinsin mi?</string>
+    <string name="local_models_delete_message">%1$s boşaltılır. Daha sonra yeniden indirebilirsiniz.</string>
+    <string name="local_models_download_failed">İndirme başarısız oldu. Yeniden deneyin.</string>
+    <string name="local_models_error_space">%1$s için yeterli boş depolama alanı yok.</string>
+    <string name="local_models_error_http">İndirme başarısız oldu (HTTP %1$d). Daha sonra yeniden deneyin.</string>
+    <string name="local_models_error_corrupt">%1$s doğru indirilmedi. Yeniden indirin.</string>
+    <string name="local_models_error_unknown">Bu cihazdaki model artık kullanılamıyor.</string>
+    <string name="local_models_error_not_downloaded">%1$s bu telefona indirilmedi. Cihazdaki modeller ayarlarından indirin.</string>
+    <string name="local_models_error_memory">%1$s en az %2$d GB bellek gerektirir. Daha küçük bir cihazdaki model seçin.</string>
+    <string name="local_models_error_load">%1$s bu telefonda yüklenemedi.</string>
+    <string name="local_models_error_generation">Cihazdaki model bir hatayla durdu. Yeniden deneyin veya başka bir model seçin.</string>
+    <string name="local_models_error_empty">Cihazdaki model yanıt vermedi. Farklı ifade edin, yeni bir sohbet başlatın veya başka bir model seçin.</string>
+</resources>

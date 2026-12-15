@@ -1,0 +1,18 @@
+## blocks
+CodeBlock raw="```weather\n{\"city\":\"Lisbon\"}\n```" language="weather" code="{\"city\":\"Lisbon\"}"
+CodeBlock raw="```chart\n{\"type\":\"bar\"}\n```" language="chart" code="{\"type\":\"bar\"}"
+CodeBlock raw="```choices\n{\"options\":[\"a\",\"b\"]}\n```" language="choices" code="{\"options\":[\"a\",\"b\"]}"
+## inline
+## fragments
+- "```weather\n{\"city\":\"Lisbon\"}\n```"
+- "```chart\n{\"type\":\"bar\"}\n```"
+- "```choices\n{\"options\":[\"a\",\"b\"]}\n```"
+## coalesced(2000)
+- "```weather\n{\"city\":\"Lisbon\"}\n```"
+- "```chart\n{\"type\":\"bar\"}\n```"
+- "```choices\n{\"options\":[\"a\",\"b\"]}\n```"
+## coalesced(40)
+- "```weather\n{\"city\":\"Lisbon\"}\n```"
+- "```chart\n{\"type\":\"bar\"}\n```"
+- "```choices\n{\"options\":[\"a\",\"b\"]}\n```"
+## safeSplit=0
