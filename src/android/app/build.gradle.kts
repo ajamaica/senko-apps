@@ -493,6 +493,9 @@ dependencies {
 tasks.withType<Test>().configureEach {
     inputs.files(fileTree(rootProject.file("../shared")) { include("**/*.json"); exclude("core/target/**") })
         .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("sharedCases")
+    // The Android stubs on the test classpath make kotlinx-coroutines take its Android-only fast loader, which never
+    // reads META-INF/services. The full loader finds the tests' stand-in Main (StandInMainDispatcherFactory).
+    systemProperty("kotlinx.coroutines.fast.service.loader", "false")
 }
 
 // Archive JVM tests execute the real shared Rust codec through its host JNI shim.
