@@ -11,6 +11,7 @@ on:
       - 'scripts/ci/prepare_images_rust.py'
       - 'deps/build_senko_core_*.sh'
       - '.github/workflows/images-core.yml'
+      - 'src/shared'
   push:
     paths:
       - 'src/shared/core/**'
@@ -22,6 +23,7 @@ on:
       - 'scripts/ci/prepare_images_rust.py'
       - 'deps/build_senko_core_*.sh'
       - '.github/workflows/images-core.yml'
+      - 'src/shared'
 permissions:
   contents: read
 concurrency:
@@ -37,6 +39,8 @@ jobs:
       RAYON_NUM_THREADS: '2'
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Check native build profile routing
         run: python3 scripts/tests/test_senko_core_profiles.py
       - uses: actions/cache@v4

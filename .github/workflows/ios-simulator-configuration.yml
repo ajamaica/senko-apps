@@ -21,5 +21,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - run: plutil -lint src/ios/Senko.xcodeproj/project.pbxproj
       - run: python3 scripts/tests/test_ios_simulator_architectures.py -v
