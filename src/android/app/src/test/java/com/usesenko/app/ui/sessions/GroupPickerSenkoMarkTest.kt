@@ -13,7 +13,8 @@ class GroupPickerSenkoMarkTest {
         assertFalse(source.contains("AutoAwesome"))
         assertTrue(source.contains("R.drawable.senko_mark"))
         assertTrue(Regex("""group-picker-merge",\s*\{ SenkoMark\(""").containsMatchIn(source))
-        assertTrue(Regex("""else SenkoMark\(""").containsMatchIn(source))
+        val suggest = source.substringAfter("suggest?.let").substringBefore("""testTag("group-picker-suggest")""")
+        assertTrue(suggest.contains("R.drawable.senko_mark"))
     }
 
     @Test fun createButtonLeadsWithAnIcon() {
