@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_open_source">Mã nguồn mở</string>
+    <string name="about_open_source_body">Senko cũng là phần mềm mã nguồn mở, cấp phép theo GNU General Public License v3 (GPLv3).</string>
+    <string name="about_source_code">Mã nguồn Senko</string>
     <string name="app_name">Senko</string>
     <string name="new_chat">Cuộc trò chuyện mới</string>
     <string name="settings">Cài đặt</string>

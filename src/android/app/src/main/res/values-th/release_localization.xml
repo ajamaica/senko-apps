@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_open_source">โอเพนซอร์ส</string>
+    <string name="about_open_source_body">Senko เป็นโอเพนซอร์สด้วย โดยใช้สัญญาอนุญาต GNU General Public License v3 (GPLv3)</string>
+    <string name="about_source_code">ซอร์สโค้ดของ Senko</string>
     <string name="add_provider_api_key_desc_account">ใช้คีย์ API จากบัญชี %1$s ของคุณ</string>
     <string name="add_provider_api_key_desc_openai">รองรับ API อย่างเป็นทางการของ OpenAI และปลายทางของบุคคลที่สามที่เข้ากันได้</string>
     <string name="add_provider_api_key_desc_openai_responses">รองรับ OpenAI Responses API และปลายทางที่เข้ากันได้</string>

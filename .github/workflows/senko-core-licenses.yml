@@ -16,6 +16,7 @@ on:
       - 'src/ios/Office/Sheets/senko-core-licenses.txt'
       - 'src/android/app/src/main/assets/licenses/**'
       - '.github/workflows/senko-core-licenses.yml'
+      - 'src/shared'
   push:
     branches: [main]
     paths:
@@ -28,6 +29,7 @@ on:
       - 'src/ios/Office/Sheets/senko-core-licenses.txt'
       - 'src/android/app/src/main/assets/licenses/**'
       - '.github/workflows/senko-core-licenses.yml'
+      - 'src/shared'
 permissions:
   contents: read
 concurrency:
@@ -38,6 +40,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'

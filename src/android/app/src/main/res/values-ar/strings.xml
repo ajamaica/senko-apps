@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_open_source">مفتوح المصدر</string>
+    <string name="about_open_source_body">Senko مفتوح المصدر أيضًا، ومرخّص بموجب رخصة GNU العمومية العامة الإصدار 3 (GPLv3).</string>
+    <string name="about_source_code">الشفرة المصدرية لـ Senko</string>
     <string name="app_name">Senko</string>
     <string name="new_chat">دردشة جديدة</string>
     <string name="settings">الإعدادات</string>

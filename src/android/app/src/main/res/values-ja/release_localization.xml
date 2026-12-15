@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_open_source">オープンソース</string>
+    <string name="about_open_source_body">Senkoはオープンソースで、GNU General Public License v3（GPLv3）のライセンスです。</string>
+    <string name="about_source_code">Senkoソースコード</string>
     <string name="add_provider_api_key_desc_account">%1$sアカウントのAPIキーを使用</string>
     <string name="add_provider_api_key_desc_openai">OpenAI公式APIおよび互換性のあるサードパーティのエンドポイントに対応</string>
     <string name="add_provider_api_key_desc_openai_responses">OpenAI Responses APIおよび互換エンドポイントに対応</string>

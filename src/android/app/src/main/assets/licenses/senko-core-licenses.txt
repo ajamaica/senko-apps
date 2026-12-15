@@ -1,7 +1,7 @@
 Open-source notices: Senko's Rust core (libsenko_core)
 
 Senko links one Rust library, libsenko_core, into its iOS and Android apps. It holds Senko's
-own code (proprietary), the 565 third-party crates below, and the Rust standard
+own code (GPL-3.0-only), the 565 third-party crates below, and the Rust standard
 library, and it compiles in the fonts and data listed after them. Each is used under the license
 shown.
 Where a crate offers a choice of licenses, every license text it ships is included.
@@ -2782,8 +2782,8 @@ License texts: c71d239df917, d201d14804d3, d30047bca3b5
 Senko's crates with adapted code
 ================================
 
-senko-code-engine 0.1.0 (Proprietary)
-Source: Senko's own code (proprietary)
+senko-code-engine 0.1.0 (GPL-3.0-only)
+Source: Senko's own code (GPL-3.0-only)
 Senko's crate. It includes code adapted from Lapce (https://github.com/lapce/lapce, commit f66ffaa95387794205c35864517de70958b9ea8d),
 used under Apache-2.0 and modified by Senko. Lapce's license text is listed here.
 Its syntax-highlighting queries are copied unchanged from the tree-sitter grammar
@@ -2793,20 +2793,20 @@ tree-sitter-md's highlights.scm, are based on nvim-treesitter's
 contributors) and are also used under its Apache-2.0 license, the Apache-2.0 text listed here.
 License texts: c71d239df917
 
-senko-decks-engine 0.1.0 (Proprietary)
-Source: Senko's own code (proprietary)
+senko-decks-engine 0.1.0 (GPL-3.0-only)
+Source: Senko's own code (GPL-3.0-only)
 Senko's crate. It includes code adapted from DeckCraft (https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad),
 used under MIT OR Apache-2.0 and taken under MIT. DeckCraft's texts are listed here.
 License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
 
-senko-images-engine 0.1.0 (Proprietary)
-Source: Senko's own code (proprietary)
+senko-images-engine 0.1.0 (GPL-3.0-only)
+Source: Senko's own code (GPL-3.0-only)
 Senko's crate. It includes code adapted from PhotoCraft (https://github.com/storytold/photocraft.git, commit fd351918e52f31df3f692a063c5db959bc5c9365),
 used under MIT OR Apache-2.0 and taken under MIT. PhotoCraft's texts are listed here.
 License texts: 1a8f66d8a86b, 72da37942343, a6cba85bc92e, fb7d6f0e57c3
 
-senko-videos 0.1.0 (Proprietary)
-Source: Senko's own code (proprietary)
+senko-videos 0.1.0 (GPL-3.0-only)
+Source: Senko's own code (GPL-3.0-only)
 Senko's crate. It includes code adapted from FilmCraft (https://github.com/storytold/filmcraft.git, commit 0800a8b0aa4a703ba42172f415b45a61f8d8a5e1),
 used under MIT OR Apache-2.0 and taken under MIT. FilmCraft's texts are listed here.
 License texts: 5761787313b9, 9931c36c9bcc, a6cba85bc92e, d2d8416f0883

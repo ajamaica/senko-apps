@@ -7,6 +7,7 @@ Rust toolchain. The scripts below fetch or build them, and CI runs the same scri
 When this guide and a script disagree, the script is right. Please report the
 difference.
 
+- [What needs Senko's servers](#what-needs-senkos-servers)
 - [iOS](#ios)
 - [Android](#android)
 - [The shared Rust core](#the-shared-rust-core)
@@ -14,6 +15,25 @@ difference.
 - [Generated and ignored files](#generated-and-ignored-files)
 - [Licensing of the native libraries](#licensing-of-the-native-libraries)
 - [Troubleshooting](#troubleshooting)
+
+## What needs Senko's servers
+
+Everything that runs on the device works in your own build: chat with your own
+provider keys or local models, the Linux computer, the browser, files, skills you
+add yourself, memory, voice, and the Docs, Sheets, Slides, Photos, Videos and Code
+apps.
+
+A few features talk to Senko's service at `api.senko.computer`, whose code is not
+in this repository: Senko sign-in and subscriptions, Senko-managed models and
+tools, the built-in skill catalogue, Publish (putting web apps the agent built
+online) and content reports. The service checks that requests come from the
+official apps (App Attest on iOS, Play Integrity on Android), so a build with
+your own bundle ID or signing key is expected to be refused there. Those
+features then show an error; the rest of the app is unaffected.
+
+To run on a device you also need your own signing: an Apple team and bundle IDs
+for iOS (see [BRANDING.md](BRANDING.md)), and for Android release builds your own
+keystore. Android debug builds need no key.
 
 ## iOS
 

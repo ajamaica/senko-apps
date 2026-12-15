@@ -5,11 +5,13 @@ on:
       - 'src/shared/core/model-options/**'
       - 'src/shared/core/Cargo.*'
       - '.github/workflows/model-options.yml'
+      - 'src/shared'
   push:
     paths:
       - 'src/shared/core/model-options/**'
       - 'src/shared/core/Cargo.*'
       - '.github/workflows/model-options.yml'
+      - 'src/shared'
 permissions:
   contents: read
 jobs:
@@ -18,6 +20,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Prepare workspace
         run: |
           rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy

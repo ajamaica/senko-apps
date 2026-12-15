@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,16 +30,36 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.usesenko.app.BuildConfig
 import com.usesenko.app.R
+import com.usesenko.app.ui.components.openExternalUrl
 import com.usesenko.app.ui.settings.kit.NavigationRow
+import com.usesenko.app.ui.settings.kit.SettingsBlock
 import com.usesenko.app.ui.settings.kit.SettingsGroup
 import com.usesenko.app.ui.settings.kit.SettingsPage
 import com.usesenko.app.ui.theme.SenkoBorder
 
 @Composable
 fun AboutScreen(onBack: () -> Unit, onLicenses: () -> Unit = {}) {
+    val context = LocalContext.current
     SettingsPage(title = stringResource(R.string.about_title), onBack = onBack) {
         AppIdentity()
-        SettingsGroup {
+        SettingsGroup(header = stringResource(R.string.about_open_source)) {
+            SettingsBlock {
+                Text(
+                    stringResource(R.string.about_open_source_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    stringResource(R.string.about_openminis_notice),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            NavigationRow(
+                icon = Icons.Outlined.Code,
+                title = stringResource(R.string.about_source_code),
+                onClick = { openExternalUrl(context, SENKO_SOURCE_URL) },
+            )
             // R5: the bundled notices of the Rust core and every library it links, searchable.
             NavigationRow(
                 icon = Icons.Outlined.Gavel,
@@ -49,6 +70,9 @@ fun AboutScreen(onBack: () -> Unit, onLicenses: () -> Unit = {}) {
         }
     }
 }
+
+/** Where the app's source is published, as GPL v3 requires the app to say. */
+internal const val SENKO_SOURCE_URL = "https://github.com/ajamaica/senko-apps"
 
 /** Launcher icon, name, version and tagline. */
 @Composable

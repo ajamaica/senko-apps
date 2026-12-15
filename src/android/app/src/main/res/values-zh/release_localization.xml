@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_open_source">开放源代码</string>
+    <string name="about_open_source_body">Senko 也是开放源代码软件，采用 GNU 通用公共许可证第 3 版（GPLv3）。</string>
+    <string name="about_source_code">Senko 源代码</string>
     <string name="add_provider_api_key_desc_account">使用你的 %1$s 账户的 API 密钥</string>
     <string name="add_provider_api_key_desc_openai">支持 OpenAI 官方 API 及兼容的第三方端点</string>
     <string name="add_provider_api_key_desc_openai_responses">支持 OpenAI Responses API 及兼容端点</string>

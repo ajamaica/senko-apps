@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="about_open_source">Відкритий код</string>
+    <string name="about_open_source_body">Senko також є відкритим ПЗ за ліцензією GNU General Public License v3 (GPLv3).</string>
+    <string name="about_source_code">Вихідний код Senko</string>
     <string name="app_name">Senko</string>
     <string name="new_chat">Новий чат</string>
     <string name="settings">Налаштування</string>
