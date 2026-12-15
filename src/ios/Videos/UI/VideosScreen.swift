@@ -55,9 +55,12 @@ struct VideosScreen: View {
     /// `model`: an editor already open (the hosted view tests); nil makes the screen's own.
     /// A video another app shared ("Open in Senko"): the model makes a project from it.
     @Binding private var sharedMedia: URL?
+    /// Tests: the Duo side rail as given instead of the window's, for Ask's placement.
+    private let sideRailOverride: Bool?
     init(switcher: AnyView? = nil, inbox: Binding<UUID?> = .constant(nil), sharedMedia: Binding<URL?> = .constant(nil),
-         model: VideosModel? = nil) {
+         model: VideosModel? = nil, sideRailOverride: Bool? = nil) {
         self.switcher = switcher
+        self.sideRailOverride = sideRailOverride
         _inbox = inbox
         _sharedMedia = sharedMedia
         _model = State(initialValue: model ?? VideosModel())
@@ -692,12 +695,14 @@ struct VideosScreen: View {
     /// landscape phone gets the sheet, and its monitor leaves the collapsed sheet's height free.
     private var askPlacement: EditorChatPanelPlacement {
         EditorChatPanelPlacement.resolve(windowSize: windowSize.orKeyWindowSize, idiom: UIDevice.current.userInterfaceIdiom,
-                                         hasSideRail: sideRail)
+                                         hasSideRail: hasSideRail)
     }
 
     /// iPhone Duo's outer display with the panel open: the editor's bar and the panel's model and ✕ share the side rail
     /// as one column (`railClose`, the panel, `railTools`).
-    private var askOnRail: Bool { model.askOpen && sideRail && askPlacement == .sheet }
+    private var hasSideRail: Bool { sideRailOverride ?? sideRail }
+
+    private var askOnRail: Bool { model.askOpen && hasSideRail && askPlacement == .sheet }
 
     /// The side column's width while the panel is open there; 0 otherwise.
     private var askSideWidth: CGFloat {
@@ -711,7 +716,7 @@ struct VideosScreen: View {
         if model.askOpen, let session = model.askSession, let host = model.askHost {
             // Close keeps the rail's first slot; model and Minimize go under it (Minimize, not a second ✕: the panel hides
             // and Senko keeps working; Ask brings it back).
-            EditorChatPanel(session: session, state: host.state, idPrefix: "videos.ask", railTopInset: askOnRail ? railStep : 0,
+            EditorChatPanel(session: session, state: host.state, idPrefix: "videos.ask", sideRail: sideRailOverride, railTopInset: askOnRail ? railStep : 0,
                             onOpenSettings: openAISettings, onMinimize: { model.minimizeAsk() }) {
                 model.closeAsk()
             }

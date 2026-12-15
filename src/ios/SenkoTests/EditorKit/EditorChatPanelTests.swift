@@ -393,7 +393,11 @@ final class EditorChatPanelTests: XCTestCase {
         let window = try await hostPanel(session, state: EditorPanelState(contextLine: "a.swift · line 3"), placement: .fill)
         let screen = try XCTUnwrap(screen)
         let panel = try XCTUnwrap(screen.node(id: id(.panel), in: window))
-        XCTAssertGreaterThan(panel.frame.height, 700, "it fills its container")
+        // It fills its container: the whole window, or, where the window is taller than the screen (an 844-pt window on
+        // the folded Duo's 678-pt screen), the part of it on screen.
+        let visible = min(window.bounds.height, window.windowScene?.screen.bounds.height ?? window.bounds.height)
+        XCTAssertGreaterThanOrEqual(panel.frame.height, visible - 1, "it fills its container")
+        XCTAssertLessThanOrEqual(panel.frame.height, window.bounds.height + 1)
         for part in [EditorChatPanelID.header, .context, .model, .transcript, .composer, .field] {
             XCTAssertNotNil(screen.node(id: id(part), in: window), part.rawValue)
         }

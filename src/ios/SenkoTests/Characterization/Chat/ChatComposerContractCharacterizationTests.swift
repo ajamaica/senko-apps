@@ -278,7 +278,8 @@ final class ChatComposerContractCharacterizationTests: XCTestCase {
         model.isFocused = true
         settle(1) { view.isFirstResponder }
         UIPasteboard.general.items = []
-        UIPasteboard.general.url = URL(string: "https://example.com/a")
+        let link = try XCTUnwrap(URL(string: "https://example.com/a"))
+        UIPasteboard.general.items = [[UTType.url.identifier: link, UTType.utf8PlainText.identifier: link.absoluteString]]
         view.paste(nil)
         settle(0.4) { !view.text.isEmpty }
         XCTAssertEqual(files, [])

@@ -1,5 +1,7 @@
 import Darwin
 import Foundation
+import UIKit
+import WebKit
 import XCTest
 @testable import Senko
 
@@ -83,6 +85,24 @@ private final class BrowserBridgeObservation: @unchecked Sendable {
         XCTAssertEqual(reply.2, !validInput)
         return try XCTUnwrap(JSONSerialization.jsonObject(with: reply.0) as? [String: Any])
     }
+    /// A blank tab that never drew, outside any window, can give WebKit's snapshot nothing (or nothing in time) on a slow
+    /// host. Give the new tab a rendered page in a window first, as BrowserFixturePage does.
+    @MainActor
+    private func loadFixturePage() async throws {
+        let view = try XCTUnwrap(BrowserTabPool.debugInstance?.activeManager?.webView)
+        if view.window == nil, let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first }).first {
+            window.insertSubview(view, at: 0)
+            addTeardownBlock { @MainActor in view.removeFromSuperview() }
+        }
+        view.loadHTMLString("<body style='margin:0;background:#fff'>shot</body>", baseURL: BrowserFixturePage.baseURL)
+        let deadline = Date().addingTimeInterval(15)
+        while Date() < deadline {
+            try await Task.sleep(nanoseconds: 50_000_000)
+            if !view.isLoading, (try? await view.evaluateJavaScript("document.readyState")) as? String == "complete" { return }
+        }
+        XCTFail("fixture page did not load")
+    }
+
     func testParseFailuresAreExactAndCompleteOnTheCallingThread() async throws {
         for input in ["not json", "{}", "[]", #"{"action":"fly"}"#] {
             let result = try await run(input, validInput: false)
@@ -167,9 +187,10 @@ private final class BrowserBridgeObservation: @unchecked Sendable {
     func testSentinelScreenshotsUseHostPathsAndBase64IsOptIn() async throws {
         let created = try await run(#"{"action":"new_tab"}"#)
         XCTAssertEqual(created["success"] as? Bool, true)
+        try await loadFixturePage()
         for include in [false, true] {
             let result = try await run(#"{"action":"screenshot"}"#, base64: include)
-            XCTAssertEqual(result["success"] as? Bool, true)
+            XCTAssertEqual(result["success"] as? Bool, true, result["text"] as? String ?? "")
             let path = try XCTUnwrap(result["image_path"] as? String)
             XCTAssertTrue(path.hasPrefix("/")); XCTAssertTrue(FileManager.default.fileExists(atPath: path))
             temporaryImages.append(URL(fileURLWithPath: path))

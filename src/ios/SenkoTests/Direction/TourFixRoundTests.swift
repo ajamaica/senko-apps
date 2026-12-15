@@ -59,7 +59,7 @@ final class TourFixRoundTests: XCTestCase {
         let p = try DirectionPixels(XCTUnwrap(image.cgImage))
         let scale = max(1, Int(image.scale.rounded()))
         var xs: [Int] = []
-        for y in (14 * scale)..<(26 * scale) {
+        for y in (6 * scale)..<(18 * scale) {  // open on a screen-shaped phone the drawer starts at the top: grabber at 10–14
             for x in (30 * scale)..<(370 * scale) {
                 guard let (r, g, b) = p.rgb(x: x, y: y) else { continue }
                 if Int(r) < 215, abs(Int(r) - Int(g)) < 30, abs(Int(g) - Int(b)) < 30 { xs.append(x / scale) }

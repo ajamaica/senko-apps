@@ -13,7 +13,7 @@ import XCTest
 final class VoiceInputStateMachineCharacterizationTests: XCTestCase {
     private var swap: SharedProviderConfigSwap?
     private var savedInput: String?
-    private let speechRefused = "Unsupported: Speech recognition permission not granted"
+    private let speechRefused = AppLocalized("Allow speech recognition in Settings to transcribe audio.")
 
     override func setUp() async throws {
         await SharedProviderConfigSwap.settleLaunchBootstrap()

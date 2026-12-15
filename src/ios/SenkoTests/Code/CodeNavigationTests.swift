@@ -131,7 +131,8 @@ final class CodeNavigationTests: XCTestCase {
         XCTAssertNotNil(key.menu, "a long press offers Back and Forward")
         XCTAssertEqual(key.accessibilityCustomActions?.map(\.name), ["Go back", "Go forward"])
         key.sendActions(for: .primaryActionTriggered)
-        let opened = await waitFor { model.active?.path == "lib/util.py" }
+        // The tab shows before the jump ends (open still rescans the folder); its Back step is recorded after.
+        let opened = await waitFor { model.active?.path == "lib/util.py" && commands.canRun(.navigateBack) }
         XCTAssertTrue(opened)
         XCTAssertEqual(key.accessibilityCustomActions?.first?.actionHandler?(key.accessibilityCustomActions![0]), true, "Back by its action")
         let back = await waitFor { model.active?.path == "app.py" }

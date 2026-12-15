@@ -466,7 +466,7 @@ final class VideosAskPanelTests: XCTestCase {
         await host.settled()
         XCTAssertEqual(host.state.undo, .available)
         let size = CGSize(width: 1000, height: 800)
-        let window = hosting.host(VideosScreen(model: editor).environment(\.windowSize, size), width: size.width,
+        let window = hosting.host(VideosScreen(model: editor, sideRailOverride: false).environment(\.windowSize, size), width: size.width,
                                   height: size.height, safeArea: false) // an expanded window has no Duo rail inset
         for _ in 0..<100 where hosting.element("videos.ask.panel", in: window) == nil || hosting.element("videos.monitor", in: window) == nil {
             hosting.settle(window, turns: 1)

@@ -337,68 +337,68 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - 
         - Hello export
         Second line [text]
+        - Done #export.preview.done [button]
         - 24 bytes [text]
         - Copy [button]
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
         - Export Preview [header]
-        - Done [button]
         - Toolbar #Toolbar
         == zip with text preview
         - 
         - Hello export
         Second line [text]
+        - Done #export.preview.done [button]
         - 2 KB [text]
         - Copy [button]
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
         - Export Preview [header]
-        - Done [button]
         - Toolbar #Toolbar
         == zip alone
         - 
         - PPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPP…(2057 chars, ends "PPPPPPPPPPPPP [text]")
+        - Done #export.preview.done [button]
         - 2 KB [text]
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
         - Export Preview [header]
-        - Done [button]
         - Toolbar #Toolbar
         == long text
         - 
         - éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé…(10002 chars, ends "éééééééééééééééééééé")
         
         … [text]
+        - Done #export.preview.done [button]
         - 24 KB [text]
         - Copy [button]
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
         - Export Preview [header]
-        - Done [button]
         - Toolbar #Toolbar
         == cut mid-character
         - 
         - aaaaaaaaaa [text]
+        - Done #export.preview.done [button]
         - 12 bytes [text]
         - Copy [button]
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
         - Export Preview [header]
-        - Done [button]
         - Toolbar #Toolbar
         == no file
         - 
+        - Done #export.preview.done [button]
         - Copy [button]
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
         - Export Preview [header]
-        - Done [button]
         - Toolbar #Toolbar
         == summary
         - Format [text]
@@ -413,12 +413,12 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - 3 [text]
         - Estimated size [text]
         - 1.2 MB [text]
+        - Done #export.preview.done [button]
         - 2 KB [text]
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
         - Export Preview [header]
-        - Done [button]
         - Toolbar #Toolbar
         == summary without dates
         - Format [text]
@@ -433,11 +433,11 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - 0 [text]
         - Estimated size [text]
         - Zero KB [text]
+        - Done #export.preview.done [button]
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
         - Export Preview [header]
-        - Done [button]
         - Toolbar #Toolbar
         copied: Optional("Hello export\\nSecond line")
         - Copied [button]
