@@ -10,6 +10,18 @@ the model provider.
 - [Google Play](https://play.google.com/store/apps/details?id=com.usesenko.app)
 - [senko.computer](https://senko.computer)
 
+## Why Senko
+
+We believe agents must run natively and locally, on the device you carry, not
+in someone else's cloud. Senko provides the environment and the tools to make
+that possible: a Linux computer, a browser, editors, files, memory and the
+phone's own features, all running on the phone itself.
+
+Our objective is to make the phone a complete computer for an agent, open to
+anyone to read, change and build on. You choose the model: a provider you
+trust, or a model that runs on the device, so the whole loop can stay on your
+phone.
+
 <table>
   <tr>
     <td align="center"><img src="docs/images/readme/home.jpg" width="250" alt="Senko's Home screen: an Ask Senko box, shortcuts to Camera, Browser, Files, Voice, Office and Production, and recent work"><br><b>Home</b><br>Ask for anything, or start from an app.</td>
