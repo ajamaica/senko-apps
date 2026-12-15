@@ -170,7 +170,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         let broken = folder.appendingPathComponent("broken.txt")
         try cut.write(to: broken)
         let summary = ExportSummary(format: "JSON", sessionCount: 4, totalMessages: 120, attachmentCount: 3,
-                                    earliest: Date(timeIntervalSince1970: 1_700_000_000), latest: Date(timeIntervalSince1970: 1_700_090_000),
+                                    earliest: Self.localDate(2023, 11, 14, 16, 13), latest: Self.localDate(2023, 11, 15, 17, 13),
                                     fileSizeBytes: 1_234_567)
         let cases: [(String, URL?, URL?, ExportSummary?)] = [
             ("text file", text, nil, nil),
@@ -332,6 +332,12 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Toolbar #Toolbar
         saved: ["save(\\"New name\\", Optional(\\"code\\"))"]
         """
+    /// A date at this wall-clock time in the machine's time zone, so the
+    /// summary's time range reads the same on every machine.
+    static func localDate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) -> Date {
+        Calendar.current.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute))!
+    }
+
     static let exportGolden = """
         == text file
         - 
