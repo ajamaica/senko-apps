@@ -87,7 +87,7 @@ import org.junit.Test
 /**
  * Contract for the context estimate, the compaction thresholds, compaction
  * itself, the request history it leaves, the output budget and the system
- * prompt. Rule ids match docs/cleanroom/android/chat-context-compaction.md.
+ * prompt. The expected prompt text is in test resources, chat-system-prompt.md.
  */
 class ChatContextContractTest {
 
@@ -453,13 +453,8 @@ class ChatContextContractTest {
     private fun summaryRequests(p: FakeProvider) = p.requests.filter { !it.streamed }
 
     private fun specBlock(name: String): String {
-        var dir: File? = File(System.getProperty("user.dir")).absoluteFile
-        var spec: File? = null
-        while (dir != null && spec == null) {
-            File(dir, "docs/cleanroom/android/chat-context-compaction.md").takeIf { it.isFile }?.let { spec = it }
-            dir = dir.parentFile
-        }
-        val lines = checkNotNull(spec) { "spec not found" }.readLines()
+        val spec = checkNotNull(javaClass.classLoader?.getResource("chat-system-prompt.md")) { "chat-system-prompt.md not found" }
+        val lines = spec.readText().lines()
         val heading = lines.indexOf("#### $name")
         check(heading >= 0) { "no block $name in the spec" }
         val open = heading + 1

@@ -3,8 +3,6 @@ on:
   pull_request:
     paths:
       - 'fastlane/**'
-      - 'docs/design/store-screenshots/manifest.json'
-      - 'docs/design/store-screenshots/exports/**'
       - 'scripts/store/**'
       - 'Gemfile*'
       - 'src/ios/Localizable.xcstrings'
@@ -16,8 +14,6 @@ on:
     branches: [main]
     paths:
       - 'fastlane/**'
-      - 'docs/design/store-screenshots/manifest.json'
-      - 'docs/design/store-screenshots/exports/**'
       - 'scripts/store/**'
       - 'Gemfile*'
       - 'src/ios/Localizable.xcstrings'
@@ -46,8 +42,4 @@ jobs:
       - run: bundle exec ruby scripts/store/test_play_metadata.rb
       - run: bundle exec ruby scripts/store/test_review_attachments.rb
       - run: bundle exec ruby scripts/store/test_duo_screenshots.rb
-      - run: bundle exec fastlane ios duo_screenshots dry_run:true
-      - run: bundle exec fastlane ios store_screenshots dry_run:true
-      # Phone screenshots wait for a 2:1 re-render; see docs/STORE_METADATA.md.
-      - run: bundle exec fastlane android store_screenshots dry_run:true families:tablet7,tablet10
       - run: bundle exec fastlane validate

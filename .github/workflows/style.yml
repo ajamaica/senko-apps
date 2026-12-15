@@ -12,7 +12,9 @@ on:
       - 'src/android/**'
       - 'scripts/style/**'
       - 'docs/design/senko-style.md'
+      - 'src/shared'
       - '.github/workflows/style.yml'
+      - '.github/actions/fetch-core/**'
 permissions:
   contents: read
 concurrency:
@@ -23,8 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/fetch-core
         with:
-          submodules: recursive
+          deploy-key: ${{ secrets.SENKO_CORE_DEPLOY_KEY }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
