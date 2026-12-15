@@ -221,11 +221,12 @@ final class ChatToolExecutionCharacterizationTests: XCTestCase {
 
     func testStreamingDisplayIsCappedToTheTail() async {
         let r = await run("shell_execute", ["tool_title": "t",
-                                            "command": "i=0; while [ $i -lt 1000 ]; do printf '%039d\\n' $i; i=$((i+1)); done"])
+                                            "command": "i=0; while [ $i -lt 2000 ]; do printf '%039d\\n' $i; i=$((i+1)); done"])
         let shown = r.block.content
         XCTAssertTrue(shown.hasPrefix("…[output truncated]…\n"), String(shown.prefix(40)))
         XCTAssertLessThanOrEqual(shown.count, 30_000 + "…[output truncated]…\n".count)
-        XCTAssertTrue(shown.hasSuffix("000000000000000000000000000000000000999") || shown.contains("000999"), String(shown.suffix(60)))
+        // The live view ends with the command's last line, even when lines were dropped on the way.
+        XCTAssertTrue(shown.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("00001999"), String(shown.suffix(60)))
     }
 
     // MARK: - Delay

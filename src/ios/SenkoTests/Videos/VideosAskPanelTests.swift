@@ -356,7 +356,9 @@ final class VideosAskPanelTests: XCTestCase {
         await b.perform { b.snapshot = try await b.worker.create(name: "Other", preset: "landscape", fps: 30); b.open = true; try await b.update() }?.value
         let other = try XCTUnwrap(b.projectID)
         b.close()
-        try await slidesAskWait(30) { !b.open && !b.busy }
+        // Closing renders the project's thumbnail first; on a loaded CI machine the close didn't finish within 30 s.
+        try await slidesAskWait(90) { (!b.open && !b.busy) || b.error != nil }
+        XCTAssertNil(b.error, "closing window B's project")
         addTeardownBlock { @MainActor in
             b.dropAsk()
             b.close()
