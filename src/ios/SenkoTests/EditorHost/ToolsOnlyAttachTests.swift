@@ -99,7 +99,7 @@ final class ToolsOnlyAttachTests: XCTestCase {
         XCTAssertEqual(h.vm.messages.last?.role, .assistant)
     }
 
-    // MARK: Greptile r1 (P2: a closed browser isn't an unknown tool)
+    // MARK: A closed browser isn't an unknown tool
 
     private static let closedText = "The Browser is closed (test)."
 

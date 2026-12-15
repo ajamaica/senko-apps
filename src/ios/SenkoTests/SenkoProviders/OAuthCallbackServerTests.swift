@@ -122,7 +122,7 @@ final class OAuthCallbackServerTests: XCTestCase {
         XCTAssertEqual(value.code, "done")
     }
 
-    /// Greptile on #511: stop() (for example from a Safari dismissal) landing
+    /// stop() (for example from a Safari dismissal) landing
     /// between the callback and its HTTP reply must not cancel a success.
     func testStopBetweenCallbackAndReplyKeepsTheSuccess() async throws {
         let server = try start()

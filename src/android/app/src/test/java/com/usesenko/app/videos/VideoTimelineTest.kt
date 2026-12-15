@@ -645,7 +645,7 @@ class VideoTimelineTest {
         assertEquals("a scroll inside the same segments reads nothing", before, cache.fetches)
     }
 
-    /** Segments are drawn by time, not by peak count (Greptile on #702): 301 seconds at a 512 dp bucket read 300 seconds
+    /** Segments are drawn by time, not by peak count: 301 seconds at a 512 dp bucket read 300 seconds
      *  as 170 peaks and the last second as 16 (the floor), and that second's bars take 1/301 of the tile, not 16/186. */
     @Test fun shortTailSegmentDrawnAtItsWidth() {
         val clip = clip(frames = 24L * 301, media = null)

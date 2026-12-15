@@ -160,7 +160,7 @@ private struct VideoToolsBackBar: View {
 
 struct VideoSpeechPanel: View {
     let model: VideosModel
-    // Drafts, not view state: a layout change or another inspector tab shows the page in a new host (Greptile on #702).
+    // Drafts, not view state: a layout change or another inspector tab shows the page in a new host.
     @VideoFormDraft("page.speech.language") private var language = Locale.current.identifier
     @VideoFormDraft("page.speech.captions") private var captions = true
     /// The languages on-device speech recognition offers, by name; the current choice stays listed.
@@ -255,7 +255,7 @@ private struct VideoScopePlot: View {
 struct VideoKeyframePanel: View {
     let model: VideosModel
     // The choices and the keyframe being edited are drafts, not view state: a layout change or another inspector tab shows
-    // the page in a new host, and an unapplied value goes with it (Greptile on #702). The curve is read again.
+    // the page in a new host, and an unapplied value goes with it. The curve is read again.
     @VideoFormDraft("page.keyframes.effect") private var effectIndex = 0
     @VideoFormDraft("page.keyframes.parameter") private var parameter = ""
     @VideoFormDraft("page.keyframes.selectedTime") private var selectedTime: Int64? = nil
@@ -339,7 +339,7 @@ struct VideoKeyframePanel: View {
 
 struct VideoMulticamPanel: View {
     let model: VideosModel
-    // Drafts, not view state: a layout change or another inspector tab shows the page in a new host (Greptile on #702).
+    // Drafts, not view state: a layout change or another inspector tab shows the page in a new host.
     @VideoFormDraft("page.multicam.selected") private var selected = Set<Int64>()
     @VideoFormDraft("page.multicam.method") private var method = "in"
     @VideoFormDraft("page.multicam.audio") private var audio = "camera1"
@@ -387,7 +387,7 @@ private struct VideoCameraPreview: View {
 
 struct VideoTrackingPanel: View {
     let model: VideosModel
-    // Drafts, not view state: a layout change or another inspector tab shows the page in a new host (Greptile on #702).
+    // Drafts, not view state: a layout change or another inspector tab shows the page in a new host.
     @VideoFormDraft("page.tracking.direction") private var direction = "forward"
     @VideoFormDraft("page.tracking.frames") private var frames = 24.0
     @VideoFormDraft("page.tracking.method") private var method = "position"

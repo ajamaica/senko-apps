@@ -654,7 +654,7 @@ class BrowserEditorHostTest {
         }
     }
 
-    // Greptile r1 (P1): a closed panel changes nothing
+    // A closed panel changes nothing
 
     /** A fill_form waiting behind a held lane, then the panel closes, then the lane opens: the closed answer, nothing filled. */
     @Test fun fillFormReleasedWhileWaitingFillsNothing() = runBlocking<Unit> {

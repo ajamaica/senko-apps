@@ -148,7 +148,7 @@ class ChatViewModelToolsOnlyAttachTest {
     }
 
     /**
-     * Greptile r1 (P2): tools-only attach, the run starts, the panel closes mid-run. A later senko_test call in the same
+     * Tools-only attach, the run starts, the panel closes mid-run. A later senko_test call in the same
      * run gets the kind's closed text (not "Unknown tool"), the tool stays offered and no documentRef is set. Once the
      * run ends, the next run has no senko_test.
      */

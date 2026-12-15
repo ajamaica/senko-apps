@@ -1499,8 +1499,8 @@ final class VideosUITests: XCTestCase {
         snap(app, "v4-tools-pushed-compact")
     }
 
-    /// Wide: Editing tools › Keyframe graph with a keyframe chosen and its frame moved but not applied (Greptile on #702:
-    /// the page's choices were view state). Another inspector tab, then compact, keep the keyframe and the unapplied frame.
+    /// Wide: Editing tools › Keyframe graph with a keyframe chosen and its frame moved but not applied (the
+    /// page's choices once lived in view state). Another inspector tab, then compact, keep the keyframe and the unapplied frame.
     @MainActor
     func testToolsKeyframeDraftSurvivesTabAndWideToCompact() {
         continueAfterFailure = false

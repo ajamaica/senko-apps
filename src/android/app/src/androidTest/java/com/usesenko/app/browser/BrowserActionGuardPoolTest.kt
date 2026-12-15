@@ -156,7 +156,7 @@ class BrowserActionGuardPoolTest {
     private val signIn = "<button id=c type=submit style=\"position:fixed;left:0;top:0;width:300px;height:120px\">Sign in</button>"
 
     /**
-     * Greptile r1 (P1): the control under the point changes from "Show password" to "Sign in" while the card is up. Both
+     * The control under the point changes from "Show password" to "Sign in" while the card is up. Both
      * read Sensitive(host); the approval was for the other control, so the click is declined and nothing is submitted.
      */
     @Test fun coordinateControlChangeDuringCardDeclines() = runBlocking {

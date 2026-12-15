@@ -138,7 +138,7 @@ internal fun VideoAdvancedTools(model: VideosModel, done: () -> Unit, importTime
 
 /**
  * Editing tools' page drafts ([VideosModel.toolsDrafts]): what a page shows that is not yet applied. On the model, not in
- * the page's `remember`, because a layout change or an inspector tab shows the page in another host (Greptile on #702).
+ * the page's `remember`, because a layout change or an inspector tab shows the page in another host.
  * A new page gets a fresh set. iOS twin: the pages' `VideoFormDraft`s.
  */
 @Stable
