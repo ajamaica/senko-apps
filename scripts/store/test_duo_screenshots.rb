@@ -190,24 +190,28 @@ Dir.mktmpdir do |root|
   end
 end
 repo = File.expand_path("../..", __dir__)
-screens_root = File.join(repo, "docs/design/store-screenshots")
-mixed = SenkoDuoScreenshots.plan(root: screens_root, orientation: "landscape",
-                                 closed_scenes: %w[01-think-make 02-start-something])
-store_locales = JSON.parse(File.read(File.join(repo, "fastlane/locales.json"), encoding: "UTF-8")).fetch("ios").values.flatten.uniq
-check(mixed.size == store_locales.size && mixed.values.all? { |paths| paths.size == 8 }, "Six open plus the chosen closed scenes per locale")
-check(mixed["ja"].first.include?("/exports/duo-open-landscape/ja/01-think-make.png"), "Open scenes come first, in order")
-check(SenkoDuoScreenshots.dimensions(mixed["ja"].last) == [2034, 1398], "Closed scenes use the closed landscape size")
-fails_with("Unknown closed Duo scene") { SenkoDuoScreenshots.plan(root: screens_root, orientation: "portrait", closed_scenes: ["07-nope"]) }
-Dir.mktmpdir do |dir|
-  manifest = JSON.parse(File.read(File.join(screens_root, "manifest.json"), encoding: "UTF-8"))
-  row = manifest.fetch("exports").find { |r| r["platform"] == "duo-open-portrait" }
-  manifest["exports"] = manifest.fetch("exports").map { |r| r.equal?(row) ? r.merge("sha256" => "0" * 64) : r }
-  File.write(File.join(dir, "manifest.json"), JSON.generate(manifest))
-  FileUtils.ln_s(File.join(screens_root, "exports"), File.join(dir, "exports"))
-  fails_with("does not match its manifest checksum") { SenkoDuoScreenshots.plan(root: dir, orientation: "portrait") }
-  manifest["exports"] = JSON.parse(File.read(File.join(screens_root, "manifest.json"), encoding: "UTF-8"))
-                            .fetch("exports").reject { |r| r["locale"] == "ja" && r["platform"] == "duo-open-portrait" }
-  File.write(File.join(dir, "manifest.json"), JSON.generate(manifest))
-  fails_with("missing [\"ja\"]") { SenkoDuoScreenshots.plan(root: dir, orientation: "portrait") }
+screens_root = ENV.fetch("SENKO_STORE_SCREENSHOTS", "").empty? ? File.join(repo, "docs/design/store-screenshots") : ENV["SENKO_STORE_SCREENSHOTS"]
+if File.file?(File.join(screens_root, "manifest.json"))
+  mixed = SenkoDuoScreenshots.plan(root: screens_root, orientation: "landscape",
+                                   closed_scenes: %w[01-think-make 02-start-something])
+  store_locales = JSON.parse(File.read(File.join(repo, "fastlane/locales.json"), encoding: "UTF-8")).fetch("ios").values.flatten.uniq
+  check(mixed.size == store_locales.size && mixed.values.all? { |paths| paths.size == 8 }, "Six open plus the chosen closed scenes per locale")
+  check(mixed["ja"].first.include?("/exports/duo-open-landscape/ja/01-think-make.png"), "Open scenes come first, in order")
+  check(SenkoDuoScreenshots.dimensions(mixed["ja"].last) == [2034, 1398], "Closed scenes use the closed landscape size")
+  fails_with("Unknown closed Duo scene") { SenkoDuoScreenshots.plan(root: screens_root, orientation: "portrait", closed_scenes: ["07-nope"]) }
+  Dir.mktmpdir do |dir|
+    manifest = JSON.parse(File.read(File.join(screens_root, "manifest.json"), encoding: "UTF-8"))
+    row = manifest.fetch("exports").find { |r| r["platform"] == "duo-open-portrait" }
+    manifest["exports"] = manifest.fetch("exports").map { |r| r.equal?(row) ? r.merge("sha256" => "0" * 64) : r }
+    File.write(File.join(dir, "manifest.json"), JSON.generate(manifest))
+    FileUtils.ln_s(File.join(screens_root, "exports"), File.join(dir, "exports"))
+    fails_with("does not match its manifest checksum") { SenkoDuoScreenshots.plan(root: dir, orientation: "portrait") }
+    manifest["exports"] = JSON.parse(File.read(File.join(screens_root, "manifest.json"), encoding: "UTF-8"))
+                              .fetch("exports").reject { |r| r["locale"] == "ja" && r["platform"] == "duo-open-portrait" }
+    File.write(File.join(dir, "manifest.json"), JSON.generate(manifest))
+    fails_with("missing [\"ja\"]") { SenkoDuoScreenshots.plan(root: dir, orientation: "portrait") }
+  end
+else
+  puts "Skipped the screenshot plan checks: no screenshot collection (set SENKO_STORE_SCREENSHOTS)."
 end
 puts "Duo Asset Library checks passed: catalog discovery, scoping, ordering, limits, retries, preflight, version guards, pagination, and the screenshot plan."

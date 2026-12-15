@@ -29,7 +29,8 @@ def require_play_credentials
   end
 end
 
-SCREENSHOTS_ROOT = File.join(SENKO_ROOT, "docs/design/store-screenshots")
+# The approved screenshots are kept outside this repository; SENKO_STORE_SCREENSHOTS points at them.
+SCREENSHOTS_ROOT = ENV.fetch("SENKO_STORE_SCREENSHOTS", "").empty? ? File.join(SENKO_ROOT, "docs/design/store-screenshots") : ENV["SENKO_STORE_SCREENSHOTS"]
 
 def require_app_store_version!
   api_key_path = ENV["APP_STORE_CONNECT_API_KEY_PATH"] || ENV["DELIVER_API_KEY_PATH"]

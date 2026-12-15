@@ -18,13 +18,15 @@ Prints a JSON summary; exits 1 with the reason when anything fails.
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import struct
 import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-CAMPAIGN = REPO / 'docs/design/store-screenshots'
+# The approved screenshots are kept outside this repository; SENKO_STORE_SCREENSHOTS points at them.
+CAMPAIGN = Path(os.environ.get('SENKO_STORE_SCREENSHOTS') or REPO / 'docs/design/store-screenshots')
 SCENES = 6
 IOS = {'iphone': (1320, 2868), 'ipad': (2064, 2752)}
 ANDROID = {
