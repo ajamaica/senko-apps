@@ -1,0 +1,53 @@
+name: Store metadata
+on:
+  pull_request:
+    paths:
+      - 'fastlane/**'
+      - 'docs/design/store-screenshots/manifest.json'
+      - 'docs/design/store-screenshots/exports/**'
+      - 'scripts/store/**'
+      - 'Gemfile*'
+      - 'src/ios/Localizable.xcstrings'
+      - 'src/android/app/src/main/res/xml/locales_config.xml'
+      - 'src/ios/bitrise.yml'
+      - 'src/android/bitrise.yml'
+      - '.github/workflows/store-metadata.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'fastlane/**'
+      - 'docs/design/store-screenshots/manifest.json'
+      - 'docs/design/store-screenshots/exports/**'
+      - 'scripts/store/**'
+      - 'Gemfile*'
+      - 'src/ios/Localizable.xcstrings'
+      - 'src/android/app/src/main/res/xml/locales_config.xml'
+      - '.github/workflows/store-metadata.yml'
+# A newer push to the same PR cancels the older run; main pushes always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+      - run: python3 -m unittest discover -s scripts/store -p 'test_*.py'
+      - run: bundle exec ruby scripts/store/test_play_upload.rb
+      - run: bundle exec ruby scripts/store/test_play_metadata.rb
+      - run: bundle exec ruby scripts/store/test_review_attachments.rb
+      - run: bundle exec ruby scripts/store/test_duo_screenshots.rb
+      - run: bundle exec fastlane ios duo_screenshots dry_run:true
+      - run: bundle exec fastlane ios store_screenshots dry_run:true
+      # Phone screenshots wait for a 2:1 re-render; see docs/STORE_METADATA.md.
+      - run: bundle exec fastlane android store_screenshots dry_run:true families:tablet7,tablet10
+      - run: bundle exec fastlane validate
