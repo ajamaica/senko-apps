@@ -25,7 +25,7 @@ workflows:
         run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
     - git-clone@8:
         inputs:
-        - update_submodules: 'no'
+        - update_submodules: 'yes'
     - fastlane@3:
         inputs:
         - lane: ios metadata
@@ -40,7 +40,7 @@ workflows:
         run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
     - git-clone@8:
         inputs:
-        - update_submodules: 'no'
+        - update_submodules: 'yes'
     - script@1:
         title: Assign CI build number
         inputs:
@@ -73,7 +73,7 @@ workflows:
       pull_request:
       - source_branch: '*'
         changed_files:
-          regex: '^(src/ios/|src/shared/|deps/|scripts/|fastlane/|Gemfile)'
+          regex: '^(src/ios/|src/shared(/|$)|deps/|scripts/|fastlane/|Gemfile)'
   run_ui_tests:
     summary: Manually run the SenkoUITests suite on any branch.
     description: Start it manually on a PR branch (Start/Schedule a Build → workflow

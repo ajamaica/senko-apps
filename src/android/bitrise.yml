@@ -61,7 +61,7 @@ workflows:
         run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
     - git-clone@8:
         inputs:
-        - update_submodules: 'no'
+        - update_submodules: 'yes'
     - fastlane@3:
         inputs:
         - lane: android metadata
@@ -76,7 +76,7 @@ workflows:
         run_if: '{{getenv "SSH_RSA_PRIVATE_KEY" | ne ""}}'
     - git-clone@8:
         inputs:
-        - update_submodules: 'no'
+        - update_submodules: 'yes'
     - script@1:
         title: Assign CI build number
         inputs:
@@ -129,7 +129,7 @@ workflows:
       pull_request:
       - source_branch: '*'
         changed_files:
-          regex: '^(src/android/|src/shared/|assets/|scripts/|fastlane/|Gemfile)'
+          regex: '^(src/android/|src/shared(/|$)|assets/|scripts/|fastlane/|Gemfile)'
   build_apk:
     summary: Check and export an installable ARM64 debug APK.
     description: Uses debug signing for internal testing. Assigns a CI version code and does not publish to Google
