@@ -14,6 +14,7 @@ on:
       - 'src/shared/core/decks/engine/controls.json'
       - 'scripts/office/**'
       - '.github/workflows/slides-strings.yml'
+      - '.github/actions/fetch-core/**'
       - 'src/shared'
   push:
     branches: [main]
@@ -26,6 +27,7 @@ on:
       - 'src/shared/core/decks/engine/controls.json'
       - 'scripts/office/**'
       - '.github/workflows/slides-strings.yml'
+      - '.github/actions/fetch-core/**'
       - 'src/shared'
 permissions:
   contents: read
@@ -37,8 +39,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/fetch-core
         with:
-          submodules: recursive
+          deploy-key: ${{ secrets.SENKO_CORE_DEPLOY_KEY }}
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'

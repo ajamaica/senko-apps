@@ -1,0 +1,145 @@
+name: senko-core
+# Checks of the shared native core (src/shared, the senko-core submodule) built with this
+# repository's dependency scripts: its licenses, model options, the runtime, and the Code and
+# Images bridges.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/shared'
+      - 'deps/**'
+      - 'scripts/ci/install_rust.sh'
+      - 'scripts/ci/prepare_images_rust.py'
+      - 'scripts/tests/test_senko_core_*'
+      - 'scripts/tests/test_senko_runtime.sh'
+      - 'scripts/tests/test_code_bridge.sh'
+      - 'scripts/tests/test_images_bridge.sh'
+      - 'src/ios/Office/Sheets/senko-core-licenses.txt'
+      - 'src/android/app/src/main/assets/licenses/**'
+      - '.github/actions/fetch-core/**'
+      - '.github/workflows/senko-core.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/shared'
+      - 'deps/**'
+      - 'scripts/ci/install_rust.sh'
+      - 'scripts/ci/prepare_images_rust.py'
+      - 'scripts/tests/test_senko_core_*'
+      - 'scripts/tests/test_senko_runtime.sh'
+      - 'scripts/tests/test_code_bridge.sh'
+      - 'scripts/tests/test_images_bridge.sh'
+      - 'src/ios/Office/Sheets/senko-core-licenses.txt'
+      - 'src/android/app/src/main/assets/licenses/**'
+      - '.github/actions/fetch-core/**'
+      - '.github/workflows/senko-core.yml'
+permissions:
+  contents: read
+concurrency:
+  group: senko-core-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  licenses:
+    # Every crate linked into libsenko_core has an allowed license, and the file both apps
+    # bundle (senko-core-licenses.txt) matches the locked graph. cargo metadata only.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/fetch-core
+        with:
+          deploy-key: ${{ secrets.SENKO_CORE_DEPLOY_KEY }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      # The check reads the crates std links from each target's sysroot rlibs.
+      - run: sh scripts/ci/install_rust.sh aarch64-apple-ios aarch64-apple-ios-sim aarch64-linux-android x86_64-linux-android
+      - run: scripts/tests/test_senko_core_licenses.sh
+        env:
+          SENKO_SKIP_DISK_GUARD: '1'
+
+  model-options:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/fetch-core
+        with:
+          deploy-key: ${{ secrets.SENKO_CORE_DEPLOY_KEY }}
+      - name: Prepare workspace
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy
+          rustup target add --toolchain 1.95.0 aarch64-apple-ios aarch64-linux-android
+          sh deps/prepare_gridcraft_patched.sh
+          sh deps/prepare_wordcraft_patched.sh
+      - name: Contract, payload, and ownership tests
+        run: |
+          cargo +1.95.0 fmt --manifest-path src/shared/core/Cargo.toml -p senko-model-options --check
+          cargo +1.95.0 test --locked --manifest-path src/shared/core/Cargo.toml -p senko-model-options
+          cargo +1.95.0 clippy --locked --manifest-path src/shared/core/Cargo.toml -p senko-model-options --all-targets -- -D warnings
+      - name: Both mobile targets
+        run: |
+          cargo +1.95.0 check --locked --manifest-path src/shared/core/Cargo.toml -p senko-model-options --target aarch64-apple-ios
+          cargo +1.95.0 check --locked --manifest-path src/shared/core/Cargo.toml -p senko-model-options --target aarch64-linux-android
+
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/fetch-core
+        with:
+          deploy-key: ${{ secrets.SENKO_CORE_DEPLOY_KEY }}
+      - name: Prepare Rust and ELF tools
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal --component rustfmt,clippy
+          rustup target add --toolchain 1.95.0 aarch64-apple-ios aarch64-linux-android
+          sudo apt-get update
+          sudo apt-get install -y clang lld qemu-user
+      - name: Runtime tests and independent ELF execution comparison
+        env:
+          SENKO_RUNTIME_QEMU: qemu-aarch64
+        run: sh scripts/tests/test_senko_runtime.sh
+      - name: Check the shared library on both mobile targets
+        run: |
+          cargo +1.95.0 check --locked --manifest-path src/shared/core/Cargo.toml -p senko-runtime -p senko-runtime-bridge --lib --target aarch64-apple-ios
+          cargo +1.95.0 check --locked --manifest-path src/shared/core/Cargo.toml -p senko-runtime -p senko-runtime-bridge --lib --target aarch64-linux-android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-fixtures
+          path: deps/.cache/core-target/runtime-fixtures/
+
+  bridge:
+    # The real workspace and its native C boundary, for the Code and Images engines.
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [code, images]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/build/${{ matrix.engine }}-target
+      CARGO_BUILD_JOBS: '2'
+      RAYON_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/fetch-core
+        with:
+          deploy-key: ${{ secrets.SENKO_CORE_DEPLOY_KEY }}
+      - name: Check native build profile routing
+        run: python3 scripts/tests/test_senko_core_profiles.py
+      - uses: actions/cache@v4
+        with:
+          path: |
+            build/photocraft-rust
+            build/${{ matrix.engine }}-target
+          key: ${{ matrix.engine }}-core-linux-rust-1.95.0-${{ hashFiles('src/shared/core/Cargo.lock', 'src/shared/core/**/Cargo.toml') }}
+      - name: Make room for native build
+        # Host-only Rust and cc; the preinstalled mobile and .NET SDKs are unused.
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet
+          df -h "$GITHUB_WORKSPACE"
+      - name: Prepare pinned compiler
+        run: python3 scripts/ci/prepare_images_rust.py aarch64-linux-android
+      - name: Test real workspace and native C boundary
+        run: sh scripts/tests/test_${{ matrix.engine }}_bridge.sh

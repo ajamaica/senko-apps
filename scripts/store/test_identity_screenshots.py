@@ -99,6 +99,7 @@ class IdentityScreenshotsTest(unittest.TestCase):
         with self.assertRaisesRegex(ids.ScreenshotError, r"missing \['ja'\]"):
             ids.check_locales('iphone', ids.records('iphone', self.root), 'ios')
 
+    @unittest.skipUnless((ids.CAMPAIGN / 'manifest.json').is_file(), 'no screenshot collection; set SENKO_STORE_SCREENSHOTS')
     def test_the_committed_collection_is_ready_for_both_stores(self):
         self.assertEqual(ids.stage_ios(self.out / 'ios'), len(ids.store_locales('ios')) * 12)
         self.assertEqual(ids.stage_android(self.out / 'android', ['tablet7', 'tablet10']),

@@ -1,0 +1,24 @@
+name: Fetch senko-core
+description: Checks out src/shared, the senko-core submodule.
+inputs:
+  deploy-key:
+    description: Read-only deploy key for senko-core. Leave it empty when senko-core is public.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        DEPLOY_KEY: ${{ inputs.deploy-key }}
+      run: |
+        set -euo pipefail
+        if [ -n "$DEPLOY_KEY" ]; then
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_KEY" > "$HOME/.ssh/senko_core"
+          chmod 600 "$HOME/.ssh/senko_core"
+          ssh-keyscan -t ed25519 github.com >> "$HOME/.ssh/known_hosts" 2>/dev/null
+          git config --global url."git@github.com:ajamaica/senko-core.git".insteadOf https://github.com/ajamaica/senko-core.git
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/senko_core -o IdentitiesOnly=yes"
+        fi
+        git submodule update --init src/shared
