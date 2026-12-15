@@ -1,0 +1,27 @@
+name: Release mobile apps
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+concurrency:
+  group: release-stores-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      # Run trusted dispatch code from main, but build the exact release tag.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Start iOS and Android release builds
+        env:
+          BITRISE_API_TOKEN: ${{ secrets.BITRISE_API_TOKEN }}
+          BITRISE_IOS_APP_SLUG: ${{ vars.BITRISE_IOS_APP_SLUG }}
+          BITRISE_ANDROID_APP_SLUG: ${{ vars.BITRISE_ANDROID_APP_SLUG }}
+        run: python3 scripts/ci/dispatch_release.py

@@ -1,0 +1,24 @@
+name: Release pipeline checks
+on:
+  pull_request:
+    paths: ['scripts/ci/**', 'src/ios/bitrise.yml', 'src/android/bitrise.yml', '.github/workflows/release*.yml']
+  push:
+    branches: [main]
+    paths: ['scripts/ci/**', 'src/ios/bitrise.yml', 'src/android/bitrise.yml', '.github/workflows/release*.yml']
+# A newer push to the same PR cancels the older run; main pushes always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install Pillow==11.3.0 PyYAML==6.0.2 ruff
+      - run: python3 -m unittest discover -s scripts/ci -p 'test_release_pipeline.py'
+      - run: ruff check scripts/ci/release_context.py scripts/ci/prepare_store_build.py scripts/ci/dispatch_release.py scripts/ci/test_release_pipeline.py
