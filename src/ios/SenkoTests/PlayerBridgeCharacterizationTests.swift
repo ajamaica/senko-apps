@@ -70,6 +70,17 @@ import AVFoundation
         XCTAssertTrue(GlobalAudioPlayer.shared.isActive(url: url))
     }
 
+    /// The controller `presenter` shows once its animated presentation finished: UIKit drops a dismiss sent mid-transition.
+    private func settledPresentation(on presenter: UIViewController) async throws -> UIViewController {
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            if let shown = presenter.presentedViewController, !shown.isBeingPresented,
+               shown.transitionCoordinator == nil, shown.viewIfLoaded?.window != nil { return shown }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        return try XCTUnwrap(nil as UIViewController?, "presentation never settled")
+    }
+
     func testAudioOpenKeysAndLoadedDuration() async throws {
         let value = try await open(media.audio)
         XCTAssertEqual(Set(value.keys), ["session_id", "file", "media_type", "duration", "codec", "width", "height", "status"])
@@ -254,11 +265,9 @@ import AVFoundation
     func testVideoStackKeepsLowerSessionWhenTopCloses() async throws {
         let initial = BackgroundKeepAliveManager.shared.silentAudioSuspendCount
         let lower = try id(await open(media.clip))
-        try await Task.sleep(nanoseconds: 500_000_000)
-        let lowerController = try XCTUnwrap(root.presentedViewController)
+        let lowerController = try await settledPresentation(on: root)
         let upper = try id(await open(media.silent))
-        try await Task.sleep(nanoseconds: 500_000_000)
-        let upperController = try XCTUnwrap(lowerController.presentedViewController)
+        let upperController = try await settledPresentation(on: lowerController)
         XCTAssertEqual(BackgroundKeepAliveManager.shared.silentAudioSuspendCount, initial + 2)
         upperController.dismiss(animated: false)
         try await Task.sleep(nanoseconds: 100_000_000)

@@ -473,6 +473,11 @@ final class CodeLayoutTests: XCTestCase {
                                              activeTab: 0, phoneTab: "code"), for: recent.id)
         let model = CodeWorkspaceModel(project: recent, coordinator: coordinator)
         let size = CGSize(width: 669, height: 951)
+        // The unfolded Duo's portrait display. A smaller screen (the folded Duo, which CI runs) gives the window its own
+        // insets and side rail, so the panes can't meet a fold down the window's middle there.
+        let screen = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first).bounds
+        try XCTSkipIf(screen.width < size.width || screen.height < size.height,
+                      "needs a display that holds the 669×951 unfolded window; this one is \(screen.size)")
         let window = try hosted(model, size: size)
         try await waitUntil { !model.loading && model.layout == .wide }
         let fold = try XCTUnwrap(CodeLayout.fold(posture: .partiallyOpen, size: size))

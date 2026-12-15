@@ -87,9 +87,11 @@ enum ShellExecutor {
         func append(_ text: String, error: Bool) {
             guard line != nil else { return }
             condition.lock()
-            // Bounded output already caps total delivered text. Discard extra
-            // live lines under UI pressure; final output retains its own cap.
-            if pending.count < 256 { pending.append((text, error)) }
+            // Bounded output already caps total delivered text. Under UI
+            // pressure, drop the oldest waiting lines, so the live view still
+            // ends with the command's last lines; final output keeps its own cap.
+            if pending.count >= 256 { pending.removeFirst() }
+            pending.append((text, error))
             scheduleLocked()
             condition.unlock()
         }

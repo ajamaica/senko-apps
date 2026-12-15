@@ -127,6 +127,9 @@ final class MarkdownNSRenderer {
                 ]))
             }
         }
+        // A paragraph with no strong character (numbers, emoji) continues the one before it, so it stays on an Arabic
+        // reply's side; strong paragraphs keep the direction set above.
+        output.alignParagraphsToContent(otherwise: AppDirection.current)
         return output
     }
 

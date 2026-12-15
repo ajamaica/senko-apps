@@ -356,7 +356,9 @@ final class VideosAskPanelTests: XCTestCase {
         await b.perform { b.snapshot = try await b.worker.create(name: "Other", preset: "landscape", fps: 30); b.open = true; try await b.update() }?.value
         let other = try XCTUnwrap(b.projectID)
         b.close()
-        try await slidesAskWait(30) { !b.open && !b.busy }
+        // Closing renders the project's thumbnail first; on a loaded CI machine the close didn't finish within 30 s.
+        try await slidesAskWait(90) { (!b.open && !b.busy) || b.error != nil }
+        XCTAssertNil(b.error, "closing window B's project")
         addTeardownBlock { @MainActor in
             b.dropAsk()
             b.close()
@@ -466,7 +468,7 @@ final class VideosAskPanelTests: XCTestCase {
         await host.settled()
         XCTAssertEqual(host.state.undo, .available)
         let size = CGSize(width: 1000, height: 800)
-        let window = hosting.host(VideosScreen(model: editor).environment(\.windowSize, size), width: size.width,
+        let window = hosting.host(VideosScreen(model: editor, sideRailOverride: false).environment(\.windowSize, size), width: size.width,
                                   height: size.height, safeArea: false) // an expanded window has no Duo rail inset
         for _ in 0..<100 where hosting.element("videos.ask.panel", in: window) == nil || hosting.element("videos.monitor", in: window) == nil {
             hosting.settle(window, turns: 1)

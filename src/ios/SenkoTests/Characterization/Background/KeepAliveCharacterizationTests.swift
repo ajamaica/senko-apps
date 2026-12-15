@@ -149,6 +149,13 @@ final class KeepAliveCharacterizationTests: XCTestCase {
         UserDefaults.standard.set(2, forKey: "enhancedBackgroundRemindInterval")
         UserDefaults.standard.set(0, forKey: "enhancedBackgroundInterruptionCount")
         tracker.dismiss()
+        // The tracker is shared: an expired background task in another test (ConversationBackgroundBoundaryTests)
+        // leaves an interruption pending. A foreground with keep-alive in effect clears it without counting.
+        bka.enhancedBackgroundEnabled = true
+        bka.backgroundSpeakEnabled = true
+        tracker.checkOnForeground()
+        bka.enhancedBackgroundEnabled = false
+        bka.backgroundSpeakEnabled = false
 
         tracker.checkOnForeground()
         XCTAssertEqual(UserDefaults.standard.integer(forKey: "enhancedBackgroundInterruptionCount"), 0,

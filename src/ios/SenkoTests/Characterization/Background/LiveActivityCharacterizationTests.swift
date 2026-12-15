@@ -51,7 +51,7 @@ final class LiveActivityCharacterizationTests: XCTestCase {
             ("file_edit", "pencil.line", "Edit File"),
             ("read_image", "photo", "Read Image"),
             ("memory", "brain.head.profile", "Memory"),
-            ("text", "bubble.left", "Responding"),
+            ("text", "bubble", "Responding"),
             ("thinking", "lightbulb.max", "Thinking…"),
             ("code_interpret", "chevron.left.forwardslash.chevron.right", "Running code"),
             ("web_search", "ellipsis.circle", "Working"),

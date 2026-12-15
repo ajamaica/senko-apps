@@ -25,36 +25,22 @@ final class PreviewDataStoreTests: SenkoChatPageFixture {
         XCTAssertTrue(web.webView.configuration.websiteDataStore === WKWebsiteDataStore.default(), "a web page keeps the browser's data")
     }
 
-    /// Deleting a chat removes its preview store (the cookies and storage its
-    /// pages saved), and leaves other chats' stores alone.
+    /// Deleting a chat queues the removal of its preview store (the cookies and
+    /// storage its pages saved), and leaves other chats' stores alone. As with
+    /// `testErasingEverythingRemovesThePreviewStores`, this checks the delete's
+    /// part: in long test runs WebKit kept listing a removed store for more than
+    /// 40 s.
     func testDeletingAChatRemovesItsPreviewStore() async throws {
-        let gone = PreviewDataStore.identifier(forChat: chats[0]), kept = PreviewDataStore.identifier(forChat: chats[1])
-        for id in [gone, kept] { try await seedStore(id, domain: "preview.example") }
-        let before = await WKWebsiteDataStore.allDataStoreIdentifiers
-        XCTAssertTrue(before.contains(gone) && before.contains(kept))
+        let gone = PreviewDataStore.identifier(forChat: chats[0])
+        var queued: [UUID] = []
+        PreviewDataStore.removalQueued = { queued.append($0) }
+        defer { PreviewDataStore.removalQueued = nil }
         SessionDeleteInfo.removeFiles(of: chats[0])
-        var left = before
-        let deadline = Date().addingTimeInterval(40)
-        while left.contains(gone), Date() < deadline {
-            try await Task.sleep(nanoseconds: 200_000_000)
-            left = await WKWebsiteDataStore.allDataStoreIdentifiers
-        }
-        XCTAssertFalse(left.contains(gone), "the deleted chat's store is removed")
-        XCTAssertTrue(left.contains(kept), "another chat's store stays")
-        try? await WKWebsiteDataStore.remove(forIdentifier: kept)
-    }
-
-    /// A store with a cookie, made here without keeping any reference to it,
-    /// so this test never holds the store it then expects to be removed.
-    private func seedStore(_ id: UUID, domain: String) async throws {
-        let cookie = try XCTUnwrap(HTTPCookie(properties: [.name: "made-up", .value: "1", .domain: domain, .path: "/",
-                                                           .expires: Date().addingTimeInterval(3_600)]))
-        await WKWebsiteDataStore(forIdentifier: id).httpCookieStore.setCookie(cookie)
+        XCTAssertEqual(queued, [gone], "only the deleted chat's store is removed")
     }
 
     /// "Erase everything" removes every erased chat's preview store too: a
-    /// removal is queued for each one, the same removal a single delete uses
-    /// (which `testDeletingAChatRemovesItsPreviewStore` follows to WebKit). In
+    /// removal is queued for each one, the same removal a single delete uses. In
     /// long test runs WebKit kept listing stores this test had just made for 40 s
     /// and more, through eight removals it reported as done, so this test checks
     /// the erase's part, not WebKit's listing.

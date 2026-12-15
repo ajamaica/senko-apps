@@ -326,7 +326,7 @@ final class ChatScreensHolesTests: XCTestCase {
         _ = host.dump(window)
         XCTAssertEqual(host.node("Revert Compact", in: window)?.traits.contains(.button), true)
         XCTAssertTrue(host.nodes(in: window).contains { $0.label == "Compact Summary" && $0.traits.contains(.header) })
-        let close = host.node(id: "xmark.circle.fill", in: window)
+        let close = host.node("Close", in: window)
         let copy = host.node(id: "doc.on.doc.fill", in: window)
         XCTAssertEqual(close?.traits.contains(.button), true)
         XCTAssertEqual(copy?.traits.contains(.button), true)
@@ -384,14 +384,13 @@ final class ChatScreensHolesTests: XCTestCase {
     }
 
     /// Hole 39: the copy glyph is drawn in the fixed secondary colour, so it stays grey whatever tint the bar's
-    /// buttons take; the close glyph beside it is the one that follows the tint.
+    /// buttons take.
     func testH39_TheCopyGlyphDoesNotFollowTheTint() throws {
         let window = host.host(CompactSummarySheet(summary: "Earlier: a packing list.", onRevert: nil).tint(.red),
                                settleFor: 1.0)
         _ = host.dump(window)
         let copy = try XCTUnwrap(host.node(id: "doc.on.doc.fill", in: window))
-        let close = try XCTUnwrap(host.node(id: "xmark.circle.fill", in: window))
-        try XCTSkipIf(redPixels(in: close.frame, of: window) < 8, "this system does not tint bar buttons, so nothing to tell apart")
+        _ = try XCTUnwrap(host.node("Close", in: window), "the Style close (ink, untinted) is there too")
         XCTAssertLessThan(redPixels(in: copy.frame, of: window), 8, "grey, not the tint")
     }
 

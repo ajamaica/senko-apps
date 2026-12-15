@@ -607,7 +607,7 @@ final class DocsAskPanelTests: XCTestCase {
         let model = try await open()
         let bar = model.keyboardBar
         XCTAssertNotNil(bar.askButton.configuration?.image, "the Senko mark loads")
-        XCTAssertEqual(bar.askButton.configuration?.image?.size, CGSize(width: 19, height: 19), "as big as the symbols beside it")
+        XCTAssertEqual(bar.askButton.configuration?.image?.size, CGSize(width: SenkoIconSize.control, height: SenkoIconSize.control), "as big as the symbols beside it")
         XCTAssertEqual(bar.askButton.accessibilityLabel, "Ask Senko")
         XCTAssertEqual(bar.askButton.accessibilityIdentifier, "office.editor.draft", "the id UI tests key on stays")
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 120))

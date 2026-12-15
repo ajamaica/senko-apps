@@ -29,6 +29,10 @@ final class StreamingStateCharacterisationTests: XCTestCase {
         }.store(in: &bag)
         vm.objectWillChange.sink { [weak self] in self?.events.append("publish") }.store(in: &bag)
         vm.onStreamingUIUpdatesResumed = { [weak self] in self?.events.append("resumedHook") }
+        // With a cloud reply voice configured, the speech observer publishes twice on the next run-loop turn.
+        // That depends on the device's voice settings, not on these tests, so it is drained here.
+        try await Task.sleep(nanoseconds: 50_000_000)
+        events = []
     }
 
     override func tearDown() async throws {
@@ -243,7 +247,7 @@ final class StreamingStateCharacterisationTests: XCTestCase {
     // MARK: Goldens
 
     static let suspendedGolden = """
-        live first text: [publish, publish, filled(0), scroll] suspended=false transition=false blocks=["\\"Hel\\"+md", "\\"out\\"", "\\"old\\""]
+        live first text: [filled(0), scroll] suspended=false transition=false blocks=["\\"Hel\\"+md", "\\"out\\"", "\\"old\\""]
         live, no scroll requested: [] suspended=false transition=false blocks=["\\"Hello\\"+md", "\\"out\\"", "\\"old\\""]
         live, not near bottom: [publish] suspended=false transition=false blocks=["\\"Hello\\"+md", "\\"out\\"", "\\"new\\"+md"]
         out of range: [publish] suspended=false transition=false blocks=["\\"Hello\\"+md", "\\"out\\"", "\\"new\\"+md"]
@@ -256,7 +260,7 @@ final class StreamingStateCharacterisationTests: XCTestCase {
         flush with nothing deferred: [] suspended=true transition=false blocks=["\\"Hello world\\"+md+attr", "\\"out\\"", "\\"newer\\"+md"]
         """
     static let transitionGolden = """
-        publish: [publish, publish, publish] suspended=false transition=false blocks=["\\"\\"", "\\"out\\"", "\\"old\\""]
+        publish: [publish] suspended=false transition=false blocks=["\\"\\"", "\\"out\\"", "\\"old\\""]
         transition: [] suspended=true transition=true blocks=["\\"\\"", "\\"out\\"", "\\"old\\""]
         publish + stream while switching: [] suspended=true transition=true blocks=["\\"\\"", "\\"out\\"", "\\"old\\""]
         scroll resume during switch: [filled(0), scroll, resumedHook, publish] suspended=false transition=true blocks=["\\"while switching\\"+md+attr", "\\"out\\"", "\\"old\\""]
@@ -270,7 +274,7 @@ final class StreamingStateCharacterisationTests: XCTestCase {
         cache empty: md=false attr=false; filled: md=true attr="bold"
         """
     static let thinkingGolden = """
-        draft, group default medium: current=high pending=nil stored=nil [publish, publish]
+        draft, group default medium: current=high pending=nil stored=nil []
         draft picks ultra: current=max pending=max stored=nil [publish]
         draft picks low: current=high pending=low stored=nil [publish]
         draft picks off while switching: current=off pending=off stored=nil []
