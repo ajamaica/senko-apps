@@ -523,7 +523,7 @@ final class VideoTimelineTests: XCTestCase {
         XCTAssertEqual(cache.fetches, before, "a scroll inside the same segments reads nothing")
     }
 
-    /// Segments are drawn by time, not by peak count (Greptile on #702): 301 seconds at a 512-point bucket read 300 seconds
+    /// Segments are drawn by time, not by peak count: 301 seconds at a 512-point bucket read 300 seconds
     /// as 170 peaks and the last second as 16 (the floor), and that second's bars take 1/301 of the tile, not 16/186.
     func testShortTailSegmentDrawnAtItsWidth() {
         let clip = clip(frames: 24 * 301, media: nil)

@@ -143,7 +143,7 @@ final class GoogleSignInRetirementTests: XCTestCase {
         XCTAssertEqual(ProviderKeychainHelper.loadAPIKey(instanceId: other), "keep")
     }
 
-    /// Greptile on #511: the detail screen's endpoint draft must not restore
+    /// The detail screen's endpoint draft must not restore
     /// the Antigravity endpoint that the conversion cleared.
     func testStaleEndpointDraftCannotRestoreTheClearedURL() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("google-endpoint-\(UUID().uuidString)")

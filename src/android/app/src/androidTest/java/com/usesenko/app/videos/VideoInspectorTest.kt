@@ -421,8 +421,8 @@ class VideoInspectorTest {
     }
 
     /** Editing tools › Keyframe graph with a keyframe chosen and its interpolation changed but not applied: another
-     *  inspector tab, then compact, then wide again show the same keyframe and the unapplied Hold (Greptile on #702: the
-     *  page's choices were the host's `remember`). Back to the list and in again starts fresh. */
+     *  inspector tab, then compact, then wide again show the same keyframe and the unapplied Hold (the
+     *  page's choices once lived in the host's `remember`). Back to the list and in again starts fresh. */
     @Test fun toolsDraftsSurviveTabAndWideToCompact() {
         run("effects.apply", JSONObject().put("clips", JSONArray().put(clip)).put("effect", "tint"))
         node("videos.tool.tools").performClick(); idle()

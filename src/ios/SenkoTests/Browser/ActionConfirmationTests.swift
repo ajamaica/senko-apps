@@ -213,7 +213,7 @@ final class ActionConfirmationTests: XCTestCase {
     /// invocation, which a unit test can't drive, so this pins the bound.
     /// The shell's outer wait covers the action, the tab's serial-gate wait (an action behind another whose card is up),
     /// the time a card may sit in the queue (PermissionGate's not-after for a
-    /// browser card, the same timeout it is given) and the card's own answer window (Greptile r1). Android twin:
+    /// browser card, the same timeout it is given) and the card's own answer window. Android twin:
     /// BrowserActionGuardTest.shellWaitCoversActionQueueAndCard.
     func testShellWaitCoversActionAndCard() {
         XCTAssertEqual(BrowserActionGuard.answerSeconds, 120)

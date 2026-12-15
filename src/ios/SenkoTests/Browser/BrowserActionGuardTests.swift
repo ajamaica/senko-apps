@@ -337,7 +337,7 @@ final class BrowserActionGuardTests: XCTestCase {
         XCTAssertEqual(confirmer.asked.count, 1)
     }
 
-    // MARK: Greptile r1 (P1: approval bound to the control)
+    // MARK: Approval bound to the control
 
     /// A login form whose fixed button at (60, 40) is the coordinate click's target.
     private static func loginForm(_ button: String) -> String {

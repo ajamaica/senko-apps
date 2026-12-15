@@ -139,7 +139,7 @@ final class CameraTaskTests: XCTestCase {
         XCTAssertEqual(session(.unknown, downloading: pair, visible: nil), pair)
     }
 
-    /// Greptile #1312: a download's session outlives a change of target or detected language; it then owns nothing.
+    /// A download's session outlives a change of target or detected language; it then owns nothing.
     func testTranslationSessionOwnsOnlyTheVisiblePair() {
         let pair = CameraLanguagePair(source: "es", target: "en")
         XCTAssertTrue(CameraTranslationGate.owns(pair, visible: pair))

@@ -347,7 +347,7 @@ class BrowserActionGuardTest {
     }
 
     /**
-     * Greptile r1 (P1): the control under a coordinate changes from "Show password" (a type=button in a login form:
+     * The control under a coordinate changes from "Show password" (a type=button in a login form:
      * sensitive, doesn't submit) to "Sign in" (submit) while the card is up. Both reads give Sensitive(host), but the
      * approval was for the other control: declined, nothing clicked, no second card. The intents are what the shared
      * submit-intent script returns for those controls (iOS runs it on a real page: testCoordinateControlChangeDuringCardDeclines).
@@ -465,7 +465,7 @@ class BrowserActionGuardTest {
     }
 
     /**
-     * Greptile r1 (P2): the shell's outer wait covers the action, the tab's lane wait (an action behind another whose card
+     * The shell's outer wait covers the action, the tab's lane wait (an action behind another whose card
      * is up), the time a card may wait in the queue (confirmAnswer's not-after, the same [BrowserActionGuard.TIMEOUT_MS]
      * it is given) and the card's own answer window. iOS twin:
      * ActionConfirmationTests.testShellWaitCoversActionAndCard.

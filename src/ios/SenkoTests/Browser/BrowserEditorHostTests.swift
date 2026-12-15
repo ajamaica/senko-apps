@@ -447,7 +447,7 @@ final class BrowserEditorHostTests: XCTestCase {
         XCTAssertEqual(after, "ada@example.com")
     }
 
-    // MARK: Greptile r1 (P1: a closed panel changes nothing)
+    // MARK: A closed panel changes nothing
 
     private func until(_ condition: () -> Bool) async throws {
         for _ in 0..<300 where !condition() { try await Task.sleep(nanoseconds: 10_000_000) }

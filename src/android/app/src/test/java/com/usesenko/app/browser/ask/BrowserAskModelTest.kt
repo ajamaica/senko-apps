@@ -168,7 +168,7 @@ class BrowserAskModelTest {
         assertSame("the pool went back to the Home browser", own, vm.browserTabPool)
     }
 
-    /** Greptile #1309: the app going to the background closes a minimized panel too (the panel's own binding left with it). */
+    /** The app going to the background closes a minimized panel too (the panel's own binding left with it). */
     @Test fun testBackgroundClosesAMinimizedPanel() {
         val owner = object : androidx.lifecycle.LifecycleOwner {
             val registry = androidx.lifecycle.LifecycleRegistry.createUnsafe(this)
