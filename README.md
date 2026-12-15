@@ -1,4 +1,8 @@
-# Senko
+<p align="center">
+  <img src="docs/images/readme/senko-cat.png" width="120" alt="Senko's cat">
+</p>
+
+<h1 align="center">Senko</h1>
 
 Senko is a personal AI computer for your phone, on iOS and Android. Tell it what
 you need and it does the work: it writes and runs code in an on-device Linux
