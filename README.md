@@ -22,6 +22,19 @@ anyone to read, change and build on. You choose the model: a provider you
 trust, or a model that runs on the device, so the whole loop can stay on your
 phone.
 
+### Subscriptions are optional
+
+The App Store and Google Play builds connect to Senko's backend and offer paid
+subscriptions (Plus, Pro and Max) and credit refills. They give people an easy
+way to start, with a ready-to-use model and no API keys to set up, and they
+support the project.
+
+They are completely optional and never required. The agent, its tools and the
+apps work with your own provider keys or an on-device model, and a build from
+this repository needs no Senko account or subscription. A few online services,
+such as publishing a website, use the backend, which is not part of this
+repository.
+
 <table>
   <tr>
     <td align="center"><img src="docs/images/readme/home.jpg" width="250" alt="Senko's Home screen: an Ask Senko box, shortcuts to Camera, Browser, Files, Voice, Office and Production, and recent work"><br><b>Home</b><br>Ask for anything, or start from an app.</td>
