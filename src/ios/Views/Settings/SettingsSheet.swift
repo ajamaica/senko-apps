@@ -12,10 +12,13 @@ struct SettingsSheet<Appearance: View, ChatPreferences: View, EraseConversations
 
     @ViewBuilder
     private var simpleSettings: some View {
+        // The plan card is the section's header, not a row: the list clips its rows to the section's own corner, which
+        // is wider than the card's and cut the card's border off at the corners.
         Section {
+        } header: {
             SenkoSettingsPlanCard()
+                .textCase(nil)
                 .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
         }
         Section("Your Senko") {
             NavigationLink(value: SettingsDestination.aiConnection) { settingsLabel("AI connection", icon: "lock", detail: "Senko & custom providers") }
