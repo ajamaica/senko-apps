@@ -31,7 +31,7 @@ struct AboutView: View {
                 Text("Senko is also open source, licensed under the GNU General Public License v3 (GPLv3).")
                     .senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
                 // Upstream license notice, kept verbatim in every locale.
-                Text(verbatim: "Based on OpenMinis © its contributors, GPLv3.")
+                Text(verbatim: "Based on the great work of OpenMinis © its contributors, GPLv3.")
                     .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 Link(destination: Self.sourceURL) {
                     SenkoSettingsRowLabel(title: "Senko source code", symbol: "chevron.left.forwardslash.chevron.right")
