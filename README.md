@@ -113,6 +113,6 @@ Then follow [BUILDING.md](BUILDING.md). To contribute, read
 ## License
 
 Senko is free software under the [GNU General Public License v3](LICENSE).
-It includes code from OpenMinis (GPL v3), whose copyright notices are kept.
+It began as a fork of OpenMinis (GPL v3), whose copyright notices are kept.
 Bundled components keep their own licenses: see
 [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

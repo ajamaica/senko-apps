@@ -3485,7 +3485,7 @@
     <!-- AboutScreen: "Open source" section text -->
     <string name="about_open_source_body">Senko is also open source, licensed under the GNU General Public License v3 (GPLv3).</string>
     <!-- AboutScreen: upstream license notice, kept verbatim in every locale -->
-    <string name="about_openminis_notice" translatable="false">Includes code from OpenMinis © its contributors, GPLv3.</string>
+    <string name="about_openminis_notice" translatable="false">Based on OpenMinis © its contributors, GPLv3.</string>
     <!-- AboutScreen: link row to the source code -->
     <string name="about_source_code">Senko source code</string>
     <!-- SettingsScreen: On device section row opening backup & restore -->
