@@ -623,6 +623,16 @@ struct StyleGalleryView: View {
                     SenkoChip(key("Normal"), systemImage: "tag", isSelected: false) {}
                     SenkoChip(key("Disabled"), systemImage: "tag", isSelected: false) {}.disabled(true)
                 }
+                state("compact shortcuts beside a circular action") {
+                    HStack(spacing: SenkoSpace.s6) {
+                        SenkoChip(key("Add an event"), systemImage: "calendar", isSelected: false) {}.compactIcon()
+                        SenkoCircleButton("plus", label: key("Explore tasks"), ember: true) {}
+                    }
+                }
+                state("wrapped compact shortcut") {
+                    SenkoChip(key("Organize the files from last week"), systemImage: "folder", isSelected: false) {}
+                        .compactIcon().frame(maxWidth: SenkoControl.hitArea * 4)
+                }
                 state("status form (and icon alone)") {
                     HStack(spacing: SenkoSpace.s8) {
                         SenkoChip(status: Text(verbatim: "Python · Build Mac"), systemImage: "server.rack") {}

@@ -3,6 +3,8 @@ package com.usesenko.app.ui.style
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import com.usesenko.app.ui.components.SenkoCircleTone
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.PlayArrow
 import com.usesenko.app.ui.components.SenkoFitText
@@ -194,6 +196,11 @@ internal val componentSections: Map<String, @Composable GalleryState.() -> Unit>
                 SenkoActionButton("Problems 3", Icons.Outlined.Info, none, kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact,
                     onClickLabel = "Opens Problems")
             }
+            State("Wrapped forward label") {
+                SenkoActionButton("Find the plan that suits the way you work", Icons.AutoMirrored.Outlined.ArrowForward,
+                    none, modifier = Modifier.widthIn(max = SenkoControl.hitArea * 4),
+                    arrangement = com.usesenko.app.ui.components.SenkoActionArrangement.Forward, fullWidth = false)
+            }
             State("Forward") {
                 SenkoActionButton("Next", Icons.AutoMirrored.Outlined.ArrowForward, none, modifier = Modifier.fillMaxWidth(),
                     arrangement = com.usesenko.app.ui.components.SenkoActionArrangement.Forward)
@@ -234,6 +241,16 @@ internal val componentSections: Map<String, @Composable GalleryState.() -> Unit>
         Wrap {
             State("Normal") { SenkoChip("Photos", Icons.Outlined.Star, selected = false, onClick = none) }
             State("Selected") { SenkoChip("Photos", Icons.Outlined.Star, selected = true, onClick = none) }
+            State("Compact shortcuts beside a circular action") {
+                Row(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s6), verticalAlignment = Alignment.CenterVertically) {
+                    SenkoChip("Add an event", Icons.Outlined.Add, null, none, Modifier.weight(1f, fill = false), compactIcon = true)
+                    SenkoCircleButton(Icons.Outlined.Add, "Explore tasks", none, tone = SenkoCircleTone.Ember)
+                }
+            }
+            State("Wrapped compact shortcut") {
+                SenkoChip("Organize the files from last week", Icons.Outlined.Folder, null, none,
+                    Modifier.widthIn(max = SenkoControl.hitArea * 4), compactIcon = true)
+            }
             State("Tap to toggle") { SenkoChip("Videos", Icons.Outlined.Info, selected = chipOn, onClick = { chipOn = !chipOn }) }
             State("Action, disabled; ember icon") {
                 Row(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {

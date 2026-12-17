@@ -1147,6 +1147,27 @@ final class SenkoHomeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start task"].waitForExistence(timeout: 5))
     }
     @MainActor
+    func testExploreStaysBesideAWrappedShortcut() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-launchScreen", "3", "-permissionWelcomeCompletedV2", "YES",
+                               "-homeTaskPinsV1", "document", "-fontSettings.appBaseScale", "0",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launch()
+        let explore = app.buttons["Explore tasks"]
+        let shortcut = app.buttons["Summarize a document"]
+        XCTAssertTrue(explore.waitForExistence(timeout: 30))
+        XCTAssertTrue(shortcut.exists)
+        let pin = shortcut.frame
+        let plus = explore.frame
+        XCTAssertGreaterThan(pin.height, plus.height)
+        XCTAssertGreaterThanOrEqual(plus.width, 48)
+        XCTAssertGreaterThanOrEqual(plus.height, 48)
+        XCTAssertLessThanOrEqual(pin.maxX, plus.minX)
+        XCTAssertEqual(pin.midY, plus.midY, accuracy: 1)
+    }
+
+    @MainActor
     func testStarterOpensAnEditableDraftWithoutSending() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3", "-permissionWelcomeCompletedV2", "YES"]

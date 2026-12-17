@@ -63,6 +63,7 @@ import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoType
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import org.junit.Assert.*
 import org.junit.Rule
@@ -160,6 +161,66 @@ class StyleComponentTest {
         compose.onNodeWithTag("go").performClick()
         assertEquals(0, clicks)
         compose.onNodeWithTag("go").assertIsNotEnabled()
+    }
+
+    @Test fun compactShortcutKeepsItsTouchTargetAndLongPress() {
+        var taps = 0
+        themed {
+            SenkoChip("Add an event", Icons.Outlined.Add, selected = null, onClick = { taps++ },
+                compactIcon = true, onLongClick = {}, onLongClickLabel = "Edit shortcut", modifier = Modifier.testTag("shortcut"))
+        }
+        val chip = compose.onNodeWithTag("shortcut")
+        assertEquals(48f, chip.heightDp(), 0.5f)
+        assertEquals(40f, compose.onNodeWithTag("senko-chip-visual", useUnmergedTree = true).heightDp(), 0.5f)
+        assertEquals("Edit shortcut", chip.fetchSemanticsNode().config.getOrNull(SemanticsActions.OnLongClick)?.label)
+        // The top of the hit area lies outside the visible outline.
+        chip.performTouchInput { click(androidx.compose.ui.geometry.Offset(center.x, 2f)) }
+        compose.runOnIdle { assertEquals(1, taps) }
+    }
+
+    @Test fun scrollingToolbarChipStillFitsItsWholeLabel() {
+        themed {
+            Row(Modifier.width(120.dp).horizontalScroll(rememberScrollState())) {
+                SenkoChip("Organize the files from last week", Icons.Outlined.Info, selected = null, onClick = {},
+                    singleLine = true, trailing = Icons.Outlined.Close)
+                SenkoActionButton("View all files", Icons.Outlined.Add, {},
+                    arrangement = SenkoActionArrangement.Forward, fullWidth = false)
+            }
+        }
+        for (label in listOf("Organize the files from last week", "View all files")) {
+            val title = laidOut(label)
+            assertFalse(label, title.hasVisualOverflow)
+            assertFalse(label, title.isLineEllipsized(0))
+        }
+    }
+
+    @Test fun wrappedControlsKeepTrailingIconsAtFullWidth() {
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        themed {
+            CompositionLocalProvider(LocalLayoutDirection provides direction,
+                LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                Column(Modifier.width(200.dp).verticalScroll(rememberScrollState())) {
+                    SenkoChip("Organize the files from last week", Icons.Outlined.Info, selected = null, onClick = {},
+                        compactIcon = true, trailing = Icons.Outlined.Close, modifier = Modifier.testTag("chip"))
+                    SenkoActionButton("Find the plan that suits you", Icons.Outlined.Add, {},
+                        arrangement = SenkoActionArrangement.Forward, fullWidth = false, modifier = Modifier.testTag("action"))
+                }
+            }
+        }
+        for (layout in listOf(LayoutDirection.Ltr, LayoutDirection.Rtl)) {
+            compose.runOnIdle { direction = layout }
+            compose.waitForIdle()
+            val trailing = compose.onNodeWithTag("senko-chip-trailing", useUnmergedTree = true)
+            val forward = compose.onNodeWithTag("senko-action-icon", useUnmergedTree = true)
+            assertEquals(16f, trailing.widthDp(), 0.5f)
+            assertEquals(18f, forward.widthDp(), 0.5f)
+            for ((tag, icon) in listOf("chip" to trailing, "action" to forward)) {
+                val face = compose.onNodeWithTag(tag)
+                assertTrue(face.heightDp() > 48)
+                val right = icon.fetchSemanticsNode().boundsInRoot.center.x > face.fetchSemanticsNode().boundsInRoot.center.x
+                assertEquals(layout == LayoutDirection.Ltr, right)
+            }
+        }
     }
 
     @Test fun chipIconButtonSegmentedAreAtLeast48() {
@@ -394,9 +455,10 @@ class StyleComponentTest {
                 }
             }
         }
-        val icon = compose.onNodeWithTag("chip", useUnmergedTree = true).onChildren().filterToOne(hasTestTag("senko-chip-icon"))
+        val inChip = hasAnyAncestor(hasTestTag("chip"))
+        val icon = compose.onNode(hasTestTag("senko-chip-icon") and inChip, useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
-        val label = compose.onNodeWithTag("chip", useUnmergedTree = true).onChildren().filterToOne(hasText("Label"))
+        val label = compose.onNode(hasText("Label") and inChip, useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot
         assertTrue("icon should be right of label in RTL", icon.left >= label.right - 0.5f)
     }
@@ -1005,7 +1067,7 @@ class StyleComponentTest {
     }
 
     @Test fun checkboxIsACheckboxInStyleColours() {
-        var on by mutableStateOf(false)
+        var on by mutableStateOf(true)
         var colors: List<Color> = emptyList()
         themed {
             val scheme = MaterialTheme.colorScheme
@@ -1015,17 +1077,14 @@ class StyleComponentTest {
                 SenkoCheckbox(true, null, Modifier.testTag("delete"), destructive = true)
             }
         }
+        // Sample the resting fills before the tap can draw a ripple over the checkbox.
+        compose.waitForIdle()
+        assertTrue("ember fill", colors[0].toArgb() in pixelsOf("box").colours())
+        assertTrue("error fill", colors[1].toArgb() in pixelsOf("delete").colours())
+        compose.onNodeWithTag("box").assertIsOn().performClick()
         compose.onNodeWithTag("box").assertIsOff().performClick()
         compose.onNodeWithTag("box").assertIsOn()
         compose.runOnIdle { assertTrue(on) }
-        // Checked fills ember; the destructive form fills error.
-        fun has(tag: String, colour: Color): Boolean {
-            val pixels = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
-            val argb = colour.toArgb()
-            return (0 until pixels.width).any { x -> (0 until pixels.height).any { y -> pixels.getPixel(x, y) == argb } }
-        }
-        assertTrue("ember fill", has("box", colors[0]))
-        assertTrue("error fill", has("delete", colors[1]))
     }
 
     @Test fun menuItemIsOneClickableNodeNamedByItsLabelAtLeast48Tall() {

@@ -9,13 +9,14 @@ import SwiftUI
 struct SenkoCircleButton: View {
     let symbol: String
     let spoken: Text
+    private var ember = false
     var filled = false
     var progress: Double?
     var glyphSize: CGFloat = SenkoControl.Circle.glyph
     let action: () -> Void
 
-    init(_ symbol: String, label: LocalizedStringKey, action: @escaping () -> Void) {
-        self.symbol = symbol; self.spoken = Text(label); self.action = action
+    init(_ symbol: String, label: LocalizedStringKey, ember: Bool = false, action: @escaping () -> Void) {
+        self.symbol = symbol; self.spoken = Text(label); self.ember = ember; self.action = action
     }
 
     /// The filled form (see above), spoken as `spoken` (already localized: Play's title changes with its state).
@@ -31,7 +32,7 @@ struct SenkoCircleButton: View {
                 .buttonStyle(SenkoCircleFilledStyle(progress: progress, glyphSize: glyphSize))
                 .accessibilityLabel(spoken)
         } else {
-            Button(action: action) { SenkoCircleLabel(symbol: symbol) }
+            Button(action: action) { SenkoCircleLabel(symbol: symbol, ember: ember) }
                 .buttonStyle(.plain).accessibilityLabel(spoken)
         }
     }

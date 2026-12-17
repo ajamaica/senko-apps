@@ -13,12 +13,15 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import com.usesenko.app.ui.theme.SenkoBorder
 import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.SenkoOpacity
@@ -59,6 +63,7 @@ import com.usesenko.app.ui.theme.SenkoOpacity
  * [enabled] false dims the chip to `opacity.disabled` and ignores taps (an action that does not apply now: Videos' clip
  * bar). [emberIcon] draws the icon in primary (ember): the Senko mark on Senko's own action, or an action row whose
  * glyphs were ember (Videos' clip bar); the label stays ink.
+ * [compactIcon] draws the icon form at least 40 dp high in a 48 dp target, beside a circular action on Home.
  * [singleLine] keeps the label on one line at every text size (Videos' clip bar, a row that must not grow).
  * [role] is what TalkBack hears the chip as (see [SenkoChipRole]): a button by default; [SenkoChipRole.Switch] for an
  * on/off option (Photos' Auto-Select and Snap), [SenkoChipRole.Radio] for one of an exclusive set (Selection's shape
@@ -87,12 +92,14 @@ fun SenkoChip(
     role: SenkoChipRole = SenkoChipRole.Button,
     singleLine: Boolean = false,
     status: Boolean = false,
+    compactIcon: Boolean = false,
 ) {
     require(value || icon != null || leading != null) { "Only the value form of SenkoChip goes without an icon" }
     require(!status || (selected == null && icon != null)) { "The status form of SenkoChip is an action with an icon" }
     require(role == SenkoChipRole.Button || selected != null) { "A switch or radio SenkoChip needs a selected state" }
     val colors = MaterialTheme.colorScheme
     val on = selected == true
+    val outline = RoundedCornerShape(SenkoRadius.xl)
     if (value) {
         // The press ripple is clipped to the drawn capsule, not the 48 dp touch area.
         val presses = remember { MutableInteractionSource() }
@@ -106,10 +113,10 @@ fun SenkoChip(
             contentAlignment = Alignment.Center,
         ) {
             Box(
-                Modifier.heightIn(min = SenkoControl.Action.compactHeight).clip(CircleShape)
-                    .background(if (on) colors.surfaceContainerHigh else colors.surfaceContainer, CircleShape)
+                Modifier.heightIn(min = SenkoControl.Action.compactHeight).clip(outline)
+                    .background(if (on) colors.surfaceContainerHigh else colors.surfaceContainer, outline)
                     .indication(presses, LocalIndication.current)
-                    .then(if (on) Modifier else Modifier.border(SenkoBorder.regular, colors.outlineVariant, CircleShape))
+                    .then(if (on) Modifier else Modifier.border(SenkoBorder.regular, colors.outlineVariant, outline))
                     .padding(horizontal = SenkoSpace.s8, vertical = SenkoSpace.s8),
                 contentAlignment = Alignment.Center,
             ) {
@@ -137,38 +144,56 @@ fun SenkoChip(
         }
         return
     }
-    Row(
-        modifier.defaultMinSize(minWidth = SenkoControl.hitArea).heightIn(min = SenkoControl.hitArea).alpha(if (enabled) 1f else SenkoOpacity.disabled)
-            .clip(CircleShape)
-            .background(if (on) colors.surfaceContainerHigh else colors.surfaceContainer, CircleShape)
-            .then(if (on) Modifier else Modifier.border(SenkoBorder.regular, colors.outlineVariant, CircleShape))
-            .then(
-                when {
-                    // A switch: TalkBack hears "switch" and on or off (no selected state on top of it).
-                    role == SenkoChipRole.Switch -> Modifier.toggleable(on, enabled = enabled, role = Role.Switch) { onClick() }
-                    // A radio button: selectable gives the selected state with the role.
-                    role == SenkoChipRole.Radio -> Modifier.selectable(on, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-                    onLongClick == null -> Modifier.clickable(enabled = enabled, role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
-                    else -> Modifier.combinedClickable(enabled = enabled, role = Role.Button, onClick = onClick, onClickLabel = onClickLabel, onLongClick = onLongClick,
-                        onLongClickLabel = onLongClickLabel)
-                },
-            ).then(if (selected == null || role != SenkoChipRole.Button) Modifier else Modifier.semantics { this.selected = selected })
+    // The outer target owns gestures. Draw feedback on the face, including when it is smaller than the target.
+    val presses = remember { MutableInteractionSource() }
+    val gesture = when {
+        role == SenkoChipRole.Switch -> Modifier.toggleable(on, presses, indication = null, enabled = enabled, role = Role.Switch) { onClick() }
+        role == SenkoChipRole.Radio -> Modifier.selectable(on, presses, indication = null, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+        onLongClick == null -> Modifier.clickable(presses, indication = null, enabled = enabled, role = Role.Button,
+            onClickLabel = onClickLabel, onClick = onClick)
+        else -> Modifier.combinedClickable(presses, indication = null, enabled = enabled, role = Role.Button, onClick = onClick,
+            onClickLabel = onClickLabel, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel)
+    }
+    val side = when {
+        leading != null -> SenkoSpace.s8
+        compactIcon -> SenkoSpace.s10
+        else -> SenkoSpace.s14
+    }
+    Box(
+        modifier.defaultMinSize(minWidth = SenkoControl.hitArea).heightIn(min = SenkoControl.hitArea)
+            .alpha(if (enabled) 1f else SenkoOpacity.disabled)
+            .then(gesture)
+            .then(if (selected == null || role != SenkoChipRole.Button) Modifier else Modifier.semantics { this.selected = selected })
             .then(if (showsLabel) Modifier else Modifier.semantics { contentDescription = label })
-            .padding(horizontal = if (leading != null) SenkoSpace.s8 else SenkoSpace.s14, vertical = SenkoSpace.s8),
-        verticalAlignment = Alignment.CenterVertically,
+            .then(if (compactIcon) Modifier.wrapContentHeight() else Modifier),
+        propagateMinConstraints = true,
     ) {
-        if (leading != null) Box(Modifier.testTag("senko-chip-leading"), contentAlignment = Alignment.Center) { leading() }
-        else Icon(requireNotNull(icon), null, Modifier.size(SenkoIconSize.control).testTag("senko-chip-icon"), tint = if (emberIcon) colors.primary else colors.onSurface)
-        if (showsLabel) {
-            Spacer(Modifier.width(SenkoSpace.s8))
-            if (leading != null) Text(label, Modifier.weight(1f, fill = false), style = SenkoType.emphasis(SenkoType.footnote), color = colors.onSurface,
-                maxLines = 1, overflow = TextOverflow.Ellipsis)
-            else if (singleLine) Text(label, style = SenkoType.emphasis(SenkoType.footnote), color = colors.onSurface, maxLines = 1, softWrap = false)
-            else Text(label, style = SenkoType.emphasis(SenkoType.footnote), color = colors.onSurface)
-        }
-        if (trailing != null) {
-            Spacer(Modifier.width(SenkoSpace.s4))
-            Icon(trailing, null, Modifier.size(SenkoIconSize.inline).testTag("senko-chip-trailing"), tint = colors.onSurfaceVariant)
+        Row(
+            Modifier.heightIn(min = if (compactIcon) SenkoControl.Action.compactHeight else SenkoControl.hitArea)
+                // A scrolling toolbar offers infinite width. Give the weighted label its natural width there.
+                .then(if (trailing != null) Modifier.width(IntrinsicSize.Max) else Modifier)
+                .then(if (compactIcon) Modifier.testTag("senko-chip-visual") else Modifier)
+                .clip(outline)
+                .background(if (on) colors.surfaceContainerHigh else colors.surfaceContainer, outline)
+                .indication(presses, LocalIndication.current)
+                .then(if (on) Modifier else Modifier.border(SenkoBorder.regular, colors.outlineVariant, outline))
+                .padding(horizontal = side, vertical = SenkoSpace.s8),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (leading != null) Box(Modifier.testTag("senko-chip-leading"), contentAlignment = Alignment.Center) { leading() }
+            else Icon(requireNotNull(icon), null, Modifier.size(SenkoIconSize.control).testTag("senko-chip-icon"), tint = if (emberIcon) colors.primary else colors.onSurface)
+            if (showsLabel) {
+                Spacer(Modifier.width(if (compactIcon) SenkoSpace.s6 else SenkoSpace.s8))
+                // Measure both glyphs before allocating space to the title.
+                Text(label, if (trailing != null) Modifier.weight(1f, fill = false) else Modifier,
+                    style = SenkoType.emphasis(SenkoType.footnote),
+                    color = colors.onSurface, maxLines = if (leading != null || singleLine) 1 else Int.MAX_VALUE,
+                    overflow = if (leading != null || singleLine) TextOverflow.Ellipsis else TextOverflow.Clip)
+            }
+            if (trailing != null) {
+                Spacer(Modifier.width(SenkoSpace.s4))
+                Icon(trailing, null, Modifier.size(SenkoIconSize.inline).testTag("senko-chip-trailing"), tint = colors.onSurfaceVariant)
+            }
         }
     }
 }

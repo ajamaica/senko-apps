@@ -1,7 +1,7 @@
 import SwiftUI
 
 #if DEBUG
-/// The value chip's drawn capsule, for tests that check it is 40 inside the 48 touch area.
+/// The chip's drawn outline, for tests that check it is 40 inside the 48 touch area.
 struct SenkoChipDrawnKey: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
@@ -26,6 +26,7 @@ struct SenkoChip: View {
     private var emberSelected = false
     /// The status form (see `init(status:systemImage:showsLabel:action:)`).
     private var status = false
+    private var compact = false
     private var showsLabel = true
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
@@ -107,10 +108,10 @@ struct SenkoChip: View {
         Button(action: action) {
             title.senkoType(.footnote, emphasis: true).fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(SenkoColor.ink)
-                .padding(.horizontal, SenkoSpace.s8)
+                .padding(SenkoSpace.s8)
                 .frame(minHeight: SenkoControl.Action.compactHeight)
-                .background(isSelected ? selectedFill : SenkoColor.surface, in: Capsule())
-                .overlay { if !isSelected { Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular) } }
+                .background(isSelected ? selectedFill : SenkoColor.surface, in: chipOutline)
+                .overlay { if !isSelected { chipOutline.strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular) } }
                 .chipDrawnAnchor()
                 .frame(minHeight: SenkoControl.hitArea)
                 .contentShape(Rectangle())
@@ -133,20 +134,30 @@ struct SenkoChip: View {
         emberSelected ? SenkoColor.ember.opacity(SenkoOpacity.toneFill) : SenkoColor.raised
     }
 
+    /// Match the 40-point face of a neighbouring circle while keeping the full 48-point hit area.
+    func compactIcon() -> SenkoChip {
+        var chip = self
+        chip.compact = true
+        return chip
+    }
+
     private var iconBody: some View {
         Button(action: action) {
-            HStack(spacing: SenkoSpace.s8) {
+            HStack(spacing: compact ? SenkoSpace.s6 : SenkoSpace.s8) {
                 icon
                     .accessibilityHidden(true)
                     .chipIconAnchor()
                 title.senkoType(.footnote, emphasis: true).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(isSelected && emberSelected ? SenkoColor.ember : SenkoColor.ink)
-            .padding(.horizontal, SenkoSpace.s14).padding(.vertical, SenkoSpace.s8)
-            .frame(minHeight: SenkoControl.hitArea)
-            .background(isSelected ? selectedFill : SenkoColor.surface, in: Capsule())
-            .overlay { if !isSelected { Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular) } }
-            .contentShape(Capsule())
+            .padding(.horizontal, compact ? SenkoSpace.s10 : SenkoSpace.s14)
+            .padding(.vertical, SenkoSpace.s8)
+            .frame(minHeight: compact ? SenkoControl.Action.compactHeight : SenkoControl.hitArea)
+            .background(isSelected ? selectedFill : SenkoColor.surface, in: chipOutline)
+            .overlay { if !isSelected { chipOutline.strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular) } }
+            .chipDrawnAnchor()
+            .frame(minWidth: SenkoControl.hitArea, minHeight: SenkoControl.hitArea)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .opacity(enabled ? 1 : SenkoOpacity.disabled)
@@ -183,15 +194,18 @@ private struct SenkoChipButtonBody: View {
             .foregroundStyle(SenkoColor.ink)
             .padding(.horizontal, SenkoChipButtonStyle.sidePadding).padding(.vertical, SenkoSpace.s8)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: SenkoControl.hitArea)
-            .background(configuration.isPressed ? SenkoColor.raised : SenkoColor.surface, in: Capsule())
-            .overlay { Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular) }
-            .contentShape(Capsule())
+            .background(configuration.isPressed ? SenkoColor.raised : SenkoColor.surface, in: chipOutline)
+            .overlay { chipOutline.strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular) }
+            .contentShape(chipOutline)
             .opacity(enabled ? 1 : SenkoOpacity.disabled)
     }
 }
 
+// At 40 or 48 points this draws a capsule. A taller chip keeps its wrapped text inside the outline.
+private let chipOutline = RoundedRectangle(cornerRadius: SenkoRadius.xl, style: .circular)
+
 private extension View {
-    /// Reports the value chip's drawn capsule to tests; nothing in a release build.
+    /// Reports the chip's drawn capsule to tests; nothing in a release build.
     @ViewBuilder func chipDrawnAnchor() -> some View {
         #if DEBUG
         anchorPreference(key: SenkoChipDrawnKey.self, value: .bounds) { $0 }
