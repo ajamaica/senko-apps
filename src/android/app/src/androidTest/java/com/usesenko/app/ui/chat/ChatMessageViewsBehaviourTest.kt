@@ -41,6 +41,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.R
 import com.usesenko.app.diagnostics.LaunchCycleBeacon
+import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -85,6 +86,31 @@ class ChatMessageViewsBehaviourTest {
         id: String, name: String, status: ToolBlockStatus?, title: String = "", args: String = "",
         content: String = "", durationMs: Long = 0, url: String? = null,
     ) = AssistantBlock(id, "tool_use", content, status, title, name, args, durationMs, browserURL = url)
+
+    @Test fun composerUsesTheCurrentActionDuringGlyphCrossfade() {
+        var state by mutableStateOf(ComposerSendState.SEND)
+        show {
+            CompositionLocalProvider(LocalReduceMotion provides false) {
+                ComposerSendButton(
+                    state = state,
+                    onSend = { events += "send" },
+                    onStop = { events += "stop" },
+                    sendLabel = "Send", stopLabel = "Stop", enqueueLabel = "Queue",
+                )
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { state = ComposerSendState.STOP }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithContentDescription("Send", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Stop").performClick()
+
+        compose.runOnIdle { state = ComposerSendState.ENQUEUE }
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithContentDescription("Stop", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Queue").performClick()
+        compose.runOnIdle { assertEquals(listOf("stop", "send"), events) }
+    }
 
     // ── user bubble ──
 

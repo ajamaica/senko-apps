@@ -184,10 +184,8 @@ struct ComposerMicButton: View {
 
 /// Send / Enqueue / Stop, drawn exactly as the chat's send button. ⌘Return on send and enqueue.
 ///
-/// [T-ios-voiceover-labels] All three states are icon-only, and two of them (send / enqueue) use the
-/// SAME glyph, so without explicit labels VoiceOver reads "arrow up circle fill" for both and a blind
-/// user cannot tell what pressing it will do. Each branch therefore names its own action; the
-/// destructive one also carries a hint.
+/// [T-ios-voiceover-labels] Send and enqueue share an arrow. VoiceOver names the current
+/// action as soon as the state changes, including while the glyphs crossfade.
 // style: exception (Chat content: the composer and its attachment tiles)
 struct ComposerSendButton: View {
     enum State: Equatable { case send(enabled: Bool), enqueue, stop }
@@ -229,55 +227,43 @@ struct ComposerSendButton: View {
         self.onStop = onStop
     }
 
-    var body: some View {
+    private var actionDescription: (label: Text, hint: Text?) {
         switch state {
-        case .enqueue:
-            Button { onSend() } label: {
-                sendCircle(enabled: true)
-            }
-            .keyboardShortcut(.return, modifiers: .command)
-            .accessibilityLabel(labels.enqueue)
-            .modifier(OptionalHint(hint: labels.enqueueHint))
-            .composerIdentifier(sendID)
-        case .stop:
-            Button { onStop() } label: {
-                Image(systemName: "stop.fill")
-                    // style: exception (Chat content: the composer and its attachment tiles)
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(SenkoColor.onError)
-                    .frame(width: ComposerMetrics.circle, height: ComposerMetrics.circle)
-                    .background(stopTint, in: Circle())
-                    .contentShape(Rectangle())
-            }
-            .accessibilityLabel(labels.stop)
-            .modifier(OptionalHint(hint: labels.stopHint))
-            .composerIdentifier(stopID)
-        case .send(let enabled):
-            Button { onSend() } label: {
-                sendCircle(enabled: enabled)
-            }
-            .disabled(!enabled)
-            .keyboardShortcut(.return, modifiers: .command)
-            .accessibilityLabel(labels.send)
-            .composerIdentifier(sendID)
+        case .send: (labels.send, nil)
+        case .enqueue: (labels.enqueue, labels.enqueueHint)
+        case .stop: (labels.stop, labels.stopHint)
         }
     }
 
-    private func sendCircle(enabled: Bool) -> some View {
-        Image(systemName: "arrow.up")
-            // style: exception (Chat content: the composer and its attachment tiles)
-            .font(.system(size: 22, weight: .medium))
-            .foregroundStyle(ChatColors.background)
+    var body: some View {
+        let stopping = state == .stop
+        let enabled = state != .send(enabled: false)
+        Button(action: stopping ? onStop : onSend) {
+            ZStack {
+                if stopping {
+                    Image(systemName: "stop.fill")
+                        // style: exception (Chat content: the composer and its attachment tiles)
+                        .font(.system(size: 18, weight: .medium))
+                        .foregroundStyle(SenkoColor.onError)
+                        .transition(.opacity)
+                } else {
+                    Image(systemName: "arrow.up")
+                        // style: exception (Chat content: the composer and its attachment tiles)
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundStyle(ChatColors.background)
+                        .transition(.opacity)
+                }
+            }
             .frame(width: ComposerMetrics.circle, height: ComposerMetrics.circle)
-            .background(enabled ? ChatColors.sendButton : ChatColors.sendButtonDisabled, in: Circle())
+            .background(stopping ? stopTint : (enabled ? ChatColors.sendButton : ChatColors.sendButtonDisabled), in: Circle())
+            .senkoAnimation(.quick, value: state)
             .contentShape(Rectangle())
-    }
-
-    private struct OptionalHint: ViewModifier {
-        let hint: Text?
-        func body(content: Content) -> some View {
-            if let hint { content.accessibilityHint(hint) } else { content }
         }
+        .disabled(!enabled)
+        .keyboardShortcut(stopping ? nil : KeyboardShortcut(.return, modifiers: .command))
+        .accessibilityLabel(actionDescription.label)
+        .accessibilityHint(actionDescription.hint ?? Text(verbatim: ""))
+        .composerIdentifier(stopping ? stopID : sendID)
     }
 }
 

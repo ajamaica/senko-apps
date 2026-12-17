@@ -8,6 +8,8 @@ package com.usesenko.app.ui.chat
 // voice) stays where it was. iOS mirror: ChatComposerParts.swift.
 
 import android.content.SharedPreferences
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -52,6 +54,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.LineBreak
@@ -64,7 +70,9 @@ import com.usesenko.app.ui.settings.KEY_FONT_CHAT_INPUT
 import com.usesenko.app.ui.settings.fontScaleForLevel
 import com.usesenko.app.ui.settings.getAppearancePrefs
 import com.usesenko.app.ui.theme.ChatColors
+import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoMotion
 
 // ─── Metrics ────────────────────────────────────────────────────────────────
 
@@ -127,39 +135,51 @@ internal fun ComposerSendButton(
     stopColor: Color = MaterialTheme.colorScheme.error,
     stopGlyphColor: Color = MaterialTheme.colorScheme.onError,
 ) {
-    if (state == ComposerSendState.STOP) {
-        Box(
-            modifier = modifier
-                .size(ComposerMetrics.buttonSize)
-                .background(stopColor, CircleShape)
-                .clip(CircleShape)
-                .clickable { onStop() },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Stop,
-                contentDescription = stopLabel,
-                modifier = Modifier.size(SenkoIconSize.control),
-                tint = stopGlyphColor,
-            )
-        }
-        return
-    }
+    val stopping = state == ComposerSendState.STOP
     val enabled = state != ComposerSendState.SEND_DISABLED
+    val reduceMotion = LocalReduceMotion.current
+    val fill by animateColorAsState(
+        targetValue = when {
+            stopping -> stopColor
+            enabled -> ChatColors.sendButton
+            else -> ChatColors.sendButtonDisabled
+        },
+        animationSpec = SenkoMotion.spec(SenkoMotion.QUICK, reduceMotion),
+        label = "Composer action fill",
+    )
+    val label = when (state) {
+        ComposerSendState.STOP -> stopLabel
+        ComposerSendState.ENQUEUE -> enqueueLabel
+        else -> sendLabel
+    }
     Box(
         modifier = modifier
             .size(ComposerMetrics.buttonSize)
-            .background(if (enabled) ChatColors.sendButton else ChatColors.sendButtonDisabled, CircleShape)
+            .background(fill, CircleShape)
             .clip(CircleShape)
-            .clickable(enabled = enabled) { onSend() },
+            .clickable(enabled = enabled, onClick = if (stopping) onStop else onSend),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = Icons.Default.ArrowUpward,
-            contentDescription = if (state == ComposerSendState.ENQUEUE) enqueueLabel else sendLabel,
-            modifier = Modifier.size(SenkoIconSize.control),
-            tint = if (enabled) ChatColors.background else ChatColors.primaryText.copy(alpha = 0.5f),
-        )
+        Crossfade(
+            targetState = stopping,
+            modifier = Modifier.size(SenkoIconSize.control).semantics {
+                contentDescription = label
+                role = Role.Image
+            },
+            animationSpec = SenkoMotion.spec(SenkoMotion.QUICK, reduceMotion),
+            label = "Composer action glyph",
+        ) { showStop ->
+            Icon(
+                imageVector = if (showStop) Icons.Default.Stop else Icons.Default.ArrowUpward,
+                contentDescription = null,
+                modifier = Modifier.size(SenkoIconSize.control),
+                tint = when {
+                    showStop -> stopGlyphColor
+                    enabled -> ChatColors.background
+                    else -> ChatColors.primaryText.copy(alpha = 0.5f)
+                },
+            )
+        }
     }
 }
 
