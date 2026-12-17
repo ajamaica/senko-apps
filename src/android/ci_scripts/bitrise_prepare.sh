@@ -22,10 +22,28 @@ for tool in sdkmanager python3 curl tar make awk sed git; do
     command -v "$tool" >/dev/null || { echo "Missing build tool: $tool" >&2; exit 1; }
 done
 
-bash scripts/revyl/prepare.sh android
-python3 scripts/ci/prepare_images_rust.py aarch64-linux-android
-# Gradle's buildCoreNative task builds and packages the real JNI library.
-# Its env.sh discovers the repo-owned compiler prepared above.
+SENKO_SKIP_RUST_INSTALL=1 bash scripts/revyl/prepare.sh android
+
+NEED_RUST=0
+if [[ -z "${SENKO_CACHE_ANDROID_CORE_FAST_SUBDIR:-}" || ! -f "deps/.cache/core-prebuilt/$SENKO_CACHE_ANDROID_CORE_FAST_SUBDIR/libsenko_core.a" ]]; then
+    NEED_RUST=1
+fi
+if [[ -z "${SENKO_CACHE_ANDROID_HOST_SKILL_SUBDIR:-}" || ! -f "deps/.cache/core-prebuilt/$SENKO_CACHE_ANDROID_HOST_SKILL_SUBDIR/libsenko_core.a" ]]; then
+    NEED_RUST=1
+fi
+if [[ "${VARIANT:-debug}" == "release" ]]; then
+    if [[ -z "${SENKO_CACHE_ANDROID_CORE_RELEASE_SUBDIR:-}" || ! -f "deps/.cache/core-prebuilt/$SENKO_CACHE_ANDROID_CORE_RELEASE_SUBDIR/libsenko_core.a" ]]; then
+        NEED_RUST=1
+    fi
+fi
+
+if [[ "$NEED_RUST" -eq 1 ]]; then
+    python3 scripts/ci/prepare_images_rust.py aarch64-linux-android
+else
+    echo "All Android senko-core archives restored from cache; skipping Rust toolchain setup."
+fi
+# Gradle's buildCoreNative task links (and on cache miss, compiles) the real JNI library.
+# Its env.sh discovers the repo-owned compiler prepared above when a compile is needed.
 
 for artifact in \
     src/android/app/src/main/assets/alpine-minirootfs.tar.gz; do

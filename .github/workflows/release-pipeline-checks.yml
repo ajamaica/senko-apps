@@ -21,4 +21,5 @@ jobs:
           python-version: '3.13'
       - run: pip install Pillow==11.3.0 PyYAML==6.0.2 ruff
       - run: python3 -m unittest discover -s scripts/ci -p 'test_release_pipeline.py'
-      - run: ruff check scripts/ci/release_context.py scripts/ci/prepare_store_build.py scripts/ci/dispatch_release.py scripts/ci/test_release_pipeline.py
+      - run: python3 -m unittest discover -s scripts/ci -p 'test_native_cache.py'
+      - run: ruff check scripts/ci/release_context.py scripts/ci/prepare_store_build.py scripts/ci/dispatch_release.py scripts/ci/test_release_pipeline.py scripts/ci/native_cache.py scripts/ci/test_native_cache.py

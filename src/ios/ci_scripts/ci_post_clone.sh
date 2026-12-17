@@ -21,9 +21,35 @@ if [[ "${SDK_VERSION%%.*}" -lt 27 ]]; then
     exit 1
 fi
 
-export HOMEBREW_NO_AUTO_UPDATE=1
-brew install llvm lld libarchive pkg-config
-export PATH="$(brew --prefix llvm)/bin:$(brew --prefix lld)/bin:$PATH"
+case "$IOS_SDK_NAME" in
+    iphonesimulator) IMAGES_TARGET=aarch64-apple-ios-sim; CORE_PROFILE=fast ;;
+    iphoneos) IMAGES_TARGET=aarch64-apple-ios; CORE_PROFILE=release ;;
+esac
+
+FFMPEG_KEY="$(python3 scripts/ci/native_cache.py ios-ffmpeg-key --sdk "$IOS_SDK_NAME" --sdk-version "$SDK_VERSION")"
+FFMPEG_STAMP="deps/.cache/ffmpeg-stamp"
+NEED_FFMPEG=1
+if [[ -f "$FFMPEG_STAMP" && "$(cat "$FFMPEG_STAMP")" == "$FFMPEG_KEY" ]]; then
+    NEED_FFMPEG=0
+    for fw in FFmpeg libavutil libswresample libswscale libavcodec libavformat libavfilter; do
+        if [[ ! -f "deps/frameworks/$fw.framework/$fw" ]]; then
+            NEED_FFMPEG=1
+            break
+        fi
+    done
+fi
+
+CORE_KEY="$(python3 scripts/ci/native_cache.py core-key --platform ios --target "$IMAGES_TARGET" --profile "$CORE_PROFILE" --deployment-target "${IPHONEOS_DEPLOYMENT_TARGET:-27.0}")"
+NEED_CORE=1
+if [[ -n "$CORE_KEY" && -f "deps/.cache/core-prebuilt/$CORE_KEY/libsenko_core.a" ]]; then
+    NEED_CORE=0
+fi
+
+if [[ "$NEED_FFMPEG" -eq 1 || "$NEED_CORE" -eq 1 ]]; then
+    export HOMEBREW_NO_AUTO_UPDATE=1
+    brew install llvm lld libarchive pkg-config
+    export PATH="$(brew --prefix llvm)/bin:$(brew --prefix lld)/bin:$PATH"
+fi
 
 # The identifying Claude OAuth prompt is optional; normal Senko uses the backend.
 CUSTOMIZATION=src/ios/Configs/ProviderCustomization.xcconfig
@@ -32,18 +58,35 @@ if [[ ! -f "$CUSTOMIZATION" ]]; then
 fi
 
 # LAME must precede FFmpeg. The Linux seed is independent of the runtime build.
-bash deps/build_lame.sh
-bash deps/build_ffmpeg.sh
-case "$IOS_SDK_NAME" in
-    iphonesimulator) IMAGES_TARGET=aarch64-apple-ios-sim ;;
-    iphoneos) IMAGES_TARGET=aarch64-apple-ios ;;
-esac
-python3 scripts/ci/prepare_images_rust.py "$IMAGES_TARGET"
-env SENKO_IMAGES_RUST_ROOT="$REPOSITORY_ROOT/build/photocraft-rust" \
-    CARGO_HOME="$REPOSITORY_ROOT/build/photocraft-rust/cargo" \
-    RUSTUP_HOME="$REPOSITORY_ROOT/build/photocraft-rust/rustup" \
+if [[ "$NEED_FFMPEG" -eq 1 ]]; then
+    bash deps/build_lame.sh
+    bash deps/build_ffmpeg.sh
+    mkdir -p deps/.cache
+    printf '%s\n' "$FFMPEG_KEY" > "$FFMPEG_STAMP"
+else
+    echo "Reusing cached FFmpeg frameworks ($FFMPEG_KEY)."
+fi
+
+if [[ "$NEED_CORE" -eq 1 ]]; then
+    python3 scripts/ci/prepare_images_rust.py "$IMAGES_TARGET"
+    env SENKO_IMAGES_RUST_ROOT="$REPOSITORY_ROOT/build/photocraft-rust" \
+        CARGO_HOME="$REPOSITORY_ROOT/build/photocraft-rust/cargo" \
+        RUSTUP_HOME="$REPOSITORY_ROOT/build/photocraft-rust/rustup" \
+        sh deps/build_senko_core_ios.sh "$IMAGES_TARGET"
+else
+    echo "Reusing cached senko-core archive ($CORE_KEY)."
     sh deps/build_senko_core_ios.sh "$IMAGES_TARGET"
-bash deps/prepare_alpine_rootfs.sh
+fi
+
+SEED_KEY="$(python3 scripts/ci/native_cache.py ios-seed-key)"
+SEED_STAMP="deps/.cache/alpine-seed-stamp"
+if [[ -f "$SEED_STAMP" && "$(cat "$SEED_STAMP")" == "$SEED_KEY" && -s deps/resources/alpine-rootfs.zip ]]; then
+    echo "Reusing cached Alpine rootfs seed ($SEED_KEY)."
+else
+    bash deps/prepare_alpine_rootfs.sh
+    mkdir -p deps/.cache
+    printf '%s\n' "$SEED_KEY" > "$SEED_STAMP"
+fi
 
 for artifact in deps/frameworks/FFmpeg.framework/FFmpeg \
     deps/resources/alpine-rootfs.zip \

@@ -89,6 +89,22 @@ workflows:
         - set_java_version: '17'
     - restore-gradle-cache@3: {}
     - script@1:
+        title: Compute Android native cache keys
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            python3 scripts/ci/native_cache.py bitrise-env --platform android --mode "${VARIANT:-debug}"
+    - restore-cache@3:
+        title: Restore cached debug senko-core archives
+        inputs:
+        - key: $SENKO_CACHE_ANDROID_CORE_DEBUG_KEY
+    - restore-cache@3:
+        title: Restore cached release senko-core archive
+        run_if: '{{getenv "SENKO_CACHE_ANDROID_CORE_RELEASE_KEY" | ne ""}}'
+        inputs:
+        - key: $SENKO_CACHE_ANDROID_CORE_RELEASE_KEY
+    - script@1:
         title: Prepare Android native dependencies
         inputs:
         - content: |-
@@ -114,6 +130,30 @@ workflows:
         - cache_level: none
   _finish:
     steps:
+    - script@1:
+        title: Check debug senko-core cache readiness
+        is_always_run: true
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            if [[ -n "${SENKO_CACHE_ANDROID_CORE_FAST_SUBDIR:-}" && -n "${SENKO_CACHE_ANDROID_HOST_SKILL_SUBDIR:-}" \
+               && -f "deps/.cache/core-prebuilt/$SENKO_CACHE_ANDROID_CORE_FAST_SUBDIR/libsenko_core.a" \
+               && -f "deps/.cache/core-prebuilt/$SENKO_CACHE_ANDROID_HOST_SKILL_SUBDIR/libsenko_core.a" ]]; then
+              envman add --key SENKO_CACHE_ANDROID_DEBUG_READY --value true
+            fi
+    - save-cache@1:
+        title: Save debug senko-core archives cache
+        is_always_run: true
+        is_skippable: true
+        run_if: '{{getenv "SENKO_CACHE_ANDROID_DEBUG_READY" | eq "true"}}'
+        inputs:
+        - key: $SENKO_CACHE_ANDROID_CORE_DEBUG_KEY
+        - is_key_unique: 'true'
+        - compression_level: 1
+        - paths: |-
+            deps/.cache/core-prebuilt/$SENKO_CACHE_ANDROID_CORE_FAST_SUBDIR
+            deps/.cache/core-prebuilt/$SENKO_CACHE_ANDROID_HOST_SKILL_SUBDIR
     - save-gradle-cache@1: {}
     - deploy-to-bitrise-io@2: {}
   run_tests:
@@ -184,6 +224,15 @@ workflows:
             SENKO_CORE_PROFILE=release \
             SENKO_CORE_JNI_OUTPUT="$PWD/$PROJECT_LOCATION/app/build/generated/coreJni/release" \
                 sh deps/build_senko_core_android.sh aarch64-linux-android
+    - save-cache@1:
+        title: Save release senko-core archive cache
+        is_skippable: true
+        run_if: '{{getenv "SENKO_CACHE_ANDROID_CORE_RELEASE_KEY" | ne ""}}'
+        inputs:
+        - key: $SENKO_CACHE_ANDROID_CORE_RELEASE_KEY
+        - is_key_unique: 'true'
+        - compression_level: 1
+        - paths: deps/.cache/core-prebuilt/$SENKO_CACHE_ANDROID_CORE_RELEASE_SUBDIR
   build_release:
     summary: Build and sign a production AAB with the Senko upload key.
     description: Manually triggered. Requires the Android keystore and metadata in Bitrise Code signing. Exports

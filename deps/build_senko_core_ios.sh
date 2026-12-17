@@ -48,8 +48,19 @@ if [ "$INSTALL" = iphonesimulator ] || [ "${CONFIGURATION:-}" = Debug ]; then
 fi
 . "$ROOT/src/shared/core/scripts/profile.sh"
 OUT="$CARGO_TARGET_DIR/$TARGET/$PROFILE_DIR"
-# An archive another worktree already built from the same sources skips the compile (env.sh).
-KEY=$(core_prebuilt_key "$TARGET" "$IPHONEOS_DEPLOYMENT_TARGET" "$(core_sum "$DEVELOPER_DIR/../version.plist" 2>/dev/null || echo "$DEVELOPER_DIR")")
+# An archive already built from the exact same sources and toolchain (another worktree or CI cache)
+# skips the compile. SENKO_CORE_SHARED=0 disables prebuilt lookup/storage.
+KEY=
+if [ "${SENKO_CORE_SHARED:-1}" != 0 ]; then
+    if [ -f "$ROOT/scripts/ci/native_cache.py" ] && [ -f "$ROOT/src/shared/core/Cargo.toml" ] \
+        && { [ -n "${CI:-}" ] || [ "$CORE_PROFILE" = fast ] || [ "${SENKO_CORE_PREBUILT_CI:-0}" = 1 ]; }; then
+        KEY=$(python3 "$ROOT/scripts/ci/native_cache.py" --root "$ROOT" core-key \
+            --platform ios --target "$TARGET" --profile "$CORE_PROFILE" \
+            --deployment-target "$IPHONEOS_DEPLOYMENT_TARGET" --developer-dir "$DEVELOPER_DIR")
+    else
+        KEY=$(core_prebuilt_key "$TARGET" "$IPHONEOS_DEPLOYMENT_TARGET" "$(core_sum "$DEVELOPER_DIR/../version.plist" 2>/dev/null || echo "$DEVELOPER_DIR")")
+    fi
+fi
 ARCHIVE=$(core_prebuilt_find "$KEY")
 BUILT=0
 if [ -n "$ARCHIVE" ]; then
