@@ -1,8 +1,13 @@
 package com.usesenko.app.ui.sessions
 
+import com.usesenko.app.ui.components.SenkoCircleButton
 import com.usesenko.app.ui.components.SenkoIconButton
+import com.usesenko.app.ui.components.SenkoMark
+import com.usesenko.app.ui.components.senkoCard
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.focusable
@@ -267,7 +272,8 @@ fun SessionListScreen(
         historyMeasurer.measure("H", historyLineStyle).size.height.toDp()
     } + SenkoSpace.s24)
     val publishedNotes = rememberSenkoPassingNoteState()
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    // Clip the collapsed sheet’s list before it can peek through the navigation bar.
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).clipToBounds()) {
         BottomSheetScaffold(
             scaffoldState = historyScaffold,
             sheetPeekHeight = if (showsHistoryDrawer) historyGripHeight else 0.dp,
@@ -286,13 +292,14 @@ fun SessionListScreen(
             modifier = Modifier.focusRequester(homeFocus).focusable(),
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                if (showsHistoryDrawer) Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // style: exception (Brand marks and mascot: the Senko mark beside the wordmark, its drawn size)
-                    Icon(painterResource(R.drawable.senko_mark), null, Modifier.size(28.dp), tint = accent)
-                    // style: exception (Brand marks and mascot: the "senko" wordmark keeps its drawn size, weight and tracking)
-                    Text("senko", Modifier.weight(1f).padding(start = SenkoSpace.s10), fontSize = 27.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.4).sp, color = ink)
-                    SenkoIconButton(stringResource(R.string.settings_title), onSettingsClick, selected = null) {
-                        Icon(painterResource(R.drawable.home_settings), null, Modifier.size(SenkoIconSize.large), tint = ink)
+                if (showsHistoryDrawer) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Row(Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = SenkoSpace.s20),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        SenkoMark(size = SenkoIconSize.large)
+                        // style: exception (Brand marks and mascot: the "senko" wordmark keeps its drawn size, weight and tracking)
+                        Text("senko", Modifier.weight(1f).padding(start = SenkoSpace.s8), fontSize = 27.sp,
+                            fontWeight = FontWeight.Bold, letterSpacing = (-1.4).sp, color = ink)
+                        SenkoCircleButton(Icons.Outlined.Settings, stringResource(R.string.settings_title), onSettingsClick)
                     }
                 }
             },
@@ -300,35 +307,32 @@ fun SessionListScreen(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             BoxWithConstraints(Modifier.widthIn(max = 680.dp).fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
                 Column(Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
-                    .padding(horizontal = 22.dp).padding(bottom = 18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                    .padding(horizontal = SenkoSpace.s20).padding(bottom = SenkoSpace.s20), verticalArrangement = Arrangement.SpaceBetween) {
                 Column {
                     Column {
                         val startTaskDescription = stringResource(R.string.home_start_task)
                         // Home is an entry point; Chat owns the only editable composer.
-                        // Reserve space above the existing input for Senko's head.
-                        Box(Modifier.fillMaxWidth().padding(top = if (mascot.enabled) 48.dp else 0.dp)) {
+                        // style: exception (Brand marks and mascot: reserve the peeking mascot’s full height inside the scroll view)
+                        Box(Modifier.fillMaxWidth().padding(top = if (mascot.enabled) 56.dp else SenkoSpace.s16)) {
                             Surface(
                                 shape = RoundedCornerShape(SenkoRadius.xl), color = MaterialTheme.colorScheme.surfaceContainer,
                                 border = androidx.compose.foundation.BorderStroke(SenkoBorder.regular, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = entryScale; scaleY = entryScale }) {
-                                Column(Modifier.padding(horizontal = 18.dp).padding(top = 10.dp, bottom = 12.dp)) {
-                                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                Column(Modifier.padding(start = SenkoSpace.s20, end = SenkoSpace.s12,
+                                    top = SenkoSpace.s12, bottom = SenkoSpace.s12), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+                                    Box(Modifier.fillMaxWidth().heightIn(min = SenkoControl.hitArea)
                                         .clickable(enabled = canStart, interactionSource = entryInteraction, indication = null,
                                             role = androidx.compose.ui.semantics.Role.Button) { start("") }
                                         .semantics { contentDescription = startTaskDescription }, contentAlignment = Alignment.CenterStart) {
                                         Text(if (settingUp && !canStart) stringResource(R.string.home_getting_ready) else stringResource(R.string.home_ask_senko),
-                                            style = SenkoType.title, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            style = SenkoType.display, color = if (canStart) ink else MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                        Spacer(Modifier.weight(1f))
-                                        SenkoIconButton(stringResource(R.string.voice_input_picker_title), { start("", voice = true) }, selected = null, enabled = canStart) {
-                                            Icon(painterResource(R.drawable.home_mic), null, Modifier.size(SenkoIconSize.large))
-                                        }
-                                        Surface(onClick = { start("") }, enabled = canStart, interactionSource = entryInteraction,
-                                            shape = CircleShape, color = if (canStart) accent else MaterialTheme.colorScheme.surfaceVariant) {
-                                            Icon(painterResource(R.drawable.home_arrow), startTaskDescription, Modifier.size(SenkoIconSize.hero).padding(11.5.dp),
-                                                tint = if (canStart) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s4, Alignment.End),
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        SenkoIconButton(Icons.Outlined.MicNone, stringResource(R.string.voice_input_picker_title),
+                                            { start("", voice = true) }, enabled = canStart, iconSize = SenkoIconSize.large)
+                                        SenkoCircleButton(Icons.AutoMirrored.Outlined.ArrowForward, startTaskDescription,
+                                            { start("") }, enabled = canStart, filled = true)
                                     }
                                 }
                             }
@@ -338,7 +342,7 @@ fun SessionListScreen(
                                     ?: androidx.compose.ui.res.painterResource(R.drawable.senko_peeking),
                                 contentDescription = null,
                                 modifier = Modifier.align(Alignment.TopEnd)
-                                    .padding(end = 20.dp)
+                                    .padding(end = SenkoSpace.s20)
                                     .offset(y = (-52).dp)
                                     .size(width = 83.dp, height = 56.dp),
                             )
@@ -353,41 +357,32 @@ fun SessionListScreen(
                                 kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact, modifier = Modifier.padding(top = SenkoSpace.s4))
                         }
                     }
-                    Box(Modifier.padding(top = 10.dp, bottom = 11.dp)) {
-                        Box {
-                            val largeText = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.5f
-                            val columns = if (largeText) 1 else 3
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                listOf(0, 1, 3, 4, 5, 6).chunked(columns).forEach { entries ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        entries.forEach { entry ->
-                                            when (entry) {
-                                                0 -> HomeToolEntry(R.string.home_camera_title, R.string.home_camera_subtitle, R.drawable.home_camera, Modifier.weight(1f)) { showCamera = true }
-                                                1 -> HomeToolEntry(R.string.home_browser_title, R.string.home_browser_subtitle, R.drawable.home_browser, Modifier.weight(1f)) { browserPool.ensureTabForUI(); showBrowser = true }
-                                                3 -> HomeToolEntry(R.string.home_files_title, R.string.home_files_subtitle, R.drawable.home_files, Modifier.weight(1f), onClick = onFilesClick)
-                                                4 -> HomeToolEntry(R.string.home_voice_title, R.string.home_voice_subtitle, R.drawable.home_mic, Modifier.weight(1f)) { com.usesenko.app.ui.voice.VoiceSession.open = true }
-                                                5 -> HomeToolEntry(R.string.home_office_title, R.string.home_office_subtitle, R.drawable.home_doc, Modifier.weight(1f)) { showOffice = true }
-                                                6 -> HomeToolEntry(R.string.home_production_title, if (com.usesenko.app.code.core.CodeFeature.isEnabled) R.string.home_production_code_subtitle else R.string.home_production_subtitle, R.drawable.home_video, Modifier.weight(1f)) { showProduction = true }
-                                            }
-                                        }
-                                        repeat(columns - entries.size) { Spacer(Modifier.weight(1f)) }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    val tools = listOf(
+                        HomeTool(R.string.home_camera_title, R.string.home_camera_subtitle, R.drawable.home_camera) { showCamera = true },
+                        HomeTool(R.string.home_browser_title, R.string.home_browser_subtitle, R.drawable.home_browser) {
+                            browserPool.ensureTabForUI()
+                            showBrowser = true
+                        },
+                        HomeTool(R.string.home_files_title, R.string.home_files_subtitle, R.drawable.home_files, onFilesClick),
+                        HomeTool(R.string.home_voice_title, R.string.home_voice_subtitle, R.drawable.home_mic) {
+                            com.usesenko.app.ui.voice.VoiceSession.open = true
+                        },
+                        HomeTool(R.string.home_office_title, R.string.home_office_subtitle, R.drawable.home_doc) { showOffice = true },
+                        HomeTool(R.string.home_production_title,
+                            if (com.usesenko.app.code.core.CodeFeature.isEnabled) R.string.home_production_code_subtitle
+                            else R.string.home_production_subtitle, R.drawable.home_video) { showProduction = true },
+                    )
+                    HomeTools(tools)
                     if (homeArtifacts.items.isNotEmpty()) {
                         com.usesenko.app.ui.preview.HomeArtifacts(homeArtifacts)
                     }
                     com.usesenko.app.publish.HomePublishedApps(onViewAll = onPublishedAppsClick, notes = publishedNotes)
-                    Box(Modifier.padding(top = 10.dp)) {
-                        val suggestionPrefs = remember { context.getSharedPreferences("suggestions", android.content.Context.MODE_PRIVATE) }
-                        SenkoTaskShortcuts(canStart, start = { start(it) }, onUse = { task ->
-                            com.usesenko.app.suggestions.TaskUseLog(suggestionPrefs).record(task.id)
-                        })
-                    }
+                    val suggestionPrefs = remember { context.getSharedPreferences("suggestions", android.content.Context.MODE_PRIVATE) }
+                    SenkoTaskShortcuts(canStart, start = { start(it) }, onUse = { task ->
+                        com.usesenko.app.suggestions.TaskUseLog(suggestionPrefs).record(task.id)
+                    })
                 }
-                Column(Modifier.padding(top = 25.dp)) {
+                Column(Modifier.padding(top = SenkoSpace.s24)) {
                     com.usesenko.app.suggestions.SuggestionOptInCard(sessionCount = sessions.size)
                     com.usesenko.app.managed.SenkoSubscriptionCard(onOpenAIConnection, compact = true)
                     HomeReminders(canStart) { start("Schedule a reminder notification with android-notification. Ask me what to remember and when before scheduling it.") }
@@ -483,19 +478,46 @@ private fun HistoryGrip(expanded: Boolean, collapsedHeight: androidx.compose.ui.
     }
 }
 
+private data class HomeTool(val title: Int, val subtitle: Int, val icon: Int, val onClick: () -> Unit)
+
 @Composable
-private fun HomeToolEntry(title: Int, subtitle: Int, icon: Int, modifier: Modifier, onClick: () -> Unit) {
-    val hint = stringResource(subtitle)
-    Surface(onClick = onClick, modifier = modifier.semantics { contentDescription = hint },
-        shape = RoundedCornerShape(SenkoRadius.lg), color = MaterialTheme.colorScheme.surfaceContainer,
-        border = androidx.compose.foundation.BorderStroke(SenkoBorder.regular, MaterialTheme.colorScheme.outlineVariant)) {
-        Column(Modifier.fillMaxWidth().heightIn(min = 88.dp).padding(horizontal = 8.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
-            // Grows with the font scale (up to 2×), so large labels don't sit under a tiny icon.
-            val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale.coerceIn(1f, 2f)
-            Icon(painterResource(icon), null, Modifier.size(SenkoIconSize.large * scale), tint = MaterialTheme.colorScheme.onSurface)
-            Text(stringResource(title), style = SenkoType.emphasis(SenkoType.body),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+private fun HomeTools(tools: List<HomeTool>) {
+    val stacked = LocalDensity.current.fontScale >= 1.5f
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Column(Modifier.fillMaxWidth().padding(vertical = SenkoSpace.s16).senkoCard(large = true)) {
+        tools.chunked(if (stacked) 1 else 3).forEachIndexed { index, row ->
+            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = SenkoSpace.s16), SenkoBorder.regular, line)
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+                row.forEachIndexed { column, tool ->
+                    if (column > 0) VerticalDivider(Modifier.height(SenkoControl.hitArea), SenkoBorder.regular, line)
+                    HomeToolEntry(tool, stacked, Modifier.weight(1f).fillMaxHeight())
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeToolEntry(tool: HomeTool, stacked: Boolean, modifier: Modifier) {
+    val hint = stringResource(tool.subtitle)
+    val scale = LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    val icon = painterResource(tool.icon)
+    val title = stringResource(tool.title)
+    val style = SenkoType.emphasis(SenkoType.body)
+    val entry = modifier.heightIn(min = SenkoControl.hitArea)
+        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = tool.onClick)
+        .semantics { contentDescription = hint }
+        .padding(horizontal = if (stacked) SenkoSpace.s16 else SenkoSpace.s4, vertical = SenkoSpace.s16)
+    if (stacked) {
+        Row(entry, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s16)) {
+            Icon(icon, null, Modifier.size(SenkoIconSize.large * scale))
+            Text(title, style = style)
+        }
+    } else {
+        Column(entry, horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8, Alignment.CenterVertically)) {
+            Icon(icon, null, Modifier.size(SenkoIconSize.large * scale))
+            Text(title, style = style, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
