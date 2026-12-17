@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModelProvider
@@ -25,7 +26,9 @@ import kotlinx.coroutines.flow.first
 import java.io.File
 import java.util.Locale
 import java.util.UUID
+import com.usesenko.app.speech.VoicePose
 
+internal enum class NotePage { LIBRARY, CAPTURE, REVIEW, ARCHIVE }
 internal enum class VoiceMode { MEETING, TRANSLATE, ASSISTANT }
 
 /** Voice choices that outlive the screen: the open tab, languages and playback. */
@@ -42,7 +45,13 @@ internal class VoicePrefs(context: Context) {
 }
 
 /** Owns one Voice tab, including microphone and playback lifetime. */
-internal class VoiceWorkspaceModel(private val app: SenkoApp, val mode: VoiceMode) {
+internal class VoiceWorkspaceModel(
+    private val app: SenkoApp,
+    val mode: VoiceMode,
+    private val meetingFiles: VoiceMeetingFiles = VoiceMeetingFiles(
+        File(app.filesDir, "voice/meeting-draft.json"), File(app.filesDir, "senko-global/shared/Voice"),
+    ),
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val chatStore = ViewModelStore()
     private val prefs = VoicePrefs(app)
@@ -64,6 +73,9 @@ internal class VoiceWorkspaceModel(private val app: SenkoApp, val mode: VoiceMod
     var title by mutableStateOf("")
     var transcript by mutableStateOf("")
     val turns = mutableStateListOf<VoiceTurn>()
+    val languageDrafts = mutableStateMapOf<String, String>()
+    var pose by mutableStateOf(VoicePose.STEADY)
+        private set
     var liveTranscript by mutableStateOf("")
     var notes by mutableStateOf("")
     var running by mutableStateOf(false)
@@ -75,6 +87,17 @@ internal class VoiceWorkspaceModel(private val app: SenkoApp, val mode: VoiceMod
     /** Language pack waiting for consent to download over mobile data. */
     var consentLanguage by mutableStateOf<String?>(null)
         private set
+    var notePage by mutableStateOf(NotePage.LIBRARY)
+    var showTranscript by mutableStateOf(true)
+    var archived by mutableStateOf<VoiceMeetingDraft?>(null)
+        private set
+    var recent by mutableStateOf<List<VoiceArchiveEntry>>(emptyList())
+        private set
+    var elapsedSeconds by mutableIntStateOf(0)
+        private set
+    private var clock: Job? = null
+    private var reading: Job? = null
+    val hasDraft get() = savedFile == null && transcript.isNotBlank()
     var savedFile by mutableStateOf<File?>(null)
     val translator = if (mode == VoiceMode.TRANSLATE) VoiceTranslator(app) else null
     private var meetingId = UUID.randomUUID().toString()
@@ -98,8 +121,6 @@ internal class VoiceWorkspaceModel(private val app: SenkoApp, val mode: VoiceMod
             mcpRepository = app.mcpRepository,
         ))[ChatViewModel::class.java]
     } else null
-
-    private val meetingFiles = VoiceMeetingFiles(File(app.filesDir, "voice/meeting-draft.json"), File(app.filesDir, "senko-global/shared/Voice"))
 
     init {
         SpeechRecognitionManager.init(app)
@@ -132,6 +153,19 @@ internal class VoiceWorkspaceModel(private val app: SenkoApp, val mode: VoiceMod
         }
         error = null
         running = true
+        if (mode == VoiceMode.MEETING) {
+            notePage = NotePage.CAPTURE
+            showTranscript = true
+            clock?.cancel()
+            clock = scope.launch {
+                val start = android.os.SystemClock.elapsedRealtime()
+                val previous = elapsedSeconds
+                while (running) {
+                    delay(1000)
+                    elapsedSeconds = previous + ((android.os.SystemClock.elapsedRealtime() - start) / 1000).toInt()
+                }
+            }
+        }
         listen()
     }
 
@@ -146,7 +180,13 @@ internal class VoiceWorkspaceModel(private val app: SenkoApp, val mode: VoiceMod
             ?.preferOffline = choice.systemPreferOffline == true
         SpeechRecognitionManager.conversationalCapture = mode != VoiceMode.MEETING
         liveTranscript = ""
+        pose = VoicePose.STEADY
         SpeechRecognitionManager.startRecording(
+            onPose = if (mode != VoiceMode.ASSISTANT) null else { next ->
+                scope.launch {
+                    if (token == captureGeneration && running && !busy && !speaking) pose = next
+                }
+            },
             onPartialOrFinal = { text, final ->
                 if (token == captureGeneration && !finalReceived) {
                     if (!final) liveTranscript = text
@@ -177,6 +217,7 @@ internal class VoiceWorkspaceModel(private val app: SenkoApp, val mode: VoiceMod
     }
 
     fun pause() {
+        clock?.cancel()
         running = false
         SpeechRecognitionManager.stopRecording()
         tts.stop()
@@ -360,6 +401,35 @@ internal class VoiceWorkspaceModel(private val app: SenkoApp, val mode: VoiceMod
 
     // -- Meeting notes --
 
+    fun showLibrary() {
+        if (running) pause()
+        notePage = NotePage.LIBRARY
+        archived = null
+        reading?.cancel()
+        reading = scope.launch {
+            recent = withContext(Dispatchers.IO) { meetingFiles.entries() }
+        }
+    }
+
+    fun readNote(entry: VoiceArchiveEntry) {
+        if (entry.file == savedFile) {
+            showTranscript = notes.isBlank()
+            notePage = NotePage.REVIEW
+            return
+        }
+        reading?.cancel()
+        reading = scope.launch {
+            try {
+                val document = withContext(Dispatchers.IO) { entry.read() }
+                if (notePage != NotePage.LIBRARY) return@launch
+                archived = document
+                showTranscript = document.notes.isBlank()
+                notePage = NotePage.ARCHIVE
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (e: Exception) { error = e.localizedMessage }
+        }
+    }
+
     fun createNotes() {
         if (running || busy || transcript.isBlank()) return
         val source = transcript
@@ -371,7 +441,9 @@ internal class VoiceWorkspaceModel(private val app: SenkoApp, val mode: VoiceMod
                 notes = if (pieces.size == 1) pieces.single() else complete(
                     pieces.joinToString("\n\n"), VoicePrompts.notes + " Combine these partial meeting notes without losing decisions or action items.")
                 saveMeeting()
+                showTranscript = false
                 persistMeeting()
+                if (notePage == NotePage.LIBRARY) showLibrary()
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (e: Exception) { error = e.localizedMessage }
             finally { if (token == generation) busy = false }
@@ -414,14 +486,19 @@ internal class VoiceWorkspaceModel(private val app: SenkoApp, val mode: VoiceMod
     private fun saveMeeting() {
         savedFile = meetingFiles.archive(draft(), app.getString(R.string.voice_meeting))
     }
-    fun meetingShareText(): String = meetingFiles.markdown(draft(), app.getString(R.string.voice_meeting))
+    fun meetingShareText(): String = meetingFiles.markdown(archived ?: draft(), app.getString(R.string.voice_meeting))
     fun newMeeting() {
+        if (!idle) return
         stop()
         try {
             if (transcript.isNotBlank()) saveMeeting()
             meetingId = UUID.randomUUID().toString()
             title = ""; transcript = ""; notes = ""; savedFile = null
+            elapsedSeconds = 0
+            liveTranscript = ""
+            showTranscript = true
             persistMeeting()
+            showLibrary()
         } catch (e: Exception) { error = e.localizedMessage }
     }
     fun close() {

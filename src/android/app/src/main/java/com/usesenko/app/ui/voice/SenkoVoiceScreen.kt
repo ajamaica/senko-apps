@@ -72,7 +72,7 @@ internal object VoiceSession {
     }
 }
 
-/** Voice: Notes, Translate and Senko as tabs in one dark, full-screen window. */
+/** Voice: Notes, Translate and Senko as tabs in one full-screen window. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SenkoVoiceScreen(onClose: () -> Unit) {
@@ -102,17 +102,23 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
         if (allowed && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) pendingStart?.invoke()
         pendingStart = null
     }
+    val start: () -> Unit = {
+        if (tab == VoiceMode.MEETING && model.notePage == NotePage.LIBRARY && model.savedFile != null) model.newMeeting()
+        if (tab != VoiceMode.MEETING || model.notePage != NotePage.LIBRARY || model.savedFile == null) model.start()
+    }
     val onMic: () -> Unit = {
         when {
+            tab == VoiceMode.ASSISTANT && (model.busy || model.speaking) -> model.stop()
             model.running -> model.pause()
             model.busy || model.speaking -> model.stop()
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> model.start()
-            else -> { pendingStart = model::start; permission.launch(Manifest.permission.RECORD_AUDIO) }
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> start()
+            else -> { pendingStart = start; permission.launch(Manifest.permission.RECORD_AUDIO) }
         }
     }
     val micState = when {
+        model.busy || model.speaking -> MicState.STOP
         model.running -> MicState.LISTENING
-        model.busy || model.speaking || recognition == RecognitionState.FINISHING -> MicState.BUSY
+        recognition == RecognitionState.FINISHING -> MicState.BUSY
         else -> MicState.IDLE
     }
 
@@ -131,7 +137,8 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
 
     val clipboard = LocalClipboardManager.current
     val copiedText = stringResource(R.string.voice_copied)
-    var notesShowTranscript by rememberSaveable { mutableStateOf(true) }
+    var confirmClear by remember { mutableStateOf(false) }
+    var confirmNew by remember { mutableStateOf(false) }
     var notesEditing by remember { mutableStateOf(false) }
     var translateTyping by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -145,7 +152,37 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
     val notes = rememberSenkoPassingNoteState()
     VoiceWindow(onDismiss = onClose) {
       CompositionLocalProvider(LocalSenkoPassingNotes provides notes) {
-        BackHandler(onBack = onClose)
+        val backToNotes = tab == VoiceMode.MEETING && model.notePage != NotePage.LIBRARY
+        val back = if (backToNotes) model::showLibrary else onClose
+        val share = {
+            val text = model.meetingShareText()
+            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }, null))
+        }
+        BackHandler(onBack = back)
+        if (confirmClear) {
+            SenkoDialog(stringResource(R.string.voice_clear_title), stringResource(R.string.voice_clear_detail),
+                actions = listOf(
+                    SenkoDialogAction(stringResource(R.string.common_cancel), Icons.Outlined.Close) { confirmClear = false },
+                    SenkoDialogAction(stringResource(R.string.voice_clear_conversation), Icons.Outlined.DeleteOutline,
+                        SenkoActionKind.Destructive) {
+                        confirmClear = false
+                        model.clearConversation()
+                    },
+                ), onDismiss = { confirmClear = false })
+        }
+        if (confirmNew) {
+            SenkoDialog(stringResource(R.string.voice_note_confirmation), stringResource(R.string.voice_keep_note),
+                actions = listOf(
+                    SenkoDialogAction(stringResource(R.string.common_cancel), Icons.Outlined.Close) { confirmNew = false },
+                    SenkoDialogAction(stringResource(R.string.voice_new_note), Icons.Outlined.Add, SenkoActionKind.Primary) {
+                        confirmNew = false
+                        model.newMeeting()
+                    },
+                ), onDismiss = { confirmNew = false })
+        }
         if (renaming) {
             var draft by remember { mutableStateOf(model.title) }
             val save = { model.title = draft.trim(); model.persistMeeting(); renaming = false }
@@ -159,7 +196,7 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
             ) { SenkoField(stringResource(R.string.voice_meeting_title), draft, { draft = it }) }
         }
         Column(Modifier.fillMaxSize().imePadding()) {
-            VoiceTopBar(tabs.first { it.mode == tab }.label, onClose) { close ->
+            VoiceTopBar(tabs.first { it.mode == tab }.label, back, backToNotes) { close ->
                 val item: @Composable (Int, androidx.compose.ui.graphics.vector.ImageVector, Boolean, () -> Unit) -> Unit = { text, icon, enabled, action ->
                     SenkoMenuItem(stringResource(text), onClick = { close(); action() }, icon = icon, enabled = enabled)
                 }
@@ -173,23 +210,27 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
                             trailing = SenkoMenuTrailing.Checkbox(model.playTranslations),
                         )
                         item(R.string.voice_copy_conversation, Icons.Outlined.ContentCopy, model.turns.isNotEmpty()) { clipboard.setText(AnnotatedString(model.conversationText())); model.note = copiedText }
-                        item(R.string.voice_clear_conversation, Icons.Outlined.DeleteOutline, model.turns.isNotEmpty()) { model.clearConversation() }
+                        item(R.string.voice_clear_conversation, Icons.Outlined.DeleteOutline, model.turns.isNotEmpty()) { confirmClear = true }
                     }
                     VoiceMode.MEETING -> {
                         val idle = !model.running && !model.busy && recognition == RecognitionState.IDLE
-                        item(R.string.voice_new_meeting, Icons.AutoMirrored.Outlined.NoteAdd, idle) { model.newMeeting(); notesShowTranscript = true; notesEditing = false }
-                        item(if (notesEditing) R.string.voice_done_editing else R.string.voice_edit_transcript, Icons.Outlined.Edit, idle && model.transcript.isNotBlank()) {
-                            notesShowTranscript = true; notesEditing = !notesEditing
+                        val archived = model.notePage == NotePage.ARCHIVE
+                        item(R.string.voice_new_note, Icons.AutoMirrored.Outlined.NoteAdd, idle) {
+                            if (model.transcript.isBlank()) model.newMeeting() else confirmNew = true
                         }
-                        item(R.string.common_share, Icons.Outlined.IosShare, model.transcript.isNotBlank() || model.notes.isNotBlank()) {
-                            val text = model.meetingShareText()
-                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }, null))
+                        if (!archived) {
+                            item(R.string.voice_edit_transcript, Icons.Outlined.Edit, idle && model.transcript.isNotBlank()) {
+                                model.notePage = NotePage.REVIEW
+                                model.showTranscript = true
+                                notesEditing = true
+                            }
+                            item(R.string.voice_rename_meeting, Icons.Outlined.DriveFileRenameOutline, true) { renaming = true }
                         }
-                        item(R.string.voice_rename_meeting, Icons.Outlined.DriveFileRenameOutline, true) { renaming = true }
+                        item(R.string.common_share, Icons.Outlined.IosShare, archived || model.transcript.isNotBlank(), share)
                     }
                     VoiceMode.ASSISTANT -> {
                         item(R.string.voice_copy_conversation, Icons.Outlined.ContentCopy, model.turns.isNotEmpty()) { clipboard.setText(AnnotatedString(model.conversationText())); model.note = copiedText }
-                        item(R.string.voice_clear_conversation, Icons.Outlined.DeleteOutline, model.turns.isNotEmpty()) { model.clearConversation() }
+                        item(R.string.voice_clear_conversation, Icons.Outlined.DeleteOutline, model.turns.isNotEmpty()) { confirmClear = true }
                     }
                 }
             }
@@ -202,8 +243,10 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
                                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
                             })
                         }
-                        VoiceMode.MEETING -> VoiceNotesTab(model, recognition, notesShowTranscript, { notesShowTranscript = it }, notesEditing,
-                            { notesEditing = false }, onRename = { renaming = true })
+                        VoiceMode.MEETING -> VoiceNotesTab(model, recognition, notesEditing,
+                            onEdit = { notesEditing = it }, onRename = { renaming = true },
+                            onMic = onMic, onShare = share, onNew = { confirmNew = true },
+                            language = label(model.firstLanguage), languages = spokenLanguages, label = label)
                         VoiceMode.ASSISTANT -> VoiceSenkoTab(model)
                     }
                 }
@@ -216,19 +259,15 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
                 })
                 if (!WindowInsets.isImeVisible && !translateTyping) {
                     var picking by remember { mutableStateOf(false) }
-                    if (tab != VoiceMode.TRANSLATE) {
-                        VoiceLanguagePill(label(model.firstLanguage), model.idle && !model.running, { picking = true }, stringResource(R.string.voice_first_language))
+                    if (tab == VoiceMode.ASSISTANT) {
+                        VoiceLanguagePill(TranslateLanguageLabel.forTag(model.firstLanguage).title, model.idle && !model.running, { picking = true }, stringResource(R.string.voice_first_language))
                         if (picking) VoiceLanguagePicker(model.firstLanguage, spokenLanguages, label, { model.setLanguage(SIDE_A, it); picking = false }, { picking = false })
                     }
-                    if (tab != VoiceMode.TRANSLATE) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (tab == VoiceMode.ASSISTANT) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         VoiceMicButton(micState, levels, enabled = micState != MicState.BUSY || model.busy || model.speaking, onClick = onMic)
-                        if (tab == VoiceMode.MEETING && (model.running || recognition != RecognitionState.IDLE)) {
-                            SenkoActionButton(stringResource(R.string.voice_stop), Icons.Outlined.Stop, model::stop,
-                                kind = SenkoActionKind.Secondary, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 24.dp))
-                        }
                     }
                     VoiceTabBar(tabs, tab, onSelect = { next ->
-                        if (next != tab) { model.pause(); tab = next; prefs.tab = next }
+                        if (next != tab) { model.pause(); notesEditing = false; tab = next; prefs.tab = next }
                     }, Modifier.navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 8.dp))
                 }
             }

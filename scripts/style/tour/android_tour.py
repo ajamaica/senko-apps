@@ -1878,14 +1878,14 @@ def sec_voice(w):
         seed_voice(w, on=False)
         d = w.d
         d.sh(f"am force-stop {PKG}")
-        S("voice-root", "empty", *VOICE, "bottom:Notes", "wait:1", "is:~Every word, as it happens")
+        S("voice-root", "empty", *VOICE, "bottom:Notes", "wait:1", "is:~Capture a thought")
     seed_voice(w)
     w.d.sh(f"am force-stop {PKG}")
-    S("voice-root", "populated", *VOICE, "bottom:Notes", "wait:1", "not:~Every word, as it happens")
+    S("voice-root", "populated", *VOICE, "bottom:Notes", "wait:1", "is:~Continue draft")
     S("voice-more-menu", "populated", *VOICE, "d=More options")
     S("voice-rename-meeting", "populated", *VOICE, "bottom:Notes", "wait:1", "d=More options", "Rename meeting", "wait:1", "esc")
     S("voice-rename-meeting", "keyboard", *VOICE, "bottom:Notes", "wait:1", "d=More options", "Rename meeting", "wait:1")
-    S("voice-language-picker", "populated", *VOICE, "t=Translate", "wait:1", "t=English", "wait:1.5")
+    S("voice-language-picker", "populated", *VOICE, "bottom:Translate", "wait:1", "~Choose language", "wait:1.5")
     S("voice-inline-panel", "populated", *CHAT, "d=Voice input")
     S("voice-inline-panel", "loading", *CHAT, "d=Voice input", "wait:0.3", quick=True)
     S("voice-settings", "populated", *CHAT, "d=Voice input", "wait:1", "d=Voice settings", "wait:1.5")
@@ -1897,7 +1897,7 @@ def sec_voice(w):
         finally:
             w.d.sh(f"pm grant {PKG} android.permission.RECORD_AUDIO")
     # last: listening (it adds to the fixture meeting)
-    S("voice-root", "loading", *VOICE, "bottom:Notes", "wait:1", "Start listening", "wait:2", quick=True)
+    S("voice-root", "loading", *VOICE, "bottom:Notes", "wait:1", "Continue draft", "Resume", "wait:2", quick=True)
 
 
 def sec_production(w):

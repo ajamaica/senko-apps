@@ -2373,7 +2373,7 @@ final class StyleTourUITests: XCTestCase {
             let turns = app.descendants(matching: .any).matching(identifier: "voice.turn")
             let turn = turns.element(boundBy: max(turns.count - 1, 0))
             if ok(turn) { turn.press(forDuration: 1.0); Thread.sleep(forTimeInterval: 0.8); capture("voice-transcript-menu", "populated", menu: true); dismissMenu() }
-            if tapPrefix("Spanish") || tap("voice.languagePill") { capture("voice-language-picker", "populated", settle: 1) }
+            if tap("voice.language.first") { capture("voice-language-picker", "populated", settle: 1) }
         }
         walk("empty", ["voice-root", "voice-rename-meeting"]) {
             launch(["-voice.selectedTab", "meeting"])

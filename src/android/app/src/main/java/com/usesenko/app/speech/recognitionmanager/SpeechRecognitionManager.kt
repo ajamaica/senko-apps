@@ -119,7 +119,11 @@ object SpeechRecognitionManager {
     }
 
     @Synchronized
-    fun startRecording(onPartialOrFinal: (String, Boolean) -> Unit, onError: (RecognitionError, String?) -> Unit) {
+    fun startRecording(
+        onPartialOrFinal: (String, Boolean) -> Unit,
+        onError: (RecognitionError, String?) -> Unit,
+        onPose: ((VoicePose) -> Unit)? = null,
+    ) {
         if (currentState.value != RecognitionState.IDLE) return
         val engine = preferred()?.takeIf { it.isAvailable } ?: engines.firstOrNull { it.isAvailable }
         if (engine == null) {
@@ -135,6 +139,7 @@ object SpeechRecognitionManager {
         VoiceOutputState.suspendAllForCapture()
         currentState.value = RecognitionState.STARTING
         val listener = object : SpeechRecognitionEngine.Listener {
+            override val delivery = onPose?.let { VoiceDelivery(it) }
             private fun accept(terminal: Boolean = false, action: () -> Unit) {
                 synchronized(this@SpeechRecognitionManager) {
                     if (capture !== session) return
@@ -143,7 +148,10 @@ object SpeechRecognitionManager {
                 }
             }
             override fun onReadyForSpeech() = accept { currentState.value = RecognitionState.RECORDING }
-            override fun onRmsDb(rms: Float) = accept { pushLevel(rms) }
+            override fun onRmsDb(rms: Float) = accept {
+                pushLevel(rms)
+                delivery?.meter(rms, android.os.SystemClock.elapsedRealtime())
+            }
             override fun onPartial(text: String) = accept {
                 this@SpeechRecognitionManager.text.value = text
                 onPartialOrFinal(text, false)

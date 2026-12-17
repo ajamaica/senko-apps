@@ -33,14 +33,13 @@ final class SenkoVoiceUITests: XCTestCase {
         voice.tap()
     }
 
-    /// Tap actual blank canvas beside the composer bubble (its open side), never a dismissal action.
+    /// Tap the inset beside the editor to exercise its background gesture.
     @MainActor
     private func tapOutsideComposer(_ app: XCUIApplication) {
         let surface = element("voice.composer.surface", in: app)
         XCTAssertTrue(surface.waitForExistence(timeout: 5))
-        let onRight = surface.frame.midX > app.frame.midX
-        let point = surface.coordinate(withNormalizedOffset: CGVector(dx: onRight ? 0 : 1, dy: 0.5))
-            .withOffset(CGVector(dx: onRight ? -24 : 24, dy: 0))
+        let point = surface.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            .withOffset(CGVector(dx: -8, dy: 0))
         point.tap()
         XCTAssertTrue(surface.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
@@ -51,7 +50,16 @@ final class SenkoVoiceUITests: XCTestCase {
     }
 
     @MainActor
+    private func selectSpeaker(_ side: String, in app: XCUIApplication) {
+        let speaker = app.buttons["voice.speaker.\(side)"]
+        XCTAssertTrue(speaker.waitForExistence(timeout: 5))
+        if !speaker.isSelected { speaker.tap() }
+        XCTAssertTrue(speaker.isSelected)
+    }
+
+    @MainActor
     private func type(_ text: String, side: String, in app: XCUIApplication) {
+        selectSpeaker(side, in: app)
         let composer = element("voice.composer.\(side)", in: app)
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
         composer.tap()
@@ -87,7 +95,7 @@ final class SenkoVoiceUITests: XCTestCase {
         app.buttons["voice.tab.translate"].tap()
         XCTAssertTrue(app.buttons["voice.auto"].exists)
         XCTAssertTrue(element("voice.composer.first", in: app).exists)
-        XCTAssertTrue(element("voice.composer.second", in: app).exists)
+        XCTAssertTrue(element("voice.speaker.second", in: app).exists)
         capture("1-translate-empty", app)
 
         type("hello", side: "first", in: app)
@@ -110,12 +118,12 @@ final class SenkoVoiceUITests: XCTestCase {
         XCTAssertTrue(app.searchFields.firstMatch.waitForNonExistence(timeout: 5))
 
         app.buttons["voice.tab.notes"].tap()
-        XCTAssertTrue(element("voice.meetingTitle", in: app).waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Meeting notes"].exists)
+        XCTAssertTrue(element("voice.mic", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["voice.mic"].label.contains("Record a note"))
         capture("4-notes", app)
 
         app.buttons["voice.tab.senko"].tap()
-        XCTAssertTrue(app.staticTexts["Tap the mic and talk to Senko"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Talk to Senko"].waitForExistence(timeout: 5))
         capture("5-senko", app)
 
         app.buttons["voice.tab.translate"].tap()
@@ -142,7 +150,8 @@ final class SenkoVoiceUITests: XCTestCase {
             frames[tab] = button.frame
             capture("mic-\(tab)", app)
         }
-        for tab in ["notes", "senko"] {
+        XCTAssertGreaterThan(frames["notes"]!.width, frames["translate"]!.width, "Record a note fills the action row")
+        for tab in ["senko"] {
             XCTAssertEqual(frames["translate"]!.midX, frames[tab]!.midX, accuracy: 1, tab)
             XCTAssertEqual(frames["translate"]!.midY, frames[tab]!.midY, accuracy: 1, tab)
             XCTAssertEqual(frames["translate"]!.width, frames[tab]!.width, accuracy: 1, tab)
@@ -162,6 +171,7 @@ final class SenkoVoiceUITests: XCTestCase {
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
             Thread.sleep(forTimeInterval: 1) // Let the rotation settle before tapping.
+            selectSpeaker("first", in: app)
             element("voice.composer.first", in: app).tap()
             let field = element("voice.input.first", in: app)
             XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -182,6 +192,7 @@ final class SenkoVoiceUITests: XCTestCase {
             XCTAssertTrue(app.buttons["voice.auto"].isHittable)
             XCTAssertTrue(app.buttons["voice.tab.notes"].isHittable)
             if orientation == .landscapeLeft { XCUIDevice.shared.orientation = .portrait }
+            selectSpeaker("second", in: app)
             element("voice.composer.second", in: app).tap()
             let secondField = element("voice.input.second", in: app)
             XCTAssertTrue(secondField.waitForExistence(timeout: 5))
@@ -200,12 +211,14 @@ final class SenkoVoiceUITests: XCTestCase {
             element("voice.composer.surface", in: app).coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.95)).tap()
             XCTAssertTrue(secondField.exists, "Tapping inside the composer keeps it open")
             tapOutsideComposer(app)
+            selectSpeaker("first", in: app)
             element("voice.composer.first", in: app).tap()
             XCTAssertTrue(element("voice.input.first", in: app).waitForExistence(timeout: 5))
             XCTAssertTrue((element("voice.input.first", in: app).value as? String ?? "").contains("A draft that stays editable"))
             tapOutsideComposer(app)
         }
         XCUIDevice.shared.orientation = .portrait
+        selectSpeaker("first", in: app)
         element("voice.composer.first", in: app).tap()
         XCTAssertTrue(element("voice.input.first", in: app).waitForExistence(timeout: 5))
         tapOutsideComposer(app)
@@ -230,6 +243,7 @@ final class SenkoVoiceUITests: XCTestCase {
             XCTAssertTrue(status.waitForNonExistence(timeout: 5))
         }
         for (side, text) in [("first", "A draft that stays editable"), ("second", "Otro borrador")] {
+            selectSpeaker(side, in: app)
             element("voice.composer.\(side)", in: app).tap()
             let field = element("voice.input.\(side)", in: app)
             XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -256,18 +270,16 @@ final class SenkoVoiceUITests: XCTestCase {
         XCTAssertTrue(second.label.contains("United States"))
         let turn = element("voice.turn", in: app)
         XCTAssertTrue(turn.exists)
-        let firstInput = app.buttons["voice.composer.first"]
-        let secondInput = app.buttons["voice.composer.second"]
         let mic = app.buttons["voice.auto"]
-        XCTAssertLessThan(turn.frame.maxY, first.frame.minY, "Transcript stays above the input bubbles")
-        XCTAssertGreaterThan(firstInput.frame.midX, secondInput.frame.midX, "First speaker is on the right")
-        XCTAssertLessThan(firstInput.frame.maxY, second.frame.minY, "First bubble is above the second")
-        XCTAssertLessThan(secondInput.frame.maxY, mic.frame.minY)
+        XCTAssertLessThanOrEqual(turn.frame.maxY, first.frame.minY, "The transcript is above both language selectors")
+        XCTAssertLessThan(first.frame.midX, second.frame.midX)
+        XCTAssertEqual(first.frame.midY, second.frame.midY, accuracy: 2)
+        XCTAssertLessThan(second.frame.maxY, mic.frame.minY)
         // Centered in the conversation column (the iPhone Duo side rail narrows the window).
         XCTAssertEqual(mic.frame.midX, app.buttons["voice.tab.translate"].frame.midX, accuracy: 3, "Single mic is centered")
         XCTAssertEqual(app.buttons.matching(identifier: "voice.auto").count, 1)
         for id in ["voice.language.first", "voice.language.second", "voice.auto",
-                   "voice.speaker.first", "voice.speaker.second", "voice.composer.first", "voice.composer.second"] {
+                   "voice.speaker.first", "voice.speaker.second", "voice.composer.first", "voice.sound"] {
             let button = element(id, in: app)
             XCTAssertTrue(button.isHittable, id)
             // Rounded: inside the scroll view, a fractional offset can report 47.999…
@@ -275,21 +287,20 @@ final class SenkoVoiceUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(button.frame.width.rounded(), 48, id)
         }
         let secondBubble = element("voice.speaker.second", in: app)
-        // The bubble's empty top-trailing corner beside the language pill, clear of the
-        // text button's widened touch area (wider inside the scrolling conversation).
-        secondBubble.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0))
-            .withOffset(CGVector(dx: -10, dy: 10)).tap()
+        secondBubble.tap()
         XCTAssertTrue(secondBubble.isSelected)
         XCTAssertFalse(element("voice.input.second", in: app).exists,
-                       "Selecting the bubble margin must not open the keyboard")
+                       "Selecting the speaker must not open the keyboard")
         capture("translate-fixture-portrait", app)
         for side in ["first", "second"] {
+            selectSpeaker(side, in: app)
             app.buttons["voice.composer.\(side)"].tap()
             XCTAssertTrue(element("voice.input.\(side)", in: app).waitForExistence(timeout: 5))
             XCTAssertFalse(app.buttons["voice.auto"].exists)
             tapOutsideComposer(app)
         }
         // A transcript's own long press still opens its menu while the composer is visible.
+        selectSpeaker("first", in: app)
         app.buttons["voice.composer.first"].tap()
         XCTAssertTrue(element("voice.input.first", in: app).waitForExistence(timeout: 5))
         let latestTurn = app.descendants(matching: .any).matching(identifier: "voice.turn").allElementsBoundByIndex.last!
@@ -298,8 +309,7 @@ final class SenkoVoiceUITests: XCTestCase {
         app.buttons["Copy original"].tap()
         if element("voice.composer.surface", in: app).exists { tapOutsideComposer(app) }
         XCTAssertFalse(element("voice.status", in: app).exists)
-        app.buttons["voice.menu"].tap()
-        app.buttons["Swap languages"].tap()
+        app.buttons["voice.swap"].tap()
         XCTAssertTrue(first.label.contains("United States"))
         for picker in [first, second] {
             picker.tap()
@@ -312,10 +322,13 @@ final class SenkoVoiceUITests: XCTestCase {
         app.buttons["voice.menu"].tap()
         XCTAssertTrue(app.buttons["Copy conversation"].waitForExistence(timeout: 5))
         app.buttons["Clear conversation"].tap()
+        XCTAssertTrue(app.staticTexts["Clear this conversation?"].waitForExistence(timeout: 5))
+        XCTAssertTrue(turn.exists)
+        app.buttons["Clear conversation"].tap()
         XCTAssertTrue(turn.waitForNonExistence(timeout: 5))
     }
 
-    /// Everything scrolls together; once the mic is off screen a button jumps back, and it
+    /// The mic remains pinned. The jump button returns to the latest message and
     /// never shows over the editor while typing.
     @MainActor
     func testTranslateJumpToBottom() throws {
@@ -325,7 +338,7 @@ final class SenkoVoiceUITests: XCTestCase {
                                 "-permissionWelcomeCompletedV2", "YES", "-voice.selectedTab", "translate",
                                 "-voice.translate.first", "es-419", "-voice.translate.second", "en-US",
                                 "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL",
-                                "-voiceTranslateFixture"]
+                                "-voiceTranslateFixture", "-voiceLongTranslateFixture"]
         app.launch()
         openVoiceFromHome(app)
         let mic = app.buttons["voice.auto"]
@@ -334,13 +347,14 @@ final class SenkoVoiceUITests: XCTestCase {
         let scroll = app.scrollViews["voice.transcript"].exists ? app.scrollViews["voice.transcript"] : app.scrollViews.firstMatch
         for _ in 0..<8 where !jump.exists { scroll.swipeDown() }
         XCTAssertTrue(jump.waitForExistence(timeout: 3), "Scrolling up shows the jump button")
-        XCTAssertFalse(mic.isHittable, "The mic scrolls with the conversation")
+        XCTAssertTrue(mic.isHittable, "The mic stays pinned when viewing older turns")
         XCTAssertGreaterThanOrEqual(jump.frame.width.rounded(), 48)
         jump.tap()
         let back = NSPredicate(format: "exists == false")
         expectation(for: back, evaluatedWith: jump)
         waitForExpectations(timeout: 5)
         XCTAssertTrue(mic.isHittable, "The jump returns to the mic")
+        selectSpeaker("first", in: app)
         app.buttons["voice.composer.first"].tap()
         XCTAssertTrue(element("voice.input.first", in: app).waitForExistence(timeout: 5))
         XCTAssertFalse(jump.exists, "No jump button over the editor")
@@ -365,7 +379,7 @@ final class SenkoVoiceUITests: XCTestCase {
             scroll.swipeUp()
         }
         XCTAssertTrue(app.buttons["voice.auto"].isHittable)
-        XCTAssertTrue(app.buttons["voice.composer.second"].isHittable)
+        XCTAssertTrue(app.buttons["voice.composer.first"].isHittable)
         let resume = app.buttons["voice.auto"]
         XCTAssertEqual(resume.frame.height, resume.frame.width, accuracy: 2,
                        "The microphone stays circular at accessibility text sizes")
@@ -374,6 +388,7 @@ final class SenkoVoiceUITests: XCTestCase {
             XCTAssertTrue(app.buttons[id].isHittable)
         }
         capture("translate-fixture-accessibility-controls", app)
+        selectSpeaker("second", in: app)
         app.buttons["voice.composer.second"].tap()
         let field = element("voice.input.second", in: app)
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -405,7 +420,7 @@ final class SenkoVoiceUITests: XCTestCase {
             allow.tap()
         }
         let status = element("voice.status", in: app)
-        let listening = NSPredicate(format: "label == %@", "Listening…")
+        let listening = NSPredicate(format: "label == %@", "Recording")
         expectation(for: listening, evaluatedWith: status)
         waitForExpectations(timeout: 15)
 
@@ -415,7 +430,7 @@ final class SenkoVoiceUITests: XCTestCase {
 
         app.activate()
         XCTAssertTrue(status.waitForExistence(timeout: 10))
-        XCTAssertEqual(status.label, "Listening…", "the meeting should still be recording after 25s in the background")
+        XCTAssertEqual(status.label, "Recording", "the meeting should still be recording after 25s in the background")
 
         // Stop from the expanded Dynamic Island.
         XCUIDevice.shared.press(.home)
@@ -426,8 +441,9 @@ final class SenkoVoiceUITests: XCTestCase {
         stop.tap()
         sleep(2)
         app.activate()
-        expectation(for: NSPredicate(format: "label != %@", "Listening…"), evaluatedWith: status)
+        expectation(for: NSPredicate(format: "label != %@", "Recording"), evaluatedWith: status)
         waitForExpectations(timeout: 15)
+        app.buttons["voice.notes.back"].tap()
         app.buttons["voice.close"].tap()
     }
 }

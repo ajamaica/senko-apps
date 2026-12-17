@@ -10,8 +10,36 @@ import org.json.JSONObject
 
 internal data class VoiceMeetingDraft(val id: String, val title: String, val transcript: String, val notes: String)
 
+internal data class VoiceArchiveEntry(val file: File, val title: String, val preview: String, val modified: Long) {
+    fun read(): VoiceMeetingDraft {
+        val text = file.readText().replace("\r\n", "\n")
+        val body = text.substringAfter('\n', text)
+        val separator = "\n## Transcript\n"
+        return VoiceMeetingDraft(file.nameWithoutExtension.removePrefix("meeting-"), title,
+            body.substringAfter(separator, body).trim(), body.substringBefore(separator, "").trim())
+    }
+}
+
 /** User titles are document content, never paths. Drafts and exports replace atomically. */
 internal class VoiceMeetingFiles(private val draftFile: File, private val archiveDirectory: File) {
+    /** Load just the beginning of the existing Markdown documents for the list. */
+    fun entries(): List<VoiceArchiveEntry> = archiveDirectory.listFiles().orEmpty().mapNotNull { file ->
+        if (!file.name.startsWith("meeting-") || file.extension != "md" || !file.isFile ||
+            Files.isSymbolicLink(file.toPath())) return@mapNotNull null
+        val id = file.nameWithoutExtension.removePrefix("meeting-")
+        if (runCatching { UUID.fromString(id).toString() }.getOrNull() != id.lowercase()) return@mapNotNull null
+        val prefix = runCatching {
+            file.bufferedReader().use { reader ->
+                val chars = CharArray(600)
+                String(chars, 0, reader.read(chars).coerceAtLeast(0))
+            }
+        }.getOrNull() ?: return@mapNotNull null
+        val title = prefix.lineSequence().first().removePrefix("# ").trim()
+        val preview = prefix.lineSequence().drop(1).map(String::trim)
+            .firstOrNull { it.isNotEmpty() && !it.startsWith("#") }.orEmpty()
+        VoiceArchiveEntry(file, title, preview, file.lastModified())
+    }.sortedByDescending { it.modified }
+
     fun readDraft(): VoiceMeetingDraft? {
         if (!draftFile.exists()) return null
         val json = JSONObject(draftFile.readText())

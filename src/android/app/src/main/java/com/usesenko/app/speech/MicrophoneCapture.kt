@@ -8,6 +8,7 @@ import io.codeconcept.realtimecutvadlibrary.VADCallback
 import io.codeconcept.realtimecutvadlibrary.VADWrapper
 
 interface VoiceActivityListener {
+    val delivery: VoiceDelivery? get() = null
     fun onVoiceStart()
     fun onVoiceEnd(wavData: ByteArray, reason: SegmentEndReason, spokenSeconds: Float)
     fun onLevel(level: Float)
@@ -201,6 +202,7 @@ class VoiceActivityDetector(context: Context, private val listener: VoiceActivit
                         raw[index * 2 + 1] = (pcm[index].toInt() shr 8).toByte()
                     }
                     runCatching { rawAudioSink?.invoke(raw, count * 2) }
+                    listener.delivery?.samples(raw, count * 2, SAMPLE_RATE)
                     val frame = signal.process(pcm, count, speaking)
                     synchronized(lifecycle) { if (isCurrent()) listener.onLevel(signal.level) }
                     if (!isCurrent()) break

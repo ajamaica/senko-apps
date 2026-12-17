@@ -3,6 +3,7 @@ package com.usesenko.app.ui.voice
 import com.usesenko.app.ui.components.SenkoCloseButton
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import android.view.ViewGroup
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import android.view.WindowManager
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -99,11 +100,15 @@ internal fun VoiceWindow(onDismiss: () -> Unit, content: @Composable () -> Unit)
 }
 
 @Composable
-internal fun VoiceTopBar(title: String, onClose: () -> Unit, menu: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+internal fun VoiceTopBar(title: String, onClose: () -> Unit, back: Boolean = false, menu: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     SenkoNavigationBar(
         title = { Text(title) },
-        navigationIcon = { SenkoCloseButton(onClose, Modifier.testTag("voice.close")) },
+        navigationIcon = {
+            if (back) SenkoCircleButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back),
+                onClose, Modifier.testTag("voice.notes.back"))
+            else SenkoCloseButton(onClose, Modifier.testTag("voice.close"))
+        },
     ) {
         Box {
             SenkoCircleButton(Icons.Outlined.MoreHoriz, stringResource(R.string.voice_more), { open = true }, Modifier.testTag("voice.menu"))
@@ -123,27 +128,28 @@ internal fun VoiceTabBar(tabs: List<VoiceTab>, selected: VoiceMode, onSelect: (V
     )
 }
 
-internal enum class MicState { IDLE, LISTENING, BUSY }
+internal enum class MicState { IDLE, LISTENING, STOP, BUSY }
 
-/** The big round accent mic. Listening shows a stop square inside a ring that follows the input level. */
+/** The big round accent mic. Listening shows a pause glyph inside a ring that follows the input level. */
 @Composable
 // style: exception (Camera and media overlays: Voice's record control, like the camera shutter, with its ring drawn from the live input level)
-internal fun VoiceMicButton(state: MicState, levels: List<Float>, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun VoiceMicButton(state: MicState, levels: List<Float>, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+    identifier: String = "voice.mic", description: String? = null) {
     val level = levels.takeLast(4).maxOrNull()?.coerceIn(0f, 1f) ?: 0f
     val ring = animateFloatAsState(if (state == MicState.LISTENING) 1.08f + level * 0.35f else 1f, senkoSpec(SenkoMotion.STANDARD), label = "micRing")
-    val label = stringResource(if (state == MicState.IDLE) R.string.voice_start else R.string.voice_stop_listening)
+    val label = description ?: stringResource(if (state == MicState.IDLE) R.string.voice_start else R.string.voice_stop_listening)
     Box(modifier.size(96.dp), contentAlignment = Alignment.Center) {
         if (state == MicState.LISTENING) Box(Modifier.size(64.dp).graphicsLayer { scaleX = ring.value; scaleY = ring.value }.clip(CircleShape).background(VoiceColors.accent.copy(alpha = 0.28f)))
         Box(
             Modifier.size(64.dp).clip(CircleShape).background(if (enabled) VoiceColors.accent else VoiceColors.accent.copy(alpha = 0.4f))
                 .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
-                .semantics { contentDescription = label }.testTag("voice.mic"),
+                .semantics { contentDescription = label }.testTag(identifier),
             contentAlignment = Alignment.Center,
         ) {
             when (state) {
+                MicState.STOP -> Icon(Icons.Outlined.Stop, null, Modifier.size(SenkoIconSize.large), tint = VoiceColors.onAccent)
                 MicState.IDLE -> Icon(Icons.Outlined.Mic, null, Modifier.size(SenkoIconSize.display), tint = VoiceColors.onAccent)
-                // style: exception (Camera and media overlays: the record control's stop square, as drawn before)
-                MicState.LISTENING -> Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(VoiceColors.onAccent))
+                MicState.LISTENING -> Icon(Icons.Outlined.Pause, null, Modifier.size(SenkoIconSize.large), tint = VoiceColors.onAccent)
                 // style: exception (Camera and media overlays: the record control's busy ring, sized to the 64 dp control)
                 MicState.BUSY -> CircularProgressIndicator(Modifier.size(30.dp), color = VoiceColors.onAccent, strokeWidth = 3.dp)
             }
