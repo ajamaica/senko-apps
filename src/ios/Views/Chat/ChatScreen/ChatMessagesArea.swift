@@ -90,9 +90,13 @@ struct ChatMessagesArea: View {
                     .onTapGesture(perform: dismissKeyboard)
             }
         }
-        // Mounted only when a button will show, so no empty stack sits there.
         .overlay(alignment: .bottom) {
-            if !messagesEmpty && !nearBottom { jumpButtons }
+            ZStack {
+                if !messagesEmpty && !nearBottom {
+                    jumpButtons.transition(.asymmetric(insertion: .opacity, removal: .identity))
+                }
+            }
+            .senkoAnimation(.standard, value: !messagesEmpty && !nearBottom)
         }
         .overlay(alignment: .bottom) {
             BrowserDownloadFloatingButton(sessionId: sessionId ?? "", action: showDownloads)
@@ -111,16 +115,15 @@ struct ChatMessagesArea: View {
         VStack(spacing: 10) {
             if !atFirstTurn {
                 Button { vm.forceScrollToTop.send() } label: { ChatJumpButtonLabel(symbol: "arrow.up.to.line") }
-                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                    .transition(.opacity)
             }
             Button { vm.forceScrollToBottom.send() } label: { ChatJumpButtonLabel(symbol: "chevron.down") }
-                .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                .transition(.opacity)
         }
         .padding(.trailing, 4)
         .frame(maxWidth: maxContentWidth ?? .infinity, alignment: .trailing)
         .padding(.horizontal, 12)
         .padding(.bottom, buttonsInset)
-        .senkoAnimation(.standard, value: nearBottom)
         .senkoAnimation(.standard, value: atFirstTurn)
         .senkoAnimation(.standard, value: toolBarShown)
         .capsuleProtectedFrame("scrollButtons")

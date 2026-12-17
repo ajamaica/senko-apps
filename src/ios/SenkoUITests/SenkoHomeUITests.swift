@@ -1069,8 +1069,17 @@ final class SenkoHomeUITests: XCTestCase {
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 10))
         XCTAssertEqual(app.textViews.count, 1)
         app.textViews.firstMatch.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        let send = app.buttons["chat.composer.send"]
+        XCTAssertTrue(send.waitForExistence(timeout: 5))
+        XCTAssertFalse(send.isEnabled)
+        let initialSize = send.frame.size
         app.textViews.firstMatch.typeText("Test draft")
         XCTAssertTrue((app.textViews.firstMatch.value as? String)?.contains("Test draft") == true)
+        XCTAssertTrue(send.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "chat.composer.send").count, 1)
+        XCTAssertEqual(send.frame.size, initialSize)
+        XCTAssertLessThanOrEqual(send.frame.maxY, app.keyboards.firstMatch.frame.minY + 1)
     }
 
     @MainActor

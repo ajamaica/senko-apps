@@ -5,6 +5,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -78,10 +81,12 @@ import com.usesenko.app.ui.chat.screen.FloatingTools
 import com.usesenko.app.ui.chat.screen.ScrollButtons
 import com.usesenko.app.ui.sandbox.FileItem
 import com.usesenko.app.ui.theme.ChatColors
+import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
-import com.usesenko.app.ui.theme.SenkoIconSize
 
 /** What the conversation's rows can ask the screen to do. */
 internal class ChatListActions(
@@ -185,7 +190,7 @@ internal fun BoxScope.ChatMessageList(
         var listCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
         // New rows at the end fade in and rise slightly; rows present when the chat opened, older pages
         // and rows scrolling back into view do not.
-        val reduceMotion = com.usesenko.app.ui.theme.LocalReduceMotion.current
+        val reduceMotion = LocalReduceMotion.current
         val seenRows = remember(sessionId) { mutableSetOf<Any>() }
         var rowsPrimed by remember(sessionId) { mutableStateOf(false) }
         LaunchedEffect(sessionId, rows) {
@@ -578,7 +583,13 @@ private fun BoxScope.ScrollButtonsOverlay(
     hasToolBlocks: Boolean,
 ) {
     val endDp = with(LocalDensity.current) { ScrollButtons.endDp(ui.paneWidthPx.toDp().value) }.dp
-    if (ScrollButtons.upShown(hasMessages, scroll.nearBottom.value)) {
+    val enter = if (LocalReduceMotion.current) EnterTransition.None else SenkoMotion.fadeIn()
+    AnimatedVisibility(
+        visible = ScrollButtons.upShown(hasMessages, scroll.nearBottom.value),
+        modifier = Modifier.align(Alignment.BottomEnd),
+        enter = enter,
+        exit = ExitTransition.None,
+    ) {
         ScrollButton(
             icon = Icons.Default.VerticalAlignTop,
             label = stringResource(R.string.chat_scroll_to_previous_message),
@@ -589,7 +600,12 @@ private fun BoxScope.ScrollButtonsOverlay(
             scope.launch { scroll.stepBackOneTurn(messages) }
         }
     }
-    if (ScrollButtons.downShown(scroll.away.value, scroll.overflows.value, hasMessages)) {
+    AnimatedVisibility(
+        visible = ScrollButtons.downShown(scroll.away.value, scroll.overflows.value, hasMessages),
+        modifier = Modifier.align(Alignment.BottomEnd),
+        enter = enter,
+        exit = ExitTransition.None,
+    ) {
         ScrollButton(
             icon = Icons.Default.KeyboardArrowDown,
             label = stringResource(R.string.chat_scroll_to_bottom),
@@ -601,12 +617,11 @@ private fun BoxScope.ScrollButtonsOverlay(
 
 @Composable
 // style: exception (Chat content: the conversation's scroll-to-bottom and back-one-turn buttons; ScrollButtons sets their size and stacking)
-private fun BoxScope.ScrollButton(icon: ImageVector, label: String, end: androidx.compose.ui.unit.Dp, bottom: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+private fun ScrollButton(icon: ImageVector, label: String, end: androidx.compose.ui.unit.Dp, bottom: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
     // style: exception (Chat content: the conversation's scroll button, filled with the composer's own fill)
     FilledIconButton(
         onClick = onClick,
         modifier = Modifier
-            .align(Alignment.BottomEnd)
             .padding(end = end, bottom = bottom)
             .shadow(4.dp, CircleShape)
             .size(ScrollButtons.SIZE_DP.dp),
@@ -622,7 +637,7 @@ private fun RowEntrance(entering: Boolean, content: @Composable () -> Unit) {
     if (!entering) { content(); return }
     val progress = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, com.usesenko.app.ui.theme.SenkoMotion.tween(com.usesenko.app.ui.theme.SenkoMotion.EMPHASIZED))
+        progress.animateTo(1f, SenkoMotion.tween(SenkoMotion.EMPHASIZED))
     }
     val rise = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }
     Box(Modifier.graphicsLayer { alpha = progress.value; translationY = rise * (1f - progress.value) }) { content() }
