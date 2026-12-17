@@ -101,14 +101,18 @@ internal fun SenkoTaskShortcuts(ready: Boolean, start: (String) -> Unit, onUse: 
     val shortcut: @Composable (HomeTask, Modifier) -> Unit = { task, modifier ->
         SenkoChip(context.getString(task.title), taskIcon(task), selected = null,
             onClick = { if (ready) { onUse(task); start(task.prompt) } },
-            modifier = modifier.widthIn(max = 240.dp),
+            modifier = modifier.widthIn(max = 240.dp), compactIcon = true,
             onLongClick = { editing = task },
             onLongClickLabel = context.getString(R.string.tasks_edit_1_s_shortcut, context.getString(task.title)))
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s6),
+        verticalArrangement = Arrangement.spacedBy(SenkoSpace.s6),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
         pinned.dropLast(1).forEach { shortcut(it, Modifier) }
         // Wrap the last shortcut and Explore together so the + never occupies a row on its own.
-        Row(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8), verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s6), verticalAlignment = Alignment.CenterVertically) {
             pinned.lastOrNull()?.let { shortcut(it, Modifier.weight(1f, fill = false)) }
             SenkoCircleButton(ImageVector.vectorResource(R.drawable.home_plus), context.getString(R.string.tasks_explore_tasks),
                 onClick = { exploring = true }, tone = SenkoCircleTone.Ember)

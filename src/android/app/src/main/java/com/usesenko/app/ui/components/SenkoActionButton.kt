@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.SenkoOpacity
@@ -93,7 +94,11 @@ fun SenkoActionButton(
     val gap = if (narrow) SenkoSpace.s6 else SenkoSpace.s8
     SenkoActionCapsule(
         onClick, kind, size, enabled, loading, modifier,
-        visualModifier = if (fillWidth || (forward && fullWidth)) Modifier.fillMaxWidth() else Modifier,
+        visualModifier = when {
+            fillWidth || (forward && fullWidth) -> Modifier.fillMaxWidth()
+            forward -> Modifier.width(IntrinsicSize.Max)
+            else -> Modifier
+        },
         narrow = narrow,
         bodyLabel = bodyLabel,
         onClickLabel = onClickLabel,
@@ -102,7 +107,7 @@ fun SenkoActionButton(
         val lines = if (singleLine) 1 else Int.MAX_VALUE
         val overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip
         if (forward) {
-            Text(label, if (fullWidth) Modifier.weight(1f) else Modifier, color = content, maxLines = lines, overflow = overflow)
+            Text(label, Modifier.weight(1f, fill = fullWidth), color = content, maxLines = lines, overflow = overflow)
             Spacer(Modifier.width(gap))
         }
         if (loading) SenkoSpinner(size = SenkoControl.Spinner.small, color = content)
@@ -144,7 +149,8 @@ private fun SenkoActionCapsule(
     }
     val compact = size == SenkoActionSize.Compact
     val visualHeight = if (compact) SenkoControl.Action.compactHeight else SenkoControl.Action.height
-    val shape = CircleShape
+    // A capsule at rest. Taller labels keep the same corners so the first and last lines stay visible.
+    val shape = RoundedCornerShape(SenkoRadius.xl)
     val presses = remember { MutableInteractionSource() }
     Box(
         modifier.heightIn(min = SenkoControl.hitArea).defaultMinSize(minWidth = SenkoControl.hitArea)

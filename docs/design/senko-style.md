@@ -237,7 +237,9 @@ over; the Project 3 clean-up moved their call sites onto it.
   secondary (`surface` fill, `line` border 1, `ink` label), destructive (`error` fill, `onError` label). Size
   regular 48 with a `body` emphasis label, or compact drawn 40 in a 48 touch area with a `caption` emphasis
   label. The label wraps and the button grows with the text size. A label that wraps keeps 8 (`control.action.paddingVertical`)
-  above and below inside the capsule (iOS), so no descender leaves it; the drawn height is a minimum, not fixed. Disabled: 40% opacity. Pressed: on iOS
+  above and below on iOS. Action buttons and icon and value chips draw a capsule up to 48 high. When text
+  wraps, cap the corner radius at 24 (`radius.xl`) to keep the outline clear of the first and last lines.
+  Disabled: 40% opacity. Pressed: on iOS
   secondary fills `raised` and the others dim to 85%; on Android a ripple clipped to the drawn capsule.
   Loading: a 16 spinner in the label colour replaces the icon at full colour; taps and screen-reader
   activation are ignored and the button reads as dimmed (iOS: the label must be a `Label`).
@@ -274,7 +276,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   `onClickLabel` (Android) is what TalkBack says the tap does when the label alone does not say it (Code's Problems
   button: "Opens Problems").
 - **Forward arrangement:** label at the start, icon at the end, full width. For the single step-forward button of a
-  page and for disclosures. iOS and Android. Android: `arrangement = SenkoActionArrangement.Forward`, with
+  page and for disclosures. iOS and Android. Reserve the trailing icon or spinner first, even when the action
+  hugs its label. The label wraps within the remaining space. Android: `arrangement = SenkoActionArrangement.Forward`, with
   `fullWidth = false` for the label's width; iOS: `.senko(kind, size:, arrangement: .forward)` with `fullWidth: false`.
   Full width is the default (onboarding's step forward); the label's width is for a small trailing disclosure such
   as Home's "View all".
@@ -292,6 +295,8 @@ over; the Project 3 clean-up moved their call sites onto it.
 - **iOS:** `SenkoCircleButton(symbol, label:, action:)`, `SenkoCloseButton(label:action:)`;
   `SenkoCircleLabel(symbol:)` is the bare label and draws the rail circle inside `sideRailActions`.
   **Android:** `SenkoCircleButton(icon, description, onClick)`, `SenkoCloseButton(onClick)`.
+- **Ember glyph (iOS):** `SenkoCircleButton("plus", label: "Explore tasks", ember: true)` draws a copper glyph
+  on the same neutral 40 circle as Android’s `SenkoCircleTone.Ember`. The default remains ink.
 - **Tone (Android):** `tone: SenkoCircleTone`, tokens only: `Ink` (default), `Ember` (the same circle with an ember
   glyph: a Done check, Home's task shortcut +), `EmberDisc` (an ember disc with an `onEmber` glyph that keeps its disc
   and dims the glyph to 40% when disabled: Photos' crop, move and panel confirm). There is no free colour:
@@ -370,6 +375,11 @@ over; the Project 3 clean-up moved their call sites onto it.
   now: Videos' clip bar); `emberIcon = true` draws the icon in ember: the Senko mark on Senko's own action, or an action
   row whose glyphs were ember (Videos' clip bar); the label stays ink. `singleLine = true` keeps the label on one line
   at every text size (Videos' clip bar, a row that must not grow).
+- **Compact icon chip:** Use beside a circular action, as in Home’s pinned shortcuts. iOS
+  `SenkoChip(…).compactIcon()`, Android `SenkoChip(…, compactIcon = true)`. The 40 minimum face sits in a 48
+  minimum hit area, with 10 side padding and a 6 gap after the 18 glyph. Keep the regular label size, wrapping,
+  selected and disabled appearances, and long press. The last shortcut wraps beside Explore. Other icon chips
+  keep the 48 face. On Android, always reserve a trailing glyph’s width before laying out the label.
 - **Role (Android):** `role = SenkoChipRole.Button` (default) is a button, with a selected state when `selected` is
   set. `SenkoChipRole.Switch` is an on/off option (Photos' Move Auto-Select and Snap): TalkBack hears a switch, on or
   off, with no selected state on top. `SenkoChipRole.Radio` is one of an exclusive set shown as chips (Photos'

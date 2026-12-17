@@ -116,6 +116,43 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertGreaterThan(narrow.height, 48, "the chip grows to hold its wrapped title")
     }
 
+    func testCompactShortcutMatchesExploreAndStillWraps() {
+        let regular = SenkoChip("Add an event", systemImage: "calendar", isSelected: false) {}
+        let chip = regular.compactIcon()
+        let explore = SenkoCircleButton("plus", label: "Explore tasks", ember: true) {}
+        XCTAssertEqual(fit(chip).height, fit(explore).height, accuracy: 0.5)
+        XCTAssertEqual(frame(of: SenkoChipDrawnKey.self, in: chip).height, SenkoControl.Circle.diameter, accuracy: 0.5)
+        XCTAssertEqual(frame(of: SenkoChipDrawnKey.self, in: regular).height, SenkoControl.hitArea, accuracy: 0.5)
+        XCTAssertLessThan(fit(chip).width, fit(regular).width)
+        XCTAssertGreaterThan(fit(chip, width: 160, size: .accessibility5).height, SenkoControl.hitArea)
+        let ltr = frame(of: SenkoChipIconKey.self, in: chip.environment(\.layoutDirection, .leftToRight))
+        let rtl = frame(of: SenkoChipIconKey.self, in: chip.environment(\.layoutDirection, .rightToLeft))
+        XCTAssertLessThan(ltr.midX, rtl.midX)
+    }
+
+    func testTallActionsKeepTheirCornersClearOfTheLabel() throws {
+        let action = Button {} label: { Color.clear.frame(width: 140, height: 120) }
+            .buttonStyle(.senko(.primary))
+            .environment(\.colorScheme, .light)
+        let renderer = ImageRenderer(content: action)
+        renderer.scale = 1
+        let image = try XCTUnwrap(renderer.cgImage)
+        // At the label inset a full capsule would still be transparent this close to the top.
+        let fill = try XCTUnwrap(pixel(image, x: image.width / 2, y: 8))
+        XCTAssertTrue(close(try XCTUnwrap(pixel(image, x: 20, y: 8)), fill))
+        XCTAssertFalse(close(try XCTUnwrap(pixel(image, x: 1, y: 1)), fill))
+    }
+
+    func testExploreUsesAnEmberGlyphInTheStandardCircle() throws {
+        func render(ember: Bool) throws -> Data {
+            let renderer = ImageRenderer(content: SenkoCircleButton("plus", label: "Explore tasks", ember: ember) {}
+                .environment(\.colorScheme, .light))
+            renderer.scale = 2
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(ember: true), try render(ember: false))
+    }
+
     func testCircleButtonMetrics() {
         let size = fit(SenkoCircleButton("plus", label: "Add") { })
         XCTAssertEqual(size.width, 48, accuracy: 0.5)

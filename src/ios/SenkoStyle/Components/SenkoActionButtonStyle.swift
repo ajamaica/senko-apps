@@ -119,6 +119,8 @@ private struct SenkoActionButtonBody: View {
     @Environment(\.senkoActionLoading) private var loading
 
     var body: some View {
+        // Keep the ends round at the resting height. A wrapped label needs room in all four corners.
+        let face = RoundedRectangle(cornerRadius: SenkoRadius.xl, style: .circular)
         let pressed = configuration.isPressed
         style.loadingLabel(configuration.label, loading: loading)
             .senkoActionRole(style.appliesLabelRole ? style.labelRole : nil)
@@ -128,17 +130,17 @@ private struct SenkoActionButtonBody: View {
             // inside the minimum height.
             .padding(.vertical, style.size.padding.vertical)
             .frame(minHeight: style.size.drawnHeight)
-            .background(style.fill(pressed: pressed), in: Capsule())
+            .background(style.fill(pressed: pressed), in: face)
             .actionDrawnAnchor()
             .overlay {
                 if style.kind == .secondary && !style.toneFilled {
-                    Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoControl.Action.border)
+                    face.strokeBorder(SenkoColor.line, lineWidth: SenkoControl.Action.border)
                 }
             }
             .frame(minHeight: style.size.hitHeight)
             // In-card: the whole label frame takes the tap, as the rich cards' buttons did before 1.0 (a capsule would
             // lose its corners, and the in-card size has no 48 hit frame to make up for them).
-            .contentShape(style.size == .inCard ? AnyShape(Rectangle()) : AnyShape(Capsule()))
+            .contentShape(style.size == .inCard ? AnyShape(Rectangle()) : AnyShape(face))
             // Pressed: a filled capsule (primary, destructive, the ember tone fill) dims; a plain secondary turns raised.
             .opacity(!enabled && !loading ? SenkoOpacity.disabled
                      : (pressed && (style.kind != .secondary || style.toneFilled)) ? SenkoOpacity.pressed : 1)

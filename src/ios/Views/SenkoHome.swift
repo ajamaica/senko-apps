@@ -1502,26 +1502,32 @@ struct SenkoComposerEntrance: ViewModifier {
 /// Wraps pinned task chips without reducing their touch target or text size.
 private struct SenkoHomeTaskFlow: Layout {
     let spacing: CGFloat
-    /// Rows fill from the start. The last item (Explore's +) never wraps alone: when it would, the chip before it
-    /// starts the new row with it, so + stays on a chip row.
+    /// Reserve space for Explore beside the last pin, even when its title needs several lines.
     private func arrangement(_ subviews: Subviews, width: CGFloat) -> (CGSize, [CGRect]) {
-        let first = arrangement(subviews, width: width, breakBefore: nil)
-        let frames = first.1
-        guard frames.count >= 3, frames[frames.count - 1].minX == 0, frames[frames.count - 2].minX > 0 else { return first }
-        return arrangement(subviews, width: width, breakBefore: frames.count - 2)
-    }
-    private func arrangement(_ subviews: Subviews, width: CGFloat, breakBefore: Int?) -> (CGSize, [CGRect]) {
         var frames: [CGRect] = []
         var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
+        var rowStart = 0
+        func finishRow() {
+            for index in rowStart..<frames.count {
+                frames[index].origin.y = y + (rowHeight - frames[index].height) / 2
+            }
+            rowStart = frames.count
+        }
         for (index, view) in subviews.enumerated() {
-            let size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
-            if x > 0 && (x + size.width > width || index == breakBefore) {
-                x = 0; y += rowHeight + spacing; rowHeight = 0
+            let reserve = index == subviews.count - 2 ? SenkoControl.hitArea + spacing : 0
+            let available = max(SenkoControl.hitArea, width - reserve)
+            let size = view.sizeThatFits(ProposedViewSize(width: available, height: nil))
+            if x > 0 && x + size.width > available {
+                finishRow()
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
             }
             frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+        finishRow()
         return (CGSize(width: width, height: y + rowHeight), frames)
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -1546,11 +1552,12 @@ private struct SenkoTaskShortcuts: View {
     let start: (String) -> Void
     var body: some View {
         // Wrapping keeps pinned tasks and Explore accessible in narrow windows.
-        SenkoHomeTaskFlow(spacing: SenkoSpace.s8) {
+        SenkoHomeTaskFlow(spacing: SenkoSpace.s6) {
             ForEach(SenkoHomeTask.pinned(pins)) { task in
                 SenkoChip(verbatim: task.title, isSelected: false) { TaskUseLog().record(task.id); start(task.prompt) } icon: {
                     SenkoTaskIcon(task: task, symbol: SenkoIconSize.inline, frame: SenkoIconSize.control)
                 }
+                .compactIcon()
                 .disabled(!ready)
                 .contextMenu {
                     Button { moveFirst(task) } label: { Label("Move to first", systemImage: "arrow.up.to.line") }
@@ -1559,7 +1566,7 @@ private struct SenkoTaskShortcuts: View {
                     }
                 }
             }
-            SenkoCircleButton("plus", label: "Explore tasks", action: explore)
+            SenkoCircleButton("plus", label: "Explore tasks", ember: true, action: explore)
         }
     }
     private func moveFirst(_ task: SenkoHomeTask) {
