@@ -68,6 +68,7 @@ enum MessageListHeightEstimator {
                                       fontSize: CGFloat, lineHeight: CGFloat) -> CGFloat {
         switch block.kind {
         case .text:
+            if block.isBlankText { return 0 }
             if let rendered = block.cachedAttributedString {
                 // CoreText is linear in length (TextKit 1 boundingRect is not);
                 // +12 = text view insets (8) + wrapper vertical padding (4).
@@ -289,6 +290,7 @@ final class MessageListHeightSeeder {
             guard let block = transcript.block(bid, of: mid) else { return .none }
             switch block.kind {
             case .text:
+                if block.isBlankText { return .estimate(0) }
                 if let rendered = block.cachedAttributedString {
                     let key = ObjectIdentifier(rendered)
                     let height = renderedHeights[key] ?? E.renderedTextHeight(rendered, width: max(width - 32, 100))
@@ -296,7 +298,6 @@ final class MessageListHeightSeeder {
                     // + the SwiftUI wrapper's 2×2 vertical padding.
                     return .precalc(height + 4)
                 }
-                if block.content.isEmpty { return .estimate(0) }
                 return .estimate(E.estimate(item, in: transcript.messages, width: width))
             case .thinking:
                 return .estimate(E.estimate(item, in: transcript.messages, width: width))

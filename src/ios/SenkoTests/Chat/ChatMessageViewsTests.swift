@@ -191,6 +191,25 @@ final class ChatMessageViewsTests: XCTestCase {
         XCTAssertEqual(estimate, measured, accuracy: 1, "a seed this close does not jump")
     }
 
+    /// Models often send "\n\n" as text before a tool call. That block draws
+    /// nothing and its seeds say so, so tool rows sit at the normal spacing.
+    func testABlankTextBlockLeavesNoGap() {
+        let blank = MLFixture.text("\n \n")
+        let reply = MLFixture.assistant([MLFixture.shell("a"), blank, MLFixture.shell("b")])
+        let item = MessageListItem.assistantBlock(reply.id, blank.id)
+        XCTAssertTrue(blank.isBlankText)
+        XCTAssertFalse(MLFixture.text("hi").isBlankText)
+
+        let view = AssistantBlockView(block: blank, message: reply, isActiveMessage: false, detailBlock: .constant(nil))
+        let measured = UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 390, height: 1000)).height
+        XCTAssertEqual(measured, 0)
+        XCTAssertEqual(MessageListHeightEstimator.estimate(item, in: [reply], width: 390), 0)
+        let seed = MessageListHeightSeeder().seed(for: item, in: MessageListTranscript([reply]), width: 390,
+                                                  contentWidth: 390, footerIsProminent: false)
+        guard case .estimate(let height) = seed else { return XCTFail("\(seed)") }
+        XCTAssertEqual(height, 0)
+    }
+
     // MARK: Bug 2: displayed text
 
     func testAnAttachmentOnlyMessageOffersNoCopy() throws {

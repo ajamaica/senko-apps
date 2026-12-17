@@ -18,7 +18,7 @@ struct AssistantBlockView: View {
     var body: some View {
         switch block.kind {
         case .text:
-            if !block.content.isEmpty {
+            if !block.isBlankText {
                 SelectableMarkdownView(markdown: block.content, cachedContent: block.cachedMarkdown,
                                        cachedAttributedString: block.cachedAttributedString, messageId: message.id,
                                        blockId: block.id, onTapBlank: onTapBlank, onCopyScreenshot: onCopyScreenshot,
