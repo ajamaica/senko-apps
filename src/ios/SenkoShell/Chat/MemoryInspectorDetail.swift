@@ -137,7 +137,7 @@ struct MemoryInspectorDetail: View {
         content
             .background(SenkoColor.paper)
             .tint(SenkoColor.ember)
-            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(title))
             .toolbar { ToolbarItemGroup(placement: .topBarTrailing) { actions } }
             .onChange(of: model.showsSaved) { _, shown in
                 if shown { SenkoPassingNote.show(AppLocalized("Saved"), systemImage: "checkmark.circle.fill", duration: .milliseconds(1500)) }

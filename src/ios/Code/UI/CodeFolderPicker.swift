@@ -60,9 +60,8 @@ struct CodeFolderPicker: View {
             .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper)
-            .navigationTitle(folder.isEmpty ? Text(verbatim: model.project.title)
+            .senkoNavigationTitle(folder.isEmpty ? Text(verbatim: model.project.title)
                              : Text(verbatim: (folder as NSString).lastPathComponent))
-            .navigationBarTitleDisplayMode(.inline)
             .onAppear { folders = model.folders(in: folder) }
         }
     }

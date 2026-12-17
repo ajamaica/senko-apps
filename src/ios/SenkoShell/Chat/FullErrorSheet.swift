@@ -17,8 +17,7 @@ struct FullErrorSheet: View {
                     .padding(16)
             }
             .background(ChatColors.background)
-            .navigationTitle(AppLocalized("What went wrong"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("What went wrong")))
             .toolbarBackground(ChatColors.background, for: .navigationBar)
             // Not in the toolbar, which would drop the titles.
             .safeAreaInset(edge: .bottom, spacing: 0) {

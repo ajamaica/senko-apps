@@ -51,8 +51,7 @@ struct SlidesMoreTools: View {
                 }
                 .onAppear { proxy.scrollTo(group, anchor: .top) }
             }
-            .navigationTitle(AppLocalized("More Tools"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("More Tools")))
             .toolbar {
                 if model.busy {
                     ToolbarItem(placement: .cancellationAction) {

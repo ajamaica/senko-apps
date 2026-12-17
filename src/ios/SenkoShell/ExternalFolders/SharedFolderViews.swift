@@ -33,7 +33,7 @@ struct SharedFoldersSettingsView: View {
                     }.padding(.vertical,6).frame(minHeight: 48)
                 }.listRowBackground(SenkoColor.surface)
             }
-        }.senkoSettingsChrome().navigationTitle("Shared folders").onAppear(perform: refresh)
+        }.senkoSettingsChrome().senkoNavigationTitle(Text("Shared folders")).onAppear(perform: refresh)
     }
     private func refresh() { visible = Dictionary(uniqueKeysWithValues: SharedFolderEntry.all.map { ($0.name,SharedFolderVisibility.isVisible($0.name)) }) }
 }
@@ -61,7 +61,7 @@ struct SharedFolderDetailView: View {
             Section {
                 NavigationLink { FileBrowserView(rootPath: entry.hostURL, rootLabel: entry.linuxPath) } label: { SenkoSettingsRowLabel(title: "Browse files",symbol: "folder") }
             }.listRowBackground(SenkoColor.surface)
-        }.senkoSettingsChrome().navigationTitle(entry.displayName)
+        }.senkoSettingsChrome().senkoNavigationTitle(Text(entry.displayName))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {

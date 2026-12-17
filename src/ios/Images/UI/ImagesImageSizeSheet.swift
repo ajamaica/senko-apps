@@ -29,8 +29,7 @@ struct ImagesImageSizeSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle("Image Size")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Image Size"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Label("Cancel", systemImage: "xmark") }.frame(minHeight: 44)

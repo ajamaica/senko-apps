@@ -54,7 +54,7 @@ import OSLog
                 }
             }
             .senkoSettingsPage()
-            .navigationTitle(String(format: AppLocalized("Quick Test %@"), entry.model.displayName))
+            .senkoNavigationTitle(Text(String(format: AppLocalized("Quick Test %@"), entry.model.displayName)))
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .onAppear { session.runAllIfNeeded(); autoplay() }

@@ -337,8 +337,7 @@ struct AgendaFullScreenView: View {
                     }
                 }
             }
-            .navigationTitle(AgendaFormat.heading(block))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AgendaFormat.heading(block)))
             .richCardDetailBar()
         }
     }

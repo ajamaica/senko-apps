@@ -57,7 +57,7 @@ private extension View {
     /// `senkoSheetClose` moves the ✕ to iPhone Duo's side rail when it shows.
     @ViewBuilder
     func browserSettingsPage(_ title: LocalizedStringKey, close: (() -> Void)?) -> some View {
-        let page = senkoSettingsChrome().navigationTitle(title)
+        let page = senkoSettingsChrome().senkoNavigationTitle(Text(title))
         if let close {
             page.senkoSheetClose("Close", action: close)
         } else {

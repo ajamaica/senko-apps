@@ -53,7 +53,7 @@ struct UsageStatsView: View {
                         .listRowBackground(SenkoColor.surface)
                 }
             }
-        }.senkoSettingsChrome().navigationTitle("Usage").task { await model.load() }
+        }.senkoSettingsChrome().senkoNavigationTitle(Text("Usage")).task { await model.load() }
     }
 }
 

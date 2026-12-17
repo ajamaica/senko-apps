@@ -40,7 +40,7 @@ struct FaceIDProtectionSettingsView: View {
                 }
             }.listRowBackground(SenkoColor.surface)
         }.disabled(actions.authenticating)
-            .senkoSettingsChrome().navigationTitle("App lock")
+            .senkoSettingsChrome().senkoNavigationTitle(Text("App lock"))
             .onAppear { appEnabled = store.appLockEnabled;chatsEnabled = store.globalEnabled }
             .onChange(of: store.appLockEnabled) { appEnabled = $0 }
             .onChange(of: store.globalEnabled) { chatsEnabled = $0 }

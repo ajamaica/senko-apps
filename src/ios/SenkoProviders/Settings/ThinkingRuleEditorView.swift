@@ -54,7 +54,7 @@ import SwiftUI
             }
             .disabled(submission.isSaving)
             .senkoSettingsPage()
-            .navigationTitle(isNew ? AppLocalized("Add Rule") : AppLocalized("Edit Rule"))
+            .senkoNavigationTitle(Text(isNew ? AppLocalized("Add Rule") : AppLocalized("Edit Rule")))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel", action: close).disabled(!submission.canDismiss) }
                 ToolbarItem(placement: .confirmationAction) {

@@ -38,7 +38,7 @@ import SwiftUI
             if let instance { form(instance) }
             else { SenkoSectionEmpty("Provider not found", systemImage: "questionmark.folder") }
         }
-        .navigationTitle(instance?.label ?? AppLocalized("Provider"))
+        .senkoNavigationTitle(Text(instance?.label ?? AppLocalized("Provider")))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(action: export) { SenkoCircleLabel(symbol: "square.and.arrow.up") }.buttonStyle(.plain).accessibilityLabel("Export").disabled(instance == nil).accessibilityIdentifier("provider.export")
@@ -247,7 +247,7 @@ import SwiftUI
         case .token:
             NavigationStack {
                 Form { SecureField("Bearer token", text: $tokenDraft).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("provider.token-draft") }
-                    .navigationTitle("Manual Token").toolbar {
+                    .senkoNavigationTitle(Text("Manual Token")).toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Cancel") { presentation = nil } }
                         ToolbarItem(placement: .confirmationAction) {
                             Button { ProviderKeychainHelper.saveOAuthString(ProviderDetailSetting.manualToken(tokenDraft), instanceId: instanceId, account: "manual-oauth-token"); credentialRevision += 1; presentation = nil } label: { Label("Save", systemImage: "checkmark") }.disabled(ProviderDetailSetting.manualToken(tokenDraft).isEmpty)

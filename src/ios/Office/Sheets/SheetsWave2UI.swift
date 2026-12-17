@@ -101,8 +101,7 @@ struct SheetsChartTypePicker: View {
             }
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(title))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.accessibilityIdentifier("sheets.chartType.cancel")
@@ -146,8 +145,7 @@ struct SheetsChartTitleSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle(AppLocalized("Chart Title"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("Chart Title")))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -182,8 +180,7 @@ struct SheetsPivotSourceSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle(AppLocalized("Change Source"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("Change Source")))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -242,8 +239,7 @@ struct SheetsPivotPanelView: View {
                 }
             }
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle(AppLocalized("PivotTable Fields"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("PivotTable Fields")))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { model.closePivotPanel() } label: { Image(systemName: "xmark") }
@@ -382,8 +378,7 @@ struct SheetsPdfOptionsSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle(request.action == .export ? AppLocalized("Export as PDF") : AppLocalized("Print"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(request.action == .export ? AppLocalized("Export as PDF") : AppLocalized("Print")))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.accessibilityIdentifier("sheets.pdf.cancel")

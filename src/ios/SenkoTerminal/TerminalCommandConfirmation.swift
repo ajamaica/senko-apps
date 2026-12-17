@@ -38,8 +38,7 @@ import SwiftUI
                 .padding(SenkoSpace.s16)
             }
             .background(SenkoColor.paper)
-            .navigationTitle("Open the terminal?")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Open the terminal?"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Label("Cancel", systemImage: "xmark") }.labelStyle(.titleAndIcon)

@@ -59,7 +59,7 @@ import SwiftUI
 
             }.listRowBackground(SenkoColor.surface)
         }
-        .navigationTitle("Custom providers")
+        .senkoNavigationTitle(Text("Custom providers"))
         .senkoSettingsChrome()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

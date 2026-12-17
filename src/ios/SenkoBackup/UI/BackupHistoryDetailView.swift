@@ -23,8 +23,7 @@ struct BackupHistoryDetailView: View {
             }
         }
         .senkoSettingsPage()
-        .navigationTitle(record.map { BackupFormatting.date($0.startedAt) } ?? "")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text(record.map { BackupFormatting.date($0.startedAt) } ?? ""))
         .toolbar {
             if !isLive, record != nil {
                 ToolbarItem(placement: .primaryAction) {
@@ -209,7 +208,6 @@ struct BackupSkippedFilesView: View {
             }
         }
         .senkoSettingsPage()
-        .navigationTitle("Files Excluded")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("Files Excluded"))
     }
 }

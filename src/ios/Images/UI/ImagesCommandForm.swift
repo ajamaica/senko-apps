@@ -57,7 +57,7 @@ struct ImagesCommandForm: View {
                 if staleDraft { Text("This image changed while these settings were open. Reopen the tool to use the latest image.").foregroundStyle(SenkoColor.secondary) }
                 if let reason = command.disabledReason { Text(reason).foregroundStyle(SenkoColor.secondary) }
             }.scrollContentBackground(.hidden).background(SenkoColor.paper)
-                .navigationTitle(labels.titleText(for: command)).navigationBarTitleDisplayMode(.inline)
+                .senkoNavigationTitle(labels.titleText(for: command))
                 .toolbar {
                     ToolbarItem(placement:.cancellationAction) {
                         Button { dismiss() } label: { Label("Cancel", systemImage:"xmark").labelStyle(.iconOnly) }

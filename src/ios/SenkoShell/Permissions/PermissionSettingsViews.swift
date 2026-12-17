@@ -73,7 +73,7 @@ struct OffloadPermissionSettingsView: View {
                 }.disabled(clearing)
             } header: { Text("Voice corrections") }
                 .listRowBackground(SenkoColor.surface)
-        }.senkoSettingsChrome().navigationTitle("Permissions")
+        }.senkoSettingsChrome().senkoNavigationTitle(Text("Permissions"))
             .confirmationDialog("Remove saved voice corrections?", isPresented: $model.showClearConfirmation, titleVisibility: .visible) {
                 Button("Clear saved corrections", role: .destructive) {
                     clearing = true
@@ -110,7 +110,7 @@ private struct PermissionRuleView: View {
                 }
             } footer: { Text(command.description) }
                 .listRowBackground(SenkoColor.surface)
-        }.senkoSettingsChrome().navigationTitle(LocalizedStringKey(command.displayLabel))
+        }.senkoSettingsChrome().senkoNavigationTitle(Text(LocalizedStringKey(command.displayLabel)))
     }
     private func explanation(_ level: OffloadPermissionLevel) -> LocalizedStringKey {
         switch level {

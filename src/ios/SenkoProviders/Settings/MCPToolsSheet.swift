@@ -27,7 +27,7 @@ import SwiftUI
                     }
                 }
             }
-            .navigationTitle(Text(verbatim: state.serverName))
+            .senkoNavigationTitle(Text(verbatim: state.serverName))
             .senkoSettingsPage()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }

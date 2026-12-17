@@ -49,7 +49,7 @@ import SwiftUI
             } else { Text("Group not found").listRowBackground(SenkoColor.surface) }
         }
         .environment(\.editMode, $editMode)
-        .senkoSettingsChrome().navigationTitle(current?.name ?? AppLocalized("Model Groups"))
+        .senkoSettingsChrome().senkoNavigationTitle(Text(current?.name ?? AppLocalized("Model Groups")))
         .onAppear { draftName = current?.name ?? "" }
         .onChange(of: current?.name) { old, new in
             if draftName == old { draftName = new ?? "" }

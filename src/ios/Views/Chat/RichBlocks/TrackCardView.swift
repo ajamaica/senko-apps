@@ -239,8 +239,7 @@ struct TrackFullScreenView: View {
                     }
                 }
             }
-            .navigationTitle(AppLocalized("Tracking details"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("Tracking details")))
             .richCardDetailBar {
                 RichCardRefresh(prompt: block.refreshPrompt, actions: actions) { dismiss() }
             }

@@ -203,8 +203,7 @@ struct SenseFullScreenView: View {
                     Text(SenseFormat.asOf(block))
                 }
             }
-            .navigationTitle(AppLocalized("sense.title"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("sense.title")))
             .richCardDetailBar()
         }
     }

@@ -32,7 +32,7 @@ struct DeckTextEditor: View {
                                onFormat: { id, on in guard !composing, !model.busy else { return }; await save(format: id, on: on) }).padding(12)
                 if let error=model.error {Text(SlidesMessages.shown(error)).senkoType(.headline, plain: true).foregroundStyle(SenkoColor.error).padding(SenkoSpace.s12)}
                 Text("Select text to format it. Changes save on this device as you type.").senkoType(.caption).foregroundStyle(SenkoColor.secondary).padding(SenkoSpace.s12)
-            }.background(SenkoColor.paper).navigationTitle("Edit text").navigationBarTitleDisplayMode(.inline)
+            }.background(SenkoColor.paper).senkoNavigationTitle(Text("Edit text"))
                 .toolbar {
                     ToolbarItem(placement:.cancellationAction) { Button("Close") { Task { await save(); if model.error == nil {await model.command("text.exit"); dismiss()} } }.disabled(model.busy || composing) }
                     ToolbarItem(placement:.confirmationAction) { Button("Done") {

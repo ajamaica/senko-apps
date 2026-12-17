@@ -21,7 +21,7 @@ import SwiftUI
                 Section("Speech recognition") { ForEach(shadow.inputModels) { row($0, symbol: "mic") } }
                 Section("Speech synthesis (TTS)") { ForEach(shadow.outputModels) { row($0, symbol: "speaker.wave.2") } }
             }
-        }.senkoSettingsPage().navigationTitle(shadow?.displayName ?? instance?.label ?? AppLocalized("Voice services"))
+        }.senkoSettingsPage().senkoNavigationTitle(Text(shadow?.displayName ?? instance?.label ?? AppLocalized("Voice services")))
         .sheet(item: $test) { ModelQuickTestSheet(entry: $0.entry).presentationDetents([.medium, .large]) }
     }
     private func row(_ entry: ModelEntry, symbol: String) -> some View {

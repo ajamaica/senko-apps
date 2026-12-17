@@ -28,8 +28,7 @@ struct CodeQuickOpen: View {
                 .accessibilityIdentifier("code.quickOpen.results")
             }
             .background(SenkoColor.paper)
-            .codeSheetTitle(Text("Go to file"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Go to file"))
             .senkoSheetClose(accessibilityID: "code.quickOpen.close") { dismiss() }
         }
         .tint(SenkoColor.ember)

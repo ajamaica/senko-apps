@@ -30,7 +30,7 @@ import SwiftUI
                     Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(SenkoColor.error).textSelection(.enabled)
                     Button(action: start) { Label("Retry", systemImage: "arrow.clockwise") }
                 }
-            }.senkoSettingsPage().navigationTitle("Kimi Code")
+            }.senkoSettingsPage().senkoNavigationTitle(Text("Kimi Code"))
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { finish(false) } } }
         }
         .interactiveDismissDisabled({ if case .starting = phase { return true }; return false }())

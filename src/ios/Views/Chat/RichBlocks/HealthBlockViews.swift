@@ -260,8 +260,7 @@ struct HealthFullScreenView: View {
                 }
                 .padding()
             }
-            .navigationTitle(AppLocalized("Health"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("Health")))
             .richCardDetailBar()
         }
     }

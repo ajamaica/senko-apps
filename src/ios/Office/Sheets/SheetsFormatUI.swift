@@ -623,8 +623,7 @@ struct SheetsCustomFormatSheet: View {
             }
             .padding(16)
             .background(SenkoColor.surface.ignoresSafeArea())
-            .navigationTitle(AppLocalized("Custom (number format)"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("Custom (number format)")))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppLocalized("Close")) {
@@ -691,8 +690,7 @@ struct SheetsSizeSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle(kind.title)
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(kind.title))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.accessibilityIdentifier("sheets.size.cancel")

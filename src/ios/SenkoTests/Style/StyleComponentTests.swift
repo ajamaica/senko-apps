@@ -153,6 +153,18 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertNotEqual(try render(ember: true), try render(ember: false))
     }
 
+    func testNavigationTitleUsesTheHeadlineAtEachTextSize() {
+        let title = Text(verbatim: "Choose model")
+        let label = SenkoNavigationTitle(title: title)
+        for size in [DynamicTypeSize.large, .accessibility3] {
+            let expected = fit(title.senkoType(.headline), size: size)
+            let actual = fit(label, size: size)
+            XCTAssertEqual(actual.width, expected.width, accuracy: 0.5)
+            XCTAssertEqual(actual.height, expected.height, accuracy: 0.5)
+            XCTAssertEqual(fit(label, width: 100, size: size).height, expected.height, accuracy: 0.5)
+        }
+    }
+
     func testNavigationPickerAndAppTitles() throws {
         let picker = Text("Senko").modifier(SenkoNavigationPicker())
         XCTAssertGreaterThanOrEqual(fit(picker).height, SenkoControl.hitArea)

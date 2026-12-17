@@ -133,8 +133,7 @@ struct SlidesInsertGrid: View {
                 .padding(16)
             }
             .background(SenkoColor.surface)
-            .navigationTitle(AppLocalized("Insert"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("Insert")))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppLocalized("Close"), action: close).accessibilityIdentifier("slides.insert.close")

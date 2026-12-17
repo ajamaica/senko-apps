@@ -238,8 +238,7 @@ struct EditorColorPickerSheet: View {
             .padding(20)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(SenkoColor.paper)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(title))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(action: onDone) { Label("Done", systemImage: "checkmark") }

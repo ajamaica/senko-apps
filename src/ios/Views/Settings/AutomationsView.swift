@@ -34,7 +34,7 @@ struct AutomationsView: View {
             }.listRowBackground(SenkoColor.surface)
         }
         .senkoSettingsChrome().tint(SenkoColor.ember)
-        .navigationTitle("Automations").navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("Automations"))
     }
 
     private func summary(_ automation: SenkoAutomation) -> String {
@@ -119,7 +119,7 @@ struct AutomationEditorView: View {
             }
         }
         .senkoSettingsChrome().tint(SenkoColor.ember)
-        .navigationTitle(isSaved ? draft.name : String(localized: "New automation")).navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text(isSaved ? draft.name : String(localized: "New automation")))
         .toolbar {
             if !sideRail {
                 ToolbarItem(placement: .confirmationAction) { confirmButton }

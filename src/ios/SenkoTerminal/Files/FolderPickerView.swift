@@ -22,8 +22,7 @@ struct FolderPickerView: View {
                 List { rows }.listStyle(.plain)
             }
             .senkoSettingsPage()
-            .navigationTitle(isMove ? Text("Move to") : Text("Copy to"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(isMove ? Text("Move to") : Text("Copy to"))
             .toolbarBackground(SenkoColor.paper, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbar {

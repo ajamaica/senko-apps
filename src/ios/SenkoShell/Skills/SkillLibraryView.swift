@@ -41,7 +41,7 @@ struct SkillsManagementView: View {
                     .swipeActions(allowsFullSwipe: false) { Button("Delete", role: .destructive) { pendingDelete = skill } }
                     .listRowBackground(SenkoColor.surface)
             }
-        }.senkoSettingsChrome().navigationTitle("Skills")
+        }.senkoSettingsChrome().senkoNavigationTitle(Text("Skills"))
             .searchable(text: $query, prompt: "Search skills")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

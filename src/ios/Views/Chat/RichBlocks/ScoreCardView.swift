@@ -239,8 +239,7 @@ struct ScoreFullScreenView: View {
                     }
                 }
             }
-            .navigationTitle(block.league ?? "\(block.away.label) – \(block.home.label)")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(block.league ?? "\(block.away.label) – \(block.home.label)"))
             .richCardDetailBar {
                 RichCardRefresh(prompt: block.refreshPrompt, actions: actions) { dismiss() }
             }

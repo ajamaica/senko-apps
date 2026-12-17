@@ -434,7 +434,7 @@ struct BrowserTabSwitcherView: View {
                 }.padding(18).frame(maxWidth: 760).frame(maxWidth: .infinity)
             }
             .background(SenkoColor.paper)
-            .navigationTitle("Tabs").navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Tabs"))
             .toolbar {
                 // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                 ToolbarItem(placement: .topBarLeading) {
@@ -739,8 +739,7 @@ struct BrowserBookmarksView: View {
                 }
             }
             .background(SenkoColor.paper)
-            .navigationTitle("Bookmarks")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Bookmarks"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { dismiss() } label: { Label("Done", systemImage: "checkmark") }

@@ -232,8 +232,7 @@ struct StyleGalleryView: View {
             .background(SenkoColor.paper.ignoresSafeArea())
             .environment(\.colorScheme, scheme)
             .environment(\.dynamicTypeSize, size)
-            .navigationTitle(Text(verbatim: "Style"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(verbatim: "Style"))
             .toolbar { if !sideRail { ToolbarItem(placement: .topBarTrailing) { appearanceMenu } } }
             // One rail item down: the ✕ of the Settings sheet keeps the first slot.
             .sideRailActions(sideRail, topInset: SenkoControl.hitArea + SenkoSpace.s12) { appearanceMenu.sideRailCircle() }
@@ -941,6 +940,7 @@ struct StyleGalleryView: View {
                     SenkoEditorTitle(app: .sheets, title: "Trip budget", state: "Saved") {}
                     SenkoEditorTitle(app: .docs, title: "Launch brief", state: "Saved") {}
                     SenkoEditorTitle(app: .slides, title: "Launch brief", state: "Not saved", stateIsError: true) {}
+                    state("centered navigation title") { SenkoNavigationTitle(title: Text("Files")) }
                     state("local preview") { SenkoPreviewTitle(local: "Launch list") }
                     state("web preview") { SenkoPreviewTitle(host: "studio.example") }
                     SenkoEditorTitle(title: "Trip budget", state: "Not saved", stateIsError: true) {}

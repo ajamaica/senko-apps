@@ -784,8 +784,7 @@ struct SenkoHome: View {
             }
             .senkoSettingsPage()
             .senkoType(.body)
-            .navigationTitle("Conversation actions")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Conversation actions"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { actionSession = nil }
@@ -1644,16 +1643,12 @@ private struct SenkoTaskExplorer: View {
             .listStyle(.insetGrouped)
             .listSectionSpacing(20)
             .listRowSeparatorTint(SenkoColor.line)
-            .navigationTitle("Explore tasks").navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Explore tasks"))
             .toolbarBackground(SenkoColor.paper, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search tasks")
             .scrollDismissesKeyboard(.interactively)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text("Explore tasks").senkoType(.headline)
-                        .foregroundStyle(SenkoColor.ink).accessibilityAddTraits(.isHeader)
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     if !sideRail { closeButton }
                 }.sharedBackgroundVisibility(.hidden)
@@ -1863,16 +1858,10 @@ private struct SenkoCustomTaskEditor: View {
             .listStyle(.insetGrouped)
             .listSectionSpacing(20)
             .listRowSeparatorTint(SenkoColor.line)
-            .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(SenkoColor.paper, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
-            .navigationTitle(original == nil ? "New task" : "Edit task")
+            .senkoNavigationTitle(original == nil ? Text("New task") : Text("Edit task"))
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    Text(original == nil ? "New task" : "Edit task")
-                        .senkoType(.headline)
-                        .foregroundStyle(SenkoColor.ink).accessibilityAddTraits(.isHeader)
-                }
                 // Trailing only: a leading item puts a system control into the Duo rail over our own.
                 if !sideRail {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -2170,7 +2159,7 @@ private struct SenkoArtifactsSheet: View {
                 SenkoHomeArtifacts(expanded: true).padding(22)
             }
             .background(SenkoColor.paper)
-            .navigationTitle("Artifacts")
+            .senkoNavigationTitle(Text("Artifacts"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if !sideRail { closeButton }

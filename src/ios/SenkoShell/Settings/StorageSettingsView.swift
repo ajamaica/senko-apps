@@ -28,7 +28,7 @@ struct StorageManagementView: View {
             } else {
                 SenkoSpinner().frame(maxWidth: .infinity,minHeight: 72).accessibilityIdentifier("storage.loading").listRowBackground(SenkoColor.surface)
             }
-        }.senkoSettingsChrome().navigationTitle("Storage")
+        }.senkoSettingsChrome().senkoNavigationTitle(Text("Storage"))
             .task { await vm.load() }.refreshable { await vm.load() }
     }
     private func usage(_ title: LocalizedStringKey,symbol: String,bytes: Int64) -> some View {
@@ -64,7 +64,7 @@ struct SessionStorageDetailView: View {
                     HStack { SenkoSettingsRowLabel(title: "Clear chat files",symbol: "trash",color: SenkoColor.error);Spacer();if clearing { SenkoSpinner() } }
                 }.accessibilityIdentifier("storage.clear").disabled(clearing || bytes == 0)
             } footer: { Text("Deletes this chat’s files and keeps the conversation.") }.listRowBackground(SenkoColor.surface)
-        }.senkoSettingsChrome().navigationTitle(session.title ?? AppLocalized("Chat"))
+        }.senkoSettingsChrome().senkoNavigationTitle(Text(session.title ?? AppLocalized("Chat")))
             .task(id: session.id) { canBrowse = await vm.storage.workspaceExists(id: session.id) }
             .alert("Clear chat files?",isPresented: $confirm) {
                 Button("Cancel",role: .cancel) {}

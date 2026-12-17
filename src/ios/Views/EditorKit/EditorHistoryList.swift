@@ -148,8 +148,7 @@ struct EditorHistorySheet: View {
                     .padding(.horizontal, 16).padding(.vertical, 8)
             }
             .background(SenkoColor.paper)
-            .navigationTitle("History")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("History"))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button { dismiss() } label: { Label("Done", systemImage: "checkmark") }

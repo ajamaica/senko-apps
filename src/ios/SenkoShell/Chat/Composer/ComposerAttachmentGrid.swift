@@ -374,8 +374,7 @@ private struct ComposerAttachmentPreview: View {
         NavigationStack {
             OfficePreview(url: item.url)
                 .ignoresSafeArea(edges: .bottom)
-                .navigationTitle(Text(verbatim: item.title))
-                .navigationBarTitleDisplayMode(.inline)
+                .senkoNavigationTitle(Text(verbatim: item.title))
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button { dismiss() } label: {

@@ -23,8 +23,7 @@ struct RootfsManagementView: View {
             OperationFeedback(environment: environment)
         }
         .senkoSettingsPage()
-        .navigationTitle("Device environment")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("Device environment"))
         .onAppear { environment.refresh() }
         .onDisappear { environment.cancelRefresh() }
         .alert("Back up and reset environment?", isPresented: presenting(.backUpAndReset)) {

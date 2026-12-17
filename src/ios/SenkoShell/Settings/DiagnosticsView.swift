@@ -15,7 +15,7 @@ struct LogManagementView: View {
             }.pickerStyle(.segmented).padding()
             if tab == "config-audit" { ConfigAuditView(reverts: reverts) }
             else { logs }
-        }.background(SenkoColor.paper).senkoSettingsChrome().navigationTitle("Logs")
+        }.background(SenkoColor.paper).senkoSettingsChrome().senkoNavigationTitle(Text("Logs"))
     }
     private var logs: some View {
         List {
@@ -68,7 +68,7 @@ struct LogDetailView: View {
         Group {
             if loading { SenkoSpinner().frame(maxWidth: .infinity,maxHeight: .infinity) }
             else { DiagnosticsText(text: content) }
-        }.background(SenkoColor.paper).navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+        }.background(SenkoColor.paper).senkoNavigationTitle(Text(name))
             .toolbar { ToolbarItem(placement: .topBarTrailing) { ShareLink(item: url) } }
             .task(id: url) {
                 loading = true

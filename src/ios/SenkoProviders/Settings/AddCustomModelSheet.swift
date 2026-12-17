@@ -50,7 +50,7 @@ import SwiftUI
                 }
             }
             .senkoSettingsPage()
-            .navigationTitle("Add custom model")
+            .senkoNavigationTitle(Text("Add custom model"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

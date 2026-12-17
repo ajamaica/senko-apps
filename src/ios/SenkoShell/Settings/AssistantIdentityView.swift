@@ -84,7 +84,7 @@ struct SoulSettingsView: View {
             } footer: { Text("Changes stay here until you save.") }
         }
         .disabled(syncing)
-        .senkoSettingsPage().navigationTitle("Assistant identity")
+        .senkoSettingsPage().senkoNavigationTitle(Text("Assistant identity"))
         .navigationBarBackButtonHidden(true)
         .toolbar { ToolbarItem(placement: .topBarLeading) { Button("Back") { if editor.isDirty { discard = true } else { dismiss() } } } }
         .interactiveDismissDisabled(editor.isDirty)
@@ -159,7 +159,7 @@ private struct IdentityEmojiSheet: View {
                     .onChange(of: input) { input = normalizeIdentityEmoji($0) }
                 Button("Set") { icon = input;dismiss() }.disabled(input.isEmpty)
                     .frame(minHeight: 48).accessibilityIdentifier("identity.emoji.set")
-            }.navigationTitle("Edit icon")
+            }.senkoNavigationTitle(Text("Edit icon"))
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Cancel") { dismiss() } } }
         }.presentationDetents([.medium,.large])
     }

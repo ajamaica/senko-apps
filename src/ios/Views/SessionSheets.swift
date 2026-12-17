@@ -215,8 +215,7 @@ struct SessionEditSheet: View {
                 .listRowBackground(SenkoColor.surface)
             }
             .senkoSettingsPage()
-            .navigationTitle("Rename chat")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Rename chat"))
             .senkoQuickEditBar(confirmLabel: "Save", confirmDisabled: newTitle.isEmpty,
                                onCancel: { dismiss() }, onConfirm: save)
             .onAppear {

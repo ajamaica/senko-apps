@@ -345,8 +345,7 @@ struct AppearanceSettingsView: View {
                         }.listRowBackground(SenkoColor.surface)
                     }
                     .senkoSettingsChrome()
-                    .navigationTitle("Language")
-                    .navigationBarTitleDisplayMode(.inline)
+                    .senkoNavigationTitle(Text("Language"))
                 } label: {
                     HStack {
                         Label("Language", systemImage: "globe")
@@ -370,8 +369,7 @@ struct AppearanceSettingsView: View {
         } message: {
             Text(model.iconError ?? "")
         }
-        .navigationTitle("Appearance")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("Appearance"))
         .background(BackSwipeGuard())
     }
 

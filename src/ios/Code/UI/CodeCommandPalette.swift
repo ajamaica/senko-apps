@@ -35,7 +35,7 @@ struct CodeCommandPalette: View {
             }
             .frame(maxHeight: .infinity, alignment: .top)
             .background(SenkoColor.paper)
-            .codeSheetTitle(Text("Command palette"))
+            .senkoNavigationTitle(Text("Command palette"))
             .senkoSheetClose(accessibilityID: "code.palette.close") { dismiss() }
         }
         .tint(SenkoColor.ember)

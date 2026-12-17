@@ -75,8 +75,7 @@ struct ExportPreviewSheet: View {
                     .padding(.vertical, 12)
                     .background(SenkoColor.paper)
             }
-            .navigationTitle(AppLocalized("Export Preview"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("Export Preview")))
             .senkoSheetClose("Done", accessibilityID: "export.preview.done") { dismiss() }
             .sheet(isPresented: $showShareSheet) { if let fileURL { ShareSheet(url: fileURL) } }
             .sheet(isPresented: $showFilePicker) { if let fileURL { DocumentExportPicker(url: fileURL) } }

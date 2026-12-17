@@ -135,8 +135,7 @@ struct TableFullScreenView: View {
                 }
                 .padding()
             }
-            .navigationTitle(TableCardModel.heading(block))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(TableCardModel.heading(block)))
             .richCardDetailBar()
         }
     }

@@ -75,7 +75,7 @@ struct SkillDetailsScreen: View {
                 SenkoSectionEmpty("Skill unavailable", systemImage: "doc.questionmark", message: "This skill is no longer in your library.")
                     .listRowBackground(Color.clear)
             }
-        }.senkoSettingsChrome().navigationTitle("Skill details")
+        }.senkoSettingsChrome().senkoNavigationTitle(Text("Skill details"))
             .onAppear { refresh() }
             .onReceive(store.$skills) { _ in refresh() }
             .alert("Delete Skill", isPresented: $deleting) {
@@ -157,7 +157,7 @@ private struct SkillTextEditor: View {
                     Label("File unavailable", systemImage: "doc.questionmark")
                 } actions: { Button("Retry", systemImage: "arrow.clockwise") { load() } }
             }
-        }.background(SenkoColor.paper).navigationTitle(path).navigationBarTitleDisplayMode(.inline)
+        }.background(SenkoColor.paper).senkoNavigationTitle(Text(path))
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.disabled(draft?.isDirty != true) } }
             .onAppear { if draft == nil { load() } }
     }

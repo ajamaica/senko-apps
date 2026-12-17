@@ -162,8 +162,7 @@ struct BrowserHistoryView: View {
                 }
             }
             .background(SenkoColor.paper)
-            .navigationTitle("History")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("History"))
             .toolbar {
                 if !store.entries.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {

@@ -1511,6 +1511,20 @@ class StyleComponentTest {
         assertNull(compose.onNodeWithTag("command").fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Selected))
     }
 
+    @Test fun modelPickerCentresTheHeadingAndKeepsDoneReachable() {
+        var dismissed = false
+        themed {
+            ModelPickerSheetFrame("Choose model", "", {}, { dismissed = true }) {
+                item { Box(Modifier.fillMaxWidth().height(48.dp).testTag("model-row")) }
+            }
+        }
+        val title = compose.onNodeWithText("Choose model").fetchSemanticsNode().boundsInRoot
+        val row = compose.onNodeWithTag("model-row").fetchSemanticsNode().boundsInRoot
+        assertEquals(row.center.x, title.center.x, 1f)
+        compose.onNodeWithText(compose.activity.getString(com.usesenko.app.R.string.model_picker_done)).performClick()
+        compose.runOnIdle { assertTrue(dismissed) }
+    }
+
     @Test fun navigationCentresAsymmetricActionsAndReflowsLongTitles() {
         var opened = false
         themed {

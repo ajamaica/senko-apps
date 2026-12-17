@@ -390,8 +390,7 @@ private struct SlidesPresenter<Panel: View>: ViewModifier {
             content.sheet(isPresented: $isPresented, onDismiss: { queue?.sheetDismissed() }) {
                 NavigationStack {
                     panel()
-                        .navigationTitle(title)
-                        .navigationBarTitleDisplayMode(.inline)
+                        .senkoNavigationTitle(Text(title))
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button(AppLocalized("Done")) { isPresented = false } } }
                 }
                 .presentationDetents([.medium, .large])
@@ -1424,8 +1423,7 @@ struct SlidesReviewSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView { DeckReview(model: model).padding(16) }
-                .navigationTitle(AppLocalized("Review"))
-                .navigationBarTitleDisplayMode(.inline)
+                .senkoNavigationTitle(Text(AppLocalized("Review")))
                 .toolbar { ToolbarItem(placement: .confirmationAction) {
                     Button(AppLocalized("Done")) { dismiss() }.accessibilityIdentifier("slides.review.done")
                 } }

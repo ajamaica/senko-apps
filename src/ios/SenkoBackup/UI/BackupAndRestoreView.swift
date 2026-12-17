@@ -41,8 +41,7 @@ struct BackupAndRestoreView: View {
             }
         }
         .background(SenkoColor.paper)
-        .navigationTitle("Backup & Restore")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("Backup & Restore"))
         .toolbarRole(.editor)
         .onAppear {
             guard !openedInitialPackage, let initialPackageURL else { return }

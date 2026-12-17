@@ -129,8 +129,7 @@ struct CodeTranscriptSheet: View {
         NavigationStack {
             ScrollView { CodeTranscriptBody(command: command, text: text) }
             .background(SenkoColor.paper)
-            .navigationTitle(Text(verbatim: AppLocalized("Output")))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(verbatim: AppLocalized("Output")))
             .senkoSheetClose(accessibilityID: CodeCardAction.transcriptClose.id) { dismiss() }
         }
         .accessibilityIdentifier("code.transcript")

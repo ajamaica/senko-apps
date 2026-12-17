@@ -49,7 +49,7 @@ struct PublishedAppsView: View {
             }
         }
         .senkoSettingsChrome().tint(SenkoColor.ember)
-        .navigationTitle(AppLocalized("Published apps")).navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text(AppLocalized("Published apps")))
         .refreshable { await model.load() }
         .task { await model.load() }
         .sheet(isPresented: $showPlans, onDismiss: { Task { await model.load() } }) { SenkoSubscriptionSheet() }

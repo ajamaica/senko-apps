@@ -155,7 +155,7 @@ struct ChatTitleButton: View {
     private var title: String { ChatLayoutRules.titleText(sessionTitle: key.sessionTitle, locked: key.titleLocked) }
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: SenkoSpace.s0) {
             Button(action: onTap) {
                 Group {
                     if largeText {
@@ -191,6 +191,8 @@ struct ChatTitleButton: View {
                 ChatSpeechMenu(sessionId: sessionId, onSetSpeed: onSetSpeed)
             }
         }
+        // Balance the speaker so toggling spoken replies never moves the model picker off centre.
+        .padding(.leading, key.spokenRepliesEnabled ? SenkoControl.hitArea : SenkoSpace.s0)
     }
 }
 
@@ -310,8 +312,7 @@ struct ChatOptionsButton: View {
             NavigationStack {
                 optionsList
                     .senkoSettingsPage()
-                    .navigationTitle("Chat options")
-                    .navigationBarTitleDisplayMode(.inline)
+                    .senkoNavigationTitle(Text("Chat options"))
                     .senkoSheetClose("Done", usesRail: false) { showing = false }
             }
             .tint(SenkoColor.ember)
@@ -395,8 +396,7 @@ struct ChatOptionsButton: View {
             .listRowBackground(SenkoColor.surface)
         }
         .senkoSettingsPage()
-        .navigationTitle("Chat details")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("Chat details"))
     }
 
     private var advanced: some View {
@@ -441,8 +441,7 @@ struct ChatOptionsButton: View {
             #endif
         }
         .senkoSettingsPage()
-        .navigationTitle("Advanced")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("Advanced"))
     }
 
     /// A list row: the title is shown as given.

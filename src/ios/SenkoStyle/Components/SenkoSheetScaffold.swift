@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A task sheet's frame: a leading title, the ✕ (in iPhone Duo's side rail while it shows), the body on paper and the
+/// A task sheet's frame: a centred title, the ✕ (in iPhone Duo's side rail while it shows), the body on paper and the
 /// actions pinned at the bottom (one full-width action, or two stacked). A sheet that must be answered passes no
 /// `close`: it has no ✕ and no drag indicator. The body scrolls in the space above the footer, so nothing in it can sit
 /// under the pinned actions at any sheet height. A verbatim title (the request's own question, often long) is the body's
@@ -67,10 +67,8 @@ struct SenkoSheetScaffold<Content: View, Footer: View>: View {
             .background(SenkoColor.paper)
             .toolbar {
                 if !titleInBody {
-                    ToolbarItem(placement: .topBarLeading) {
-                        title.senkoType(.title).foregroundStyle(SenkoColor.ink)
-                            .accessibilityAddTraits(.isHeader).fixedSize()
-                            .modifier(SenkoScaffoldTitleID(id: titleID))
+                    ToolbarItem(placement: .principal) {
+                        SenkoNavigationTitle(title: title)
                     }.sharedBackgroundVisibility(.hidden)
                 }
             }

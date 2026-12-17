@@ -62,7 +62,7 @@ import SwiftUI
             }
         }
         .senkoSettingsPage()
-        .navigationTitle(config.title)
+        .senkoNavigationTitle(Text(config.title))
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search models")
         .toolbar {
             if config.mode == .multi {

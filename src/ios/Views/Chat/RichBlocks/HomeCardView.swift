@@ -429,8 +429,7 @@ struct HomeFullScreenView: View {
                     }
                 }
             }
-            .navigationTitle(homeTitle(model))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(homeTitle(model)))
             .richCardDetailBar()
         }
     }

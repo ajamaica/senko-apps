@@ -156,7 +156,7 @@ struct CodeOutlineSheet: View {
                 }
             }
             .background(SenkoColor.paper)
-            .codeSheetTitle(Text("Outline"))
+            .senkoNavigationTitle(Text("Outline"))
             .senkoSheetClose(accessibilityID: "code.outline.close") { dismiss() }
         }
         .tint(SenkoColor.ember)

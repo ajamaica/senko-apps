@@ -83,8 +83,7 @@ struct OfficeDocumentScreen: View {
                             .padding(8)
                             .background(SenkoColor.surface)
                     }
-                    .navigationTitle(url.deletingPathExtension().lastPathComponent)
-                    .navigationBarTitleDisplayMode(.inline)
+                    .senkoNavigationTitle(Text(url.deletingPathExtension().lastPathComponent))
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
                             // Ink, not the ember tint: the system moves this lone item into iPhone Duo's side
@@ -951,8 +950,7 @@ struct OfficeDocumentInfoSheet: View {
                     LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))
                 }
             }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(title))
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }

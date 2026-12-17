@@ -34,8 +34,7 @@ struct LocalModelsSettingsView: View {
         .scrollContentBackground(.hidden)
         .background(SenkoColor.paper)
         .senkoSettingsPage()
-        .navigationTitle("On-device models")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("On-device models"))
         .onAppear { store.reload() }
         .confirmationDialog("Delete \(pendingDelete?.displayName ?? "")?",
                             isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
