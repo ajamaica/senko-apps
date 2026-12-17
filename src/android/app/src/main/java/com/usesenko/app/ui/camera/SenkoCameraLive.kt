@@ -45,8 +45,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -68,19 +66,21 @@ import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeling
 import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
 import com.google.mlkit.vision.text.Text as RecognizedText
+import com.usesenko.app.ui.components.SenkoModeControl
+import com.usesenko.app.ui.components.SuiteMode
+import com.usesenko.app.ui.theme.SenkoControl
+import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.R
 import com.usesenko.app.ui.components.SenkoCircleButton
 import com.usesenko.app.ui.components.SenkoCircleColors
 import com.usesenko.app.ui.components.SenkoControlMetrics
 import com.usesenko.app.ui.theme.SenkoIconSize
-import java.util.Locale
 import java.util.concurrent.Executor
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.usesenko.app.ui.direction.physicalPosition
 import com.usesenko.app.ui.direction.readingDelta
-import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.platform.testTag
 import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.senkoSpec
@@ -135,29 +135,19 @@ internal fun CameraMode.liveHint() = when (this) { CameraMode.ASK -> R.string.ca
 /** A sideways drag this long over the switcher moves to the next mode. */
 private val MODE_SWIPE_DISTANCE = 30.dp
 
-/**
- * Mode switcher with a sliding selected indicator. Live uses ember text on a dark
- * capsule like the system camera; review fills the capsule with ember instead.
- */
+/** Shared mode strip stays in the same position after the shutter fires. */
 @Composable
-internal fun CameraModeSwitcher(mode: CameraMode, onSelect: (CameraMode) -> Unit, modifier: Modifier = Modifier, review: Boolean = false) {
+internal fun CameraModeSwitcher(mode: CameraMode, onSelect: (CameraMode) -> Unit, modifier: Modifier = Modifier) {
     val haptics = rememberSenkoHaptics()
     val density = LocalDensity.current
-    val scheme = MaterialTheme.colorScheme
-    val bounds = remember { mutableStateMapOf<CameraMode, Pair<Float, Float>>() }
-    val selected = bounds[mode]
-    val motion = senkoSpec<Float>(SenkoMotion.EMPHASIZED)
-    val x by animateFloatAsState(selected?.first ?: 0f, motion, label = "modeX")
-    val width by animateFloatAsState(selected?.second ?: 0f, motion, label = "modeWidth")
     val swipe = with(density) { MODE_SWIPE_DISTANCE.toPx() }
     fun choose(next: CameraMode) {
         if (next == mode) return
         haptics.selection()
         onSelect(next)
     }
-    val container = if (review) modifier.cameraGlass(RoundedCornerShape(50)).padding(4.dp) else modifier
     val direction = LocalLayoutDirection.current
-    Box(container.testTag("camera.mode.switcher").pointerInput(mode, direction) {
+    Box(modifier.padding(horizontal = SenkoSpace.s16).widthIn(max = SenkoControl.hitArea * 10).testTag("camera.mode.switcher").pointerInput(mode, direction) {
         var total = 0f
         detectHorizontalDragGestures(onDragStart = { total = 0f }, onDragEnd = {
             val index = CameraMode.entries.indexOf(mode)
@@ -165,28 +155,16 @@ internal fun CameraModeSwitcher(mode: CameraMode, onSelect: (CameraMode) -> Unit
         // Drag amounts are physical and the modes run in reading order: swiping toward the start picks the next one.
         }) { change, amount -> change.consume(); total += readingDelta(amount, direction) }
     }) {
-        // The indicator follows the chosen mode's physical position (positionInParent in the Row, which shares this Box's
-        // origin), so it is placed physically: absolute alignment and offset, which keep the Box's wrap-content size.
-        if (selected != null) Box(Modifier.align(AbsoluteAlignment.CenterLeft).absoluteOffset { IntOffset(x.roundToInt(), 0) }.testTag("camera.mode.indicator").width(with(density) { width.toDp() }).height(36.dp)
-            // style: exception (Camera and media overlays: the mode switcher's indicator over the viewfinder)
-            .clip(CircleShape).background(if (review) scheme.primary else Color.Black.copy(alpha = 0.4f)))
-        Row(horizontalArrangement = Arrangement.spacedBy(if (review) 2.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            CameraMode.entries.forEach { item ->
-                val chosen = item == mode
-                val title = stringResource(item.title())
-                Box(Modifier.heightIn(min = if (review) 36.dp else 44.dp)
-                    .onPlaced { bounds[item] = it.positionInParent().x to it.size.width.toFloat() }
-                    .clip(CircleShape).selectable(chosen, role = Role.Tab) { choose(item) }
-                    .padding(horizontal = if (review) 14.dp else 12.dp), contentAlignment = Alignment.Center) {
-                    Text(if (review) title else title.uppercase(Locale.getDefault()), maxLines = 1,
-                        // style: exception (Camera and media overlays: mode titles on the viewfinder, ember when chosen)
-                        color = when { review && chosen -> scheme.onPrimary; chosen -> scheme.primary; else -> Color.White },
-                        style = if (review) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium,
-                        // style: exception (Camera and media overlays: the system-camera mode titles: uppercase with letter spacing)
-                        fontWeight = FontWeight.Medium, letterSpacing = if (review) 0.sp else 1.sp)
-                }
+        SenkoModeControl(CameraMode.entries.map { item ->
+            val glyph = when (item) {
+                CameraMode.ASK -> Icons.Outlined.QuestionAnswer
+                CameraMode.READ -> Icons.Outlined.DocumentScanner
+                CameraMode.TRANSLATE -> Icons.Outlined.Translate
+                CameraMode.MEASURE -> Icons.Outlined.Straighten
             }
-        }
+            SuiteMode(item, stringResource(item.title()), glyph, "camera.mode." + item.name.lowercase(),
+                iconTint = MaterialTheme.colorScheme.primary.takeIf { mode == item })
+        }, mode, ::choose)
     }
 }
 

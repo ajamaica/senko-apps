@@ -27,24 +27,16 @@ import androidx.camera.mlkit.vision.MlKitAnalyzer
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.*
@@ -53,8 +45,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -72,8 +62,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -91,6 +79,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.ViewInAr
+import androidx.compose.material.icons.outlined.Photo
 import com.usesenko.app.R
 import com.usesenko.app.ui.chat.InputAttachment
 import com.usesenko.app.ui.components.SenkoMenu
@@ -104,7 +95,6 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import com.usesenko.app.ui.direction.leftToRight
 import com.usesenko.app.ui.theme.rememberSenkoHaptics
 import androidx.compose.animation.core.snap
 import com.usesenko.app.ui.components.SenkoMenuItem
@@ -169,8 +159,11 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
     var lines by remember { mutableStateOf(emptyList<CameraTextLine>()) }
     var selected by remember { mutableStateOf<CameraTextLine?>(null) }
     var liveTranslation by remember { mutableStateOf<String?>(null) }
-    var arSummary by remember { mutableStateOf<String?>(null) }
-    var typing by remember { mutableStateOf(false) }
+    var capturedRuler by remember { mutableStateOf<CameraARRuler?>(null) }
+    val arSummary = capturedRuler?.summary(metric)
+    var sourceAtCapture by remember { mutableStateOf<String?>(null) }
+    var original by remember { mutableStateOf(false) }
+    var photoRuler by rememberSaveable { mutableStateOf(false) }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
     val translator = remember { CameraLiveTranslator(context) }
     val languages = remember { CameraLiveTranslator.languages() }
@@ -209,7 +202,7 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
     val liveActive = current == null && permission && resumed
     val textMode = mode == CameraMode.READ || mode == CameraMode.TRANSLATE
     // AR owns the camera in Measure; while support is unknown neither engine starts.
-    val arMode = mode == CameraMode.MEASURE && arSupport != ArSupport.UNSUPPORTED && !arModel.failed
+    val arMode = mode == CameraMode.MEASURE && !photoRuler && arSupport != ArSupport.UNSUPPORTED && !arModel.failed
     val arLive = liveActive && arMode && arSupport == ArSupport.SUPPORTED
     val cameraLive = liveActive && !arMode
     val useFront = front && mode == CameraMode.ASK
@@ -279,8 +272,8 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
 
     fun accept(next: CameraPhoto) {
         photo?.file?.delete()
-        photo = next; points = emptyList(); text = ""; copied = null; ocrMessage = null
-        arSummary = null; liveTranslation = null; error = null; selected = null
+        photo = next; reading = true; points = emptyList(); text = ""; copied = null; ocrMessage = null
+        capturedRuler = null; sourceAtCapture = null; original = false; liveTranslation = null; error = null; selected = null
     }
     fun load(uri: Uri, temporary: File? = null, then: () -> Unit = {}) {
         if (!active) { temporary?.delete(); return }
@@ -300,23 +293,37 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
         haptics.press()
         if (!com.usesenko.app.ui.theme.reduceMotionEnabled(context)) { blink = true; scope.launch { delay(60); blink = false } }
         capturing = true; error = null
-        val translated = if (mode == CameraMode.TRANSLATE) transcript().takeIf { it.isNotBlank() } else null
+        val source = translator.sourceLanguage
+        val targetAtCapture = target
+        val translated = if (mode == CameraMode.TRANSLATE && translator.target == target &&
+            lines.any { translator.translation(it.text) != null })
+            transcript().takeIf { it.isNotBlank() } else null
         val file = File.createTempFile("capture-", ".jpg", context.cacheDir)
         try {
             controller.takePicture(ImageCapture.OutputFileOptions.Builder(file).build(), ContextCompat.getMainExecutor(context), object : ImageCapture.OnImageSavedCallback {
-                override fun onImageSaved(output: ImageCapture.OutputFileResults) { capturing = false; load(Uri.fromFile(file), file) { liveTranslation = translated } }
+                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                    capturing = false
+                    load(Uri.fromFile(file), file) {
+                        if (target == targetAtCapture) {
+                            liveTranslation = translated
+                            sourceAtCapture = source
+                            if (translated != null) language = CameraLiveTranslator.displayName(target)
+                        }
+                    }
+                }
                 override fun onError(exception: ImageCaptureException) { capturing = false; file.delete(); error = R.string.camera_capture_error }
             })
         } catch (_: Exception) { capturing = false; file.delete(); error = R.string.camera_capture_error }
     }
     fun captureMeasurement() {
-        val summary = arModel.ruler.summary(metric) ?: return
+        val snapshot = arModel.ruler
+        if (snapshot.segmentCount == 0) return
         capturing = true; error = null
         scope.launch {
             try {
                 val frame = arModel.snapshot(metric, density) ?: throw IllegalStateException("No AR frame")
                 accept(persistCameraPhoto(context, frame))
-                arSummary = summary
+                capturedRuler = snapshot
             } catch (cancelled: CancellationException) { throw cancelled
             } catch (_: Exception) { error = R.string.camera_ar_capture_error
             } finally { capturing = false }
@@ -325,10 +332,16 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
     fun retake() {
         photo?.file?.delete()
         photo = null; points = emptyList(); error = null; text = ""; ocrMessage = null
-        arSummary = null; liveTranslation = null; selected = null; typing = false
+        capturedRuler = null; sourceAtCapture = null; original = false; liveTranslation = null; selected = null
         focus.clearFocus()
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> if (uri != null) load(uri) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) load(uri) {
+            // Suggestions from the viewfinder do not describe a library photo.
+            insightLabel = null
+            insightLink = null
+        }
+    }
     fun pick() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     LaunchedEffect(photo) {
         val shot = photo ?: return@LaunchedEffect
@@ -356,7 +369,15 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
             if (arSummary == null) CameraMeasureMethod.PHOTO_REFERENCE else CameraMeasureMethod.AUGMENTED_REALITY), shot.attachment())
     }
 
-    val trackFocus = Modifier.onFocusChanged { typing = it.isFocused }
+    fun selectLanguage(tag: String) {
+        if (tag != target) {
+            liveTranslation = null
+            original = false
+        }
+        target = tag
+        language = CameraLiveTranslator.displayName(tag)
+        prefs.edit().putString("translationTarget", tag).apply()
+    }
 
     @Composable fun LanguagePill() {
         var open by remember { mutableStateOf(false) }
@@ -372,9 +393,7 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
                 languages.forEach { tag ->
                     SenkoMenuItem(CameraLiveTranslator.displayName(tag), onClick = {
                         open = false
-                        target = tag
-                        language = CameraLiveTranslator.displayName(tag)
-                        prefs.edit().putString("translationTarget", tag).apply()
+                        selectLanguage(tag)
                     }, selected = tag == target, check = SenkoMenuCheck.Trailing)
                 }
             }
@@ -421,7 +440,7 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
                 }
             }
             textMode && cameraLive -> selected?.let { line ->
-                SelectedTextCard(line, if (mode == CameraMode.TRANSLATE) translator.translation(line.text) else null, copied, ::copy, { selected = null }) { context.openSafely(it) }
+                SelectedTextCard(line, if (mode == CameraMode.TRANSLATE && !original) translator.translation(line.text) else null, copied, ::copy, { selected = null }) { context.openSafely(it) }
             } ?: GlassCaption(if (lines.isEmpty()) stringResource(mode.liveHint()) else pluralStringResource(R.plurals.camera_live_lines, lines.size, lines.size))
             // style: exception (Camera and media overlays: the AR readout card on camera glass)
             arLive -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Column(Modifier.padding(horizontal = 16.dp).cameraGlass(RoundedCornerShape(24.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -447,11 +466,16 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
                 Spacer(Modifier.weight(1f))
                 when {
                     arLive -> {
+                        GlassIconButton(Icons.Outlined.Photo, stringResource(R.string.camera_photo_ruler), { photoRuler = true }, enabled = !capturing)
                         val units = stringResource(if (metric) R.string.camera_units_metric else R.string.camera_units_imperial)
                         GlassPill(if (metric) "cm" else "in", { metric = !metric; prefs.edit().putBoolean("measureMetric", metric).apply() }, Modifier.semantics { contentDescription = units }, icon = Icons.Outlined.Straighten)
                         GlassPill(stringResource(R.string.camera_clear), arModel::reset, enabled = !arModel.ruler.isEmpty, icon = Icons.Outlined.Close)
                     }
-                    cameraLive && mode == CameraMode.TRANSLATE -> LanguagePill()
+                    cameraLive && mode == CameraMode.TRANSLATE -> GlassPill(
+                        stringResource(if (original) R.string.camera_show_translation else R.string.camera_show_original),
+                        { original = !original }, icon = Icons.Outlined.Visibility, enabled = lines.any { translator.translation(it.text) != null })
+                    cameraLive && mode == CameraMode.MEASURE && arSupport == ArSupport.SUPPORTED && !arModel.failed ->
+                        GlassPill(stringResource(R.string.camera_live_ar), { photoRuler = false }, icon = Icons.Outlined.ViewInAr)
                     cameraLive && mode == CameraMode.ASK && !useFront && ready && controller.cameraInfo?.hasFlashUnit() == true ->
                         GlassIconButton(if (flash) Icons.Outlined.FlashOn else Icons.Outlined.FlashOff, stringResource(if (flash) R.string.camera_flash_off else R.string.camera_flash_on),
                             // style: exception (Camera and media overlays: the flash glyph: system-camera yellow when on, white when off)
@@ -464,6 +488,7 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
             // style: exception (Camera and media overlays: the dark gradient behind the shutter row over the viewfinder)
             Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))).padding(top = 12.dp, bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (cameraLive && mode == CameraMode.TRANSLATE) LanguagePill()
                 val presets = cameraZoomPresets(zoomRange.start, zoomRange.endInclusive)
                 if (cameraLive && ready && !useFront && presets.size > 1) ZoomChips(presets, zoom) { controller.setZoomRatio(it) }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 32.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -487,177 +512,59 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
                                 GlassIconButton(Icons.Outlined.Cameraswitch, stringResource(R.string.camera_switch), { front = !front; flash = false }, enabled = (hasFront || front) && !capturing && !loading, size = 52)
                             }
                             textMode -> {
-                                val all = transcript()
+                                val all = if (original) CameraLiveText.transcript(lines) else transcript()
                                 GlassIconButton(if (copied != null && copied == all) Icons.Outlined.Check else Icons.Outlined.ContentCopy,
-                                    stringResource(if (mode == CameraMode.TRANSLATE) R.string.camera_copy_all_translated else R.string.camera_copy_all),
+                                    stringResource(if (mode == CameraMode.TRANSLATE && !original) R.string.camera_copy_all_translated else R.string.camera_copy_all),
                                     { copy(all) }, enabled = lines.isNotEmpty(), size = 52)
                             }
                         }
                     }
                 }
-                CameraModeSwitcher(mode, { mode = it; selected = null; error = null })
+                CameraModeSwitcher(mode, { mode = it; selected = null; original = false; error = null })
             }
         }
     }
 
     @Composable fun ReviewScreen(shot: CameraPhoto) {
-        val scheme = MaterialTheme.colorScheme
-        val imageAlpha by animateFloatAsState(if (typing) 0.55f else 1f, senkoSpec(SenkoMotion.STANDARD), label = "reviewPhoto")
-        // Stacked, not overlaid: the photo takes what the controls leave, so nothing covers it.
-        ReviewLayout(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 8.dp),
-            top = {
-                Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        GlassPill(stringResource(R.string.camera_retake), ::retake, icon = Icons.Outlined.Refresh)
-                        Spacer(Modifier.weight(1f))
-                        GlassIconButton(Icons.Outlined.PhotoLibrary, stringResource(R.string.camera_choose), ::pick, enabled = !loading)
-                    }
-                    CameraModeSwitcher(mode, { focus.clearFocus(); mode = it }, review = true)
-                }
-            },
-            photo = {
-                val photoModifier = Modifier.graphicsLayer { alpha = imageAlpha }
-                if (mode == CameraMode.MEASURE && arSummary == null) PhotoRuler(shot, points, { if (points.size < 4) points = points + it }, photoModifier)
-                else Image(shot.bitmap.asImageBitmap(), stringResource(R.string.camera_photo_description), photoModifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            },
-            panel = {
-                if (mode == CameraMode.ASK) {
-                    // Ask keeps the photo clear and offers quick questions instead of a panel.
-                    val suggestions = listOfNotNull(insightLabel?.let { stringResource(R.string.camera_suggest_label, it) }) + listOf(
-                        stringResource(R.string.camera_suggest_what), stringResource(R.string.camera_suggest_use),
-                        stringResource(R.string.camera_suggest_wrong), stringResource(R.string.camera_suggest_where))
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        suggestions.forEach { suggestion ->
-                            val chosen = question == suggestion
-                            Box(Modifier.heightIn(min = 40.dp).then(if (chosen) Modifier.clip(CircleShape).background(scheme.primary.copy(alpha = 0.55f)) else Modifier.cameraGlass(CircleShape))
-                                .clickable { haptics.selection(); question = if (chosen) "" else suggestion }
-                                .padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                                Text(suggestion, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1)
-                            }
-                        }
-                    }
-                } else {
-                    // style: exception (Camera and media overlays: the review tools panel on camera glass over the black camera window)
-                    Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().cameraGlass(RoundedCornerShape(28.dp))
-                        .verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        if (mode == CameraMode.TRANSLATE) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.camera_language), style = MaterialTheme.typography.titleSmall)
-                                // style: exception (Camera and media overlays: the language field on the review's camera glass)
-                                OutlinedTextField(language, { language = it }, trackFocus.fillMaxWidth(), singleLine = true, placeholder = { Text(stringResource(R.string.camera_language_placeholder)) })
-                            }
-                            liveTranslation?.takeIf { it.isNotBlank() }?.let { translated ->
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(stringResource(R.string.camera_live_translation), style = MaterialTheme.typography.titleSmall)
-                                    Text(translated, style = MaterialTheme.typography.bodyMedium)
-                                    // style: exception (Camera and media overlays: a note on the review's camera glass)
-                                    Text(stringResource(R.string.camera_live_translation_note), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.65f))
-                                }
-                            }
-                        }
-                        if (textMode) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(R.string.camera_text), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                // style: exception (Camera and media overlays: the text-reading spinner on the review's camera glass)
-                                if (reading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                                else GlassPill(stringResource(if (copied == text && text.isNotBlank()) R.string.camera_copied else R.string.camera_copy), { copy(text) },
-                                    enabled = text.isNotBlank(), icon = if (copied == text && text.isNotBlank()) Icons.Outlined.Check else Icons.Outlined.ContentCopy)
-                            }
-                            // style: exception (Camera and media overlays: a message on the review's camera glass)
-                            ocrMessage?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f)) }
-                            // style: exception (Camera and media overlays: the recognised-text field on the review's camera glass)
-                            OutlinedTextField(text, { text = it }, trackFocus.fillMaxWidth(), enabled = !reading, minLines = 3, maxLines = 8,
-                                placeholder = { Text(stringResource(R.string.camera_text_placeholder)) })
-                            // style: exception (Camera and media overlays: a note on the review's camera glass)
-                            Text(stringResource(R.string.camera_text_note), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.65f))
-                        }
-                        if (mode == CameraMode.MEASURE) {
-                            val summary = arSummary
-                            if (summary != null) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Outlined.Straighten, null)
-                                    Text(stringResource(R.string.camera_ar_measurements), style = MaterialTheme.typography.titleSmall)
-                                }
-                                Text(summary, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = scheme.primary)
-                                // style: exception (Camera and media overlays: a note on the review's camera glass)
-                                Text(stringResource(R.string.camera_ar_note), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.65f))
-                            } else Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Text(stringResource(when { points.size < 2 -> R.string.camera_ruler_reference; points.size < 4 -> R.string.camera_ruler_object; else -> R.string.camera_ruler_ready }),
-                                    style = MaterialTheme.typography.titleSmall)
-                                // style: exception (Camera and media overlays: a note on the review's camera glass)
-                                Text(stringResource(R.string.camera_ruler_note), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f))
-                                // style: exception (Camera and media overlays: the reference-length field on the review's camera glass)
-                                OutlinedTextField(reference, { reference = it }, trackFocus.fillMaxWidth(), label = { Text(stringResource(R.string.camera_reference)) },
-                                    placeholder = { Text("10") }, textStyle = LocalTextStyle.current.leftToRight(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                                // style: exception (Camera and media overlays: the unit picker on the review's camera glass)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("mm", "cm", "in").forEach { value -> FilterChip(unit == value, { unit = value }, label = { Text(value) },
-                                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = scheme.primary, selectedLabelColor = scheme.onPrimary)) } }
-                                if (measurement != null) Text(stringResource(R.string.camera_estimate, measurement, unit), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = scheme.primary)
-                                // style: exception (Camera and media overlays: a message on the review's camera glass)
-                                else if (points.size == 4) Text(stringResource(R.string.camera_ruler_invalid), style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.7f))
-                                Row {
-                                    GlassPill(stringResource(R.string.camera_undo), { points = points.dropLast(1) }, enabled = points.isNotEmpty(), icon = Icons.AutoMirrored.Outlined.Undo)
-                                    Spacer(Modifier.weight(1f))
-                                    GlassPill(stringResource(R.string.camera_reset), { points = emptyList() }, enabled = points.isNotEmpty(), icon = Icons.Outlined.Refresh)
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            bottom = {
-                Column(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    error?.let {
-                        Row(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(50)).background(scheme.error.copy(alpha = 0.35f)).padding(horizontal = 14.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(SenkoIconSize.control))
-                            Text(stringResource(it), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                    Column(Modifier.padding(horizontal = 16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            // style: exception (Camera and media overlays: the review's question field on the black camera window)
-                            TextField(question, { question = it }, trackFocus.weight(1f).heightIn(min = 50.dp), maxLines = 5, shape = RoundedCornerShape(25.dp),
-                                placeholder = { Text(stringResource(if (mode == CameraMode.ASK) R.string.camera_ask_placeholder else R.string.camera_question)) },
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
-                                // style: exception (Camera and media overlays: the question field's glass container colours)
-                                colors = TextFieldDefaults.colors(focusedContainerColor = Color.White.copy(alpha = 0.16f), unfocusedContainerColor = Color.White.copy(alpha = 0.12f),
-                                    // style: exception (Camera and media overlays: the question field's white text and clear indicator colours)
-                                    focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, focusedTextColor = Color.White, unfocusedTextColor = Color.White,
-                                    // style: exception (Camera and media overlays: the question field's cursor and white placeholder colours)
-                                    cursorColor = scheme.primary, focusedPlaceholderColor = Color.White.copy(alpha = 0.6f), unfocusedPlaceholderColor = Color.White.copy(alpha = 0.6f)))
-                            val sendDescription = stringResource(R.string.camera_use)
-                            // style: exception (Camera and media overlays: the send circle's glass fill while it is not ready)
-                            val sendBackground by androidx.compose.animation.animateColorAsState(if (canUse) scheme.primary else Color.White.copy(alpha = 0.14f), senkoSpec(SenkoMotion.QUICK), label = "send")
-                            Box(Modifier.size(50.dp).clip(CircleShape).background(sendBackground).clickable(enabled = canUse, onClick = ::send)
-                                .semantics { contentDescription = sendDescription }, contentAlignment = Alignment.Center) {
-                                // style: exception (Camera and media overlays: the send glyph on glass)
-                                Icon(Icons.Outlined.ArrowUpward, null, tint = if (canUse) scheme.onPrimary else Color.White.copy(alpha = 0.4f))
-                            }
-                        }
-                        // Shown only when something blocks sending or is in progress.
-                        val hint = when {
-                            loading -> R.string.camera_processing
-                            textMode && reading -> R.string.camera_reading
-                            mode == CameraMode.TRANSLATE && language.isBlank() -> R.string.camera_choose_language
-                            mode == CameraMode.MEASURE && estimate == null && arSummary == null -> R.string.camera_ruler_hint
-                            !canUseDraft -> R.string.camera_setup_required
-                            else -> null
-                        }
-                        // style: exception (Camera and media overlays: a hint on the black camera window)
-                        hint?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.7f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-                    }
-                }
-            },
-        )
+        val hint = when {
+            loading -> R.string.camera_processing
+            mode == CameraMode.TRANSLATE && language.isBlank() -> R.string.camera_choose_language
+            !canUseDraft -> R.string.camera_setup_required
+            else -> null
+        }
+        CameraReview(shot, mode, { mode = it; original = false }, points,
+            { if (points.size < 4) points = points + it }, capturedRuler != null,
+            question, { question = it }, canUse, loading, error, hint, ::retake, ::pick, ::send,
+        ) { expanded, expand ->
+            when (mode) {
+                CameraMode.ASK -> CameraAskReview(insightLabel, question, { question = it }, expanded)
+                CameraMode.READ, CameraMode.TRANSLATE -> CameraTextReview(
+                    translating = mode == CameraMode.TRANSLATE, reading = reading,
+                    message = ocrMessage, text = text, translation = liveTranslation,
+                    source = sourceAtCapture, language = language, targets = languages,
+                    selectLanguage = ::selectLanguage, onCustomLanguage = {
+                        if (language != it) liveTranslation = null
+                        language = it
+                    },
+                    original = original, toggle = { original = !original },
+                    copied = copied, copy = ::copy, expanded = expanded, expand = expand,
+                    edit = { if (text != it) liveTranslation = null; text = it; original = false; ocrMessage = null },
+                )
+                CameraMode.MEASURE -> CameraMeasureReview(
+                    capturedRuler, metric, { metric = it; prefs.edit().putBoolean("measureMetric", it).apply() },
+                    points.size, { points = points.dropLast(1) }, { points = emptyList() },
+                    reference, { reference = it }, unit, { unit = it }, measurement, expanded, expand,
+                )
+            }
+        }
     }
 
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         ImmersiveWindow(keepScreenOn = current == null)
         BackHandler(enabled = current != null) { retake() }
-        MaterialTheme(colorScheme = NightScheme) {
+        MaterialTheme(colorScheme = if (current == null) NightScheme else MaterialTheme.colorScheme) {
             // style: exception (Camera and media overlays: white content on the black camera window)
-            CompositionLocalProvider(LocalContentColor provides Color.White) {
+            CompositionLocalProvider(LocalContentColor provides if (current == null) Color.White else MaterialTheme.colorScheme.onSurface) {
                 // style: exception (Camera and media overlays: the black camera window)
                 Box(Modifier.fillMaxSize().background(Color.Black)) {
                     if (current == null) {
@@ -674,7 +581,7 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
                                         previewView = this
                                     }
                                 }, modifier = Modifier.fillMaxSize())
-                                if (textMode) LiveTextOverlay(lines, selected, if (mode == CameraMode.TRANSLATE) translator else null, Modifier.fillMaxSize())
+                                if (textMode) LiveTextOverlay(lines, selected, if (mode == CameraMode.TRANSLATE && !original) translator else null, Modifier.fillMaxSize())
                                 Box(Modifier.fillMaxSize()
                                     .pointerInput(ready) {
                                         detectTransformGestures { _, _, scale, _ ->
@@ -753,35 +660,9 @@ private fun PermissionPrompt(requested: Boolean, onAllow: () -> Unit, onSettings
     }
 }
 
-/**
- * Review stack: top bar, then the photo, then the tools panel, then the composer.
- * Controls are measured first so the photo gives up space before the panel does,
- * and the panel scrolls inside itself when the keyboard leaves it less than 360dp.
- */
-@Composable
-private fun ReviewLayout(modifier: Modifier, top: @Composable () -> Unit, photo: @Composable () -> Unit, panel: @Composable () -> Unit, bottom: @Composable () -> Unit) {
-    androidx.compose.ui.layout.Layout(contents = listOf(top, photo, panel, bottom), modifier = modifier) { (topSlot, photoSlot, panelSlot, bottomSlot), constraints ->
-        val width = constraints.maxWidth
-        val loose = androidx.compose.ui.unit.Constraints(maxWidth = width, maxHeight = constraints.maxHeight)
-        val tops = topSlot.map { it.measure(loose) }
-        val bottoms = bottomSlot.map { it.measure(loose) }
-        var remaining = constraints.maxHeight - tops.sumOf { it.height } - bottoms.sumOf { it.height }
-        val panels = panelSlot.map { it.measure(loose.copy(maxHeight = minOf(360.dp.roundToPx(), remaining).coerceAtLeast(0))) }
-        remaining -= panels.sumOf { it.height }
-        val photos = photoSlot.map { it.measure(androidx.compose.ui.unit.Constraints.fixed(width, remaining.coerceAtLeast(0))) }
-        layout(width, constraints.maxHeight) {
-            var y = 0
-            for (placeable in tops + photos + panels + bottoms) {
-                placeable.placeRelative((width - placeable.width) / 2, y)
-                y += placeable.height
-            }
-        }
-    }
-}
-
 /** Photo reference ruler: its bounds are exactly the fitted photo, so taps map straight onto the image. */
 @Composable
-private fun PhotoRuler(photo: CameraPhoto, points: List<PhotoPoint>, onPoint: (PhotoPoint) -> Unit, modifier: Modifier) {
+internal fun PhotoRuler(photo: CameraPhoto, points: List<PhotoPoint>, onPoint: (PhotoPoint) -> Unit, modifier: Modifier) {
     val description = pluralStringResource(R.plurals.camera_ruler_accessibility, points.size, points.size)
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     // style: exception (Camera and media overlays: the ruler's point labels drawn on the photo)
@@ -790,7 +671,7 @@ private fun PhotoRuler(photo: CameraPhoto, points: List<PhotoPoint>, onPoint: (P
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(Modifier.aspectRatio(photo.bitmap.width.toFloat() / photo.bitmap.height)) {
             Image(photo.bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = description }.pointerInput(photo, points) {
+            Canvas(Modifier.fillMaxSize().testTag("camera.ruler").semantics { contentDescription = description }.pointerInput(photo, points) {
                 detectTapGestures { point ->
                     val x = point.x / size.width
                     val y = point.y / size.height
