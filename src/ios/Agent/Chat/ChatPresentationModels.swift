@@ -179,6 +179,12 @@ final class AssistantBlock: Identifiable, ObservableObject {
         self.toolUseId = toolUseId
     }
 
+    /// A text block with nothing to read, such as the "\n\n" some models send
+    /// before a tool call. It draws no row, so it leaves no gap.
+    var isBlankText: Bool {
+        kind == .text && content.allSatisfy(\.isWhitespace)
+    }
+
     func appendThinkingDelta(_ delta: String) {
         thinkingContentBuffer.append(contentsOf: delta)
         contentUpdateSeq &+= 1
