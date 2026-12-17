@@ -26,7 +26,7 @@ struct DeckControlForm: View {
                 if stale { Text("These slides changed. Reopen this tool to use the latest selection.").foregroundStyle(SenkoColor.secondary).listRowBackground(SenkoColor.raised) }
             }.scrollDismissesKeyboard(.interactively).scrollContentBackground(.hidden).background(SenkoColor.surface)
                 .accessibilityIdentifier("slides.form")
-                .navigationTitle(SlideCatalogNames.command(control)).navigationBarTitleDisplayMode(.inline)
+                .senkoNavigationTitle(Text(SlideCatalogNames.command(control)))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(model.busy).accessibilityIdentifier("slides.form.cancel") }
                     ToolbarItem(placement: .confirmationAction) {

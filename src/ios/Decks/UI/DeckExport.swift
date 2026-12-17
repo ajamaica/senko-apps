@@ -54,7 +54,7 @@ struct DeckExportOptions: View {
                         } else {printing=false}
                     }
                 }.frame(minHeight:48).disabled(model.busy)
-            }.scrollContentBackground(.hidden).background(SenkoColor.paper).navigationTitle("Export presentation").navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(SenkoColor.paper).senkoNavigationTitle(Text("Export presentation"))
                 .toolbar {ToolbarItem(placement:.cancellationAction) {Button("Close") {dismiss()}.disabled(model.busy)}}
         }.tint(SenkoColor.ember).interactiveDismissDisabled(model.busy)
             .onAppear {last=count}

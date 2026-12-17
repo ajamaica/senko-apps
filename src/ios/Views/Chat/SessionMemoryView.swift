@@ -16,7 +16,7 @@ struct SessionMemoryView: View {
                 if !activities.isEmpty { ActivitySection(items: activities, model: model) }
             }
             .senkoSettingsPage()
-            .navigationTitle("Memory in this chat").navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Memory in this chat"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done", systemImage: "checkmark") { dismiss() }

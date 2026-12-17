@@ -35,7 +35,7 @@ struct SkillImportPanel: View {
                     }
                 }.listRowBackground(SenkoColor.surface)
                 SkillOperationRow(operation: operation).listRowBackground(SenkoColor.surface)
-            }.senkoSettingsChrome().navigationTitle("Import skill")
+            }.senkoSettingsChrome().senkoNavigationTitle(Text("Import skill"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { importTask?.cancel(); dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {

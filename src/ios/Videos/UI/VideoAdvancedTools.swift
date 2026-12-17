@@ -59,8 +59,7 @@ struct VideoAdvancedTools: View {
             .background(SenkoColor.paper)
         } else {
             NavigationStack(path: pathBinding) {
-                root.navigationTitle("Editing tools")
-                    .navigationBarTitleDisplayMode(.inline)
+                root.senkoNavigationTitle(Text("Editing tools"))
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
                             Button { dismiss() } label: { Label("Done", systemImage: "checkmark") }.accessibilityIdentifier("videos.tools.done")
@@ -190,7 +189,7 @@ struct VideoSpeechPanel: View {
                 Text("Audio stays on this device. Speech support for the chosen language must be installed. Source audio is processed in 30-second sections.").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 ForEach(model.transcript["words"].array, id: \.self) { word in Text(word["text"].text) }
             }
-        }.navigationTitle("Record and transcribe").navigationBarTitleDisplayMode(.inline).videoSheetPage()
+        }.senkoNavigationTitle(Text("Record and transcribe")).videoSheetPage()
     }
 }
 
@@ -216,7 +215,7 @@ struct VideoScopesPanel: View {
                 }
             }
             Button("Read current frame", systemImage: "arrow.clockwise") { model.readScopes() }.disabled(model.busy)
-        }.navigationTitle("Color scopes").navigationBarTitleDisplayMode(.inline).videoSheetPage().task { model.readScopes() }
+        }.senkoNavigationTitle(Text("Color scopes")).videoSheetPage().task { model.readScopes() }
     }
 }
 private struct VideoScopePlot: View {
@@ -332,7 +331,7 @@ struct VideoKeyframePanel: View {
                 Button("Add or remove at playhead", systemImage: "diamond") { model.runEdit("effects.addKeyframe", base) }.disabled(model.busy || parameter.isEmpty)
                     .accessibilityIdentifier("videos.tools.keyframes.add")
             }
-        }.navigationTitle("Keyframes").navigationBarTitleDisplayMode(.inline).videoSheetPage().onAppear { if !parameters.contains(parameter) { parameter = parameters.first ?? "" } }.onChange(of: effectIndex) { _, _ in parameter = parameters.first ?? ""; selectedTime = nil }.onChange(of: parameter) { _, _ in selectedTime = nil; component = 0 }
+        }.senkoNavigationTitle(Text("Keyframes")).videoSheetPage().onAppear { if !parameters.contains(parameter) { parameter = parameters.first ?? "" } }.onChange(of: effectIndex) { _, _ in parameter = parameters.first ?? ""; selectedTime = nil }.onChange(of: parameter) { _, _ in selectedTime = nil; component = 0 }
             .task(id: "\(model.selectedClip["clip"].int):\(effectIndex):\(parameter):\(model.snapshot["revision"].int)") { curve = (try? await model.keyframeCurve(base)) ?? .null }
     }
 }
@@ -371,7 +370,7 @@ struct VideoMulticamPanel: View {
                 }
                 Button("Refresh cameras", systemImage: "arrow.clockwise") { model.readMulticam() }.disabled(model.busy)
             }
-        }.navigationTitle("Multi-camera").navigationBarTitleDisplayMode(.inline).videoSheetPage().task { model.readMulticam() }.onChange(of: model.snapshot["revision"]) { _, _ in if !model.busy { model.readMulticam() } }
+        }.senkoNavigationTitle(Text("Multi-camera")).videoSheetPage().task { model.readMulticam() }.onChange(of: model.snapshot["revision"]) { _, _ in if !model.busy { model.readMulticam() } }
     }
 }
 
@@ -403,7 +402,7 @@ struct VideoTrackingPanel: View {
             }
             if model.snapshot["masks"]["masks"].array.isEmpty { Text("Create a mask from Clip › Masks first.").foregroundStyle(SenkoColor.secondary) }
             Text("Stopping retains completed tracking. Undo removes the tracking pass.").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-        }.navigationTitle("Mask tracking").navigationBarTitleDisplayMode(.inline).videoSheetPage()
+        }.senkoNavigationTitle(Text("Mask tracking")).videoSheetPage()
     }
 }
 

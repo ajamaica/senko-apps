@@ -121,8 +121,7 @@ struct SettingsSheet<Appearance: View, ChatPreferences: View, EraseConversations
             .senkoSettingsChrome()
             .navigationBarBackButtonHidden(true)
             .toolbarRole(.navigationStack)
-            .navigationTitle(navigation.advanced ? "Advanced settings" : "Settings")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(navigation.advanced ? Text("Advanced settings") : Text("Settings"))
             .modifier(SettingsRootBarButtons(advanced: $navigation.advanced))
             .navigationDestination(for: SettingsDestination.self) { dest in
                 switch dest {

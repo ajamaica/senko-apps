@@ -214,8 +214,7 @@ struct ImagesMovePositionSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle("Position & size")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Position & size"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Label("Cancel", systemImage: "xmark") }.frame(minHeight: 44)

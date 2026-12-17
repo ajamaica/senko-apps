@@ -53,8 +53,7 @@ struct MoveToSessionSheet: View {
             }
             .searchable(text: $query, prompt: AppLocalized("Search chats..."))
             .onChange(of: query) { _ in scheduleSearch() }
-            .navigationTitle(AppLocalized("Move to…"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("Move to…")))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppLocalized("Cancel")) { dismiss() }
@@ -220,8 +219,7 @@ struct TokenUsageSheet: View {
                     StatRow(label: "Total Loops", value: "\(stats.loopCount)", icon: "repeat")
                 }
             }
-            .navigationTitle("Session Token Usage")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Session Token Usage"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
@@ -309,8 +307,7 @@ struct CompactSummarySheet: View {
                     .padding(.vertical, SenkoSpace.s8)
                 }
             }
-            .navigationTitle("Compact Summary")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Compact Summary"))
             .senkoSheetClose { dismiss() }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

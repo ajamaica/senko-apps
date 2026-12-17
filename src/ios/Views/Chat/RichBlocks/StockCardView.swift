@@ -251,8 +251,7 @@ struct StockFullScreenView: View {
                     }
                 }
             }
-            .navigationTitle(block.symbol)
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(block.symbol))
             .richCardDetailBar {
                 RichCardRefresh(prompt: block.refreshPrompt, actions: actions) { dismiss() }
             }

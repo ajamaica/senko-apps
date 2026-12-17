@@ -193,8 +193,7 @@ struct RecipeFullScreenView: View {
                     }
                 }
             }
-            .navigationTitle(block.title)
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(block.title))
             .richCardDetailBar()
         }
     }

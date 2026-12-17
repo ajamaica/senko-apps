@@ -80,7 +80,7 @@ import SwiftUI
             }.buttonStyle(.plain).accessibilityAddTraits(selected.contains(group.id) ? .isSelected : [])
                 .listRowBackground(SenkoColor.surface)
         }
-        .senkoSettingsChrome().navigationTitle("Add Groups")
+        .senkoSettingsChrome().senkoNavigationTitle(Text("Add Groups"))
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             ToolbarItem(placement: .confirmationAction) {

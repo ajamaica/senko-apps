@@ -32,7 +32,7 @@ import SwiftUI
                         }
                     }
                 }
-            }.senkoSettingsPage().navigationTitle("Model details")
+            }.senkoSettingsPage().senkoNavigationTitle(Text("Model details"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

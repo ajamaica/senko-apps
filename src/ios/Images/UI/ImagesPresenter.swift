@@ -147,8 +147,7 @@ private struct ProductionTerminalList: View {
             .frame(maxWidth: .infinity)
             .background(SenkoColor.paper)
             .safeAreaInset(edge: .top, spacing: 0) { switcher }
-            .navigationTitle("Terminal")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Terminal"))
             .toolbar {
                 // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                 ToolbarItem(placement: .topBarLeading) {

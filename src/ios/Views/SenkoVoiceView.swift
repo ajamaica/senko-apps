@@ -397,8 +397,7 @@ private struct VoiceLanguagePickerSheet: View {
                 .accessibilityAddTraits(option.code == selection ? [.isSelected] : [])
             }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search languages")
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(title))
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button { dismiss() } label: { Label("Done", systemImage: "checkmark").labelStyle(.titleAndIcon) } } }
             .accessibilityIdentifier("voice.languagePicker")
         }

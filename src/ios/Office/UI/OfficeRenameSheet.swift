@@ -36,8 +36,7 @@ struct OfficeRenameSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle(heading)
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(heading))
             .toolbar {
                 // Icon buttons (the bar draws them icon-only, which leaves the heading its room); the label is what
                 // VoiceOver and the pointer tooltip say.

@@ -204,8 +204,7 @@ struct BrowserDownloadPanelSheet: View {
                 }
             }
             .background(SenkoColor.paper)
-            .navigationTitle("Downloads")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Downloads"))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { center.clearFinished(for: sessionId) } label: { Label("Clear", systemImage: "trash") }

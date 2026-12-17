@@ -48,7 +48,7 @@ import UIKit
             }.listRowBackground(SenkoColor.surface)
         }
             .autocorrectionDisabled().textInputAutocapitalization(.never)
-            .navigationTitle(state.draft.original == nil ? "Add service" : "Edit service")
+            .senkoNavigationTitle(state.draft.original == nil ? Text("Add service") : Text("Edit service"))
             .senkoSettingsChrome()
             .toolbar {
                 if !sideRail {

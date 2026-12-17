@@ -299,11 +299,14 @@ over; the Project 3 clean-up moved their call sites onto it.
   The larger action group plus an 8 gap determines how much room to reserve on both sides.
   When the title needs more room it moves below the buttons. The bar handles safe drawing insets unless
   the host already does so (`insetTop = false`). Mirror the actions in RTL.
-- On iOS use the inline navigation title or a principal item. Honour the system title width during
-  interactive navigation. Keep Duo's hardware rail on the physical right, with exit first and actions
+- On iOS use `.senkoNavigationTitle(_:)` for static titles. It keeps the native inline title for
+  navigation and draws `SenkoNavigationTitle` as the centred principal item in `headline` ink, including
+  on the Duo outer display. A picker, preview or editor with its own principal item keeps that item.
+  Honour the system title width during interactive navigation. Keep Duo's hardware rail on the physical right, with exit first and actions
   in reading order. Keep titles and controls clear of a book fold.
 - Use `SenkoNavigationPicker` for Chat's model button. Show the title, model and disclosure in one capsule
-  with a minimum 48 touch area. Keep the floating glass treatment on Duo. Static titles have no capsule.
+  with a minimum 48 touch area. Keep the capsule centred when the spoken replies menu appears beside it.
+  Keep the floating glass treatment on Duo. Static titles have no capsule.
 - In Files, Select changes to Done and Select all takes the place of More. Show the count in the title.
   Keep Copy and Move in the bottom bar.
 - In app previews, show a local name and Local app only for local files. For websites use the current
@@ -620,7 +623,7 @@ over; the Project 3 clean-up moved their call sites onto it.
   `OutlinedTextField`. Search: `CodeSearchFieldBox`, `CodeSearchField`, find-bar fields.
 
 ### SenkoSheetScaffold
-- **Use for:** a task sheet: leading `title` heading, the ✕ circle, a scrolling body on `paper`, one action
+- **Use for:** a task sheet: centred `headline` navigation title on iOS, the ✕ circle, a scrolling body on `paper`, one action
   pinned at the bottom.
 - **iOS:** `SenkoSheetScaffold(title:closeID:close:content:footer:)`; the ✕ moves to the Duo side rail. A sheet
   that must be answered (tool access) passes `close: nil`: no ✕ and no drag indicator; its footer stacks two

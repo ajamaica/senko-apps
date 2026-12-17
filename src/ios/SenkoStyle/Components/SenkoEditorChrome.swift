@@ -326,9 +326,9 @@ struct SenkoPreviewTitle: View {
     var body: some View {
         VStack(spacing: SenkoSpace.s2) {
             if local {
-                Text(verbatim: title).truncationMode(.middle)
+                SenkoNavigationTitle(title: Text(verbatim: title)).truncationMode(.middle)
             } else {
-                Text(verbatim: title).truncationMode(.head).environment(\.layoutDirection, .leftToRight)
+                SenkoNavigationTitle(title: Text(verbatim: title)).truncationMode(.head).environment(\.layoutDirection, .leftToRight)
             }
             if !typeSize.isAccessibilitySize {
                 HStack(spacing: SenkoSpace.s4) {
@@ -338,10 +338,10 @@ struct SenkoPreviewTitle: View {
                 }
             }
         }
-        .senkoType(.headline).foregroundStyle(SenkoColor.ink)
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityValue(detail)
+        .accessibilityAddTraits(.isHeader)
     }
 }

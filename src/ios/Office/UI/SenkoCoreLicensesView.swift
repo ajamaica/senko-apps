@@ -212,8 +212,7 @@ struct SenkoCoreLicensesView: View {
         }
         .background(SenkoColor.paper)
         .tint(SenkoColor.ember)
-        .navigationTitle(AppLocalized("Open-Source Licenses"))
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text(AppLocalized("Open-Source Licenses")))
         .task {
             guard licenses == nil else { return }
             licenses = await SenkoCoreLicenses.loadBundled()
@@ -301,7 +300,6 @@ struct SenkoCoreLicenseDetail: View {
             .frame(maxWidth: .infinity)
         }
         .background(SenkoColor.paper)
-        .navigationTitle(entry.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text(entry.name))
     }
 }

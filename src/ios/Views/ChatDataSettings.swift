@@ -66,7 +66,7 @@ struct ChatPreferencesSettingsView: View {
         .tint(SenkoColor.ember)
         .environment(\.defaultMinListRowHeight, 48)
         .senkoSettingsChrome()
-        .navigationTitle("Chat preferences")
+        .senkoNavigationTitle(Text("Chat preferences"))
     }
 
     /// A plain defaults write: title generation reads the key directly.
@@ -133,8 +133,7 @@ struct SenkoEraseLocalConversationsView: View {
             }.listRowBackground(SenkoColor.surface)
         }
         .senkoSettingsChrome()
-        .navigationTitle("Erase local conversations")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("Erase local conversations"))
         .confirmationDialog("Erase local conversations and their files?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Erase local conversations", role: .destructive, action: erase)
             Button("Cancel", role: .cancel) {}

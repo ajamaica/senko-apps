@@ -257,7 +257,7 @@ private struct NameSheet: View {
             }
             .padding(20)
             .background(SenkoColor.paper)
-            .codeSheetTitle(Text(title))
+            .senkoNavigationTitle(Text(title))
             .senkoSheetClose("Cancel", usesRail: false, accessibilityID: "code.files.name.cancel", action: cancel)
         }
         .tint(SenkoColor.ember)

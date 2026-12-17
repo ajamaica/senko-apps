@@ -481,8 +481,7 @@ struct SheetsSeriesSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle(AppLocalized("Series (Series dialog)"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(AppLocalized("Series (Series dialog)")))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.accessibilityIdentifier("sheets.series.cancel")

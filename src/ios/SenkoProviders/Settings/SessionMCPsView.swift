@@ -36,7 +36,7 @@ import SwiftUI
                 }
             }
             .searchable(text: $state.searchQuery, prompt: "Search services")
-            .navigationTitle("Chat services")
+            .senkoNavigationTitle(Text("Chat services"))
             .senkoSettingsPage()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

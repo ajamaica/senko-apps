@@ -828,8 +828,7 @@ struct SenkoAIConnectionView: View {
             }.listRowBackground(SenkoColor.surface)
         }
         .senkoSettingsChrome()
-        .navigationTitle("AI connection")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("AI connection"))
         .sheet(isPresented: $showDefaultModel) {
             NavigationStack { SenkoDefaultModelPicker() }
         }

@@ -62,8 +62,7 @@ struct OfficeDocumentsView: View {
             content
                 // D2 (review M-1): WordCraft warms up when Office opens, as on Android, not for every launch.
                 .task { DocsEditorSetup.warmUp() }
-                .navigationTitle(model.tab == .docs ? "Documents" : model.tab == .sheets ? "Spreadsheets" : "Presentations")
-                .navigationBarTitleDisplayMode(.inline)
+                .senkoNavigationTitle(model.tab == .docs ? Text("Documents") : model.tab == .sheets ? Text("Spreadsheets") : Text("Presentations"))
                 .toolbar {
                     // Close and New move to the Duo's side rail on its outer display (see `sideRailActions`).
                     ToolbarItem(placement: .topBarLeading) {

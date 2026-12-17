@@ -142,7 +142,7 @@ struct CodeProblemsSheet: View {
                 dismiss()
                 model.senko?.askToFix(diagnostic)
             })
-            .codeSheetTitle(Text("Problems"))
+            .senkoNavigationTitle(Text("Problems"))
             .senkoSheetClose(accessibilityID: "code.problems.close") { dismiss() }
         }
         .tint(SenkoColor.ember)

@@ -59,8 +59,7 @@ struct VoiceSettingsSheet: View {
                 }
             }
             .senkoSettingsPage()
-            .navigationTitle("Voice settings")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Voice settings"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { dismiss() } label: { VoiceDoneLabel() }

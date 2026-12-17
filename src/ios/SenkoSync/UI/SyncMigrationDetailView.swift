@@ -121,8 +121,7 @@ struct SyncMigrationDetailView: View {
             zonesSection
         }
         .senkoSettingsPage()
-        .navigationTitle("Sync status")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("Sync status"))
         .onAppear { SyncCore.shared.userOnSyncSheet = true }
         .onDisappear {
             SyncCore.shared.userOnSyncSheet = false

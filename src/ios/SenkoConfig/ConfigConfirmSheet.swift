@@ -46,8 +46,7 @@ private struct ConfigConfirmContent: View {
                     }
                 }
             }
-            .navigationTitle(items.count == 1 ? AppLocalized("Confirm change") : AppLocalized("Confirm \(items.count) changes"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(items.count == 1 ? AppLocalized("Confirm change") : AppLocalized("Confirm \(items.count) changes")))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { gate.userReject() } label: {

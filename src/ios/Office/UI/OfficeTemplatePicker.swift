@@ -34,8 +34,7 @@ struct OfficeTemplatePicker: View {
                 .padding(SenkoSpace.s20)
             }
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle("New Document")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("New Document"))
             .senkoSheetClose("Cancel", usesRail: false) { dismiss() }
         }
         .presentationDetents([.medium, .large])

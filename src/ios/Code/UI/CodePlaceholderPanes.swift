@@ -161,23 +161,3 @@ struct CodeTerminalScreen: View {
         .onAppear { TerminalSessions.shared.markUsed(record.id) }
     }
 }
-
-extension View {
-    /// A Code sheet's title as its New project and Clone sheets draw it: Manrope, 20 pt medium, at the bar's leading edge
-    /// (the system's inline title is the bold system face). The navigation title stays for the system and VoiceOver;
-    /// only its drawing is replaced.
-    func codeSheetTitle(_ title: Text) -> some View {
-        navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar(removing: .title)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    // Its whole width, as SenkoSheetScaffold's title: a bar item is otherwise squeezed to "Co…".
-                    title.senkoType(.title)
-                        .foregroundStyle(SenkoColor.ink).lineLimit(1)
-                        .fixedSize()
-                        .accessibilityAddTraits(.isHeader)
-                }.sharedBackgroundVisibility(.hidden)
-            }
-    }
-}

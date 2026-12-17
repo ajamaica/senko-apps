@@ -55,7 +55,7 @@ import SwiftUI
                 }
             }.listRowBackground(SenkoColor.surface)
         }
-        .navigationTitle("Connected services")
+        .senkoNavigationTitle(Text("Connected services"))
         .senkoSettingsChrome()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

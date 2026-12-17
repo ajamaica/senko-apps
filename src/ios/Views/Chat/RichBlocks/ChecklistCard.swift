@@ -220,8 +220,7 @@ struct ChecklistFullScreenView: View {
                     ChecklistStatusRow(actions: actions).frame(minHeight: SenkoControl.hitArea).background(.bar)
                 }
             }
-            .navigationTitle(ChecklistFormat.heading(model.block))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(ChecklistFormat.heading(model.block)))
             .richCardDetailBar {
                 Text(verbatim: "\(model.doneCount)/\(model.done.count)").monospacedDigit().foregroundStyle(SenkoColor.secondary)
             }

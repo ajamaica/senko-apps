@@ -227,8 +227,7 @@ struct ReceiptFullScreenView: View {
                 }
                 .padding()
             }
-            .navigationTitle(block.title ?? AppLocalized("Receipt"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(block.title ?? AppLocalized("Receipt")))
             .richCardDetailBar()
         }
     }

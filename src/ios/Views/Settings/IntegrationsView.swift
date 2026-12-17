@@ -47,8 +47,7 @@ struct IntegrationsView: View {
         .modifier(IntegrationsSheetClose(close: close))
         // At the top, not in the bottom toolbar, where it floated over the last rows on iPhone.
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find an integration")
-        .tint(SenkoColor.ember).navigationTitle("Integrations")
-        .navigationBarTitleDisplayMode(.inline)
+        .tint(SenkoColor.ember).senkoNavigationTitle(Text("Integrations"))
         .task(id: CodeGitHubIntegrationNotice.tokenFingerprint(integrations, store: environment)) {
             githubMissing = await CodeGitHubIntegrationNotice.missing(integrations, store: environment)
         }
@@ -223,7 +222,7 @@ private struct IntegrationDetailView: View {
             }.listRowBackground(SenkoColor.surface)
         }
         .senkoSettingsChrome().tint(SenkoColor.ember)
-        .navigationTitle(integration.name).navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text(integration.name))
         .onAppear { if !loadedServer { server = savedServer; loadedServer = true } }
         .confirmationDialog("Disconnect \(integration.name)?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
             Button("Remove saved tokens", role: .destructive) {

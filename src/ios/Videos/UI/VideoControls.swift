@@ -728,7 +728,7 @@ struct VideoFormScaffold<Content: View>: View {
         if embedded {
             Form { content().listRowBackground(SenkoColor.surface) }
                 .videoSheetPage()
-                .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+                .senkoNavigationTitle(Text(title))
                 .toolbar {
                     if let apply {
                         ToolbarItem(placement: .confirmationAction) {

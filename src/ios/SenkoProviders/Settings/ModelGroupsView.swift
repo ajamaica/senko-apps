@@ -51,7 +51,7 @@ import SwiftUI
             AgentLoopModelsSection(showAddModels: $showAddModels, showAddGroups: $showAddGroups)
         }
         .environment(\.editMode, $editMode)
-        .senkoSettingsChrome().navigationTitle("Model Groups")
+        .senkoSettingsChrome().senkoNavigationTitle(Text("Model Groups"))
         .navigationDestination(isPresented: Binding(get: { editingGroupId != nil }, set: { if !$0 { editingGroupId = nil } })) {
             if let id = editingGroupId { ModelGroupDetailView(groupId: id) }
         }

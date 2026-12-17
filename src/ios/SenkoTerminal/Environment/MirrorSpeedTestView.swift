@@ -99,8 +99,7 @@ struct MirrorCategoryDetailView: View {
             .listRowBackground(SenkoColor.surface)
         }
         .senkoSettingsPage()
-        .navigationTitle(category.title)
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text(category.title))
         .onAppear { model.refreshStoredSelections() }
     }
 

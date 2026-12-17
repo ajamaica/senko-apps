@@ -50,7 +50,7 @@ struct MemoryManagementView: View {
                     }.disabled(syncing)
                 }.listRowBackground(SenkoColor.surface)
             }
-        }.senkoSettingsChrome().navigationTitle("Memory")
+        }.senkoSettingsChrome().senkoNavigationTitle(Text("Memory"))
             .onAppear { state.reload() }
             .onReceive(NotificationCenter.default.publisher(for: .memoryFilesDidChange)) { _ in state.reload() }
     }
@@ -67,7 +67,7 @@ private struct MemoryEditorView: View {
             }
             TextEditor(text: $editable.draft).senkoType(.headline, plain: true).monospaced()
                 .frame(minHeight: 280).accessibilityIdentifier("memory.editor").listRowBackground(SenkoColor.surface)
-        }.senkoSettingsChrome().navigationTitle(editor.name).navigationBarTitleDisplayMode(.inline)
+        }.senkoSettingsChrome().senkoNavigationTitle(Text(editor.name))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") { editor.save() }.accessibilityIdentifier("memory.save")

@@ -98,8 +98,7 @@ struct CloudSyncSettingsV2View: View {
             }
         }
         .senkoSettingsPage()
-        .navigationTitle("iCloud sync")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("iCloud sync"))
         .alert("Name this device", isPresented: $renaming) {
             TextField("Device name", text: $nameDraft)
                 .textInputAutocapitalization(.words)

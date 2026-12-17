@@ -24,7 +24,7 @@ import SwiftUI
                     }
                 }
             }
-            .navigationTitle("Import services")
+            .senkoNavigationTitle(Text("Import services"))
             .senkoSettingsPage()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .safeAreaInset(edge: .bottom) {

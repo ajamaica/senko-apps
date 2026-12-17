@@ -40,6 +40,6 @@ struct AboutView: View {
                     SenkoSettingsRowLabel(title: "Open-Source Licenses",symbol: "doc.text")
                 }.accessibilityIdentifier("about.licenses")
             }.listRowBackground(SenkoColor.surface)
-        }.senkoSettingsChrome().navigationTitle("About Senko")
+        }.senkoSettingsChrome().senkoNavigationTitle(Text("About Senko"))
     }
 }

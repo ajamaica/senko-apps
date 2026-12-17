@@ -79,8 +79,7 @@ struct WebAppAddToHomeSheet: View {
                     }
                 }
             }
-            .navigationTitle("Add to Home Screen")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Add to Home Screen"))
             // The ✕ keeps the old "Cancel" name; it moves to iPhone Duo's side rail when it shows.
             .senkoSheetClose("Cancel") { dismiss() }
             .task { await onAppear() }

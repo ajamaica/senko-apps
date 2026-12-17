@@ -161,8 +161,7 @@ struct TripFullScreenView: View {
                     }
                 }
             }
-            .navigationTitle(block.title ?? AppLocalized("Trip"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(block.title ?? AppLocalized("Trip")))
             .richCardDetailBar()
         }
     }

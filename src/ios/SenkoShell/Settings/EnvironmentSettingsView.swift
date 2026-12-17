@@ -33,7 +33,7 @@ struct EnvironmentVariablesView: View {
                 }
             }.listRowBackground(SenkoColor.surface)
         }
-        .senkoSettingsChrome().navigationTitle("Environment variables")
+        .senkoSettingsChrome().senkoNavigationTitle(Text("Environment variables"))
         .searchable(text: $search,prompt: "Name")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Add",systemImage: "plus") { present(.init()) } } }
         .sheet(item: $draft,onDismiss: consumeLink) { initial in
@@ -120,7 +120,7 @@ private struct EnvironmentVariableForm: View {
                 if onDelete != nil {
                     Section { Button(role: .destructive) { confirmDelete = true } label: { SenkoSettingsRowLabel(title: "Delete",symbol: "trash",color: SenkoColor.error) } }.listRowBackground(SenkoColor.surface)
                 }
-            }.senkoSettingsChrome().navigationTitle(draft.isEditing ? "Edit variable" : "Add variable")
+            }.senkoSettingsChrome().senkoNavigationTitle(draft.isEditing ? Text("Edit variable") : Text("Add variable"))
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .topBarTrailing) {

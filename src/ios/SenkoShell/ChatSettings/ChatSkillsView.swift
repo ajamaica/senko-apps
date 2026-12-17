@@ -47,7 +47,7 @@ struct SessionSkillsView: View {
                         }
                     } footer: { Text("Changes here apply only to this chat.") }
                 }
-            }.senkoSettingsPage().navigationTitle("Skills in this chat")
+            }.senkoSettingsPage().senkoNavigationTitle(Text("Skills in this chat"))
                 .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search skills")
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
@@ -87,7 +87,7 @@ private struct ChatSkillFiles: View {
                     }
                 }
             }
-        }.senkoSettingsPage().navigationTitle(title)
+        }.senkoSettingsPage().senkoNavigationTitle(Text(title))
     }
 }
 
@@ -107,7 +107,7 @@ private struct ChatSkillFile: View {
             } else if let text = store.readSkillFile(id, relativePath: path) {
                 Text(text).senkoType(.caption).monospaced().textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             } else { SenkoSectionEmpty("File unavailable", systemImage: "doc.questionmark") }
-        }.padding().navigationTitle((path as NSString).lastPathComponent).navigationBarTitleDisplayMode(.inline)
+        }.padding().senkoNavigationTitle(Text((path as NSString).lastPathComponent))
     }
     static func icon(for path: String) -> String {
         let suffix = (path as NSString).pathExtension.lowercased()

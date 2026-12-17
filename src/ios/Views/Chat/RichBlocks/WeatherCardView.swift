@@ -139,8 +139,7 @@ struct WeatherFullScreenView: View {
                 }
                 .padding()
             }
-            .navigationTitle(locationTitle(block))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(locationTitle(block)))
             .richCardDetailBar {
                 RichCardRefresh(prompt: block.refreshPrompt, actions: actions) { dismiss() }
             }

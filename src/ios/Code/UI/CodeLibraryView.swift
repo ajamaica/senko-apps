@@ -62,8 +62,7 @@ struct CodeLibraryView: View {
                 // No top scroll edge effect (Duo's outer display: no lighter line across the top).
                 .scrollEdgeEffectHidden(true, for: .top)
                 .safeAreaInset(edge: .top, spacing: 0) { if let switcher { switcher } }
-                .navigationTitle("Code (app name)")
-                .navigationBarTitleDisplayMode(.inline)
+                .senkoNavigationTitle(Text("Code (app name)"))
                 .toolbar {
                     // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                     ToolbarItem(placement: .topBarLeading) {

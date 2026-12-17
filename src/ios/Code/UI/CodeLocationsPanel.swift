@@ -16,7 +16,7 @@ struct CodeLocationsSheet: View {
                 dismiss()
                 Task { await model.navigate(to: location, client: shown.client) }
             }
-            .codeSheetTitle(Text(verbatim: title))
+            .senkoNavigationTitle(Text(verbatim: title))
             .senkoSheetClose(accessibilityID: "code.locations.close") { dismiss() }
         }
         .tint(SenkoColor.ember)

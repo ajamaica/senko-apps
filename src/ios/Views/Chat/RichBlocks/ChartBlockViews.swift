@@ -222,8 +222,7 @@ struct ChartFullScreenView: View {
                 }
                 .padding()
             }
-            .navigationTitle(spec.title ?? AppLocalized("Chart"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(spec.title ?? AppLocalized("Chart")))
             .richCardDetailBar()
         }
     }

@@ -242,8 +242,7 @@ struct VideosScreen: View {
         projectList
             .safeAreaInset(edge: .top, spacing: 0) { if let switcher { switcher } }
             .safeAreaInset(edge: .bottom, spacing: 0) { banners.padding(.top, 8).background(SenkoColor.paper) }
-            .navigationTitle("Videos")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Videos"))
             .toolbar {
                 // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                 ToolbarItem(placement: .cancellationAction) {

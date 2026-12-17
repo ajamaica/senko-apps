@@ -122,8 +122,7 @@ struct EnhancedBackgroundSettingsView: View {
         .scrollContentBackground(.hidden)
         .background(SenkoColor.paper)
         .tint(SenkoColor.ember)
-        .navigationTitle("Background activity")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("Background activity"))
         .toolbarRole(.editor)
         .task { await model.refreshNotificationStatus() }
         .onAppear { model.appeared() }
@@ -244,8 +243,7 @@ private struct BackgroundSpeechControls: View {
         .scrollContentBackground(.hidden)
         .background(SenkoColor.paper)
         .tint(SenkoColor.ember)
-        .navigationTitle("Speech playback")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(Text("Speech playback"))
         .onDisappear { model.stopPreview() }
     }
 

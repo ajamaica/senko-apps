@@ -29,7 +29,7 @@ struct VideoTools: View {
         } else {
             // The page's title only in the sheet's stack: inline it would retitle the editor's own bar.
             list.searchable(text: $search, prompt: "Find an editing tool")
-                .navigationTitle("All editing commands").navigationBarTitleDisplayMode(.inline)
+                .senkoNavigationTitle(Text("All editing commands"))
                 .navigationDestination(isPresented: Binding(get: { chosen != nil }, set: { if !$0 { pop() } })) {
                     if let chosen {
                         // Pushed: closing pops back to the list, its drafts under its own key.

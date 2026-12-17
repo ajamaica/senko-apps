@@ -35,7 +35,7 @@ struct AlarmListView: View {
         let sections = model.groupedByWeek
         return content(sections)
             .senkoSettingsChrome()
-            .navigationTitle(Text("alarms.page.title"))
+            .senkoNavigationTitle(Text("alarms.page.title"))
             .toolbar { toolbarItems(hasAlarms: !sections.isEmpty) }
             // As a sheet on the Duo's side rail, Close and Clear all move there as icon circles. Pushed from
             // Settings, the system moves the lone Clear all into the rail itself.

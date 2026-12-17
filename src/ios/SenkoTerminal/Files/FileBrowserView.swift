@@ -77,8 +77,7 @@ struct FileBrowserView: View {
         // No top scroll edge effect: on Duo's outer display (no status bar over it) its soft band showed as a lighter
         // line across the top, over the bar's paper.
         .scrollEdgeEffectHidden(true, for: .top)
-        .navigationTitle("Files")
-        .navigationBarTitleDisplayMode(.inline)
+        .senkoNavigationTitle(model.isSelecting ? Text("\(model.selection.count) selected") : Text("Files"))
         .toolbarBackground(SenkoColor.paper, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbar { toolbar }
@@ -177,16 +176,6 @@ struct FileBrowserView: View {
         // Close and options move to the Duo's side rail on its outer display (see `sideRailActions`).
         ToolbarItem(placement: .topBarLeading) {
             if !sideRail { closeButton }
-        }
-        .sharedBackgroundVisibility(.hidden)
-        ToolbarItem(placement: .principal) {
-            Group {
-                if model.isSelecting { Text("\(model.selection.count) selected") }
-                else { Text("Files") }
-            }
-            .senkoType(.headline)
-            .foregroundStyle(SenkoColor.ink)
-            .accessibilityAddTraits(.isHeader)
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {

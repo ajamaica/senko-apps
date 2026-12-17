@@ -149,23 +149,9 @@ internal fun ModelPickerSheetFrame(
                 .wrapContentWidth(Alignment.CenterHorizontally)
                 .widthIn(max = 680.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Spacer(Modifier.weight(1f))
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                    SenkoActionButton(stringResource(R.string.model_picker_done), Icons.Rounded.Check, onDismiss,
-                        SenkoActionKind.Secondary, SenkoActionSize.Compact)
-                }
+            SenkoNavigationBar(title = { Text(title) }, insetTop = false) {
+                SenkoActionButton(stringResource(R.string.model_picker_done), Icons.Rounded.Check, onDismiss,
+                    SenkoActionKind.Secondary, SenkoActionSize.Compact)
             }
             SenkoSearchField(searchText, onSearchChange, stringResource(R.string.model_picker_search_placeholder),
                 Modifier.padding(horizontal = SenkoSpace.s16, vertical = SenkoSpace.s4),

@@ -14,8 +14,7 @@ struct SlidesInfoSheet: View {
                 if let project { LabeledContent("Modified") { Text(project.modified.formatted(date: .abbreviated, time: .shortened)) } }
                 if let size { LabeledContent("Size", value: ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)) }
             }
-            .navigationTitle(model.title)
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text(model.title))
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium])

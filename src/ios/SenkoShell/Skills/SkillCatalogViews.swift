@@ -36,7 +36,7 @@ struct SenkoSkillsBrowserView: View {
                         }
                     } footer: { Text(verbatim: "Some skills adapted from MinisSkills (MIT)") }.listRowBackground(SenkoColor.surface)
                 }
-            }.senkoSettingsChrome().navigationTitle("Browse skills")
+            }.senkoSettingsChrome().senkoNavigationTitle(Text("Browse skills"))
                 .searchable(text: $query, prompt: "Search skills")
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("skills.catalogDone") } }
                 .task(id: reload) {
@@ -84,7 +84,7 @@ private struct SkillCatalogDetails: View {
                     } label: { Label(actionTitle, systemImage: "square.and.arrow.down") }
                         .frame(minHeight: 48).disabled(operation.isRunning || installedName != nil).accessibilityIdentifier("skills.install")
                 }.listRowBackground(SenkoColor.surface)
-            }.senkoSettingsChrome().navigationTitle(skill.name)
+            }.senkoSettingsChrome().senkoNavigationTitle(Text(skill.name))
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { work?.cancel(); dismiss() } } }
                 .alert("Skill installed", isPresented: $showInstalled) { Button("Done", role: .cancel) {} } message: { Text(installedName ?? skill.name) }
                 .confirmationDialog("Reinstall skill", isPresented: $confirmingReplacement, titleVisibility: .visible) {

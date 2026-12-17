@@ -28,7 +28,7 @@ import SwiftUI
                 }.senkoSettingsPage()
             }
         }
-        .navigationTitle(session.added != nil ? AppLocalized("Choose model") : session.draft.stage == .service ? AppLocalized("Add provider") : session.draft.type?.displayName ?? AppLocalized("Add provider"))
+        .senkoNavigationTitle(Text(session.added != nil ? AppLocalized("Choose model") : session.draft.stage == .service ? AppLocalized("Add provider") : session.draft.type?.displayName ?? AppLocalized("Add provider")))
         .navigationBarBackButtonHidden(true)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {

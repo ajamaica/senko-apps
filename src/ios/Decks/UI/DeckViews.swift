@@ -113,7 +113,7 @@ struct DeckPreferences: View {
                     Stepper("Undo history: \(Int(values["undoLimit"]?.number ?? 100))", value: Binding(get: { values["undoLimit"]?.number ?? 100 }, set: { values["undoLimit"] = .number($0) }), in: 10...1000, step: 10)
                 }
                 Section { Text("Each edit saves on this device. Interface size follows your device settings; the theme follows Senko's Appearance setting.") }
-            }.navigationTitle("Preferences").toolbar {
+            }.senkoNavigationTitle(Text("Preferences")).toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.showingPreferences = false } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { let next = DeckValue.object(values); Task { await model.savePreferences(next) } } }
             }
@@ -127,7 +127,7 @@ struct DeckAbout: View {
             Text("Powered by DeckCraft 0.6.0. Presentations and editing run on this device.")
             Link("DeckCraft", destination: URL(string: "https://getartcraft.com/apps/deckcraft")!)
             Link(AppLocalized("Source and license notices"), destination: URL(string: "https://github.com/storytold/deckcraft/tree/0ec0cc5e815caea982a7deec51bc437f3ba187ad")!)
-        }.navigationTitle("About Slides") }
+        }.senkoNavigationTitle(Text("About Slides")) }
     }
 }
 struct DeckCanvasGuides: View {

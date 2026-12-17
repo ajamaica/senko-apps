@@ -98,8 +98,7 @@ struct SheetsScreen: View {
                     SenkoColor.paper.ignoresSafeArea()
                     SenkoSpinner()
                 }
-                .navigationTitle((target?.url ?? url).deletingPathExtension().lastPathComponent)
-                .navigationBarTitleDisplayMode(.inline)
+                .senkoNavigationTitle(Text((target?.url ?? url).deletingPathExtension().lastPathComponent))
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Cancel", action: onClose).accessibilityIdentifier("sheets.opening.cancel")
@@ -124,8 +123,7 @@ struct SheetsScreen: View {
                     Text(Self.message(for: error, url: target?.url ?? url))
                 }
                 .background(SenkoColor.paper.ignoresSafeArea())
-                .navigationTitle(url.deletingPathExtension().lastPathComponent)
-                .navigationBarTitleDisplayMode(.inline)
+                .senkoNavigationTitle(Text(url.deletingPathExtension().lastPathComponent))
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
                         // Ink, not the ember tint: the system moves this lone item into iPhone Duo's side rail, where
@@ -1314,8 +1312,7 @@ struct SheetsRenameSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper.ignoresSafeArea())
-            .navigationTitle("Rename Sheet")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Rename Sheet"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.accessibilityIdentifier("sheets.renameSheet.cancel")

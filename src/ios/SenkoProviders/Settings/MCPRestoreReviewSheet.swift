@@ -50,8 +50,7 @@ import SwiftUI
                 if let timeout = server.startupTimeoutSeconds { Section("Timeout") { value("\(timeout) s") } }
                 if let note = server.note, !note.isEmpty { Section("Note") { value(note) } }
             }
-            .navigationTitle("Review restored service")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Review restored service"))
             .senkoSettingsPage()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

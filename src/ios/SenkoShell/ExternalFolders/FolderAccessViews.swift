@@ -51,7 +51,7 @@ struct MountedFoldersSettingsView: View {
                 }
             } header: { Text(verbatim: "\(manager.entries.count.formatted()) / 10") }
               footer: { Text("Up to ten folders can be connected.") }.listRowBackground(SenkoColor.surface)
-        }.senkoSettingsChrome().navigationTitle("External folders")
+        }.senkoSettingsChrome().senkoNavigationTitle(Text("External folders"))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Connect folder",systemImage: "plus") { picker = true }.disabled(manager.entries.count >= MountedFoldersManager.maxMountCount)
@@ -113,7 +113,7 @@ private struct AddExternalFolderView: View {
                 }.listRowBackground(SenkoColor.surface)
                 FolderWriteToggle(allowWrite: $allowWrite)
                 if let error { Text(error).foregroundStyle(SenkoColor.error).textSelection(.enabled).listRowBackground(SenkoColor.surface) }
-            }.senkoSettingsChrome().navigationTitle("Connect folder")
+            }.senkoSettingsChrome().senkoNavigationTitle(Text("Connect folder"))
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .topBarTrailing) {
@@ -165,7 +165,7 @@ struct ExternalFolderDetailView: View {
                 Section { Button(role: .destructive) { disconnect = true } label: { SenkoSettingsRowLabel(title: "Disconnect",symbol: "eject",color: SenkoColor.error) } }
                 footer: { Text("Disconnecting keeps the original files.") }.listRowBackground(SenkoColor.surface)
             } else { Text("No external folders connected.").foregroundStyle(SenkoColor.secondary).listRowBackground(SenkoColor.surface) }
-        }.senkoSettingsChrome().navigationTitle(entry?.name ?? AppLocalized("External folders"))
+        }.senkoSettingsChrome().senkoNavigationTitle(Text(entry?.name ?? AppLocalized("External folders")))
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {

@@ -50,7 +50,7 @@ struct DeckShowView: View {
                 NavigationStack {
                     List(Array(model.state["document"]["slides"].array.enumerated()), id: \.offset) { index, slide in
                         Button("\(index + 1). \(slide["title"].text)") { slides = false; Task { await model.show("goto", slide: index) } }.frame(minHeight: 48)
-                    }.navigationTitle("Go to slide").toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { slides = false } } }
+                    }.senkoNavigationTitle(Text("Go to slide")).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { slides = false } } }
                 }
             }
     }

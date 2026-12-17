@@ -124,8 +124,7 @@ struct ImagesLibraryView: View {
                         .senkoType(.footnote).padding(SenkoSpace.s16).frame(maxWidth: .infinity).background(SenkoColor.surface)
                 }
             }
-            .navigationTitle("Images")
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(Text("Images"))
             .toolbar {
                 // An X like Voice, Camera and Files: every screen Home opens closes the same way.
                 // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
@@ -248,7 +247,7 @@ struct ImagesLibraryView: View {
                         }
                     }
                 }
-            }.navigationTitle("New image").navigationBarTitleDisplayMode(.inline)
+            }.senkoNavigationTitle(Text("New image"))
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button { creating = false } label: { SenkoCircleLabel(symbol: "xmark") }

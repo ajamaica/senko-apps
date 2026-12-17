@@ -53,15 +53,7 @@ struct BuildMachinesView: View {
         }
         .senkoSettingsChrome(editorRole: !inSheet)
         .tint(SenkoColor.ember)
-        .navigationTitle(AppLocalized("Build machines"))
-        .navigationBarTitleDisplayMode(.inline)
-        // The title in the app's type (Manrope), not the system's bold.
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(AppLocalized("Build machines")).senkoType(.headline)
-                    .foregroundStyle(SenkoColor.ink).accessibilityAddTraits(.isHeader)
-            }
-        }
+        .senkoNavigationTitle(Text(AppLocalized("Build machines")))
         .accessibilityIdentifier("code.machines.list")
         .task { await model.load() }
     }

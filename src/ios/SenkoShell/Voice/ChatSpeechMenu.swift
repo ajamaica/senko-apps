@@ -63,7 +63,8 @@ struct ChatSpeechMenu: View {
             Image(systemName: output.isMuted ? "speaker.slash" : "speaker.wave.2")
                 .senkoIcon(SenkoIconSize.inline, weight: .medium)
                 .foregroundStyle(SenkoColor.ember)
-                .frame(minWidth: 44, minHeight: 44)
+                .frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+                .contentShape(Rectangle())
         }
         .accessibilityLabel("Spoken reply settings")
         .accessibilityValue(Self.status(muted: output.isMuted, synthesizing: player.isSynthesizing,

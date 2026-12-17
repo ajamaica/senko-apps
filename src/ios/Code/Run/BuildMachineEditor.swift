@@ -127,15 +127,7 @@ struct BuildMachineEditor: View {
         .senkoSettingsChrome(editorRole: !inSheet)
         .tint(SenkoColor.ember)
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(saved ? CodeVisibleText.plain(stored?.name ?? draft.name) : AppLocalized("New build machine"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .principal) {
-                Text(verbatim: saved ? CodeVisibleText.plain(stored?.name ?? draft.name) : AppLocalized("New build machine"))
-                    .senkoType(.headline).foregroundStyle(SenkoColor.ink)
-                    .lineLimit(1).accessibilityAddTraits(.isHeader)
-            }
-        }
+        .senkoNavigationTitle(Text(saved ? CodeVisibleText.plain(stored?.name ?? draft.name) : AppLocalized("New build machine")))
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()

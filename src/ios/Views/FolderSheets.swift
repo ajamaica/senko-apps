@@ -155,9 +155,8 @@ struct FolderPickerSheet: View {
                 }
             }
             // Typed as keys: a ternary of literals would be a String and skip localization.
-            .navigationTitle(anyFiled ? LocalizedStringKey("Change Group for \(sessionIds.count)")
-                                      : LocalizedStringKey("Move \(sessionIds.count) to Group"))
-            .navigationBarTitleDisplayMode(.inline)
+            .senkoNavigationTitle(anyFiled ? Text("Change Group for \(sessionIds.count)")
+                                      : Text("Move \(sessionIds.count) to Group"))
             // A medium sheet: its ✕ stays in the bar (the rail slot sits above a sheet shorter than the window).
             .senkoSheetClose("Cancel", usesRail: false) { dismiss() }
         }
