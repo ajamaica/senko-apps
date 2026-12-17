@@ -1,7 +1,7 @@
 Open-source notices: Senko's Rust core (libsenko_core)
 
 Senko links one Rust library, libsenko_core, into its iOS and Android apps. It holds Senko's
-own code (GPL-3.0-only), the 565 third-party crates below, and the Rust standard
+own code (GPL-3.0-only), the 564 third-party crates below, and the Rust standard
 library, and it compiles in the fonts and data listed after them. Each is used under the license
 shown.
 Where a crate offers a choice of licenses, every license text it ships is included.
@@ -2413,11 +2413,6 @@ tree-sitter-rust 0.24.2 (MIT)
 Authors: Max Brunsfeld <maxbrunsfeld@gmail.com>, Amaan Qureshi <amaanq12@gmail.com>
 Source: https://crates.io/api/v1/crates/tree-sitter-rust/0.24.2/download
 License texts: 31d5b6f4243d
-
-tree-sitter-sequel 0.3.13 (MIT)
-Authors: derek stride
-Source: https://crates.io/api/v1/crates/tree-sitter-sequel/0.3.13/download
-License texts: 3b3e4e4252d5
 
 tree-sitter-swift 0.7.4 (MIT)
 Source: https://crates.io/api/v1/crates/tree-sitter-swift/0.7.4/download
@@ -8380,31 +8375,6 @@ conflicts with the conditions of the GPLv2, you may retroactively and
 prospectively choose to deem waived or otherwise exclude such Section(s) of
 the License, but only in their entirety and only with respect to the Combined
 Software.
-
-------------------------------------------------------------------------
-License text 3b3e4e4252d5
-------------------------------------------------------------------------
-MIT License
-
-Copyright (c) 2021 Derek Stride
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ------------------------------------------------------------------------
 License text 3c125f249fc6
