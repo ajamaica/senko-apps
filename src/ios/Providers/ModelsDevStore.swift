@@ -85,6 +85,11 @@ final class ModelsDevStore: @unchecked Sendable {
                   let modified = attributes[.modificationDate] as? Date else { return nil }
             return DiskEntry(data: data, modified: modified)
         }, bundle: {
+            if let xzURL = Bundle.main.url(forResource: "models-dev-api.json", withExtension: "xz"),
+               let compressed = try? Data(contentsOf: xzURL),
+               let data = try? (compressed as NSData).decompressed(using: .lzma) as Data {
+                return data
+            }
             guard let url = Bundle.main.url(forResource: "models-dev-api", withExtension: "json"),
                   let data = try? Data(contentsOf: url) else {
                 catalogLog.error("Bundled models-dev-api.json is missing or unreadable")

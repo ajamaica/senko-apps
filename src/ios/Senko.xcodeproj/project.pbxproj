@@ -100,7 +100,6 @@
 		A99200000000000000000003 /* LocalModelsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A99200000000000000000004 /* LocalModelsSettingsView.swift */; };
 		A99200000000000000000011 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = A99200000000000000000021 /* MLXLLM */; };
 		A99200000000000000000012 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = A99200000000000000000022 /* MLXLMCommon */; };
-		A99200000000000000000013 /* MLXFoundationModels in Frameworks */ = {isa = PBXBuildFile; productRef = A99200000000000000000023 /* MLXFoundationModels */; };
 		A99200000000000000000014 /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = A99200000000000000000024 /* Tokenizers */; };
 		FACADE123456789012340041 /* SenkoCameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACADE123456789012340042 /* SenkoCameraCapture.swift */; };
 		FACADE123456789012340051 /* SenkoCameraLiveText.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACADE123456789012340052 /* SenkoCameraLiveText.swift */; };
@@ -111,7 +110,7 @@
 		FACADE123456789012340021 /* SenkoCameraDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = FACADE123456789012340022 /* SenkoCameraDraft.swift */; };
 		84713E66E0534521D82606F1 /* VoiceRequestTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D78DC287A1362F12D64FECA /* VoiceRequestTransport.swift */; };
 		6E7DA331CF0A87B1740B163F /* CloudVoiceCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C473B9E40636D7BDD822D40 /* CloudVoiceCodec.swift */; };
-		891443CAA4679D09A6D32AE4 /* RealTimeCutVADLibrary in Frameworks */ = {isa = PBXBuildFile; productRef = C42120806C66A2C804F89620 /* RealTimeCutVADLibrary */; };
+		E5VAD0001 /* silero_vad_v5_16k.bin.xz in Resources */ = {isa = PBXBuildFile; fileRef = E5VAD0002 /* silero_vad_v5_16k.bin.xz */; };
 		WMET0001 /* WindowMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = WMET0002 /* WindowMetrics.swift */; };
 		AA0838C32F3B941A00049557 /* RootfsManagementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0838BE2F3B941A00049557 /* RootfsManagementView.swift */; };
 		AA26CCB72F31067900AECF2D /* alpine-rootfs.zip in Resources */ = {isa = PBXBuildFile; fileRef = AA26CCB62F31067900AECF2D /* alpine-rootfs.zip */; };
@@ -398,7 +397,7 @@
 		E5KVC0003 /* PreferenceSwitch.m in Sources */ = {isa = PBXBuildFile; fileRef = E5KVC0013 /* PreferenceSwitch.m */; };
 		C0A7AC71000000000000001A /* WaitBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A7AC71000000000000000A /* WaitBanner.swift */; };
 		E5LC00001 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E5LC00002 /* Localizable.xcstrings */; };
-		E5LC00003 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E5LC00002 /* Localizable.xcstrings */; };
+		E5LC00003 /* Widget Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = E5LC00004 /* Widget Localizable.xcstrings */; };
 		E5LD00001 /* ToolExecutionLoopGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5LD00003 /* ToolExecutionLoopGuard.swift */; };
 		E5LD00002 /* ToolExecutionLoopGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5LD00003 /* ToolExecutionLoopGuard.swift */; };
 		E5M000001 /* cmark-gfm in Frameworks */ = {isa = PBXBuildFile; productRef = E5M000021 /* cmark-gfm */; };
@@ -1178,10 +1177,12 @@ C7AD00000000000000000007 = {isa = PBXContainerItemProxy; containerPortal = E5100
 		E5JB00013 /* LanguageWordSegmentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageWordSegmentation.swift; sourceTree = "<group>"; };
 		E5JB00014 /* jieba.dict.utf8 */ = {isa = PBXFileReference; lastKnownFileType = text; name = jieba.dict.utf8; path = Resources/jieba.dict.utf8; sourceTree = "<group>"; };
 		E5JB00015 /* hmm_model.utf8 */ = {isa = PBXFileReference; lastKnownFileType = text; name = hmm_model.utf8; path = Resources/hmm_model.utf8; sourceTree = "<group>"; };
+		E5VAD0002 /* silero_vad_v5_16k.bin.xz */ = {isa = PBXFileReference; lastKnownFileType = file; name = silero_vad_v5_16k.bin.xz; path = Resources/silero_vad_v5_16k.bin.xz; sourceTree = "<group>"; };
 		E5KVC0013 /* PreferenceSwitch.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = PreferenceSwitch.m; sourceTree = "<group>"; };
 		E5KVC0014 /* PreferenceSwitch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PreferenceSwitch.h; sourceTree = "<group>"; };
 		C0A7AC71000000000000000A /* WaitBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaitBanner.swift; sourceTree = "<group>"; };
 		E5LC00002 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		E5LC00004 /* Widget Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		E5LD00003 /* ToolExecutionLoopGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolExecutionLoopGuard.swift; sourceTree = "<group>"; };
 		B83100000000000000000004 /* MarkdownMathExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownMathExtractor.swift; sourceTree = "<group>"; };
 		B83100000000000000000003 /* MarkdownNodes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownNodes.swift; sourceTree = "<group>"; };
@@ -1437,10 +1438,8 @@ C7AD00000000000000000002 = {isa = PBXFileReference; explicitFileType = wrapper.c
 				E5M000001 /* cmark-gfm in Frameworks */,
 				E5M000002 /* cmark-gfm-extensions in Frameworks */,
 				E5S000005 /* CloudKit.framework in Frameworks */,
-				891443CAA4679D09A6D32AE4 /* RealTimeCutVADLibrary in Frameworks */,
 				A99200000000000000000011 /* MLXLLM in Frameworks */,
 				A99200000000000000000012 /* MLXLMCommon in Frameworks */,
-				A99200000000000000000013 /* MLXFoundationModels in Frameworks */,
 				A99200000000000000000014 /* Tokenizers in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1699,6 +1698,7 @@ C7AD00000000000000000001,
 				E5D00060 /* models-dev-api.json */,
 				E5JB00014 /* jieba.dict.utf8 */,
 				E5JB00015 /* hmm_model.utf8 */,
+				E5VAD0002 /* silero_vad_v5_16k.bin.xz */,
 				E53000030 /* Agent */,
 				E5D000030 /* Views */,
 				OFC000000000000000000001 /* Office */,
@@ -2160,6 +2160,7 @@ C7AD00000000000000000001,
 		E5H000030 /* AgentWidget */ = {
 			isa = PBXGroup;
 			children = (
+				E5LC00004 /* Widget Localizable.xcstrings */,
 				E5H000011 /* WidgetRegistration.swift */,
 				AF1700000000000000000002 /* WidgetAssets.xcassets */,
 				FA1000000000000000000005 /* SenkoTasksWidget.swift */,
@@ -2654,10 +2655,10 @@ C7AD00000000000000000001,
 				E51000020 /* Frameworks */,
 				C6D000000000000000000001 /* Stage Default Mount */,
 				E51000042 /* Resources */,
+				E54000AF0 /* Optimize App Bundle Resources */,
 				AA26BD2D2F2E659300AECF2D /* Copy Alpine Rootfs */,
 				AAF00F032F50A00000049557 /* Embed Frameworks */,
 				E5E000060 /* Embed Foundation Extensions */,
-				E54000AE0 /* Strip Third-Party VAD Framework Symbols */,
 			);
 			buildRules = (
 			);
@@ -2700,10 +2701,8 @@ C7AD00000000000000000001,
 				E5M000021 /* cmark-gfm */,
 				E5M000022 /* cmark-gfm-extensions */,
 				E5X000021 /* SwiftMath */,
-				C42120806C66A2C804F89620 /* RealTimeCutVADLibrary */,
 				A99200000000000000000021 /* MLXLLM */,
 				A99200000000000000000022 /* MLXLMCommon */,
-				A99200000000000000000023 /* MLXFoundationModels */,
 				A99200000000000000000024 /* Tokenizers */,
 			);
 			productName = Senko;
@@ -2902,7 +2901,6 @@ C7AD00000000000000000009 = {CreatedOnToolsVersion = 27.0; TestTargetID = C7AC000
 				E52000020 /* XCRemoteSwiftPackageReference "SwiftAnthropic" */,
 				E5M000020 /* XCRemoteSwiftPackageReference "swift-cmark" */,
 				E5X000020 /* XCRemoteSwiftPackageReference "SwiftMath" */,
-				B318C2F47DB3F301A17E49BE /* XCRemoteSwiftPackageReference "RealTimeCutVADLibrary" */,
 				A99200000000000000000030 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
 				A99200000000000000000031 /* XCRemoteSwiftPackageReference "swift-transformers" */,
 			);
@@ -2983,6 +2981,7 @@ C7AD00000000000000000009,
 				E5D00050 /* models-dev-api.json in Resources */,
 				E5JB00003 /* jieba.dict.utf8 in Resources */,
 				E5JB00004 /* hmm_model.utf8 in Resources */,
+				E5VAD0001 /* silero_vad_v5_16k.bin.xz in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3030,7 +3029,7 @@ C7AD00000000000000000009,
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				E5LC00003 /* Localizable.xcstrings in Resources */,
+				E5LC00003 /* Widget Localizable.xcstrings in Resources */,
 				AF1700000000000000000001 /* WidgetAssets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -3101,7 +3100,7 @@ C7AD00000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147
 			shellPath = /bin/sh;
 			shellScript = "set -eu\n/bin/sh \"${SRCROOT}/../../scripts/gen_debug_skill_build_phase.sh\"\n";
 		};
-		E54000AE0 /* Strip Third-Party VAD Framework Symbols */ = {
+		E54000AF0 /* Optimize App Bundle Resources */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -3109,12 +3108,12 @@ C7AD00000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147
 			);
 			inputPaths = (
 			);
-			name = "Strip Third-Party VAD Framework Symbols";
+			name = "Optimize App Bundle Resources";
 			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# [T-ios-strip-vad-symbols] Strip local symbols from the prebuilt\n# RealTimeCutVADCXXLibrary framework (RealTimeCutVADLibrary SPM package).\n#\n# WHY: the upstream xcframework ships unstripped. It statically links a full\n# ONNX Runtime + MLAS kernel set, so the arm64 binary is ~26MB of which ~9MB is\n# nothing but local symbols the app can never call. `strip -x` discards ONLY\n# local symbols; all 3610 global exports (_OrtGetApiBase, _MlasGemm*, the\n# Obj-C/C++ entry points) survive, so dynamic linking is unaffected.\n#\n# WHY THIS PHASE RUNS LAST (after Embed Frameworks):\n# This framework comes from an SPM binaryTarget, and Xcode embeds those by\n# copying STRAIGHT FROM THE PACKAGE ARTIFACT DIRECTORY\n# ($BUILD_DIR/../../SourcePackages/artifacts/...), not from $BUILT_PRODUCTS_DIR.\n# Verified empirically: stripping the $BUILT_PRODUCTS_DIR copy before the embed\n# left the .app copy untouched at the original 26.45MB, because that copy is\n# never the source. So the strip has to happen on the binary already inside\n# .app/Frameworks, which necessarily means after the embed phase.\n#\n# WHY WE RE-SIGN HERE (and why that is unavoidable):\n# Xcode signs an embedded framework as part of the copy. Modifying the Mach-O\n# afterwards invalidates that signature, and nothing downstream re-signs the\n# framework for us, so this script must do it. That is a deliberate deviation\n# from \"strip before the copy and let Xcode's codesign-on-copy handle it\" —\n# which is the tidier pattern but simply does not apply to SPM binaryTargets.\n# The re-sign is narrow: same ${EXPANDED_CODE_SIGN_IDENTITY} the app itself\n# uses, no entitlements (the framework has none — verified with\n# `codesign -d --entitlements`), and only this one framework is touched. The\n# app bundle's own signature is applied after all build phases, so re-signing a\n# nested framework here is seen by that final pass, and\n# `codesign --verify --deep --strict` passes on the result.\n#\n# Release only: Debug keeps full symbols so the framework stays debuggable.\n# The gate is $CONFIGURATION rather than runOnlyForDeploymentPostprocessing,\n# because that field means \"only during install/archive\" and would skip a plain\n# `xcodebuild -configuration Release` build.\nset -eu\nif [ \"${CONFIGURATION}\" != \"Release\" ]; then\n  echo \"note: skipping VAD strip (CONFIGURATION=${CONFIGURATION}, Release only)\"\n  exit 0\nfi\nFW=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/RealTimeCutVADCXXLibrary.framework\"\nBIN=\"$FW/RealTimeCutVADCXXLibrary\"\nif [ ! -f \"$BIN\" ]; then\n  echo \"note: $BIN not present — nothing to strip\"\n  exit 0\nfi\nif [ \"$(/usr/bin/nm \"$BIN\" 2>/dev/null | wc -l)\" -le \"$(/usr/bin/nm -g \"$BIN\" 2>/dev/null | wc -l)\" ]; then\n  echo \"note: $BIN already stripped — skipping\"\n  exit 0\nfi\nBEFORE=$(/usr/bin/stat -f%z \"$BIN\")\n/usr/bin/strip -x \"$BIN\"\nAFTER=$(/usr/bin/stat -f%z \"$BIN\")\n# Re-sign: stripping invalidated the signature Xcode applied during the copy.\nif [ -n \"${EXPANDED_CODE_SIGN_IDENTITY:-}\" ] && [ \"${CODE_SIGNING_REQUIRED:-YES}\" != \"NO\" ]; then\n  /usr/bin/codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" ${OTHER_CODE_SIGN_FLAGS:-} --preserve-metadata=identifier,flags --timestamp=none \"$FW\"\n  echo \"note: re-signed $FW with ${EXPANDED_CODE_SIGN_IDENTITY_NAME:-$EXPANDED_CODE_SIGN_IDENTITY}\"\nelse\n  echo \"note: code signing disabled — skipped re-sign\"\nfi\necho \"note: stripped VAD framework ($BEFORE -> $AFTER bytes)\"\n";
+			shellScript = "set -eu\n/usr/bin/python3 \"${SRCROOT}/../../scripts/ios/optimize_bundle_resources.py\" \"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -3979,6 +3978,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_OPTIMIZATION = space;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -4045,6 +4045,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				ASSETCATALOG_COMPILER_OPTIMIZATION = space;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
@@ -4081,6 +4082,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = "$(inherited) x86_64";
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = z;
 				GCC_PREPROCESSOR_DEFINITIONS = (
 					"GUEST_ARM64=1",
 					"$(inherited)",
@@ -4097,6 +4099,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-Osize";
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
@@ -4785,14 +4788,6 @@ C7AD0000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (C7
 				minimumVersion = 1.3.4;
 			};
 		};
-		B318C2F47DB3F301A17E49BE /* XCRemoteSwiftPackageReference "RealTimeCutVADLibrary" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/helloooideeeeea/RealTimeCutVADLibrary.git";
-			requirement = {
-				kind = exactVersion;
-				version = 1.0.14;
-			};
-		};
 		E52000020 /* XCRemoteSwiftPackageReference "SwiftAnthropic" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/jamesrochabrun/SwiftAnthropic";
@@ -4830,20 +4825,10 @@ C7AD0000000000000000000A = {isa = XCConfigurationList; buildConfigurations = (C7
 			package = A99200000000000000000030 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
 			productName = MLXLMCommon;
 		};
-		A99200000000000000000023 /* MLXFoundationModels */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A99200000000000000000030 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
-			productName = MLXFoundationModels;
-		};
 		A99200000000000000000024 /* Tokenizers */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A99200000000000000000031 /* XCRemoteSwiftPackageReference "swift-transformers" */;
 			productName = Tokenizers;
-		};
-		C42120806C66A2C804F89620 /* RealTimeCutVADLibrary */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = B318C2F47DB3F301A17E49BE /* XCRemoteSwiftPackageReference "RealTimeCutVADLibrary" */;
-			productName = RealTimeCutVADLibrary;
 		};
 		E52000021 /* SwiftAnthropic */ = {
 			isa = XCSwiftPackageProductDependency;

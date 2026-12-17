@@ -175,8 +175,18 @@ struct SenkoCoreLicenses: Sendable {
     /// The bundled file, read and parsed off the main thread.
     static func loadBundled() async -> SenkoCoreLicenses? {
         await Task.detached(priority: .userInitiated) {
-            guard let url = Bundle.main.url(forResource: "senko-core-licenses", withExtension: "txt"),
-                  let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+            let text: String
+            if let xzURL = Bundle.main.url(forResource: "senko-core-licenses.txt", withExtension: "xz"),
+               let compressed = try? Data(contentsOf: xzURL),
+               let data = try? (compressed as NSData).decompressed(using: .lzma) as Data,
+               let decoded = String(data: data, encoding: .utf8) {
+                text = decoded
+            } else if let url = Bundle.main.url(forResource: "senko-core-licenses", withExtension: "txt"),
+                      let raw = try? String(contentsOf: url, encoding: .utf8) {
+                text = raw
+            } else {
+                return nil
+            }
             return SenkoCoreLicenses.parse(text)
         }.value
     }

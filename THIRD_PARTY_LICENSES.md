@@ -62,11 +62,10 @@ Direct packages declared in `src/ios/Senko.xcodeproj`:
 | SwiftAnthropic | 2.2.0 (exact) | https://github.com/jamesrochabrun/SwiftAnthropic | **MIT** |
 | swift-cmark (`cmark-gfm`, `cmark-gfm-extensions`) | 0.7.1 | https://github.com/swiftlang/swift-cmark | **BSD-2-Clause** (with some MIT-licensed vendored files, see its `COPYING`) |
 | SwiftMath | 1.7.3 | https://github.com/mgriebling/SwiftMath | **MIT** |
-| RealTimeCutVADLibrary | 1.0.14 (exact) | https://github.com/helloooideeeeea/RealTimeCutVADLibrary | **MIT** |
+| Silero VAD v5 (16 kHz weights) | v5 | https://github.com/snakers4/silero-vad | **MIT** |
 
-The VAD artifact also bundles ONNX Runtime (MIT), Silero VAD (MIT), and WebRTC
-audio processing (BSD-3-Clause). See [component notices](docs/third-party/voice-vad-notices.md)
-for sources, the binary artifact checksum and component-version limitations.
+On iOS, voice activity detection runs Silero VAD v5 (`silero_vad_v5_16k.bin.xz`, MIT)
+natively using Apple's Accelerate framework (`SileroVADv5.swift`).
 
 Transitive packages (pinned in `Package.resolved`), all **Apache-2.0**, maintained by Apple / the Swift Server Workgroup: `async-http-client`, `swift-algorithms`, `swift-asn1`, `swift-async-algorithms`, `swift-atomics`, `swift-certificates`, `swift-collections`, `swift-crypto`, `swift-distributed-tracing`, `swift-http-structured-headers`, `swift-http-types`, `swift-log`, `swift-nio` (+ `-extras`, `-http2`, `-ssl`, `-transport-services`), `swift-numerics`, `swift-service-context`, `swift-service-lifecycle`, `swift-system`.
 
