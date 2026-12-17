@@ -100,7 +100,6 @@ final class WebAppWebViewController: UIViewController, WKNavigationDelegate {
         let edge = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(edgePanned(_:)))
         edge.edges = WebAppSwipeBack.edges(in: AppDirection.current)
         view.addGestureRecognizer(edge)
-        installActions()
         // A downloaded page is never run: it is shown as its text.
         if SenkoWebResource.isDownloaded(resolved.htmlURL) {
             let text = (try? Data(contentsOf: resolved.htmlURL).prefix(SenkoWebResource.readLimit)) ?? Data()
@@ -117,56 +116,7 @@ final class WebAppWebViewController: UIViewController, WKNavigationDelegate {
         dismiss(animated: true)
     }
 
-    private func installActions() {
-        let container = UIView()
-        container.translatesAutoresizingMaskIntoConstraints = false
-        // style: exception (Camera and media overlays: the shadow under the control pill over the full-screen web app)
-        container.layer.shadowColor = UIColor.black.cgColor
-        container.layer.shadowOpacity = 0.3
-        container.layer.shadowRadius = 12
-        container.layer.shadowOffset = CGSize(width: 0, height: 4)
-        view.addSubview(container)
-
-        let material = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialDark))
-        material.translatesAutoresizingMaskIntoConstraints = false
-        // style: exception (Camera and media overlays: the round control pill over the full-screen web app, half its 44 side)
-        material.layer.cornerRadius = 22
-        material.clipsToBounds = true
-        material.layer.borderWidth = SenkoBorder.hairline
-        material.layer.borderColor = UIColor(SenkoColor.onOverlay).withAlphaComponent(0.2).cgColor
-        container.addSubview(material)
-
-        let button = UIButton(type: .system)
-        button.translatesAutoresizingMaskIntoConstraints = false
-        button.tintColor = UIColor(SenkoColor.onOverlay)
-        button.setImage(UIImage(systemName: "ellipsis", withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .bold)), for: .normal)
-        button.accessibilityLabel = NSLocalizedString("More", comment: "Saved web app actions")
-        button.showsMenuAsPrimaryAction = true
-        button.menu = UIMenu(children: [
-            UIAction(title: NSLocalizedString("Reload", comment: ""), image: UIImage(systemName: "arrow.clockwise")) { [weak self] _ in self?.reload() },
-            UIAction(title: NSLocalizedString("Share", comment: ""), image: UIImage(systemName: "square.and.arrow.up")) { [weak self] _ in self?.share() },
-            UIAction(title: NSLocalizedString("Close", comment: ""), image: UIImage(systemName: "xmark"), attributes: .destructive) { [weak self] _ in self?.dismiss(animated: true) },
-        ])
-        container.addSubview(button)
-        let safeArea = view.safeAreaLayoutGuide
-        var constraints = [
-            container.widthAnchor.constraint(equalToConstant: 44),
-            container.heightAnchor.constraint(equalToConstant: 44),
-            container.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor, constant: -18),
-            container.bottomAnchor.constraint(equalTo: safeArea.bottomAnchor, constant: -18),
-        ]
-        for filler in [material, button] as [UIView] {
-            constraints += [
-                filler.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                filler.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                filler.topAnchor.constraint(equalTo: container.topAnchor),
-                filler.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-            ]
-        }
-        NSLayoutConstraint.activate(constraints)
-    }
-
-    private func reload() {
+    fileprivate func reload() {
         hideFailure()
         // Reload is also the way home after an in-folder link or about:blank.
         // Clear this shortcut's resource caches, retaining cookies and localStorage.
@@ -195,7 +145,7 @@ final class WebAppWebViewController: UIViewController, WKNavigationDelegate {
         present(controller, animated: true)
     }
 
-    private func share() {
+    fileprivate func share() {
         let sheet = UIActivityViewController(activityItems: [resolved.htmlURL], applicationActivities: nil)
         if UIDevice.current.userInterfaceIdiom == .pad, let popover = sheet.popoverPresentationController {
             popover.sourceView = view
@@ -264,7 +214,7 @@ final class WebAppWebViewController: UIViewController, WKNavigationDelegate {
         stack.alignment = .center
         stack.spacing = 16
         stack.translatesAutoresizingMaskIntoConstraints = false
-        // Under the actions button, which stays reachable for Close.
+        // The overlay stays reachable when the page fails.
         view.insertSubview(stack, aboveSubview: webView)
         NSLayoutConstraint.activate([
             stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
@@ -332,11 +282,54 @@ final class SavedWebAppSchemeHandler: NSObject, WKURLSchemeHandler {
     }
 }
 
-struct WebAppWebViewScreen: UIViewControllerRepresentable {
+/// A non-owning link to the live page. Changing posture never recreates the web view.
+private final class SavedAppTarget {
+    weak var controller: WebAppWebViewController?
+}
+
+private struct SavedAppPage: UIViewControllerRepresentable {
     let shortcut: WebAppShortcut
     let resolved: WebAppPathResolver.Resolved
+    let target: SavedAppTarget
+
     func makeUIViewController(context: Context) -> WebAppWebViewController {
-        WebAppWebViewController(shortcut: shortcut, resolved: resolved)
+        let page = WebAppWebViewController(shortcut: shortcut, resolved: resolved)
+        target.controller = page
+        return page
     }
     func updateUIViewController(_ controller: WebAppWebViewController, context: Context) {}
+}
+
+struct WebAppWebViewScreen: View {
+    let shortcut: WebAppShortcut
+    let resolved: WebAppPathResolver.Resolved
+    @Environment(\.dismiss) private var dismiss
+    @State private var target = SavedAppTarget()
+    @State private var sideRail = WindowMetrics.hasSideRail()
+
+    var body: some View {
+        SavedAppPage(shortcut: shortcut, resolved: resolved, target: target)
+            .ignoresSafeArea()
+            .overlay(alignment: .top) {
+                if !sideRail {
+                    HStack {
+                        SenkoOverlayCircle(symbol: "xmark", label: AppLocalized("Close"), action: { dismiss() })
+                        Spacer()
+                        SenkoOverlayCircle(symbol: "ellipsis", label: AppLocalized("More"), menu: UIMenu(children: [
+                            UIAction(title: AppLocalized("Reload"), image: UIImage(systemName: "arrow.clockwise")) { [target] _ in target.controller?.reload() },
+                            UIAction(title: AppLocalized("Share"), image: UIImage(systemName: "square.and.arrow.up")) { [target] _ in target.controller?.share() }
+                        ]))
+                    }
+                    .padding(.horizontal, SenkoSpace.s16).padding(.top, SenkoSpace.s8)
+                }
+            }
+            .sideRailActions(sideRail) {
+                SenkoCloseButton { dismiss() }
+                Menu {
+                    Button { target.controller?.reload() } label: { Label("Reload", systemImage: "arrow.clockwise") }
+                    Button { target.controller?.share() } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                } label: { PreviewMoreIcon() }
+            }
+            .tracksSideRail($sideRail)
+    }
 }

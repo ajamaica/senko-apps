@@ -1,5 +1,6 @@
 package com.usesenko.app.code.ui
 
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -193,16 +194,15 @@ fun CodeLibraryScreen(switcher: @Composable () -> Unit, onClose: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
             // The mockups' bar: ✕, the title beside it, one + menu.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                SenkoCloseButton(onClose, Modifier.padding(start = 12.dp).testTag("production.close"))
-                // Centred between ✕ and +, as the Videos and Images libraries beside it.
-                Text(stringResource(R.string.code_title), Modifier.weight(1f).padding(horizontal = 8.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            SenkoNavigationBar(
+                title = { Text(stringResource(R.string.code_title)) },
+                insetTop = false,
+                navigationIcon = { SenkoCloseButton(onClose, Modifier.testTag("production.close")) },
+            ) {
                 var addMenu by remember { mutableStateOf(false) }
                 Box {
                     SenkoCircleButton(Icons.Outlined.Add, stringResource(R.string.code_new_or_open), { addMenu = true },
-                        Modifier.padding(end = 12.dp).testTag("code.library.add"), enabled = !busy)
+                        Modifier.testTag("code.library.add"), enabled = !busy)
                     SenkoMenu(addMenu, { addMenu = false }, modifier = Modifier.testTag("code.library.addMenu"), alignEnd = true) {
                         SenkoMenuItem(
                             stringResource(R.string.code_new_project),

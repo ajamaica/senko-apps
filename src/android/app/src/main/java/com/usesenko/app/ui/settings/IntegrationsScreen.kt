@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
@@ -73,8 +74,8 @@ fun IntegrationsScreen(
         return
     }
     Scaffold(topBar = {
-        CenterAlignedTopAppBar(title = { Text(stringResource(R.string.settings_integrations)) }, navigationIcon = {
-            SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack, Modifier.padding(start = 12.dp))
+        SenkoNavigationBar(title = { Text(stringResource(R.string.settings_integrations)) }, navigationIcon = {
+            SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack)
         })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -199,8 +200,8 @@ private fun IntegrationDetailScreen(
     }
 
     Scaffold(topBar = {
-        CenterAlignedTopAppBar(title = { Text(integration.name) }, navigationIcon = {
-            SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack, Modifier.padding(start = 12.dp))
+        SenkoNavigationBar(title = { Text(integration.name) }, navigationIcon = {
+            SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack)
         })
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {

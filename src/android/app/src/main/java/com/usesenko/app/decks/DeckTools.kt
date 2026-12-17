@@ -1,5 +1,6 @@
 package com.usesenko.app.decks
 
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.theme.SenkoRadius
 
 import com.usesenko.app.ui.theme.SenkoBorder
@@ -173,7 +174,7 @@ internal fun DeckControlForm(model: DeckModel, control: JSONObject, dismiss: () 
     DeckDialog(onDismissRequest = { if (!model.busy) dismiss() },properties = DialogProperties(usePlatformDefaultWidth = false)) {
       CompositionLocalProvider(LocalOfficeFormatPalette provides palette,LocalContentColor provides palette.ink) {
         Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.testTag("slides.form"),color = palette.surface,contentColor = palette.ink) {
-            Scaffold(containerColor = palette.surface,contentColor = palette.ink,topBar = { TopAppBar(title = { Text(words.word(control.getString("label"))) },colors = TopAppBarDefaults.topAppBarColors(containerColor = palette.surface,titleContentColor = palette.ink),navigationIcon = {
+            Scaffold(containerColor = palette.surface,contentColor = palette.ink,topBar = { SenkoNavigationBar(title = { Text(words.word(control.getString("label"))) },navigationIcon = {
                 SenkoCloseButton(dismiss,Modifier.padding(start = SenkoSpace.s4).testTag("slides.form.cancel"),enabled = !model.busy,description = stringResource(R.string.deck_cancel))
             },actions = {
                 val canApply = ready && !model.busy && !stale && model.enabled(control.getString("id"))

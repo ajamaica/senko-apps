@@ -2,7 +2,8 @@
 
 package com.usesenko.app.ui.onboarding
 
-import com.usesenko.app.ui.components.SenkoIconButton
+import com.usesenko.app.ui.components.SenkoCircleButton
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -61,10 +62,10 @@ fun OnboardingModelSelectionScreen(
     val defaultGroupName = stringResource(R.string.onboarding_default_group_name)
 
     Scaffold(topBar = {
-        TopAppBar(
+        SenkoNavigationBar(
             title = { Text(stringResource(R.string.onboarding_select_models_title)) },
             navigationIcon = {
-                SenkoIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack, selected = null)
+                SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack)
             },
             actions = {
                 SenkoActionButton(stringResource(R.string.common_skip), Icons.AutoMirrored.Outlined.ArrowForward, onBack,

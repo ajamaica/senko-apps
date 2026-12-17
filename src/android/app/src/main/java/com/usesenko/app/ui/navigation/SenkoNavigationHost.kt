@@ -369,7 +369,10 @@ fun AppNavigation(
             val config by providerRepository.config.collectAsState()
             UsageStatsScreen(chatRepository.dao, config, back)
         }
-        composable(Routes.PUBLISHED_APPS) { com.usesenko.app.publish.PublishedAppsScreen(back) }
+        composable(Routes.PUBLISHED_APPS) { entry ->
+            val fromHome = remember(entry) { navController.previousBackStackEntry?.destination?.route == Routes.SESSION_LIST }
+            com.usesenko.app.publish.PublishedAppsScreen(back, fromHome = fromHome)
+        }
         composable(Routes.LOGS) { LogManagementScreen(back, { open(Routes.logDetail(it)) }) }
         composable(Routes.LOG_DETAIL, arguments = listOf(requiredText("fileName"))) { entry -> LogDetailScreen(entry.text("fileName"), back) }
         composable(Routes.APPEARANCE) { AppearanceScreen(back) }

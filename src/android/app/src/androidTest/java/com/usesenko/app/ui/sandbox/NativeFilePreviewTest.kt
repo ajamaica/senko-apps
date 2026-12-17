@@ -42,7 +42,10 @@ class NativeFilePreviewTest {
         tag("text").assertTextEquals("Readable preview")
         tag("title").performClick().assertTextEquals("/workspace/notes.txt")
         tag("title").performClick().assertTextEquals("notes.txt")
-        for (action in listOf("share", "save", "print", "back")) tag(action).performClick()
+        for (action in listOf("share", "save", "print", "back")) {
+            if (action == "save" || action == "print") tag("more").performClick()
+            tag(action).performClick()
+        }
         compose.runOnIdle { assertEquals(listOf("share", "save", "print", "back"), actions) }
         assertEquals("Readable preview", item.file.readText())
     }
@@ -65,14 +68,16 @@ class NativeFilePreviewTest {
     @Test fun csvDisplaysQuotedCellsAndTruncation() {
         show(file("table.csv", "name,value\n\"a,b\",\"c\"\"d\"\n" + "x,y\n".repeat(201))); waitFor("table")
         compose.onNodeWithText("a,b").assertExists(); compose.onNodeWithText("c\"d").assertExists()
-        tag("rows.truncated").assertExists(); tag("print").assertExists()
+        tag("rows.truncated").assertExists(); tag("more").performClick(); tag("print").assertExists()
     }
     @Test fun archiveListsEntriesAndPackageFallbackNeverShowsZipContents() {
         val zip = file("archive.zip")
         previewArchiveFixture(zip.file, listOf("z/", "a.txt"))
         val selected = mutableStateOf(zip)
         compose.setContent { SenkoTheme { NativeFilePreview(selected.value, {}, effects) } }
-        waitFor("archive"); compose.onNodeWithText("a.txt").assertExists(); tag("print").assertDoesNotExist()
+        waitFor("archive"); compose.onNodeWithText("a.txt").assertExists(); tag("more").performClick()
+        tag("print").assertDoesNotExist()
+        androidx.test.espresso.Espresso.pressBack()
         val badApk = file("broken.apk", "not a package")
         compose.runOnIdle { selected.value = badApk }
         waitFor("package"); tag("archive").assertDoesNotExist()
@@ -80,7 +85,9 @@ class NativeFilePreviewTest {
     }
     @Test fun officeFallbackShowsMetadataAndExternalOpen() {
         show(file("report.docx").copy(guestPath = "/workspace/report.docx"))
-        tag("info").assertExists(); tag("print").assertDoesNotExist()
+        tag("info").assertExists(); tag("more").performClick()
+        tag("print").assertDoesNotExist()
+        androidx.test.espresso.Espresso.pressBack()
         compose.onNodeWithText("/workspace/report.docx").assertExists()
         tag("open").performClick()
         compose.runOnIdle { assertEquals(listOf("open"), actions) }
@@ -124,7 +131,7 @@ class NativeFilePreviewTest {
         val selected = mutableStateOf(file("readme.md", "# Preview heading\n\nBody text"))
         compose.setContent { SenkoTheme { NativeFilePreview(selected.value, { actions += "back" }, effects) } }
         compose.waitUntil(10000) { compose.onAllNodesWithText("Preview heading").fetchSemanticsNodes().isNotEmpty() }
-        tag("print").assertExists()
+        tag("more").performClick(); tag("print").assertExists()
         val image = file("photo.png")
         val bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888)
         image.file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }; bitmap.recycle()
@@ -139,6 +146,7 @@ class NativeFilePreviewTest {
         file("preview.js", "document.getElementById('result').textContent = 'Sibling asset loaded';")
         show(file("page.html", "<html><body><p id='result'>Loading</p><script src='preview.js'></script></body></html>"))
         waitFor("html")
+        compose.onNodeWithText(compose.activity.getString(R.string.preview_local_app)).assertExists()
         fun browser(view: android.view.View): android.webkit.WebView? {
             if (view is android.webkit.WebView) return view
             if (view is android.view.ViewGroup) for (i in 0 until view.childCount) browser(view.getChildAt(i))?.let { return it }

@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// The selection-mode card: the selected count, Select All, and the Copy and Move actions.
+/// The selection-mode card: Copy and Move. The count and Select All live in the navigation bar.
 struct FileBatchBar: View {
     let count: Int
     let transferring: Bool
-    let onSelectAll: () -> Void
     let onCopy: () -> Void
     let onMove: () -> Void
 
@@ -12,18 +11,6 @@ struct FileBatchBar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    countLabel
-                    Spacer(minLength: 8)
-                    selectAll
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    countLabel.padding(.top, SenkoSpace.s8)
-                    selectAll
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
             HStack(spacing: 0) {
                 action("Copy to…", symbol: "doc.on.doc", perform: onCopy)
                 action("Move to…", symbol: "folder", perform: onMove)
@@ -36,28 +23,14 @@ struct FileBatchBar: View {
                     .accessibilityLabel(Text("Working"))
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .padding(.horizontal, SenkoSpace.s16)
+        .padding(.vertical, SenkoSpace.s8)
         .foregroundStyle(SenkoColor.ink)
         .background(SenkoColor.surface, in: RoundedRectangle(cornerRadius: SenkoRadius.lg, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: SenkoRadius.lg, style: .continuous)
             .strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.hairline))
-        .padding(.horizontal, 12)
-        .padding(.bottom, 8)
-    }
-
-    private var countLabel: some View {
-        Text("\(count) selected")
-            .senkoType(.caption)
-            .foregroundStyle(SenkoColor.secondary)
-    }
-
-    /// Never wraps: at large sizes the header stacks instead.
-    private var selectAll: some View {
-        Button(action: onSelectAll) {
-            Label("Select all", systemImage: "checklist").labelStyle(.titleAndIcon).lineLimit(1).fixedSize()
-        }
-        .buttonStyle(.senko(.secondary, size: .compact))
+        .padding(.horizontal, SenkoSpace.s12)
+        .padding(.bottom, SenkoSpace.s8)
     }
 
     /// Half of the card, tappable edge to edge.

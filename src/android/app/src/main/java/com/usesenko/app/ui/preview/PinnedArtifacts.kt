@@ -1,6 +1,7 @@
 package com.usesenko.app.ui.preview
 
-import com.usesenko.app.ui.components.SenkoIconTone
+import com.usesenko.app.ui.components.SenkoCircleTone
+import com.usesenko.app.ui.components.SenkoCircleButton
 import com.usesenko.app.ui.components.SenkoIconButton
 import android.content.Context
 import android.net.Uri
@@ -152,8 +153,8 @@ internal fun ArtifactPinButton(url: String, title: String, holder: WebViewHolder
     val pinnable = Uri.parse(url).scheme in listOf("file", "http", "https")
     val label = stringResource(if (pinned) R.string.artifact_unpin_from_home else R.string.artifact_pin_to_home)
     if (!overGlass) {
-        SenkoIconButton(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, label, toggle, selected = null, enabled = pinnable,
-            tone = if (pinned) SenkoIconTone.Ember else SenkoIconTone.Ink)
+        SenkoCircleButton(if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin, label, toggle, enabled = pinnable,
+            tone = if (pinned) SenkoCircleTone.Ember else SenkoCircleTone.Ink)
         return
     }
     PinOverGlass(pinned, label, pinnable, toggle)

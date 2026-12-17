@@ -1511,6 +1511,43 @@ class StyleComponentTest {
         assertNull(compose.onNodeWithTag("command").fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Selected))
     }
 
+    @Test fun navigationCentresAsymmetricActionsAndReflowsLongTitles() {
+        var opened = false
+        themed {
+            Column(Modifier.width(320.dp)) {
+                SenkoNavigationBar(title = { Text("Files", Modifier.testTag("centre")) }, insetTop = false,
+                    navigationIcon = { SenkoCloseButton({}) }) {
+                    SenkoCircleButton(Icons.Outlined.Add, "Add", {})
+                    SenkoCircleButton(Icons.Outlined.Close, "Cancel", {})
+                }
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    SenkoNavigationBar(title = {
+                        SenkoNavigationPicker({ opened = true }) { Text("Choose the model for this conversation", Modifier.testTag("long")) }
+                    }, insetTop = false, navigationIcon = { SenkoCloseButton({}, Modifier.testTag("close")) })
+                }
+            }
+        }
+        val title = compose.onNodeWithTag("centre").fetchSemanticsNode()
+        assertEquals(160f, (title.positionInRoot.x + title.size.width / 2f) / compose.density.density, 1f)
+        val close = compose.onNodeWithTag("close").fetchSemanticsNode()
+        val long = compose.onNodeWithTag("long", useUnmergedTree = true).fetchSemanticsNode()
+        assertTrue(close.positionInRoot.x > title.positionInRoot.x)
+        assertTrue(long.positionInRoot.y >= close.positionInRoot.y + close.size.height)
+        compose.onNodeWithText("Choose the model for this conversation").performClick()
+        compose.runOnIdle { assertTrue(opened) }
+    }
+
+    @Test fun editorIdentityKeepsSaveStatusAndRename() {
+        var renamed = false
+        themed {
+            SenkoEditorTitle("Budget", "Not saved", true, "Rename", "editor", app = SenkoEditorApp.Slides) { renamed = true }
+        }
+        compose.onNodeWithText(compose.activity.getString(SenkoEditorApp.Slides.label), useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Not saved", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("editor").performClick()
+        compose.runOnIdle { assertTrue(renamed) }
+    }
+
     @Test fun sheetHeaderCentresItsTitleAndKeepsBothActions() {
         themed {
             Box(Modifier.width(360.dp)) {

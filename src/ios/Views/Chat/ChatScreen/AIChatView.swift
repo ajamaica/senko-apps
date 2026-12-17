@@ -1473,6 +1473,7 @@ struct AIChatView: View {
 
     private var optionsButton: some View {
         ChatOptionsButton(
+            systemRail: navTitleKey.bubble,
             canMoveDraft: hasInjectedShareContent && sendRules.hasMovableContent,
             messagesEmpty: vm.messages.isEmpty,
             hasSession: vm.sessionId != nil,

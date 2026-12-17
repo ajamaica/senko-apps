@@ -1,12 +1,14 @@
 package com.usesenko.app.office.sheets
 
+import androidx.compose.material.icons.outlined.MoreHoriz
+import com.usesenko.app.ui.components.SenkoEditorApp
+import com.usesenko.app.ui.components.SenkoDocumentHeading
 import com.usesenko.app.office.editor.OfficeToolBar
 import com.usesenko.app.office.editor.OfficeToolBarItem
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.Functions
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.ui.semantics.heading
-import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.ui.components.SenkoAskButton
@@ -103,7 +105,6 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
@@ -122,7 +123,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -316,8 +317,8 @@ fun SheetsScreen(
         modifier = Modifier.fillMaxSize().testTag("sheets.screen"),
         containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
-                title = { if (wide) Text(model.file.nameWithoutExtension, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            CenterAlignedTopAppBar(
+                title = { if (wide) SenkoDocumentHeading(model.file.nameWithoutExtension, SenkoEditorApp.Sheets) },
                 navigationIcon = {
                     // It stays usable while Senko holds the sheet: the close stops Ask first. Phones: ✕, as Docs and Slides
                     // (the editors' shared shell); wide windows keep the checkmark labelled "Done".
@@ -344,7 +345,7 @@ fun SheetsScreen(
                     }
                     // Share ▾ (R5): the file itself, the workbook as a PDF, or Print.
                     Box {
-                        SenkoIconButton(Icons.Outlined.Share, stringResource(R.string.sheets_share), { shareMenu = true }, selected = null,
+                        SenkoCircleButton(Icons.Outlined.Share, stringResource(R.string.sheets_share), { shareMenu = true },
                             enabled = !model.exporting, modifier = Modifier.testTag("sheets.share"))
                         SenkoMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }, modifier = Modifier.semantics { testTagsAsResourceId = true },
                             minWidth = MENU_MIN_WIDTH, alignEnd = true) {
@@ -378,7 +379,7 @@ fun SheetsScreen(
                         }
                     }
                     Box {
-                        SenkoIconButton(Icons.Outlined.MoreVert, stringResource(R.string.sheets_more), { menu = true }, selected = null,
+                        SenkoCircleButton(Icons.Outlined.MoreHoriz, stringResource(R.string.sheets_more), { menu = true },
                             modifier = Modifier.testTag("sheets.more"))
                         SenkoMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.semantics { testTagsAsResourceId = true },
                             minWidth = MENU_MIN_WIDTH, alignEnd = true) {
@@ -451,10 +452,9 @@ fun SheetsScreen(
                         SheetsModel.Phase.Ready -> {
                             if (!wide) {
                                 // Phones: the title row under the bar (the editors' shared shell).
-                                Text(model.file.nameWithoutExtension, Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)
-                                    .semantics { heading() }.testTag("sheets.title"),
-                                    style = SenkoType.emphasis(SenkoType.title), color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                SenkoDocumentHeading(model.file.nameWithoutExtension, SenkoEditorApp.Sheets,
+                                    Modifier.fillMaxWidth().padding(horizontal = SenkoSpace.s20, vertical = SenkoSpace.s8)
+                                        .semantics { heading() }.testTag("sheets.title"))
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             }
                             if (wide && model.readOnly == null) SheetsRibbon(model, ribbonTab, { ribbonTab = it }, askWorking = askWorking)

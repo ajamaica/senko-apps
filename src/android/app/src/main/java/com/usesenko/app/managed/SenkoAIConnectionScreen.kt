@@ -1,5 +1,6 @@
 package com.usesenko.app.managed
 
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -54,8 +55,8 @@ fun SenkoAIConnectionScreen(onBack: () -> Unit, onProvidersClick: () -> Unit) {
         )
     }
     Scaffold(topBar = {
-        CenterAlignedTopAppBar(title = { Text(stringResource(R.string.settings_ai_connection)) }, navigationIcon = {
-            SenkoCircleButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onBack, Modifier.padding(start = 12.dp))
+        SenkoNavigationBar(title = { Text(stringResource(R.string.settings_ai_connection)) }, navigationIcon = {
+            SenkoCircleButton(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), onBack)
         })
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()),

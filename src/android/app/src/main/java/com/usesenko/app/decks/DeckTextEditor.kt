@@ -1,5 +1,6 @@
 package com.usesenko.app.decks
 
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -222,7 +223,7 @@ fun DeckTextEditor(model: DeckModel) {
 
     DeckDialog(onDismissRequest = close,properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize()) {
-            Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.deck_text_title)) },navigationIcon = {
+            Scaffold(topBar = { SenkoNavigationBar(title = { Text(stringResource(R.string.deck_text_title)) },navigationIcon = {
                 SenkoCloseButton(close,Modifier.padding(start = SenkoSpace.s4),enabled = !model.busy && !composing && !leaving,description = stringResource(R.string.office_close))
             },actions = {
                 SenkoActionButton(stringResource(R.string.office_done),Icons.Outlined.Check,{ flushThen { finishing = true } },SenkoActionKind.Primary,SenkoActionSize.Compact,

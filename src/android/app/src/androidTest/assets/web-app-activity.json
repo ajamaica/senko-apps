@@ -12,9 +12,8 @@
   },
   "configuration": {
     "cache": -1,
-    "closeBounds": "236.0,184.0,105.0,105.0",
+    "closeBounds": "42.0,157.0,126.0,126.0",
     "contentAccess": false,
-    "cookies": false,
     "database": false,
     "defaultAgent": true,
     "displayZoomControls": true,
@@ -22,7 +21,7 @@
     "fileUrlAccess": false,
     "javascript": true,
     "javascriptWindows": false,
-    "labels": "Close|Enter fullscreen|Open in browser|Reload|Share",
+    "labels": "Close|More",
     "lightNavigation": false,
     "lightStatus": false,
     "mediaGesture": false,
@@ -45,25 +44,25 @@
   },
   "fullscreenBack": {
     "finishing": false,
-    "labels": "Close|Exit fullscreen|Open in browser|Reload|Share",
+    "labels": "Close|More",
     "navigation": true,
     "status": true
   },
   "fullscreenInsets": {
-    "labels": "Close|Exit fullscreen|Open in browser|Reload|Share",
+    "labels": "Close|More",
     "navigation": false,
     "status": false
   },
   "fullscreenToolbar": {
-    "settled": "Close|Exit fullscreen|Open in browser|Reload|Share",
-    "touched": "Close|Exit fullscreen|Open in browser|Reload|Share"
+    "settled": "Close|More",
+    "touched": "Close|More"
   },
   "missingId": {
     "closed": false,
-    "labels": "Open in Senko|Senko WebApp|Source file no longer exists|The file backing this shortcut was moved or deleted."
+    "labels": "Close|Open in Senko|Senko WebApp|Source file no longer exists|The file backing this shortcut was moved or deleted."
   },
   "missingSource": {
-    "labels": "Open in Senko|Senko WebApp|Source file no longer exists|The file backing this shortcut was moved or deleted."
+    "labels": "Close|Open in Senko|Senko WebApp|Source file no longer exists|The file backing this shortcut was moved or deleted."
   },
   "navigation": {
     "about": false,
@@ -146,11 +145,11 @@
     "type": "text/html"
   },
   "toggledChrome": {
-    "labels": "Close|Exit fullscreen|Open in browser|Reload|Share",
+    "labels": "Close|More",
     "samePage": "\"original\""
   },
   "toolbarVisibility": {
-    "settled": "Close|Enter fullscreen|Open in browser|Reload|Share",
-    "touched": "Close|Enter fullscreen|Open in browser|Reload|Share"
+    "settled": "Close|More",
+    "touched": "Close|More"
   }
 }

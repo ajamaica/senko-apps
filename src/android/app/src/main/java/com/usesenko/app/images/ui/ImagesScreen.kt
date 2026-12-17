@@ -1,5 +1,6 @@
 package com.usesenko.app.images.ui
 
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.components.SenkoIconTone
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.SenkoIconSize
@@ -255,13 +256,15 @@ fun ImagesScreen(model: ImagesModel, hinges: List<ImagesLayout.Rect>, folds: Lis
                     .then(if (state.project == null) Modifier else Modifier.padding(horizontal = 12.dp))) {
                     if (state.project == null) {
                         // Office's bar: the X on the left, one + menu on the right, then the large title.
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            com.usesenko.app.ui.components.SenkoCloseButton(onClose, Modifier.padding(start = 12.dp).testTag("images.close"), enabled = !state.busy)
-                            Text(stringResource(R.string.home_images_title), Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+                        SenkoNavigationBar(
+                            title = { Text(stringResource(R.string.home_images_title)) },
+                            insetTop = false,
+                            navigationIcon = { com.usesenko.app.ui.components.SenkoCloseButton(onClose, Modifier.testTag("images.close"), enabled = !state.busy) },
+                        ) {
                             // One + menu, like Office: new first, then the imports.
                             var addMenu by remember { mutableStateOf(false) }
                             Box {
-                                com.usesenko.app.ui.components.SenkoCircleButton(Icons.Outlined.Add, stringResource(R.string.images_new_or_import), { addMenu = true }, Modifier.padding(end = 12.dp).testTag("images.library.add"), enabled = !state.busy)
+                                com.usesenko.app.ui.components.SenkoCircleButton(Icons.Outlined.Add, stringResource(R.string.images_new_or_import), { addMenu = true }, Modifier.testTag("images.library.add"), enabled = !state.busy)
                                 SenkoMenu(addMenu, { addMenu = false }) {
                                     SenkoMenuItem(
                                         stringResource(R.string.images_new_image),

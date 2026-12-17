@@ -23,3 +23,26 @@ struct SenkoCircleLabel: View {
         }
     }
 }
+
+/// The chat model picker keeps its native glass on the Duo outer display.
+struct SenkoNavigationPicker: ViewModifier {
+    var floating = false
+    var iconOnly = false
+
+    func body(content: Content) -> some View {
+        let label = content
+            .padding(.horizontal, iconOnly ? SenkoSpace.s8 : SenkoSpace.s14)
+            .padding(.vertical, SenkoSpace.s4)
+            .frame(minWidth: SenkoControl.Circle.diameter, minHeight: SenkoControl.Circle.diameter)
+        Group {
+            if #available(iOS 26, *), floating {
+                label.glassEffect(.regular.interactive(), in: Capsule())
+            } else {
+                label.background(SenkoColor.surface, in: Capsule())
+                    .overlay(Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.hairline))
+            }
+        }
+        .frame(minWidth: SenkoControl.hitArea, minHeight: SenkoControl.hitArea)
+        .contentShape(Rectangle())
+    }
+}

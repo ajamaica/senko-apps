@@ -1,5 +1,9 @@
 package com.usesenko.app.ui.preview
 
+import com.usesenko.app.ui.components.SenkoPreviewTitle
+import com.usesenko.app.ui.components.SenkoCloseButton
+import com.usesenko.app.ui.components.SenkoNavigationBar
+import com.usesenko.app.ui.components.SenkoCircleButton
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -12,7 +16,6 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.AddToHomeScreen
 import androidx.compose.material.icons.filled.*
@@ -20,13 +23,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
@@ -116,25 +117,25 @@ internal fun WebPreviewToolbar(
     // The publish rows show their notes on the preview's own host, so a caller that offers publishing gives the holder.
     require(publish == null || artifactHolder != null) { "publish needs the artifactHolder whose notes it shows" }
     var menuOpen by remember { mutableStateOf(false) }
-    val inset = if (topInsetPadding) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier
-    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).then(inset)
-        .heightIn(min = 60.dp).padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        PreviewIcon(Icons.Default.Close, stringResource(R.string.webpreview_close), onClose)
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = SenkoType.emphasis(SenkoType.body),
-                maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-            if (subtitle.isNotBlank()) Text(subtitle, style = SenkoType.micro,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    SenkoNavigationBar(
+        modifier = Modifier.background(MaterialTheme.colorScheme.background),
+        insetTop = topInsetPadding,
+        navigationIcon = { SenkoCloseButton(onClose, description = stringResource(R.string.webpreview_close)) },
+        title = {
+            // Keep the page-supplied title for pinning. Remote previews identify the actual host.
+            val local = artifactUrl?.let { Uri.parse(it).scheme == "file" } == true
+            val detail = title.takeIf { artifactHolder?.isPrivate != true && it.isNotBlank() && it != subtitle && subtitle.isNotBlank() }
+            SenkoPreviewTitle(subtitle.ifBlank { title }, local, detail)
+        },
+    ) {
         if (artifactUrl != null) ArtifactPinButton(artifactUrl, title, artifactHolder)
         // Loading with no measure: the Style spinner beside Stop (the page had a thin bar under the toolbar).
         if (isLoading) {
             SenkoSpinner(size = SenkoControl.Spinner.small)
-            PreviewIcon(Icons.Default.Stop, stringResource(R.string.webpreview_stop), onStop)
+            SenkoCircleButton(Icons.Default.Stop, stringResource(R.string.webpreview_stop), onStop)
         }
         Box {
-            PreviewIcon(Icons.Default.MoreVert, stringResource(R.string.webpreview_more)) { menuOpen = true }
+            SenkoCircleButton(Icons.Default.MoreHoriz, stringResource(R.string.webpreview_more), { menuOpen = true })
             SenkoMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                 val dismissThen: (() -> Unit) -> () -> Unit = { action -> { menuOpen = false; action() } }
                 PreviewMenuAction(Icons.Default.OpenInBrowser, R.string.webpreview_open_external, dismissThen(onOpenExternal))
@@ -207,7 +208,7 @@ internal fun OpenInBrowserPrompt(url: String, current: () -> String?, forget: ()
                 }
             }, kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact,
             modifier = Modifier.weight(1f).testTag("webpreview.openPrompt.open"))
-        PreviewIcon(Icons.Default.Close, stringResource(R.string.webpreview_close)) { forget() }
+        SenkoCloseButton({ forget() }, description = stringResource(R.string.webpreview_close))
     }
 }
 
@@ -220,13 +221,6 @@ internal fun PreviewBlockedNotice(holder: WebViewHolder, modifier: Modifier = Mo
         Icon(Icons.Default.Lock, null, Modifier.size(SenkoIconSize.control), tint = MaterialTheme.colorScheme.onErrorContainer)
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.webpreview_private_failed), style = SenkoType.footnote, color = MaterialTheme.colorScheme.onErrorContainer)
-    }
-}
-
-@Composable
-private fun PreviewIcon(image: ImageVector, description: String, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(image, description, Modifier.size(SenkoIconSize.large), tint = MaterialTheme.colorScheme.onSurface)
     }
 }
 

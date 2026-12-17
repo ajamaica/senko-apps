@@ -506,7 +506,7 @@ struct SheetsEditorView: View {
 
     /// The title row over the ribbon (wide windows), as Docs' and Slides': the name and its save state; a tap renames.
     private var titleRow: some View {
-        SenkoEditorTitle(title: model.title, state: saveStateText, stateIsError: saveFailed) { renaming = true }
+        SenkoEditorTitle(app: .sheets, title: model.title, state: saveStateText, stateIsError: saveFailed) { renaming = true }
             .disabled(!model.acceptsInput)
             .accessibilityHint("Renames the spreadsheet")
             .accessibilityIdentifier("sheets.editor.title")

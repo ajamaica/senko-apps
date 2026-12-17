@@ -1,7 +1,7 @@
 package com.usesenko.app.decks
 
+import com.usesenko.app.ui.components.SenkoEditorApp
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.style.TextOverflow
 import com.usesenko.app.R
 import com.usesenko.app.decks.office.SlideRibbon
 import com.usesenko.app.decks.office.SlidesIcons
@@ -47,7 +46,6 @@ import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoOpacity
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
-import androidx.compose.ui.text.TextStyle
 import org.json.JSONObject
 import com.usesenko.app.ui.editor.panel.AskSenkoWorkingRing
 import com.usesenko.app.ui.editor.panel.askSenkoWorking
@@ -56,9 +54,6 @@ import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.components.SenkoMenuTrailing
 import androidx.compose.ui.draw.alpha
 import com.usesenko.app.ui.components.SenkoMenuTone
-
-/** The theme's error colour, for the failed save state and the Delete row: readable on dark surfaces too (iOS: adaptive `.red`). */
-private val Danger @Composable get() = MaterialTheme.colorScheme.error
 
 /** Popup menus are their own windows, so the root's testTagsAsResourceId does not reach them: opt each one in (spec §6 ids). */
 internal val SlidesPopupTags = Modifier.semantics { testTagsAsResourceId = true }
@@ -144,7 +139,7 @@ fun SlidesTopBar(
             }
         }
         if (shareInBar) Box {
-            SenkoIconButton(Icons.Outlined.Share, stringResource(R.string.office_share), { sharePage = 0; shareMenu = true }, selected = null,
+            SenkoCircleButton(Icons.Outlined.Share, stringResource(R.string.office_share), { sharePage = 0; shareMenu = true },
                 enabled = !model.busy, modifier = Modifier.hand().testTag("slides.editor.share"))
             SenkoMenu(shareMenu, { shareMenu = false; sharePage = 0 }, SlidesPopupTags, minWidth = MENU_MIN_WIDTH, alignEnd = true) {
                 ShareItems(model, sharePage, { sharePage = it }) { shareMenu = false; sharePage = 0 }
@@ -152,7 +147,7 @@ fun SlidesTopBar(
         }
         Box {
             // Disabled while the model is busy: Rename, Delete and the view changes all start model tasks.
-            SenkoIconButton(Icons.Outlined.MoreHoriz, stringResource(R.string.office_more), { morePage = 0; moreMenu = true }, selected = null,
+            SenkoCircleButton(Icons.Outlined.MoreHoriz, stringResource(R.string.office_more), { morePage = 0; moreMenu = true },
                 enabled = !model.busy, modifier = Modifier.hand().testTag("slides.editor.more"))
             val closeMore = { moreMenu = false; morePage = 0 }
             SenkoMenu(moreMenu, closeMore, SlidesPopupTags, minWidth = MENU_MIN_WIDTH, alignEnd = true) {
@@ -233,38 +228,12 @@ private fun ShareItems(model: DeckModel, page: Int, onPage: (Int) -> Unit, close
     }
 }
 
-/** The deck's save state: Saved, Editing… while a task runs, or a red Not saved after a failed command (spec §3.2). */
-@Composable
-private fun SlidesSaveState(model: DeckModel, style: TextStyle, modifier: Modifier = Modifier) {
-    val failed = model.saveFailed
-    Text(
-        stringResource(when { failed -> R.string.office_state_failed; model.busy -> R.string.office_state_editing; else -> R.string.deck_saved }),
-        modifier, color = if (failed) Danger else MaterialTheme.colorScheme.onSurfaceVariant, style = style,
-    )
-}
-
-/**
- * Title plus save state. Large text stacks them (name up to two lines) so the deck's name is not what gets cut;
- * [compact] is the top-bar form (phone landscape): the name over a caption.
- */
 @Composable
 private fun SlidesTitleBlock(model: DeckModel, onRename: () -> Unit, compact: Boolean, modifier: Modifier = Modifier) {
-    val large = LocalDensity.current.fontScale >= 1.3f
-    val rename = stringResource(R.string.office_rename)
-    if (large || compact) {
-        // The Style title's roles (SenkoEditorTitle), stacked so a large text's name keeps two lines; the bar's form is
-        // `headline` over a `caption` state.
-        val tapTarget = modifier.heightIn(min = SenkoControl.hitArea).clickable(onClickLabel = rename, onClick = onRename).hand().testTag("slides.editor.title")
-        Column(tapTarget.padding(horizontal = if (compact) SenkoSpace.s4 else SenkoSpace.s20, vertical = SenkoSpace.s4), verticalArrangement = Arrangement.Center) {
-            Text(model.title, color = MaterialTheme.colorScheme.onSurface, style = SenkoType.emphasis(if (compact) SenkoType.headline else SenkoType.title),
-                maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
-            SlidesSaveState(model, if (compact) SenkoType.caption else SenkoType.footnote)
-        }
-    } else {
-        val failed = model.saveFailed
-        val state = stringResource(when { failed -> R.string.office_state_failed; model.busy -> R.string.office_state_editing; else -> R.string.deck_saved })
-        SenkoEditorTitle(model.title, state, failed, rename, "slides.editor.title", modifier.hand(), onRename)
-    }
+    val failed = model.saveFailed
+    val state = stringResource(when { failed -> R.string.office_state_failed; model.busy -> R.string.office_state_editing; else -> R.string.deck_saved })
+    SenkoEditorTitle(model.title, state, failed, stringResource(R.string.office_rename), "slides.editor.title",
+        modifier.hand(), app = SenkoEditorApp.Slides, compact = compact, onClick = onRename)
 }
 
 /** Docs' title row (spec §3.2): the deck's name and its save state; tap to rename. */

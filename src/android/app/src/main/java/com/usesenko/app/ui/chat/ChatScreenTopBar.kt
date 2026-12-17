@@ -1,19 +1,18 @@
 package com.usesenko.app.ui.chat
 
+import com.usesenko.app.ui.theme.SenkoType
+import com.usesenko.app.ui.theme.SenkoSpace
+import com.usesenko.app.ui.components.SenkoNavigationPicker
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.material.icons.outlined.Flag
 import com.usesenko.app.ui.report.ContentReportDraft
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -27,7 +26,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Tune
@@ -35,8 +34,6 @@ import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.CenterAlignedTopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -53,11 +50,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.BuildConfig
 import com.usesenko.app.R
@@ -109,25 +103,25 @@ internal fun ChatTopBar(
     val activeEntryId by viewModel.activeEntryId.collectAsState()
     val sessionSource by viewModel.sessionSource.collectAsState()
     var chatMenuOpen by ui.chatMenu
-    CenterAlignedTopAppBar(
+    SenkoNavigationBar(
+        modifier = Modifier.background(ChatColors.background.copy(alpha = 0.92f)),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(
-                    Modifier.weight(1f, fill = false).padding(horizontal = 8.dp).heightIn(min = 48.dp).clickable { ui.modelPicker.value = true },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(title, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        if (SessionSource.isProactive(sessionSource)) ProactiveTag()
+                Box(Modifier.weight(1f, fill = false)) {
+                    SenkoNavigationPicker(onClick = { ui.modelPicker.value = true }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s6)) {
+                                Text(title, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = SenkoType.headline)
+                                if (SessionSource.isProactive(sessionSource)) ProactiveTag()
+                            }
+                            Text(
+                                ChatMenu.subtitle(modelName) ?: stringResource(R.string.chat_topbar_choose_model),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                    Text(
-                        ChatMenu.subtitle(modelName) ?: stringResource(R.string.chat_topbar_choose_model),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
                 ChatSpeaker(activeEntryId)
             }
@@ -136,7 +130,7 @@ internal fun ChatTopBar(
         actions = {
             Box {
                 SenkoCircleButton(
-                    icon = Icons.Default.MoreVert,
+                    icon = Icons.Default.MoreHoriz,
                     description = stringResource(R.string.webpreview_more),
                     onClick = { ComposerChromeRules.openChatMenu(viewModel.showSlashMenu.value, chrome) },
                 )
@@ -147,14 +141,6 @@ internal fun ChatTopBar(
                 }
             }
         },
-        windowInsets = WindowInsets.statusBars,
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = ChatColors.background.copy(alpha = 0.92f),
-            scrolledContainerColor = ChatColors.background.copy(alpha = 0.92f),
-        ),
-        // Sized for the two-row title (T-topbar-model-row-clip, T-android-topbar-shrink); grows with the
-        // font scale, which a fixed height clipped at the largest sizes.
-        expandedHeight = topBarHeight(),
     )
 }
 
@@ -174,16 +160,6 @@ private fun ChatSpeaker(activeEntryId: String?) {
         )
     }
     if (controls) SpokenRepliesSheet(activeEntryId, onDismiss = { controls = false })
-}
-
-/** Both title rows' line heights plus the bar's vertical padding, never below the standard 68 dp. */
-@Composable
-private fun topBarHeight(): Dp {
-    val typography = MaterialTheme.typography
-    val rows = with(LocalDensity.current) {
-        typography.titleLarge.lineHeight.toDp() + typography.bodySmall.lineHeight.toDp()
-    }
-    return maxOf(68.dp, rows + 16.dp)
 }
 
 @Composable

@@ -1,5 +1,10 @@
 package com.usesenko.app.ui.style
 
+import com.usesenko.app.ui.components.SenkoPreviewTitle
+import com.usesenko.app.ui.components.SenkoDocumentHeading
+import com.usesenko.app.ui.components.SenkoEditorApp
+import com.usesenko.app.ui.components.SenkoNavigationPicker
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.foundation.layout.width
@@ -418,6 +423,14 @@ internal val componentSections: Map<String, @Composable GalleryState.() -> Unit>
     },
     section("SenkoSheetHeader") {
         Column {
+            SenkoNavigationBar(title = { Text("Files") }, insetTop = false, navigationIcon = { SenkoCloseButton(none) }) {
+                SenkoCircleButton(Icons.Outlined.Share, "Share", none)
+                SenkoCircleButton(Icons.Outlined.Add, "Add", none)
+            }
+            SenkoNavigationBar(title = { SenkoNavigationPicker(none) { Text("Choose model") } }, insetTop = false,
+                navigationIcon = { SenkoCloseButton(none) })
+            SenkoPreviewTitle("Launch list", local = true)
+            SenkoPreviewTitle("studio.example", local = false)
             SenkoSheetHeader({ Text("New image") }, leading = { SenkoCloseButton(none) },
                 trailing = { SenkoActionButton("Create", Icons.Outlined.Add, none, SenkoActionKind.Primary, SenkoActionSize.Compact) })
             SenkoSectionLabel("Size")
@@ -542,8 +555,9 @@ internal val componentSections: Map<String, @Composable GalleryState.() -> Unit>
                 SenkoIconButton(Icons.AutoMirrored.Outlined.Undo, "Undo", none, selected = null)
                 SenkoIconButton(Icons.Outlined.Share, "Share", none, selected = null)
             }
+            SenkoDocumentHeading("Trip budget", SenkoEditorApp.Sheets)
             SenkoEditorTitle("Trip budget", "Saved", stateIsError = false, clickLabel = "Rename", tag = "gallery.editor.title", onClick = none)
-            SenkoEditorTitle("Trip budget", "Not saved", stateIsError = true, clickLabel = "Rename", tag = "gallery.editor.title.error", onClick = none)
+            SenkoEditorTitle("Trip budget", "Not saved", stateIsError = true, clickLabel = "Rename", tag = "gallery.editor.title.error", app = SenkoEditorApp.Slides, onClick = none)
         }
     },
     section("SenkoKeyboardBar") {

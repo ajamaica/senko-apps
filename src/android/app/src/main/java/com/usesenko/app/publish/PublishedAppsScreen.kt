@@ -1,5 +1,6 @@
 package com.usesenko.app.publish
 
+import com.usesenko.app.ui.components.SenkoCloseButton
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Share
@@ -62,13 +63,13 @@ import com.usesenko.app.ui.settings.kit.SettingsPageText
 
 /** Settings › Published apps. */
 @Composable
-fun PublishedAppsScreen(onBack: () -> Unit, viewModel: PublishedAppsViewModel = viewModel()) {
+fun PublishedAppsScreen(onBack: () -> Unit, viewModel: PublishedAppsViewModel = viewModel(), fromHome: Boolean = false) {
     val state by viewModel.model.state.collectAsState()
     val busy by viewModel.model.busy.collectAsState()
     val errors by viewModel.model.rowError.collectAsState()
     val refreshing by viewModel.refreshing.collectAsState()
     PublishedAppsContent(
-        state, busy, errors, refreshing, onBack,
+        state, busy, errors, refreshing, onBack, fromHome = fromHome,
         onRefresh = viewModel::refresh, onPause = viewModel::pause, onResume = viewModel::resume, onDelete = viewModel::delete,
     )
 }
@@ -88,10 +89,12 @@ internal fun PublishedAppsContent(
     onDelete: (String) -> Unit,
     /** The row whose More menu is open from the start: for the debug playground's screenshots. */
     menuOpenFor: String? = null,
+    fromHome: Boolean = false,
 ) {
     var showPlans by remember { mutableStateOf(false) }
     // The page does not scroll itself: the list does, so pulling it down can refresh.
-    SettingsPage(title = stringResource(R.string.published_apps_title), onBack = onBack, scrollable = false) {
+    SettingsPage(title = stringResource(R.string.published_apps_title), onBack = onBack, scrollable = false,
+        navigationIcon = if (fromHome) ({ SenkoCloseButton(onBack) }) else null) {
         PullToRefreshBox(isRefreshing = refreshing && state !is PublishedAppsModel.State.Loading, onRefresh = onRefresh, modifier = Modifier.weight(1f).fillMaxWidth()) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag("publishedApps"),

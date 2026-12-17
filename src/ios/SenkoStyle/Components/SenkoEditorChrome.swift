@@ -4,10 +4,28 @@ import SwiftUI
 // find bar. The page and the grid stay the editor's own. iOS keyboard bars are the system's (`UIToolbar` as the
 // keyboard's input accessory) and panel tabs the system segmented picker, so neither has a drawn component here.
 
-/// An editor's title row: the document's name in `title` ink on one line, then its save state in `footnote`
+/// An editor's title row: the document's name in `headline` ink, then the app and save state in `caption`
 /// (`secondary`, or `error` when saving failed), the whole row one button (a tap renames). The caller adds the
 /// hint and identifier.
 struct SenkoEditorTitle: View {
+    enum App {
+        case docs, sheets, slides
+        var symbol: String {
+            switch self {
+            case .docs: "doc.text"
+            case .sheets: "tablecells"
+            case .slides: "rectangle.on.rectangle"
+            }
+        }
+        var name: LocalizedStringKey {
+            switch self {
+            case .docs: "Docs"
+            case .sheets: "Sheets"
+            case .slides: "Slides"
+            }
+        }
+    }
+    var app: App? = nil
     let title: String
     let state: String
     var stateIsError = false
@@ -16,22 +34,32 @@ struct SenkoEditorTitle: View {
 
     var body: some View {
         Button(action: action) {
-            // At the accessibility sizes the name gets two lines and the state goes under it, so the name stays readable.
-            let stacked = typeSize.isAccessibilitySize
-            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: SenkoSpace.s2))
-                                 : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: SenkoSpace.s8))
-            layout {
+            VStack(spacing: SenkoSpace.s2) {
                 Text(verbatim: title)
-                    .senkoType(.title)
+                    .senkoType(typeSize.isAccessibilitySize ? .title : .headline)
                     .foregroundStyle(SenkoColor.ink)
-                    .lineLimit(stacked ? 2 : 1)
-                Text(verbatim: state)
-                    .senkoType(.footnote)
-                    .foregroundStyle(stateIsError ? SenkoColor.error : SenkoColor.secondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                    .truncationMode(.middle)
+                let layout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: SenkoSpace.s2))
+                    : AnyLayout(HStackLayout(spacing: SenkoSpace.s6))
+                layout {
+                    if let app {
+                        HStack(spacing: SenkoSpace.s4) {
+                            Image(systemName: app.symbol).senkoIcon(SenkoIconSize.small)
+                                .foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                            Text(app.name)
+                        }
+                        .foregroundStyle(SenkoColor.secondary)
+                    }
+                    Text(verbatim: state)
+                        .foregroundStyle(stateIsError ? SenkoColor.error : SenkoColor.secondary)
+                        .layoutPriority(1)
+                }
+                .senkoType(typeSize.isAccessibilitySize ? .footnote : .caption)
             }
-            // The whole row renames, as its frame (and VoiceOver's activation point, its centre) says: a plain button
-            // is otherwise only as wide as its text.
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -273,5 +301,47 @@ struct SenkoToolRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Keep the verified host above any page-provided name. Only a local file gets the Local app label.
+struct SenkoPreviewTitle: View {
+    let title: String
+    let detail: Text
+    let local: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(local name: String) {
+        title = name
+        detail = Text("Local app")
+        local = true
+    }
+
+    init(host: String, detail: String? = nil) {
+        title = host
+        self.detail = detail.map { Text(verbatim: $0) } ?? Text("Web preview")
+        local = false
+    }
+
+    var body: some View {
+        VStack(spacing: SenkoSpace.s2) {
+            if local {
+                Text(verbatim: title).truncationMode(.middle)
+            } else {
+                Text(verbatim: title).truncationMode(.head).environment(\.layoutDirection, .leftToRight)
+            }
+            if !typeSize.isAccessibilitySize {
+                HStack(spacing: SenkoSpace.s4) {
+                    Image(systemName: local ? "square.stack" : "globe")
+                        .senkoIcon(SenkoIconSize.small).foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                    detail.senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                }
+            }
+        }
+        .senkoType(.headline).foregroundStyle(SenkoColor.ink)
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityValue(detail)
     }
 }

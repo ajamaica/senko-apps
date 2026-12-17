@@ -77,3 +77,41 @@ private struct SenkoCircleFilledStyle: ButtonStyle {
         return enabled ? SenkoColor.onEmber : SenkoColor.ink.opacity(SenkoOpacity.disabled)
     }
 }
+
+/// UIKit menu and dismissal controls above arbitrary full-screen web content.
+struct SenkoOverlayCircle: UIViewRepresentable {
+    let symbol: String
+    let label: String
+    var action: (() -> Void)? = nil
+    var menu: UIMenu? = nil
+
+    func makeUIView(context: Context) -> UIButton {
+        let button = UIButton(type: .system)
+        let face = UIView()
+        face.isUserInteractionEnabled = false
+        face.translatesAutoresizingMaskIntoConstraints = false
+        face.backgroundColor = UIColor(SenkoColor.overlay)
+        face.layer.cornerRadius = SenkoControl.Circle.diameter / 2
+        button.insertSubview(face, at: 0)
+        NSLayoutConstraint.activate([
+            face.centerXAnchor.constraint(equalTo: button.centerXAnchor),
+            face.centerYAnchor.constraint(equalTo: button.centerYAnchor),
+            face.widthAnchor.constraint(equalToConstant: SenkoControl.Circle.diameter),
+            face.heightAnchor.constraint(equalToConstant: SenkoControl.Circle.diameter)
+        ])
+        button.tintColor = UIColor(SenkoColor.onOverlay)
+        if let action { button.addAction(UIAction { _ in action() }, for: .touchUpInside) }
+        return button
+    }
+
+    func updateUIView(_ button: UIButton, context: Context) {
+        button.accessibilityLabel = label
+        button.setImage(UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: SenkoControl.Circle.glyph)), for: .normal)
+        button.menu = menu
+        button.showsMenuAsPrimaryAction = menu != nil
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIButton, context: Context) -> CGSize? {
+        CGSize(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+    }
+}

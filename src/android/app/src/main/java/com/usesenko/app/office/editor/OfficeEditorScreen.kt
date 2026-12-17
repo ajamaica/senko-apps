@@ -1,5 +1,6 @@
 package com.usesenko.app.office.editor
 
+import com.usesenko.app.ui.components.SenkoCircleButton
 import android.Manifest
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +43,6 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.window.PopupProperties
 import com.usesenko.app.office.core.OfficeCommand
 import com.usesenko.app.office.core.OfficeLayout
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -859,13 +859,11 @@ private fun Editor(model: OfficeEditorModel, onFileChanged: (File) -> Unit, askP
                         }
                     }
                     if (!compactBar) Box {
-                        SenkoIconButton(Icons.Outlined.Share, stringResource(R.string.office_share), { sharingMenu = true },
-                            selected = null, enabled = !exporting, modifier = Modifier.hand().testTag("office.editor.share"))
+                        SenkoCircleButton(Icons.Outlined.Share, stringResource(R.string.office_share), { sharingMenu = true }, enabled = !exporting, modifier = Modifier.hand().testTag("office.editor.share"))
                         SenkoMenu(sharingMenu, { sharingMenu = false }, MenuTags, minWidth = MENU_MIN_WIDTH, alignEnd = true) { ShareFormats { sharingMenu = false } }
                     }
                     Box {
-                        SenkoIconButton(Icons.Outlined.MoreHoriz, stringResource(R.string.office_more), { morePage = 0; moreMenu = true },
-                            selected = null, modifier = Modifier.hand().testTag("office.editor.more"))
+                        SenkoCircleButton(Icons.Outlined.MoreHoriz, stringResource(R.string.office_more), { morePage = 0; moreMenu = true }, modifier = Modifier.hand().testTag("office.editor.more"))
                         val closeMore = { moreMenu = false; morePage = 0 }
                         SenkoMenu(moreMenu, closeMore, MenuTags, minWidth = MENU_MIN_WIDTH, alignEnd = true) {
                             if (morePage == 1) {

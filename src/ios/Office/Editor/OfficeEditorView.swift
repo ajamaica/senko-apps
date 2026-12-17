@@ -834,7 +834,7 @@ struct OfficeEditorView: View {
     }
 
     private var titleRow: some View {
-        SenkoEditorTitle(title: model.title, state: stateText, stateIsError: isError) {
+        SenkoEditorTitle(app: .docs, title: model.title, state: stateText, stateIsError: isError) {
             afterLeavingFormat(focus: .backAfterSheet) { renaming = true }
         }
         .accessibilityHint("Renames the document")

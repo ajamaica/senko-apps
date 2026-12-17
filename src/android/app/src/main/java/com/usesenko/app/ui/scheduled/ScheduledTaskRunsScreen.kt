@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.scheduled
 
+import com.usesenko.app.ui.theme.SenkoType
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,8 +25,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,14 +60,12 @@ fun ScheduledTaskRunsScreen(taskId: String, onBack: () -> Unit, onOpenSession: (
     Scaffold(
         containerColor = colors.background,
         topBar = {
-            TopAppBar(
+            SenkoNavigationBar(
                 title = { RunsTitle(task?.label) },
                 navigationIcon = {
-                    Box(Modifier.padding(start = 12.dp, end = 8.dp)) {
-                        SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack)
-                    }
+                    SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack)
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.background),
+
             )
         },
     ) { insets ->
@@ -89,12 +87,12 @@ internal fun runKey(index: Int, run: ScheduledRun): String = "$index:${run.fired
 
 @Composable
 private fun RunsTitle(label: String?) {
-    Column {
-        Text(stringResource(R.string.scheduled_task_runs_title), style = MaterialTheme.typography.titleMedium)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(R.string.scheduled_task_runs_title), style = SenkoType.headline)
         label?.takeIf { it.isNotBlank() }?.let {
             Text(
                 it,
-                style = MaterialTheme.typography.bodySmall,
+                style = SenkoType.caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -1,5 +1,6 @@
 package com.usesenko.app.videos
 
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.components.SenkoCircleButton
 import com.usesenko.app.ui.components.SenkoIconButton
@@ -237,11 +238,13 @@ fun VideosScreen(onClose: () -> Unit, model: VideosModel = viewModel(), switcher
         if (!model.open) Column(Modifier.padding(padding).fillMaxSize()) {
             val idle = !model.busy && model.recordingSince == null
             // Compact library header; mode control stays directly below.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                com.usesenko.app.ui.components.SenkoCloseButton(onClose, Modifier.padding(start = 12.dp).testTag("videos.close"), enabled = idle)
-                Text(stringResource(R.string.videos_library_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            SenkoNavigationBar(
+                title = { Text(stringResource(R.string.videos_library_title)) },
+                insetTop = false,
+                navigationIcon = { com.usesenko.app.ui.components.SenkoCloseButton(onClose, Modifier.testTag("videos.close"), enabled = idle) },
+            ) {
                 Box {
-                    com.usesenko.app.ui.components.SenkoCircleButton(Icons.Outlined.Add, stringResource(R.string.videos_new_or_import), { projectMenu = true }, Modifier.padding(end = 12.dp).testTag("videos.add"), enabled = idle)
+                    com.usesenko.app.ui.components.SenkoCircleButton(Icons.Outlined.Add, stringResource(R.string.videos_new_or_import), { projectMenu = true }, Modifier.testTag("videos.add"), enabled = idle)
                     SenkoMenu(projectMenu, { projectMenu = false }, alignEnd = true) {
                         SenkoMenuItem(
                             stringResource(R.string.videos_new_video),

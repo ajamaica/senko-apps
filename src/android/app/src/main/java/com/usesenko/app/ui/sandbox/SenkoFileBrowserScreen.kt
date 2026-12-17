@@ -2,6 +2,7 @@
 
 package com.usesenko.app.ui.sandbox
 
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.components.SenkoCheckbox
 import com.usesenko.app.ui.components.SenkoIconTone
 import com.usesenko.app.ui.components.SenkoIconButton
@@ -96,16 +97,22 @@ fun FileBrowserScreen(viewModel: FileBrowserViewModel, onBack: () -> Unit, onPre
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.filebrowser_title), style = MaterialTheme.typography.titleMedium) },
+            SenkoNavigationBar(
+                title = { Text(if (selecting) stringResource(R.string.filebrowser_selected_count, selected.size) else stringResource(R.string.filebrowser_title)) },
                 navigationIcon = { SenkoCloseButton({ viewModel.cancelTransfer(); onBack() },
-                    Modifier.padding(start = 8.dp).testTag("files.close"), enabled = !state.isTransferring) },
+                    Modifier.testTag("files.close"), enabled = !state.isTransferring) },
                 actions = {
-                    SenkoActionButton(stringResource(if (selecting) R.string.filebrowser_done else R.string.filebrowser_select),
+                    SenkoCircleButton(
                         if (selecting) Icons.Outlined.Check else Icons.Outlined.Checklist,
-                        { selecting = !selecting; selected = emptySet() }, kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact,
-                        enabled = actionsEnabled, modifier = Modifier.padding(horizontal = SenkoSpace.s4).testTag("files.select"))
-                    if (!selecting && !state.isTransferring) {
+                        stringResource(if (selecting) R.string.filebrowser_done else R.string.filebrowser_select),
+                        { selecting = !selecting; selected = emptySet() },
+                        enabled = actionsEnabled, modifier = Modifier.testTag("files.select"),
+                    )
+                    if (selecting) {
+                        SenkoCircleButton(Icons.Outlined.SelectAll, stringResource(R.string.filebrowser_select_all),
+                            { selected = state.items.map { it.file.absolutePath }.toSet() },
+                            modifier = Modifier.testTag("files.selectAll"))
+                    } else if (!state.isTransferring) {
                         var sortMenu by remember { mutableStateOf(false) }
                         Box {
                             SenkoCircleButton(Icons.Default.MoreHoriz, stringResource(R.string.filebrowser_more_action),
@@ -113,9 +120,7 @@ fun FileBrowserScreen(viewModel: FileBrowserViewModel, onBack: () -> Unit, onPre
                             SenkoMenu(sortMenu, { sortMenu = false }) { SortMenuRows(state, viewModel) { sortMenu = false } }
                         }
                     }
-                    Spacer(Modifier.width(12.dp))
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
         bottomBar = {
@@ -128,15 +133,6 @@ fun FileBrowserScreen(viewModel: FileBrowserViewModel, onBack: () -> Unit, onPre
                 ) {
                     Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                         if (selecting) {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(R.string.filebrowser_selected_count, selected.size),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.weight(1f))
-                                SenkoActionButton(stringResource(R.string.filebrowser_select_all), Icons.Outlined.SelectAll,
-                                    { selected = state.items.map { it.file.absolutePath }.toSet() },
-                                    kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
-                            }
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
                                 BrowserTransferAction(Icons.Outlined.ContentCopy, R.string.filebrowser_copy,
                                     selected.isNotEmpty(), Modifier.weight(1f)) { transfer(false) }

@@ -42,9 +42,12 @@ struct OpenInBrowserConfirmation: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
-                    .accessibilityIdentifier("open-in-browser-address")
                     .padding(12)
             }
+            // Expose the whole selectable address as one element, including text below the fold.
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text(verbatim: Self.shownAddress(url)))
+            .accessibilityIdentifier("open-in-browser-address")
             .frame(maxHeight: 160)
             .background(SenkoColor.surface, in: RoundedRectangle(cornerRadius: SenkoRadius.md))
             .environment(\.layoutDirection, .leftToRight)

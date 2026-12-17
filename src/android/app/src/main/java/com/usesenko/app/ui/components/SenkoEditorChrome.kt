@@ -1,5 +1,10 @@
 package com.usesenko.app.ui.components
 
+import androidx.compose.material.icons.outlined.Slideshow
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -104,11 +109,38 @@ fun SenkoEditorHeader(
     }
 }
 
-/**
- * The document's title row under the editor header: the title (`title`, medium, one line) and its save state
- * (`footnote`, `secondary`, or `error` when [stateIsError]). The row is at least 48 dp and a tap renames ([onClick],
- * read as [clickLabel]); it is tagged [tag].
- */
+enum class SenkoEditorApp(@StringRes val label: Int, val icon: ImageVector) {
+    Docs(R.string.document_app_docs, Icons.Outlined.Description),
+    Sheets(R.string.document_app_sheets, Icons.Outlined.GridOn),
+    Slides(R.string.document_app_slides, Icons.Outlined.Slideshow),
+}
+
+/** Shared by rename buttons and read-only document headings. */
+@Composable
+fun SenkoDocumentHeading(
+    title: String,
+    app: SenkoEditorApp,
+    modifier: Modifier = Modifier,
+    state: String = "",
+    stateIsError: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    val large = LocalDensity.current.fontScale >= 1.3f
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Text(title, color = colors.onSurface, style = if (large) SenkoType.title else SenkoType.headline,
+            textAlign = TextAlign.Center, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+            Icon(app.icon, null, Modifier.size(SenkoIconSize.small), tint = colors.primary)
+            Text(stringResource(app.label), style = SenkoType.caption, color = colors.onSurfaceVariant)
+            if (!large && state.isNotBlank()) Text(state, style = SenkoType.caption,
+                color = if (stateIsError) colors.error else colors.onSurfaceVariant)
+        }
+        if (large && state.isNotBlank()) Text(state, style = SenkoType.footnote, textAlign = TextAlign.Center,
+            color = if (stateIsError) colors.error else colors.onSurfaceVariant)
+    }
+}
+
+/** The document name, app and save state form one rename target. */
 @Composable
 fun SenkoEditorTitle(
     title: String,
@@ -117,20 +149,14 @@ fun SenkoEditorTitle(
     clickLabel: String,
     tag: String,
     modifier: Modifier = Modifier,
+    app: SenkoEditorApp = SenkoEditorApp.Docs,
+    compact: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Row(
+    SenkoDocumentHeading(title, app,
         modifier.fillMaxWidth().heightIn(min = SenkoControl.hitArea).clickable(onClickLabel = clickLabel, onClick = onClick)
-            .padding(horizontal = SenkoSpace.s20, vertical = SenkoSpace.s4).testTag(tag),
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
-    ) {
-        Text(title, color = colors.onSurface, style = SenkoType.emphasis(SenkoType.title), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false))
-        Text(state, color = if (stateIsError) colors.error else colors.onSurfaceVariant, style = SenkoType.footnote,
-            modifier = Modifier.padding(bottom = SenkoSpace.s2))
-    }
+            .padding(horizontal = if (compact) SenkoSpace.s4 else SenkoSpace.s20, vertical = SenkoSpace.s4).testTag(tag),
+        state, stateIsError)
 }
 
 /**
