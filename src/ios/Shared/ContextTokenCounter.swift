@@ -58,8 +58,18 @@ final class BPETokenizer: @unchecked Sendable {
         loading.lock()
         defer { loading.unlock() }
         if let cachedVocabulary { return cachedVocabulary }
-        guard let url = Bundle.main.url(forResource: "cl100k_base", withExtension: "tiktoken"),
-              let source = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        let source: String
+        if let xzURL = Bundle.main.url(forResource: "cl100k_base.tiktoken", withExtension: "xz"),
+           let compressed = try? Data(contentsOf: xzURL),
+           let data = try? (compressed as NSData).decompressed(using: .lzma) as Data,
+           let text = String(data: data, encoding: .utf8) {
+            source = text
+        } else if let url = Bundle.main.url(forResource: "cl100k_base", withExtension: "tiktoken"),
+                  let text = try? String(contentsOf: url, encoding: .utf8) {
+            source = text
+        } else {
+            return nil
+        }
         var ranks: [Data: Int] = [:]
         ranks.reserveCapacity(100_256)
         for line in source.split(separator: "\n") {

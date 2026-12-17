@@ -20,23 +20,43 @@ Dictionaries &sharedDictionaries() {
     std::call_once(loaded, [&] {
         @autoreleasepool {
             NSBundle *owner = [NSBundle bundleForClass:SenkoWordDictionary.class];
+            NSMutableArray<NSString *> *tempFiles = [NSMutableArray array];
             NSString *(^resource)(NSString *) = ^NSString *(NSString *name) {
+                NSString *xzName = [name stringByAppendingString:@".utf8"];
+                NSString *xzPath = [owner pathForResource:xzName ofType:@"xz"] ?: [NSBundle.mainBundle pathForResource:xzName ofType:@"xz"];
+                if (xzPath) {
+                    NSData *compressed = [NSData dataWithContentsOfFile:xzPath];
+                    NSError *err = nil;
+                    NSData *raw = [compressed decompressedDataUsingAlgorithm:NSDataCompressionAlgorithmLZMA error:&err];
+                    if (raw && !err) {
+                        NSString *tmp = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                                         [NSString stringWithFormat:@"senko-%@-%@.utf8", name, NSUUID.UUID.UUIDString]];
+                        if ([raw writeToFile:tmp atomically:YES]) {
+                            [tempFiles addObject:tmp];
+                            return tmp;
+                        }
+                    }
+                }
                 return [owner pathForResource:name ofType:@"utf8"] ?: [NSBundle.mainBundle pathForResource:name ofType:@"utf8"];
             };
             NSString *words = resource(@"jieba.dict");
             NSString *model = resource(@"hmm_model");
-            if (!words || !model) return;
-            try {
-                auto vocabulary = std::make_unique<cppjieba::DictTrie>(words.fileSystemRepresentation);
-                auto hmm = std::make_unique<cppjieba::HMMModel>(model.fileSystemRepresentation);
-                auto ordinary = std::make_unique<cppjieba::MixSegment>(vocabulary.get(), hmm.get());
-                auto search = std::make_unique<cppjieba::QuerySegment>(vocabulary.get(), hmm.get());
-                dictionaries.vocabulary = std::move(vocabulary);
-                dictionaries.model = std::move(hmm);
-                dictionaries.ordinary = std::move(ordinary);
-                dictionaries.search = std::move(search);
-            } catch (const std::exception &) {
-                NSLog(@"Word dictionaries could not be initialized.");
+            if (words && model) {
+                try {
+                    auto vocabulary = std::make_unique<cppjieba::DictTrie>(words.fileSystemRepresentation);
+                    auto hmm = std::make_unique<cppjieba::HMMModel>(model.fileSystemRepresentation);
+                    auto ordinary = std::make_unique<cppjieba::MixSegment>(vocabulary.get(), hmm.get());
+                    auto search = std::make_unique<cppjieba::QuerySegment>(vocabulary.get(), hmm.get());
+                    dictionaries.vocabulary = std::move(vocabulary);
+                    dictionaries.model = std::move(hmm);
+                    dictionaries.ordinary = std::move(ordinary);
+                    dictionaries.search = std::move(search);
+                } catch (const std::exception &) {
+                    NSLog(@"Word dictionaries could not be initialized.");
+                }
+            }
+            for (NSString *tmp in tempFiles) {
+                [NSFileManager.defaultManager removeItemAtPath:tmp error:nil];
             }
         }
     });

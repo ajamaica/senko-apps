@@ -33,6 +33,8 @@ export SDKROOT="$DEVELOPER_DIR/Platforms/$PLATFORM.platform/Developer/SDKs/$PLAT
 # Xcode exports the target's deployment target to the build phase; 27.0 is the app's.
 export IPHONEOS_DEPLOYMENT_TARGET="${IPHONEOS_DEPLOYMENT_TARGET:-27.0}"
 export CC="$BIN/clang" AR="$BIN/ar"
+export CFLAGS_aarch64_apple_ios="${CFLAGS_aarch64_apple_ios:--Oz}"
+export CXXFLAGS_aarch64_apple_ios="${CXXFLAGS_aarch64_apple_ios:--Oz}"
 export CARGO_TARGET_AARCH64_APPLE_IOS_LINKER="$BIN/clang"
 export CARGO_TARGET_AARCH64_APPLE_IOS_SIM_LINKER="$BIN/clang"
 # Keep Xcode's tool discovery away from user toolchain symlinks.

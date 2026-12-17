@@ -1,6 +1,5 @@
 import AVFoundation
 import Foundation
-import RealTimeCutVADLibrary
 
 enum SegmentEndReason { case silenceDetected, maxLengthReached, manualFlush }
 protocol VoiceActivityDelegate: AnyObject {
@@ -15,7 +14,7 @@ extension VoiceActivityDelegate {
     func voiceActivityInterrupted() {}
 }
 
-final class VoiceActivityDetector: NSObject, VADDelegate {
+final class VoiceActivityDetector: NSObject {
     struct Configuration {
         var startProbability: Float = 0.5
         var endProbability: Float = 0.5
@@ -46,8 +45,7 @@ final class VoiceActivityDetector: NSObject, VADDelegate {
     private var generation: UInt64 = 0
     private var segments = CaptureSegments()
     private var gain = CaptureGain()
-    private var vad: VADWrapper?
-    private var bridge: CaptureVADBridge?
+    private var vad: SileroVADProcessor?
     #if DEBUG
     private var recording: [Float] = []
     private var truncated = false
@@ -134,8 +132,26 @@ final class VoiceActivityDetector: NSObject, VADDelegate {
         if preservingAudio && serial({ segments.rate != format.sampleRate }) {
             throw VoiceProviderError.unsupported(AppLocalized("The microphone changed format. Start a new recording."))
         }
-        guard let detector = VADWrapper() else { throw VoiceProviderError.unsupported(AppLocalized("Voice detection could not start. Try recording again.")) }
         let nextGeneration = epoch.advance()
+        let endFrames = serial { conversation ? Int32(47) : configuration.voiceEndFrameCount }
+        guard let detector = SileroVADProcessor(
+            sampleRate: format.sampleRate,
+            startProbability: configuration.startProbability,
+            endProbability: configuration.endProbability,
+            voiceStartTrueRatio: configuration.voiceStartTrueRatio,
+            voiceEndFalseRatio: configuration.voiceEndFalseRatio,
+            voiceStartFrameCount: configuration.voiceStartFrameCount,
+            voiceEndFrameCount: endFrames,
+            onEvent: { [weak self] event in
+                switch event {
+                case .start: self?.receive(.start, token: nextGeneration)
+                case .end(let wav): self?.receive(.end(wav), token: nextGeneration)
+                case .update(let pcm): self?.receive(.update(pcm), token: nextGeneration)
+                }
+            }
+        ) else {
+            throw VoiceProviderError.unsupported(AppLocalized("Voice detection could not start. Try recording again."))
+        }
         let token: UInt64 = serial {
             generation = nextGeneration
             gain = CaptureGain()
@@ -146,23 +162,8 @@ final class VoiceActivityDetector: NSObject, VADDelegate {
                 #endif
             }
             segments.rate = format.sampleRate
-            detector.setSileroModel(.v5)
-            let rate: SL
-            switch Int(format.sampleRate) { case 8000: rate = .SAMPLERATE_8; case 16000: rate = .SAMPLERATE_16; case 24000: rate = .SAMPLERATE_24; default: rate = .SAMPLERATE_48 }
-            detector.setSamplerate(rate)
-            detector.setThresholdWithVadStartDetectionProbability(
-                configuration.startProbability,
-                vadEndDetectionProbability: configuration.endProbability,
-                voiceStartVadTrueRatio: configuration.voiceStartTrueRatio,
-                voiceEndVadFalseRatio: configuration.voiceEndFalseRatio,
-                voiceStartFrameCount: configuration.voiceStartFrameCount,
-                voiceEndFrameCount: conversation ? 47 : configuration.voiceEndFrameCount)
-            let token = generation
-            let delegate = CaptureVADBridge { [weak self] event in self?.receive(event, token: token) }
-            bridge = delegate
-            detector.delegate = delegate
             vad = detector
-            return token
+            return generation
         }
         let tap: AVAudioNodeTapBlock = { [weak self] buffer, _ in
             guard buffer.frameLength > 0, let channel = buffer.floatChannelData?[0] else { return }
@@ -192,7 +193,7 @@ final class VoiceActivityDetector: NSObject, VADDelegate {
         if processed.count > remaining { truncated = true }
         #endif
         if let completed = segments.append(processed, maximumSeconds: maximum) { emit(completed, reason: .maxLengthReached, token: token) }
-        processed.withUnsafeBufferPointer { vad?.processAudioData(withBuffer: $0.baseAddress, count: UInt($0.count)) }
+        vad?.process(samples: processed)
     }
 
     private func receive(_ event: CaptureVADEvent, token: UInt64) {
@@ -229,7 +230,7 @@ final class VoiceActivityDetector: NSObject, VADDelegate {
     @MainActor private func tearDownEngine() {
         // Fence queued frames before touching hardware. No capture callback waits on main.
         let invalidated = epoch.advance()
-        serial { generation = invalidated; vad = nil; bridge = nil }
+        serial { generation = invalidated; vad = nil }
         if let engine {
             engine.stop()
             var reason: NSString?
@@ -309,13 +310,6 @@ final class VoiceActivityDetector: NSObject, VADDelegate {
 }
 
 private enum CaptureVADEvent { case start, end(Data), update(Data) }
-private final class CaptureVADBridge: NSObject, VADDelegate {
-    let callback: (CaptureVADEvent) -> Void
-    init(_ callback: @escaping (CaptureVADEvent) -> Void) { self.callback = callback }
-    func voiceStarted() { callback(.start) }
-    func voiceEnded(withWavData wavData: Data!) { callback(.end(wavData ?? Data())) }
-    func voiceDidContinue(withPCMFloat pcmFloatData: Data!) { callback(.update(pcmFloatData ?? Data())) }
-}
 
 /// Invalidate before waiting for the inference queue so buffered tap work is
 /// discarded immediately instead of making stop drain a backlog of inference.

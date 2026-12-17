@@ -187,6 +187,17 @@ final class VoiceCaptureTests: XCTestCase {
         XCTAssertEqual(playback.stops, 1)
         await fulfillment(of: [preempted], timeout: 1)
     }
+    func testSileroVADv5LoadsAndScoresSilenceLow() throws {
+        let engine = try XCTUnwrap(SileroVADv5Engine(), "Silero VAD v5 weights should load from bundle")
+        let silence = [Float](repeating: 0, count: SileroVADv5Engine.frameSamples)
+        var lastProb: Float = 1
+        for _ in 0..<5 {
+            lastProb = silence.withUnsafeBufferPointer { engine.process(frame: $0) }
+        }
+        XCTAssertTrue(lastProb.isFinite)
+        XCTAssertLessThan(lastProb, 0.1)
+    }
+
     private func coordinator(_ fixture: CaptureSessionFixture) -> AudioSessionCoordinator {
         AudioSessionCoordinator(access: fixture.access, playback: .init(shouldPause: { false }, pause: {}, resume: {}, stop: {}), notifications: NotificationCenter())
     }

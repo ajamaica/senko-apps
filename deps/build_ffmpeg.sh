@@ -134,7 +134,7 @@ if ! grep -qxF "$ENTRY_RENAMED" "$ENTRY_FILE"; then
 fi
 
 # --- configure and build the libraries ---------------------------------------
-EXTRA_CFLAGS="$ARCH_FLAGS -fPIC -DCONFIG_FFMPEG_MAIN=1"
+EXTRA_CFLAGS="$ARCH_FLAGS -Oz -fPIC -DCONFIG_FFMPEG_MAIN=1"
 # configure enables iconv by name but does not add the library to the link line.
 EXTRA_LDFLAGS="$ARCH_FLAGS -liconv"
 MP3_FLAGS=()
@@ -184,19 +184,23 @@ say "configuring for $SDK (arm64, iOS $MIN_IOS+)"
   --enable-zlib \
   --enable-bzlib \
   --enable-iconv \
+  --disable-everything \
   --enable-audiotoolbox \
   --enable-videotoolbox \
-  --enable-hwaccel=h264_videotoolbox \
-  --enable-hwaccel=hevc_videotoolbox \
+  --enable-hwaccel=h264_videotoolbox,hevc_videotoolbox,vp9_videotoolbox,prores_videotoolbox \
+  --enable-decoder=h264,hevc,mpeg4,vp8,vp9,av1,mpeg2video,mpeg1video,mjpeg,prores,rawvideo,gif,png,bmp,webp,tiff,flv,h263,theora,wmv3,vc1,aac,aac_at,mp3,mp3float,mp2,opus,vorbis,flac,alac,alac_at,ac3,eac3,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le,pcm_f32be,pcm_u8,pcm_alaw,pcm_mulaw,adpcm_ima_wav,adpcm_ms,amrnb,amrwb,wmav2,subrip,srt,ass,ssa,webvtt,mov_text \
+  --enable-encoder=h264_videotoolbox,hevc_videotoolbox,prores_videotoolbox,mpeg4,mjpeg,png,gif,bmp,tiff,rawvideo,aac,aac_at,alac,alac_at,flac,opus,vorbis,pcm_s16le,pcm_s16be,pcm_s24le,pcm_s32le,pcm_f32le,pcm_u8,pcm_alaw,pcm_mulaw,ac3,srt,subrip,ass,webvtt,mov_text \
+  --enable-demuxer=mov,matroska,mp3,wav,aac,ogg,flac,hls,mpegts,mpegps,flv,avi,asf,gif,image2,image2pipe,mjpeg,mpjpeg,rawvideo,h264,hevc,srt,ass,webvtt,concat,aiff,caf,m4v,pcm_s16le,pcm_f32le,amr,webp,png_pipe,jpeg_pipe,bmp_pipe \
+  --enable-muxer=mp4,mov,ipod,matroska,webm,mp3,wav,adts,ogg,opus,flac,hls,mpegts,flv,avi,gif,image2,image2pipe,mjpeg,rawvideo,null,srt,ass,webvtt,aiff,caf,pcm_s16le,pcm_f32le,segment,tee \
+  --enable-parser=h264,hevc,mpeg4video,vp8,vp9,av1,aac,aac_latm,mpegaudio,opus,vorbis,flac,mjpeg,png,gif,bmp,webp,ac3 \
+  --enable-bsf=aac_adtstoasc,h264_mp4toannexb,hevc_mp4toannexb,extract_extradata,dump_extradata,null,remove_extra \
+  --enable-filter=scale,crop,pad,transpose,hflip,vflip,rotate,fps,format,null,copy,trim,setpts,select,concat,overlay,split,setsar,setdar,fade,eq,hue,gblur,boxblur,unsharp,drawbox,palettegen,paletteuse,color,testsrc,testsrc2,nullsrc,nullsink,buffer,buffersink,hstack,vstack,xstack,tile,thumbnail,showinfo,blackdetect,reverse,loop,tpad,negate,colorkey,chromakey,blend,lutrgb,curves,yadif,bwdif,deband,hqdn3d,aformat,aresample,anull,acopy,atrim,asetpts,aselect,amix,amerge,asplit,volume,loudnorm,dynaudnorm,atempo,afade,highpass,lowpass,bandpass,equalizer,adelay,apad,alimiter,acompressor,silencedetect,silenceremove,volumedetect,astats,anullsrc,anullsink,abuffer,abuffersink,aevalsrc,sine,channelsplit,channelmap,pan,areverse \
   --enable-network \
   --enable-securetransport \
-  --disable-protocols \
-  --enable-protocol=file,pipe,http,https,hls,tcp,tls \
-  --enable-demuxer=hls \
+  --enable-protocol=file,pipe,http,https,hls,tcp,tls,crypto,concat,data \
   --disable-avdevice \
   --disable-postproc \
   --disable-devices \
-  --disable-filter=scale_vt \
   "${MP3_FLAGS[@]}" \
   >"$BUILD/configure.log" || { tail -30 ffbuild/config.log >&2; die "configure failed"; }
 
@@ -268,6 +272,7 @@ for name in "${LIBRARIES[@]}"; do
   chmod u+w "$framework/lib$name"
   "$INSTALL_NAME_TOOL" -id "@rpath/lib$name.framework/lib$name" "$framework/lib$name"
   rewrite_references "$framework/lib$name"
+  "$STRIP" -x "$framework/lib$name"
   cp -R "$PREFIX/include/lib$name/." "$framework/Headers/"
   write_info_plist "$framework" "lib$name" "org.ffmpeg.lib$name"
   sign "$framework"
@@ -334,6 +339,7 @@ done
   -framework AudioToolbox \
   -lz -lbz2 -liconv \
   -o "$UMBRELLA/FFmpeg"
+"$STRIP" -x "$UMBRELLA/FFmpeg"
 write_info_plist "$UMBRELLA" FFmpeg org.ffmpeg.FFmpeg
 sign "$UMBRELLA"
 
