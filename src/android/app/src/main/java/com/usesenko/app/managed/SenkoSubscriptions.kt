@@ -29,7 +29,8 @@ import com.usesenko.app.ui.components.SenkoActionArrangement
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.ui.components.SenkoActionSize
-import com.usesenko.app.ui.components.SenkoIconButton
+import com.usesenko.app.ui.components.SenkoCloseButton
+import com.usesenko.app.ui.components.SenkoMark
 import com.usesenko.app.ui.components.SenkoProgressBar
 import com.usesenko.app.ui.components.senkoCard
 import com.usesenko.app.ui.theme.LocalSenkoPalette
@@ -55,8 +56,7 @@ object SenkoAllowanceNotice {
 }
 
 /**
- * Home's plan invitation (iOS `SenkoSubscriptionCard`), compact or large, on a large `promo` card: the heading opens the
- * plans, as does its "Find your plan" action; its ✕ dismisses it for good.
+ * Home uses one compact plan link. Dismissing either size hides the invitation for good.
  */
 @Composable
 fun SenkoSubscriptionCard(onOpenAI: () -> Unit, compact: Boolean = false) {
@@ -67,33 +67,42 @@ fun SenkoSubscriptionCard(onOpenAI: () -> Unit, compact: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     if (!dismissed) Column {
         Box(Modifier.fillMaxWidth().senkoCard(large = true, fill = LocalSenkoPalette.current.promo)) {
-            com.usesenko.app.ui.theme.SenkoLinework(Modifier.matchParentSize(), broad = compact)
-            Column(
-                Modifier.fillMaxWidth()
-                    .then(if (compact) Modifier.padding(start = SenkoSpace.s16, top = SenkoSpace.s16, end = SenkoSpace.s16, bottom = SenkoSpace.s12)
-                        else Modifier.padding(SenkoSpace.s20).padding(top = SenkoSpace.s10)),
-                verticalArrangement = Arrangement.spacedBy(if (compact) SenkoSpace.s12 else SenkoSpace.s18),
+            com.usesenko.app.ui.theme.SenkoLinework(Modifier.matchParentSize())
+            if (compact) {
+                Row(Modifier.fillMaxWidth().padding(end = SenkoControl.hitArea + SenkoSpace.s8)
+                    .clickable(role = androidx.compose.ui.semantics.Role.Button) { showPlans = true }
+                    .padding(SenkoSpace.s16), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s10)) {
+                    SenkoMark(size = SenkoIconSize.large)
+                    Text(stringResource(com.usesenko.app.R.string.find_your_plan), Modifier.weight(1f, fill = false),
+                        style = SenkoType.emphasis(SenkoType.body), color = colors.onSurface)
+                    Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(SenkoIconSize.control), tint = colors.primary)
+                }
+            } else Column(
+                Modifier.fillMaxWidth().padding(SenkoSpace.s20).padding(top = SenkoSpace.s10),
+                verticalArrangement = Arrangement.spacedBy(SenkoSpace.s18),
             ) {
                 Column(Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { showPlans = true },
-                    verticalArrangement = Arrangement.spacedBy(if (compact) SenkoSpace.s12 else SenkoSpace.s18)) {
+                    verticalArrangement = Arrangement.spacedBy(SenkoSpace.s18)) {
                     // Room for the ✕ at the card's top end, so it never covers the mark.
                     Row(Modifier.fillMaxWidth().padding(end = SenkoControl.hitArea), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s20)) {
                         Text(stringResource(com.usesenko.app.R.string.sub_banner_title), Modifier.weight(1f),
-                            style = if (compact) SenkoType.title else SenkoType.display, color = colors.onSurface)
+                            style = SenkoType.display, color = colors.onSurface)
                         Icon(painterResource(com.usesenko.app.R.drawable.senko_mark), null,
                             // style: exception (Brand marks and mascot: the Senko mark tilted in the subscription banner, its drawn size)
-                            Modifier.size(if (compact) SenkoIconSize.hero else 58.dp).rotate(-12f), tint = colors.primary.copy(alpha = 0.8f))
+                            Modifier.size(58.dp).rotate(-12f), tint = colors.primary.copy(alpha = 0.8f))
                     }
-                    if (!compact) Text(stringResource(com.usesenko.app.R.string.sub_banner_body), style = MaterialTheme.typography.bodyMedium,
+                    Text(stringResource(com.usesenko.app.R.string.sub_banner_body), style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant)
                 }
                 SenkoActionButton(stringResource(com.usesenko.app.R.string.find_your_plan), Icons.AutoMirrored.Outlined.ArrowForward,
                     { showPlans = true }, arrangement = SenkoActionArrangement.Forward)
             }
-            SenkoIconButton(Icons.Outlined.Close, stringResource(com.usesenko.app.R.string.dismiss_subscription),
-                { prefs.edit().putBoolean("banner-dismissed-v1", true).apply(); dismissed = true }, selected = null,
-                modifier = Modifier.align(Alignment.TopEnd))
+            SenkoCloseButton(
+                onClick = { prefs.edit().putBoolean("banner-dismissed-v1", true).apply(); dismissed = true },
+                description = stringResource(com.usesenko.app.R.string.dismiss_subscription),
+                modifier = Modifier.align(if (compact) Alignment.CenterEnd else Alignment.TopEnd).padding(SenkoSpace.s4))
         }
         if (!compact) SenkoActionButton(stringResource(com.usesenko.app.R.string.connect_openai), Icons.Outlined.Key, onOpenAI,
             kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact, modifier = Modifier.align(Alignment.CenterHorizontally))

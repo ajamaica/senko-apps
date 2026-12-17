@@ -8,21 +8,16 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,13 +25,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -44,10 +38,8 @@ import com.usesenko.app.R
 import com.usesenko.app.ui.camera.findActivity
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
-import com.usesenko.app.ui.theme.LocalSenkoPalette
-import com.usesenko.app.ui.theme.SenkoBorder
-import com.usesenko.app.ui.theme.SenkoLinework
-import com.usesenko.app.ui.theme.SenkoRadius
+import com.usesenko.app.ui.components.SenkoActionSize
+import com.usesenko.app.ui.components.senkoCard
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
 import java.util.concurrent.Executors
@@ -133,6 +125,7 @@ internal fun rememberSuggestionTurnOn(onDone: () -> Unit): () -> Unit {
 private const val PERMISSION_PREFS = "permission_welcome"
 
 /** Shows nothing, and takes no space, until [SuggestionOptIn.showsCard] says so. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SuggestionOptInCard(sessionCount: Int) {
     val context = LocalContext.current
@@ -148,47 +141,34 @@ fun SuggestionOptInCard(sessionCount: Int) {
     fun persistDismissal() { prefs.edit().putBoolean(SuggestionOptIn.CARD_DISMISSED_KEY, true).apply() }
 
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.padding(bottom = SenkoSpace.s12)) {
-        Surface(
-            shape = RoundedCornerShape(SenkoRadius.lg),
-            color = LocalSenkoPalette.current.promo,
-            border = BorderStroke(SenkoBorder.regular, colors.primary.copy(alpha = 0.20f)),
+    Column(
+        Modifier.fillMaxWidth().padding(bottom = SenkoSpace.s12).senkoCard(large = true)
+            .padding(horizontal = SenkoSpace.s16).padding(top = SenkoSpace.s16, bottom = SenkoSpace.s10),
+        verticalArrangement = Arrangement.spacedBy(SenkoSpace.s10),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+            Text(stringResource(R.string.suggestion_card_title), Modifier.semantics { heading() },
+                style = SenkoType.headline, color = colors.onSurface)
+            Text(stringResource(R.string.suggestion_card_body), style = SenkoType.body, color = colors.onSurfaceVariant)
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            maxItemsInEachRow = if (LocalDensity.current.fontScale >= 1.5f) 1 else 2,
+            horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s10),
+            verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4),
         ) {
-            Box(Modifier.fillMaxWidth()) {
-                SenkoLinework(Modifier.matchParentSize(), broad = true)
-                Column(Modifier.fillMaxWidth().padding(SenkoSpace.s18), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s14)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s16)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s6)) {
-                            Text(
-                                stringResource(R.string.suggestion_card_title),
-                                style = SenkoType.title,
-                                color = colors.onSurface,
-                            )
-                            Text(
-                                stringResource(R.string.suggestion_card_body),
-                                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            painterResource(R.drawable.senko_mark), null,
-                            // style: exception (Brand marks and mascot: the Senko mark tilted beside the opt-in card, its drawn size)
-                            Modifier.size(44.dp).rotate(-12f), tint = colors.primary.copy(alpha = 0.8f),
-                        )
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s10), verticalAlignment = Alignment.CenterVertically) {
-                        SenkoActionButton(
-                            stringResource(R.string.suggestion_card_turn_on), Icons.Outlined.Notifications,
-                            onClick = { persistDismissal(); turnOn() },
-                            fillWidth = true, modifier = Modifier.weight(1f),
-                        )
-                        SenkoActionButton(
-                            stringResource(R.string.suggestion_card_not_now), Icons.Outlined.Close,
-                            onClick = { persistDismissal(); dismissed = true },
-                            kind = SenkoActionKind.Secondary, fillWidth = true, modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
+            SenkoActionButton(
+                stringResource(R.string.suggestion_card_turn_on), Icons.Outlined.Notifications,
+                onClick = { persistDismissal(); turnOn() },
+                kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact, emberLabel = true, bodyLabel = true,
+                fillWidth = true, modifier = Modifier.weight(1f),
+            )
+            SenkoActionButton(
+                stringResource(R.string.suggestion_card_not_now), Icons.Outlined.Close,
+                onClick = { persistDismissal(); dismissed = true },
+                kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact, bodyLabel = true,
+                fillWidth = true, modifier = Modifier.weight(1f),
+            )
         }
     }
 }

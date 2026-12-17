@@ -1057,6 +1057,40 @@ final class SenkoHomeUITests: XCTestCase {
     }
 
     @MainActor
+    func testHomeToolGridAndCompactPlanLink() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-launchScreen", "3", "-permissionWelcomeCompletedV2", "YES",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
+                               "-fontSettings.appBaseScale", "0", "-senkoSubscriptionBannerDismissedV1", "NO"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.camera"].waitForExistence(timeout: 30))
+        let tools = ["camera", "browser", "files", "voice", "office", "production"].map {
+            app.buttons["home.\($0)"].frame
+        }
+        for frame in tools {
+            XCTAssertGreaterThanOrEqual(min(frame.width, frame.height), 48)
+        }
+        for column in 0..<3 {
+            XCTAssertEqual(tools[column].midX, tools[column + 3].midX, accuracy: 1)
+            XCTAssertLessThanOrEqual(tools[column].maxY, tools[column + 3].minY)
+        }
+        for row in [0, 3] {
+            XCTAssertLessThanOrEqual(tools[row].maxX, tools[row + 1].minX)
+            XCTAssertLessThanOrEqual(tools[row + 1].maxX, tools[row + 2].minX)
+        }
+
+        let plans = app.buttons["Find your plan"]
+        let dismiss = app.buttons["Dismiss subscription invitation"]
+        for _ in 0..<5 where !plans.isHittable { app.swipeUp() }
+        XCTAssertTrue(plans.isHittable)
+        XCTAssertTrue(dismiss.isHittable)
+        XCTAssertFalse(plans.frame.intersects(dismiss.frame))
+        plans.tap()
+        XCTAssertTrue(app.staticTexts["Senko plans"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
     func testHomeOpensOneChatComposerBeforeTyping() throws {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3", "-permissionWelcomeCompletedV2", "YES"]

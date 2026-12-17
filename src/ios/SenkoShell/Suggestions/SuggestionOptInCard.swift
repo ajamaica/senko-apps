@@ -32,6 +32,7 @@ enum SuggestionOptIn {
 }
 
 struct SuggestionOptInCard: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let sessionCount: Int
     @AppStorage("suggestionsCardDismissedV1") private var dismissed = false
     @AppStorage("suggestionsEnabled") private var enabled = false
@@ -42,23 +43,19 @@ struct SuggestionOptInCard: View {
 
     var body: some View {
         if SuggestionOptIn.showsCard(sessionCount: sessionCount, enabled: enabled, dismissed: dismissed) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Let Senko suggest things")
-                            .senkoType(.title)
-                            .foregroundStyle(SenkoColor.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text("A short notification when there's something worth doing. At most one a day.")
-                            .senkoType(.body).foregroundStyle(SenkoColor.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image("SenkoMark").resizable().scaledToFit()
-                        .frame(width: 44, height: 44).rotationEffect(.degrees(-12))
-                        .opacity(0.8).accessibilityHidden(true)
+            let actions = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: SenkoSpace.s4))
+                : AnyLayout(HStackLayout(spacing: SenkoSpace.s10))
+            VStack(alignment: .leading, spacing: SenkoSpace.s10) {
+                VStack(alignment: .leading, spacing: SenkoSpace.s4) {
+                    Text("Let Senko suggest things")
+                        .senkoType(.headline).foregroundStyle(SenkoColor.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("A short notification when there's something worth doing. At most one a day.")
+                        .senkoType(.body).foregroundStyle(SenkoColor.secondary)
                 }
-                HStack(spacing: SenkoSpace.s10) {
+                .fixedSize(horizontal: false, vertical: true)
+                actions {
                     Button {
                         Task {
                             dismissed = true
@@ -68,19 +65,17 @@ struct SuggestionOptInCard: View {
                     } label: {
                         Label("Turn on", systemImage: "bell").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.senko(.primary))
+                    .buttonStyle(.senko(.secondary, size: .compact, emberLabel: true, bodyLabel: true))
                     Button { dismissed = true } label: {
                         Label("Not now", systemImage: "xmark").frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.senko(.secondary))
+                    .buttonStyle(.senko(.secondary, size: .compact, bodyLabel: true))
                 }
             }
-            .padding(SenkoSpace.s18)
+            .padding(.horizontal, SenkoSpace.s16)
+            .padding(.top, SenkoSpace.s16).padding(.bottom, SenkoSpace.s10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { SenkoLinework(broad: true) }
-            .background(SenkoColor.promo)
-            .clipShape(RoundedRectangle(cornerRadius: SenkoRadius.lg))
-            .overlay(RoundedRectangle(cornerRadius: SenkoRadius.lg).stroke(SenkoColor.ember.opacity(0.2), lineWidth: SenkoBorder.regular).allowsHitTesting(false))
+            .senkoCard(large: true)
             .accessibilityElement(children: .contain)
             .padding(.bottom, SenkoSpace.s12)
         }

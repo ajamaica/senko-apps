@@ -112,8 +112,8 @@ struct SenkoSettingsRowTitleKey: PreferenceKey {
 /// A Home tile glyph that grows with Dynamic Type, so large labels don't sit under a tiny icon.
 private struct HomeTileIcon: View {
     let name: String
-    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 22
-    var body: some View { homeIcon(name, size: min(side, 44)) }
+    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = SenkoIconSize.large
+    var body: some View { homeIcon(name, size: min(side, SenkoIconSize.hero)) }
 }
 
 private func homeIcon(_ name: String, size: CGFloat) -> some View {
@@ -217,84 +217,43 @@ struct SenkoHome: View {
     private var home: some View {
         VStack(spacing: 0) {
             if showsHistoryDrawer {
-            HStack(spacing: 10) {
-                Image("SenkoMark").renderingMode(.template).resizable().frame(width: 28, height: 28)
-                    .foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
-                Text("senko").font(.custom("Manrope-Bold", fixedSize: 27)).tracking(-1.4) // style: exception (Brand marks and mascot: the senko wordmark keeps its fixed drawn size)
-                Spacer()
-                if !sideRail {
-                    HStack(spacing: 0) {
-                        Button(action: onSettings) { homeIcon("HomeSettings", size: 23).frame(width: 48, height: 48) }.accessibilityLabel("Settings")
+                HStack(spacing: SenkoSpace.s8) {
+                    SenkoMark.image(size: .large)
+                        .foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                    Text("senko").font(.custom("Manrope-Bold", fixedSize: 27)).tracking(-1.4) // style: exception (Brand marks and mascot: the senko wordmark keeps its fixed drawn size)
+                    Spacer()
+                    if !sideRail {
+                        SenkoCircleButton("gearshape", label: "Settings", action: onSettings)
                     }
-                    .senkoType(.headline, plain: true)
-                    .foregroundStyle(SenkoColor.ink)
-                    .buttonStyle(.plain)
                 }
-            }.padding(.horizontal, 22).frame(minHeight: 48)
-            // Keep the logo off the screen edge when nothing sits above it (e.g. the Duo's outer display
-            // with the status bar in the side rail); matches the 24pt the side-rail bar leaves.
-            .padding(.top, max(0, 24 - homeTopInset))
+                .padding(.horizontal, SenkoSpace.s20)
+                .frame(maxWidth: 680, minHeight: SenkoControl.hitArea)
+                // Keep the logo off the screen edge when nothing sits above it (e.g. the Duo's outer display
+                // with the status bar in the side rail); matches the 24pt the side-rail bar leaves.
+                .padding(.top, max(0, SenkoSpace.s24 - homeTopInset))
             }
             GeometryReader { viewport in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Home opens the one real composer in Chat before typing starts.
-                    VStack(alignment: .leading, spacing: 0) {
-                        Button { onStart("") } label: {
-                            Text(access.isPreparing && !ready ? "Getting ready…" : "Ask Senko…")
-                                .senkoType(.title).tracking(-0.6)
-                                .foregroundStyle(SenkoColor.secondary)
-                                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }.accessibilityLabel("Start task").disabled(!ready)
-                        HStack(spacing: 0) {
-                            Spacer()
-                            Button { QuickActionRouter.shared.openWidget(voice: true) } label: {
-                                homeIcon("HomeMic", size: 23).frame(width: 48, height: 48)
-                            }.accessibilityLabel("Voice input").disabled(!ready)
-                            Button { onStart("") } label: {
-                                homeIcon("HomeArrow", size: 25)
-                                    .foregroundStyle(SenkoColor.paper)
-                                    .frame(width: 48, height: 48)
-                                    .background(SenkoColor.ember, in: Circle())
-                            }.accessibilityLabel("New task").disabled(!ready)
-                        }
-                    }
-                    .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 12)
-                    .background(SenkoColor.surface, in: RoundedRectangle(cornerRadius: SenkoRadius.xl))
-                    .overlay(RoundedRectangle(cornerRadius: SenkoRadius.xl).strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular))
-                    .buttonStyle(SenkoEntryButtonStyle())
-                    .overlay(alignment: .topTrailing) {
-                        // The paws overlap only the rim; controls remain unobstructed.
-                        if showMascot {
-                            (mascot.eventImage.map(Image.init(uiImage:)) ?? Image("SenkoPeeking"))
-                                .resizable()
-                                .scaledToFit()
-                                .frame(width: 83, height: 56)
-                                .padding(.trailing, 20)
-                                .offset(y: -52)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    // Reserve the head's space above the input.
-                    .padding(.top, showMascot ? 46 : 0)
+                    requestEntry
                     if let error = access.preparationError, !ready {
-                        Text(error).senkoType(.headline, plain: true).foregroundStyle(SenkoColor.secondary)
+                        Text(error).senkoType(.body).foregroundStyle(SenkoColor.error)
+                            .padding(.top, SenkoSpace.s12)
                         Button { Task { await access.prepare(retry: true) } } label: { Label("Try again", systemImage: "arrow.clockwise") }
                             .buttonStyle(.senko(.secondary, size: .compact))
+                            .padding(.top, SenkoSpace.s4)
                     }
-                    inputShortcuts.padding(.top, 10).padding(.bottom, 11)
+                    inputShortcuts.padding(.vertical, SenkoSpace.s16)
                     if !artifacts.items.isEmpty { SenkoHomeArtifacts() }
                     SenkoHomePublishedApps()
-                    SenkoTaskShortcuts(pins: $taskPins, ready: ready, explore: { exploringTasks = true }, start: onStart).padding(.top, 10)
-                    Spacer(minLength: 25)
+                    SenkoTaskShortcuts(pins: $taskPins, ready: ready, explore: { exploringTasks = true }, start: onStart)
+                    Spacer(minLength: SenkoSpace.s24)
                     SuggestionOptInCard(sessionCount: historySessions.count)
                     SenkoSubscriptionCard(compact: true)
                     SenkoHomeReminders(ready: ready, onStart: onStart)
                 }
-                // The bottom: room between the last row (the task pills) and History's handle under it.
-                .padding(.horizontal, 22).padding(.bottom, SenkoSpace.s32).frame(maxWidth: 680)
+                // Keep the last visible action clear of the History handle.
+                .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s20).frame(maxWidth: 680)
                 .frame(minHeight: viewport.size.height, alignment: .top)
                 .frame(maxWidth: .infinity)
             }
@@ -387,42 +346,115 @@ struct SenkoHome: View {
         }
     }
 
-    private var inputShortcuts: some View {
-        Group {
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(spacing: 10) { toolEntries }
-            } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) { toolEntries }
+    // Chat owns the editable composer. Home only starts the request or voice input.
+    private var requestEntry: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s4) {
+            Button { onStart("") } label: {
+                Text(access.isPreparing && !ready ? "Getting ready…" : "Ask Senko…")
+                    .senkoType(.display)
+                    .foregroundStyle(ready ? SenkoColor.ink : SenkoColor.secondary)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea, alignment: .leading)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(SenkoEntryButtonStyle())
+            .accessibilityLabel("Start task")
+            .disabled(!ready)
+            HStack(spacing: SenkoSpace.s4) {
+                Spacer()
+                SenkoIconButton("mic", label: "Voice input") { QuickActionRouter.shared.openWidget(voice: true) }
+                SenkoCircleButton("arrow.forward", spoken: Text("New task"), filled: true) { onStart("") }
+            }
+            .disabled(!ready)
+        }
+        .padding(.leading, SenkoSpace.s20)
+        .padding([.top, .trailing, .bottom], SenkoSpace.s12)
+        .background(SenkoColor.surface, in: RoundedRectangle(cornerRadius: SenkoRadius.xl))
+        .overlay(RoundedRectangle(cornerRadius: SenkoRadius.xl).strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular))
+        .overlay(alignment: .topTrailing) {
+            if showMascot {
+                // Only the paws overlap the rim. Keep the entire head inside the scroll view.
+                (mascot.eventImage.map(Image.init(uiImage:)) ?? Image("SenkoPeeking"))
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 83, height: 56)
+                    .padding(.trailing, SenkoSpace.s20)
+                    .offset(y: -52)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        // style: exception (Brand marks and mascot: reserve the full height of the peeking cat)
+        .padding(.top, showMascot ? 56 : SenkoSpace.s16)
+    }
+
+    private var inputShortcuts: some View {
+        let row = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 0))
+        return VStack(spacing: 0) {
+            row { captureTools }
+            rowSeparator
+            row { creationTools }
+        }
+        .senkoCard(large: true)
+    }
+
+    private var rowSeparator: some View {
+        SenkoColor.line.frame(height: SenkoBorder.regular)
+            .padding(.horizontal, SenkoSpace.s16).accessibilityHidden(true)
+    }
+
+    @ViewBuilder private var toolSeparator: some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            rowSeparator
+        } else {
+            SenkoColor.line.frame(width: SenkoBorder.regular, height: SenkoControl.hitArea)
+                .accessibilityHidden(true)
         }
     }
 
-    @ViewBuilder private var toolEntries: some View {
+    @ViewBuilder private var captureTools: some View {
         toolEntry("Camera", detail: "Read, identify, or measure", icon: "HomeCamera", id: "home.camera", action: { showingCamera = true })
             .disabled(!ready)
+            .opacity(ready ? 1 : SenkoOpacity.disabled)
+        toolSeparator
         toolEntry("Browser", detail: "Ask about a page", icon: "HomeBrowser", id: "home.browser", action: onBrowser)
+        toolSeparator
         toolEntry("Files", detail: "Browse files", icon: "HomeFiles", id: "home.files", action: onFiles)
+    }
+
+    @ViewBuilder private var creationTools: some View {
         toolEntry("Voice", detail: "Meeting notes, translation, and conversation", icon: "HomeMic", id: "home.voice", action: { showingVoice = true })
             .disabled(!ready)
+            .opacity(ready ? 1 : SenkoOpacity.disabled)
+        toolSeparator
         toolEntry("Office", detail: "Write and edit documents", icon: "HomeDoc", id: "home.office", action: { showOfficeDocuments() })
+        toolSeparator
         // Code joins the detail while its switch is on, which is every build.
         toolEntry("Production", detail: CodeFeature.isEnabled ? "Videos, images, code, and terminal" : "Videos, images, and terminal",
                   icon: "HomeVideo", id: "home.production", action: { showProduction() })
     }
 
     private func toolEntry(_ title: LocalizedStringKey, detail: LocalizedStringKey, icon: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 10) {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(HStackLayout(spacing: SenkoSpace.s16))
+            : AnyLayout(VStackLayout(spacing: SenkoSpace.s8))
+        return Button(action: action) {
+            layout {
                 HomeTileIcon(name: icon).accessibilityHidden(true)
                 Text(title).senkoType(.body, emphasis: true)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(stacked ? .leading : .center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.horizontal, SenkoSpace.s8).padding(.vertical, SenkoSpace.s16)
-            .frame(minWidth: SenkoControl.hitArea, maxWidth: .infinity, minHeight: 88)
-            .background(SenkoColor.surface, in: RoundedRectangle(cornerRadius: SenkoRadius.lg))
-            .overlay(RoundedRectangle(cornerRadius: SenkoRadius.lg).strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular))
-            .contentShape(RoundedRectangle(cornerRadius: SenkoRadius.lg))
-        }.buttonStyle(SenkoEntryButtonStyle())
+            .padding(.horizontal, stacked ? SenkoSpace.s16 : SenkoSpace.s4)
+            .padding(.vertical, SenkoSpace.s16)
+            .frame(minWidth: SenkoControl.hitArea, maxWidth: .infinity, minHeight: SenkoControl.hitArea,
+                   alignment: stacked ? .leading : .center)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SenkoEntryButtonStyle())
         .accessibilityHint(Text(detail))
         .accessibilityIdentifier(id)
     }
@@ -1514,7 +1546,7 @@ private struct SenkoTaskShortcuts: View {
     let start: (String) -> Void
     var body: some View {
         // Wrapping keeps pinned tasks and Explore accessible in narrow windows.
-        SenkoHomeTaskFlow(spacing: 8) {
+        SenkoHomeTaskFlow(spacing: SenkoSpace.s8) {
             ForEach(SenkoHomeTask.pinned(pins)) { task in
                 SenkoChip(verbatim: task.title, isSelected: false) { TaskUseLog().record(task.id); start(task.prompt) } icon: {
                     SenkoTaskIcon(task: task, symbol: SenkoIconSize.inline, frame: SenkoIconSize.control)
@@ -1527,12 +1559,7 @@ private struct SenkoTaskShortcuts: View {
                     }
                 }
             }
-            Button(action: explore) {
-                homeIcon("HomePlus", size: 24).frame(width: 48, height: 48)
-                    .foregroundStyle(SenkoColor.ember)
-                    .background(SenkoColor.ember.opacity(0.05), in: Circle())
-                    .overlay(Circle().strokeBorder(SenkoColor.ember.opacity(0.3), lineWidth: SenkoBorder.regular))
-            }.accessibilityLabel("Explore tasks")
+            SenkoCircleButton("plus", label: "Explore tasks", action: explore)
         }
     }
     private func moveFirst(_ task: SenkoHomeTask) {
@@ -2557,53 +2584,39 @@ struct SenkoSubscriptionSheet: View {
 /// A tap anywhere on it opens the plans; its action is "Find your plan".
 struct SenkoSubscriptionCard: View {
     var compact = false
-    @ScaledMetric(relativeTo: .title) private var compactLineOverlap = 8.0
     @AppStorage("senkoSubscriptionBannerDismissedV1") private var dismissed = false
     @State private var showPlans = false
     @State private var showOpenAI = false
     var body: some View {
         if !dismissed {
             VStack(spacing: SenkoSpace.s4) {
-                ZStack(alignment: .topTrailing) {
-                    VStack(alignment: .leading, spacing: compact ? SenkoSpace.s12 : SenkoSpace.s18) {
-                        VStack(alignment: .leading, spacing: compact ? SenkoSpace.s12 : SenkoSpace.s18) {
-                            HStack(alignment: .center, spacing: SenkoSpace.s20) {
-                                Group {
-                                    if compact {
-                                        VStack(alignment: .leading, spacing: -compactLineOverlap) {
-                                            ForEach(Array(String(localized: "Ask it.\nSee it done.").components(separatedBy: "\n").enumerated()), id: \.offset) { _, line in
-                                                Text(line)
-                                            }
-                                        }.accessibilityElement(children: .combine)
-                                    } else { Text("Ask it.\nSee it done.") }
-                                }
-                                    .senkoType(compact ? .title : .display).tracking(compact ? -1 : 0)
-                                    .foregroundStyle(SenkoColor.ink)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                Image("SenkoMark").resizable().scaledToFit()
-                                    .frame(width: compact ? 48 : 58, height: compact ? 48 : 58).rotationEffect(.degrees(-12))
-                                    .opacity(0.8).accessibilityHidden(true)
+                Group {
+                    if compact {
+                        Button { showPlans = true } label: {
+                            HStack(spacing: SenkoSpace.s10) {
+                                SenkoMark.image(size: .large).foregroundStyle(SenkoColor.ember)
+                                Text("Find your plan").senkoType(.body, emphasis: true)
+                                    .multilineTextAlignment(.leading)
+                                Image(systemName: "arrow.forward").senkoIcon(SenkoIconSize.control)
+                                    .foregroundStyle(SenkoColor.ember)
                             }
-                            // Room for the ✕ circle at the card's top-trailing corner, so it never covers the mark.
-                            .padding(.trailing, SenkoControl.hitArea)
-                            if !compact {
-                                Text("Phone tasks, images and voice. One Senko plan.")
-                                    .senkoType(.body).foregroundStyle(SenkoColor.secondary)
-                            }
+                            .padding(.horizontal, SenkoSpace.s16)
+                            .padding(.vertical, SenkoSpace.s16)
+                            .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
-                        .contentShape(Rectangle())
-                        .onTapGesture { showPlans = true }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction { showPlans = true }
-                        Button { showPlans = true } label: { Label("Find your plan", systemImage: "arrow.forward") }
-                            .buttonStyle(.senko(.primary, size: compact ? .compact : .regular, arrangement: .forward))
-                    }.padding(.horizontal, compact ? 17 : 22).padding(.top, compact ? 17 : 32).padding(.bottom, compact ? 13 : 22).frame(maxWidth: .infinity, alignment: .leading)
+                        .buttonStyle(SenkoEntryButtonStyle())
+                        .accessibilityLabel("Find your plan")
+                        .padding(.trailing, SenkoControl.hitArea + SenkoSpace.s8)
+                    } else {
+                        fullInvitation
+                    }
+                }
+                .overlay(alignment: compact ? .trailing : .topTrailing) {
                     SenkoCloseButton(label: "Dismiss subscription invitation") { dismissed = true }
                         .padding(SenkoSpace.s4)
                 }
-                .background { SenkoLinework(broad: compact) }
+                .background { SenkoLinework() }
                 .senkoCard(large: true, fill: SenkoColor.promo)
                 if !compact {
                     Button { showOpenAI = true } label: { Label("Or connect your OpenAI account", systemImage: "link") }
@@ -2619,6 +2632,32 @@ struct SenkoSubscriptionCard: View {
                 }
             }
         }
+    }
+
+    private var fullInvitation: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s18) {
+            Button { showPlans = true } label: {
+                VStack(alignment: .leading, spacing: SenkoSpace.s18) {
+                    HStack(spacing: SenkoSpace.s20) {
+                        Text("Ask it.\nSee it done.").senkoType(.display)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        SenkoMark.image(size: .lockup).foregroundStyle(SenkoColor.ember)
+                            .rotationEffect(.degrees(-12))
+                            .opacity(0.8).accessibilityHidden(true)
+                    }
+                    .padding(.trailing, SenkoControl.hitArea)
+                    Text("Phone tasks, images and voice. One Senko plan.")
+                        .senkoType(.body).foregroundStyle(SenkoColor.secondary)
+                }
+                .multilineTextAlignment(.leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(SenkoEntryButtonStyle())
+            Button { showPlans = true } label: { Label("Find your plan", systemImage: "arrow.forward") }
+                .buttonStyle(.senko(.primary, arrangement: .forward))
+        }
+        .padding([.horizontal, .bottom], SenkoSpace.s20).padding(.top, SenkoSpace.s32)
     }
 }
 

@@ -98,16 +98,21 @@ internal fun SenkoTaskShortcuts(ready: Boolean, start: (String) -> Unit, onUse: 
     var search by rememberSaveable { mutableStateOf("") }
     var replacing by remember { mutableStateOf<HomeTask?>(null) }
     var editing by remember { mutableStateOf<HomeTask?>(null) }
+    val shortcut: @Composable (HomeTask, Modifier) -> Unit = { task, modifier ->
+        SenkoChip(context.getString(task.title), taskIcon(task), selected = null,
+            onClick = { if (ready) { onUse(task); start(task.prompt) } },
+            modifier = modifier.widthIn(max = 240.dp),
+            onLongClick = { editing = task },
+            onLongClickLabel = context.getString(R.string.tasks_edit_1_s_shortcut, context.getString(task.title)))
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
-        pinned.forEach { task ->
-            SenkoChip(context.getString(task.title), taskIcon(task), selected = null,
-                onClick = { if (ready) { onUse(task); start(task.prompt) } },
-                modifier = Modifier.widthIn(max = 240.dp),
-                onLongClick = { editing = task },
-                onLongClickLabel = context.getString(R.string.tasks_edit_1_s_shortcut, context.getString(task.title)))
+        pinned.dropLast(1).forEach { shortcut(it, Modifier) }
+        // Wrap the last shortcut and Explore together so the + never occupies a row on its own.
+        Row(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8), verticalAlignment = Alignment.CenterVertically) {
+            pinned.lastOrNull()?.let { shortcut(it, Modifier.weight(1f, fill = false)) }
+            SenkoCircleButton(ImageVector.vectorResource(R.drawable.home_plus), context.getString(R.string.tasks_explore_tasks),
+                onClick = { exploring = true }, tone = SenkoCircleTone.Ember)
         }
-        SenkoCircleButton(ImageVector.vectorResource(R.drawable.home_plus), context.getString(R.string.tasks_explore_tasks),
-            onClick = { exploring = true }, tone = SenkoCircleTone.Ember)
     }
     if (exploring) {
         ModalBottomSheet(onDismissRequest = { exploring = false }, containerColor = MaterialTheme.colorScheme.background, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
