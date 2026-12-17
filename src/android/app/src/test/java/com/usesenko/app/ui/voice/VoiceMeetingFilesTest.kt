@@ -13,6 +13,20 @@ class VoiceMeetingFilesTest {
     private fun draft(title: String = "Planning") = VoiceMeetingDraft(UUID.randomUUID().toString(), title,
         "Ana: mañana a las 10.\n李: 同意。 🎙️\nNo owner was assigned.", "## Decisions\nMeet tomorrow.\n## Action items\nOwner not specified.")
 
+    @Test fun recentNotesKeepTheDraftAndUnrelatedFilesIntact() {
+        val files = store()
+        val active = draft("Unfinished")
+        files.writeDraft(active)
+        val previous = draft()
+        val archive = files.archive(previous, "Meeting")
+        File(archive.parentFile, "other.md").writeText("unrelated")
+        File(archive.parentFile, "meeting-bad.md").writeText("# Not a note")
+        val entry = files.entries().single()
+        assertEquals(previous.title, entry.title)
+        assertEquals(previous, entry.read())
+        assertEquals(active, files.readDraft())
+    }
+
     @Test fun reopeningRestoresTranscriptAndNotesWithoutLosingUnicode() {
         val meeting = draft()
         store().writeDraft(meeting)

@@ -84,6 +84,7 @@ class TranslateComposerTest {
     }
 
     private fun open(side: Int) {
+        click("voice.speaker.$side")
         click("voice.composer.$side")
         need("voice.input")
     }
@@ -109,7 +110,7 @@ class TranslateComposerTest {
             val event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0)
             try { assertTrue(instrumentation.uiAutomation.injectInputEvent(event, true)) } finally { event.recycle() }
         }
-        until("Outside tap returns to bubbles") { node("voice.input") == null && node("voice.composer.0") != null }
+        until("Outside tap returns to bubbles") { node("voice.input") == null && node("voice.auto") != null }
         until("Outside tap hides the keyboard") { !keyboardVisible() }
         assertEquals(0, onMain { micCalls })
         assertFalse(onMain { model!!.running })
@@ -123,13 +124,16 @@ class TranslateComposerTest {
                     targetLanguage = if (i % 2 == 0) "es-ES" else "en-US", sourceText = "Turn $i", translatedText = "Turno $i")
             }
         }
-        // New turns follow to the bottom: the mic is in view and the jump button is hidden.
-        until("The list follows to the mic") { node("voice.auto") != null }
-        assertNull(node("voice.scrollToBottom"))
-        until("Scrolled to the oldest turn") {
-            node("voice.transcript")?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-            node("voice.auto") == null && node("voice.scrollToBottom") != null
+        // The mic is always present. Wait for the list to settle on the last turn.
+        until("The latest turn is visible and there is no jump button") {
+            node("voice.turn.1011") != null && node("voice.scrollToBottom") == null
         }
+        val before = Rect().also(need("voice.auto")::getBoundsInScreen)
+        until("Mic stays pinned while scrolling to older turns") {
+            node("voice.transcript")?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+            node("voice.auto") != null && node("voice.scrollToBottom") != null
+        }
+        assertEquals(before, Rect().also(need("voice.auto")::getBoundsInScreen))
         click("voice.scrollToBottom")
         until("The jump returns to the mic and hides itself") { node("voice.auto") != null && node("voice.scrollToBottom") == null }
         assertEquals(0, onMain { micCalls })

@@ -17,6 +17,8 @@ struct SenkoVoiceView: View {
     @StateObject private var translate = VoiceWorkspaceModel(mode: .translate)
     @StateObject private var assistant = VoiceWorkspaceModel(mode: .assistant)
     @State private var typing = false
+    @State private var confirmClear = false
+    @State private var drafts: [String: String] = [:]
     @State private var titleDraft = ""
     /// iPhone Duo's outer display (see `sideRailActions`).
     @State private var sideRail = WindowMetrics.hasSideRail()
@@ -50,7 +52,7 @@ struct SenkoVoiceView: View {
                     switch tab {
                     case .meeting: VoiceNotesTab(model: meeting, input: meeting.input)
                     case .translate: VoiceTranslateTab(model: translate, input: translate.input,
-                                                       translator: translate.translator, typing: $typing)
+                                                       translator: translate.translator, typing: $typing, drafts: $drafts)
                     case .assistant: VoiceSenkoTab(model: assistant, input: assistant.input)
                     }
                 }
@@ -71,11 +73,14 @@ struct SenkoVoiceView: View {
             loadedTranslateFixture = true
             tabRaw = VoiceWorkspaceMode.translate.rawValue
             // Screenshot data only. Never starts capture, playback, or a translation request.
-            translate.turns = [
-                VoiceTurn(side: 0, sourceLanguage: "es-419", targetLanguage: "en-US", sourceText: "Hola", translatedText: "Hello", state: .done),
-                VoiceTurn(side: 1, sourceLanguage: "en-US", targetLanguage: "es-419", sourceText: "How are you?", translatedText: "¿Cómo estás?", state: .done),
-                VoiceTurn(side: 0, sourceLanguage: "es-419", targetLanguage: "en-US", sourceText: "Bien, ¿y tú?", translatedText: "Alright, and you?", state: .done),
-            ]
+            let count = ProcessInfo.processInfo.arguments.contains("-voiceLongTranslateFixture") ? 4 : 1
+            translate.turns = (0..<count).flatMap { _ in
+                [
+                    VoiceTurn(side: 0, sourceLanguage: "es-419", targetLanguage: "en-US", sourceText: "Hola", translatedText: "Hello", state: .done),
+                    VoiceTurn(side: 1, sourceLanguage: "en-US", targetLanguage: "es-419", sourceText: "How are you?", translatedText: "¿Cómo estás?", state: .done),
+                    VoiceTurn(side: 0, sourceLanguage: "es-419", targetLanguage: "en-US", sourceText: "Bien, ¿y tú?", translatedText: "Alright, and you?", state: .done),
+                ]
+            }
         }
         #endif
         .onChange(of: tabRaw) { old, _ in
@@ -87,11 +92,15 @@ struct SenkoVoiceView: View {
             if phase != .active { [translate, assistant].forEach { $0.pause() } }
         }
         .onDisappear { [meeting, translate, assistant].forEach { $0.close() } }
+        .confirmationDialog("Clear this conversation?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear conversation", role: .destructive) { current.clearConversation() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("This removes the messages in this tab.") }
         .alert("Rename meeting", isPresented: $meeting.renaming) {
             TextField("Meeting title", text: $titleDraft)
             Button("Save") {
                 meeting.meetingTitle = titleDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-                meeting.persistMeeting()
+                meeting.persistEdit()
             }
             Button("Cancel", role: .cancel) { }
         }
@@ -111,13 +120,14 @@ struct SenkoVoiceView: View {
         .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8)
     }
 
-    private var closeButton: some View {
-        Button { dismiss() } label: {
-            SenkoCircleLabel(symbol: "xmark")
+    @ViewBuilder private var closeButton: some View {
+        if tab == .meeting && meeting.notePage != .library {
+            SenkoCircleButton("chevron.backward", label: "Back to notes") { meeting.showLibrary() }
+                .accessibilityIdentifier("voice.notes.back")
+        } else {
+            SenkoCircleButton("xmark", label: "Close") { dismiss() }
+                .accessibilityIdentifier("voice.close")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Close")
-        .accessibilityIdentifier("voice.close")
     }
 
     private var moreMenu: some View {
@@ -134,7 +144,7 @@ struct SenkoVoiceView: View {
         case .translate:
             Button { translate.swapLanguages() } label: { Label("Swap languages", systemImage: "arrow.left.arrow.right") }
                 .disabled(translate.running || translate.busy || translate.speaking)
-                .accessibilityIdentifier("voice.swap")
+                .accessibilityIdentifier("voice.menu.swap")
             Toggle(isOn: Binding(get: { translate.playTranslations }, set: { translate.playTranslations = $0 })) {
                 Label("Play translations", systemImage: "speaker.wave.2")
             }
@@ -142,22 +152,24 @@ struct SenkoVoiceView: View {
             Button { UIPasteboard.general.string = VoiceTurn.export(translate.turns) } label: {
                 Label("Copy conversation", systemImage: "doc.on.doc")
             }.disabled(translate.turns.isEmpty)
-            Button(role: .destructive) { translate.clearConversation() } label: {
+            Button(role: .destructive) { confirmClear = true } label: {
                 Label("Clear conversation", systemImage: "trash")
             }.disabled(translate.turns.isEmpty)
         case .meeting:
-            Button { meeting.newMeeting() } label: { Label("New meeting", systemImage: "square.and.pencil") }
+            Button { meeting.askForNewNote() } label: { Label("New note", systemImage: "square.and.pencil") }
                 .disabled(!meeting.editingAllowed)
-            Button { meeting.renaming = true } label: { Label("Rename", systemImage: "pencil") }
-            Button { meeting.showingNotes = false; meeting.editingTranscript.toggle() } label: {
-                Label(meeting.editingTranscript ? "Done editing" : "Edit transcript",
-                      systemImage: meeting.editingTranscript ? "checkmark" : "text.cursor")
-            }.disabled(!meeting.editingAllowed || meeting.transcript.isEmpty)
-            if let url = meeting.savedURL {
+            if meeting.archived == nil {
+                Button { meeting.renaming = true } label: { Label("Rename", systemImage: "pencil") }
+                Button { meeting.editTranscript() } label: { Label("Edit transcript", systemImage: "text.cursor") }
+                    .disabled(!meeting.editingAllowed || meeting.transcript.isEmpty)
+            }
+            if let url = meeting.archived?.entry.url ?? meeting.savedURL {
                 ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up") }
+            } else if !meeting.transcript.isEmpty {
+                ShareLink(item: meeting.transcript) { Label("Share", systemImage: "square.and.arrow.up") }
             }
         case .assistant:
-            Button(role: .destructive) { assistant.clearConversation() } label: {
+            Button(role: .destructive) { confirmClear = true } label: {
                 Label("Clear conversation", systemImage: "trash")
             }.disabled(assistant.turns.isEmpty || assistant.busy)
         }
@@ -169,7 +181,7 @@ enum VoiceWorkspaceMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
-        case .meeting: "Meeting notes"
+        case .meeting: "Notes"
         case .translate: "Translate"
         case .assistant: "Senko"
         }
@@ -215,7 +227,7 @@ private struct VoiceTabBar: View {
 
 // style: exception (Camera and media overlays: Voice's record control, like the camera shutter, with its ring drawn from the live input level)
 struct VoiceMicButton: View {
-    enum Phase { case idle, listening, processing, speaking }
+    enum Phase { case idle, listening, processing, speaking, stop }
     let phase: Phase
     var level: Float = 0
     var disabled = false
@@ -245,6 +257,8 @@ struct VoiceMicButton: View {
                     // Pause, which is what a tap does. A stop square sat beside Notes' own Stop and read as a second one.
                     // style: exception (Camera and media overlays: the record control's glyph, sized to the 64 pt control)
                     Image(systemName: "pause.fill").font(.system(size: 28, weight: .semibold))
+                case .stop:
+                    Image(systemName: "stop.fill").senkoIcon(SenkoIconSize.large)
                 case .processing:
                     // style: exception (Camera and media overlays: the record control's busy ring, sized to the 64 pt control)
                     ProgressView().tint(SenkoColor.paper).controlSize(.large)
@@ -500,90 +514,65 @@ struct VoiceTranslateLanguageLabel {
 
 // MARK: - Translate
 
-/// A translated turn, like Apple Translate: what was said, a hairline, then the
-/// translation in the accent color, with a play button beside the bubble.
+/// Keep the translated text prominent, with the original close by for comparison.
 private struct VoiceTranslateTurnBubble: View {
     @Environment(\.layoutDirection) private var layoutDirection
     let turn: VoiceTurn
     var onPlay: () -> Void
     var onRetry: () -> Void
 
-    private var tailOnRight: Bool { turn.side == 0 }
-    private var translation: String? {
-        guard turn.state == .done, let text = turn.translatedText, !text.isEmpty else { return nil }
-        return text
-    }
-
     var body: some View {
-        HStack(spacing: 10) {
-            if tailOnRight { Spacer(minLength: 40); playButton }
+        HStack(spacing: SenkoSpace.s8) {
+            if turn.side == 0 { Spacer(minLength: SenkoSpace.s32) }
             bubble
-            if !tailOnRight { playButton; Spacer(minLength: 40) }
+            if turn.side != 0 { Spacer(minLength: SenkoSpace.s32) }
         }
         .environment(\.layoutDirection, .leftToRight)
     }
 
     private var bubble: some View {
-        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 12) {
-            GridRow {
-                // style: exception (Chat content: what was said, in the message text it had)
-                Text(turn.sourceText).font(.title2.weight(.semibold)).foregroundStyle(SenkoColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: SenkoSpace.s6) {
+            switch turn.state {
+            case .translating:
+                HStack {
+                    SenkoSpinner(.small)
+                    Text("Translating…").senkoType(.body)
+                }
+            case .failed:
+                Button(action: onRetry) {
+                    Label("Couldn’t translate. Tap to try again.", systemImage: "arrow.clockwise")
+                }.buttonStyle(.senko(.secondary, size: .compact))
+            case .done:
+                Text(turn.translatedText ?? "").senkoType(.headline, emphasis: true)
+                    .foregroundStyle(SenkoColor.ink).fixedSize(horizontal: false, vertical: true)
             }
-            Divider().gridCellUnsizedAxes(.horizontal)
-            GridRow {
-                switch turn.state {
-                case .translating:
-                    HStack(spacing: SenkoSpace.s8) {
-                        SenkoSpinner(.small)
-                        Text("Translating…").senkoType(.body).foregroundStyle(SenkoColor.secondary)
-                    }
-                case .failed:
-                    Button(action: onRetry) {
-                        Label("Couldn’t translate. Tap to try again.", systemImage: "arrow.clockwise")
-                            .senkoType(.body).foregroundStyle(SenkoColor.ember)
-                            .frame(minHeight: SenkoControl.hitArea)
-                    }.buttonStyle(.plain)
-                case .done:
-                    HStack(alignment: .firstTextBaseline, spacing: SenkoSpace.s6) {
-                        // style: exception (Chat content: the translation, in the message text it had)
-                        Text(turn.translatedText ?? "").font(.title2.weight(.semibold)).foregroundStyle(SenkoColor.ember)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if turn.usedFallback {
-                            Image(systemName: "cloud").senkoIcon(SenkoIconSize.small).foregroundStyle(SenkoColor.secondary)
-                                .accessibilityLabel("Translated online")
-                        }
-                    }
+            Text(turn.sourceText).senkoType(.body).foregroundStyle(SenkoColor.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: SenkoSpace.s4) {
+                Text(VoiceTranslateLanguageLabel(code: turn.targetLanguage).title)
+                    .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                if turn.usedFallback {
+                    Image(systemName: "cloud").senkoIcon(SenkoIconSize.small).accessibilityLabel("Translated online")
+                }
+                if let translation = turn.translatedText, turn.state == .done {
+                    SenkoIconButton("doc.on.doc", label: "Copy") { UIPasteboard.general.string = translation }
+                    SenkoIconButton("speaker.wave.2", label: "Play translation", action: onPlay)
+                        .accessibilityIdentifier("voice.turn.play")
                 }
             }
         }
         .environment(\.layoutDirection, layoutDirection)
-        .padding(.horizontal, 20).padding(.vertical, 16)
-        .background(VoiceBubbleBackground(tailOnRight: tailOnRight))
+        .padding(.horizontal, SenkoSpace.s16).padding(.top, SenkoSpace.s14).padding(.bottom, SenkoSpace.s4)
+        .background(turn.side == 0 ? SenkoColor.surface : SenkoColor.raised,
+                    in: RoundedRectangle(cornerRadius: SenkoRadius.lg))
         .contextMenu {
-            if let translation {
+            if let translation = turn.translatedText {
                 Button { UIPasteboard.general.string = translation } label: { Label("Copy", systemImage: "doc.on.doc") }
             }
             Button { UIPasteboard.general.string = turn.sourceText } label: { Label("Copy original", systemImage: "text.quote") }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("voice.turn")
-    }
-
-    @ViewBuilder private var playButton: some View {
-        if translation != nil {
-            Button(action: onPlay) {
-                Image(systemName: "play.fill").senkoIcon(SenkoIconSize.small, weight: .bold)
-                    .foregroundStyle(SenkoColor.onEmber)
-                    .frame(width: 30, height: 30)
-                    .background(SenkoColor.ember, in: Circle())
-                    .frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Play translation"))
-            .accessibilityIdentifier("voice.turn.play")
-        }
     }
 }
 
@@ -603,27 +592,25 @@ enum VoiceTranscriptFollow {
     }
 }
 
-/// Apple Translate's conversation: turns, both language bubbles and the mic
-/// scroll together from the bottom. Tapping a bubble
-/// types in place, showing the translation live under the text; Return sends.
+/// Only the conversation scrolls. The selected speaker determines both the
+/// mic language and which draft appears when the keyboard opens.
 private struct VoiceTranslateTab: View {
     @ObservedObject var model: VoiceWorkspaceModel
     @ObservedObject var input: VoiceInputViewModel
     @ObservedObject var translator: VoiceTranslator
     @Binding var typing: Bool
+    @Binding var drafts: [String: String]
     @State private var editingSide: Int?
-    @State private var drafts: [String: String] = [:]
     @State private var preview: (text: String, translation: String)?
     /// Where the bubble being typed in sits, so taps elsewhere end typing.
     @State private var editorFrame: CGRect = .zero
     @State private var pickingSide: Int?
     @State private var translatable: [String] = []
-    /// The newest turn and the mic are off screen, so a jump-to-bottom button shows.
+    /// The reader has scrolled away from the latest turn.
     @State private var scrolledUp = false
     @FocusState private var focused: Bool
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private func language(_ side: Int) -> String { side == 0 ? model.firstLanguage : model.secondLanguage }
@@ -635,28 +622,67 @@ private struct VoiceTranslateTab: View {
     }
 
     var body: some View {
+        VStack(spacing: SenkoSpace.s8) {
+            history
+                .layoutPriority(-1)
+                .overlay {
+                    if model.turns.isEmpty && input.liveTranscript.isEmpty && !typing {
+                        ScrollView {
+                            VStack(spacing: SenkoSpace.s4) {
+                                Text(greeting(model.speaker)).senkoType(.display, emphasis: true)
+                                Text(greeting(1 - model.speaker)).senkoType(.display, emphasis: true).foregroundStyle(SenkoColor.ember)
+                                Text("Tap the mic, then take turns speaking.")
+                                    .senkoType(.body).foregroundStyle(SenkoColor.secondary)
+                                    .padding(.top, SenkoSpace.s12)
+                            }
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity).padding(.horizontal, SenkoSpace.s24)
+                        }
+                        .defaultScrollAnchor(.center, for: .alignment).scrollBounceBehavior(.basedOnSize)
+                    }
+                }
+            if !typing {
+                ViewThatFits(in: .vertical) {
+                    controls
+                    ScrollView { controls }.defaultScrollAnchor(.bottom)
+                }
+            }
+        }
+        .translationTask(translator.forward) { session in await translator.run(session, forward: true) }
+        .translationTask(translator.backward) { session in await translator.run(session, forward: false) }
+        .task { translatable = await SenkoTranslationLanguages.load().map(\.minimalIdentifier) }
+        .sheet(isPresented: Binding(get: { pickingSide != nil }, set: { if !$0 { pickingSide = nil } })) {
+            VoiceLanguagePickerSheet(title: pickingSide == 0 ? "First language" : "Second language", options: options,
+                                     selection: pickingSide == 0 ? $model.firstLanguage : $model.secondLanguage)
+        }
+        .onChange(of: focused) { _, isFocused in
+            if isFocused && !typing { focused = false }
+            if !isFocused && typing && pickingSide == nil {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    if !focused && typing && pickingSide == nil { dismissTyping() }
+                }
+            }
+        }
+        .senkoAnimation(.standard, value: typing)
+    }
+
+    private var history: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: SenkoSpace.s12) {
                     ForEach(model.turns) { turn in
                         VoiceTranslateTurnBubble(turn: turn, onPlay: { model.replay(turn) }, onRetry: { model.retry(turn) })
                     }
                     if typing, let side = editingSide {
                         editor(side: side)
-                    } else if verticalSizeClass == .compact && !typeSize.isAccessibilitySize {
-                        HStack(alignment: .bottom, spacing: 12) {
-                            composerBubble(side: 1, compact: true)
-                            composerBubble(side: 0, compact: true)
-                        }
-                    } else {
-                        // Turns, language bubbles and the mic all scroll together; nothing is pinned.
-                        ForEach([0, 1], id: \.self) { side in composerBubble(side: side) }
+                    } else if model.running && !input.liveTranscript.isEmpty {
+                        Text(input.liveTranscript).senkoType(.body).foregroundStyle(SenkoColor.secondary)
                     }
-                    if !typing { controls.padding(.horizontal, 2) }
+                    Color.clear.frame(height: SenkoBorder.regular).id("bottom")
                 }
-                // Nothing below the mic at rest, so it sits right above the tab bar like Notes and Senko.
-                .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id("bottom") }
-                .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, typing ? 8 : 0)
+                .padding(.horizontal, SenkoSpace.s16)
+                .padding(.vertical, SenkoSpace.s8)
                 .frame(maxWidth: 760)
                 .frame(maxWidth: .infinity)
             }
@@ -672,10 +698,10 @@ private struct VoiceTranslateTab: View {
             .scrollDismissesKeyboard(.interactively)
             .accessibilityIdentifier("voice.transcript")
             .onScrollGeometryChange(for: Bool.self) { geo in
-                geo.contentOffset.y + geo.containerSize.height < geo.contentSize.height + geo.contentInsets.bottom - 80
+                geo.visibleRect.maxY + SenkoControl.hitArea < geo.contentSize.height
             } action: { _, up in scrolledUp = up }
             .overlay(alignment: .bottomTrailing) {
-                if scrolledUp && !typing {
+                if scrolledUp && !typing && !model.turns.isEmpty {
                     SenkoCircleButton("arrow.down", label: "Scroll to bottom") { scrollToBottom(proxy, after: .jumpButton) }
                     .padding(SenkoSpace.s16)
                     .transition(.scale.combined(with: .opacity))
@@ -683,34 +709,12 @@ private struct VoiceTranslateTab: View {
                     .accessibilityIdentifier("voice.scrollToBottom")
                 }
             }
-            // Bubbles leave under the title through a short fade, not a hard edge that slices them.
-            .overlay(alignment: .top) {
-                LinearGradient(colors: [SenkoColor.paper, SenkoColor.paper.opacity(0)], startPoint: .top, endPoint: .bottom)
-                    .frame(height: 40).allowsHitTesting(false).accessibilityHidden(true)
-            }
             .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: scrolledUp)
             .onChange(of: model.turns) { old, new in scrollToBottom(proxy, after: new.count > old.count ? .newTurn : .turnUpdate) }
             .onChange(of: typing) { _, _ in scrollToBottom(proxy, after: .typing) }
+            .onChange(of: input.liveTranscript) { _, _ in scrollToBottom(proxy, after: .turnUpdate) }
             .onChange(of: preview?.translation) { _, _ in scrollToBottom(proxy, after: .preview) }
         }
-        .translationTask(translator.forward) { session in await translator.run(session, forward: true) }
-        .translationTask(translator.backward) { session in await translator.run(session, forward: false) }
-        .task { translatable = await SenkoTranslationLanguages.load().map(\.minimalIdentifier) }
-        .sheet(isPresented: Binding(get: { pickingSide != nil }, set: { if !$0 { pickingSide = nil } })) {
-            VoiceLanguagePickerSheet(title: pickingSide == 0 ? "First language" : "Second language", options: options,
-                                     selection: pickingSide == 0 ? $model.firstLanguage : $model.secondLanguage)
-        }
-        .onChange(of: focused) { _, isFocused in
-            // Explicit actions own typing mode; a keyboard swiped away ends it.
-            if isFocused && !typing { focused = false }
-            if !isFocused && typing && pickingSide == nil {
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(250))
-                    if !focused && typing && pickingSide == nil { dismissTyping() }
-                }
-            }
-        }
-        .senkoAnimation(.standard, value: typing)
     }
 
     private static let space = "voice.translate"
@@ -745,51 +749,43 @@ private struct VoiceTranslateTab: View {
         .accessibilityIdentifier(id ?? (side == 0 ? "voice.language.first" : "voice.language.second"))
     }
 
-    /// One side's bubble at rest: its language, then "Enter text" in that
-    /// language (or the draft, or what the mic is hearing).
-    private func composerBubble(side: Int, compact: Bool = false) -> some View {
+    private var active: Bool { model.running || model.busy || model.speaking }
+
+    private func greeting(_ side: Int) -> String {
         let code = language(side)
-        let listening = model.running && model.speaker == side
-        let heard = listening ? input.liveTranscript : ""
-        let shown = !heard.isEmpty ? heard : draft(side)
-        return HStack {
-            if side == 0 && !compact { Spacer(minLength: 76) }
-            VStack(alignment: .leading, spacing: 6) {
-                languageButton(side: side)
-                Button { beginTyping(side) } label: {
-                    Text(shown.isEmpty ? VoiceEnterTextPlaceholder.text(for: code) : shown)
-                        // style: exception (Chat content: the composer bubble's text, typed or heard, in the composer's type)
-                        .font(SenkoType.manrope(19, relativeTo: .title3))
-                        .foregroundStyle(shown.isEmpty ? SenkoColor.secondary : SenkoColor.ink)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                        .contentShape(Rectangle())
+        let words = ["en": "Hello.", "es": "Hola.", "fr": "Bonjour.", "de": "Hallo.", "it": "Ciao.", "pt": "Olá.",
+                     "ja": "こんにちは。", "zh": "你好。", "ko": "안녕하세요.", "ru": "Привет.", "ar": "مرحبًا", "hi": "नमस्ते।"]
+        return words[Locale(identifier: code).language.languageCode?.identifier ?? ""] ?? VoiceTranslateLanguageLabel(code: code).title
+    }
+
+    private func speaker(_ side: Int) -> some View {
+        let selected = model.speaker == side
+        let name = VoiceTranslateLanguageLabel(code: language(side)).title
+        return HStack(spacing: SenkoSpace.s0) {
+            Button { model.speaker = side } label: {
+                HStack(spacing: SenkoSpace.s4) {
+                    if selected { Image(systemName: "checkmark").senkoIcon(SenkoIconSize.small) }
+                    ViewThatFits(in: .horizontal) {
+                        Text(name).senkoType(.footnote, emphasis: true).fixedSize()
+                        Text(Locale(identifier: language(side)).language.languageCode?.identifier.uppercased() ?? name)
+                            .senkoType(.footnote, emphasis: true).lineLimit(1)
+                    }
                 }
-                .buttonStyle(.plain)
-
-                .accessibilityLabel(Text("Type in \(VoiceLanguageNames.name(code))"))
-                .accessibilityIdentifier(side == 0 ? "voice.composer.first" : "voice.composer.second")
+                .foregroundStyle(selected ? SenkoColor.ember : SenkoColor.ink)
+                .padding(.leading, SenkoSpace.s8)
+                .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea).contentShape(Rectangle())
             }
-            .environment(\.layoutDirection, layoutDirection)
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            .background(VoiceBubbleBackground(tailOnRight: side == 0))
-
-            .contentShape(Rectangle())
-            .onTapGesture {
-                guard !model.running && !model.busy && !model.speaking else { return }
-                model.speaker = side
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(model.speaker == side ? [.isSelected] : [])
-            .accessibilityAction(named: Text("Listen in \(VoiceLanguageNames.name(code))")) {
-                guard !model.running && !model.busy && !model.speaking else { return }
-                model.speaker = side
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Listen in \(VoiceLanguageNames.name(language(side)))"))
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier(side == 0 ? "voice.speaker.first" : "voice.speaker.second")
-            if side == 1 && !compact { Spacer(minLength: 76) }
+            Divider().frame(height: SenkoIconSize.large)
+            SenkoIconButton("chevron.down", spoken: Text(VoiceLanguageNames.name(language(side)))) { pickingSide = side }
+                .accessibilityIdentifier(side == 0 ? "voice.language.first" : "voice.language.second")
         }
-        .environment(\.layoutDirection, .leftToRight)
+        .background(SenkoColor.surface, in: Capsule())
+        .overlay(Capsule().strokeBorder(selected ? SenkoColor.ember : SenkoColor.line, lineWidth: SenkoBorder.regular))
+        .disabled(active)
     }
 
     /// The bubble being typed in: language, the text, then the live translation.
@@ -798,9 +794,14 @@ private struct VoiceTranslateTab: View {
         let text = draft(side).trimmingCharacters(in: .whitespacesAndNewlines)
         let translation = preview?.text == text ? preview?.translation : nil
         return HStack {
-            if side == 0 { Spacer(minLength: 76) }
             Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 12) {
-                GridRow { languageButton(side: side, id: "voice.composer.identity") }
+                GridRow {
+                    HStack {
+                        languageButton(side: side, id: "voice.composer.identity")
+                        Spacer()
+                        SenkoIconButton("xmark", label: "Dismiss keyboard", action: dismissTyping)
+                    }
+                }
                 GridRow {
                     TextField(VoiceEnterTextPlaceholder.text(for: code), text: Binding(
                         get: { drafts[code, default: ""] },
@@ -823,7 +824,7 @@ private struct VoiceTranslateTab: View {
                         .font(SenkoType.manrope(19, relativeTo: .title3))
                         .foregroundStyle(SenkoColor.ink)
                         .tint(SenkoColor.ember)
-                        .lineLimit(1...8)
+                        .lineLimit(1...5)
                         .submitLabel(.done)
                         .focused($focused)
                         .onSubmit { submit(side) }
@@ -843,16 +844,24 @@ private struct VoiceTranslateTab: View {
                             .accessibilityIdentifier("voice.preview")
                     }
                 }
+                GridRow {
+                    HStack {
+                        SenkoIconButton("mic", label: "Start listening") { dismissTyping(); model.toggleListening() }
+                        Spacer()
+                        SenkoCircleButton("arrow.up", label: "Translate") { submit(side) }
+                            .disabled(text.isEmpty || model.busy)
+                            .accessibilityIdentifier("voice.send")
+                    }
+                }
             }
             .environment(\.layoutDirection, layoutDirection)
-            .padding(.horizontal, 16).padding(.vertical, 10)
-            .background(VoiceBubbleBackground(tailOnRight: side == 0))
+            .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s10)
+            .background(SenkoColor.surface, in: RoundedRectangle(cornerRadius: SenkoRadius.lg))
             .contentShape(Rectangle())
             .onTapGesture { focused = true }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("voice.composer.surface")
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.space)) } action: { editorFrame = $0 }
-            if side == 1 { Spacer(minLength: 76) }
         }
         .environment(\.layoutDirection, .leftToRight)
         .task(id: "\(code)|\(text)") {
@@ -867,19 +876,48 @@ private struct VoiceTranslateTab: View {
     // MARK: Controls
 
     private var controls: some View {
-        // Same order and mic as the Notes and Senko tabs: status line, then the mic.
-        VStack(spacing: 10) {
+        let speakerName = VoiceTranslateLanguageLabel(code: language(model.speaker)).title
+        let prompt = model.turns.isEmpty ? String(localized: "Start in \(speakerName)") : String(localized: "Next up · \(speakerName)")
+        return VStack(spacing: SenkoSpace.s8) {
             banners
-            // No "Take turns speaking" under a banner saying the microphone is off.
-            if !input.permissionDenied {
-                VoiceStatusLine(text: model.running || model.busy || model.speaking ? status : String(localized: "Take turns speaking"),
-                                identifier: model.running || model.busy || model.speaking ? "voice.status" : "voice.hint")
-                    .fixedSize(horizontal: false, vertical: true)
+            if model.running && !model.busy && !model.speaking {
+                AudioWaveformView(levels: input.waveformLevels).accessibilityHidden(true)
             }
-            listeningButton
+            Divider()
+            HStack(spacing: SenkoSpace.s0) {
+                speaker(0)
+                SenkoIconButton("arrow.left.arrow.right", label: "Swap languages") { model.swapLanguages() }
+                    .disabled(active).accessibilityIdentifier("voice.swap")
+                speaker(1)
+            }
+            if !input.permissionDenied {
+                VoiceStatusLine(text: active ? status : prompt, identifier: active ? "voice.status" : "voice.hint")
+            }
+            HStack(spacing: SenkoSpace.s8) {
+                Button { beginTyping(model.speaker) } label: {
+                    VStack(spacing: SenkoSpace.s4) {
+                        Image(systemName: "keyboard").senkoIcon(SenkoIconSize.large)
+                        Text("Type").senkoType(.caption)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text("Type in \(VoiceLanguageNames.name(language(model.speaker)))"))
+                .accessibilityIdentifier(model.speaker == 0 ? "voice.composer.first" : "voice.composer.second")
+                listeningButton
+                Button { model.playTranslations.toggle() } label: {
+                    VStack(spacing: SenkoSpace.s4) {
+                        Image(systemName: model.playTranslations ? "speaker.wave.2" : "speaker.slash").senkoIcon(SenkoIconSize.large)
+                        Text(model.playTranslations ? "Sound on" : "Sound off").senkoType(.caption)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("voice.sound")
+            }
+            .buttonStyle(.plain)
         }
-        .padding(.top, 4)
-        .frame(maxWidth: .infinity)
+        .padding(.horizontal, SenkoSpace.s16)
     }
 
     @ViewBuilder private var banners: some View {
@@ -955,155 +993,277 @@ private struct VoiceTranslateTab: View {
 }
 
 
-/// Gentle breathing scale on the side that's listening.
-private struct VoicePulse: ViewModifier {
-    let active: Bool
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var on = false
-
-    func body(content: Content) -> some View {
-        content
-            .scaleEffect(active && on && !reduceMotion ? 1.015 : 1)
-            // A repeating pulse while active, off under Reduce Motion: a loop, not a token transition.
-            .animation(active && !reduceMotion ? .easeInOut(duration: 0.9).repeatForever(autoreverses: true) : .default, value: on)
-            .onChange(of: active, initial: true) { _, isActive in on = isActive }
-    }
-}
-
-// MARK: - Meeting notes
+// MARK: - Voice notes
 
 private struct VoiceNotesTab: View {
     @ObservedObject var model: VoiceWorkspaceModel
     @ObservedObject var input: VoiceInputViewModel
     @State private var pickingLanguage = false
+    @State private var draft = ""
+    @State private var browsing = false
+    @FocusState private var focused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var noteText: String { model.archived?.notes ?? model.notes }
+    private var transcript: String { model.archived?.transcript ?? model.transcript }
+    private var shareURL: URL? { model.archived?.entry.url ?? model.savedURL }
+    private var actions: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: SenkoSpace.s8))
+            : AnyLayout(HStackLayout(spacing: SenkoSpace.s8))
+    }
 
     var body: some View {
-        VStack(spacing: 14) {
-            Button { model.renaming = true } label: {
-                HStack(spacing: 8) {
-                    Text(model.meetingTitle.isEmpty ? String(localized: "Untitled meeting") : model.meetingTitle)
-                        .senkoType(.headline).foregroundStyle(SenkoColor.ink).lineLimit(2)
-                    Spacer(minLength: SenkoSpace.s8)
-                    SenkoCircleLabel(symbol: "pencil").accessibilityHidden(true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: SenkoControl.hitArea).contentShape(Rectangle())
+        VStack(spacing: SenkoSpace.s12) {
+            switch model.notePage {
+            case .library: library
+            case .capture: capture
+            case .review: review
             }
-            .buttonStyle(.plain)
-            .accessibilityHint("Rename meeting")
-            .accessibilityIdentifier("voice.meetingTitle")
-            .padding(.horizontal, 20)
-
-            // Transcript | Notes: two exclusive choices, the system segmented control.
-            Picker(selection: $model.showingNotes) {
-                Text("Transcript").tag(false)
-                Text("Notes").tag(true)
-            } label: {
-                Text("Notes")
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .padding(.horizontal, SenkoSpace.s20)
-
-            Group {
-                if !model.showingNotes {
-                    if model.editingTranscript && model.editingAllowed {
-                        TextEditor(text: $model.transcript)
-                            // style: exception (Chat content: the meeting's voice transcript, edited in place in its own type)
-                            .font(.title3).scrollContentBackground(.hidden)
-                            .accessibilityLabel("Meeting transcript")
-                            .onChange(of: model.transcript) { _, _ in model.persistMeeting() }
-                    } else {
-                        MeetingKaraokeTranscript(transcript: model.transcript, live: input.liveTranscript, following: model.running)
-                    }
-                } else if !model.notes.isEmpty {
-                    ScrollView { SelectableMarkdownView(markdown: model.notes).padding(.vertical, 8) }
-                } else {
-                    SenkoSectionEmpty(title: Text(model.transcript.isEmpty ? "Record your meeting, then turn it into notes and next steps."
-                                                                           : "Your transcript is ready. Create notes when the conversation is finished."),
-                                      systemImage: "note.text")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .padding(.horizontal, 20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // The tools and notices below are laid out first, so at large text sizes they keep their room and the
-            // transcript gives way; when they still do not fit, they scroll, and the mic stays whole at the bottom.
-            .layoutPriority(-1)
-
-            ViewThatFits(in: .vertical) {
-                lower
-                // Opens at its end, so a notice (the last thing in it) shows above the mic.
-                ScrollView { lower }.scrollBounceBehavior(.basedOnSize).defaultScrollAnchor(.bottom)
-            }
-            VStack(spacing: 10) {
-                VoiceStatusLine(text: model.busy ? String(localized: "Creating notes…") : model.status)
-                ZStack {
-                    VoiceMicButton(phase: model.micPhase, level: input.waveformLevels.max() ?? 0,
-                                   disabled: model.micDisabled) { model.toggleListening() }
-                    if model.running {
-                        Button { model.stop() } label: {
-                            Label("Stop", systemImage: "stop.fill")
-                        }
-                        .buttonStyle(.senko(.secondary, size: .compact))
-                        .offset(x: 112)
-                        .accessibilityIdentifier("voice.stop")
-                    }
-                }
+            if input.permissionDenied {
+                voiceNotice(String(localized: "Senko needs microphone access to listen."), openSettings: true)
+            } else if let error = model.error ?? input.startError ?? input.transcribeError {
+                voiceNotice(error, severity: .error) { model.error = nil }
             }
         }
-        .padding(.top, 4)
+        .padding(.horizontal, SenkoSpace.s20)
+        .padding(.vertical, SenkoSpace.s8)
+        .frame(maxWidth: OfficeLayout.listMaxWidth)
+        .onAppear { if model.notePage == .library { model.showLibrary() } }
         .sheet(isPresented: $pickingLanguage) {
             VoiceLanguagePickerSheet(title: "Spoken language", options: VoiceLanguages.options, selection: $model.firstLanguage)
         }
+        .sheet(isPresented: $browsing) {
+            SenkoSheetScaffold(title: "Files › shared › Voice", close: { browsing = false }) {
+                Text("Open a saved note here. Your current draft stays in Notes.")
+                    .senkoType(.body).foregroundStyle(SenkoColor.secondary)
+                LazyVStack(spacing: SenkoSpace.s0) {
+                    ForEach(model.recent) { entry in
+                        noteRow(title: entry.title, preview: entry.preview, detail: entry.modified.formatted(date: .abbreviated, time: .omitted)) {
+                            browsing = false
+                            model.openNote(entry)
+                        }
+                    }
+                }
+            } footer: { EmptyView() }
+        }
+        .sheet(isPresented: $model.editingTranscript) {
+            SenkoSheetScaffold(title: "Edit transcript", close: { model.editingTranscript = false }) {
+                SenkoField("Transcript", focused: focused, showsLabel: false) {
+                    TextEditor(text: $draft).focused($focused)
+                        .senkoType(.body).scrollContentBackground(.hidden)
+                        .frame(minHeight: SenkoControl.hitArea * 4)
+                }
+            } footer: {
+                Button {
+                    model.transcript = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    model.persistEdit()
+                    model.editingTranscript = false
+                } label: { Label("Done", systemImage: "checkmark").frame(maxWidth: .infinity) }
+                .buttonStyle(.senko(.primary))
+                .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .onAppear { draft = model.transcript; focused = true }
+        }
+        .confirmationDialog("Start a new note?", isPresented: $model.confirmNew, titleVisibility: .visible) {
+            Button("New note") { model.newMeeting() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Your transcript and notes will stay in Files › shared › Voice.") }
     }
 
-    /// The consent line, the language and notes tools, and any notice.
-    private var lower: some View {
-        VStack(spacing: 14) {
-            VStack(spacing: 6) {
-                if model.savedURL != nil {
-                    Label("Saved in Files › shared › Voice", systemImage: "checkmark.circle")
-                }
-                Text("Let everyone know you’re taking notes. Recording continues if you leave Senko.")
-            }
-            .senkoType(.caption).foregroundStyle(SenkoColor.secondary).multilineTextAlignment(.center)
-            .padding(.horizontal, SenkoSpace.s24)
+    private var language: some View {
+        VoiceLanguagePill(code: model.firstLanguage, short: true, disabled: !model.editingAllowed) { pickingLanguage = true }
+    }
 
-            VStack(spacing: 10) {
-                // The full language name when the row has the width; the language alone when it doesn't (the Duo's
-                // outer display, where the row ran off the leading edge).
-                // Last, stacked and free to wrap: large text or a long translated title fits no single row.
-                ViewThatFits(in: .horizontal) {
-                    noteTools(shortLanguage: false)
-                    noteTools(shortLanguage: true)
-                    noteTools(shortLanguage: true, stacked: true)
+    private var consent: some View {
+        Text("Let everyone know you’re taking notes. Recording continues if you leave Senko.")
+            .senkoType(.caption).foregroundStyle(SenkoColor.secondary).multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var library: some View {
+        ScrollView {
+            if model.recent.isEmpty && !model.hasDraft {
+                VStack(spacing: SenkoSpace.s14) {
+                    Image(systemName: "note.text").senkoIcon(SenkoIconSize.hero).foregroundStyle(SenkoColor.ember)
+                    Text("Capture a thought").senkoType(.display, emphasis: true)
+                    Text("Speak a few words or record a meeting. Review the transcript, then turn it into notes.")
+                        .senkoType(.body).foregroundStyle(SenkoColor.secondary)
                 }
-                .padding(.horizontal, 16)
-                if input.permissionDenied {
-                    voiceNotice(String(localized: "Senko needs microphone access to listen."), openSettings: true)
-                } else if let error = model.error ?? input.startError ?? input.transcribeError {
-                    voiceNotice(error, severity: .error) { model.error = nil }
+                .multilineTextAlignment(.center).padding(.horizontal, SenkoSpace.s16)
+                .frame(maxWidth: .infinity)
+            } else {
+                LazyVStack(alignment: .leading, spacing: SenkoSpace.s0) {
+                    HStack {
+                        Text("Recent notes").senkoType(.title, emphasis: true)
+                        Spacer()
+                        if !model.recent.isEmpty {
+                            Button { browsing = true } label: {
+                                Label("Files", systemImage: "folder").senkoType(.body, emphasis: true)
+                                    .frame(minHeight: SenkoControl.hitArea)
+                            }
+                            .accessibilityIdentifier("voice.files")
+                        }
+                    }
+                    if model.hasDraft {
+                        noteRow(title: model.meetingTitle.isEmpty ? String(localized: "New note") : model.meetingTitle,
+                                preview: model.transcript, detail: String(localized: "Current draft"), action: continueDraft)
+                    }
+                    ForEach(model.recent.prefix(5)) { entry in
+                        noteRow(title: entry.title, preview: entry.preview, detail: entry.modified.formatted(date: .abbreviated, time: .omitted)) {
+                            model.openNote(entry)
+                        }
+                    }
                 }
             }
         }
+        .defaultScrollAnchor(model.recent.isEmpty && !model.hasDraft ? .center : .top, for: .alignment)
+        .layoutPriority(-1)
+        if model.hasDraft {
+            Button(action: continueDraft) {
+                Label("Continue draft", systemImage: "pencil").frame(maxWidth: .infinity)
+            }.buttonStyle(.senko(.primary))
+        } else {
+            language
+            consent
+            Button(action: model.recordNote) {
+                Label("Record a note", systemImage: "mic").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.senko(.primary)).disabled(!model.editingAllowed)
+            .accessibilityIdentifier("voice.mic")
+        }
     }
 
-    private func noteTools(shortLanguage: Bool, stacked: Bool = false) -> some View {
-        let layout = stacked ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
-        return layout {
-            VoiceLanguagePill(code: model.firstLanguage, short: shortLanguage, disabled: !model.editingAllowed) { pickingLanguage = true }
-            if !model.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Button { model.showingNotes = true; model.createNotes() } label: {
-                    Label(model.notes.isEmpty ? "Create notes" : "Update notes", systemImage: "checklist")
-                        .lineLimit(stacked ? nil : 1).multilineTextAlignment(.center)
+    private func continueDraft() {
+        model.notePage = .review
+        model.showingNotes = false
+    }
+
+    @ViewBuilder private func noteRow(title: String, preview: String, detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: SenkoSpace.s12) {
+                Image(systemName: "waveform").senkoIcon(SenkoIconSize.large).foregroundStyle(SenkoColor.ember)
+                VStack(alignment: .leading, spacing: SenkoSpace.s4) {
+                    Text(title).senkoType(.headline).lineLimit(1)
+                    Text(preview).senkoType(.body).foregroundStyle(SenkoColor.secondary).lineLimit(1)
+                    Text(detail).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.forward").senkoIcon(SenkoIconSize.inline).foregroundStyle(SenkoColor.secondary)
+            }
+            .padding(.vertical, SenkoSpace.s14).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        Divider()
+    }
+
+    private func title(compact: Bool) -> some View {
+        Button { model.renaming = true } label: {
+            HStack(spacing: SenkoSpace.s6) {
+                Text(model.meetingTitle.isEmpty ? (compact ? String(localized: "Add title") : String(localized: "New note")) : model.meetingTitle)
+                    .senkoType(compact ? .footnote : .title, emphasis: true).lineLimit(2)
+                Image(systemName: "pencil").senkoIcon(SenkoIconSize.inline).foregroundStyle(SenkoColor.secondary)
+            }
+            .frame(minHeight: SenkoControl.hitArea).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityHint("Rename meeting").accessibilityIdentifier("voice.meetingTitle")
+    }
+
+    @ViewBuilder private var capture: some View {
+        HStack {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let elapsed = Int(model.recorded + max(0, model.recordingBegan.map { context.date.timeIntervalSince($0) } ?? 0))
+                HStack(spacing: SenkoSpace.s6) {
+                    Text(model.running ? "Recording" : "Paused").accessibilityIdentifier("voice.status")
+                    Text(String(format: "%02d:%02d", elapsed / 60, elapsed % 60)).monospacedDigit()
                 }
-                .buttonStyle(.senko(.secondary, size: .compact))
-                .disabled(!model.editingAllowed)
+                .senkoType(.footnote, emphasis: true).foregroundStyle(SenkoColor.ember)
+            }
+            Spacer()
+            title(compact: true)
+        }
+        AudioWaveformView(levels: input.waveformLevels).accessibilityHidden(true)
+        MeetingKaraokeTranscript(transcript: model.transcript, live: input.liveTranscript, following: model.running)
+            .layoutPriority(-1)
+        if model.running { consent } else { language }
+        actions {
+            Button { model.toggleListening() } label: {
+                Label(model.running ? "Pause" : "Resume", systemImage: model.running ? "pause.fill" : "mic")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.senko(.secondary)).disabled(!model.running && !model.editingAllowed)
+            .accessibilityIdentifier("voice.mic")
+            Button {
+                model.pause()
+                model.notePage = .review
+                model.showingNotes = false
+            } label: { Label("Finish", systemImage: "stop.fill").frame(maxWidth: .infinity) }
+            .buttonStyle(.senko(.primary)).accessibilityIdentifier("voice.stop")
+        }
+    }
+
+    @ViewBuilder private var review: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+                if let archive = model.archived {
+                    Text(archive.entry.title).senkoType(.title, emphasis: true)
+                } else { title(compact: false) }
+                if shareURL != nil {
+                    Label("Saved in Files › shared › Voice", systemImage: "checkmark.circle")
+                        .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                } else {
+                    Label("Draft saved on this phone", systemImage: "doc")
+                        .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                }
+                if !noteText.isEmpty {
+                    Picker("Notes", selection: $model.showingNotes) {
+                        Text("Summary").tag(true)
+                        Text("Transcript").tag(false)
+                    }
+                    .pickerStyle(.segmented).labelsHidden()
+                }
+                if model.showingNotes && !noteText.isEmpty {
+                    SelectableMarkdownView(markdown: noteText)
+                } else {
+                    HStack {
+                        Text("Transcript").senkoType(.headline)
+                        Spacer()
+                        if model.archived == nil {
+                            Button(action: model.editTranscript) { Label("Edit", systemImage: "pencil") }
+                                .buttonStyle(.senko(.secondary, size: .compact)).disabled(!model.editingAllowed)
+                        }
+                    }
+                    Text(transcript).senkoType(.body).textSelection(.enabled)
+                    if input.isTranscribing { Text("Finishing transcript…").senkoType(.footnote) }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .layoutPriority(-1)
+        if model.busy {
+            VoiceStatusLine(text: String(localized: "Creating notes…"))
+            Button(action: model.stop) { Label("Cancel", systemImage: "xmark").frame(maxWidth: .infinity) }
+                .buttonStyle(.senko(.secondary))
+        } else if let url = shareURL, model.archived != nil || model.showingNotes {
+            actions {
+                ShareLink(item: url) { Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
+                    .buttonStyle(.senko(.secondary))
+                if model.archived == nil {
+                    Button(action: model.askForNewNote) { Label("New note", systemImage: "plus").frame(maxWidth: .infinity) }
+                        .buttonStyle(.senko(.primary))
+                }
+            }
+        } else {
+            actions {
+                Button(action: model.recordNote) { Label("Resume", systemImage: "mic") }
+                    .buttonStyle(.senko(.secondary)).disabled(!model.editingAllowed)
+                    .accessibilityIdentifier("voice.mic")
+                Button(action: model.createNotes) {
+                    Label(noteText.isEmpty ? "Create notes" : "Update notes", systemImage: "checklist")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.senko(.primary))
+                .disabled(!model.editingAllowed || transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("voice.createNotes")
             }
         }
-        // A single row keeps its own width so ViewThatFits can tell when it doesn't fit; the stack takes what it's given.
-        .fixedSize(horizontal: !stacked, vertical: false)
     }
 }
 
@@ -1177,9 +1337,12 @@ private struct VoiceSenkoTab: View {
                 turnList
                 languageAndNotice
             }
-            VoiceStatusLine(text: model.status)
-            VoiceMicButton(phase: model.micPhase, level: input.waveformLevels.max() ?? 0,
-                           disabled: model.micDisabled) { model.toggleListening() }
+            if !listening && !model.status.isEmpty { VoiceStatusLine(text: model.status) }
+            VoiceMicButton(phase: model.busy || model.speaking ? .stop : model.micPhase,
+                           level: input.waveformLevels.max() ?? 0, disabled: model.micDisabled,
+                           label: model.busy || model.speaking ? Text("Stop") : nil) {
+                if model.busy || model.speaking { model.stop() } else { model.toggleListening() }
+            }
         }
         .sheet(isPresented: $pickingLanguage) {
             VoiceLanguagePickerSheet(title: "Spoken language", options: VoiceLanguages.options, selection: $model.firstLanguage)
@@ -1194,23 +1357,35 @@ private struct VoiceSenkoTab: View {
         }
     }
 
+    private var listening: Bool { model.running && !model.busy && !model.speaking }
+
     private var welcome: some View {
-                VStack(spacing: 22) {
-                    ZStack {
-                        Circle().fill(SenkoColor.ember.opacity(0.10)).frame(width: 220, height: 220)
-                            .blur(radius: 18)
-                        Circle().fill(SenkoColor.ember.opacity(model.running ? 0.28 : 0.16)).frame(width: 128, height: 128)
-                            .scaleEffect(model.running && !reduceMotion ? 1 + CGFloat(input.waveformLevels.max() ?? 0) * 0.25 : 1)
-                            .animation(SenkoMotion.animation(.quick, reduceMotion: reduceMotion), value: input.waveformLevels.max() ?? 0)
-                        // style: exception (Camera and media overlays: the listening orb's waveform glyph, drawn at the orb's size)
-                        Image(systemName: "waveform").font(.system(size: 40, weight: .light)).foregroundStyle(SenkoColor.ember)
-                    }
-                    .accessibilityHidden(true)
-                    Text(model.running ? "Listening…" : "Tap the mic and talk to Senko")
-                        .senkoType(.title).foregroundStyle(SenkoColor.secondary).multilineTextAlignment(.center)
+        VStack(spacing: SenkoSpace.s14) {
+            Image(listening ? model.pose.rawValue : "VoiceWelcome")
+                .resizable().scaledToFit()
+                .frame(maxWidth: SenkoIconSize.hero * 3, maxHeight: SenkoIconSize.hero * 3)
+                .accessibilityHidden(true)
+                .id(listening ? model.pose.rawValue : "VoiceWelcome")
+                .transition(.opacity)
+                .senkoAnimation(.quick, value: model.pose)
+            if listening {
+                AudioWaveformView(levels: input.waveformLevels)
+                    .frame(maxWidth: SenkoIconSize.hero * 5).accessibilityHidden(true)
+            }
+            Text(listening ? "I’m listening" : "Talk to Senko")
+                .senkoType(listening ? .title : .display, emphasis: true)
+            if listening {
+                if !input.liveTranscript.isEmpty {
+                    Text(input.liveTranscript).senkoType(.body).foregroundStyle(SenkoColor.secondary)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, 24)
+            } else {
+                Text("Try “What can I make with eggs, rice and scallions?”")
+                    .senkoType(.body).foregroundStyle(SenkoColor.secondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, SenkoSpace.s32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var turnList: some View {
@@ -1221,7 +1396,15 @@ private struct VoiceSenkoTab: View {
                                 VoiceTurnBubble(turn: turn,
                                                 onReplay: { model.replay(turn) }, onRetry: { model.retry(turn) })
                             }
-                            if model.running, !input.liveTranscript.isEmpty {
+                            if listening {
+                                HStack(spacing: SenkoSpace.s12) {
+                                    Image(model.pose.rawValue)
+                                        .resizable().scaledToFit()
+                                        .frame(width: SenkoIconSize.hero, height: SenkoIconSize.hero)
+                                    AudioWaveformView(levels: input.waveformLevels)
+                                }.accessibilityHidden(true)
+                            }
+                            if listening, !input.liveTranscript.isEmpty {
                                 HStack {
                                     Spacer(minLength: 48)
                                     // style: exception (Chat content: the words being heard, as the person's next message)
@@ -1236,12 +1419,13 @@ private struct VoiceSenkoTab: View {
                     }
                     .defaultScrollAnchor(.bottom)
                     .onChange(of: model.turns) { _, _ in withSenkoAnimation(.standard) { proxy.scrollTo("bottom", anchor: .bottom) } }
+                    .onChange(of: listening) { _, active in if active { proxy.scrollTo("bottom", anchor: .bottom) } }
                     .onChange(of: input.liveTranscript) { _, _ in proxy.scrollTo("bottom", anchor: .bottom) }
                 }
     }
 
     @ViewBuilder private var languageAndNotice: some View {
-        VoiceLanguagePill(code: model.firstLanguage, disabled: model.running || model.busy) { pickingLanguage = true }
+        VoiceLanguagePill(code: model.firstLanguage, short: true, disabled: model.running || model.busy) { pickingLanguage = true }
         if input.permissionDenied {
             voiceNotice(String(localized: "Senko needs microphone access to listen."), openSettings: true)
         } else if let error = model.error ?? input.startError ?? input.transcribeError {
@@ -1308,6 +1492,8 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
     @Published var firstLanguage: String { didSet { languagesChanged() } }
     @Published var secondLanguage: String { didSet { languagesChanged() } }
     @Published var speaker = 0
+    @Published private(set) var pose = VoiceDelivery.Pose.steady
+    private var delivery = VoiceDelivery()
     @Published var meetingTitle = ""
     @Published var transcript = ""
     @Published var notes = ""
@@ -1319,7 +1505,16 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
     @Published var speaking = false
     @Published var savedURL: URL?
     // Meeting UI state lives here so the shared top-bar menu can drive it.
+    enum NotePage { case library, capture, review }
+    @Published var notePage = NotePage.library
+    @Published var recent: [VoiceNoteArchive] = []
+    @Published var archived: VoiceNoteArchive.Document?
+    @Published var confirmNew = false
     @Published var showingNotes = false
+    @Published var recordingBegan: Date?
+    @Published var recorded: TimeInterval = 0
+    private var reading: Task<Void, Never>?
+    var hasDraft: Bool { savedURL == nil && !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     @Published var editingTranscript = false
     @Published var renaming = false
     private var meetingID = UUID().uuidString
@@ -1403,13 +1598,26 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
             MeetingRecordingActivity.shared.onStop = { [weak self] in self?.pause() }
             $running.removeDuplicates().dropFirst().sink { [weak self] running in
                 guard let self else { return }
-                if running { MeetingRecordingActivity.shared.start(title: meetingTitle) }
-                else { MeetingRecordingActivity.shared.end() }
+                if running {
+                    recordingBegan = .now
+                    MeetingRecordingActivity.shared.start(title: meetingTitle)
+                } else {
+                    if let recordingBegan { recorded += max(0, -recordingBegan.timeIntervalSinceNow) }
+                    recordingBegan = nil
+                    MeetingRecordingActivity.shared.end()
+                }
             }.store(in: &subscriptions)
             restoreMeeting()
             persistMeeting()
         }
         if mode == .translate { translator.configure(first: firstLanguage, second: secondLanguage) }
+        if mode == .assistant {
+            input.onListeningSamples = { [weak self] pcm, rate in
+                guard let self, running, !busy, !speaking else { return }
+                delivery.consume(pcm, sampleRate: rate)
+                if pose != delivery.pose { pose = delivery.pose }
+            }
+        }
         input.captureAllowed = { [weak self] in
             guard let self else { return false }
             return self.running && !self.busy && !self.speaking && !self.closed
@@ -1418,7 +1626,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
         input.onTranscript = { [weak self] text in
             guard let self, self.mode == .meeting else { return }
             self.transcript = text
-            self.persistMeeting()
+            self.persistEdit()
         }
         input.$state.removeDuplicates().scan((VoiceInputViewModel.State.waiting, VoiceInputViewModel.State.waiting)) { ($0.1, $1) }
             .sink { [weak self] previous, current in
@@ -1508,6 +1716,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
         guard running, !closed, !busy, !speaking else { return }
         synthesizer.stopSpeaking(at: .immediate)
         input.language = mode == .translate && speaker == 1 ? secondLanguage : firstLanguage
+        if mode == .assistant { delivery = VoiceDelivery(); pose = .steady }
         input.setTranscript(mode == .meeting ? transcript : "")
         input.conversationalCapture = mode != .meeting
         if let io { io.listen() }
@@ -1516,6 +1725,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
 
     func pause() {
         running = false
+        delivery = VoiceDelivery()
         resumeAfterSpeech = false
         restart?.cancel()
         restart = nil
@@ -1554,6 +1764,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
     func close() {
         guard !closed else { return }
         closed = true
+        reading?.cancel()
         stop()
         if mode == .meeting {
             // Preserve visible text immediately, then allow the final flushed segment to finish.
@@ -1584,6 +1795,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
     func clearConversation() {
         stop()
         turns = []
+        speaker = 0
         error = nil
         note = nil
         if mode == .assistant { makeChat() }
@@ -1817,6 +2029,73 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
 
     // MARK: Meeting
 
+    private var archiveDirectory: URL {
+        AIChatViewModel.senkoSharedPersistentDir.appendingPathComponent("Voice")
+    }
+
+    func showLibrary() {
+        if running { pause() }
+        archived = nil
+        notePage = .library
+        let directory = archiveDirectory
+        reading?.cancel()
+        reading = Task {
+            let entries = await Task.detached(priority: .utility) { VoiceNoteArchive.list(in: directory) }.value
+            if !Task.isCancelled { recent = entries }
+        }
+    }
+
+    func openNote(_ entry: VoiceNoteArchive) {
+        if entry.url.standardizedFileURL == savedURL?.standardizedFileURL {
+            archived = nil
+            showingNotes = !notes.isEmpty
+            notePage = .review
+            return
+        }
+        reading?.cancel()
+        reading = Task {
+            do {
+                let document = try await Task.detached(priority: .userInitiated) { try entry.read() }.value
+                guard !Task.isCancelled, notePage == .library else { return }
+                archived = document
+                showingNotes = !document.notes.isEmpty
+                notePage = .review
+            } catch {
+                if !Task.isCancelled { self.error = error.localizedDescription }
+            }
+        }
+    }
+
+    func recordNote() {
+        guard editingAllowed else { return }
+        if notePage == .library && savedURL != nil {
+            newMeeting()
+            guard savedURL == nil else { return }
+        }
+        notePage = .capture
+        showingNotes = false
+        start()
+    }
+
+    func askForNewNote() {
+        if transcript.isEmpty { newMeeting() }
+        else { confirmNew = true }
+    }
+
+    func editTranscript() {
+        notePage = .review
+        showingNotes = false
+        editingTranscript = true
+    }
+
+    func persistEdit() {
+        persistMeeting()
+        if savedURL != nil && !closed {
+            do { try saveMeeting() }
+            catch { self.error = error.localizedDescription }
+        }
+    }
+
     func createNotes() {
         guard !running, !busy, !transcript.isEmpty else { return }
         busy = true; error = nil
@@ -1830,6 +2109,8 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
                 try saveMeeting()
                 busy = false
                 persistMeeting()
+                if archived == nil { showingNotes = true }
+                if notePage == .library { showLibrary() }
             } catch {
                 guard !Task.isCancelled, token == generation else { return }
                 self.error = error.localizedDescription; busy = false
@@ -1861,14 +2142,17 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
         if FileManager.default.fileExists(atPath: url.path) { savedURL = url }
     }
     func newMeeting() {
+        guard editingAllowed else { return }
         stop()
         do {
             if !transcript.isEmpty { try saveMeeting() }
             meetingID = UUID().uuidString
             meetingTitle = ""; transcript = ""; notes = ""; savedURL = nil
             showingNotes = false; editingTranscript = false
+            recorded = 0
             input.clearAndRearm()
             persistMeeting()
+            showLibrary()
         } catch { self.error = error.localizedDescription }
     }
 

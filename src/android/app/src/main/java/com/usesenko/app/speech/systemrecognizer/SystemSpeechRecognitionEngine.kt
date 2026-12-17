@@ -148,6 +148,7 @@ class SystemSpeechRecognitionEngine(private val appContext: Context) : SpeechRec
             try {
                 openPipe()
                 val vad = VoiceActivityDetector(appContext, object : VoiceActivityListener {
+                    override val delivery get() = listener.delivery
                     override fun onVoiceStart() = Unit
                     override fun onVoiceEnd(wav: ByteArray, reason: SegmentEndReason, spokenSeconds: Float) {
                         if (live() && reason == SegmentEndReason.SILENCE_DETECTED) main.post { silenceClosed(spokenSeconds) }

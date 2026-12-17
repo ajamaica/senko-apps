@@ -17,6 +17,7 @@ interface SpeechRecognitionEngine {
     fun clearDegraded() {}
 
     interface Listener {
+        val delivery: VoiceDelivery? get() = null
         fun onPartial(text: String)
         fun onFinal(text: String)
         fun onError(error: RecognitionError, message: String? = null)

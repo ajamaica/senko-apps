@@ -83,6 +83,7 @@ class ProviderSpeechRecognitionEngine(context: Context) : SpeechRecognitionEngin
         val candidates: List<Pair<ProviderInstance, ModelEntry>>,
         val vadMode: Boolean,
     ) : VoiceActivityListener {
+        override val delivery get() = listener.delivery
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val microphone = Any()
         private var detector: VoiceActivityDetector? = null
@@ -99,6 +100,7 @@ class ProviderSpeechRecognitionEngine(context: Context) : SpeechRecognitionEngin
             if (!vadMode) {
                 scope.launch {
                     val result = raw!!.record(
+                        delivery = delivery,
                         ready = { if (accepting()) listener.onReadyForSpeech() },
                         level = { if (accepting()) listener.onRmsDb(it) },
                     )

@@ -315,3 +315,54 @@ final class VoiceTranslatePresentationTests: XCTestCase {
         XCTAssertNil(VoiceTranslateLanguageLabel(code: "ja", locale: Locale(identifier: "en")).detail)
     }
 }
+
+final class VoiceDeliveryTests: XCTestCase {
+    func testReactionsFollowSustainedChangesAndSettleInSilence() {
+        for sampleRate in [16_000, 44_100, 48_000] {
+            var detector = VoiceDelivery()
+            func play(_ frames: Int, _ amplitude: Double, _ frequency: Double = 180) {
+                let samples = (0..<(frames * sampleRate / 20)).map { index in
+                    Float(amplitude * sin(2 * .pi * frequency * Double(index) / Double(sampleRate)))
+                }
+                for start in stride(from: 0, to: samples.count, by: 512) {
+                    let buffer = samples[start..<min(start + 512, samples.count)].withUnsafeBytes { Data($0) }
+                    detector.consume(buffer, sampleRate: Double(sampleRate))
+                }
+            }
+            play(20, 0.1)
+            play(2, 0.5)
+            XCTAssertEqual(detector.pose, .steady)
+            play(15, 0.02)
+            XCTAssertEqual(detector.pose, .soft)
+            play(15, 0.1, 245)
+            XCTAssertEqual(detector.pose, .lively)
+            play(15, 0.1)
+            XCTAssertEqual(detector.pose, .steady)
+            play(15, 0.3)
+            XCTAssertEqual(detector.pose, .lively)
+            play(24, 0)
+            XCTAssertEqual(detector.pose, .steady)
+        }
+    }
+}
+
+final class VoiceNoteArchiveTests: XCTestCase {
+    func testNotesAndTranscriptStaySeparate() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("meeting-\(UUID().uuidString).md")
+        let text = "# Studio\n\n## Actions\nPack paint.\n\n## Transcript\n\nMañana a las 10.\n李: 好。\n"
+        try text.write(to: url, atomically: true, encoding: .utf8)
+        try text.write(to: directory.appendingPathComponent("other.md"), atomically: true, encoding: .utf8)
+        let entries = VoiceNoteArchive.list(in: directory)
+        XCTAssertEqual(entries.count, 1)
+        let entry = try XCTUnwrap(entries.first)
+        XCTAssertEqual(entry.title, "Studio")
+        XCTAssertEqual(entry.preview, "Pack paint.")
+        let doc = try entry.read()
+        XCTAssertEqual(doc.notes, "## Actions\nPack paint.")
+        XCTAssertEqual(doc.transcript, "Mañana a las 10.\n李: 好。")
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
+    }
+}

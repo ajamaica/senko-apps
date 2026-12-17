@@ -32,7 +32,7 @@ internal class ProviderPcmCapture {
         }
     }
 
-    fun record(ready: () -> Unit, level: (Float) -> Unit): Result {
+    fun record(ready: () -> Unit, level: (Float) -> Unit, delivery: VoiceDelivery? = null): Result {
         val pcm = ByteArrayOutputStream()
         try {
             val audio: AudioRecord
@@ -63,6 +63,7 @@ internal class ProviderPcmCapture {
                 if (count < 0) return Result.Failure("AudioRecord read failed: $count")
                 if (count == 0) continue
                 pcm.write(buffer, 0, count)
+                delivery?.samples(buffer, count, 16000)
                 var energy = 0.0
                 for (offset in 0 until count - 1 step 2) {
                     val sample = ((buffer[offset].toInt() and 255) or (buffer[offset + 1].toInt() shl 8)).toShort().toDouble() / 32768.0

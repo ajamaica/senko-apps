@@ -152,6 +152,7 @@ final class VoiceInputViewModel: ObservableObject {
     var idlePauseInterval: TimeInterval = 30
     var keepsRecordingInBackground = false
     var captureAllowed: (() -> Bool)?
+    var onListeningSamples: ((Data, Double) -> Void)?
     var onTranscript: ((String) -> Void)?
 
     /// Sent after the state it describes is in place, so a subscriber may read the view model and act at once.
@@ -848,6 +849,7 @@ extension VoiceInputViewModel: VoiceActivityDelegate {
 
     func voiceActivityDidCapture(pcmData: Data, sampleRate: Double) {
         feedCaptions(pcmData, sampleRate: sampleRate)
+        onListeningSamples?(pcmData, sampleRate)
     }
 
     func voiceActivityInterrupted() {
