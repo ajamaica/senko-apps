@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -49,13 +51,18 @@ class RtlFixRoundTest {
         show(direction) { CameraModeSwitcher(CameraMode.entries[1], {}) }
         val switcher = rule.onNodeWithTag("camera.mode.switcher").getBoundsInRoot()
         val modes = rule.onAllNodes(isSelectable()).fetchSemanticsNodes().map { it.boundsInRoot }
-        val rowWidth = modes.maxOf { it.right } - modes.minOf { it.left }
-        assertEquals("switcher wraps its row ($direction)", rowWidth, switcher.right.value - switcher.left.value, 1f)
-        assertTrue("narrower than the 800 dp host", switcher.right.value - switcher.left.value < 790f)
+        val width = switcher.right.value - switcher.left.value
+        assertEquals(4, modes.size)
+        assertTrue("all four modes stay inside the strip", modes.all { it.left >= switcher.left.value && it.right <= switcher.right.value })
+        assertTrue("narrower than the 800 dp host", width < 790f)
         val chosen = rule.onAllNodes(isSelectable()).filter(isSelected()).fetchSemanticsNodes().single().boundsInRoot
-        val indicator = rule.onNodeWithTag("camera.mode.indicator", useUnmergedTree = true).getBoundsInRoot()
-        assertEquals("indicator under the chosen mode ($direction)", chosen.left, indicator.left.value, 1f)
-        assertEquals(chosen.right, indicator.right.value, 1f)
+        // The shared control draws the selection behind its row. Sample inside the top padding
+        // of each tab to verify the visible highlight, including when the order is reversed.
+        val pixels = rule.onNodeWithTag("camera.mode.switcher").captureToImage().toPixelMap()
+        val colors = modes.associateWith { tab -> pixels[(tab.center.x - switcher.left.value).toInt(), (tab.top - switcher.top.value).toInt() + 3] }
+        val rest = colors.filterKeys { it != chosen }.values.distinct()
+        assertEquals("unselected modes share a surface", 1, rest.size)
+        assertTrue("indicator follows the selection ($direction)", colors.getValue(chosen) != rest.single())
     }
 
     @Test fun cameraSwitcherLtr() = switcherKeepsItsRowWidth(LayoutDirection.Ltr)

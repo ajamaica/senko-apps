@@ -52,18 +52,28 @@ struct SenkoCameraTaskView: View {
     @State private var translationReadiness = CameraTranslationReadiness.unknown
     /// The pair whose Download the user tapped, while the system's sheet is up.
     @State private var downloadingPair: CameraLanguagePair?
-    /// Live results carried into the review so the draft can include them.
+    /// Keep short results compact while allowing longer results to scroll.
     @State private var panelHeight: CGFloat?
     @State private var shutterBlink = false
     @State private var shutterCount = 0
     /// iPhone Duo's outer display: Close and the mode's tools move to the side rail (see `sideRailActions`).
     @State private var sideRail = WindowMetrics.hasSideRail()
-    @Namespace private var modeIndicator
+    @State private var expandedReview = false
+    @State private var fullPhoto = false
+    @State private var sheet: ReviewSheet?
+    @State private var draft = ""
+    @State private var useReference = false
+    @State private var capturedSource: String?
+    private enum ReviewSheet: String, Identifiable {
+        case question, text
+        var id: String { rawValue }
+    }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var liveTranslation: String?
-    /// The review's "Text in photo" row is open (Translate with a live translation keeps the original folded away).
+    /// Live and review both open on the translation when one is available.
     @State private var showsOriginalText = false
-    @State private var arSummary: String?
+    @State private var capturedRuler: CameraARRuler?
+    private var arSummary: String? { capturedRuler?.summary(metric: metric) }
     @AppStorage("cameraTranslationLanguage") private var translationLanguage = Locale.current.localizedString(forLanguageCode: Locale.current.language.languageCode?.identifier ?? "en") ?? "English"
     @AppStorage("cameraTranslationTarget") private var translationTarget = Locale.current.language.languageCode?.identifier ?? "en"
     @AppStorage("cameraMeasureMetric") private var metric = Locale.current.measurementSystem == .metric
@@ -74,7 +84,7 @@ struct SenkoCameraTaskView: View {
         switch mode {
         case .ask: .capture
         case .read, .translate: SenkoLiveTextScanner.isAvailable && !liveTextFailed ? .liveText : .capture
-        case .measure: SenkoARMeasureModel.isSupported ? .augmentedReality : .capture
+        case .measure: SenkoARMeasureModel.isSupported && !useReference ? .augmentedReality : .capture
         }
     }
     private var liveActive: Bool { image == nil && cameraAvailable && authorized && scenePhase == .active }
@@ -146,10 +156,15 @@ struct SenkoCameraTaskView: View {
         }
         .onChange(of: mode) { old, new in
             liveText.selected = nil
+            showsOriginalText = false
+            expandedReview = false
+            focusedField = nil
             // A different camera engine starts fresh, so its predecessor's error no longer applies.
             if backend(for: old) != backend(for: new) { error = nil }
         }
         .onChange(of: translationTarget) { _, target in
+            liveTranslation = nil
+            showsOriginalText = false
             liveText.setTarget(Locale.Language(identifier: target))
             translationLanguage = SenkoTranslationLanguages.displayName(Locale.Language(identifier: target))
         }
@@ -195,6 +210,7 @@ struct SenkoCameraTaskView: View {
                     try SenkoCameraImageProcessor.prepare(data)
                 }.value
                 guard !Task.isCancelled, visible, selection == item else { return }
+                insight = CameraLiveInsight()
                 accept(processed)
             } catch {
                 if !Task.isCancelled, selection == item { self.error = "Couldn’t load the photo. Please try again." }
@@ -209,7 +225,7 @@ struct SenkoCameraTaskView: View {
                 let text = try await SenkoCameraImageProcessor.recognizeText(data)
                 guard !Task.isCancelled, visible, photoID == id else { return }
                 recognizedText = text
-                recognitionMessage = text.isEmpty ? "No readable text found. Retake the photo, enter text below, or let Senko inspect the image." : nil
+                recognitionMessage = text.isEmpty ? "No readable text found. Enter text or continue with the photo." : nil
             } catch {
                 guard !Task.isCancelled, photoID == id else { return }
                 recognitionMessage = "Text recognition wasn’t available. You can enter text or continue with the photo."
@@ -267,7 +283,7 @@ struct SenkoCameraTaskView: View {
                     liveTextFailed = true
                     error = message
                 }
-                .overlay { SenkoLiveTextOverlay(model: liveText, translating: mode == .translate) }
+                .overlay { SenkoLiveTextOverlay(model: liveText, translating: mode == .translate && !showsOriginalText) }
                 .id(previewID)
             case .augmentedReality:
                 SenkoARMeasureView(model: arMeasure).id(previewID)
@@ -341,15 +357,30 @@ struct SenkoCameraTaskView: View {
     @ViewBuilder private func liveTools(compact: Bool) -> some View {
         switch backend {
         case .capture:
-            if !frontCamera {
+            if mode == .measure && SenkoARMeasureModel.isSupported {
+                Button { useReference = false; error = nil } label: {
+                    if compact { CameraCircleLabel(symbol: "arkit") }
+                    else { Label("Live AR", systemImage: "arkit").cameraPill() }
+                }.accessibilityLabel("Live AR").disabled(capturing)
+            } else if !frontCamera {
                 Button { flash.toggle() } label: {
                     CameraCircleLabel(symbol: flash ? "bolt.fill" : "bolt.slash", tint: flash ? .yellow : .white)
                 }.accessibilityLabel(flash ? "Turn flash off" : "Turn flash on")
                     .disabled(frontCamera || !cameraReady || capturing)
             }
         case .liveText:
-            if mode == .translate { languageMenu(compact: compact) }
+            if mode == .translate {
+                if compact { languageMenu(compact: true) }
+                Button { showsOriginalText.toggle() } label: {
+                    CameraCircleLabel(symbol: showsOriginalText ? "translate" : "eye")
+                }
+                .accessibilityLabel(showsOriginalText ? "Show translation" : "Show original")
+                .disabled(liveText.translatedTranscript == liveText.transcript)
+            }
         case .augmentedReality:
+            Button { useReference = true; arMeasure.reset(); error = nil } label: {
+                CameraCircleLabel(symbol: "photo")
+            }.accessibilityLabel("Photo ruler").disabled(capturing)
             Button { metric.toggle(); arMeasure.metric = metric } label: {
                 if compact {
                     CameraCircleText(text: metric ? "cm" : "in")
@@ -554,7 +585,7 @@ struct SenkoCameraTaskView: View {
     }
 
     private func selectedTextCard(_ item: SenkoLiveTextItem) -> some View {
-        let translated = mode == .translate ? liveText.translation(for: item) : nil
+        let translated = mode == .translate && !showsOriginalText ? liveText.translation(for: item) : nil
         let shown = translated ?? item.text
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top) {
@@ -622,6 +653,7 @@ struct SenkoCameraTaskView: View {
 
     private var liveBottomBar: some View {
         VStack(spacing: 14) {
+            if translating && !sideRail { languageMenu(compact: false) }
             if backend == .capture, zoomPresets.count > 1, !frontCamera { zoomChips }
             GlassEffectContainer(spacing: 24) { HStack {
                 leadingControl.frame(width: 64, height: 64)
@@ -631,7 +663,7 @@ struct SenkoCameraTaskView: View {
                 trailingControl.frame(width: 64, height: 64)
             } }
             .padding(.horizontal, 32)
-            liveModePicker
+            modeDock
         }
         .padding(.top, 12).padding(.bottom, 8)
         // style: exception (Camera and media overlays: the bottom bar's dark gradient over the viewfinder)
@@ -696,15 +728,15 @@ struct SenkoCameraTaskView: View {
                 .opacity(mode == .ask ? 1 : 0)
         case .liveText:
             Button {
-                let text = mode == .translate ? liveText.translatedTranscript : liveText.transcript
+                let text = mode == .translate && !showsOriginalText ? liveText.translatedTranscript : liveText.transcript
                 UIPasteboard.general.string = text
                 copiedText = text
             } label: {
-                Image(systemName: copiedText != nil && copiedText == (mode == .translate ? liveText.translatedTranscript : liveText.transcript) ? "checkmark" : "doc.on.doc")
+                Image(systemName: copiedText != nil && copiedText == (mode == .translate && !showsOriginalText ? liveText.translatedTranscript : liveText.transcript) ? "checkmark" : "doc.on.doc")
                     // style: exception (Camera and media overlays: the camera's glass circles over the viewfinder)
                     .font(.title3.weight(.semibold)).frame(width: 52, height: 52)
                     .cameraGlass(Circle())
-            }.accessibilityLabel(mode == .translate ? "Copy all translated text" : "Copy all text")
+            }.accessibilityLabel(mode == .translate && !showsOriginalText ? "Copy all translated text" : "Copy all text")
                 .disabled(liveText.textLines.isEmpty)
         case .augmentedReality:
             Button { arMeasure.finishLine() } label: {
@@ -739,34 +771,18 @@ struct SenkoCameraTaskView: View {
         .accessibilityIdentifier("camera.shutter")
     }
 
-    private var liveModePicker: some View {
-        HStack(spacing: 4) {
-            ForEach(CameraIntent.allCases) { intent in
-                Button { withSenkoAnimation(.standard) { mode = intent } } label: {
-                    Text(LocalizedStringKey(intent.title)).textCase(.uppercase)
-                        .font(SenkoType.footnote.font(emphasis: true)).tracking(1)
-                        // style: exception (Camera and media overlays: the mode strip's labels shrink to keep every mode on the viewfinder)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        // style: exception (Camera and media overlays: the mode strip over the viewfinder)
-                        .foregroundStyle(mode == intent ? SenkoColor.ember : .white)
-                        .padding(.horizontal, 12).frame(minHeight: 36)
-                        .background {
-                            if mode == intent {
-                                // style: exception (Camera and media overlays: the mode strip over the viewfinder)
-                                Capsule().fill(.black.opacity(0.35))
-                                    .matchedGeometryEffect(id: "mode", in: modeIndicator)
-                            }
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }.buttonStyle(.plain)
-                    // The visible title is uppercased; announce the plain mode name. A String
-                    // label, because a Text label picks up the .textCase styling.
-                    .accessibilityLabel(AppLocalized(String.LocalizationValue(intent.title)))
-                    .accessibilityAddTraits(mode == intent ? .isSelected : [])
+    private var modeDock: some View {
+        SenkoModeControl(modes: CameraIntent.allCases.map { intent in
+            let symbol: String = switch intent {
+            case .ask: "bubble.left.and.text.bubble.right"
+            case .read: "text.viewfinder"
+            case .translate: "translate"
+            case .measure: "ruler"
             }
-        }
-        .frame(maxWidth: .infinity)
+            return SenkoMode(id: intent, title: AppLocalized(String.LocalizationValue(intent.title)),
+                             symbol: symbol, accessibilityID: "camera.mode." + intent.rawValue)
+        }, selection: $mode)
+        .padding(.horizontal, SenkoSpace.s16)
         .contentShape(Rectangle())
         .gesture(DragGesture(minimumDistance: 30).onEnded { value in
             let modes = CameraIntent.allCases
@@ -818,13 +834,21 @@ struct SenkoCameraTaskView: View {
             }
         case .liveText:
             capturing = true
-            let translated = mode == .translate ? liveText.translatedTranscript : nil
+            let target = translationTarget
+            let source = liveText.sourceLanguage.map { SenkoTranslationLanguages.displayName($0) }
+            let translated = mode == .translate && liveText.translatedTranscript != liveText.transcript
+                ? liveText.translatedTranscript : nil
             Task {
                 defer { capturing = false }
                 do {
                     let frame = try await liveText.capture()
                     guard let data = frame.jpegData(compressionQuality: 0.92) else { throw SenkoCameraImageProcessor.Failure.encoding }
-                    process(data) { liveTranslation = translated }
+                    process(data) {
+                        if translationTarget == target {
+                            liveTranslation = translated
+                            capturedSource = source
+                        }
+                    }
                 } catch {
                     self.error = "Couldn’t capture the photo. Please try again."
                 }
@@ -835,7 +859,8 @@ struct SenkoCameraTaskView: View {
     }
 
     private func captureMeasurement() {
-        guard let summary = arMeasure.ruler.summary(metric: metric) else { return }
+        let ruler = arMeasure.ruler
+        guard ruler.segmentCount > 0 else { return }
         capturing = true
         Task {
             defer { capturing = false }
@@ -843,7 +868,7 @@ struct SenkoCameraTaskView: View {
                 error = "Couldn’t capture the measurement. Please try again."
                 return
             }
-            process(data) { arSummary = summary }
+            process(data) { capturedRuler = ruler }
         }
     }
 
@@ -866,107 +891,111 @@ struct SenkoCameraTaskView: View {
 
     // MARK: - Review
 
-    /// Immersive review: the photo stays full screen and the request is composed over it.
     private var reviewScreen: some View {
-        NavigationStack {
-            ZStack {
-                // style: exception (Camera and media overlays: the review screen's black backdrop behind the photo)
-                Color.black.ignoresSafeArea()
-                // The photo again, blurred and dimmed, behind everything: a fitted photo no longer floats in a black void.
-                // An overlay of a clear colour, so the filled image takes the screen's size and never widens the stack.
-                if let image {
-                    Color.clear
-                        .overlay { Image(uiImage: image).resizable().scaledToFill().blur(radius: 40, opaque: true) }
-                        .clipped().opacity(0.45)
-                        .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
-                }
-                VStack(spacing: 12) {
-                    reviewTopBar
-                    // The photo takes the space between the controls so nothing covers
-                    // it, which also keeps every point on the photo ruler tappable.
-                    reviewImage
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .padding(.horizontal, 8)
-                        .layoutPriority(-1)
-                    reviewPanel
-                    if let error {
-                        // A key, not a plain string: the message is translated like the live view's.
-                        Label { Text(LocalizedStringKey(error)) } icon: { Image(systemName: "exclamationmark.circle") }
-                            // style: exception (Camera and media overlays: the review error capsule on glass over the photo)
-                            .font(SenkoType.manrope(16, relativeTo: .callout))
-                            .padding(.horizontal, 14).padding(.vertical, 8)
-                            .glassEffect(.regular.tint(SenkoColor.error.opacity(0.35)), in: .capsule)
-                            .accessibilityElement(children: .combine).accessibilityAddTraits(.updatesFrequently)
-                            .padding(.horizontal, 16)
-                    }
-                    composer
-                }
-                .padding(.bottom, 8)
-            }
-            .toolbar(.hidden, for: .navigationBar)
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button { focusedField = nil } label: {
-                        Label("Done", systemImage: "checkmark").labelStyle(.titleAndIcon)
-                    }.frame(minHeight: 44)
-                        .accessibilityLabel("Dismiss keyboard")
-                }
+        GeometryReader { bounds in
+            let size = bounds.size
+            let wide = size.width > size.height && size.width > SenkoControl.hitArea * 11
+            let layout = wide ? AnyLayout(HStackLayout(spacing: SenkoSpace.s0))
+                              : AnyLayout(VStackLayout(spacing: SenkoSpace.s0))
+            layout {
+                preview(topInset: bounds.safeAreaInsets.top, wide: wide)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .layoutPriority(wide ? 0 : -1)
+                reviewTray(height: size.height, wide: wide)
+                    .frame(width: wide ? size.width / 2 : nil)
             }
         }
-        // Retake and Choose a photo stack in the Duo's side rail on its outer display.
+        // style: exception (Camera and media overlays: dark matte behind uncropped images and ruler marks)
+        .background(Color.black.ignoresSafeArea())
         .sideRailActions(sideRail) {
-            GlassEffectContainer(spacing: 12) {
-                VStack(spacing: 12) { retakeButton(compact: true); reviewPhotoPicker }
+            GlassEffectContainer(spacing: SenkoSpace.s12) {
+                VStack(spacing: SenkoSpace.s12) { retakeButton(compact: true); reviewPhotoPicker }
             }
         }
         .tracksSideRail($sideRail)
-        .environment(\.colorScheme, .dark)
-        // style: exception (Camera and media overlays: white review controls with an ember tint over the photo)
-        .foregroundStyle(.white).tint(SenkoColor.ember)
+        .tint(SenkoColor.ember)
         .statusBarHidden()
-    }
-
-    @ViewBuilder private var reviewImage: some View {
-        if let image {
-            if mode == .measure && arSummary == nil {
-                // Sized to the photo so taps map directly onto it.
-                SenkoPhotoRuler(image: image, measurement: $measurement)
-                    .aspectRatio(image.size, contentMode: .fit)
-            } else {
-                Image(uiImage: image).resizable().scaledToFit()
-                    // style: exception (Camera and media overlays: the reviewed photo's own corner and shadow)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    // style: exception (Camera and media overlays: the reviewed photo's own corner and shadow)
-                    .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
-                    .accessibilityLabel("Photo to use in your task")
+        .sheet(item: $sheet) { editSheet($0) }
+        .fullScreenCover(isPresented: $fullPhoto) {
+            if let image {
+                ZStack(alignment: .topTrailing) {
+                    // style: exception (Camera and media overlays: full frame on the photo viewer's black matte)
+                    Color.black.ignoresSafeArea()
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityLabel("Photo to use in your task")
+                    SenkoCircleButton("xmark", label: "Back to review") { fullPhoto = false }
+                        .accessibilityIdentifier("camera.full.close").padding(SenkoSpace.s16)
+                }.environment(\.colorScheme, .dark)
             }
         }
     }
 
-    private var reviewTopBar: some View {
-        VStack(spacing: 12) {
-            if !sideRail {
-                GlassEffectContainer(spacing: 12) {
-                    HStack(spacing: 12) {
-                        retakeButton(compact: false)
-                        Spacer()
-                        reviewPhotoPicker
+    private func preview(topInset: CGFloat, wide: Bool) -> some View {
+        let marking = mode == .measure && capturedRuler == nil
+        let fit = marking || capturedRuler != nil
+        let bleed = !fit && !wide && (image?.size.height ?? 0) > (image?.size.width ?? 0)
+        let top = bleed ? topInset : SenkoSpace.s0
+        let overlap = bleed ? SenkoRadius.sheet : SenkoSpace.s0
+        return ZStack {
+            if let image {
+                if marking {
+                    SenkoPhotoRuler(image: image, measurement: $measurement)
+                        .aspectRatio(image.size, contentMode: .fit)
+                        .padding(.top, sideRail ? SenkoSpace.s0 : SenkoControl.hitArea + SenkoSpace.s16)
+                } else {
+                    Color.clear.overlay {
+                        Image(uiImage: image).resizable()
+                            .aspectRatio(contentMode: fit || image.size.width >= image.size.height ? .fit : .fill)
+                            .accessibilityLabel("Photo to use in your task")
                     }
+                    .clipped().contentShape(Rectangle())
+                    .onTapGesture { focusedField = nil; fullPhoto = true }
+                    .padding(.top, fit && !sideRail ? SenkoControl.hitArea + SenkoSpace.s16 : SenkoSpace.s0)
                 }
             }
-            modeSelector
+            VStack(spacing: SenkoSpace.s0) {
+                if !sideRail {
+                    GlassEffectContainer(spacing: SenkoSpace.s12) {
+                        HStack(spacing: SenkoSpace.s12) {
+                            retakeButton(compact: false)
+                            Spacer()
+                            if !marking && fit { fullPhotoButton }
+                            reviewPhotoPicker
+                        }
+                    }
+                    .padding(.horizontal, SenkoSpace.s16).padding(.top, SenkoSpace.s8)
+                }
+                Spacer(minLength: SenkoSpace.s0)
+                if !marking && (!fit || sideRail) && focusedField == nil {
+                    fullPhotoButton.frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.horizontal, SenkoSpace.s16).padding(.bottom, SenkoSpace.s12)
+                }
+            }
+            .padding(.top, top)
+            .padding(.bottom, overlap)
         }
-        .padding(.horizontal, 16).padding(.top, 8)
+        .clipped()
+        // The portrait photo extends under the camera cutout and the panel’s rounded corners.
+        // Keep all controls, ruler points and annotated images inside the usable area.
+        .padding(.top, -top)
+        .padding(.bottom, -overlap)
+        .environment(\.colorScheme, .dark)
     }
 
-    /// `compact` draws Retake as a circle that fits the Duo's side rail.
+    private var fullPhotoButton: some View {
+        Button { focusedField = nil; fullPhoto = true } label: {
+            CameraCircleLabel(symbol: "arrow.up.left.and.arrow.down.right")
+        }.accessibilityLabel("View full photo").accessibilityIdentifier("camera.full")
+    }
+
     private func retakeButton(compact: Bool) -> some View {
         Button { retake() } label: {
             if compact {
                 CameraCircleLabel(symbol: "arrow.counterclockwise")
             } else {
-                Label("Retake", systemImage: "arrow.counterclockwise").cameraPill()
+                // style: exception (Camera and media overlays: white retake label over the photo, like the adjacent controls)
+                Label("Retake", systemImage: "arrow.counterclockwise").foregroundStyle(.white).cameraPill()
             }
         }
         .accessibilityLabel("Retake")
@@ -979,188 +1008,225 @@ struct SenkoCameraTaskView: View {
         }.accessibilityLabel("Choose a photo").disabled(capturing || saving || loadingPhoto)
     }
 
-    private var modeSelector: some View {
-        HStack(spacing: 2) {
-            ForEach(CameraIntent.allCases) { intent in
-                Button { focusedField = nil; withSenkoAnimation(.standard) { mode = intent } } label: {
-                    // style: exception (Camera and media overlays: the review mode strip on glass over the photo)
-                    Text(LocalizedStringKey(intent.title)).font(SenkoType.manrope(15, relativeTo: .subheadline, medium: true))
-                        // style: exception (Camera and media overlays: the review mode strip's labels shrink to keep every mode on the glass bar)
-                        .lineLimit(1).minimumScaleFactor(0.75)
-                        // style: exception (Camera and media overlays: the review mode strip on glass over the photo)
-                        .foregroundStyle(mode == intent ? SenkoColor.paper : .white)
-                        .padding(.horizontal, 14).frame(minHeight: 36)
-                        .background {
-                            if mode == intent {
-                                Capsule().fill(SenkoColor.ember).matchedGeometryEffect(id: "reviewMode", in: modeIndicator)
-                            }
-                        }
-                        .contentShape(Capsule())
-                }.buttonStyle(.plain)
-                    .accessibilityAddTraits(mode == intent ? .isSelected : [])
+    private func reviewTray(height: CGFloat, wide: Bool) -> some View {
+        let editing = focusedField != nil
+        let fraction = wide ? 1.0 : editing ? 0.82 : expandedReview ? 0.78 : 0.58
+        let limit = height * fraction
+        let inset = wide || editing ? SenkoSpace.s12 : SenkoSpace.s0
+        return VStack(spacing: SenkoSpace.s0) {
+            if !editing && !wide {
+                Button { toggleReview() } label: {
+                    Capsule().fill(SenkoColor.line)
+                        .frame(width: SenkoControl.Circle.diameter, height: SenkoSpace.s4)
+                        .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("camera.expand")
+                .accessibilityLabel(expandedReview ? "Collapse review" : "Expand review")
+                .simultaneousGesture(DragGesture().onEnded { value in
+                    withSenkoAnimation(.standard, reduceMotion: reduceMotion) { expandedReview = value.translation.height < 0 }
+                })
             }
-        }
-        .padding(4)
-        .glassEffect(.regular, in: .capsule)
-        .senkoHaptic(.selection, trigger: mode)
-    }
-
-    /// Mode-specific tools. Ask keeps the photo clear and offers quick questions instead.
-    @ViewBuilder private var reviewPanel: some View {
-        if mode == .ask {
-            askSuggestionsRow
-        } else {
-            let content = VStack(alignment: .leading, spacing: 16) {
-                if mode == .translate { translateReview } else if mode == .read { textReview }
-                if mode == .measure {
-                    if let arSummary { arSummaryReview(arSummary) } else { measurementControls }
+            ScrollView {
+                VStack(alignment: .leading, spacing: SenkoSpace.s10) {
+                    switch mode {
+                    case .ask: askPanel
+                    case .read, .translate: textPanel(showAll: wide || expandedReview)
+                    case .measure:
+                        if let ruler = capturedRuler { arPanel(ruler) } else { measurementControls }
+                    }
+                    if mode != .ask && !question.isEmpty {
+                        SenkoChip(verbatim: question, systemImage: "pencil", isSelected: false) { showEditor(.question) }
+                    }
+                    if let error {
+                        Text(LocalizedStringKey(error)).senkoType(.footnote).foregroundStyle(SenkoColor.error)
+                            .accessibilityAddTraits(.updatesFrequently)
+                    }
+                    if let hint = reviewHint {
+                        Text(hint).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                    }
                 }
-            }
-            .padding(18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // One scroll view sized to its content. Swapping views as the keyboard
-            // appears would recreate the text fields and drop their focus.
-            ScrollViewReader { proxy in
-                ScrollView {
-                    content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
-                }
-                // Opening "Text in photo" brings it into view; it opens below what the panel shows.
-                .onChange(of: showsOriginalText) { _, open in
-                    guard open else { return }
-                    withSenkoAnimation(.standard, reduceMotion: reduceMotion) { proxy.scrollTo(Self.originalTextID, anchor: .bottom) }
-                }
+                .padding(.horizontal, SenkoSpace.s20).padding(.top, inset)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            // Shrinks (and scrolls) when the keyboard leaves less room, so the
-            // composer below never slides under the keyboard.
-            // The Duo's outer display is short: a lower cap leaves the photo room, and the panel scrolls.
-            .frame(minHeight: 0, maxHeight: panelHeight.map { min($0, panelCap) } ?? panelCap)
-            // More below than the panel shows: its last lines fade out, so nothing ends in a half-cut line.
-            .mask {
-                VStack(spacing: 0) {
-                    // style: exception (Camera and media overlays: the review panel's fade mask and glass over the photo)
-                    Color.black
-                    LinearGradient(colors: [.black, .black.opacity((panelHeight ?? 0) > panelCap + 1 ? 0 : 1)],
-                                   startPoint: .top, endPoint: .bottom).frame(height: 28)
+            .scrollDismissesKeyboard(.interactively)
+            .frame(maxHeight: expandedReview || wide ? .infinity : panelHeight)
+            .layoutPriority(-0.5)
+            HStack(spacing: SenkoSpace.s12) {
+                if editing {
+                    SenkoCircleButton("keyboard.chevron.compact.down", label: "Dismiss keyboard") { focusedField = nil }
+                } else if mode != .ask {
+                    SenkoCircleButton("questionmark.bubble", label: "Add a question") { showEditor(.question) }
+                        .accessibilityIdentifier("camera.addQuestion")
                 }
+                Button(action: prepareTask) {
+                    HStack(spacing: SenkoSpace.s10) {
+                        Text(saving ? "Preparing photo" : "Continue to chat")
+                        Image(systemName: "arrow.forward").accessibilityHidden(true)
+                    }.frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.senko(.primary))
+                .disabled(!canUsePhoto)
+                .accessibilityIdentifier("camera.usePhoto")
             }
-            // style: exception (Camera and media overlays: the review panel's fade mask and glass over the photo)
-            .glassEffect(.regular, in: .rect(cornerRadius: 28))
-            .padding(.horizontal, 12)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .padding(.horizontal, SenkoSpace.s20).padding(.vertical, SenkoSpace.s12)
+            if !editing { modeDock.padding(.bottom, SenkoSpace.s8) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: limit, alignment: .bottom)
+        .fixedSize(horizontal: false, vertical: !wide && !expandedReview)
+        .foregroundStyle(SenkoColor.ink)
+        .background {
+            UnevenRoundedRectangle(topLeadingRadius: SenkoRadius.sheet, bottomLeadingRadius: wide ? SenkoRadius.sheet : SenkoRadius.none,
+                                   topTrailingRadius: wide ? SenkoRadius.none : SenkoRadius.sheet)
+                .fill(SenkoColor.paper).ignoresSafeArea(edges: .bottom)
         }
     }
 
-    private var reviewLanguageMenu: some View {
-        Menu {
-            Picker("Translate into", selection: $translationTarget) {
-                ForEach(translationLanguages, id: \.minimalIdentifier) { language in
-                    Text(SenkoTranslationLanguages.displayName(language)).tag(language.minimalIdentifier)
-                }
-            }
-        } label: {
-            HStack(spacing: 8) {
-                // "Spanish → English" when the live view settled on the text's language; the target alone otherwise.
-                if liveTranslation != nil, let source = liveText.sourceLanguage, !liveText.alreadyInTarget {
-                    Text(SenkoTranslationLanguages.displayName(source)).lineLimit(1)
-                    // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-                    Image(systemName: "arrow.forward").font(.caption.weight(.bold)).accessibilityHidden(true)
-                } else {
-                    Image(systemName: "translate").accessibilityHidden(true)
-                }
-                Text(translationLanguage).lineLimit(1)
-                // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-                Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.bold)).accessibilityHidden(true)
-            }
-            // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-            .font(SenkoType.manrope(16, relativeTo: .callout, medium: true))
-            .padding(.horizontal, 14).frame(minHeight: 44)
-            // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-            .background(.white.opacity(0.08), in: Capsule())
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Translate into \(translationLanguage)")
-        .accessibilityIdentifier("camera.translationLanguage")
+    private func toggleReview() {
+        focusedField = nil
+        withSenkoAnimation(.standard, reduceMotion: reduceMotion) { expandedReview.toggle() }
     }
 
-    /// Translate's review: the language chip and Copy on one row, then the result. With a live translation that is the
-    /// result, and the photo's own text folds into a row to open; without one (a photo from the library) the text is.
-    private var translateReview: some View {
-        let translation = liveTranslation.flatMap { $0.isEmpty ? nil : $0 }
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                if translationLanguages.isEmpty {
-                    // No on-device language list (it didn't load): any language Senko can translate into, typed.
-                    TextField("Language", text: $translationLanguage)
-                        .focused($focusedField, equals: .language)
-                        .padding(.horizontal, 14).frame(minHeight: 44)
-                        // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-                        .background(.white.opacity(0.08), in: Capsule())
-                        .accessibilityLabel("Translate into")
-                        .accessibilityIdentifier("camera.translationLanguage")
-                } else {
-                    reviewLanguageMenu
-                    Spacer(minLength: 8)
-                }
-                if let translation { copyCircle(translation, label: "Copy all translated text") }
+    private func showEditor(_ kind: ReviewSheet) {
+        draft = kind == .question ? question : recognizedText
+        sheet = kind
+    }
+
+    private func editSheet(_ editing: ReviewSheet) -> some View {
+        let isText = editing == .text
+        let label: LocalizedStringKey = isText ? "Edit text" : "Add a question"
+        return SenkoSheetScaffold(title: label, close: { sheet = nil }) {
+            SenkoField(label, focused: focusedField != nil, showsLabel: false) {
+                TextEditor(text: $draft)
+                    .focused($focusedField, equals: isText ? .recognizedText : .question)
+                    .scrollContentBackground(.hidden)
+                    .frame(minHeight: SenkoControl.hitArea * (isText ? 5 : 3))
+                    .accessibilityIdentifier(isText ? "camera.recognizedText" : "camera.question")
             }
-            if let translation {
-                // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-                Text(translation).font(SenkoType.manrope(17, relativeTo: .body)).textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("camera.liveTranslation")
-                Button { withSenkoAnimation(.standard, reduceMotion: reduceMotion) { showsOriginalText.toggle() } } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "text.viewfinder").accessibilityHidden(true)
-                        Text("Text in photo")
-                        Spacer(minLength: 8)
-                        // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-                        if recognizing { ProgressView().controlSize(.small) }
-                        // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-                        Image(systemName: "chevron.down").font(.caption.weight(.bold))
-                            .rotationEffect(.degrees(showsOriginalText ? 180 : 0)).accessibilityHidden(true)
+            if isText {
+                Text("Check names, dates, and numbers before continuing.")
+                    .senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+            }
+        } footer: {
+            Button {
+                if isText {
+                    if draft != recognizedText { liveTranslation = nil; showsOriginalText = false }
+                    recognizedText = draft
+                    recognitionMessage = nil
+                } else { question = draft }
+                sheet = nil
+            } label: { Text("Done").frame(maxWidth: .infinity) }
+                .buttonStyle(.senko(.primary))
+                .accessibilityIdentifier("camera.saveEdit")
+        }
+    }
+
+    @ViewBuilder private var askPanel: some View {
+        if focusedField == nil { Text("Ask Senko").senkoType(.title, emphasis: true) }
+        SenkoField("Ask about this photo…", focused: focusedField == .question, showsLabel: false, fieldSpeaks: true) {
+            HStack(spacing: SenkoSpace.s10) {
+                SenkoMark.image(size: .control).foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                TextField("Ask about this photo…", text: $question, axis: .vertical)
+                    .focused($focusedField, equals: .question)
+                    .lineLimit(1...4).accessibilityIdentifier("camera.question")
+            }
+        }
+        if expandedReview || dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: SenkoSpace.s4) { suggestions }
+        } else {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: SenkoSpace.s8) { suggestions }
+            }
+        }
+    }
+
+    private var suggestions: some View {
+        ForEach(askSuggestions, id: \.self) { item in
+            SenkoChip(value: item, isSelected: question == item) {
+                question = question == item ? "" : item
+            }
+        }
+    }
+
+    @ViewBuilder private var reviewLanguage: some View {
+        if translationLanguages.isEmpty {
+            SenkoField("Translate into", focused: focusedField == .language, showsLabel: false) {
+                TextField("Language", text: $translationLanguage)
+                    .focused($focusedField, equals: .language)
+                    .onChange(of: translationLanguage) { _, _ in liveTranslation = nil }
+                    .accessibilityIdentifier("camera.translationLanguage")
+            }
+        } else {
+            Menu {
+                Picker("Translate into", selection: $translationTarget) {
+                    ForEach(translationLanguages, id: \.minimalIdentifier) { language in
+                        Text(SenkoTranslationLanguages.displayName(language)).tag(language.minimalIdentifier)
                     }
-                    // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-                    .font(SenkoType.manrope(15, relativeTo: .subheadline, medium: true))
-                    .frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityValue(showsOriginalText ? Text("Expanded") : Text("Collapsed"))
-                .accessibilityIdentifier("camera.originalToggle")
-                if showsOriginalText { recognizedTextBlock.id(Self.originalTextID) }
-                Text("Translated on this device. Senko will double-check it.")
-                    // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-                    .font(SenkoType.caption.font()).foregroundStyle(.white.opacity(0.65))
-            } else {
-                textReview
+            } label: {
+                HStack(spacing: SenkoSpace.s6) {
+                    if liveTranslation != nil, let capturedSource, capturedSource != translationLanguage {
+                        Text(capturedSource)
+                        Image(systemName: "arrow.forward").senkoIcon(SenkoIconSize.inline)
+                    }
+                    Text(translationLanguage)
+                    Image(systemName: "chevron.down").senkoIcon(SenkoIconSize.small).foregroundStyle(SenkoColor.ember)
+                }
+                .senkoType(.headline).foregroundStyle(SenkoColor.ink)
+                .frame(minHeight: SenkoControl.hitArea)
+            }.accessibilityLabel("Translate into \(translationLanguage)").accessibilityIdentifier("camera.translationLanguage")
+        }
+    }
+
+    @ViewBuilder private func textPanel(showAll: Bool) -> some View {
+        let translated = mode == .translate ? liveTranslation : nil
+        let original = showsOriginalText || translated == nil
+        let value = original ? recognizedText : translated ?? ""
+        HStack(spacing: SenkoSpace.s4) {
+            if mode == .translate { reviewLanguage }
+            else { Text("Text in photo").senkoType(.title, emphasis: true) }
+            Spacer(minLength: SenkoSpace.s0)
+            if original {
+                SenkoCircleButton("pencil", label: "Edit text") { showEditor(.text) }
+                    .disabled(recognizing).accessibilityIdentifier("camera.editText")
             }
+            SenkoCircleButton(copiedText == value ? "checkmark" : "doc.on.doc",
+                              label: original ? "Copy all text" : "Copy all translated text") {
+                UIPasteboard.general.string = value
+                copiedText = value
+            }.disabled(recognizing || value.isEmpty)
+        }
+        if recognizing {
+            Text("Reading text on this device…").senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+        } else if value.isEmpty {
+            Text(LocalizedStringKey(recognitionMessage ?? "No readable text found. Enter text or continue with the photo."))
+                .senkoType(.body).foregroundStyle(SenkoColor.secondary)
+        } else {
+            Text(value).senkoType(.headline, plain: true)
+                .lineLimit(showAll ? nil : 4).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(original ? "camera.source" : "camera.liveTranslation")
+        }
+        if let translated {
+            SenkoChip(showsOriginalText ? "Show translation" : "Show original",
+                      systemImage: showsOriginalText ? "translate" : "eye", isSelected: false) {
+                showsOriginalText.toggle()
+            }
+            .accessibilityIdentifier("camera.originalToggle")
+            if showAll {
+                Text(showsOriginalText ? translationLanguage : String(localized: "Original"))
+                    .senkoType(.footnote, emphasis: true).foregroundStyle(SenkoColor.secondary)
+                Text(showsOriginalText ? translated : recognizedText).senkoType(.body).textSelection(.enabled)
+                Text("Translated on this device. Senko will double-check it.")
+                    .senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+            }
+        } else if mode == .translate && !recognizing {
+            Text("Continue to chat to translate this photo.")
+                .senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
         }
     }
-
-    /// Copy as a 44 pt circle with the camera's check-mark confirmation.
-    private func copyCircle(_ text: String, label: LocalizedStringKey) -> some View {
-        Button {
-            UIPasteboard.general.string = text
-            copiedText = text
-        } label: {
-            Image(systemName: copiedText == text ? "checkmark" : "doc.on.doc")
-                // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-                .font(.system(size: 17, weight: .medium))
-                .frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
-                // style: exception (Camera and media overlays: the review panel's language chip, text and copy circle on glass over the photo)
-                .background(.white.opacity(0.08), in: Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-    }
-
-    private static let originalTextID = "camera.originalText"
-
-    /// The Duo's outer display is short. Text modes get a little more of it than Measure: there the result is the text,
-    /// and the photo is its context.
-    private var panelCap: CGFloat { sideRail ? (textMode ? 290 : 240) : 360 }
 
     private var askSuggestions: [String] {
         var suggestions = [String]()
@@ -1170,103 +1236,54 @@ struct SenkoCameraTaskView: View {
         return suggestions
     }
 
-    private var askSuggestionsRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            GlassEffectContainer(spacing: 8) {
-                HStack(spacing: 8) {
-                    ForEach(askSuggestions, id: \.self) { suggestion in
-                        let chosen = question == suggestion
-                        Button { withSenkoAnimation(.standard) { question = chosen ? "" : suggestion } } label: {
-                            // style: exception (Camera and media overlays: the question chips on glass over the photo)
-                            Text(suggestion).font(SenkoType.manrope(15, relativeTo: .subheadline, medium: true)).lineLimit(1)
-                                .padding(.horizontal, 16).frame(minHeight: 40)
-                                .glassEffect(chosen ? .regular.tint(SenkoColor.ember.opacity(0.55)).interactive() : .regular.interactive(), in: .capsule)
-                        }.buttonStyle(.plain)
-                            .accessibilityAddTraits(chosen ? .isSelected : [])
-                    }
-                }
-                .padding(.horizontal, 16)
+    private func arPanel(_ ruler: CameraARRuler) -> some View {
+        let lines = ruler.lines.filter { $0.count > 1 }
+        let length = lines.map(CameraARRuler.length).reduce(0, +)
+        return VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            HStack {
+                Text("Live AR").senkoType(.headline)
+                Spacer()
+                Picker("Units", selection: $metric) {
+                    Text("cm").tag(true)
+                    Text("in").tag(false)
+                }.pickerStyle(.segmented)
+                    .frame(maxWidth: SenkoControl.hitArea * 3)
             }
-        }
-        // On the Duo the chips would run on under the side rail: there the row ends at its own edge.
-        .scrollClipDisabled(!sideRail)
-        .senkoHaptic(.selection, trigger: question)
-    }
-
-    private var composer: some View {
-        VStack(spacing: 6) {
-            HStack(alignment: .bottom, spacing: 10) {
-                TextField(mode == .ask ? "Ask about this photo…" : "Add a question (optional)", text: $question, axis: .vertical)
-                    .focused($focusedField, equals: .question)
-                    .lineLimit(1...5)
-                    .padding(.horizontal, 18).padding(.vertical, 13)
-                    .frame(minHeight: 50)
-                    // style: exception (Camera and media overlays: the review composer and send circle on glass over the photo)
-                    .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 25))
-                    .accessibilityLabel("Your question, optional")
-                    .accessibilityIdentifier("camera.question")
-                    .submitLabel(.send)
-                Button { focusedField = nil; prepareTask() } label: {
-                    ZStack {
-                        // style: exception (Camera and media overlays: the review composer and send circle on glass over the photo)
-                        Circle().fill(canUsePhoto ? AnyShapeStyle(SenkoColor.ember) : AnyShapeStyle(.white.opacity(0.14)))
-                        // style: exception (Camera and media overlays: the review composer and send circle on glass over the photo)
-                        if saving { ProgressView().tint(SenkoColor.paper) }
-                        else {
-                            // style: exception (Camera and media overlays: the review composer and send circle on glass over the photo)
-                            Image(systemName: "arrow.up").font(.title3.weight(.bold))
-                                // style: exception (Camera and media overlays: the review composer and send circle on glass over the photo)
-                                .foregroundStyle(canUsePhoto ? SenkoColor.paper : .white.opacity(0.4))
-                        }
-                    }
-                    .frame(width: 50, height: 50)
-                    .senkoAnimation(.quick, value: canUsePhoto)
-                }
-                .buttonStyle(ShutterStyle())
-                .disabled(!canUsePhoto)
-                .accessibilityLabel(saving ? "Preparing photo" : "Use photo")
-                .accessibilityIdentifier("camera.usePhoto")
-            }
-            if let hint = reviewHint {
-                // style: exception (Camera and media overlays: the review composer and send circle on glass over the photo)
-                Text(hint).font(SenkoType.caption.font()).foregroundStyle(.white.opacity(0.7))
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                    .transition(.opacity)
-            }
-        }
-        .padding(.horizontal, 16)
-    }
-
-    private func arSummaryReview(_ summary: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("AR measurements", systemImage: "ruler").font(SenkoType.headline.font())
-            // style: exception (Camera and media overlays: the review composer and send circle on glass over the photo)
-            Text(summary).font(SenkoType.manrope(20, relativeTo: .title3, medium: true)).monospacedDigit()
-                .foregroundStyle(SenkoColor.ember)
+            Text(CameraARRuler.format(meters: length, metric: metric))
+                .senkoType(.display, emphasis: true).monospacedDigit()
                 .accessibilityIdentifier("camera.measurementResult")
-            Text("Measured live with augmented reality. Results are estimates.")
-                // style: exception (Camera and media overlays: the review composer and send circle on glass over the photo)
-                .font(SenkoType.caption.font()).foregroundStyle(.white.opacity(0.65))
+            HStack {
+                Text(lines.count > 1 ? "Estimated total" : "Estimated length")
+                    .senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                Spacer()
+                SenkoChip("Details", systemImage: "info.circle", isSelected: expandedReview, action: toggleReview)
+            }
+            if expandedReview {
+                Text(arSummary ?? "").senkoType(.body)
+                Text("Measured live with augmented reality. Results are estimates.")
+                    .senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+            }
         }
     }
 
     /// Shown only when something blocks sending or is in progress.
     private var reviewHint: LocalizedStringKey? {
         if loadingPhoto { return "Preparing your photo…" }
-        if textMode && recognizing { return "Reading text on this device…" }
         if mode == .translate && translationLanguage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return "Choose a language to continue."
         }
-        if mode == .measure && estimate == nil && arSummary == nil { return "Mark four points and enter the reference length." }
         return nil
     }
 
     private func retake() {
         withSenkoAnimation(.standard) { image = nil }
+        showsOriginalText = false
+        expandedReview = false
+        arMeasure.metric = metric
         photoData = nil; selection = nil; error = nil; focusedField = nil
         photoID = UUID(); recognizedText = ""; recognitionMessage = nil
         recognizing = false; measurement.reset(); cameraReady = false
-        arSummary = nil; liveTranslation = nil; arMeasure.reset(); liveText.selected = nil
+        capturedRuler = nil; liveTranslation = nil; arMeasure.reset(); liveText.selected = nil
     }
 
     private func refreshAccess(request: Bool) async {
@@ -1286,86 +1303,51 @@ struct SenkoCameraTaskView: View {
         withSenkoAnimation(.standard) { image = preview }
         photoData = data
         photoID = UUID()
+        recognizing = true
+        expandedReview = false
+        capturedSource = nil
         recognizedText = ""
         recognitionMessage = nil
         measurement.reset()
-        arSummary = nil
+        capturedRuler = nil
         liveTranslation = nil
         showsOriginalText = false
         cameraReady = false
         error = nil
     }
 
-    private var textReview: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Label("Text in photo", systemImage: "text.viewfinder")
-                    .font(SenkoType.headline.font())
-                Spacer()
-                // style: exception (Camera and media overlays: the review panel's text and measuring controls on glass over the photo)
-                if recognizing { ProgressView().accessibilityLabel("Reading text") }
-                else { copyCircle(recognizedText, label: "Copy all text").disabled(recognizedText.isEmpty) }
+    @ViewBuilder private var measurementControls: some View {
+        let count = measurement.points.count
+        HStack(spacing: SenkoSpace.s4) {
+            Text(count < 2 ? "Tap both ends of the known-size reference." : count < 4 ? "Now tap both ends of the object to measure." : "Measurement ready")
+                .senkoType(.headline).accessibilityIdentifier("camera.measurementStep")
+            Spacer(minLength: SenkoSpace.s0)
+            SenkoCircleButton("arrow.uturn.backward", label: "Undo point") { measurement.undo() }.disabled(count == 0)
+            SenkoCircleButton("arrow.counterclockwise", label: "Reset points") { measurement.reset() }.disabled(count == 0)
+        }
+        HStack(spacing: SenkoSpace.s8) {
+            SenkoField("Reference length", focused: focusedField == .reference, showsLabel: false) {
+                TextField("Reference length", text: $referenceLength).keyboardType(.decimalPad).keepsLeftToRight()
+                    .focused($focusedField, equals: .reference).accessibilityIdentifier("camera.referenceLength")
             }
-            recognizedTextBlock
+            Picker("Unit", selection: $measurementUnit) {
+                Text("mm").tag("mm")
+                Text("cm").tag("cm")
+                Text("in").tag("in")
+            }.pickerStyle(.segmented)
+                .frame(maxWidth: SenkoControl.hitArea * 3)
         }
-    }
-
-    /// The photo's text, editable, with what to do when there is none.
-    private var recognizedTextBlock: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            // style: exception (Camera and media overlays: the review panel's text and measuring controls on glass over the photo)
-            if let recognitionMessage { Text(LocalizedStringKey(recognitionMessage)).font(SenkoType.manrope(16, relativeTo: .callout)).foregroundStyle(.white.opacity(0.7)) }
-            TextField("Recognized text", text: $recognizedText, axis: .vertical)
-                .focused($focusedField, equals: .recognizedText)
-                .lineLimit(3...8).padding(14)
-                // style: exception (Camera and media overlays: the review panel's text and measuring controls on glass over the photo)
-                .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
-                .accessibilityLabel("Text in photo, editable")
-                .disabled(recognizing).accessibilityIdentifier("camera.recognizedText")
-            // style: exception (Camera and media overlays: the review panel's text and measuring controls on glass over the photo)
-            Text("Check names, dates, and numbers before continuing.").font(SenkoType.caption.font()).foregroundStyle(.white.opacity(0.65))
+        if let estimate {
+            Text("Estimated length: \(estimate.formatted(.number.precision(.fractionLength(1)))) \(measurementUnit)")
+                .senkoType(.title, emphasis: true).monospacedDigit()
+                .accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("camera.measurementResult")
+        } else if count == 4 {
+            Text("Enter a positive reference length and make sure each pair of points is spaced apart.")
+                .senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
         }
-    }
-
-    private var measurementControls: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(measurement.points.count < 2 ? "Tap both ends of the known-size reference." : measurement.points.count < 4 ? "Now tap both ends of the object to measure." : "Measurement ready")
-                .font(SenkoType.headline.font()).accessibilityIdentifier("camera.measurementStep")
+        if count < 4 || expandedReview {
             Text("Keep the reference and object flat in the same plane. Photograph them straight on.")
-                // style: exception (Camera and media overlays: the review panel's text and measuring controls on glass over the photo)
-                .font(SenkoType.manrope(16, relativeTo: .callout)).foregroundStyle(.white.opacity(0.7))
-            // style: exception (Camera and media overlays: the review panel's text and measuring controls on glass over the photo)
-            Text("Reference length").font(SenkoType.manrope(15, relativeTo: .subheadline, medium: true))
-            HStack(spacing: 12) {
-                TextField("e.g. 10", text: $referenceLength).keyboardType(.decimalPad).keepsLeftToRight()
-                    .focused($focusedField, equals: .reference)
-                    .padding(.horizontal, 14).frame(minHeight: 44)
-                    // style: exception (Camera and media overlays: the review panel's text and measuring controls on glass over the photo)
-                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
-                    .accessibilityLabel("Reference length").accessibilityIdentifier("camera.referenceLength")
-                Picker("Unit", selection: $measurementUnit) {
-                    Text("mm").tag("mm")
-                    Text("cm").tag("cm")
-                    Text("in").tag("in")
-                }.pickerStyle(.menu).frame(minWidth: 64, minHeight: 48)
-            }
-            if let estimate {
-                Text("Estimated length: \(estimate.formatted(.number.precision(.fractionLength(1)))) \(measurementUnit)")
-                    // style: exception (Camera and media overlays: the review panel's text and measuring controls on glass over the photo)
-                    .font(SenkoType.manrope(20, relativeTo: .title3, medium: true)).monospacedDigit().foregroundStyle(SenkoColor.ember)
-                    .accessibilityAddTraits(.updatesFrequently).accessibilityIdentifier("camera.measurementResult")
-            } else if measurement.points.count == 4 {
-                Text("Enter a positive reference length and make sure each pair of points is spaced apart.")
-                    // style: exception (Camera and media overlays: the review panel's text and measuring controls on glass over the photo)
-                    .font(SenkoType.manrope(16, relativeTo: .callout)).foregroundStyle(.white.opacity(0.7))
-            }
-            HStack {
-                Button { measurement.undo() } label: { Label("Undo point", systemImage: "arrow.uturn.backward") }
-                    .disabled(measurement.points.isEmpty)
-                Spacer()
-                Button { measurement.reset() } label: { Label("Reset points", systemImage: "arrow.counterclockwise") }
-                    .disabled(measurement.points.isEmpty)
-            }.buttonStyle(.senko(.secondary, size: .compact))
+                .senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
         }
     }
 
@@ -1405,7 +1387,7 @@ private struct SenkoPhotoRuler: View {
             let rect = CameraMeasurement.imageRect(imageSize: image.size, container: geometry.size)
             ZStack(alignment: .topLeading) {
                 Image(uiImage: image).resizable().scaledToFit()
-                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 Path { path in
                     for pair in [0, 2] where measurement.points.count > pair + 1 {
                         path.move(to: display(measurement.points[pair], in: rect))
