@@ -796,7 +796,7 @@ struct DeckScreen: View {
 
     private var titleRow: some View {
         // The editors' shared title row (as Docs and Sheets).
-        SenkoEditorTitle(title: model.title, state: saveState, stateIsError: model.saveFailed) {
+        SenkoEditorTitle(app: .slides, title: model.title, state: saveState, stateIsError: model.saveFailed) {
             afterFormat { renamingTitle = true }
         }
         .hoverEffect(.highlight)

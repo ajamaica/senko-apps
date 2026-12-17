@@ -99,7 +99,6 @@ import CoreSpotlight
             }
             .fullScreenCover(item: $presentation.webApp) { webApp in
                 WebAppWebViewScreen(shortcut: webApp.shortcut, resolved: webApp.resolved)
-                    .ignoresSafeArea()
                     .statusBarHidden(true)
             }
             .alert(AppLocalized("Source file no longer exists"), isPresented: $presentation.webAppMissing) {

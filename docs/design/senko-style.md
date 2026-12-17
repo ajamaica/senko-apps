@@ -289,6 +289,31 @@ over; the Project 3 clean-up moved their call sites onto it.
   are gone (Project 3); every caller is a `SenkoActionButton`. The old `SuiteCreateButton` is now a primary
   `SenkoActionButton` with the add glyph.
 
+### Navigation bars
+
+- Use Close at the reading start of a workspace, Back for a pushed screen and Done when the action commits
+  a change. Keep native back gestures, unsaved-edit prompts and split-view sidebar controls. Put the most
+  frequent action before More at the reading end. Preserve Stop during loading.
+- Centre the title group in its pane. Use `headline` for the title and `caption` for context.
+  Android's `SenkoNavigationBar` uses 16 side and 8 vertical insets around a minimum 48 row.
+  The larger action group plus an 8 gap determines how much room to reserve on both sides.
+  When the title needs more room it moves below the buttons. The bar handles safe drawing insets unless
+  the host already does so (`insetTop = false`). Mirror the actions in RTL.
+- On iOS use the inline navigation title or a principal item. Honour the system title width during
+  interactive navigation. Keep Duo's hardware rail on the physical right, with exit first and actions
+  in reading order. Keep titles and controls clear of a book fold.
+- Use `SenkoNavigationPicker` for Chat's model button. Show the title, model and disclosure in one capsule
+  with a minimum 48 touch area. Keep the floating glass treatment on Duo. Static titles have no capsule.
+- In Files, Select changes to Done and Select all takes the place of More. Show the count in the title.
+  Keep Copy and Move in the bottom bar.
+- In app previews, show a local name and Local app only for local files. For websites use the current
+  host above the page name or Web preview. Preserve the private indicator and address confirmation.
+  Both platforms use `SenkoPreviewTitle`. A saved app gets floating Close and More over the page, with both buttons
+  clear of the safe edges. Use `SenkoOverlayCircle` on iOS for a native menu or action, and
+  `SenkoCircleButton` in overlay colours on Android. Keep the page interactive between them.
+- Preserve Home's wordmark and History drawer, browser address field, native sheets, media controls,
+  and editor ribbons. Keep layout-specific tools in the editor to protect the canvas.
+
 ### SenkoCircleButton and SenkoCloseButton
 - **Use for:** close, back, add, pencil and more as a circle in a bar or sheet corner.
 - **Look:** 40 circle, 18 glyph, 48 touch area, `surface` fill, `line` hairline.
@@ -888,8 +913,10 @@ over; the Project 3 clean-up moved their call sites onto it.
   `SenkoEditorMetrics` (tool 44, field 44, tool row 52, stacked label line 13).
 - **Editor header and title:** `SenkoEditorHeader(leading) { actions }`, the close button at the start and
   `SenkoIconButton`s at the end, 4 from the edges, no fill of its own. `SenkoEditorTitle(title, state,
-  stateIsError, clickLabel, tag) { rename }`: the title in `title` emphasis ink on one line, the save state in
-  `footnote` `secondary` (`error` when it failed), at least 48 tall; a tap renames.
+  stateIsError, clickLabel, tag, app) { rename }` wraps `SenkoDocumentHeading` in a rename target at least
+  48 tall. Centre the filename in `headline` above the app glyph, name and save state in `caption`.
+  Use `error` for a failed save. At large sizes allow two title lines and put the state on its own line.
+  Sheets uses the heading alone when the name has no action.
 - **Keyboard bar:** `SenkoKeyboardBar(toolsTag, trailing) { tools }`, 12 sides and 6 top and bottom; the tools
   scroll sideways in their own row and `trailing` (Ask Senko) stays at the end.
 - **Tools:** `SenkoToolButton(icon, contentDescription, on, onClick, filled, enabled, selectedTrait)`, a 44 tile in a 44 slot (the ribbons'
@@ -934,9 +961,10 @@ over; the Project 3 clean-up moved their call sites onto it.
 - **Use for:** the chrome around Docs' and Sheets' content, in `SenkoEditorChrome.swift`. The page and the grid stay
   the editor's own; the keyboard bar (the system `UIToolbar` input accessory) and a panel's tabs (the system segmented
   `Picker`) are system chrome and have no drawn component.
-- **Title:** `SenkoEditorTitle(title:state:stateIsError:action:)`: the name in `title` `ink` on one line, the save
-  state in `footnote` (`secondary`, `error` when saving failed), the whole row one plain button (a tap renames). At the
-  accessibility sizes the state goes under the name, which takes up to two lines. The same row in Docs, Slides and Sheets.
+- **Title:** `SenkoEditorTitle(app:title:state:stateIsError:action:)` centres the filename in `headline` ink.
+  Use a small ember glyph and app name for Docs, Sheets and Slides beside the save state in `caption`
+  (`secondary` or `error`). At accessibility sizes allow two lines of `title` and stack the context in
+  `footnote`. The row is one rename button.
 - **Ask pill:** `SenkoAskPill(working:action:)`: Ask Senko at the end of an editor's ribbon tab row (Docs, Slides,
   Sheets), the ember Senko mark and "Ask Senko" in ember `body` emphasis on an ember capsule at `opacity.toneFill`, at
   least 44 tall; `working` turns the mark's ring. While the ribbon shows, the editor's bar and Duo's rail have no Ask.

@@ -99,16 +99,16 @@ struct SenkoVoiceView: View {
     }
 
     private var topBar: some View {
-        HStack {
+        HStack(spacing: SenkoSpace.s8) {
             if !sideRail { closeButton }
-            Spacer(minLength: 8)
-            Text(tab.title).senkoType(.headline).lineLimit(1).accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 8)
+            Text(tab.title).senkoType(.headline).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
             if !sideRail { moreMenu }
         }
-        .frame(minHeight: 48)
+        .frame(minHeight: SenkoControl.hitArea)
         .foregroundStyle(SenkoColor.ink)
-        .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
+        .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8)
     }
 
     private var closeButton: some View {

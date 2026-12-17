@@ -1,5 +1,12 @@
 package com.usesenko.app.webapp
 
+import com.usesenko.app.ui.theme.LocalSenkoPalette
+import com.usesenko.app.ui.components.SenkoCloseButton
+import com.usesenko.app.ui.components.SenkoMenuItem
+import com.usesenko.app.ui.components.SenkoMenu
+import com.usesenko.app.ui.components.SenkoCircleColors
+import com.usesenko.app.ui.components.SenkoCircleButton
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -26,7 +33,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -34,9 +40,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
@@ -175,7 +179,9 @@ class WebAppActivity : ComponentActivity() {
     private fun revealControls() { controlsVisible = true; interaction++ }
 
     @Composable private fun LocalPage(file: File, session: String?) {
-        LaunchedEffect(interaction) {
+        var menu by remember(file) { mutableStateOf(false) }
+        LaunchedEffect(interaction, menu) {
+            if (menu) return@LaunchedEffect
             controlsVisible = true
             delay(4_000)
             controlsVisible = false
@@ -183,24 +189,29 @@ class WebAppActivity : ComponentActivity() {
         // style: exception (Document and canvas content: the web app's page canvas, white as a browser's until the page paints)
         Box(Modifier.fillMaxSize().background(Color.White)) {
             AndroidView(factory = { context -> createWebView(context, file, session).also { webView = it } }, modifier = Modifier.fillMaxSize())
-            val status = if (fullscreen) 0.dp else WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+            // Only the two circles consume taps. The app keeps the space between them.
             AnimatedVisibility(
                 visible = controlsVisible,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = status + 12.dp),
+                modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
                 enter = SenkoMotion.fadeIn(), exit = SenkoMotion.fadeOut(),
             ) {
-                Row(
-                    // style: exception (Camera and media overlays: the dark control pill over the full-screen web app)
-                    Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(28.dp))
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Action(Icons.Outlined.Close, R.string.webapp_action_close) { finish() }
-                    Action(Icons.Outlined.Refresh, R.string.webapp_action_reload) { reload() }
-                    Action(if (fullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
-                        if (fullscreen) R.string.webapp_action_exit_fullscreen else R.string.webapp_action_fullscreen) { updateFullscreen(!fullscreen) }
-                    Action(Icons.Outlined.Share, R.string.webapp_action_share) { export(file, share = true) }
-                    Action(Icons.Outlined.OpenInBrowser, R.string.webapp_action_open_browser) { export(file, share = false) }
+                // style: exception (Camera and media overlays: keep controls legible over arbitrary full-screen app content)
+                val palette = LocalSenkoPalette.current
+                val overlay = SenkoCircleColors(palette.overlay, palette.onOverlay, palette.scrim)
+                Row(Modifier.fillMaxWidth().padding(horizontal = SenkoSpace.s16, vertical = SenkoSpace.s8),
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    SenkoCircleButton(Icons.Outlined.Close, stringResource(R.string.webapp_action_close), { finish() }, colors = overlay)
+                    Box {
+                        SenkoCircleButton(Icons.Outlined.MoreHoriz, stringResource(R.string.webpreview_more), { menu = true }, colors = overlay)
+                        SenkoMenu(menu, { menu = false }, alignEnd = true) {
+                            fun perform(action: () -> Unit) { menu = false; revealControls(); action() }
+                            SenkoMenuItem(stringResource(R.string.webapp_action_reload), { perform { reload() } }, icon = Icons.Outlined.Refresh)
+                            SenkoMenuItem(stringResource(if (fullscreen) R.string.webapp_action_exit_fullscreen else R.string.webapp_action_fullscreen),
+                                { perform { updateFullscreen(!fullscreen) } }, icon = if (fullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen)
+                            SenkoMenuItem(stringResource(R.string.webapp_action_share), { perform { export(file, share = true) } }, icon = Icons.Outlined.Share)
+                            SenkoMenuItem(stringResource(R.string.webapp_action_open_browser), { perform { export(file, share = false) } }, icon = Icons.AutoMirrored.Outlined.OpenInNew)
+                        }
+                    }
                 }
             }
             SenkoPassingNoteHost(notes, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars)
@@ -208,17 +219,9 @@ class WebAppActivity : ComponentActivity() {
         }
     }
 
-    @Composable private fun Action(icon: ImageVector, label: Int, action: () -> Unit) {
-        // style: exception (Camera and media overlays: a control of the pill over the full-screen web app, kept at its 40 dp)
-        IconButton(onClick = { revealControls(); action() }, modifier = Modifier.size(40.dp)) {
-            // style: exception (Camera and media overlays: white glyphs over the full-screen web app)
-            Icon(icon, contentDescription = stringResource(label), tint = Color.White, modifier = Modifier.size(24.dp))
-        }
-    }
-
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable private fun MissingPage(session: String?) {
-        Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.webapp_activity_label)) }) }) { insets ->
+        Scaffold(topBar = { SenkoNavigationBar(title = { Text(stringResource(R.string.webapp_activity_label)) }, navigationIcon = { SenkoCloseButton({ finish() }) }) }) { insets ->
             Box(Modifier.fillMaxSize().padding(insets).padding(SenkoSpace.s24), contentAlignment = Alignment.Center) {
                 SenkoSectionEmpty(
                     title = stringResource(R.string.webapp_source_missing_title),

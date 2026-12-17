@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.components.SenkoCircleButton
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.components.SenkoIconButton
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -26,8 +28,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -109,12 +109,12 @@ fun LicensesScreen(onBack: () -> Unit) {
     Scaffold(
         modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("licenses.screen"),
         topBar = {
-            TopAppBar(
+            SenkoNavigationBar(
                 title = { Text(stringResource(R.string.licenses_title)) },
                 navigationIcon = {
-                    SenkoIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack, selected = null)
+                    SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack)
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+
             )
         },
         containerColor = MaterialTheme.colorScheme.background,

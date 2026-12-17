@@ -1,5 +1,6 @@
 package com.usesenko.app.office.ui
 
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.ui.components.SenkoDialog
@@ -68,8 +69,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -80,7 +79,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.semantics.semantics
@@ -293,14 +291,14 @@ private fun DocumentsList(onClose: () -> Unit, open: (File) -> Unit) {
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         // iOS's bar: the X on the left, New / Import on the right, then the large title and the switch.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            com.usesenko.app.ui.components.SenkoCloseButton(onClose, Modifier.padding(start = 12.dp).testTag("office.close"))
-            Text(stringResource(when(tab) { OfficeTab.DOCS -> R.string.office_documents_title; OfficeTab.SHEETS -> R.string.office_tab_sheets; OfficeTab.SLIDES -> R.string.office_tab_slides }),
-                Modifier.weight(1f).padding(horizontal = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                style = MaterialTheme.typography.titleMedium, maxLines = 2)
+        SenkoNavigationBar(
+            title = { Text(stringResource(when (tab) { OfficeTab.DOCS -> R.string.office_documents_title; OfficeTab.SHEETS -> R.string.office_tab_sheets; OfficeTab.SLIDES -> R.string.office_tab_slides })) },
+            insetTop = false,
+            navigationIcon = { com.usesenko.app.ui.components.SenkoCloseButton(onClose, Modifier.testTag("office.close")) },
+        ) {
             Box {
                 com.usesenko.app.ui.components.SenkoCircleButton(Icons.Outlined.Add, stringResource(R.string.office_new_or_import), { addMenu = true },
-                    Modifier.padding(end = 12.dp).testTag("office.add"))
+                    Modifier.testTag("office.add"))
                 // A popup is a window of its own: its tags need their own resource-id switch.
                 SenkoMenu(expanded = addMenu, onDismissRequest = { addMenu = false },
                     modifier = Modifier.semantics { testTagsAsResourceId = true }, minWidth = 112.dp, alignEnd = true) {

@@ -84,19 +84,16 @@ struct SenkoLinkPreviewView: View {
                 if let error = holder.loadError { WebLoadErrorOverlay(error: error, onRetry: holder.retryFailedLoad) }
             }
             .ignoresSafeArea(.keyboard)
-            .navigationTitle(title)
+            .navigationTitle(OpenInBrowserConfirmation.shownHost(shownAddress))
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             // Keeps the title centred on the Duo's outer display, where the bar has no leading item.
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    HStack(spacing: 4) {
-                        if showsAddress { Image(systemName: "globe").senkoIcon(SenkoIconSize.small).foregroundStyle(SenkoColor.secondary) }
-                        Text(verbatim: title).senkoType(.headline).lineLimit(1).truncationMode(showsAddress ? .head : .middle)
-                    }
-                    .environment(\.layoutDirection, showsAddress ? .leftToRight : layoutDirection)
-                    .accessibilityIdentifier(showsAddress ? "preview-address" : "preview-title")
+                    SenkoPreviewTitle(host: OpenInBrowserConfirmation.shownHost(shownAddress),
+                                      detail: showsAddress || holder.pageTitle.isEmpty ? nil : holder.pageTitle)
+                        .accessibilityIdentifier(showsAddress ? "preview-address" : "preview-title")
                 }
             }
             .safeAreaInset(edge: .top, spacing: 0) { if holder.isPrivate { PrivatePreviewStrip(scope: recordScope) { browserRequest = holder.webView.url ?? url } } }

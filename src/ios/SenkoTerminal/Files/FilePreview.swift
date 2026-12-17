@@ -80,22 +80,27 @@ struct FilePreviewSheet: View {
                 .navigationTitle(item.name)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button { dismiss() } label: { Label("Done", systemImage: "checkmark") }
-                    }
-                    if let openInApp, !item.isDirectory, let app = OfficeApp.of(item.url.resolvingSymlinksInPath()) {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button(app.openTitle, action: openInApp)
-                                .accessibilityIdentifier("files.preview.openInApp")
+                    ToolbarItem(placement: .principal) {
+                        if kind == .html {
+                            SenkoPreviewTitle(local: item.name)
+                        } else {
+                            Text(verbatim: item.name).senkoType(.headline).lineLimit(1).truncationMode(.middle)
                         }
+                    }
+                }
+                .previewDetailBar(onClose: { dismiss() }) {
+                    if let openInApp, !item.isDirectory, let app = OfficeApp.of(item.url.resolvingSymlinksInPath()) {
+                        Button(action: openInApp) { SenkoCircleLabel(symbol: "arrow.up.forward.app") }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(verbatim: app.openTitle))
+                            .accessibilityIdentifier("files.preview.openInApp")
                     }
                     if kind == .markdown, failure == nil {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button { showSource.toggle() } label: {
-                                showSource ? Label("Show formatted", systemImage: "doc.richtext")
-                                    : Label("Show source", systemImage: "chevron.left.forwardslash.chevron.right")
-                            }
+                        Button { showSource.toggle() } label: {
+                            SenkoCircleLabel(symbol: showSource ? "doc.richtext" : "chevron.left.forwardslash.chevron.right")
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(showSource ? Text("Show formatted") : Text("Show source"))
                     }
                 }
         }

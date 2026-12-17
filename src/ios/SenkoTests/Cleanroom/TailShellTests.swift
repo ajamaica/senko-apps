@@ -110,7 +110,7 @@ final class TailShellTests: XCTestCase {
         return nil
     }
 
-    func testHoles3to6_actionsButtonIs44PointsAndInsetFromTheSafeArea() async throws {
+    func testSavedAppActionsKeepThePageClearAndRespectTheSafeArea() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tail-shell-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -130,20 +130,20 @@ final class TailShellTests: XCTestCase {
             if button == nil { try await Task.sleep(nanoseconds: 50_000_000) }
         }
         let found = try XCTUnwrap(button, "the saved app shows its actions button")
-        let container = try XCTUnwrap(found.superview)
-        let screen = try XCTUnwrap(container.superview)
-        window.layoutIfNeeded()
-        XCTAssertEqual(container.bounds.size, CGSize(width: 44, height: 44))
-        XCTAssertEqual(found.frame, container.bounds, "the button fills the container")
-        let safe = screen.safeAreaLayoutGuide.layoutFrame
-        XCTAssertEqual(container.frame.maxX, safe.maxX - 18, accuracy: 0.5)
-        XCTAssertEqual(container.frame.maxY, safe.maxY - 18, accuracy: 0.5)
-        XCTAssertEqual(container.layer.shadowOpacity, 0.3, accuracy: 0.001)
-        XCTAssertEqual(container.layer.shadowRadius, 12)
-        XCTAssertEqual(container.layer.shadowOffset, CGSize(width: 0, height: 4))
-        XCTAssertEqual(container.layer.shadowColor, UIColor.black.cgColor)
-        let blur = try XCTUnwrap(container.subviews.first { $0 is UIVisualEffectView })
-        XCTAssertEqual(blur.frame, container.bounds, "the blur fills the container")
+        let close = try XCTUnwrap(find(UIButton.self, in: window) { $0.accessibilityLabel == AppLocalized("Close") })
+        let target = CGSize(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+        XCTAssertEqual(found.bounds.size, target)
+        XCTAssertEqual(close.bounds.size, target)
+        let safe = window.safeAreaLayoutGuide.layoutFrame
+        let left = close.convert(close.bounds, to: window)
+        let right = found.convert(found.bounds, to: window)
+        XCTAssertFalse(left.intersects(right))
+        XCTAssertEqual(min(left.minX, right.minX), safe.minX + SenkoSpace.s16, accuracy: 1)
+        XCTAssertEqual(max(left.maxX, right.maxX), safe.maxX - SenkoSpace.s16, accuracy: 1)
+        XCTAssertEqual(left.minY, safe.minY + SenkoSpace.s8, accuracy: 1)
+        XCTAssertEqual(left.minY, right.minY, accuracy: 1)
+        XCTAssertTrue(found.showsMenuAsPrimaryAction)
+        XCTAssertEqual(found.menu?.children.map(\.title), [AppLocalized("Reload"), AppLocalized("Share")])
     }
 
     // MARK: Hole 8 — launcher category names

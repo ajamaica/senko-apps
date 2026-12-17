@@ -252,10 +252,13 @@ struct SenkoHTMLPreviewView: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .principal) {
-                        Button { fullPath.toggle() } label: {
-                            Text(verbatim: fullPath ? Self.chatRelativeName(fileURL) : title).senkoType(.headline).foregroundStyle(ChatColors.primaryText)
-                                .lineLimit(1).truncationMode(.middle)
-                        }.buttonStyle(.plain)
+                        if let address = URL(string: holder.currentURL), address.host != nil, !address.isFileURL {
+                            SenkoPreviewTitle(host: OpenInBrowserConfirmation.shownHost(address))
+                        } else {
+                            Button { fullPath.toggle() } label: {
+                                SenkoPreviewTitle(local: fullPath ? Self.chatRelativeName(fileURL) : title)
+                            }.buttonStyle(.plain)
+                        }
                     }
                 }
                 .previewDetailBar(onClose: { dismiss() }) {
@@ -354,15 +357,9 @@ private func previewCloseButton(_ action: @escaping () -> Void) -> some View {
     Button(action: action) { SenkoCircleLabel(symbol: "xmark") }.buttonStyle(.plain).accessibilityLabel(Text(AppLocalized("Close")))
 }
 
-/// The ⋯ of a preview sheet's More menu: a bare glyph in the bar, the rail's icon circle on iPhone Duo's outer display.
 struct PreviewMoreIcon: View {
-    @Environment(\.isInSideRail) private var inSideRail
     var body: some View {
-        Group {
-            if inSideRail { SenkoCircleLabel(symbol: "ellipsis") }
-            else { Image(systemName: "ellipsis.circle") }
-        }
-        .accessibilityLabel(Text(AppLocalized("More")))
+        SenkoCircleLabel(symbol: "ellipsis").accessibilityLabel(Text(AppLocalized("More")))
     }
 }
 
@@ -385,7 +382,7 @@ private struct PreviewDetailBar<Trailing: View>: ViewModifier {
             .toolbar {
                 if !sideRail {
                     ToolbarItem(placement: .topBarLeading) { previewCloseButton(onClose) }.sharedBackgroundVisibility(.hidden)
-                    ToolbarItemGroup(placement: .topBarTrailing) { trailing }
+                    ToolbarItemGroup(placement: .topBarTrailing) { trailing }.sharedBackgroundVisibility(.hidden)
                 }
             }
             .sideRailActions(sideRail) {

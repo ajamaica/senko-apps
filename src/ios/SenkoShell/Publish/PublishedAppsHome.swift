@@ -125,7 +125,7 @@ struct PublishedAppsSheet: View {
                 if let model { PublishedAppsView(model: model()) } else { PublishedAppsView() }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarLeading) {
                     if !sideRail { closeButton }
                 }.sharedBackgroundVisibility(.hidden)
             }

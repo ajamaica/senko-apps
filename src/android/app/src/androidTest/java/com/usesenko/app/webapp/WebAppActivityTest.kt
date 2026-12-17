@@ -1,5 +1,6 @@
 package com.usesenko.app.webapp
 
+import com.usesenko.app.ui.preview.RecordProfiles
 import android.content.Intent
 import android.net.Uri
 import android.view.MotionEvent
@@ -34,15 +35,20 @@ class WebAppActivityTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
     private fun label(id: Int) = context.getString(id)
-    private data class Geometry(val width: Float, val density: Float)
+    private data class Geometry(val density: Float)
     private fun observe(name: String, fields: Map<String, Any>, geometry: Geometry? = null) {
         val actual = JSONObject(fields)
         android.util.Log.i("SenkoWebAppCheck", "$name|$actual")
         if (InstrumentationRegistry.getArguments().getString("webAppRecord") == "true") return
         val expected = instrumentation.context.assets.open("web-app-activity.json").bufferedReader().use { JSONObject(it.readText()).getJSONObject(name) }
-        // Back restores system bars in the original but leaves a stale Exit label.
-        // The replacement must present a consistent, windowed toolbar.
-        if (name == "fullscreenBack") expected.put("labels", expected.getString("labels").replace("Exit fullscreen", "Enter fullscreen"))
+        // With no isolated profiles, the saved app must block every off-origin main-frame request.
+        if (name == "navigation" && !RecordProfiles.support().usable) {
+            for (scheme in listOf("about", "custom", "data", "file", "http", "https", "mailto")) {
+                expected.put("$scheme-intercepted", true)
+                expected.put("$scheme-status", 404)
+                expected.put("$scheme-mime", "text/plain")
+            }
+        }
         assertEquals(name, expected.keys().asSequence().toSet(), actual.keys().asSequence().toSet())
         expected.keys().forEach { key ->
             if (key == "closeBounds") {
@@ -50,12 +56,12 @@ class WebAppActivityTest {
                 val before = expected.getString(key).split(',').map(String::toFloat)
                 val after = actual.getString(key).split(',').map(String::toFloat)
                 // Original capture: 1080px wide at 420dpi. Compare logical offsets
-                // from center/status inset, not the current device's raw pixels.
+                // from the leading edge/status inset, not the current device's raw pixels.
                 val baselineDensity = 420f / 160f
-                val normalizedBefore = listOf((1080f / 2 - before[0]) / baselineDensity,
+                val normalizedBefore = listOf(before[0] / baselineDensity,
                     (before[1] - expected.getInt("statusInset")) / baselineDensity,
                     before[2] / baselineDensity, before[3] / baselineDensity)
-                val normalizedAfter = listOf((device.width / 2 - after[0]) / device.density,
+                val normalizedAfter = listOf(after[0] / device.density,
                     (after[1] - actual.getInt("statusInset")) / device.density,
                     after[2] / device.density, after[3] / device.density)
                 val rounding = maxOf(1f / baselineDensity, 1f / device.density) + 0.01f
@@ -88,7 +94,8 @@ class WebAppActivityTest {
     }
     private fun click(id: Int, web: WebView) {
         reveal(web)
-        ui.onNodeWithContentDescription(label(id)).performClick()
+        ui.onNodeWithContentDescription(label(R.string.webpreview_more)).performClick()
+        ui.onNodeWithText(label(id)).performClick()
     }
     private fun labels(): String = ui.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes()
         .flatMap { root -> sequenceOf(root).plus(descendants(root)).toList() }
@@ -131,6 +138,8 @@ class WebAppActivityTest {
                 ui.waitUntil(15_000) { scenario.onActivity { web = views(it.window.decorView).filterIsInstance<WebView>().firstOrNull() }; web != null }
                 script(requireNotNull(web), "window.fixtureToken", "\"original\"")
             } else ui.onNodeWithText(label(R.string.webapp_source_missing_title)).assertIsDisplayed()
+            // A saved app may only set its own third-party cookie preference.
+            instrumentation.runOnMainSync { assertEquals(cookies, CookieManager.getInstance().acceptCookie()) }
             action(scenario, web, directory)
         } finally {
             scenario.close()
@@ -146,6 +155,11 @@ class WebAppActivityTest {
         reveal(web)
         val visible = labels()
         val closeBounds = ui.onNodeWithContentDescription(label(R.string.webapp_action_close)).fetchSemanticsNode().boundsInRoot
+        val moreBounds = ui.onNodeWithContentDescription(label(R.string.webpreview_more)).fetchSemanticsNode().boundsInRoot
+        assertEquals(closeBounds.width, moreBounds.width, 1f)
+        assertEquals(closeBounds.height, moreBounds.height, 1f)
+        assertEquals(closeBounds.top, moreBounds.top, 1f)
+        assertEquals(closeBounds.left, web.width - moreBounds.right, 1f)
         val location = js(web, "location.origin")
         val viewport = js(web, "innerWidth > 0 && innerHeight > 0")
         scenario.onActivity { activity ->
@@ -160,7 +174,7 @@ class WebAppActivityTest {
                 "zoom" to s.supportZoom(), "zoomControls" to s.builtInZoomControls, "displayZoomControls" to s.displayZoomControls,
                 "mediaGesture" to s.mediaPlaybackRequiresUserGesture, "textZoom" to s.textZoom,
                 "multipleWindows" to s.supportMultipleWindows(), "javascriptWindows" to s.javaScriptCanOpenWindowsAutomatically,
-                "cookies" to CookieManager.getInstance().acceptCookie(), "thirdPartyCookies" to CookieManager.getInstance().acceptThirdPartyCookies(web),
+                "thirdPartyCookies" to CookieManager.getInstance().acceptThirdPartyCookies(web),
                 "defaultAgent" to (s.userAgentString == WebSettings.getDefaultUserAgent(activity)),
                 "origin" to location, "viewport" to viewport, "labels" to visible,
                 "statusVisible" to (insets?.isVisible(WindowInsetsCompat.Type.statusBars()) ?: false),
@@ -170,11 +184,17 @@ class WebAppActivityTest {
                 "closeBounds" to "${closeBounds.left},${closeBounds.top},${closeBounds.width},${closeBounds.height}",
                 "lightStatus" to androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView).isAppearanceLightStatusBars,
                 "lightNavigation" to androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView).isAppearanceLightNavigationBars,
-            ), Geometry(activity.window.decorView.width.toFloat(), activity.resources.displayMetrics.density))
+            ), Geometry(activity.resources.displayMetrics.density))
         }
         capture("webapp-initial")
-        val exit = ui.onAllNodesWithContentDescription(label(R.string.webapp_action_exit_fullscreen)).fetchSemanticsNodes().isNotEmpty()
-        click(if (exit) R.string.webapp_action_exit_fullscreen else R.string.webapp_action_fullscreen, web)
+        reveal(web)
+        ui.onNodeWithContentDescription(label(R.string.webpreview_more)).performClick()
+        ui.mainClock.advanceTimeBy(4_500)
+        for (id in listOf(R.string.webapp_action_reload, R.string.webapp_action_fullscreen,
+            R.string.webapp_action_share, R.string.webapp_action_open_browser)) {
+            ui.onNodeWithText(label(id)).assertIsDisplayed()
+        }
+        ui.onNodeWithText(label(R.string.webapp_action_fullscreen)).performClick()
         observe("toggledChrome", mapOf("labels" to labels(), "samePage" to js(web,"window.fixtureToken")))
         capture("webapp-toggled")
     }
@@ -325,6 +345,10 @@ class WebAppActivityTest {
             back["navigation"] = insets?.isVisible(WindowInsetsCompat.Type.navigationBars()) ?: false
         }
         observe("fullscreenBack", back)
+        reveal(web)
+        ui.onNodeWithContentDescription(label(R.string.webpreview_more)).performClick()
+        ui.onNodeWithText(label(R.string.webapp_action_fullscreen)).assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
         androidx.test.espresso.Espresso.pressBackUnconditionally()
         instrumentation.runOnMainSync { observe("secondBack", mapOf("closed" to (activity.isFinishing || activity.isDestroyed))) }
     }

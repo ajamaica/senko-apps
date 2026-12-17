@@ -153,6 +153,20 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertNotEqual(try render(ember: true), try render(ember: false))
     }
 
+    func testNavigationPickerAndAppTitles() throws {
+        let picker = Text("Senko").modifier(SenkoNavigationPicker())
+        XCTAssertGreaterThanOrEqual(fit(picker).height, SenkoControl.hitArea)
+        XCTAssertGreaterThanOrEqual(fit(picker).width, SenkoControl.hitArea)
+        XCTAssertTrue(SenkoPreviewTitle(local: "Studio").local)
+        XCTAssertFalse(SenkoPreviewTitle(host: "studio.example").local)
+        func render(_ app: SenkoEditorTitle.App) throws -> Data {
+            let title = SenkoEditorTitle(app: app, title: "Launch", state: "Saved") {}
+            XCTAssertGreaterThanOrEqual(fit(title, width: 240).height, SenkoControl.hitArea)
+            return try XCTUnwrap(ImageRenderer(content: title.frame(width: 240)).uiImage?.pngData())
+        }
+        XCTAssertEqual(try Set([render(.docs), render(.sheets), render(.slides)]).count, 3)
+    }
+
     func testCircleButtonMetrics() {
         let size = fit(SenkoCircleButton("plus", label: "Add") { })
         XCTAssertEqual(size.width, 48, accuracy: 0.5)

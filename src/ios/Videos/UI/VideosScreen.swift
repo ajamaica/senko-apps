@@ -237,12 +237,13 @@ struct VideosScreen: View {
         }
         #endif
     }
-    /// The project list: Office's large title, an X that closes Videos, and one + menu (new first, then the import).
+    /// The project list: Office's inline title, an X that closes Videos, and one + menu (new first, then the import).
     private var libraryChrome: some View {
         projectList
             .safeAreaInset(edge: .top, spacing: 0) { if let switcher { switcher } }
             .safeAreaInset(edge: .bottom, spacing: 0) { banners.padding(.top, 8).background(SenkoColor.paper) }
             .navigationTitle("Videos")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                 ToolbarItem(placement: .cancellationAction) {

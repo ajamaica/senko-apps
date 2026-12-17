@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.scheduled
 
+import com.usesenko.app.ui.components.SenkoCircleButton
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +28,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePickerState
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -107,9 +108,9 @@ internal fun NativeTaskEditor(taskId: String?, access: TaskEditorAccess,
     }
 
     Scaffold(topBar = {
-        TopAppBar(
+        SenkoNavigationBar(
             title = { Text(stringResource(if (taskId == null) R.string.scheduled_task_new else R.string.scheduled_task_edit)) },
-            navigationIcon = { SenkoIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack, selected = null) },
+            navigationIcon = { SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back), onBack) },
         )
     }) { insets ->
         val edit = draft

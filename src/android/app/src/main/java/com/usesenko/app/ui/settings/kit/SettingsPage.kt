@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.settings.kit
 
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.contentDescription
@@ -30,10 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -56,7 +55,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -165,29 +163,17 @@ fun SettingsPage(
     Scaffold(
         modifier = modifier,
         topBar = {
-            val barNavigation: @Composable () -> Unit = {
-                Box(Modifier.padding(start = 12.dp, end = 8.dp)) { navigationSlot() }
-            }
-            val barActions: @Composable RowScope.() -> Unit = {
-                Row(
-                    modifier = Modifier.padding(end = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) { actions() }
-            }
-            val paper = MaterialTheme.colorScheme.background
             if (centerTitle) {
-                CenterAlignedTopAppBar(
-                    title = titleSlot,
-                    navigationIcon = barNavigation,
-                    actions = barActions,
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = paper),
+                SenkoNavigationBar(
+                    title = { Text(title) }, navigationIcon = navigationSlot,
+                    actions = { Row(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8), content = actions) },
                 )
             } else {
                 TopAppBar(
                     title = titleSlot,
-                    navigationIcon = barNavigation,
-                    actions = barActions,
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = paper),
+                    navigationIcon = { Box(Modifier.padding(start = SenkoSpace.s12, end = SenkoSpace.s8)) { navigationSlot() } },
+                    actions = { Row(Modifier.padding(end = SenkoSpace.s12), horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8), content = actions) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 )
             }
         },

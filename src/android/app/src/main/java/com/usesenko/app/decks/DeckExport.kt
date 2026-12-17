@@ -1,5 +1,6 @@
 package com.usesenko.app.decks
 
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.IosShare
@@ -51,7 +52,7 @@ fun DeckExportOptions(model: DeckModel) {
     fun pdf(): JSONObject = JSONObject().put("layout",JSONObject().put("kind",layout).also { if(layout == "handouts") it.put("per_page",perPage) }).put("dpi",dpi).put("includeHidden",hidden).put("textLayer",searchable).put("frameSlides",frame).put("paper",JSONArray(if(paper == "a4") listOf(595.28,841.89) else listOf(612,792))).also { indices()?.let { array -> it.put("slides",array) } }
     fun options(): JSONObject = if(format == "pdf") pdf() else if(image) JSONObject().put("maxSide",pixels).put("includeHidden",hidden).also { o -> val array = indices(); if(scope == "current") o.put("slide",array!!.getInt(0)) else if(array != null) o.put("slides",array) else o.put("all",true) } else JSONObject()
     DeckDialog(onDismissRequest = { if(!model.busy) model.exportOptions = false },properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize()) { Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.deck_export)) },navigationIcon = { SenkoCloseButton({ model.exportOptions = false },Modifier.padding(start = SenkoSpace.s4),enabled = !model.busy,description = stringResource(R.string.office_close)) }) }) { padding ->
+        Surface(Modifier.fillMaxSize()) { Scaffold(topBar = { SenkoNavigationBar(title = { Text(stringResource(R.string.deck_export)) },navigationIcon = { SenkoCloseButton({ model.exportOptions = false },Modifier.padding(start = SenkoSpace.s4),enabled = !model.busy,description = stringResource(R.string.office_close)) }) }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(SenkoSpace.s24),verticalArrangement = Arrangement.spacedBy(SenkoSpace.s12)) {
                 val formatNames = mapOf("potx" to stringResource(R.string.deck_export_potx),"ppsx" to stringResource(R.string.deck_export_ppsx),"deckcraft" to stringResource(R.string.deck_export_deckcraft),"outline" to stringResource(R.string.deck_export_outline))
                 DeckChoice(stringResource(R.string.deck_export_format),format,listOf("pptx","potx","ppsx","deckcraft","pdf","png","jpeg","outline").map { (formatNames[it] ?: it.uppercase()) to it }) { format = it }

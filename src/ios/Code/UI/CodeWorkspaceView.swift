@@ -103,26 +103,16 @@ struct CodeWorkspaceView: View {
                 // outer display its soft band showed as a lighter line across the top, over the bar's paper.
                 .scrollEdgeEffectHidden(true, for: .top)
                 .toolbar {
-                    // The phone centres the title. The wide panes put it at the leading edge, beside ✕ and over Files,
-                    // so it reads with the columns under it; in book posture it also keeps before the fold.
-                    // With the side rail holding ✕ there is no leading item at all: on the unfolded Duo turned sideways
-                    // the system draws a bar's leading item in a band of its own under the content, so a title (or even
-                    // an empty item) there left a band across the bottom. The title then leads the bar's centre item.
+                    // A fold splits the panes. Never center a heading across the hinge.
                     ToolbarItem(placement: .principal) {
-                        if !leadingTitle {
-                            title
-                        } else if placement.leading.isEmpty {
-                            title.frame(maxWidth: .infinity, alignment: .leading)
-                        }
+                        if bookFold == nil || placement.leading.isEmpty { title }
                     }
                     if !placement.leading.isEmpty {
                         ToolbarItem(placement: .topBarLeading) {
                             HStack(spacing: 12) {
                                 ForEach(placement.leading, id: \.self) { action($0, inBar: true) }
                                 if let bookFold {
-                                    title.frame(maxWidth: max(0, bookFold.rect.minX - 80), alignment: .leading)
-                                } else if leadingTitle {
-                                    title.frame(maxWidth: CodeLayout.filesMax, alignment: .leading)
+                                    title.frame(maxWidth: max(0, bookFold.rect.minX - 80), alignment: .center)
                                 }
                             }
                         }.sharedBackgroundVisibility(.hidden)
@@ -313,7 +303,6 @@ struct CodeWorkspaceView: View {
     }
 
     /// The title sits at the bar's leading edge (wide panes, book posture) rather than in its centre.
-    private var leadingTitle: Bool { bookFold != nil || model.layout == .wide }
 
     /// The project's title and branch, or Search / Replace preview over it while the phone shows Search.
     @ViewBuilder private var title: some View {
@@ -326,7 +315,7 @@ struct CodeWorkspaceView: View {
             }
             .lineLimit(1)
         } else {
-            VStack(alignment: leadingTitle ? .leading : .center, spacing: 0) {
+            VStack(spacing: 0) {
                 Text(verbatim: project.title).senkoType(.headline)
                     .foregroundStyle(SenkoColor.ink).lineLimit(1)
                     .accessibilityAddTraits(.isHeader)

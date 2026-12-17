@@ -1,5 +1,9 @@
 package com.usesenko.app.code.ui
 
+import com.usesenko.app.ui.theme.SenkoControl
+import com.usesenko.app.ui.theme.SenkoType
+import com.usesenko.app.ui.theme.SenkoSpace
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.code.core.CodePhoneTab
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -312,44 +316,47 @@ private fun CodeSearchBar(search: CodeSearchModel, title: String) {
 @Composable
 private fun CodeTopBar(model: CodeWorkspaceModel, commands: CodeCommands, title: String, wide: Boolean, bookLeft: Float?,
                        onClose: () -> Unit, onOpenTerminal: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        SenkoCloseButton(onClose, Modifier.padding(start = 12.dp).testTag("code.workspace.close"),
-            description = stringResource(R.string.code_close_project))
-        // Before a book fold the title ends at the fold; the actions sit after it.
-        Column((if (bookLeft != null) Modifier.width((bookLeft - 64).coerceAtLeast(0f).dp) else Modifier.weight(1f)).padding(horizontal = 8.dp),
-            horizontalAlignment = if (wide || bookLeft != null) Alignment.Start else Alignment.CenterHorizontally) {
+    val close: @Composable () -> Unit = {
+        SenkoCloseButton(onClose, Modifier.testTag("code.workspace.close"), description = stringResource(R.string.code_close_project))
+    }
+    val heading: @Composable () -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, Modifier.testTag("code.workspace.title").semantics { heading() },
-                textAlign = if (wide || bookLeft != null) TextAlign.Start else TextAlign.Center, style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center, style = SenkoType.headline,
                 color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             model.gitBranch?.let { branch ->
                 // Spoken as shown: the escaped name, never the raw one.
                 val label = stringResource(R.string.code_git_branch, com.usesenko.app.code.senko.cards.CodeVisibleText.plain(branch))
                 Row(Modifier.semantics(mergeDescendants = true) { contentDescription = label }, verticalAlignment = Alignment.CenterVertically) {
                     Icon(ImageVector.vectorResource(R.drawable.ic_code_branch), null, Modifier.size(SenkoIconSize.inline), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(4.dp))
+                    Spacer(Modifier.width(SenkoSpace.s4))
                     // The repository's name for it: plain, hidden characters as escapes, left to right.
                     Text(com.usesenko.app.code.senko.cards.CodeVisibleText.plain(branch),
-                        style = MaterialTheme.typography.bodySmall.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
+                        style = SenkoType.caption.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
                 }
             }
         }
-        if (bookLeft != null) Spacer(Modifier.weight(1f))
-        if (wide && bookLeft == null) {
-            CodeOutlinedAction(stringResource(R.string.code_go_to_file), Icons.Outlined.FindInPage, { commands.quickOpen = true },
-                "code.workspace.quickOpen", enabled = model.session != null)
-            Spacer(Modifier.width(8.dp))
-            CodeOutlinedAction(stringResource(R.string.code_search_title), Icons.Outlined.Search, { commands.run(CodeCommandID.PROJECT_SEARCH) },
-                "code.workspace.search", enabled = model.session != null)
-        } else {
-            // Circles after a book fold, so the actions fit the side after it.
-            SenkoCircleButton(Icons.Outlined.FindInPage, stringResource(R.string.code_go_to_file), { commands.quickOpen = true },
-                Modifier.testTag("code.workspace.quickOpen"), enabled = model.session != null)
-            if (wide) SenkoCircleButton(Icons.Outlined.Search, stringResource(R.string.code_search_title), { commands.run(CodeCommandID.PROJECT_SEARCH) },
-                Modifier.testTag("code.workspace.search"), enabled = model.session != null)
+    }
+    val actions: @Composable () -> Unit = {
+        SenkoCircleButton(Icons.Outlined.FindInPage, stringResource(R.string.code_go_to_file), { commands.quickOpen = true },
+            Modifier.testTag("code.workspace.quickOpen"), enabled = model.session != null)
+        if (wide) SenkoCircleButton(Icons.Outlined.Search, stringResource(R.string.code_search_title), { commands.run(CodeCommandID.PROJECT_SEARCH) },
+            Modifier.testTag("code.workspace.search"), enabled = model.session != null)
+        CodeMoreMenu(model, commands, wide, onOpenTerminal, Modifier)
+    }
+    if (bookLeft == null) {
+        SenkoNavigationBar(title = heading, insetTop = false, navigationIcon = close) { actions() }
+    } else {
+        // Keep the heading and actions on opposite sides of a physical hinge.
+        Row(Modifier.fillMaxWidth().padding(horizontal = SenkoSpace.s16), verticalAlignment = Alignment.CenterVertically) {
+            close()
+            Box(Modifier.width((bookLeft.dp - SenkoSpace.s16 - SenkoControl.hitArea).coerceAtLeast(SenkoSpace.s0)),
+                contentAlignment = Alignment.Center) { heading() }
+            Spacer(Modifier.weight(1f))
+            actions()
         }
-        CodeMoreMenu(model, commands, wide, onOpenTerminal, Modifier.padding(end = 12.dp))
     }
 }
 

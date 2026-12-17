@@ -1,6 +1,7 @@
 package com.usesenko.app.ui.sandbox
 
-import com.usesenko.app.ui.components.SenkoIconButton
+import com.usesenko.app.ui.components.SenkoCircleButton
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import android.content.Context
 import android.util.Log
 import androidx.compose.foundation.background
@@ -393,8 +394,8 @@ fun MirrorCategoryDetailScreen(category: MirrorCategory, onBack: () -> Unit) {
     val measured = MirrorSpeedTestViewModel.results[category].orEmpty()
     val testing = MirrorSpeedTestViewModel.isTesting
     Scaffold(topBar = {
-        TopAppBar(title = { Text(category.displayName) }, navigationIcon = {
-            SenkoIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.mirror_back), onBack, selected = null)
+        SenkoNavigationBar(title = { Text(category.displayName) }, navigationIcon = {
+            SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.mirror_back), onBack)
         })
     }) { inset ->
         Column(Modifier.fillMaxSize().padding(inset).verticalScroll(rememberScrollState())) {

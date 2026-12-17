@@ -69,7 +69,6 @@ struct FileBrowserView: View {
         .safeAreaInset(edge: .bottom) {
             if model.isSelecting {
                 FileBatchBar(count: model.selection.count, transferring: model.isTransferring,
-                             onSelectAll: { model.selectAll() },
                              onCopy: { picker = PickerRequest(items: model.selectedItems, move: false) },
                              onMove: { picker = PickerRequest(items: model.selectedItems, move: true) })
             }
@@ -83,7 +82,7 @@ struct FileBrowserView: View {
         .toolbarBackground(SenkoColor.paper, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbar { toolbar }
-        .sideRailActions(sideRail) { closeButton; railSelectButton; optionsMenu }
+        .sideRailActions(sideRail) { closeButton; selectButton; selectionAction }
         .tracksSideRail($sideRail)
         .overlay { if showsBusyOverlay { busyOverlay } }
         .interactiveDismissDisabled(busy)
@@ -181,32 +180,27 @@ struct FileBrowserView: View {
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .principal) {
-            Text("Files")
-                .senkoType(.headline)
-                .foregroundStyle(SenkoColor.ink)
-                .accessibilityAddTraits(.isHeader)
-        }
-        .sharedBackgroundVisibility(.hidden)
-        ToolbarItem(placement: .topBarTrailing) {
-            if !sideRail {
-                Button { model.isSelecting.toggle() } label: {
-                    (model.isSelecting ? Label("Done", systemImage: "checkmark") : Label("Select", systemImage: "checkmark.circle"))
-                        .labelStyle(.titleAndIcon)
-                }
-                .buttonStyle(.senko(.secondary, size: .compact))
-                .disabled(model.isTransferring)
-                .accessibilityIdentifier("files.select")
+            Group {
+                if model.isSelecting { Text("\(model.selection.count) selected") }
+                else { Text("Files") }
             }
+            .senkoType(.headline)
+            .foregroundStyle(SenkoColor.ink)
+            .accessibilityAddTraits(.isHeader)
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {
-            if !sideRail { optionsMenu }
+            if !sideRail { selectButton }
+        }
+        .sharedBackgroundVisibility(.hidden)
+        ToolbarItem(placement: .topBarTrailing) {
+            if !sideRail { selectionAction }
         }
         .sharedBackgroundVisibility(.hidden)
     }
 
-    /// The rail is 84pt wide, so Select becomes a circle there.
-    private var railSelectButton: some View {
+    /// Keep Select in the same slot when it changes to Done.
+    private var selectButton: some View {
         Button { model.isSelecting.toggle() } label: {
             SenkoCircleLabel(symbol: model.isSelecting ? "checkmark" : "checkmark.circle")
         }
@@ -214,6 +208,17 @@ struct FileBrowserView: View {
         .disabled(model.isTransferring)
         .accessibilityLabel(model.isSelecting ? Text("Done") : Text("Select"))
         .accessibilityIdentifier("files.select")
+    }
+
+    @ViewBuilder private var selectionAction: some View {
+        if model.isSelecting {
+            Button { model.selectAll() } label: { SenkoCircleLabel(symbol: "checklist") }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Select all"))
+                .accessibilityIdentifier("files.selectAll")
+        } else {
+            optionsMenu
+        }
     }
 
     private var optionsMenu: some View {

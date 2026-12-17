@@ -401,6 +401,8 @@
     <string name="webpreview_open_external">Open in external browser</string>
     <string name="webpreview_open_external_failed">No app available to open this</string>
     <string name="webpreview_open_in_browser">Open in browser</string>
+    <string name="preview_local_app">Local app</string>
+    <string name="preview_web">Web preview</string>
     <string name="webpreview_private">Private preview</string>
     <string name="webpreview_private_failed">Senko couldn\'t open this page privately, so it isn\'t shown.</string>
     <string name="record_link_open">Open %1$s</string>

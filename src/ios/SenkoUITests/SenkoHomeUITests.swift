@@ -367,7 +367,9 @@ final class SenkoHomeUITests: XCTestCase {
         XCTAssertTrue(tapWhenHittable(production, timeout: 10), "Production accepts taps")
         let kind = app.descendants(matching: .any).matching(identifier: "production.kind").firstMatch.buttons["Terminal"]
         XCTAssertTrue(kind.waitForExistence(timeout: 10), "Production shows its Terminal segment"); kind.tap()
-        let terminal = app.buttons["production.terminal"]
+        // The first run creates Terminal. Subsequent runs can open the same saved terminal.
+        let existing = app.buttons["production.terminal.Terminal"]
+        let terminal = existing.waitForExistence(timeout: 2) ? existing : app.buttons["production.terminal"]
         XCTAssertTrue(tapWhenHittable(terminal, timeout: 10), "The Terminal row accepts taps")
         XCTAssertTrue(app.navigationBars["Terminal"].waitForExistence(timeout: 15), "Terminal opens")
     }

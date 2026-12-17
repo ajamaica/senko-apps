@@ -1,6 +1,12 @@
 package com.usesenko.app.ui.sandbox
 
-import com.usesenko.app.ui.components.SenkoIconButton
+import com.usesenko.app.ui.theme.SenkoType
+import com.usesenko.app.ui.components.SenkoPreviewTitle
+import androidx.compose.material.icons.filled.MoreHoriz
+import com.usesenko.app.ui.components.SenkoMenuItem
+import com.usesenko.app.ui.components.SenkoMenu
+import com.usesenko.app.ui.components.SenkoNavigationBar
+import com.usesenko.app.ui.components.SenkoCircleButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -21,10 +27,8 @@ import com.usesenko.app.ui.components.SenkoPassingNoteState
 import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.SenkoSpace
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -142,28 +146,35 @@ internal fun NativeFilePreview(item: FileItem, onBack: () -> Unit, actions: Prev
 private fun PreviewTopBar(item: FileItem, printable: Boolean, onBack: () -> Unit, actions: PreviewActions,
     app: PreviewApp? = null, openInApp: (() -> Unit)? = null) {
     var showPath by remember { mutableStateOf(false) }
-    TopAppBar(
+    var menu by remember { mutableStateOf(false) }
+    SenkoNavigationBar(
         title = {
-            Text(
-                if (showPath) item.guestPath ?: item.file.absolutePath else item.name,
-                modifier = Modifier.testTag("preview.title").clickable { showPath = !showPath },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleMedium,
-            )
+            val name = if (showPath) item.guestPath ?: item.file.absolutePath else item.name
+            Box(Modifier.testTag("preview.title").clickable { showPath = !showPath }.padding(vertical = SenkoSpace.s4)) {
+                if (item.isHtmlFile) SenkoPreviewTitle(name, local = true)
+                else Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = SenkoType.headline)
+            }
         },
         navigationIcon = {
-            SenkoIconButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack, selected = null, modifier = Modifier.testTag("preview.back"))
+            SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack, modifier = Modifier.testTag("preview.back"))
         },
         actions = {
-            if (app != null && openInApp != null) {
-                SenkoIconButton(Icons.AutoMirrored.Filled.OpenInNew, stringResource(R.string.filepreview_open_in_app, stringResource(app.label)), openInApp, selected = null, modifier = Modifier.testTag("preview.openInApp"))
+            SenkoCircleButton(Icons.Default.Share, stringResource(R.string.filepreview_share), actions.share, Modifier.testTag("preview.share"))
+            Box {
+                SenkoCircleButton(Icons.Default.MoreHoriz, stringResource(R.string.webpreview_more), { menu = true }, Modifier.testTag("preview.more"))
+                SenkoMenu(menu, { menu = false }, alignEnd = true) {
+                    if (app != null && openInApp != null) {
+                        SenkoMenuItem(stringResource(R.string.filepreview_open_in_app, stringResource(app.label)), { menu = false; openInApp() },
+                            Modifier.testTag("preview.openInApp"), icon = Icons.AutoMirrored.Filled.OpenInNew)
+                    }
+                    if (printable) {
+                        SenkoMenuItem(stringResource(R.string.action_print), { menu = false; actions.print() },
+                            Modifier.testTag("preview.print"), icon = Icons.Default.Print)
+                    }
+                    SenkoMenuItem(stringResource(R.string.filepreview_save_as), { menu = false; actions.save() },
+                        Modifier.testTag("preview.save"), icon = Icons.Default.Download)
+                }
             }
-            SenkoIconButton(Icons.Default.Share, stringResource(R.string.filepreview_share), actions.share, selected = null, modifier = Modifier.testTag("preview.share"))
-            if (printable) {
-                SenkoIconButton(Icons.Default.Print, stringResource(R.string.action_print), actions.print, selected = null, modifier = Modifier.testTag("preview.print"))
-            }
-            SenkoIconButton(Icons.Default.Download, stringResource(R.string.filepreview_save_as), actions.save, selected = null, modifier = Modifier.testTag("preview.save"))
         },
     )
 }

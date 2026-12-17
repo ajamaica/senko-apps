@@ -2113,8 +2113,8 @@ struct SenkoArtifactPinButton: View {
                         .foregroundStyle(pinned ? SenkoColor.ember : SenkoColor.secondary)
                 }
             } else {
-                SenkoIconButton(pinned ? "pin.fill" : "pin", label: pinned ? "Unpin from Senko Home" : "Pin to Senko Home",
-                                tone: pinned ? .ember : .muted, action: toggle)
+                SenkoCircleButton(pinned ? "pin.fill" : "pin", label: pinned ? "Unpin from Senko Home" : "Pin to Senko Home",
+                                  ember: pinned, action: toggle)
             }
         }
         .task(id: webView?.isLoading) {

@@ -581,6 +581,23 @@ struct StyleGalleryView: View {
                     SenkoCircleButton("square.and.arrow.up", label: key("Share")) {}
                     SenkoCircleButton("trash", label: key("Delete")) {}.disabled(true)
                 }
+                state("navigation picker") {
+                    Button {} label: {
+                        VStack(spacing: SenkoSpace.s2) {
+                            HStack(spacing: SenkoSpace.s4) {
+                                Text(verbatim: "Studio launch").senkoType(.headline)
+                                Image(systemName: "chevron.down").senkoIcon(SenkoIconSize.small)
+                            }
+                            Text(verbatim: "Senko").senkoType(.caption)
+                        }.modifier(SenkoNavigationPicker())
+                    }.buttonStyle(.plain)
+                }
+                state("saved app controls") {
+                    HStack {
+                        SenkoOverlayCircle(symbol: "xmark", label: "Close", action: {})
+                        SenkoOverlayCircle(symbol: "ellipsis", label: "More", menu: UIMenu(children: []))
+                    }
+                }
                 state("filled, filled disabled, progress") {
                     wrapping {
                         SenkoCircleButton("play.fill", spoken: Text(verbatim: "Play"), filled: true) {}
@@ -921,7 +938,11 @@ struct StyleGalleryView: View {
         case .SenkoEditorTitle:
             section("SenkoEditorTitle", "SenkoEditorTitle", caption: "An editor's title over its save state; a tap renames.") {
                 VStack(alignment: .leading, spacing: SenkoSpace.s8) {
-                    SenkoEditorTitle(title: "Trip budget", state: "Saved", stateIsError: false) {}
+                    SenkoEditorTitle(app: .sheets, title: "Trip budget", state: "Saved") {}
+                    SenkoEditorTitle(app: .docs, title: "Launch brief", state: "Saved") {}
+                    SenkoEditorTitle(app: .slides, title: "Launch brief", state: "Not saved", stateIsError: true) {}
+                    state("local preview") { SenkoPreviewTitle(local: "Launch list") }
+                    state("web preview") { SenkoPreviewTitle(host: "studio.example") }
                     SenkoEditorTitle(title: "Trip budget", state: "Not saved", stateIsError: true) {}
                 }
             }

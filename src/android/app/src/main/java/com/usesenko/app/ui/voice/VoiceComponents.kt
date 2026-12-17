@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.voice
 
+import com.usesenko.app.ui.components.SenkoCloseButton
+import com.usesenko.app.ui.components.SenkoNavigationBar
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.animation.core.*
@@ -99,11 +101,11 @@ internal fun VoiceWindow(onDismiss: () -> Unit, content: @Composable () -> Unit)
 @Composable
 internal fun VoiceTopBar(title: String, onClose: () -> Unit, menu: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        com.usesenko.app.ui.components.SenkoCloseButton(onClose, Modifier.align(Alignment.CenterStart).testTag("voice.close"))
-        Text(title, Modifier.align(Alignment.Center).padding(horizontal = 64.dp), style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.align(Alignment.CenterEnd)) {
+    SenkoNavigationBar(
+        title = { Text(title) },
+        navigationIcon = { SenkoCloseButton(onClose, Modifier.testTag("voice.close")) },
+    ) {
+        Box {
             SenkoCircleButton(Icons.Outlined.MoreHoriz, stringResource(R.string.voice_more), { open = true }, Modifier.testTag("voice.menu"))
             SenkoMenu(expanded = open, onDismissRequest = { open = false }, alignEnd = true) { menu { open = false } }
         }

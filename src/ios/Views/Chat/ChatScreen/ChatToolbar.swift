@@ -136,6 +136,7 @@ struct ChatToolbarHost<Title: View, Trailing: View>: View, Equatable {
             .toolbar {
                 ToolbarItem(placement: .principal) { title() }
                 ToolbarItem(placement: .topBarTrailing) { trailing() }
+                    .sharedBackgroundVisibility(key.navTitle.bubble ? .automatic : .hidden)
             }
     }
 }
@@ -161,11 +162,13 @@ struct ChatTitleButton: View {
                         Image(systemName: "slider.horizontal.3")
                             .senkoIcon(SenkoIconSize.control, weight: .semibold)
                     } else {
-                        VStack(spacing: 3) {
+                        VStack(spacing: SenkoSpace.s2) {
                             // The tag sits beside the title, so the title keeps its two lines.
-                            HStack(spacing: 6) {
+                            HStack(spacing: SenkoSpace.s4) {
                                 Text(verbatim: title).senkoType(.headline).lineLimit(1).truncationMode(.tail)
                                 if key.isProactive { ProactiveTag() }
+                                Image(systemName: "chevron.down").senkoIcon(SenkoIconSize.small)
+                                    .accessibilityHidden(true)
                             }
                             // Always the model, even when it is Senko's own and the chat has no title yet.
                             Text(key.modelName)
@@ -176,8 +179,7 @@ struct ChatTitleButton: View {
                     }
                 }
                 .foregroundStyle(SenkoColor.ink)
-                .frame(minWidth: 44, minHeight: 44)
-                .modifier(ChatTitleBubble(isOn: key.bubble && !largeText))
+                .modifier(SenkoNavigationPicker(floating: key.bubble, iconOnly: largeText))
             }
             .buttonStyle(.plain)
             // The button's label replaces its children's, and the large-text glyph has no tag: say it here.
@@ -188,22 +190,6 @@ struct ChatTitleButton: View {
             if key.spokenRepliesEnabled {
                 ChatSpeechMenu(sessionId: sessionId, onSetSpeed: onSetSpeed)
             }
-        }
-    }
-}
-
-/// The glass bubble around the title where the chat has no bar behind it (iPhone Duo's outer display).
-private struct ChatTitleBubble: ViewModifier {
-    let isOn: Bool
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *), isOn {
-            content
-                .padding(.horizontal, 20)
-                .contentShape(Capsule())
-                .glassEffect(.regular.interactive(), in: Capsule())
-        } else {
-            content
         }
     }
 }
@@ -271,6 +257,7 @@ struct NavBarStyleModifier: ViewModifier {
 /// has finished dismissing, so anything it presents doesn't collide with it.
 // style: exception (System alerts, menus and lists: a plain bar item with an icon, which the system moves into the Duo side rail)
 struct ChatOptionsButton: View {
+    var systemRail = false
     let canMoveDraft: Bool
     let messagesEmpty: Bool
     let hasSession: Bool
@@ -310,11 +297,13 @@ struct ChatOptionsButton: View {
     @ObservedObject private var voiceOutput = VoiceOutputState.shared
 
     var body: some View {
-        // A plain bar button: the system moves it into iPhone Duo's side rail (a styled one stays in the bar).
+        // The system moves the plain item to Duo’s rail. Keep a single background in both layouts.
         Button { showing = true } label: {
-            Image(systemName: "ellipsis")
-                .senkoIcon(SenkoIconSize.small, weight: .medium)
-                .foregroundStyle(SenkoColor.ink)
+            if systemRail {
+                Image(systemName: "ellipsis").senkoIcon(SenkoIconSize.control)
+            } else {
+                SenkoCircleLabel(symbol: "ellipsis")
+            }
         }
         .accessibilityLabel("More options")
         .sheet(isPresented: $showing, onDismiss: runQueued) {
