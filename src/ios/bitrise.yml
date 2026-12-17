@@ -95,12 +95,57 @@ workflows:
   _prepare_simulator:
     steps:
     - script@1:
+        title: Compute simulator native cache keys
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            python3 scripts/ci/native_cache.py bitrise-env --platform ios --mode simulator
+    - restore-cache@3:
+        title: Restore cached FFmpeg frameworks
+        inputs:
+        - key: $SENKO_CACHE_IOS_FFMPEG_KEY
+    - restore-cache@3:
+        title: Restore cached Alpine rootfs seed
+        inputs:
+        - key: $SENKO_CACHE_IOS_SEED_KEY
+    - restore-cache@3:
+        title: Restore cached senko-core archive
+        inputs:
+        - key: $SENKO_CACHE_IOS_CORE_KEY
+    - script@1:
         title: Prepare simulator dependencies
         inputs:
         - content: |-
             #!/bin/bash
             set -euo pipefail
             bash src/ios/ci_scripts/bitrise_prepare.sh simulator
+    - save-cache@1:
+        title: Save FFmpeg frameworks cache
+        is_skippable: true
+        inputs:
+        - key: $SENKO_CACHE_IOS_FFMPEG_KEY
+        - is_key_unique: 'true'
+        - paths: |-
+            deps/frameworks
+            deps/.cache/ffmpeg-stamp
+    - save-cache@1:
+        title: Save Alpine rootfs seed cache
+        is_skippable: true
+        inputs:
+        - key: $SENKO_CACHE_IOS_SEED_KEY
+        - is_key_unique: 'true'
+        - paths: |-
+            deps/resources/alpine-rootfs.zip
+            deps/.cache/alpine-seed-stamp
+    - save-cache@1:
+        title: Save senko-core archive cache
+        is_skippable: true
+        inputs:
+        - key: $SENKO_CACHE_IOS_CORE_KEY
+        - is_key_unique: 'true'
+        - compression_level: 1
+        - paths: deps/.cache/core-prebuilt/$SENKO_CACHE_IOS_CORE_SUBDIR
   _report_tests:
     steps:
     - script@1:
@@ -128,12 +173,57 @@ workflows:
             set -euo pipefail
             bash scripts/ci/prepare_store_build.sh ios
     - script@1:
+        title: Compute device native cache keys
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            python3 scripts/ci/native_cache.py bitrise-env --platform ios --mode device
+    - restore-cache@3:
+        title: Restore cached FFmpeg frameworks
+        inputs:
+        - key: $SENKO_CACHE_IOS_FFMPEG_KEY
+    - restore-cache@3:
+        title: Restore cached Alpine rootfs seed
+        inputs:
+        - key: $SENKO_CACHE_IOS_SEED_KEY
+    - restore-cache@3:
+        title: Restore cached senko-core archive
+        inputs:
+        - key: $SENKO_CACHE_IOS_CORE_KEY
+    - script@1:
         title: Prepare device dependencies
         inputs:
         - content: |-
             #!/bin/bash
             set -euo pipefail
             bash src/ios/ci_scripts/bitrise_prepare.sh device
+    - save-cache@1:
+        title: Save FFmpeg frameworks cache
+        is_skippable: true
+        inputs:
+        - key: $SENKO_CACHE_IOS_FFMPEG_KEY
+        - is_key_unique: 'true'
+        - paths: |-
+            deps/frameworks
+            deps/.cache/ffmpeg-stamp
+    - save-cache@1:
+        title: Save Alpine rootfs seed cache
+        is_skippable: true
+        inputs:
+        - key: $SENKO_CACHE_IOS_SEED_KEY
+        - is_key_unique: 'true'
+        - paths: |-
+            deps/resources/alpine-rootfs.zip
+            deps/.cache/alpine-seed-stamp
+    - save-cache@1:
+        title: Save senko-core archive cache
+        is_skippable: true
+        inputs:
+        - key: $SENKO_CACHE_IOS_CORE_KEY
+        - is_key_unique: 'true'
+        - compression_level: 1
+        - paths: deps/.cache/core-prebuilt/$SENKO_CACHE_IOS_CORE_SUBDIR
     - xcode-archive@6:
         inputs:
         - project_path: $BITRISE_PROJECT_PATH
