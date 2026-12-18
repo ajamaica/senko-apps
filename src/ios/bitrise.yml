@@ -17,7 +17,7 @@ workflows:
   upload_store_metadata:
     summary: Manually upload localized listing text from main without publishing a release.
     envs:
-    - APP_STORE_VERSION: '2.0.10'
+    - APP_STORE_VERSION: '2.0.11'
       opts:
         is_expand: false
     steps:
