@@ -2533,6 +2533,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Membaca pergerakan dan kedudukan telefon anda, serta kompas, penderia tekanan dan cahayanya.</string>
     <string name="perm_reason_nfc">Membaca dan menulis tag NFC yang anda dekatkan pada telefon.</string>
+    <string name="perm_tool_browser_script">Skrip laman web</string>
+    <string name="perm_reason_browser_script">Jalankan skrip pada halaman web daripada sembang anda. Dalam Pelayar, Senko bertanya dahulu setiap kali.</string>
     <string name="voice_translate_speaking">Sedang bercakap…</string>
     <string name="voice_translate_preparing">Bersedia untuk mendengar…</string>
     <string name="voice_translate_turns">Bercakap secara bergilir</string>

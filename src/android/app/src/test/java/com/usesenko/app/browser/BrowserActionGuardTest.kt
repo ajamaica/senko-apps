@@ -235,6 +235,35 @@ class BrowserActionGuardTest {
         assertEquals(false, result?.success)
     }
 
+    /** Outside the Browser's own chat a script shows no card: the "Website scripts" permission decides. */
+    @Test fun scriptOutsideTheBrowsersChatFollowsThePermission() = runBlocking {
+        val confirmer = FakeBrowserConfirmer(DECLINED)
+        val script = input(BrowserAction.EXECUTE_JS)
+        var ran = 0
+        suspend fun go(answer: Boolean?, input: BrowserActionInput = script, page: FakePage = FakePage()) =
+            lanes().run(0, input, page, confirmer, scriptRule = { BrowserActionGuard.scriptRefusal(answer) }) { ran++; BrowserActionResult("ok") }
+        assertEquals("allowed: it runs", "ok", go(true)?.text)
+        assertEquals(1, ran)
+        assertEquals(BrowserActionResult(BrowserActionGuard.SCRIPT_REFUSED, success = false, tabId = 0), go(false))
+        assertEquals("nobody answered the ask", BrowserAsk.Outcome.UNANSWERED, go(null)?.text)
+        assertEquals("neither refusal ran the script", 1, ran)
+        assertTrue("no card for a script: ${confirmer.asked}", confirmer.asked.isEmpty())
+        // The chat's own page still runs unasked, whatever the permission says.
+        assertEquals("ok", go(false, page = FakePage("senko://workspace/game/index.html"))?.text)
+        // Every other card still shows in any chat: a submit asks.
+        val page = FakePage().apply { dom += "pay" }
+        assertEquals(BrowserAsk.Outcome.DECLINED, go(true, input(BrowserAction.CLICK, selector = "#pay"), page)?.text)
+        assertEquals(listOf<BrowserConfirmationReason>(Submit("Pay now", "shop.example")), confirmer.asked.toList())
+    }
+
+    /** The row is Allow until the user changes it. */
+    @Test fun websiteScriptsRowAllowsByDefault() {
+        val row = OffloadPermissionManager.toolRegistryFor(code = false).single { it.toolName == OffloadPermissionManager.BROWSER_SCRIPT_TOOL }
+        assertEquals("browser_script", row.toolName)
+        assertEquals(OffloadPermissionManager.PermissionLevel.BYPASS, row.defaultLevel)
+        assertTrue(row.showInSettings)
+    }
+
     @Test fun scriptOnTheChatsOwnPageRunsUnasked() = runBlocking {
         val confirmer = FakeBrowserConfirmer(DECLINED)
         var ran = false

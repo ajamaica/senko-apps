@@ -51,6 +51,11 @@ final class BrowserTabPool: ObservableObject {
     /// Asks the user before an action that submits, pays, signs in, runs a script or writes over the network
     /// (`BrowserActionGuard`). Every caller of `execute` goes through it; tests inject a fake.
     var confirmer: BrowserActionConfirmer = OffloadBrowserActionConfirmer.shared
+    /// Whether a script may run in a chat outside the Browser's own, for the chat session given: the "Website scripts"
+    /// permission row (`BrowserActionGuard.scriptPermission`). Tests stub it.
+    var scriptPermission: @MainActor (String?) async -> PermissionResult = {
+        await OffloadPermissionManager.shared.checkPermission(for: BrowserActionGuard.scriptPermission, sessionId: $0)
+    }
     /// Reads whether a click or Enter would submit (the page's submit-intent script); tests stub it.
     var submitIntentReader: @MainActor (BrowserUseManager, BrowserActionInput) async -> BrowserSubmitIntent? = {
         await $0.submitIntent(for: $1)

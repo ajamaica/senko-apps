@@ -3097,6 +3097,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Leggi movimento e orientamento del telefono, oltre a bussola e sensori di pressione e luce.</string>
     <string name="perm_reason_nfc">Leggi e scrivi i tag NFC che avvicini al telefono.</string>
+    <string name="perm_tool_browser_script">Script dei siti web</string>
+    <string name="perm_reason_browser_script">Esegui script sulle pagine web dalle tue chat. Nel Browser, Senko chiede prima di ognuno.</string>
     <string name="voice_translate_speaking">Riproduzione vocale…</string>
     <string name="voice_translate_preparing">Preparazione all’ascolto…</string>
     <string name="voice_translate_turns">Parlate a turno</string>

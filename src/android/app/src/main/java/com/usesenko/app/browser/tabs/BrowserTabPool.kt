@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Message
 import android.webkit.WebView
 import com.usesenko.app.R
+import com.usesenko.app.i18n.LocaleWrap
+import com.usesenko.app.offload.OffloadPermissionManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -79,6 +81,14 @@ class BrowserTabPool(private val context: Context) {
      * [execute]: the chat tool, background runs and the shell. The user's own (*FromUI) actions never ask.
      */
     @Volatile var confirmer: BrowserActionConfirmer = BrowserActionGuard.offloadConfirmer(context)
+    /**
+     * Whether a script may run in a chat outside the Browser's own, for the chat session given: the "Website scripts"
+     * permission row. Null when nobody answered the ask. Tests replace it.
+     */
+    internal var scriptPermission: suspend (String) -> Boolean? = { chat ->
+        val title = LocaleWrap.localized(context.applicationContext).getString(R.string.perm_tool_browser_script)
+        OffloadPermissionManager.ask(OffloadPermissionManager.BROWSER_SCRIPT_TOOL, title, chat)
+    }
     /** Reads a click's or Enter's submit intent on the tab's page; tests replace it. */
     internal var submitIntentReader: suspend (BrowserUseManager, BrowserActionInput) -> BrowserSubmitIntent? = { manager, input -> manager.submitIntent(input) }
 
@@ -315,6 +325,8 @@ class BrowserTabPool(private val context: Context) {
         // The target is resolved once: the intent, the card and the action all use this tab, even if the user switches tabs.
         val result = lanes.run(
             tab.id, input, GuardTarget(tab), confirmer,
+            // The Browser's own chat asks on a card before every script; any other chat follows the permission row.
+            scriptRule = if (followsVisibleTab) null else ::scriptRefusal,
             enter = {
                 tab.inUseGraceJob?.cancel()
                 tab.inUseGraceJob = null
@@ -346,6 +358,10 @@ class BrowserTabPool(private val context: Context) {
      * a form whose submit waits on a card. False when the lane stayed busy for [TAB_BUSY_WAIT_MS].
      */
     internal suspend fun inLane(id: Int, block: suspend () -> Unit): Boolean = lanes.hold(id, block) != null
+
+    /** Null when the "Website scripts" permission lets a script run in this chat; else its refusal. */
+    private suspend fun scriptRefusal(): BrowserActionResult? =
+        BrowserActionGuard.scriptRefusal(scriptPermission(session ?: OffloadPermissionManager.OFFLOAD_GLOBAL_SESSION_ID))
 
     /** [tab] as the confirmation reads it: its page's host and intent now, and whether it is still that open tab. */
     private inner class GuardTarget(private val tab: Tab) : BrowserActionGuard.Target {

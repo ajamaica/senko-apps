@@ -2544,6 +2544,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Citește cum se mișcă și cum este poziționat telefonul, plus busola și senzorii de presiune și lumină.</string>
     <string name="perm_reason_nfc">Citește și scrie etichete NFC pe care le apropii de telefon.</string>
+    <string name="perm_tool_browser_script">Scripturi pe site-uri</string>
+    <string name="perm_reason_browser_script">Rulează scripturi pe pagini web din conversațiile tale. În Browser, Senko întreabă înainte de fiecare.</string>
     <string name="voice_translate_speaking">Se redă vocea…</string>
     <string name="voice_translate_preparing">Se pregătește ascultarea…</string>
     <string name="voice_translate_turns">Vorbiți pe rând</string>

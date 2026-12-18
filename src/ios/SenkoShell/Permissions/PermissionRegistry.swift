@@ -21,6 +21,11 @@ extension OffloadPermissionManager {
         let machines = OffloadCommandInfo(name: "senko-machines", displayLabel: "Build machines",
             description: "", category: .privacy, showInSettings: true,
             descriptionTemplate: "Set up build machines and run commands on them. Senko asks before each one.")
+        // Website scripts: a script Senko runs on a web page from a chat outside the Browser's own
+        // (`BrowserTabPool.scriptPermission`). The Browser's chat asks on a card before every script whatever this says.
+        let scripts = OffloadCommandInfo(name: BrowserActionGuard.scriptPermission, displayLabel: "Website scripts",
+            description: "", category: .privacy, showInSettings: true, checkedAtDispatch: true,
+            descriptionTemplate: "Run scripts on web pages from your chats. In the Browser, Senko asks before each one.")
         return [
             device("apple-healthkit", "Health"),
             device("apple-calendar", "Calendar"),
@@ -36,6 +41,7 @@ extension OffloadPermissionManager {
             project("senko-videos", "Videos"),
             project("senko-images", "Images"),
         ] + (code ? [project("senko-code", "Code (app name)"), machines] : []) + [
+            scripts,
             device("apple-sensors", "Sensors"),
             device("apple-speak", "Text to Speech", .media, visible: false),
             device("apple-speech", "Speech", .media, visible: false),

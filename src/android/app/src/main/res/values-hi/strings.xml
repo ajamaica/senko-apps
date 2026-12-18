@@ -3070,6 +3070,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">जानें कि आपका फ़ोन कैसे हिल-डुल रहा है और किस स्थिति में है, साथ ही कंपास, प्रेशर और लाइट सेंसर भी पढ़ें।</string>
     <string name="perm_reason_nfc">फ़ोन के पास रखे NFC टैग पढ़ें और लिखें।</string>
+    <string name="perm_tool_browser_script">वेबसाइट स्क्रिप्ट</string>
+    <string name="perm_reason_browser_script">अपनी चैट से वेब पेजों पर स्क्रिप्ट चलाएँ। ब्राउज़र में Senko हर बार पहले पूछता है।</string>
     <string name="voice_translate_speaking">बोल रहा है…</string>
     <string name="voice_translate_preparing">सुनने की तैयारी हो रही है…</string>
     <string name="voice_translate_turns">बारी-बारी से बोलें</string>

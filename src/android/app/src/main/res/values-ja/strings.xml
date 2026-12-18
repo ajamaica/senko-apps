@@ -2532,6 +2532,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">スマートフォンの動きや向き、コンパス、気圧センサー、照度センサーを読み取ります。</string>
     <string name="perm_reason_nfc">スマートフォンにかざしたNFCタグを読み書きします。</string>
+    <string name="perm_tool_browser_script">ウェブサイトのスクリプト</string>
+    <string name="perm_reason_browser_script">チャットからウェブページでスクリプトを実行します。ブラウザでは、Senko は毎回事前に確認します。</string>
     <string name="voice_translate_speaking">読み上げ中…</string>
     <string name="voice_translate_preparing">聞き取りを準備中…</string>
     <string name="voice_translate_turns">交互に話してください</string>

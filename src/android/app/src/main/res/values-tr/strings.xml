@@ -2538,6 +2538,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Telefonunuzun hareketini ve duruşunu, pusulasını, basınç ve ışık sensörlerini okur.</string>
     <string name="perm_reason_nfc">Telefonunuza yaklaştırdığınız NFC etiketlerini okur ve yazar.</string>
+    <string name="perm_tool_browser_script">Web sitesi betikleri</string>
+    <string name="perm_reason_browser_script">Sohbetlerinizden web sayfalarında betik çalıştırın. Tarayıcı’da Senko her birinden önce sorar.</string>
     <string name="voice_translate_speaking">Seslendiriliyor…</string>
     <string name="voice_translate_preparing">Dinlemeye hazırlanıyor…</string>
     <string name="voice_translate_turns">Sırayla konuşun</string>

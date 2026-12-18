@@ -34,7 +34,7 @@ class CodeHiddenTest {
     /** Today's permission rows. */
     private val rowsToday = listOf(
         "calendar", "location", "clipboard", "contacts", "photos", "images", "documents", "slides", "sheets", "videos",
-        "sensors", "nfc", "speak", "media_player", "speech_recognition", "alarm", "weather", "notification", "device_info",
+        "browser_script", "sensors", "nfc", "speak", "media_player", "speech_recognition", "alarm", "weather", "notification", "device_info",
         "shizuku_cli",
     )
 

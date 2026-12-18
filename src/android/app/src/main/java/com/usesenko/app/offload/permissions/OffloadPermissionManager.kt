@@ -49,6 +49,8 @@ object OffloadPermissionManager {
 
     /** `senko-machines`'s permission row. */
     const val MACHINES_TOOL = "machines"
+    /** "Website scripts": a script Senko runs on a web page from a chat outside the Browser's own. */
+    const val BROWSER_SCRIPT_TOOL = "browser_script"
     const val OFFLOAD_GLOBAL_SESSION_ID = "offload-global"
     const val SYSTEM_DIALOG_TIMEOUT_MS = 120_000L
     const val SETTINGS_GATE_TIMEOUT_MS = 120_000L
@@ -82,6 +84,9 @@ object OffloadPermissionManager {
         ToolPermissionInfo("slides", "Slides", PermissionCategory.PRIVACY, PermissionLevel.ASK_ONCE),
         ToolPermissionInfo("sheets", "Sheets", PermissionCategory.PRIVACY, PermissionLevel.ASK_ONCE),
         ToolPermissionInfo("videos", "Videos", PermissionCategory.PRIVACY, PermissionLevel.ASK_ONCE),
+        // Website scripts: execute_js in a chat outside the Browser's own (BrowserTabPool.scriptPermission). The Browser's
+        // chat asks on a card before every script whatever this says.
+        ToolPermissionInfo(BROWSER_SCRIPT_TOOL, "Website scripts", PermissionCategory.PRIVACY, PermissionLevel.BYPASS),
         ToolPermissionInfo("sensors", "Motion & Sensors", PermissionCategory.PRIVACY, PermissionLevel.BYPASS),
         ToolPermissionInfo("nfc", "NFC", PermissionCategory.PRIVACY, PermissionLevel.BYPASS),
         ToolPermissionInfo("speak", "Text-to-Speech", PermissionCategory.MEDIA, PermissionLevel.BYPASS, false),

@@ -2533,6 +2533,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">อ่านการเคลื่อนไหวและตำแหน่งของโทรศัพท์ รวมถึงเข็มทิศ เซ็นเซอร์ความกดอากาศและแสง</string>
     <string name="perm_reason_nfc">อ่านและเขียนแท็ก NFC ที่คุณแตะกับโทรศัพท์</string>
+    <string name="perm_tool_browser_script">สคริปต์บนเว็บไซต์</string>
+    <string name="perm_reason_browser_script">เรียกใช้สคริปต์บนหน้าเว็บจากแชทของคุณ ในเบราว์เซอร์ Senko จะถามก่อนทุกครั้ง</string>
     <string name="voice_translate_speaking">กำลังพูด…</string>
     <string name="voice_translate_preparing">กำลังเตรียมฟัง…</string>
     <string name="voice_translate_turns">ผลัดกันพูด</string>

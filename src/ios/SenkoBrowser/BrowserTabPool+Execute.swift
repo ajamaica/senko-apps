@@ -23,6 +23,7 @@ extension BrowserTabPool {
 
     /// Nil when `input` may run on `manager` (tab `target`, resolved once by `route` and held under its serial gate):
     /// it needs no yes (`BrowserActionGuard`), or the user allowed it. Otherwise the declined or unanswered result.
+    /// A script outside the Browser's own chat is the permission row's to decide (`scriptRefusal`), not a card's.
     /// The intent is read here, after every earlier action on the tab has run, so it sees the page this action will
     /// hit. After an Allow the action still doesn't run when the run stopped meanwhile (unanswered), or when the tab
     /// is gone, now shows another host than the card named, or the page changed under the card so the click or Enter
@@ -36,6 +37,7 @@ extension BrowserTabPool {
                               manager: BrowserUseManager) async -> BrowserActionResult? {
         guard input.action == .executeJS || input.action == .fetch || BrowserActionGuard.needsIntent(input) else { return nil }
         if input.action == .executeJS, BrowserActionGuard.isOwnPage(Self.page(manager)) { return nil }
+        if input.action == .executeJS, !followsVisibleTab { return await scriptRefusal() }
         let host = Self.pageHost(manager)
         var intent: BrowserSubmitIntent?
         if BrowserActionGuard.needsIntent(input) { intent = await submitIntentReader(manager, input) }
@@ -54,6 +56,15 @@ extension BrowserTabPool {
                 return BrowserActionGuard.refusal(.declined)
             }
         }
+        return nil
+    }
+
+    /// Nil when a script may run in this chat, which is not the Browser's own: the "Website scripts" permission row
+    /// allows it, or the user did when asked. Otherwise the row's refusal, or unanswered when the run stopped meanwhile.
+    private func scriptRefusal() async -> BrowserActionResult? {
+        let result = await scriptPermission(sessionId)
+        if Task.isCancelled { return BrowserActionGuard.refusal(.unanswered) }
+        if case .denied(let reason) = result { return BrowserActionResult(text: reason, success: false) }
         return nil
     }
 

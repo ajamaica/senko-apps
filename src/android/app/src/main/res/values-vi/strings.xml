@@ -3043,6 +3043,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Đọc chuyển động và tư thế của điện thoại, cùng các cảm biến la bàn, áp suất và ánh sáng.</string>
     <string name="perm_reason_nfc">Đọc và ghi thẻ NFC bạn đưa lại gần điện thoại.</string>
+    <string name="perm_tool_browser_script">Script trên trang web</string>
+    <string name="perm_reason_browser_script">Chạy script trên các trang web từ cuộc trò chuyện của bạn. Trong Trình duyệt, Senko hỏi trước mỗi lần.</string>
     <string name="voice_translate_speaking">Đang nói…</string>
     <string name="voice_translate_preparing">Đang chuẩn bị nghe…</string>
     <string name="voice_translate_turns">Lần lượt nói</string>
