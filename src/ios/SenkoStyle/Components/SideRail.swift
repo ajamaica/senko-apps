@@ -43,12 +43,18 @@ private struct SideRailActions<Actions: View>: ViewModifier {
                     let frame = proxy.frame(in: .global)
                     let width = window.safeAreaInsets.right
                     let slot = slot ?? WindowMetrics.sideRailSlot(window)
+                    // A cover or sheet that is closing already reports its end frame, below the window, while it is
+                    // still sliding down: placed from that frame the actions would come in from above the rail and
+                    // land on the screen underneath's own item as the slide ends. They leave with the tap instead.
+                    let isLeaving = !frame.intersects(window.bounds)
                     // Centred on the system's item slot, which sits right of the rail's middle, under the clock.
                     VStack(spacing: 12) { actions }
                         .environment(\.layoutDirection, direction)
                         .environment(\.isInSideRail, true)
                         .frame(width: width)
                         .offset(x: slot.midX - width / 2 - frame.minX, y: slot.minY + topInset - frame.minY)
+                        .opacity(isLeaving ? 0 : 1)
+                        .allowsHitTesting(!isLeaving)
                 }
                 .keepsLeftToRight()
                 .ignoresSafeArea()
