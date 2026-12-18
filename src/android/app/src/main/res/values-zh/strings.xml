@@ -2531,6 +2531,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">读取手机的运动和姿态，以及指南针、气压和光线传感器。</string>
     <string name="perm_reason_nfc">读取和写入靠近手机的 NFC 标签。</string>
+    <string name="perm_tool_browser_script">网站脚本</string>
+    <string name="perm_reason_browser_script">从你的聊天在网页上运行脚本。在浏览器中，Senko 每次都会先询问。</string>
     <string name="voice_translate_speaking">正在朗读…</string>
     <string name="voice_translate_preparing">正在准备聆听…</string>
     <string name="voice_translate_turns">请轮流说话</string>

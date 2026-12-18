@@ -1,9 +1,13 @@
 import Foundation
 
 // The browser confirmations (spec 2026-11-25 §4.4, user decision A): every tab Senko drives, in any chat, panel open or
-// not, asks the user before Senko submits, pays or signs in, runs a script, sends data with a non-GET fetch, clears data
-// or history, or closes the other tabs. `BrowserTabPool.execute` asks before it routes an action; the Browser editor
-// host asks for its destructive actions. Android twin: browser/BrowserActionGuard.kt (Task 8).
+// not, asks the user before Senko submits, pays or signs in, sends data with a non-GET fetch, clears data or history, or
+// closes the other tabs. `BrowserTabPool.execute` asks before it routes an action; the Browser editor host asks for its
+// destructive actions. Android twin: browser/BrowserActionGuard.kt (Task 8).
+//
+// A script (`execute_js`) asks on its card only in the Browser's own chat (a pool that `followsVisibleTab`). In every
+// other chat it follows the "Website scripts" row in Settings > Permissions (`scriptPermission`): Allow, the default,
+// runs it unasked; Ask first asks once for the chat; Don't allow refuses it.
 
 /// What Senko is about to do that needs the user's yes.
 enum BrowserConfirmationReason: Equatable {
@@ -41,6 +45,8 @@ enum BrowserActionGuard {
     /// not-after bound, which is the same timeout the confirmer gives it (`answerSeconds`). Past it the card never shows
     /// and the answer is unanswered.
     static let queueSeconds: TimeInterval = answerSeconds
+    /// The permission row a script follows outside the Browser's own chat ("Website scripts").
+    static let scriptPermission = "senko-browser-script"
 
     /// Whether the pool must read the page's submit intent first (a click, or a type; the intent itself is nil for a
     /// type that doesn't end with Enter).
@@ -48,7 +54,8 @@ enum BrowserActionGuard {
         input.action == .click || input.action == .type
     }
 
-    /// Why `input` must ask first, or nil when it runs unasked. In order: `execute_js` always asks; `fetch` asks when
+    /// Why `input` must ask first, or nil when it runs unasked. In order: `execute_js` always asks (the pool reads this
+    /// for a script only in the Browser's own chat; elsewhere the permission row decides); `fetch` asks when
     /// its method isn't GET or HEAD; a click or Enter asks when its intent is sensitive (`.sensitive`) or submits
     /// (`.submit`, also for the `.unknown` intent of a page that didn't answer). Reading actions never ask.
     static func reason(for input: BrowserActionInput, intent: BrowserSubmitIntent?,

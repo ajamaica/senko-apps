@@ -2556,6 +2556,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Чтение движения и положения телефона, а также компаса, датчиков давления и освещённости.</string>
     <string name="perm_reason_nfc">Чтение и запись NFC-меток, поднесённых к телефону.</string>
+    <string name="perm_tool_browser_script">Скрипты на сайтах</string>
+    <string name="perm_reason_browser_script">Запуск скриптов на веб-страницах из ваших чатов. В Браузере Senko спрашивает перед каждым.</string>
     <string name="voice_translate_speaking">Озвучивание…</string>
     <string name="voice_translate_preparing">Подготовка к прослушиванию…</string>
     <string name="voice_translate_turns">Говорите по очереди</string>

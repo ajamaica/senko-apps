@@ -99,6 +99,8 @@ final class ActionConfirmationTests: XCTestCase {
     func testPoolStopWhileWaitingClearsCard() async throws {
         let pool = BrowserTabPool()
         defer { for t in pool.tabs { _ = pool.closeTab(id: t.id) } }
+        // The Browser's own chat: a script asks on its card there.
+        pool.followsVisibleTab = true
         _ = pool.newTab(url: nil, forAgent: false)
         let input = BrowserActionInput(action: .executeJS, url: nil, selector: nil, text: nil, coordinateX: nil,
                                        coordinateY: nil, direction: nil, amount: nil, script: "return 1", userAgent: nil,
@@ -231,6 +233,8 @@ final class ActionConfirmationTests: XCTestCase {
     func testBridgeWatcherClearsCardOnStop() async throws {
         let pool = BrowserTabPool()
         defer { for t in pool.tabs { _ = pool.closeTab(id: t.id) } }
+        // The Browser's own chat: a script asks on its card there.
+        pool.followsVisibleTab = true
         _ = pool.newTab(url: nil, forAgent: false)
         let input = BrowserActionInput(action: .executeJS, url: nil, selector: nil, text: nil, coordinateX: nil,
                                        coordinateY: nil, direction: nil, amount: nil, script: "return 1", userAgent: nil,

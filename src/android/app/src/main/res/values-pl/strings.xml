@@ -2554,6 +2554,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Odczyt ruchu i położenia telefonu oraz kompasu, czujnika ciśnienia i światła.</string>
     <string name="perm_reason_nfc">Odczyt i zapis tagów NFC przykładanych do telefonu.</string>
+    <string name="perm_tool_browser_script">Skrypty na stronach</string>
+    <string name="perm_reason_browser_script">Uruchamiaj skrypty na stronach internetowych ze swoich czatów. W Przeglądarce Senko pyta przed każdym.</string>
     <string name="voice_translate_speaking">Odczytywanie…</string>
     <string name="voice_translate_preparing">Przygotowywanie nasłuchiwania…</string>
     <string name="voice_translate_turns">Mówcie na zmianę</string>

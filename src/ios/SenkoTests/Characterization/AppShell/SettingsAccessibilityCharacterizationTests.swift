@@ -42,7 +42,7 @@ final class SettingsAccessibilityCharacterizationTests: XCTestCase {
         let ids = identifiers(OffloadPermissionSettingsView(), settle: 1.5)
         let expected = OffloadPermissionManager.allCommands.filter(\.showInSettings).map { "permission.rule.\($0.name)" }
         // Code adds its own row and Build machines' (senko-machines) while its flag is on.
-        XCTAssertEqual(expected.count, CodeFeature.isEnabled ? 16 : 14)
+        XCTAssertEqual(expected.count, CodeFeature.isEnabled ? 17 : 15)
         for id in expected { XCTAssertTrue(ids.contains(id), "\(id) in \(ids.sorted())") }
     }
 

@@ -56,8 +56,8 @@ enum BrowserUseTool {
               Address, title, scroll position and viewport size of the page.
           execute_js --script <js>
               Run JavaScript in the page (required). The script is the body of an async
-              function: hand the value back with return; await works. Senko asks the
-              user to allow it before it runs (see CONSENT).
+              function: hand the value back with return; await works. The user's
+              "Website scripts" permission decides whether it runs (see CONSENT).
           find_elements --selector <css>
               List the elements that match the selector (required).
           hover --selector <css>
@@ -104,13 +104,14 @@ enum BrowserUseTool {
               held between 1 and 240.
 
         CONSENT:
-          execute_js always shows a confirmation the user must accept. So does a click,
-          or a type that presses Enter, when it would submit a form, touches a form
-          with a password or payment field, or when the page does not answer the check
-          for that (it is then treated as a submit). The card waits up to 120 seconds
-          for the answer once it shows, and may first queue up to 120 seconds more
-          behind another card. Declined or unanswered, the action fails. Reading
-          actions never ask.
+          execute_js follows the user's "Website scripts" permission (Settings >
+          Permissions): it runs unasked, asks once for the chat, or is refused. A click,
+          or a type that presses Enter, shows a confirmation the user must accept when
+          it would submit a form, touches a form with a password or payment field, or
+          when the page does not answer the check for that (it is then treated as a
+          submit). The card waits up to 120 seconds for the answer once it shows, and
+          may first queue up to 120 seconds more behind another card. Declined or
+          unanswered, the action fails. Reading actions never ask.
 
         COOKIES (set_cookies):
           --cookies takes a JSON array of cookie objects; --cookies-file takes a file

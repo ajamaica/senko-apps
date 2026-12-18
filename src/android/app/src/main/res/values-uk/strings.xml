@@ -3124,6 +3124,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Зчитуйте рух і положення телефона, а також дані компаса, датчиків тиску й освітленості.</string>
     <string name="perm_reason_nfc">Читайте й записуйте NFC-мітки, піднесені до телефона.</string>
+    <string name="perm_tool_browser_script">Скрипти на сайтах</string>
+    <string name="perm_reason_browser_script">Запуск скриптів на вебсторінках із ваших чатів. У Браузері Senko запитує перед кожним.</string>
     <string name="voice_translate_speaking">Говорю…</string>
     <string name="voice_translate_preparing">Підготовка до прослуховування…</string>
     <string name="voice_translate_turns">Говоріть по черзі</string>

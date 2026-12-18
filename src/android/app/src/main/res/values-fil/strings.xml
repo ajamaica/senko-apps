@@ -2535,6 +2535,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Basahin kung paano gumagalaw at nakapuwesto ang phone mo, at ang compass, presyon at light sensor nito.</string>
     <string name="perm_reason_nfc">Magbasa at magsulat ng mga NFC tag na inilalapit mo sa phone mo.</string>
+    <string name="perm_tool_browser_script">Mga script sa website</string>
+    <string name="perm_reason_browser_script">Magpatakbo ng mga script sa mga web page mula sa iyong mga chat. Sa Browser, nagtatanong muna si Senko bago ang bawat isa.</string>
     <string name="voice_translate_speaking">Nagsasalita…</string>
     <string name="voice_translate_preparing">Naghahandang makinig…</string>
     <string name="voice_translate_turns">Magsalita nang salitan</string>

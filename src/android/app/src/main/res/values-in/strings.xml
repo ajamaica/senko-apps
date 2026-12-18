@@ -2538,6 +2538,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Membaca gerakan dan posisi ponsel Anda, serta kompas, sensor tekanan, dan sensor cahayanya.</string>
     <string name="perm_reason_nfc">Membaca dan menulis tag NFC yang Anda dekatkan ke ponsel.</string>
+    <string name="perm_tool_browser_script">Skrip situs web</string>
+    <string name="perm_reason_browser_script">Jalankan skrip di halaman web dari obrolan Anda. Di Peramban, Senko bertanya dulu setiap kali.</string>
     <string name="voice_translate_speaking">Sedang berbicara…</string>
     <string name="voice_translate_preparing">Bersiap mendengarkan…</string>
     <string name="voice_translate_turns">Bicaralah bergantian</string>

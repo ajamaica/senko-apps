@@ -14,10 +14,14 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeoutOrNull
 
 // The browser confirmations (spec 2026-11-25 §4.4, user decision A): every tab Senko drives, in any chat, panel open or
-// not, asks the user before Senko submits, pays or signs in, runs a script, sends data with a non-GET fetch, clears data
-// or history, or closes the other tabs. BrowserTabPool.execute asks inside the tab's lane, right before the action runs
-// (R14 C1); the Browser editor host asks for its destructive actions. The user's own actions (*FromUI, the panel) never
-// go through here. iOS twin: SenkoBrowser/BrowserActionGuard.swift.
+// not, asks the user before Senko submits, pays or signs in, sends data with a non-GET fetch, clears data or history, or
+// closes the other tabs. BrowserTabPool.execute asks inside the tab's lane, right before the action runs (R14 C1); the
+// Browser editor host asks for its destructive actions. The user's own actions (*FromUI, the panel) never go through
+// here. iOS twin: SenkoBrowser/BrowserActionGuard.swift.
+//
+// A script (execute_js) asks on its card only in the Browser's own chat (a pool that followsVisibleTab). In every other
+// chat it follows the "Website scripts" row in Settings > Permissions (OffloadPermissionManager.BROWSER_SCRIPT_TOOL):
+// Allow, the default, runs it unasked; Ask first asks once for the chat; Don't allow refuses it.
 
 /** What Senko is about to do that needs the user's yes. */
 sealed interface BrowserConfirmationReason {
@@ -123,6 +127,21 @@ object BrowserActionGuard {
      */
     fun isOwnPage(page: String): Boolean = page.startsWith("senko://workspace/", ignoreCase = true)
 
+    /** What the model reads when the "Website scripts" permission keeps a script from running. */
+    const val SCRIPT_REFUSED =
+        "The user doesn't allow scripts on web pages in this chat. They can change it: [Open Permissions](senko://settings/permissions)"
+
+    /**
+     * The result for the "Website scripts" permission's [answer] in a chat outside the Browser's own: null when the
+     * script may run (true), [SCRIPT_REFUSED] when the row or the user says no (false), unanswered when nobody answered
+     * the ask or the run stopped meanwhile (null).
+     */
+    suspend fun scriptRefusal(answer: Boolean?): BrowserActionResult? = when {
+        !currentCoroutineContext().isActive || answer == null -> refusal(BrowserConfirmationAnswer.UNANSWERED)
+        answer -> null
+        else -> BrowserActionResult(SCRIPT_REFUSED, success = false)
+    }
+
     /** The tab an action was resolved to, as the check reads it. */
     interface Target {
         /** Whether the tab shows one of the chat's own workspace pages now ([isOwnPage]). */
@@ -146,10 +165,19 @@ object BrowserActionGuard {
      * though its card doesn't show it) run, so "Show password" turning into "Sign in" in a login form, both
      * [Sensitive][BrowserConfirmationReason.Sensitive], is declined. A changed read declines and never asks a second
      * time, so the user gets no surprise second card.
+     *
+     * [scriptRule] is set in every chat but the Browser's own: a script on a page that isn't the chat's own is its to
+     * decide (the "Website scripts" permission row), not a card's. It answers null when the script may run.
      */
-    suspend fun check(input: BrowserActionInput, target: Target, confirmer: BrowserActionConfirmer): BrowserActionResult? {
+    suspend fun check(
+        input: BrowserActionInput,
+        target: Target,
+        confirmer: BrowserActionConfirmer,
+        scriptRule: (suspend () -> BrowserActionResult?)? = null,
+    ): BrowserActionResult? {
         if (!mayAsk(input)) return null
         if (input.action == BrowserAction.EXECUTE_JS && target.ownPage()) return null
+        if (input.action == BrowserAction.EXECUTE_JS && scriptRule != null) return scriptRule()
         val host = target.host()
         val intent = if (needsIntent(input)) target.submitIntent(input) else null
         val reason = reason(input, intent, host) ?: return null
@@ -234,15 +262,16 @@ internal class BrowserTabLanes(private val busyWaitMs: Long) {
     private val locks = ConcurrentHashMap<Int, Mutex>()
 
     /**
-     * Runs Senko's [input] on tab [id] holding its lane: [enter], the confirmation ([BrowserActionGuard.check] on [target]),
-     * then [act]; [exit] runs once [enter] did, however it ends. A refusal comes back with the tab's id. Null when the lane
-     * stayed busy for [busyWaitMs] (nothing ran).
+     * Runs Senko's [input] on tab [id] holding its lane: [enter], the confirmation ([BrowserActionGuard.check] on [target],
+     * with its [scriptRule]), then [act]; [exit] runs once [enter] did, however it ends. A refusal comes back with the
+     * tab's id. Null when the lane stayed busy for [busyWaitMs] (nothing ran).
      */
     suspend fun run(
         id: Int,
         input: BrowserActionInput,
         target: BrowserActionGuard.Target,
         confirmer: BrowserActionConfirmer,
+        scriptRule: (suspend () -> BrowserActionResult?)? = null,
         enter: suspend () -> Unit = {},
         exit: () -> Unit = {},
         act: suspend () -> BrowserActionResult,
@@ -250,7 +279,7 @@ internal class BrowserTabLanes(private val busyWaitMs: Long) {
         val held = hold(id) {
             try {
                 enter()
-                BrowserActionGuard.check(input, target, confirmer)?.copy(tabId = id) ?: act()
+                BrowserActionGuard.check(input, target, confirmer, scriptRule)?.copy(tabId = id) ?: act()
             } finally {
                 exit()
             }

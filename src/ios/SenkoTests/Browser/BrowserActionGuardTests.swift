@@ -40,6 +40,12 @@ final class GatedBrowserConfirmer: BrowserActionConfirmer {
 
 /// Which `browser_use` actions ask first (spec 2026-11-25 §4.4, user decision A, ruling R9), and the pool's guard in
 /// `execute`: a declined or unanswered action never runs.
+/// The chat sessions the "Website scripts" permission was asked for.
+@MainActor
+private final class AskedChats {
+    var chats: [String?] = []
+}
+
 @MainActor
 final class BrowserActionGuardTests: XCTestCase {
 
@@ -140,11 +146,13 @@ final class BrowserActionGuardTests: XCTestCase {
         pools = []
     }
 
-    /// A pool with one tab showing a button that marks `window.__clicked`.
-    private func pagePool(_ confirmer: FakeBrowserConfirmer) async throws -> (BrowserTabPool, BrowserUseManager) {
+    /// A pool with one tab showing a button that marks `window.__clicked`. It is the Browser's own chat's pool
+    /// (`followsVisibleTab`) unless `browserChat` is false, so a script asks on its card.
+    private func pagePool(_ confirmer: FakeBrowserConfirmer, browserChat: Bool = true) async throws -> (BrowserTabPool, BrowserUseManager) {
         let p = BrowserTabPool()
         pools.append(p)
         p.confirmer = confirmer
+        p.followsVisibleTab = browserChat
         _ = p.newTab(url: nil, forAgent: false)
         let m = try XCTUnwrap(p.activeManager)
         m.webView.loadHTMLString("<form><button id='send' type='button' onclick='window.__clicked=1'>Send</button></form>",
@@ -255,6 +263,7 @@ final class BrowserActionGuardTests: XCTestCase {
         let p = BrowserTabPool()
         pools.append(p)
         p.confirmer = confirmer
+        p.followsVisibleTab = true
         _ = p.newTab(url: nil, forAgent: false)
         _ = p.newTab(url: nil, forAgent: false)
         let first = try XCTUnwrap(p.tab(0)?.manager), other = try XCTUnwrap(p.tab(1)?.manager)
@@ -432,6 +441,50 @@ final class BrowserActionGuardTests: XCTestCase {
         let blank = try await p.execute(action: Self.input(.newTab, url: "about:blank"))
         XCTAssertTrue(blank.success, blank.text)
         XCTAssertEqual(p.tabs.count, 1)
+    }
+
+    // MARK: Scripts outside the Browser's own chat
+
+    /// In any other chat a script shows no card: the "Website scripts" permission row decides, asked for the pool's chat.
+    func testScriptOutsideBrowserChatFollowsPermissionRow() async throws {
+        let confirmer = FakeBrowserConfirmer(.declined)
+        let (p, m) = try await pagePool(confirmer, browserChat: false)
+        p.sessionId = "chat-1"
+        let asked = AskedChats()
+        p.scriptPermission = { asked.chats.append($0); return .allowed }
+        let allowed = try await p.execute(action: Self.input(.executeJS, script: "window.__clicked = 8; return 1"))
+        XCTAssertTrue(allowed.success, allowed.text)
+        let ran = try await flag(m)
+        XCTAssertEqual(ran, "8")
+
+        p.scriptPermission = { asked.chats.append($0); return .denied("Permission denied: off") }
+        let refused = try await p.execute(action: Self.input(.executeJS, script: "window.__clicked = 9; return 1"))
+        XCTAssertEqual(refused.text, "Permission denied: off")
+        XCTAssertFalse(refused.success)
+        let after = try await flag(m)
+        XCTAssertEqual(after, "8", "the refused script never ran")
+        XCTAssertEqual(asked.chats, ["chat-1", "chat-1"])
+        XCTAssertTrue(confirmer.asked.isEmpty, "no card outside the Browser's chat: \(confirmer.asked)")
+    }
+
+    /// The other cards still show in every chat: a submit asks outside the Browser's chat too.
+    func testSubmitStillAsksOutsideBrowserChat() async throws {
+        let confirmer = FakeBrowserConfirmer(.declined)
+        let (p, _) = try await pagePool(confirmer, browserChat: false)
+        p.scriptPermission = { _ in .allowed }
+        p.submitIntentReader = { _, _ in BrowserSubmitIntent(submits: true, sensitive: false, label: "Send") }
+        let r = try await p.execute(action: Self.input(.click, selector: "#send"))
+        XCTAssertEqual(r.text, BrowserAsk.Outcome.declined)
+        XCTAssertEqual(confirmer.asked, [.submit(label: "Send", host: "guard.senko.test")])
+    }
+
+    /// The row is Allow until the user changes it, and it is checked here, not as a shell command.
+    func testWebsiteScriptsRow() throws {
+        let row = try XCTUnwrap(OffloadPermissionManager.commands(code: false).first { $0.name == BrowserActionGuard.scriptPermission })
+        XCTAssertEqual(row.name, "senko-browser-script")
+        XCTAssertEqual(row.defaultLevel, .bypass)
+        XCTAssertTrue(row.showInSettings)
+        XCTAssertTrue(row.checkedAtDispatch)
     }
 
     /// I1: an Allow that lands after the run stopped doesn't act.

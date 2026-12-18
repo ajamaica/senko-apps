@@ -2541,6 +2541,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Ler como seu celular está se movendo e posicionado, além da bússola e dos sensores de pressão e luz.</string>
     <string name="perm_reason_nfc">Ler e gravar tags NFC que você aproxima do celular.</string>
+    <string name="perm_tool_browser_script">Scripts em sites</string>
+    <string name="perm_reason_browser_script">Execute scripts em páginas da web a partir das suas conversas. No Navegador, o Senko pergunta antes de cada um.</string>
     <string name="voice_translate_speaking">Falando…</string>
     <string name="voice_translate_preparing">Preparando para ouvir…</string>
     <string name="voice_translate_turns">Falem um de cada vez</string>

@@ -69,6 +69,7 @@ final class OffloadPermissionCharacterizationTests: XCTestCase {
             "senko-slides Privacy settings=true default=1 dispatch=true",
             "senko-videos Privacy settings=true default=1 dispatch=true",
             "senko-images Privacy settings=true default=1 dispatch=true",
+            "senko-browser-script Privacy settings=true default=0 dispatch=true",
             "apple-sensors Privacy settings=true default=0 dispatch=false",
             "apple-speak Media settings=false default=0 dispatch=false",
             "apple-speech Media settings=false default=0 dispatch=false",

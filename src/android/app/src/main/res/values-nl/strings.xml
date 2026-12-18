@@ -3070,6 +3070,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">Lees hoe je telefoon beweegt en gepositioneerd is, plus het kompas en de druk- en lichtsensoren.</string>
     <string name="perm_reason_nfc">Lees en beschrijf NFC-tags die je tegen je telefoon houdt.</string>
+    <string name="perm_tool_browser_script">Websitescripts</string>
+    <string name="perm_reason_browser_script">Voer scripts uit op webpagina’s vanuit je chats. In de Browser vraagt Senko het elke keer eerst.</string>
     <string name="voice_translate_speaking">Spreekt…</string>
     <string name="voice_translate_preparing">Luisteren voorbereiden…</string>
     <string name="voice_translate_turns">Spreek om de beurt</string>

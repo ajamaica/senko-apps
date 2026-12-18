@@ -59,6 +59,8 @@ class BrowserActionGuardPoolTest {
             pool = BrowserTabPool(context).apply { setSession(UUID.randomUUID().toString()); ensureTabForUI() }
         }
         pool.confirmer = confirmer
+        // The Browser's own chat, where a script asks on its card; any other chat follows the "Website scripts" permission.
+        pool.followsVisibleTab = true
         load(0, "https://shop.example/", form)
     }
 
@@ -109,6 +111,21 @@ class BrowserActionGuardPoolTest {
         assertEquals(BrowserAsk.Outcome.UNANSWERED, result.text)
         assertEquals(listOf<BrowserConfirmationReason>(BrowserConfirmationReason.Script("shop.example")), confirmer.asked.toList())
         assertEquals("false", js(0, "window.__ran === true"))
+    }
+
+    @Test fun scriptOutsideTheBrowsersChatFollowsThePermission() = runBlocking {
+        pool.followsVisibleTab = false
+        confirmer.answer = BrowserConfirmationAnswer.DECLINED
+        val script = BrowserActionInput(BrowserAction.EXECUTE_JS, script = "window.__ran = (window.__ran || 0) + 1; return 1", tabId = 0)
+        pool.scriptPermission = { true }
+        assertTrue(pool.execute(script).success)
+        assertEquals("true", js(0, "window.__ran === 1"))
+        pool.scriptPermission = { false }
+        val refused = pool.execute(script)
+        assertFalse(refused.success)
+        assertEquals(BrowserActionGuard.SCRIPT_REFUSED, refused.text)
+        assertEquals("the refused script never ran", "true", js(0, "window.__ran === 1"))
+        assertTrue("no card outside the Browser's chat", confirmer.asked.isEmpty())
     }
 
     @Test fun readingActionsNeverAsk() = runBlocking {

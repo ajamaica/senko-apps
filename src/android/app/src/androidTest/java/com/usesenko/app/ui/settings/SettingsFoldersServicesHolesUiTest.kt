@@ -1101,6 +1101,7 @@ class SettingsFoldersServicesHolesUiTest {
             "photos" to R.string.perm_tool_photos, "videos" to R.string.videos_perm_tool,
             "sensors" to R.string.perm_tool_sensors, "nfc" to R.string.perm_tool_nfc,
             "notification" to R.string.tasks_notification_access,
+            OffloadPermissionManager.BROWSER_SCRIPT_TOOL to R.string.perm_tool_browser_script,
             // Titled by their apps' names since the fix (quirk 17).
             "images" to R.string.home_images_title, "documents" to R.string.office_documents_title,
             "slides" to R.string.office_tab_slides, "sheets" to R.string.office_tab_sheets,

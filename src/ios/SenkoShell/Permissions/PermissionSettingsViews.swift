@@ -28,6 +28,7 @@ enum PermissionSymbols {
         case "senko-images": return "photo"
         case "senko-code": return "chevron.left.forwardslash.chevron.right"
         case "senko-machines": return "server.rack"
+        case BrowserActionGuard.scriptPermission: return "curlybraces"
         case "apple-sensors": return "sensor"
         default: return "shield"
         }

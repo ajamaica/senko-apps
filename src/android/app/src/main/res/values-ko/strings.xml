@@ -2531,6 +2531,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">휴대폰의 움직임과 자세, 나침반, 기압 및 조도 센서를 읽습니다.</string>
     <string name="perm_reason_nfc">휴대폰에 댄 NFC 태그를 읽고 씁니다.</string>
+    <string name="perm_tool_browser_script">웹사이트 스크립트</string>
+    <string name="perm_reason_browser_script">채팅에서 웹 페이지에 스크립트를 실행합니다. 브라우저에서는 Senko가 매번 먼저 묻습니다.</string>
     <string name="voice_translate_speaking">말하는 중…</string>
     <string name="voice_translate_preparing">듣기 준비 중…</string>
     <string name="voice_translate_turns">번갈아 말하세요</string>

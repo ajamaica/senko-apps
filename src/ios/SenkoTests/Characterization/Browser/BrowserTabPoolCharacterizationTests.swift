@@ -30,6 +30,7 @@ final class BrowserTabPoolCharacterizationTests: XCTestCase {
         let p = BrowserTabPool()
         // These cover routing, not the confirmations (BrowserActionGuardTests): execute_js is allowed at once.
         p.confirmer = FakeBrowserConfirmer(.allowed)
+        p.scriptPermission = { _ in .allowed }
         if session {
             let sid = "char-pool-\(UUID().uuidString)"
             sessionIds.append(sid)

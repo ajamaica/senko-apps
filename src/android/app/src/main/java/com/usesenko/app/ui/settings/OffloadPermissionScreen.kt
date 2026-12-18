@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.ContentPaste
@@ -325,6 +326,7 @@ private fun toolReasonRes(toolName: String): Int = when (toolName) {
     "images" -> R.string.create_edit_images
     "code" -> R.string.code_perm_reason
     OffloadPermissionManager.MACHINES_TOOL -> R.string.code_machines_perm_reason
+    OffloadPermissionManager.BROWSER_SCRIPT_TOOL -> R.string.perm_reason_browser_script
     "sensors" -> R.string.perm_reason_sensors
     "nfc" -> R.string.perm_reason_nfc
     else -> R.string.perm_policy_detail
@@ -343,6 +345,7 @@ private fun toolIcon(toolName: String): ImageVector = when (toolName) {
     "images" -> Icons.Outlined.Image
     "code" -> Icons.Outlined.Code
     OffloadPermissionManager.MACHINES_TOOL -> Icons.Outlined.Dns
+    OffloadPermissionManager.BROWSER_SCRIPT_TOOL -> Icons.Outlined.DataObject
     "sensors" -> Icons.Outlined.Sensors
     "nfc" -> Icons.Outlined.Nfc
     "notification" -> Icons.Outlined.Notifications
@@ -359,6 +362,7 @@ private fun toolTitleRes(toolName: String): Int = when (toolName) {
     "videos" -> R.string.videos_perm_tool
     "code" -> R.string.code_title
     OffloadPermissionManager.MACHINES_TOOL -> R.string.code_machines_title
+    OffloadPermissionManager.BROWSER_SCRIPT_TOOL -> R.string.perm_tool_browser_script
     "notification" -> R.string.tasks_notification_access
     "sensors" -> R.string.perm_tool_sensors
     "nfc" -> R.string.perm_tool_nfc

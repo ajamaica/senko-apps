@@ -3178,6 +3178,8 @@
     <string name="perm_tool_nfc">NFC</string>
     <string name="perm_reason_sensors">قراءة حركة هاتفك ووضعه، وبيانات البوصلة ومستشعرات الضغط والضوء.</string>
     <string name="perm_reason_nfc">قراءة علامات NFC التي تقرّبها من هاتفك والكتابة عليها.</string>
+    <string name="perm_tool_browser_script">سكربتات المواقع</string>
+    <string name="perm_reason_browser_script">تشغيل سكربتات على صفحات الويب من محادثاتك. في المتصفح، يسألك Senko قبل كل واحد.</string>
     <string name="voice_translate_speaking">جارٍ التحدث…</string>
     <string name="voice_translate_preparing">جارٍ التحضير للاستماع…</string>
     <string name="voice_translate_turns">التحدث بالتناوب</string>
