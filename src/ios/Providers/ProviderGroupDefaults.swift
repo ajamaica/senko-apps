@@ -21,9 +21,11 @@ enum ProviderGroupDefaults {
         providerEnabled: Bool, managedInstanceID: String
     ) -> Result? {
         guard providerEnabled, !entry.isHidden else { return nil }
-        let managed = entry.providerInstanceId == managedInstanceID
-        let id = managed ? "senko-managed-default" : "senko-choice-" + entry.id
-        let group = managed || config.modelGroups.contains(where: { $0.id == id }) ? nil
+        let managedDefault = config.modelGroups.first(where: { $0.id == "senko-managed-default" })
+        let useManagedDefault = entry.providerInstanceId == managedInstanceID &&
+            (managedDefault == nil || managedDefault?.memberEntryIds.first == entry.id)
+        let id = useManagedDefault ? "senko-managed-default" : "senko-choice-" + entry.id
+        let group = useManagedDefault || config.modelGroups.contains(where: { $0.id == id }) ? nil
             : ModelGroup(id: id, name: entry.model.displayName, memberEntryIds: [entry.id])
         return selecting(id, group: group, at: \.defaultPrimaryGroupId, in: config)
     }

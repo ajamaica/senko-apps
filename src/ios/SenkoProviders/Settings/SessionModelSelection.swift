@@ -28,16 +28,27 @@ import SwiftUI
     func activate() { acceptsSelection = !committed }
     func onCompletion(_ action: @escaping () -> Void) { dismiss = action }
     var currentEntryId: String? {
-        guard let sessionId, let binding = store.binding(for: sessionId) else { return nil }
-        switch binding.primarySource {
-        case .directEntry(let id, _): return id
-        case .group(_, let id): return id
+        if let sessionId, let binding = store.binding(for: sessionId) {
+            switch binding.primarySource {
+            case .directEntry(let id, _): return id
+            case .group(_, let id): return id
+            }
         }
+        guard let groupId = store.defaultPrimaryGroupId, let group = store.group(for: groupId) else { return nil }
+        return group.memberEntryIds.first { id in
+            guard let entry = store.entry(for: id), !entry.isHidden,
+                  let instance = store.instance(for: entry.providerInstanceId), instance.isEnabled else { return false }
+            return true
+        } ?? group.memberEntryIds.first
     }
     var currentGroupId: String? {
         guard let sessionId, let binding = store.binding(for: sessionId) else { return store.defaultPrimaryGroupId }
         if case .group(let id, _) = binding.primarySource { return id }
         return nil
+    }
+    /// Collapses single-model wrapper groups to nil so the chat picker marks the underlying model row directly.
+    var effectiveCurrentGroupId: String? {
+        ModelPickerSelection.effectiveGroupId(currentGroupId, groups: store.modelGroups)
     }
     func nonTextOutputLabel(for model: LLMModel) -> String? {
         guard let flags = model.modalityOverride else { return nil }
@@ -48,6 +59,13 @@ import SwiftUI
     }
     func choose(_ entry: ModelEntry, in group: ModelGroup? = nil) {
         guard acceptsSelection, !committed, !isBinding, confirmation == nil else { return }
+        if group == nil,
+           entry.providerInstanceId == SenkoManaged.instanceID,
+           let managedGroup = store.group(for: ModelPickerSelection.managedDefaultGroupId),
+           managedGroup.memberEntryIds == [entry.id] {
+            offer(.group(managedGroup), checking: entry)
+            return
+        }
         offer(.entry(entry, group), checking: entry)
     }
     func choose(_ group: ModelGroup) {

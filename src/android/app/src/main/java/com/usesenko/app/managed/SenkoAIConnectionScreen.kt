@@ -16,6 +16,7 @@ import com.usesenko.app.ui.components.SenkoCircleButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.usesenko.app.ui.chat.ModelPickerSheet
+import com.usesenko.app.ui.components.ModelPickerSelection
 import com.usesenko.app.data.model.ProviderConfig
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,18 +41,38 @@ fun SenkoAIConnectionScreen(onBack: () -> Unit, onProvidersClick: () -> Unit) {
     var showDataSharing by rememberSaveable { mutableStateOf(false) }
     if (showDataSharing) AIDataSharingSheet(onDismiss = { showDataSharing = false })
     val config = repository?.config?.collectAsState()?.value ?: ProviderConfig()
+    val excludedSlots = setOfNotNull(config.voiceInputGroupId, config.voiceOutputGroupId, config.visionGroupId)
+    val selectableGroups = config.modelGroups.filter { ModelPickerSelection.isSelectableChatGroup(it, excludedSlots) }
+    val effectiveDefaultGroupId = ModelPickerSelection.effectiveGroupId(config.defaultPrimaryGroupId, config.modelGroups)
     val defaultEntryId = config.modelGroups.firstOrNull { it.id == config.defaultPrimaryGroupId }?.memberEntryIds?.firstOrNull()
+    val defaultModelLabel = ModelPickerSelection.defaultDisplayName(
+        defaultGroupId = config.defaultPrimaryGroupId,
+        groups = config.modelGroups,
+        entryName = { id -> config.modelEntries.firstOrNull { it.id == id }?.model?.displayName },
+    )
     if (showDefaultModel && repository != null) {
         ModelPickerSheet(
-            groups = emptyList(), selectedGroupId = null, activeEntryId = defaultEntryId,
-            defaultPrimaryGroupId = config.defaultPrimaryGroupId, config = config.copy(modelEntries = config.modelEntries.filter {
-                it.model.outputModalities == null || "text" in it.model.outputModalities.orEmpty()
-            }.toMutableList()), providerRepository = repository, title = stringResource(R.string.default_model),
-            onSelectGroup = {}, onSelectGroupEntry = { _, _ -> },
+            groups = selectableGroups,
+            selectedGroupId = effectiveDefaultGroupId,
+            activeEntryId = defaultEntryId,
+            defaultPrimaryGroupId = effectiveDefaultGroupId,
+            headerNote = stringResource(R.string.model_picker_default_scope_note),
+            config = config.copy(modelEntries = config.modelEntries.filter { ModelPickerSelection.isChatCapable(it) }.toMutableList()),
+            providerRepository = repository,
+            title = stringResource(R.string.default_model),
+            onSelectGroup = { groupId ->
+                repository.defaultPrimaryGroupId = groupId
+                showDefaultModel = false
+            },
+            onSelectGroupEntry = { _, id ->
+                config.modelEntries.firstOrNull { it.id == id }?.let { repository.useAsDefault(it) }
+                showDefaultModel = false
+            },
             onSelectEntry = { id ->
                 config.modelEntries.firstOrNull { it.id == id }?.let { repository.useAsDefault(it) }
                 showDefaultModel = false
-            }, onDismiss = { showDefaultModel = false },
+            },
+            onDismiss = { showDefaultModel = false },
         )
     }
     Scaffold(topBar = {
@@ -80,7 +101,7 @@ fun SenkoAIConnectionScreen(onBack: () -> Unit, onProvidersClick: () -> Unit) {
             }
             SettingsGroup(footer = stringResource(R.string.default_model_footer)) {
                 NavigationRow(userContent = true, title = stringResource(R.string.default_model),
-                    subtitle = config.modelEntries.firstOrNull { it.id == defaultEntryId }?.model?.displayName ?: stringResource(R.string.choose_model),
+                    subtitle = defaultModelLabel ?: stringResource(R.string.choose_model),
                     onClick = { showDefaultModel = true })
             }
             SettingsGroup(header = stringResource(R.string.other_models), footer = stringResource(R.string.other_models_footer)) {

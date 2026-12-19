@@ -47,11 +47,39 @@ import SwiftUI
 @MainActor struct SenkoDefaultModelPicker: View {
     @ObservedObject private var store = ProviderConfigStore.shared
     @Environment(\.dismiss) private var dismiss
+
+    private var excludedSlotGroupIds: Set<String> {
+        Set([store.voiceInputGroupId, store.voiceOutputGroupId, store.visionGroupId].compactMap { $0 })
+    }
+
+    private var defaultGroup: ModelGroup? {
+        store.defaultPrimaryGroupId.flatMap { store.group(for: $0) }
+    }
+
+    private var currentEntryId: String? {
+        guard let group = defaultGroup else { return nil }
+        return group.memberEntryIds.first { id in
+            guard let entry = store.entry(for: id), !entry.isHidden,
+                  let instance = store.instance(for: entry.providerInstanceId), instance.isEnabled else { return false }
+            return true
+        } ?? group.memberEntryIds.first
+    }
+
     var body: some View {
-        UnifiedModelPicker(config: .init(title: "Choose model", mode: .single,
-            candidateFilter: { $0.model.capabilities.supportedModalities.contains(.textOutput) },
-            headerNote: AppLocalized("Applies to new chats only."), showGroups: false,
-            currentEntryId: { store.defaultPrimaryGroupId.flatMap { store.group(for: $0)?.memberEntryIds.first } },
-            onSelect: { store.useAsDefault($0); dismiss() }))
+        let excluded = excludedSlotGroupIds
+        UnifiedModelPicker(config: .init(
+            title: "Default model",
+            mode: .single,
+            groupScope: .all,
+            candidateFilter: ModelPickerSelection.isChatCapable,
+            groupFilter: { ModelPickerSelection.isSelectableChatGroup($0, excludedSlotIds: excluded) },
+            headerNote: AppLocalized("Applies to new chats only."),
+            showGroups: true,
+            currentEntryId: { currentEntryId },
+            currentGroupId: { ModelPickerSelection.effectiveGroupId(store.defaultPrimaryGroupId, groups: store.modelGroups) },
+            onSelect: { store.useAsDefault($0); dismiss() },
+            onSelectGroup: { store.defaultPrimaryGroupId = $0.id; dismiss() },
+            onSelectInGroup: { entry, _ in store.useAsDefault(entry); dismiss() }
+        ))
     }
 }

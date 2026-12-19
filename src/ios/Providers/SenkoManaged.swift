@@ -804,8 +804,12 @@ struct SenkoAIConnectionView: View {
                     HStack {
                         Text("Default model").foregroundStyle(SenkoColor.ink)
                         Spacer()
-                        let group = providers.group(for: providers.defaultPrimaryGroupId ?? "")
-                        Text(group?.memberEntryIds.first.flatMap { providers.entry(for: $0)?.model.displayName } ?? "Choose")
+                        let label = ModelPickerSelection.defaultDisplayName(
+                            defaultGroupId: providers.defaultPrimaryGroupId,
+                            groups: providers.modelGroups,
+                            entryName: { providers.entry(for: $0)?.model.displayName }
+                        )
+                        Text(label ?? AppLocalized("Choose"))
                             .foregroundStyle(SenkoColor.secondary).lineLimit(1)
                     }.frame(minHeight: SenkoControl.hitArea)
                 }

@@ -7,6 +7,7 @@ struct ModelPickerConfig {
     var explicitPreferModality: [ModelModality]?
     var groupScope: GroupScope = .all
     var candidateFilter: ((ModelEntry) -> Bool)?
+    var groupFilter: (@MainActor (ModelGroup) -> Bool)?
     var isDisabled: ((ModelEntry) -> Bool)?
     var existingIds: (@MainActor () -> Set<String>)?
     var headerNote: String?
@@ -17,6 +18,8 @@ struct ModelPickerConfig {
     var dismissOnSelect = true
     var currentEntryId: (@MainActor () -> String?)?
     var currentGroupId: (@MainActor () -> String?)?
+    var defaultEntryId: (@MainActor () -> String?)?
+    var defaultGroupId: (@MainActor () -> String?)?
     var onSelect: (@MainActor (ModelEntry) -> Void)?
     var onSelectGroup: (@MainActor (ModelGroup) -> Void)?
     var onSelectInGroup: (@MainActor (ModelEntry, ModelGroup) -> Void)?

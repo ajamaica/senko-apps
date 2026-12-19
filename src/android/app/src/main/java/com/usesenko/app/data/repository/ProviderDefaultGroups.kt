@@ -10,7 +10,10 @@ internal class ProviderDefaultGroups(private val newId: () -> String = { UUID.ra
         if (supplied.isHidden || current.isHidden || current.providerInstanceId != supplied.providerInstanceId ||
             current.baseModel.id != supplied.baseModel.id ||
             source.instances.none { it.id == current.providerInstanceId && it.isEnabled }) return null
-        if (current.providerInstanceId == com.usesenko.app.managed.SenkoApiClient.INSTANCE_ID) {
+        val managedDefault = source.modelGroups.firstOrNull { it.id == "senko-managed-default" }
+        val useManagedDefault = current.providerInstanceId == com.usesenko.app.managed.SenkoApiClient.INSTANCE_ID &&
+            (managedDefault == null || managedDefault.memberEntryIds.firstOrNull() == current.id)
+        if (useManagedDefault) {
             return source.copy(defaultPrimaryGroupId = "senko-managed-default")
         }
         val id = "senko-choice-${current.id}"

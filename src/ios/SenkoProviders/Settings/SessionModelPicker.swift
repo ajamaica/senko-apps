@@ -25,10 +25,33 @@ import SwiftUI
             .onAppear { selection.activate(); selection.onCompletion { [dismiss] in dismiss() } }
             .onDisappear { selection.cancel() }
     }
+    private var excludedSlotGroupIds: Set<String> {
+        Set([store.voiceInputGroupId, store.voiceOutputGroupId, store.visionGroupId].compactMap { $0 })
+    }
+    private var defaultEntryId: String? {
+        guard let defaultGroupId = store.defaultPrimaryGroupId,
+              ModelPickerSelection.effectiveGroupId(defaultGroupId, groups: store.modelGroups) == nil else { return nil }
+        return store.group(for: defaultGroupId)?.memberEntryIds.first
+    }
     private var configuration: ModelPickerConfig {
-        ModelPickerConfig(mode: .single, groupScope: .all, isDisabled: { _ in selection.isBinding }, showGroups: false,
-            featuredGroupIds: { ModelPickerSelection.chatGroupIds(currentGroupId: selection.currentGroupId, defaultGroupId: store.defaultPrimaryGroupId) },
-            dismissOnSelect: false, currentEntryId: { selection.currentEntryId }, currentGroupId: { selection.currentGroupId },
-            onSelect: { selection.choose($0) }, onSelectGroup: { selection.choose($0) }, onSelectInGroup: { selection.choose($0, in: $1) })
+        let excluded = excludedSlotGroupIds
+        return ModelPickerConfig(
+            title: "Choose model",
+            mode: .single,
+            groupScope: .all,
+            candidateFilter: ModelPickerSelection.isChatCapable,
+            groupFilter: { ModelPickerSelection.isSelectableChatGroup($0, excludedSlotIds: excluded) },
+            isDisabled: { _ in selection.isBinding },
+            headerNote: AppLocalized("Applies to this chat only."),
+            showGroups: true,
+            dismissOnSelect: false,
+            currentEntryId: { selection.currentEntryId },
+            currentGroupId: { selection.effectiveCurrentGroupId },
+            defaultEntryId: { defaultEntryId },
+            defaultGroupId: { ModelPickerSelection.effectiveGroupId(store.defaultPrimaryGroupId, groups: store.modelGroups) },
+            onSelect: { selection.choose($0) },
+            onSelectGroup: { selection.choose($0) },
+            onSelectInGroup: { selection.choose($0, in: $1) }
+        )
     }
 }
