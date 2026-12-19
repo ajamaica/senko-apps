@@ -1545,6 +1545,8 @@
     <string name="model_picker_groups_footer">Bind this session to a group for automatic fallback or load balancing.</string>
     <string name="model_picker_default_badge">Default</string>
     <string name="model_picker_active_badge">Active</string>
+    <string name="model_picker_chat_scope_note">Applies to this chat only.</string>
+    <string name="model_picker_default_scope_note">Applies to new chats only.</string>
     <string name="model_picker_no_linked_models">No models linked to this group.</string>
     <string name="model_picker_models_count_unlinked">%d models (unlinked)</string>
     <string name="model_picker_no_results">No results</string>

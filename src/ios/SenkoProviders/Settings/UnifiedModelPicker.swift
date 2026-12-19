@@ -8,9 +8,8 @@ import SwiftUI
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var query = ""
     @State private var selected: Set<String> = []
-    @State private var folded: Set<String> = []
+    @State private var expandedProviders: Set<String> = []
     @State private var expanded: Set<String> = []
-    @State private var seeded = false
     @State private var submitted = false
     @State private var destination: Destination?
     private struct Destination: Identifiable {
@@ -21,13 +20,21 @@ import SwiftUI
     var body: some View {
         let inventory = ModelPickerInventory(store: store, config: config, query: query)
         List {
-            if let note = config.headerNote { Section { Text(note).foregroundStyle(SenkoColor.secondary) } }
+            if let note = config.headerNote {
+                Section {
+                    Text(note)
+                        .senkoType(.footnote)
+                        .foregroundStyle(SenkoColor.secondary)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: SenkoSpace.s0, leading: SenkoSpace.s4, bottom: SenkoSpace.s0, trailing: SenkoSpace.s4))
+                }
+            }
             if let recommended = inventory.featured.first(where: { $0.id == store.defaultPrimaryGroupId }) {
                 Section { group(recommended, inventory: inventory, expandable: false) }
             }
             let remaining = inventory.featured.filter { $0.id != store.defaultPrimaryGroupId }
             if !remaining.isEmpty { Section { ForEach(remaining) { group($0, inventory: inventory, expandable: false) } } }
-            if config.showGroups {
+            if config.showGroups && !inventory.groups.isEmpty {
                 Section {
                     ForEach(inventory.groups) { group($0, inventory: inventory, expandable: true) }
                 } header: {
@@ -84,7 +91,6 @@ import SwiftUI
         }
         .onAppear {
             SystemVoiceCatalog.startObservingVoiceChanges()
-            if !seeded { seeded = true; folded = inventory.initialCollapsed }
         }
     }
     private var creationConfig: ModelPickerConfig {
@@ -105,7 +111,7 @@ import SwiftUI
     private func toggle(_ id: String, groups: Bool) {
         withSenkoAnimation(.standard, reduceMotion: reduceMotion) {
             if groups { if !expanded.insert(id).inserted { expanded.remove(id) } }
-            else { if !folded.insert(id).inserted { folded.remove(id) } }
+            else { if !expandedProviders.insert(id).inserted { expandedProviders.remove(id) } }
         }
     }
     private func select(_ entry: ModelEntry) {
@@ -125,15 +131,16 @@ import SwiftUI
     }
     private func group(_ group: ModelGroup, inventory: ModelPickerInventory, expandable: Bool) -> some View {
         let current = config.currentGroupId?() == group.id
-        let recommended = group.id == store.defaultPrimaryGroupId
+        let isDefault = (config.defaultGroupId?() ?? store.defaultPrimaryGroupId) == group.id
+        let recommended = group.id == ModelPickerSelection.managedDefaultGroupId
         return Group {
             HStack(spacing: 4) {
                 Button {
                     config.onSelectGroup?(group)
                     if config.dismissOnSelect { dismiss() }
                 } label: {
-                    PickerChoiceRow(title: group.name, detail: inventory.groupDetail(group, showDefault: expandable && recommended),
-                        selected: current, recommended: recommended, symbol: nil)
+                    PickerChoiceRow(title: group.name, detail: inventory.groupDetail(group, showDefault: isDefault),
+                        selected: current, recommended: recommended, symbol: recommended ? nil : "square.stack.3d.up")
                 }.buttonStyle(.plain).accessibilityIdentifier("picker.group." + group.id)
                     .accessibilityAddTraits(current ? .isSelected : [])
                     .contextMenu { Button { copy("group:" + group.id) } label: { Label("Copy Shortcut Model ID", systemImage: "link") } }
@@ -171,15 +178,25 @@ import SwiftUI
         }
     }
     private func providerSection(_ provider: ModelPickerInventory.Provider, inventory: ModelPickerInventory) -> some View {
-        let canFold = !inventory.voiceContext && provider.entries.count > 1 && query.isEmpty
-        let collapsed = canFold && folded.contains(provider.id)
+        let canFold = !inventory.voiceContext && provider.entries.count > ModelPickerInventory.foldThreshold && query.isEmpty
+        let collapsed = canFold && !expandedProviders.contains(provider.id)
+        let visibleEntries = collapsed ? inventory.previewEntries(provider) : provider.entries
         return Section(provider.instance.label) {
-            ForEach(collapsed ? [inventory.preview(provider)] : provider.entries) { entry in
+            ForEach(visibleEntries) { entry in
                 let state = inventory.selection(entry, multi: selected)
                 let unavailable = config.isDisabled?(entry) == true
-                let parts = [state == .inUse ? AppLocalized("Active") : nil, ModelPickerInventory.detail(entry), unavailable ? AppLocalized("unavailable") : nil].compactMap { $0 }
+                let isDefault = config.defaultEntryId?() == entry.id
+                let isSenko = entry.providerInstanceId == SenkoManaged.instanceID
+                let parts = [
+                    isDefault ? AppLocalized("Default") : nil,
+                    state == .inUse ? AppLocalized("Active") : nil,
+                    ModelPickerInventory.detail(entry),
+                    unavailable ? AppLocalized("unavailable") : nil,
+                ].compactMap { $0 }
                 Button { select(entry) } label: {
-                    PickerChoiceRow(title: entry.model.displayName, detail: parts.isEmpty ? nil : parts.joined(separator: " · "), selected: state == .selected, symbol: entry.displayTraits.iconSymbol, tint: entry.displayTraits.tint)
+                    PickerChoiceRow(title: entry.model.displayName, detail: parts.isEmpty ? nil : parts.joined(separator: " · "),
+                                    selected: state == .selected, recommended: isSenko,
+                                    symbol: isSenko ? nil : entry.displayTraits.iconSymbol, tint: entry.displayTraits.tint)
                 }.buttonStyle(.plain).disabled(unavailable).opacity(unavailable ? 0.45 : 1)
                     .accessibilityIdentifier("picker.entry." + entry.id).accessibilityAddTraits(state == .selected ? .isSelected : [])
                     .contextMenu { entryActions(entry) }.accessibilityActions { entryActions(entry) }
@@ -202,7 +219,7 @@ private struct PickerChoiceRow: View {
     var tint: Color = .secondary
     var body: some View {
         HStack(spacing: 12) {
-            if recommended { SenkoMark.image(size: .large).accessibilityHidden(true) }
+            if recommended { SenkoMark.image(size: .large).foregroundStyle(SenkoColor.ember).accessibilityHidden(true) }
             else if let symbol { Image(systemName: symbol).foregroundStyle(tint).frame(width: 24).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).foregroundStyle(SenkoColor.ink)

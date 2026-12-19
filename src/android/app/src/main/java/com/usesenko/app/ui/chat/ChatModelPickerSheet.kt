@@ -55,17 +55,29 @@ import com.usesenko.app.ui.components.ModelSectionToggleRow
 import com.usesenko.app.ui.components.OpenQuickTestSheet
 import com.usesenko.app.ui.components.modelCapabilitySummary
 import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoSpace
 
 /** A model group's rows, narrowed by the search text. */
-private fun groupsMatching(groups: List<ModelGroup>, query: String): List<ModelGroup> =
-    groups.filter { ModelSearch.matches(it.name, query) }
+private fun groupsMatching(groups: List<ModelGroup>, config: ProviderConfig, query: String): List<ModelGroup> =
+    groups.filter { group ->
+        ModelSearch.matches(group.name, query) || group.memberEntryIds.any { id ->
+            config.modelEntries.firstOrNull { it.id == id }?.let { ModelSearch.matches(it.model.displayName, query) } == true
+        }
+    }
 
-/** Enabled providers that still have a visible model matching the search text, each with those models. */
+/** Enabled providers ordered Senko -> on-device -> custom, matching model name, id, or provider name. */
 private fun instanceSections(config: ProviderConfig, query: String): List<Pair<ProviderInstance, List<ModelEntry>>> =
-    config.instances.filter { it.isEnabled }.mapNotNull { instance ->
+    ModelPickerSelection.orderedInstances(config.instances).mapNotNull { instance ->
+        val providerMatched = query.isNotBlank() && (
+            ModelSearch.matches(instance.label, query) ||
+                (instance.id != ModelPickerSelection.MANAGED_INSTANCE_ID && ModelSearch.matches(instance.providerType.displayName, query))
+        )
         val entries = config.modelEntries.filter {
-            it.providerInstanceId == instance.id && !it.isHidden &&
-                (ModelSearch.matches(it.model.displayName, query) || ModelSearch.matches(it.model.id, query))
+            it.providerInstanceId == instance.id && !it.isHidden && (
+                providerMatched ||
+                    ModelSearch.matches(it.model.displayName, query) ||
+                    ModelSearch.matches(it.model.id, query)
+                )
         }
         if (entries.isEmpty()) null else instance to entries
     }
@@ -94,6 +106,8 @@ internal fun ModelPickerSheet(
     /** "Edit" on the Model groups section; null hides it. */
     onEditGroups: (() -> Unit)? = null,
     title: String? = null,
+    headerNote: String? = null,
+    defaultEntryId: String? = null,
     recommendedLayout: Boolean = false,
 ) {
     var searchText by remember { mutableStateOf("") }
@@ -113,7 +127,7 @@ internal fun ModelPickerSheet(
     fun resolveEntry(id: String): ModelEntry? =
         config.modelEntries.firstOrNull { it.id == id } ?: SystemVoiceEntries.resolve(id)
 
-    val filteredGroups = remember(groups, searchText) { groupsMatching(groups, searchText) }
+    val filteredGroups = remember(groups, config, searchText) { groupsMatching(groups, config, searchText) }
     val sections = remember(config, searchText) { instanceSections(config, searchText) }
 
     @Composable
@@ -131,6 +145,16 @@ internal fun ModelPickerSheet(
         onSearchChange = { searchText = it },
         onDismiss = onDismiss,
     ) {
+        if (headerNote != null) {
+            item("scope_note") {
+                Text(
+                    headerNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = SenkoSpace.s24, vertical = SenkoSpace.s8),
+                )
+            }
+        }
         if (recommendedLayout) {
             val recommended = filteredGroups.firstOrNull { it.id == defaultPrimaryGroupId }
             val others = filteredGroups.filter { it.id != defaultPrimaryGroupId }
@@ -188,7 +212,7 @@ internal fun ModelPickerSheet(
                             subtitle = groupSubtitle(group),
                             selected = group.id == selectedGroupId,
                             icon = Icons.Outlined.Layers,
-                            iconPainter = if (group.id == defaultPrimaryGroupId) painterResource(R.drawable.senko_mark) else null,
+                            iconPainter = if (group.id == ModelPickerSelection.MANAGED_DEFAULT_GROUP_ID) painterResource(R.drawable.senko_mark) else null,
                             stateLabel = if (group.id == defaultPrimaryGroupId) stringResource(R.string.model_picker_default_badge) else null,
                             onClick = { onSelectGroup(group.id) },
                             trailing = {
@@ -227,23 +251,27 @@ internal fun ModelPickerSheet(
         }
         sections.forEach { (instance, entries) ->
             item("section_${instance.id}") {
-                // Fold sections longer than a few models, showing the chosen one
-                // (or the first) until the user expands. Searching shows all.
-                val foldable = entries.size > 1 && searchText.isEmpty()
+                // Only fold large provider catalogs; normal providers show all models right away.
+                val foldable = entries.size > ModelPickerSelection.FOLD_THRESHOLD && searchText.isEmpty()
                 val expanded = !foldable || instance.id in expandedInstanceIds
-                val chosen = entries.firstOrNull { it.id == activeEntryId } ?: entries.first()
-                val visible = if (expanded) entries else listOf(chosen)
+                val visible = if (expanded) entries else ModelPickerSelection.previewEntries(entries, activeEntryId)
+                val isSenko = instance.id == ModelPickerSelection.MANAGED_INSTANCE_ID
+                val defaultBadge = stringResource(R.string.model_picker_default_badge)
+                val activeBadge = stringResource(R.string.model_picker_active_badge)
                 ModelPickerSection(instance.label.ifEmpty { instance.providerType.displayName }) {
                     visible.forEachIndexed { i, entry ->
                         if (i > 0) ModelRowDivider()
                         val state = ModelPickerSelection.entryState(entry.id, activeEntryId, selectedGroupId)
+                        val stateLabel = listOfNotNull(
+                            defaultBadge.takeIf { entry.id == defaultEntryId },
+                            activeBadge.takeIf { state == ModelPickerSelection.EntryState.IN_USE },
+                        ).joinToString(" · ").ifEmpty { null }
                         ModelChoiceRow(
                             title = entry.model.displayName,
                             subtitle = modelCapabilitySummary(entry.model),
                             selected = state == ModelPickerSelection.EntryState.SELECTED,
-                            stateLabel = if (state == ModelPickerSelection.EntryState.IN_USE) {
-                                stringResource(R.string.model_picker_active_badge)
-                            } else null,
+                            iconPainter = if (isSenko) painterResource(R.drawable.senko_mark) else null,
+                            stateLabel = stateLabel,
                             actions = entryActions(entry),
                             onClick = { onSelectEntry(entry.id) },
                         )

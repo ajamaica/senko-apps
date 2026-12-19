@@ -12,6 +12,10 @@ import Foundation
         let entry: ModelEntry?
         let reason: String?
     }
+    /// Providers with up to this many visible models stay expanded by default so every model is immediately visible.
+    static let foldThreshold = 6
+    static let foldedPreviewLimit = 3
+
     let providers: [Provider]
     let groups: [ModelGroup]
     let featured: [ModelGroup]
@@ -26,23 +30,34 @@ import Foundation
         self.store = store; self.config = config; self.query = query
         let preferences = config.effectivePreferModality
         self.preferences = preferences
-        let enabled = Set(store.instances.filter(\.isEnabled).map(\.id))
+        let enabledInstances = Dictionary(uniqueKeysWithValues: store.instances.filter(\.isEnabled).map { ($0.id, $0) })
         var candidates = store.modelEntries.filter { entry in
-            !entry.isHidden && enabled.contains(entry.providerInstanceId) &&
+            !entry.isHidden && enabledInstances[entry.providerInstanceId] != nil &&
             (preferences?.isEmpty != false || preferences!.contains { entry.model.capabilities.supportedModalities.isSuperset(of: $0) })
         }
         if preferences?.contains(.audioInput) == true { candidates += [.systemASROnline, .systemASROffline] }
         if preferences?.contains(.audioOutput) == true { candidates += [.systemTTS] + voices() }
         let excluded = config.existingIds?() ?? []
-        candidates = candidates.filter {
-            !excluded.contains($0.id) && config.candidateFilter?($0) != false &&
-            (Self.matches($0.model.displayName, query) || Self.matches($0.model.id, query))
+        candidates = candidates.filter { entry in
+            guard !excluded.contains(entry.id), config.candidateFilter?(entry) != false else { return false }
+            if query.isEmpty { return true }
+            if Self.matches(entry.model.displayName, query) || Self.matches(entry.model.id, query) { return true }
+            if let provider = enabledInstances[entry.providerInstanceId],
+               Self.matches(provider.label, query) ||
+               (provider.id != SenkoManaged.instanceID && Self.matches(provider.providerType.displayName, query)) { return true }
+            return false
         }
         let byProvider = Dictionary(grouping: candidates, by: \.providerInstanceId)
         var sections: [Provider] = []
         let system = candidates.filter { VoiceProviderResolver.isSystemEntry($0.providerInstanceId) }
         if !system.isEmpty { sections.append(Provider(instance: SystemVoiceProvider.providerInstance, entries: system)) }
         var seen = Set<String>()
+        // Always lead with Senko, then Apple Intelligence / on-device, then custom providers in type order.
+        if let managed = store.instances.first(where: { $0.isEnabled && $0.id == SenkoManaged.instanceID }),
+           seen.insert(managed.id).inserted,
+           let entries = byProvider[managed.id], !entries.isEmpty {
+            sections.append(Provider(instance: managed, entries: rank(entries)))
+        }
         for type in ProviderType.allCases {
             for instance in store.instances where instance.isEnabled && instance.providerType == type {
                 guard !VoiceProviderResolver.isSystemEntry(instance.id), seen.insert(instance.id).inserted,
@@ -55,9 +70,16 @@ import Foundation
         if config.showGroups {
             switch config.groupScope {
             case .none: break
-            case .all: groups = store.modelGroups.filter { Self.matches($0.name, query) }
+            case .all:
+                groups = store.modelGroups.filter { group in
+                    guard config.groupFilter?(group) != false else { return false }
+                    return Self.matches(group.name, query) || group.memberEntryIds.contains(where: {
+                        store.entry(for: $0).map { Self.matches($0.model.displayName, query) } == true
+                    })
+                }
             case .single(let id):
-                if let id, let group = store.group(for: id), Self.matches(group.name, query) || group.memberEntryIds.contains(where: {
+                if let id, let group = store.group(for: id), config.groupFilter?(group) != false,
+                   Self.matches(group.name, query) || group.memberEntryIds.contains(where: {
                     store.entry(for: $0).map { Self.matches($0.model.displayName, query) } == true
                 }) { groups = [group] }
             }
@@ -73,12 +95,19 @@ import Foundation
         return remaining.isEmpty
     }
     var voiceContext: Bool { preferences?.contains { $0 == .audioInput || $0 == .audioOutput } == true }
-    var initialCollapsed: Set<String> { voiceContext ? [] : Set(providers.filter { $0.entries.count > 1 }.map(\.id)) }
+    var initialCollapsed: Set<String> { voiceContext ? [] : Set(providers.filter { $0.entries.count > Self.foldThreshold }.map(\.id)) }
     func preview(_ section: Provider) -> ModelEntry {
-        guard config.mode == .single, let current = config.currentEntryId?() else { return section.entries[0] }
+        previewEntries(section).first ?? section.entries[0]
+    }
+    func previewEntries(_ section: Provider) -> [ModelEntry] {
+        let base = Array(section.entries.prefix(Self.foldedPreviewLimit))
+        guard config.mode == .single, let current = config.currentEntryId?() else { return base }
         let system = VoiceProviderResolver.isSystemEntry(section.id) && VoiceProviderResolver.isSystemEntry(current)
-        return section.entries.first { system ? ModelPickerSystem.rowKey($0.id) == ModelPickerSystem.rowKey(current) : $0.id == current }
-            ?? section.entries[0]
+        guard let active = section.entries.first(where: {
+            system ? ModelPickerSystem.rowKey($0.id) == ModelPickerSystem.rowKey(current) : $0.id == current
+        }) else { return base }
+        if base.contains(where: { $0.id == active.id }) { return base }
+        return [active] + Array(base.prefix(max(0, Self.foldedPreviewLimit - 1)))
     }
     func selection(_ entry: ModelEntry, multi: Set<String>) -> ModelPickerSelection.EntryState {
         if config.mode == .multi { return multi.contains(entry.id) ? .selected : .none }

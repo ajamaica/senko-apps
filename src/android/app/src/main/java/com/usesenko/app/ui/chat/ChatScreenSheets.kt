@@ -92,16 +92,26 @@ internal fun ChatModelPickerHost(
 
     fun entryFor(id: String): ModelEntry? = config.modelEntries.firstOrNull { it.id == id }
 
-    val groups = ModelPickerSelection.chatGroupIds(selectedGroupId, config.defaultPrimaryGroupId)
-        .mapNotNull { id -> availableGroups.firstOrNull { it.id == id } }
+    val excludedSlots = setOfNotNull(config.voiceInputGroupId, config.voiceOutputGroupId, config.visionGroupId)
+    val groups = availableGroups.filter { ModelPickerSelection.isSelectableChatGroup(it, excludedSlots) }
+    val chatConfig = config.copy(modelEntries = config.modelEntries.filter { ModelPickerSelection.isChatCapable(it) }.toMutableList())
+    val effectiveSelectedGroupId = ModelPickerSelection.effectiveGroupId(selectedGroupId, config.modelGroups)
+    val effectiveDefaultGroupId = ModelPickerSelection.effectiveGroupId(config.defaultPrimaryGroupId, config.modelGroups)
+    val defaultEntryId = if (effectiveDefaultGroupId == null) {
+        config.modelGroups.firstOrNull { it.id == config.defaultPrimaryGroupId }?.memberEntryIds?.firstOrNull()
+    } else null
+    val effectiveActiveEntryId = activeEntryId
+        ?: config.modelGroups.firstOrNull { it.id == (selectedGroupId ?: config.defaultPrimaryGroupId) }?.memberEntryIds?.firstOrNull()
 
     ModelPickerSheet(
         groups = groups,
-        recommendedLayout = true,
-        selectedGroupId = selectedGroupId,
-        activeEntryId = activeEntryId,
-        defaultPrimaryGroupId = config.defaultPrimaryGroupId,
-        config = config,
+        recommendedLayout = false,
+        selectedGroupId = effectiveSelectedGroupId,
+        activeEntryId = effectiveActiveEntryId,
+        defaultPrimaryGroupId = effectiveDefaultGroupId,
+        defaultEntryId = defaultEntryId,
+        headerNote = stringResource(R.string.model_picker_chat_scope_note),
+        config = chatConfig,
         providerRepository = providerRepository,
         onSelectGroup = { groupId ->
             val first = availableGroups.firstOrNull { it.id == groupId }
@@ -136,7 +146,13 @@ internal fun ChatModelPickerHost(
             if (entry != null && label != null) {
                 pending = PendingNonTextSelection.Entry(entryId, modelDisplayName = entry.model.displayName, modalityLabel = label)
             } else {
-                viewModel.selectEntry(entryId)
+                val managedGroup = config.modelGroups.firstOrNull { it.id == ModelPickerSelection.MANAGED_DEFAULT_GROUP_ID }
+                if (entry?.providerInstanceId == ModelPickerSelection.MANAGED_INSTANCE_ID &&
+                    managedGroup?.memberEntryIds == listOf(entryId)) {
+                    viewModel.selectGroup(managedGroup.id)
+                } else {
+                    viewModel.selectEntry(entryId)
+                }
                 showModelPicker = false
             }
         },

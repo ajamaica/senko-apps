@@ -67,6 +67,18 @@ final class ProviderGroupDefaultsTests: XCTestCase {
     XCTAssertEqual(result.groupID, "senko-managed-default")
   }
 
+  func testAlternateManagedModelCreatesDedicatedChoiceGroupInsteadOfReverting() throws {
+    var before = config()
+    before.modelGroups = [
+      ModelGroup(id: "senko-managed-default", name: "Senko", memberEntryIds: ["managed/fast"])
+    ]
+    let pro = entry("pro", provider: "managed")
+    let result = try XCTUnwrap(choice(pro, in: before))
+    XCTAssertEqual(result.groupID, "senko-choice-managed/pro")
+    XCTAssertEqual(result.updated?.defaultPrimaryGroupId, "senko-choice-managed/pro")
+    XCTAssertEqual(result.updated?.modelGroups.last?.memberEntryIds, ["managed/pro"])
+  }
+
   func testDisabledOrHiddenChoicesDoNotChangeAnyConfig() {
     XCTAssertNil(choice(entry(), in: config(), enabled: false))
     XCTAssertNil(choice(entry(hidden: true), in: config()))

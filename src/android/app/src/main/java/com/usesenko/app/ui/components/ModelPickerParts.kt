@@ -59,6 +59,10 @@ import com.usesenko.app.R
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.data.model.LLMModel
+import com.usesenko.app.data.model.ModelEntry
+import com.usesenko.app.data.model.ModelGroup
+import com.usesenko.app.data.model.ProviderInstance
+import com.usesenko.app.data.model.ProviderType
 import com.usesenko.app.data.model.normalizeModalities
 import com.usesenko.app.i18n.uppercaseForDisplay
 import com.usesenko.app.ui.direction.withContentDirection
@@ -75,6 +79,13 @@ import com.usesenko.app.ui.theme.SenkoIconSize
 /** Selection rules the pickers share; pure so they can be unit tested. */
 internal object ModelPickerSelection {
     enum class EntryState { SELECTED, IN_USE, NONE }
+
+    const val MANAGED_INSTANCE_ID = "senko-managed"
+    const val MANAGED_DEFAULT_GROUP_ID = "senko-managed-default"
+    const val FOLD_THRESHOLD = 6
+    const val FOLDED_PREVIEW_LIMIT = 3
+    private const val INTERNAL_CHOICE_PREFIX = "senko-choice-"
+    private val managedMediaGroupIds = setOf("senko-managed-images", "senko-managed-voice")
 
     /**
      * Groups the chat picker offers: the default group (Recommended) first, then
@@ -93,6 +104,57 @@ internal object ModelPickerSelection {
         entryId != activeEntryId -> EntryState.NONE
         selectedGroupId == null -> EntryState.SELECTED
         else -> EntryState.IN_USE
+    }
+
+    /** True for internal single-model wrapper groups represented directly on their model row. */
+    fun isSingleModelWrapperGroup(group: ModelGroup): Boolean =
+        group.id.startsWith(INTERNAL_CHOICE_PREFIX) ||
+            (group.id == MANAGED_DEFAULT_GROUP_ID && group.memberEntryIds.size <= 1)
+
+    /** Collapses single-model wrapper groups to null so the underlying model row shows a direct checkmark. */
+    fun effectiveGroupId(groupId: String?, groups: List<ModelGroup>): String? {
+        if (groupId == null) return null
+        if (groupId.startsWith(INTERNAL_CHOICE_PREFIX)) return null
+        val group = groups.firstOrNull { it.id == groupId }
+        return if (group != null && isSingleModelWrapperGroup(group)) null else groupId
+    }
+
+    /** Chat-usable groups shown in both Settings (Default model) and the Chat model picker. */
+    fun isSelectableChatGroup(group: ModelGroup, excludedSlotIds: Set<String>): Boolean =
+        !isSingleModelWrapperGroup(group) && group.id !in managedMediaGroupIds && group.id !in excludedSlotIds
+
+    fun isChatCapable(entry: ModelEntry): Boolean {
+        val outs = entry.model.outputModalities.normalizeModalities()
+        return outs == null || "text" in outs
+    }
+
+    /** Consistent label for the default model across Settings → AI connection and the Chat title pill. */
+    fun defaultDisplayName(defaultGroupId: String?, groups: List<ModelGroup>, entryName: (String) -> String?): String? {
+        val group = defaultGroupId?.let { id -> groups.firstOrNull { it.id == id } } ?: return null
+        if (group.id.startsWith(INTERNAL_CHOICE_PREFIX)) {
+            group.memberEntryIds.firstOrNull()?.let(entryName)?.let { return it }
+        }
+        return group.name
+    }
+
+    /** Orders enabled providers consistently: Senko first, on-device second, then custom providers. */
+    fun orderedInstances(instances: List<ProviderInstance>): List<ProviderInstance> =
+        instances.filter { it.isEnabled }.sortedWith(
+            compareBy<ProviderInstance> {
+                when {
+                    it.id == MANAGED_INSTANCE_ID -> 0
+                    it.providerType == ProviderType.onDevice -> 1
+                    else -> 2
+                }
+            }
+        )
+
+    /** Up to [FOLDED_PREVIEW_LIMIT] entries shown when a large provider catalog is folded, keeping [activeEntryId] visible. */
+    fun previewEntries(entries: List<ModelEntry>, activeEntryId: String?): List<ModelEntry> {
+        val base = entries.take(FOLDED_PREVIEW_LIMIT)
+        val active = activeEntryId?.let { id -> entries.firstOrNull { it.id == id } } ?: return base
+        if (base.any { it.id == active.id }) return base
+        return listOf(active) + base.take((FOLDED_PREVIEW_LIMIT - 1).coerceAtLeast(0))
     }
 }
 
