@@ -183,6 +183,28 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
                     },
                 ), onDismiss = { confirmNew = false })
         }
+        val pendingDelete = model.pendingDeleteNote
+        if (pendingDelete != null) {
+            val targetName = when (pendingDelete) {
+                is VoiceWorkspaceModel.PendingNoteDelete.Archived -> pendingDelete.entry.title
+                VoiceWorkspaceModel.PendingNoteDelete.CurrentDraft -> stringResource(R.string.voice_current_draft)
+            }
+            val message = stringResource(
+                if (pendingDelete is VoiceWorkspaceModel.PendingNoteDelete.Archived) R.string.voice_delete_note_saved_detail
+                else R.string.voice_delete_note_draft_detail,
+            )
+            SenkoDialog(
+                title = stringResource(R.string.voice_delete_note_confirm_title, targetName),
+                text = message,
+                actions = listOf(
+                    SenkoDialogAction(stringResource(R.string.common_cancel), Icons.Outlined.Close) { model.pendingDeleteNote = null },
+                    SenkoDialogAction(stringResource(R.string.common_delete), Icons.Outlined.DeleteOutline, SenkoActionKind.Destructive) {
+                        model.confirmDeletePendingNote()
+                    },
+                ),
+                onDismiss = { model.pendingDeleteNote = null },
+            )
+        }
         if (renaming) {
             var draft by remember { mutableStateOf(model.title) }
             val save = { model.title = draft.trim(); model.persistMeeting(); renaming = false }
@@ -227,6 +249,9 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
                             item(R.string.voice_rename_meeting, Icons.Outlined.DriveFileRenameOutline, true) { renaming = true }
                         }
                         item(R.string.common_share, Icons.Outlined.IosShare, archived || model.transcript.isNotBlank(), share)
+                        item(R.string.voice_delete_note, Icons.Outlined.DeleteOutline, idle && model.canDeleteCurrentNote) {
+                            model.requestDeleteCurrent()
+                        }
                     }
                     VoiceMode.ASSISTANT -> {
                         item(R.string.voice_copy_conversation, Icons.Outlined.ContentCopy, model.turns.isNotEmpty()) { clipboard.setText(AnnotatedString(model.conversationText())); model.note = copiedText }

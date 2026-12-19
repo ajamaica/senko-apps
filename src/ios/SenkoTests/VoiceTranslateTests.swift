@@ -507,4 +507,42 @@ final class VoiceNoteArchiveTests: XCTestCase {
         XCTAssertEqual(doc.transcript, "Mañana a las 10.\n李: 好。")
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), text)
     }
+
+    func testDeleteRemovesArchivedNoteAndLeavesOthersIntact() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let first = directory.appendingPathComponent("meeting-\(UUID().uuidString).md")
+        let second = directory.appendingPathComponent("meeting-\(UUID().uuidString).md")
+        try "# First\n\nBody.\n".write(to: first, atomically: true, encoding: .utf8)
+        try "# Second\n\nKeep.\n".write(to: second, atomically: true, encoding: .utf8)
+
+        XCTAssertTrue(try VoiceNoteArchive.delete(first, in: directory))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.path))
+        XCTAssertEqual(VoiceNoteArchive.list(in: directory).map(\.title), ["Second"])
+        XCTAssertFalse(try VoiceNoteArchive.delete(first, in: directory))
+    }
+
+    func testDeleteRefusesNonNoteFilesAndFilesOutsideDirectory() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let notesDir = root.appendingPathComponent("Voice")
+        let otherDir = root.appendingPathComponent("Other")
+        try FileManager.default.createDirectory(at: notesDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: otherDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let unrelated = notesDir.appendingPathComponent("other.md")
+        let outside = otherDir.appendingPathComponent("meeting-\(UUID().uuidString).md")
+        let link = notesDir.appendingPathComponent("meeting-\(UUID().uuidString).md")
+        try "# Keep\n".write(to: unrelated, atomically: true, encoding: .utf8)
+        try "# Outside\n".write(to: outside, atomically: true, encoding: .utf8)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
+
+        XCTAssertFalse(try VoiceNoteArchive.delete(unrelated, in: notesDir))
+        XCTAssertFalse(try VoiceNoteArchive.delete(outside, in: notesDir))
+        XCTAssertFalse(try VoiceNoteArchive.delete(link, in: notesDir))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: unrelated.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
+    }
 }

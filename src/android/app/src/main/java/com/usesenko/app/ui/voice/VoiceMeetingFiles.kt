@@ -60,6 +60,23 @@ internal class VoiceMeetingFiles(private val draftFile: File, private val archiv
         writeAtomic(file, markdown(draft, fallbackTitle))
         return file
     }
+
+    /** Deletes a saved Voice note file only when it lives in [archiveDirectory] and matches `meeting-<UUID>.md`. */
+    fun deleteArchive(file: File): Boolean {
+        val path = file.toPath()
+        if (!Files.exists(path) || Files.isSymbolicLink(path) || !file.isFile) return false
+        val parent = runCatching { file.parentFile?.canonicalFile }.getOrNull() ?: return false
+        val expectedParent = runCatching { archiveDirectory.canonicalFile }.getOrNull() ?: return false
+        if (parent != expectedParent) return false
+        if (!file.name.startsWith("meeting-") || file.extension != "md") return false
+        val id = file.nameWithoutExtension.removePrefix("meeting-")
+        if (runCatching { UUID.fromString(id).toString() }.getOrNull() != id.lowercase()) return false
+        return Files.deleteIfExists(path)
+    }
+
+    fun clearDraft() {
+        Files.deleteIfExists(draftFile.toPath())
+    }
     fun markdown(draft: VoiceMeetingDraft, fallbackTitle: String): String =
         "# ${draft.title.ifBlank { fallbackTitle }}\n\n${draft.notes}\n\n## Transcript\n\n${draft.transcript}\n"
     private fun writeAtomic(file: File, text: String) {
