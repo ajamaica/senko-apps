@@ -55,7 +55,7 @@ if [ "${SENKO_CORE_SHARED:-1}" != 0 ]; then
         && { [ -n "${CI:-}" ] || [ "$CORE_PROFILE" = fast ] || [ "${SENKO_CORE_PREBUILT_CI:-0}" = 1 ]; }; then
         KEY=$(python3 "$ROOT/scripts/ci/native_cache.py" --root "$ROOT" core-key \
             --platform android --target "$TARGET" --profile "$CORE_PROFILE" \
-            --ndk-version 28.0.12433566 --host-tag "$HOST_TAG" --cppflags "$CPPFLAGS")
+            --ndk-version 28.0.12433566 --host-tag "$HOST_TAG" --cppflags="$CPPFLAGS")
     else
         KEY=$(core_prebuilt_key "$TARGET" ndk-28.0.12433566 "$HOST_TAG" "$CPPFLAGS")
     fi
