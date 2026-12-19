@@ -215,20 +215,39 @@ enum SuggestionPlanner {
             }
         }
 
-        // try-this: day 5 and day 12 after the last use, 11:00, with different tasks.
-        let useDay = cal.startOfDay(for: inputs.lastUse)
-        for (slot, lapseDay) in [5, 12].enumerated() where slot < inputs.tryThisCandidates.count {
-            let taskId = inputs.tryThisCandidates[slot]
-            let base = cal.date(byAdding: .day, value: lapseDay, to: useDay)!
-            let fireAt = cal.date(bySettingHour: 11, minute: 0, second: 0, of: base)!
-            guard allowed(.tryThis, at: fireAt), fireAt < horizonEnd else { continue }
-            let alreadyFired = history.deliveries.contains {
-                $0.kind == .tryThis && cal.isDate($0.fireAt, inSameDayAs: fireAt)
+        // try-this: first idea the day after opting in (anchored to inputs.lastUse, never reset on app open),
+        // then every 5 days after the last try-this delivery (with a second slot 7 days later), at 11:00.
+        // If a higher-priority suggestion takes that day, a try-this may slide up to 3 days rather than vanishing.
+        if !inputs.tryThisCandidates.isEmpty {
+            let lastTryThis = history.deliveries.filter { $0.kind == .tryThis }.map(\.fireAt).max()
+            let anchorDay = cal.startOfDay(for: lastTryThis ?? inputs.lastUse)
+            let initialOffset = lastTryThis == nil ? 1 : 5
+            let nextGap = lastTryThis == nil ? 5 : 7
+            let rawFirst = cal.date(bySettingHour: 11, minute: 0, second: 0,
+                                    of: cal.date(byAdding: .day, value: initialOffset, to: anchorDay)!)!
+            let firstFireAt: Date
+            if rawFirst > now {
+                firstFireAt = rawFirst
+            } else {
+                let todayEleven = time(onDayOffset: 0, minutes: 11 * 60)
+                firstFireAt = todayEleven > now ? todayEleven : time(onDayOffset: 1, minutes: 11 * 60)
             }
-            guard !alreadyFired else { continue }
-            candidates.append(Candidate(
-                suggestion: PlannedSuggestion(kind: .tryThis, fireAt: fireAt, taskId: taskId),
-                movableUntil: nil))
+            let firstDay = cal.startOfDay(for: firstFireAt)
+            let secondFireAt = cal.date(bySettingHour: 11, minute: 0, second: 0,
+                                        of: cal.date(byAdding: .day, value: nextGap, to: firstDay)!)!
+            let slots = [firstFireAt, secondFireAt]
+            for (slot, fireAt) in slots.enumerated() where slot < inputs.tryThisCandidates.count {
+                let taskId = inputs.tryThisCandidates[slot]
+                guard allowed(.tryThis, at: fireAt), fireAt < horizonEnd else { continue }
+                let alreadyFired = history.deliveries.contains {
+                    $0.kind == .tryThis && cal.isDate($0.fireAt, inSameDayAs: fireAt)
+                }
+                guard !alreadyFired else { continue }
+                let slideLimit = min(cal.date(byAdding: .day, value: 3, to: fireAt)!, horizonEnd)
+                candidates.append(Candidate(
+                    suggestion: PlannedSuggestion(kind: .tryThis, fireAt: fireAt, taskId: taskId),
+                    movableUntil: slideLimit))
+            }
         }
 
         // One per day, by priority; displaced routines and pick-ups move to the next free day.

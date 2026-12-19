@@ -23,6 +23,16 @@ class TaskUseLog(private val prefs: SharedPreferences) {
             .apply()
     }
 
+    /**
+     * Records a task inferred from a manual chat turn unless the same task was already logged recently
+     * (for example, when the person started the chat from a Home or Explore task chip).
+     */
+    fun recordFromChat(taskId: String, at: Long = System.currentTimeMillis(), dedupeWindowMs: Long = 5L * 60_000L) {
+        val recent = load()[taskId].orEmpty()
+        if (recent.any { kotlin.math.abs(at - it) < dedupeWindowMs }) return
+        record(taskId, at)
+    }
+
     fun uses(since: Long): Map<String, List<Long>> =
         load().mapValues { (_, times) -> times.filter { it >= since }.sorted() }.filterValues { it.isNotEmpty() }
 

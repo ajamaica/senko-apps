@@ -80,4 +80,45 @@ final class SuggestionSchedulerTests: XCTestCase {
     func testStatementIsNotOpen() {
         XCTAssertFalse(SuggestionChatRule.endedOpen(messages: [(true, "Done.")] as [Row]))
     }
+
+    func testFormattedQuestionEmojiFollowUpAndChoicesCardEndedOpen() {
+        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "**Should I add this to your calendar?**")] as [Row]))
+        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "Want me to go ahead? 😊")] as [Row]))
+        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "Want me to draft that email? Just let me know.")] as [Row]))
+        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "Should I add a reminder? (I can keep it brief.)")] as [Row]))
+        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "Pick a flight:\n```choices\n{\"prompt\":\"Which?\",\"options\":[{\"label\":\"8:05 AM\"}]}\n```")] as [Row]))
+        XCTAssertFalse(SuggestionChatRule.endedOpen(messages: [(true, "What is recursion? It is a function calling itself. It requires a base case to stop.")] as [Row]))
+    }
+
+    func testTryThisAnchorPersistsAndClearPauseResetsMisses() {
+        let settings = SuggestionSettings(defaults: makeDefaults())
+        let first = Date(timeIntervalSince1970: 1_800_000_000)
+        let later = first.addingTimeInterval(3 * 86_400)
+        XCTAssertEqual(settings.ensureTryThisAnchor(now: first), first)
+        XCTAssertEqual(settings.ensureTryThisAnchor(now: later), first)
+
+        var history = SuggestionHistory()
+        history.misses["try-this"] = 1
+        history.pausedUntil["try-this"] = later
+        history.pausedUntil["pick-up"] = later
+        settings.history = history
+
+        settings.clearPause(for: .tryThis)
+        XCTAssertNil(settings.history.misses["try-this"])
+        XCTAssertNil(settings.history.pausedUntil["try-this"])
+        XCTAssertEqual(settings.history.pausedUntil["pick-up"], later)
+
+        settings.clearPause()
+        XCTAssertNil(settings.history.pausedUntil["pick-up"])
+    }
+
+    func testNextPlannedReturnsEarliestFutureSuggestion() {
+        let settings = SuggestionSettings(defaults: makeDefaults())
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let past = PlannedSuggestion(kind: .tryThis, fireAt: now.addingTimeInterval(-60), taskId: "web")
+        let soon = PlannedSuggestion(kind: .pickUp, fireAt: now.addingTimeInterval(3600), sessionId: "c1")
+        let later = PlannedSuggestion(kind: .tomorrowBrief, fireAt: now.addingTimeInterval(7200), eventCount: 2)
+        settings.planned = [later, past, soon]
+        XCTAssertEqual(settings.nextPlanned(after: now), soon)
+    }
 }

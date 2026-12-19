@@ -3893,6 +3893,9 @@
     <string name="suggestion_settings_try_this">Ideas to try</string>
     <string name="suggestion_settings_try_this_detail">Now and then, something Senko can do that you haven\'t tried.</string>
     <string name="suggestion_settings_notifications_off">Notifications are off for Senko, so suggestions can\'t reach you. Turn them on in Android settings, under Notifications.</string>
+    <string name="suggestion_settings_calendar_access">Calendar access</string>
+    <string name="suggestion_settings_calendar_access_detail">Needed for Tomorrow\'s brief.</string>
+    <string name="suggestion_settings_next_planned">Next suggestion planned for %1$s.</string>
     <string name="document_app_sheets">Sheets</string>
     <string name="document_app_slides">Slides</string>
     <string name="document_app_docs">Docs</string>

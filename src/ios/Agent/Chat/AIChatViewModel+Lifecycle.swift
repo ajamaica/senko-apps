@@ -143,6 +143,7 @@ extension AIChatViewModel {
         // The Home tabs this run held go back now, not after their grace (C2).
         releaseBorrowedTabs()
         beginPostStopSyncHold()
+        recordRepeatableTaskUseIfApplicable()
         Task { @MainActor in await SuggestionScheduler.replan() }
         #if DEBUG
         StreamingHangLogger.shared.release(reason: "isProcessing=false session=\(sessionId ?? "nil")")
@@ -265,6 +266,17 @@ extension AIChatViewModel {
         postStopSyncHoldUntil = nil
         postStopSyncHoldTimer?.invalidate()
         postStopSyncHoldTimer = nil
+    }
+
+    /// Logs repeated manual asks (first user turn in a non-proactive chat) so "Offer routines"
+    /// can notice habits even when the person types in chat rather than tapping an Explore chip.
+    private func recordRepeatableTaskUseIfApplicable() {
+        guard sessionSource == nil else { return }
+        let userMessages = messages.filter { $0.role == .user }
+        guard userMessages.count == 1, let prompt = userMessages.first?.content else { return }
+        let customPrompts = SenkoCustomTasks.load().map { (id: $0.id, prompt: $0.prompt) }
+        guard let taskId = SuggestionTaskFacts.inferredRoutineTaskId(fromUserPrompt: prompt, customPrompts: customPrompts) else { return }
+        TaskUseLog().recordFromChat(taskId)
     }
 
     // MARK: App lifecycle

@@ -27,6 +27,14 @@ struct TaskUseLog {
         defaults.set(Array(ever).sorted(), forKey: Self.everUsedKey)
     }
 
+    /// Records a task inferred from a manual chat turn unless the same task was already logged recently
+    /// (for example, when the person started the chat from a Home or Explore task chip).
+    func recordFromChat(_ taskId: String, at date: Date = .now, dedupeWindow: TimeInterval = 5 * 60) {
+        let recent = load()[taskId] ?? []
+        if recent.contains(where: { abs(date.timeIntervalSince1970 - $0) < dedupeWindow }) { return }
+        record(taskId, at: date)
+    }
+
     func uses(since: Date) -> [String: [Date]] {
         let floor = since.timeIntervalSince1970
         var result: [String: [Date]] = [:]

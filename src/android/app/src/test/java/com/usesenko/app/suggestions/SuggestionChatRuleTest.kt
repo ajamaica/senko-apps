@@ -34,4 +34,13 @@ class SuggestionChatRuleTest {
         assertFalse(SuggestionChatRule.endedOpen(listOf(user("hi?"))))
         assertFalse(SuggestionChatRule.endedOpen(listOf(assistant(null))))
     }
+
+    @Test fun formattedQuestionEmojiFollowUpAndChoicesCardEndedOpen() {
+        assertTrue(SuggestionChatRule.endedOpen(listOf(assistant("**Should I add this to your calendar?**"))))
+        assertTrue(SuggestionChatRule.endedOpen(listOf(assistant("Want me to go ahead? 😊"))))
+        assertTrue(SuggestionChatRule.endedOpen(listOf(assistant("Want me to draft that email? Just let me know."))))
+        assertTrue(SuggestionChatRule.endedOpen(listOf(assistant("Should I add a reminder? (I can keep it brief.)"))))
+        assertTrue(SuggestionChatRule.endedOpen(listOf(assistant("Pick a flight:\n```choices\n{\"prompt\":\"Which?\",\"options\":[{\"label\":\"8:05 AM\"}]}\n```"))))
+        assertFalse(SuggestionChatRule.endedOpen(listOf(assistant("What is recursion? It is a function calling itself. It requires a base case to stop."))))
+    }
 }

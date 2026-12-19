@@ -1,4 +1,5 @@
 import AVFoundation
+import EventKit
 import SwiftUI
 import UserNotifications
 
@@ -8,6 +9,9 @@ struct EnhancedBackgroundSettingsView: View {
     @AppStorage("suggestionsEnabled") private var suggestionsEnabled = false
     /// SuggestionSettings isn't observable; bumping this re-reads the kind toggles after a change.
     @State private var suggestionKindRevision = 0
+    @State private var calendarAuthStatus = EKEventStore.authorizationStatus(for: .event)
+    @State private var requestingCalendar = false
+    @State private var nextSuggestionDate: Date?
 
     var body: some View {
         Form {
@@ -70,7 +74,7 @@ struct EnhancedBackgroundSettingsView: View {
                     Button {
                         Task { await model.manageNotifications() }
                     } label: {
-                        HStack(spacing: 16) {
+                        HStack(spacing: SenkoSpace.s16) {
                             settingLabel("Device notifications", detail: LocalizedStringKey(model.notificationStatusLabel), icon: "iphone")
                             Spacer()
                             Image(systemName: "arrow.up.forward")
@@ -78,8 +82,26 @@ struct EnhancedBackgroundSettingsView: View {
                     }
                     .disabled(model.requestingNotifications)
                 }
+                if suggestionsEnabled, isBriefEnabled, calendarAuthStatus != .fullAccess {
+                    Button {
+                        Task { await manageCalendarAccess() }
+                    } label: {
+                        HStack(spacing: SenkoSpace.s16) {
+                            settingLabel("Calendar access", detail: "Full access needed for Tomorrow's brief.", icon: "calendar")
+                            Spacer()
+                            if requestingCalendar { SenkoSpinner() }
+                            else { Image(systemName: "arrow.up.forward") }
+                        }
+                    }
+                    .disabled(requestingCalendar)
+                }
             } header: {
                 Text("Suggestions from Senko")
+            } footer: {
+                if suggestionsEnabled, model.notificationStatusLoaded,
+                   model.notificationAccess.status != .denied, let nextSuggestionDate {
+                    Text("Next suggestion planned for \(nextSuggestionDate.formatted(date: .abbreviated, time: .shortened)).")
+                }
             }
             .listRowBackground(SenkoColor.surface)
 
@@ -124,10 +146,25 @@ struct EnhancedBackgroundSettingsView: View {
         .tint(SenkoColor.ember)
         .senkoNavigationTitle(Text("Background activity"))
         .toolbarRole(.editor)
-        .task { await model.refreshNotificationStatus() }
-        .onAppear { model.appeared() }
+        .task {
+            await model.refreshNotificationStatus()
+            refreshSuggestionStatus()
+        }
+        .onAppear {
+            model.appeared()
+            refreshSuggestionStatus()
+        }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { _ = model.becameActive() }
+            if phase == .active {
+                _ = model.becameActive()
+                refreshSuggestionStatus()
+                if suggestionsEnabled {
+                    Task {
+                        await SuggestionScheduler.replan()
+                        refreshSuggestionStatus()
+                    }
+                }
+            }
         }
         .onChange(of: model.locationTrackingEnabled) { _, enabled in model.locationTrackingChanged(to: enabled) }
         .alert("Couldn’t request notifications", isPresented: $model.notificationError) {
@@ -152,20 +189,47 @@ struct EnhancedBackgroundSettingsView: View {
                         await SuggestionScheduler.cancel(nil)
                     }
                     await SuggestionScheduler.replan()
+                    refreshSuggestionStatus()
                 }
             }
         )
+    }
+
+    private var isBriefEnabled: Bool {
+        _ = suggestionKindRevision
+        return SuggestionSettings().isOn(.tomorrowBrief)
+    }
+
+    private func refreshSuggestionStatus() {
+        calendarAuthStatus = EKEventStore.authorizationStatus(for: .event)
+        nextSuggestionDate = SuggestionSettings().nextPlanned()?.fireAt
+    }
+
+    private func manageCalendarAccess() async {
+        if EKEventStore.authorizationStatus(for: .event) == .notDetermined {
+            requestingCalendar = true
+            defer { requestingCalendar = false }
+            _ = try? await CalendarTool.store.requestFullAccessToEvents()
+            calendarAuthStatus = EKEventStore.authorizationStatus(for: .event)
+            await SuggestionScheduler.replan()
+            refreshSuggestionStatus()
+        } else {
+            model.openDeviceSettings()
+        }
     }
 
     private func suggestionToggle(_ kind: SuggestionKind, _ title: LocalizedStringKey, _ detail: LocalizedStringKey, _ icon: String) -> some View {
         Toggle(isOn: Binding(
             get: { _ = suggestionKindRevision; return SuggestionSettings().isOn(kind) },
             set: { on in
-                SuggestionSettings().set(kind, on: on)
+                let settings = SuggestionSettings()
+                settings.set(kind, on: on)
+                if on { settings.clearPause(for: kind) }
                 suggestionKindRevision += 1
                 Task {
                     if !on { await SuggestionScheduler.cancel(kind) }
                     await SuggestionScheduler.replan()
+                    refreshSuggestionStatus()
                 }
             }
         )) {

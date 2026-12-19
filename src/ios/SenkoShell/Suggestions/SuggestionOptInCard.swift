@@ -14,6 +14,7 @@ enum SuggestionOptIn {
     /// person declines the system prompt.
     static func turnOn(settings: SuggestionSettings = SuggestionSettings()) async {
         settings.enabled = true
+        settings.clearPause()
         let center = UNUserNotificationCenter.current()
         switch await center.notificationSettings().authorizationStatus {
         case .notDetermined:

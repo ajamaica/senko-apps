@@ -163,12 +163,13 @@ enum SuggestionScheduler {
         let tryThis = SuggestionCandidates.tryThis(
             known: Set(taskPrompts.keys), everUsed: TaskUseLog().everUsed(), history: settings.history,
             granted: { accessGranted($0) })
+        let deliveredPickUps = Set(settings.history.deliveries.filter { $0.kind == .pickUp }.compactMap(\.key))
         return SuggestionInputs(
             now: now, calendar: calendar, enabled: settings.enabledKinds,
             eventCounts: await eventCounts(now: now, calendar: calendar),
             taskUses: uses, routineCandidates: routines,
-            lastChat: await lastChat(),
-            lastUse: now, tryThisCandidates: tryThis)
+            lastChat: await lastChat(now: now, skipping: deliveredPickUps),
+            lastUse: settings.ensureTryThisAnchor(now: now), tryThisCandidates: tryThis)
     }
 
     private static func accessGranted(_ access: TaskAccess) -> Bool {
@@ -193,22 +194,25 @@ enum SuggestionScheduler {
               let end = calendar.date(byAdding: .day, value: days + 1, to: today) else { return nil }
         return await Task.detached(priority: .utility) {
             let store = CalendarTool.store
+            store.refreshSourcesIfNecessary()
             let events = store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
             let spans = events.map { (start: $0.startDate ?? start, end: $0.endDate ?? $0.startDate ?? start) }
             return SuggestionEventCounts.perDay(spans, now: now, days: days, calendar: calendar)
         }.value
     }
 
-    /// The most recently updated local chat that has messages.
-    private static func lastChat() async -> SuggestionInputs.LastChat? {
+    /// The most recently updated local chat within the pick-up window that ended open and has not already been nudged.
+    private static func lastChat(now: Date, skipping deliveredIds: Set<String>) async -> SuggestionInputs.LastChat? {
+        let cutoff = now.addingTimeInterval(-3 * 86_400)
         let sessions = await ChatStore.shared.listSessions()
-            .filter { $0.remoteDeviceId == nil }
+            .filter { $0.remoteDeviceId == nil && $0.updatedAt >= cutoff && !deliveredIds.contains($0.id) }
             .sorted { $0.updatedAt > $1.updatedAt }
+            .prefix(20)
         for session in sessions {
             let rows = await ChatStore.shared.loadMessages(sessionId: session.id)
                 .filter { !$0.isInternalBridge }
                 .sorted { $0.sortOrder < $1.sortOrder }
-            guard let last = rows.last else { continue }
+            guard let last = rows.last, last.createdAt >= cutoff else { continue }
             let messages = rows.map { row -> (isAssistant: Bool, text: String?) in
                 let text = row.parts.compactMap { part -> String? in
                     if case .text(let value) = part { return value }
@@ -216,9 +220,10 @@ enum SuggestionScheduler {
                 }.joined(separator: " ")
                 return (row.role == .assistant, text)
             }
-            return .init(id: session.id, title: session.title ?? "",
-                         lastMessageAt: last.createdAt,
-                         endedOpen: SuggestionChatRule.endedOpen(messages: messages))
+            if SuggestionChatRule.endedOpen(messages: messages) {
+                return .init(id: session.id, title: session.title ?? "",
+                             lastMessageAt: last.createdAt, endedOpen: true)
+            }
         }
         return nil
     }
