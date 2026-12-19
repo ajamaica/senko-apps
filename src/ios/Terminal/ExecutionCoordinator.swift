@@ -188,16 +188,25 @@ actor ExecutionCoordinator {
                 // A subshell prevents a script's stdin from remaining open to
                 // background children; a trailing newline preserves heredocs.
                 let input = Data("\(scope.startLine)\n( exec 0</dev/null; \(command)\n)\n".utf8)
-                let pid = ShellExecutor.executeExecutable("/bin/sh", arguments: nil,
-                    environment: environment, stdinData: input, fsContext: fsContext, runID: runID,
-                    backgroundCheck: backgroundCheck, confinement: confinement, lineCallback: { text, _ in lineCallback(text) },
-                    completion: { result in
-                        var output = result.output
-                        if !result.errorOutput.isEmpty { output += (output.isEmpty ? "" : "\n") + result.errorOutput }
-                        if result.exitCode != 0 { output += "\n(exit code: \(result.exitCode))" }
-                        if output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { output = "(command completed with no output)" }
-                        run.finish(SandboxCommandResult(output: output, exitCode: Int(result.exitCode)))
-                    })
+                let pid: Int32
+                do {
+                    pid = try ShellExecutor.startExecutable("/bin/sh", arguments: nil,
+                        environment: environment, stdinData: input, fsContext: fsContext, runID: runID,
+                        backgroundCheck: backgroundCheck, confinement: confinement, lineCallback: { text, _ in lineCallback(text) },
+                        completion: { result in
+                            var output = result.output
+                            if !result.errorOutput.isEmpty { output += (output.isEmpty ? "" : "\n") + result.errorOutput }
+                            if result.exitCode != 0 { output += "\n(exit code: \(result.exitCode))" }
+                            if output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { output = "(command completed with no output)" }
+                            run.finish(SandboxCommandResult(output: output, exitCode: Int(result.exitCode)))
+                        })
+                } catch {
+                    let detail = error.localizedDescription
+                    NSLog("Runtime command creation failed: %@", detail)
+                    let message = detail.isEmpty ? "Could not create Linux command" : "Could not create Linux command: \(detail)"
+                    run.finish(SandboxCommandResult(output: message, exitCode: 125))
+                    return
+                }
                 if pid < 0 { run.finish(SandboxCommandResult(output: "Could not create Linux command", exitCode: 125)); return }
                 run.started(pid)
                 let requested = timeout ?? 300

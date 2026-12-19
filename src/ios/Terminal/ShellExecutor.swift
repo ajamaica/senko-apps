@@ -17,17 +17,29 @@ enum ShellExecutor {
     typealias Completion = (ShellExecutionResult) -> Void
 
     @discardableResult
+    static func startExecutable(_ executable: String, arguments: [String]?, environment: [String: String]?,
+                                stdinData: Data? = nil, fsContext: UInt64 = 0,
+                                runID: String? = nil, backgroundCheck: Bool = false,
+                                confinement: RustRuntimeSession.Confinement? = nil,
+                                lineCallback: LineCallback?, completion: Completion?) throws -> Int32 {
+        let delivery = Delivery(line: lineCallback, completion: completion)
+        return try SandboxKernel.shared.execute(arguments: [executable] + (arguments ?? []), environment: environment ?? [:],
+            input: stdinData, sessionID: SenkoFsRouter.shared.sid(for: fsContext), runID: runID,
+            fsContext: fsContext, backgroundCheck: backgroundCheck, confinement: confinement,
+            line: delivery.append, completion: { result in delivery.finish(convert(result)) })
+    }
+
+    @discardableResult
     static func executeExecutable(_ executable: String, arguments: [String]?, environment: [String: String]?,
                                   stdinData: Data? = nil, fsContext: UInt64 = 0,
                                   runID: String? = nil, backgroundCheck: Bool = false,
                                   confinement: RustRuntimeSession.Confinement? = nil,
                                   lineCallback: LineCallback?, completion: Completion?) -> Int32 {
-        let delivery = Delivery(line: lineCallback, completion: completion)
         do {
-            return try SandboxKernel.shared.execute(arguments: [executable] + (arguments ?? []), environment: environment ?? [:],
-                input: stdinData, sessionID: SenkoFsRouter.shared.sid(for: fsContext), runID: runID,
-                fsContext: fsContext, backgroundCheck: backgroundCheck, confinement: confinement,
-                line: delivery.append, completion: { result in delivery.finish(convert(result)) })
+            return try startExecutable(executable, arguments: arguments, environment: environment,
+                stdinData: stdinData, fsContext: fsContext, runID: runID,
+                backgroundCheck: backgroundCheck, confinement: confinement,
+                lineCallback: lineCallback, completion: completion)
         } catch {
             NSLog("Runtime command creation failed: %@", error.localizedDescription)
             return Int32(ShellExecutorError.processCreationFailed.rawValue)
