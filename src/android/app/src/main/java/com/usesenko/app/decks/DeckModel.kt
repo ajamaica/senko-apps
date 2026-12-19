@@ -298,13 +298,16 @@ class DeckModel(application: Application) : AndroidViewModel(application) {
         val target = files.create(title.trim().take(80).ifBlank { "Untitled Presentation" }, bytes, id)
         return Project(projectID(target) ?: nameID(target), target.nameWithoutExtension, target.lastModified(), target)
     }
-    private fun refresh(initial: JSONObject? = null) {
-        val current = session ?: return
-        if(!fontsLoaded) {
-            val fonts = File("/system/fonts").listFiles().orEmpty().filter { it.extension.lowercase() in listOf("ttf","otf","ttc") && it.length() <= (32L shl 20) }
-            for(font in fonts) runCatching { current.call(17,font.readBytes()) }
+    private fun ensureFonts(current: DeckSession) {
+        if (!fontsLoaded) {
+            val fonts = File("/system/fonts").listFiles().orEmpty().filter { it.extension.lowercase() in listOf("ttf", "otf", "ttc") && it.length() <= (32L shl 20) }
+            for (font in fonts) runCatching { current.call(17, font.readBytes()) }
             fontsLoaded = true
         }
+    }
+    private fun refresh(initial: JSONObject? = null) {
+        val current = session ?: return
+        ensureFonts(current)
         settings.getString("preferences",null)?.let { current.call(22,it.toByteArray()) }
         dropStaleAsk()
         val next = initial ?: JSONObject(current.call(3).toString(Charsets.UTF_8))
@@ -777,12 +780,50 @@ class DeckModel(application: Application) : AndroidViewModel(application) {
         val project = try { store(next.call(10),title) } catch(e: Exception) { next.close(); throw e }
         cachedSessions[project.id] = next; cacheCurrent(); projects = listing(); return result(next,project)
     }
-    fun agentRead(id: String, action: String, query: String? = null, params: JSONObject = JSONObject()): Any {
+    fun agentRead(id: String, action: String, query: String? = null, params: JSONObject = JSONObject(), filter: String? = null, slide: Int? = null): Any {
         val project = listing().firstOrNull { it.id == id } ?: error("Presentation no longer exists.")
         val current = agentSession(id)
-        if(action == "tools") return JSONArray(current.call(4).toString(Charsets.UTF_8))
-        if(query != null) return org.json.JSONTokener(current.call(11,JSONObject().put("id",query).put("params",params).toString().toByteArray()).toString(Charsets.UTF_8)).nextValue()
-        return result(current,project)
+        if (action == "tools") {
+            val all = JSONArray(current.call(4).toString(Charsets.UTF_8))
+            val needle = filter?.trim()?.lowercase().orEmpty()
+            if (needle.isEmpty()) return all
+            val matched = JSONArray()
+            for (i in 0 until all.length()) {
+                val item = all.optJSONObject(i) ?: continue
+                if (item.optString("id").lowercase().contains(needle) ||
+                    item.optString("label").lowercase().contains(needle) ||
+                    item.optString("name").lowercase().contains(needle)
+                ) {
+                    matched.put(item)
+                }
+            }
+            return matched
+        }
+        if (query != null) return org.json.JSONTokener(current.call(11, JSONObject().put("id", query).put("params", params).toString().toByteArray()).toString(Charsets.UTF_8)).nextValue()
+        val out = result(current, project)
+        if (slide != null) {
+            require(slide >= 1) { "Slide numbers start at 1." }
+            val slideInfo = JSONObject(current.call(11, JSONObject().put("id", "slide.inspect").put("params", JSONObject().put("index", slide - 1)).toString().toByteArray()).toString(Charsets.UTF_8))
+            out.put("slide", slideInfo)
+        }
+        return out
+    }
+    fun agentPlace(id: String, revision: Long, expectedVersion: String, fileName: String, imageBytes: ByteArray, slide: Int? = null, rect: DoubleArray? = null): JSONObject {
+        val ops = JSONArray()
+        if (slide != null) {
+            require(slide >= 1) { "Slide numbers start at 1." }
+            ops.put(JSONObject().put("id", "slide.go").put("params", JSONObject().put("index", slide - 1)))
+        }
+        val params = JSONObject()
+            .put("name", fileName)
+            .put("data", java.util.Base64.getEncoder().encodeToString(imageBytes))
+        if (rect != null) {
+            val r = JSONArray()
+            for (v in rect) r.put(v)
+            params.put("rect", r)
+        }
+        ops.put(JSONObject().put("id", "insert.picture").put("params", params))
+        return agentEdit(id, revision, expectedVersion, ops)
     }
     fun agentEdit(id: String, revision: Long, expectedVersion: String, ops: JSONArray): JSONObject = agentEdit(id, revision, expectedVersion, ops, false)
 
@@ -836,7 +877,11 @@ class DeckModel(application: Application) : AndroidViewModel(application) {
         runCatching { refresh() }
         return reply.optBoolean("squashed") to after
     }
-    fun agentExport(id: String, format: String, options: JSONObject): ByteArray = agentSession(id).call(9,JSONObject().put("format",format).put("options",options).toString().toByteArray())
+    fun agentExport(id: String, format: String, options: JSONObject): ByteArray {
+        val current = agentSession(id)
+        ensureFonts(current)
+        return current.call(9, JSONObject().put("format", format).put("options", options).toString().toByteArray())
+    }
     fun openID(id: String) = task { agentOpen(id) }
     fun agentOpen(id: String) {
         val project = listing().firstOrNull { it.id == id } ?: error("Presentation no longer exists.")

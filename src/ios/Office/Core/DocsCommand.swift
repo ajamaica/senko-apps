@@ -93,6 +93,8 @@ struct DocsEnvironment {
     var template: (String) throws -> Data
     /// A guest path's UTF-8 text, at most 1 MiB; nil when it can't be read.
     var readInput: (String) -> String?
+    /// A guest path's binary bytes, at most 20 MiB (for `insert_image` `"path"`); nil when unreadable.
+    var readBinary: (String) -> Data? = { _ in nil }
     /// An `--out` guest path's host URL; nil when it doesn't resolve.
     var resolveOutput: (String) -> URL?
     /// The editor showing this document, if any (`OfficeOpenDocuments`).
@@ -114,7 +116,7 @@ enum DocsCommand {
     static let guestFolder = "/var/senko/shared/Documents/"
     static let linkFolder = "senko://shared/Documents/"
     static let workspace = "/var/senko/workspace/"
-    static let commands = ["create", "read", "outline", "edit", "append", "export", "open"]
+    static let commands = ["list", "create", "read", "outline", "edit", "append", "export", "open"]
     static let writes: Set<String> = ["create", "edit", "append", "export"]
     static let templates = ["blank", "letter", "resume", "report"]
     static let busyMessage = "Another document is open in the editor. Ask the user to close it first."
@@ -132,6 +134,7 @@ enum DocsCommand {
         senko-docs - Create, read and edit Word documents in /var/senko/shared/Documents
 
         USAGE:
+          senko-docs list
           senko-docs create  <path> [--template blank|letter|resume|report] [--from-markdown <file>]
           senko-docs read    <path> [--format markdown|json] [--blocks <id,…>] [--from <id>]
           senko-docs outline <path>
@@ -149,6 +152,7 @@ enum DocsCommand {
         first block left out: continue with --from <next>.
 
         EXAMPLES:
+          senko-docs list
           senko-docs create "Q3 Report" --template report --from-markdown /var/senko/workspace/q3.md
           senko-docs read "Q3 Report"
           senko-docs outline "Q3 Report"
@@ -163,9 +167,15 @@ enum DocsCommand {
           {"op":"delete","id":"4-7a8b9c"}
           {"op":"set_style","id":"5-0d1e2f","style":"Heading2"}            (null removes the style)
           {"op":"set_run_props","id":"6-3a4b5c","props":{"bold":true,"color":"C00000"}}
+          {"op":"set_para_props","id":"6-3a4b5c","props":{"align":"center","space_before":12,"space_after":6,"line_spacing":1.15,"indent_left":36,"shading":"F5F5F5","border_bottom":"CBD5E1","border_left":"0F4761","keep_next":true}}
+          {"op":"set_list","id":"6-3a4b5c","kind":"bullet|number|none","level":0,"restart":false}
+          {"op":"set_table_props","id":"7-8a9b0c","props":{"columns":[180,288],"header_row":true,"header_shading":"1B365D","stripe_shading":"F8FAFC","borders":"all|horizontal|none"}}
+          {"op":"insert_image","id":"7-8a9b0c","path":"/var/senko/attachments/chart.png","width":360,"alt":"Chart","align":"center"}
         Ids come from read or outline. They are positional: after any change, read again.
-        Markdown: # ## ### headings, **bold**, *italic*, ~~strike~~, - and 1. lists, | tables |,
-        --- is a page break. [[preserved: …]] marks content you can't replace or delete.
+        Markdown: # ## ### headings, **bold**, *italic*, ~~strike~~, `code`, - / * / 1. lists
+        (nested by indent, 2 or 4 spaces), - [ ] / - [x] checklists, | tables | with alignment,
+        --- is a page break (use set_para_props border_bottom for a horizontal rule).
+        [[preserved: …]] marks content you can't replace or delete.
 
         OUTPUT: create, edit and append print a card field: paste it into your reply, as is,
         to show the document card. link opens the document in Senko.
@@ -175,6 +185,7 @@ enum DocsCommand {
 
     private static let globalFlags: Set<String> = ["--compact", "-q", "--quiet"]
     private static let flags: [String: Set<String>] = [
+        "list": [],
         "create": ["--template", "--from-markdown"], "read": ["--format", "--blocks", "--from"], "outline": [],
         "edit": ["--ops"], "append": ["--markdown"], "export": ["--to", "--out"], "open": [],
     ]
@@ -251,6 +262,10 @@ enum DocsCommand {
             }
             guard options[name] == nil else { throw invalidArgs("\(name) is given more than once.") }
             options[name] = value
+        }
+        if command == "list" {
+            guard positionals.isEmpty else { throw invalidArgs("Unexpected argument '\(positionals[0])'. Use --help for details.") }
+            return Parsed(command: command, path: "", options: options)
         }
         guard let path = positionals.first else { throw invalidArgs("\(command) needs a document path. Use --help for details.") }
         guard positionals.count == 1 else { throw invalidArgs("Unexpected argument '\(positionals[1])'. Use --help for details.") }
@@ -415,6 +430,19 @@ enum DocsCommand {
 
     @MainActor
     private static func execute(_ parsed: Parsed, env: DocsEnvironment) async throws -> [String: Any] {
+        if parsed.command == "list" {
+            let entries = (try? FileManager.default.contentsOfDirectory(atPath: env.documentsDir.path)) ?? []
+            let docs: [[String: Any]] = entries
+                .filter { DocsCard.hasDocxExtension($0) }
+                .compactMap { entry -> (name: String, url: URL)? in
+                    let url = env.documentsDir.appendingPathComponent(entry)
+                    let isFile = (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+                    return isFile ? (DocsCard.precomposed(entry), url) : nil
+                }
+                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                .map { ["name": $0.name, "title": DocsCard.stem($0.name), "path": guestFolder + $0.name, "link": link(for: $0.url), "open": env.openDocument($0.url) != nil] }
+            return ["documents": docs]
+        }
         let url: URL
         switch resolve(parsed.path, in: env.documentsDir) {
         case .outside:
@@ -556,7 +584,7 @@ enum DocsCommand {
             let writeFile: @Sendable (Data) throws -> Void = { try OfficeDocumentID.docs.write($0, to: url) }
             do {
                 if parsed.command == "edit" {
-                    let ops = Data(inputs["--ops"]!.utf8)
+                    let ops = try resolveImagePaths(in: Data(inputs["--ops"]!.utf8), readBinary: env.readBinary)
                     summaryData = try await onCore { try await session.applyAgentEdit(ops: ops, write: writeFile) }
                 } else {
                     let markdown = inputs["--markdown"]!
@@ -575,6 +603,45 @@ enum DocsCommand {
                 return Data(markdown.utf8)
             }
         }
+    }
+
+    /// Resolves any `insert_image` op carrying a sandbox `"path"` into base64 `"data"` before handing
+    /// the ops JSON to the Rust core (which never reads host paths).
+    private static func resolveImagePaths(in opsData: Data, readBinary: (String) -> Data?) throws -> Data {
+        guard let parsed = try? JSONSerialization.jsonObject(with: opsData) else { return opsData }
+        var list: [Any]
+        var wrapped: [String: Any]?
+        if let arr = parsed as? [Any] {
+            list = arr
+        } else if let obj = parsed as? [String: Any], let arr = obj["ops"] as? [Any] {
+            list = arr
+            wrapped = obj
+        } else {
+            return opsData
+        }
+        var changed = false
+        for i in 0..<list.count {
+            guard var op = list[i] as? [String: Any],
+                  (op["op"] as? String) == "insert_image",
+                  op["data"] == nil,
+                  let path = op["path"] as? String, !path.isEmpty else { continue }
+            guard let bytes = readBinary(path) else {
+                throw invalidArgs("op \(i + 1): can't read image \(path): it must be an existing file of at most 20 MiB in the sandbox.")
+            }
+            op["data"] = bytes.base64EncodedString()
+            op.removeValue(forKey: "path")
+            list[i] = op
+            changed = true
+        }
+        guard changed else { return opsData }
+        let out: Any
+        if var obj = wrapped {
+            obj["ops"] = list
+            out = obj
+        } else {
+            out = list
+        }
+        return try JSONSerialization.data(withJSONObject: out)
     }
 
     /// B.3 on the core: the template's body becomes the imported Markdown (one empty paragraph

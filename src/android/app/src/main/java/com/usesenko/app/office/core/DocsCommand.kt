@@ -107,6 +107,8 @@ class DocsEnvironment(
     val template: (String) -> ByteArray,
     /** A guest path's UTF-8 text, at most 1 MiB; null when it can't be read. */
     val readInput: (String) -> String?,
+    /** A guest path's binary bytes, at most 20 MiB (for `insert_image` `"path"`); null when unreadable. */
+    val readBinary: (String) -> ByteArray? = { null },
     /** An `--out` guest path's host file; null when it doesn't resolve. */
     val resolveOutput: (String) -> File?,
     /** The editor showing this document, if any (`OfficeOpenDocuments`). */
@@ -150,11 +152,12 @@ object DocsCommand {
     const val COVERED_MESSAGE = "Another screen is open in Senko, so the editor can't show. Ask the user to close it first."
     /** The most of a document's bytes the command reads (the Office input limit, 128 MiB). */
     const val MAX_DOCUMENT_BYTES = 128L shl 20
-    val COMMANDS = listOf("create", "read", "outline", "edit", "append", "export", "open")
+    val COMMANDS = listOf("list", "create", "read", "outline", "edit", "append", "export", "open")
     private val WRITES = setOf("create", "edit", "append", "export")
     private val TEMPLATES = listOf("blank", "letter", "resume", "report")
     private val GLOBAL_FLAGS = setOf("--compact", "-q", "--quiet")
     private val FLAGS = mapOf(
+        "list" to emptySet(),
         "create" to setOf("--template", "--from-markdown"), "read" to setOf("--format", "--blocks", "--from"), "outline" to emptySet(),
         "edit" to setOf("--ops"), "append" to setOf("--markdown"), "export" to setOf("--to", "--out"), "open" to emptySet(),
     )
@@ -166,6 +169,7 @@ object DocsCommand {
         senko-docs - Create, read and edit Word documents in /var/senko/shared/Documents
 
         USAGE:
+          senko-docs list
           senko-docs create  <path> [--template blank|letter|resume|report] [--from-markdown <file>]
           senko-docs read    <path> [--format markdown|json] [--blocks <id,…>] [--from <id>]
           senko-docs outline <path>
@@ -183,6 +187,7 @@ object DocsCommand {
         first block left out: continue with --from <next>.
 
         EXAMPLES:
+          senko-docs list
           senko-docs create "Q3 Report" --template report --from-markdown /var/senko/workspace/q3.md
           senko-docs read "Q3 Report"
           senko-docs outline "Q3 Report"
@@ -197,9 +202,15 @@ object DocsCommand {
           {"op":"delete","id":"4-7a8b9c"}
           {"op":"set_style","id":"5-0d1e2f","style":"Heading2"}            (null removes the style)
           {"op":"set_run_props","id":"6-3a4b5c","props":{"bold":true,"color":"C00000"}}
+          {"op":"set_para_props","id":"6-3a4b5c","props":{"align":"center","space_before":12,"space_after":6,"line_spacing":1.15,"indent_left":36,"shading":"F5F5F5","border_bottom":"CBD5E1","border_left":"0F4761","keep_next":true}}
+          {"op":"set_list","id":"6-3a4b5c","kind":"bullet|number|none","level":0,"restart":false}
+          {"op":"set_table_props","id":"7-8a9b0c","props":{"columns":[180,288],"header_row":true,"header_shading":"1B365D","stripe_shading":"F8FAFC","borders":"all|horizontal|none"}}
+          {"op":"insert_image","id":"7-8a9b0c","path":"/var/senko/attachments/chart.png","width":360,"alt":"Chart","align":"center"}
         Ids come from read or outline. They are positional: after any change, read again.
-        Markdown: # ## ### headings, **bold**, *italic*, ~~strike~~, - and 1. lists, | tables |,
-        --- is a page break. [[preserved: …]] marks content you can't replace or delete.
+        Markdown: # ## ### headings, **bold**, *italic*, ~~strike~~, `code`, - / * / 1. lists
+        (nested by indent, 2 or 4 spaces), - [ ] / - [x] checklists, | tables | with alignment,
+        --- is a page break (use set_para_props border_bottom for a horizontal rule).
+        [[preserved: …]] marks content you can't replace or delete.
 
         OUTPUT: create, edit and append print a card field: paste it into your reply, as is,
         to show the document card. link opens the document in Senko.
@@ -274,6 +285,10 @@ object DocsCommand {
             }
             if (name in options) throw invalidArgs("$name is given more than once.")
             options[name] = value
+        }
+        if (command == "list") {
+            if (positionals.isNotEmpty()) throw invalidArgs("Unexpected argument '${positionals[0]}'. Use --help for details.")
+            return Parsed(command, "", options)
         }
         val path = positionals.firstOrNull() ?: throw invalidArgs("$command needs a document path. Use --help for details.")
         if (positionals.size > 1) throw invalidArgs("Unexpected argument '${positionals[1]}'. Use --help for details.")
@@ -459,6 +474,24 @@ object DocsCommand {
     }
 
     private suspend fun execute(parsed: Parsed, env: DocsEnvironment, docs: DocsFolder): JSONObject {
+        if (parsed.command == "list") {
+            val items = docs.list()
+                .filter { DocsCard.hasDocxExtension(it) && docs.kind(it) == DocsFolder.Kind.FILE }
+                .map { DocsCard.precomposed(it) to File(docs.path, it) }
+                .sortedBy { it.first.lowercase() }
+            val array = JSONArray()
+            for ((entryName, file) in items) {
+                array.put(
+                    JSONObject()
+                        .put("name", entryName)
+                        .put("title", DocsCard.stem(entryName))
+                        .put("path", GUEST_FOLDER + entryName)
+                        .put("link", link(file))
+                        .put("open", env.openDocument(file) != null),
+                )
+            }
+            return JSONObject().put("documents", array)
+        }
         val file = when (val r = resolve(parsed.path, docs)) {
             Resolution.Outside -> throw Failure(
                 "outside_documents",
@@ -578,7 +611,8 @@ object DocsCommand {
                 val writeFile: (ByteArray) -> Unit = { docx -> OfficeDocumentId.docs.keeping(File(docs.path, file.name)) { replace(docs, file.name, docx) } }
                 val summaryJson = try {
                     if (parsed.command == "edit") {
-                        core { session.applyAgentEdit(inputs.getValue("--ops").toByteArray(Charsets.UTF_8), writeFile) }
+                        val opsBytes = resolveImagePaths(inputs.getValue("--ops"), env.readBinary)
+                        core { session.applyAgentEdit(opsBytes, writeFile) }
                     } else {
                         core { session.appendAgentMarkdown(inputs.getValue("--markdown"), writeFile) }
                     }
@@ -593,6 +627,41 @@ object DocsCommand {
                 if (parsed.options["--to"] == "pdf") core { session.pdf() } else session.markdown().toByteArray(Charsets.UTF_8)
             }
         }
+    }
+
+    /** Resolves any `insert_image` op carrying a sandbox `"path"` into base64 `"data"`. */
+    private fun resolveImagePaths(opsText: String, readBinary: (String) -> ByteArray?): ByteArray {
+        val trimmed = opsText.trimStart()
+        val rawBytes = opsText.toByteArray(Charsets.UTF_8)
+        val wrapped: JSONObject?
+        val list: JSONArray = try {
+            if (trimmed.startsWith("[")) {
+                wrapped = null
+                JSONArray(opsText)
+            } else if (trimmed.startsWith("{")) {
+                val obj = JSONObject(opsText)
+                wrapped = obj
+                obj.optJSONArray("ops") ?: return rawBytes
+            } else {
+                return rawBytes
+            }
+        } catch (_: Exception) {
+            return rawBytes
+        }
+        var changed = false
+        for (i in 0 until list.length()) {
+            val op = list.optJSONObject(i) ?: continue
+            if (op.optString("op") != "insert_image") continue
+            if (op.has("data") && !op.isNull("data")) continue
+            val path = op.optString("path").takeIf { it.isNotEmpty() } ?: continue
+            val bytes = readBinary(path)
+                ?: throw invalidArgs("op ${i + 1}: can't read image $path: it must be an existing file of at most 20 MiB in the sandbox.")
+            op.put("data", java.util.Base64.getEncoder().encodeToString(bytes))
+            op.remove("path")
+            changed = true
+        }
+        if (!changed) return rawBytes
+        return (wrapped?.toString() ?: list.toString()).toByteArray(Charsets.UTF_8)
     }
 
     /** B.3 on the core: the template's body becomes the imported Markdown (one empty paragraph when

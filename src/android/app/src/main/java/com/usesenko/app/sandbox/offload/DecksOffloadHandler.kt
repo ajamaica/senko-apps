@@ -26,7 +26,7 @@ class DecksOffloadHandler(private val context: Context): NativeOffloadHandler {
         val action = args.firstOrNull() ?: "help"
         if(action == "help" || args.contains("--help")) return NativeOffloadResult(0,HELP + "\n")
         val grant = if(origin == OffloadSession.Origin.Unknown) request.copy(sessionId = "senko-slides-unknown-${UUID.randomUUID()}") else request
-        if(action in setOf("create","edit","export")) {
+        if(action in setOf("create","edit","place","export")) {
             val denied = try { OffloadGate.enforceWithin("slides","senko-slides",OffloadArgs(args),grant,60_000) }
                 finally { if(origin == OffloadSession.Origin.Unknown) grant.sessionId?.let(OffloadPermissionManager::clearSessionGrants) }
             if(denied != null) return denied
@@ -40,13 +40,38 @@ class DecksOffloadHandler(private val context: Context): NativeOffloadHandler {
                 when(action) {
                     "list" -> { parsed.allow(emptySet()); model.agentList() }
                     "create" -> { parsed.allow(setOf("name")); model.agentCreate(parsed.flag("name")) }
-                    "inspect","tools" -> { parsed.allow(emptySet(),true); model.agentRead(parsed.project(),action) }
+                    "inspect" -> {
+                        parsed.allow(setOf("slide"), true)
+                        val slide = parsed.flags["slide"]?.let { raw ->
+                            raw.toIntOrNull()?.takeIf { it >= 1 } ?: error("--slide must be a whole number starting at 1.")
+                        }
+                        model.agentRead(parsed.project(), action, slide = slide)
+                    }
+                    "tools" -> {
+                        parsed.allow(setOf("filter"), true)
+                        model.agentRead(parsed.project(), action, filter = parsed.flags["filter"])
+                    }
                     "query" -> { parsed.allow(setOf("id","params"),true); model.agentRead(parsed.project(),action,parsed.flag("id"),parsed.flags["params"]?.let(::JSONObject) ?: JSONObject()) }
                     "edit" -> {
                         parsed.allow(setOf("ops","revision","version"),true)
                         val file = requireNotNull(DocsGuestPaths.hostFile(parsed.flag("ops"),layout))
                         val bytes = requireNotNull(FdFolder.open(file.parentFile!!) { DocsGuestPaths.inside(it,layout.roots) }).use { it.read(file.name,16L shl 20) }
                         model.agentEdit(parsed.project(),parsed.flag("revision").toLong(),parsed.flag("version"),JSONArray(bytes.toString(Charsets.UTF_8)))
+                    }
+                    "place" -> {
+                        parsed.allow(setOf("file","revision","version","slide","rect"), true)
+                        val file = requireNotNull(DocsGuestPaths.hostFile(parsed.flag("file"), layout)) { "Choose a readable image file of at most 20 MiB in the sandbox." }
+                        val bytes = requireNotNull(FdFolder.open(file.parentFile!!) { DocsGuestPaths.inside(it, layout.roots) }) { "Choose a readable image file of at most 20 MiB in the sandbox." }.use { it.read(file.name, 20L shl 20) }
+                        require(bytes.isNotEmpty()) { "Choose a readable image file of at most 20 MiB in the sandbox." }
+                        val slide = parsed.flags["slide"]?.let { raw ->
+                            raw.toIntOrNull()?.takeIf { it >= 1 } ?: error("--slide must be a whole number starting at 1.")
+                        }
+                        val rect = parsed.flags["rect"]?.let { raw ->
+                            val parts = raw.split(",").mapNotNull { it.trim().toDoubleOrNull() }
+                            require(parts.size == 4 && parts.all { it.isFinite() } && parts[2] > 0.0 && parts[3] > 0.0) { "--rect must be x,y,w,h with positive width and height." }
+                            parts.toDoubleArray()
+                        }
+                        model.agentPlace(parsed.project(), parsed.flag("revision").toLong(), parsed.flag("version"), file.name, bytes, slide, rect)
                     }
                     "export" -> {
                         parsed.allow(setOf("format","out","options"),true)
@@ -94,15 +119,17 @@ class DecksOffloadHandler(private val context: Context): NativeOffloadHandler {
         }
     }
     companion object { const val HELP = """senko-slides — editable DeckCraft presentations
-list; create --name TITLE; inspect PROJECT; tools PROJECT;
+list; create --name TITLE; inspect PROJECT [--slide N]; tools PROJECT [--filter TEXT];
 query PROJECT --id QUERY [--params JSON];
 edit PROJECT --ops GUEST_JSON_FILE --revision REVISION --version VERSION;
+place PROJECT --file GUEST_IMAGE_PATH --revision REVISION --version VERSION [--slide N] [--rect x,y,w,h];
 export PROJECT --format pptx|potx|ppsx|deckcraft|pdf|png|jpeg|outline --out GUEST_PATH [--options JSON]; open PROJECT.
 PROJECT is a UUID, /var/senko/shared/Presentations/UUID.deckcraft, or a
 presentation's file in /var/senko/shared/Documents (NAME.deckcraft).
 Inspect first and use both revision and version. Write an array of {id,params}
-with file_write, using tools for real IDs/availability. Reinspect stale errors.
-Queries do not edit. Each edit batch saves atomically and is one native undo step.
-Use the native picker to embed media. Paste the returned slide-project card exactly.
-Writes require the Slides permission.""" }
+with file_write, using tools (with --filter) for real IDs/availability.
+Use place to embed a PNG/JPEG/GIF/WebP image from the sandbox onto a slide (1-based
+--slide, optional --rect x,y,w,h in points). Reinspect stale errors.
+Queries do not edit. Each edit/place batch saves atomically and is one native undo step.
+Paste the returned slide-project card exactly. Writes require the Slides permission.""" }
 }

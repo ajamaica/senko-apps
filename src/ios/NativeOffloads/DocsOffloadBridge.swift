@@ -174,6 +174,9 @@ import UIKit
             readInput: { path in
                 hostPath(forGuest: path, sessionId: sessionId, runtime: runtime).flatMap { readText($0, roots: allowedRoots(sessionId: sessionId, runtime: runtime)) }
             },
+            readBinary: { path in
+                hostPath(forGuest: path, sessionId: sessionId, runtime: runtime).flatMap { readBytes($0, roots: allowedRoots(sessionId: sessionId, runtime: runtime)) }
+            },
             resolveOutput: { path in hostPath(forGuest: path, sessionId: sessionId, runtime: runtime, writing: true).map { URL(fileURLWithPath: $0) } },
             // While Ask Senko's message runs on the open document, this chat's writes go through its host (one Undo step,
             // under its lock, no banner); another chat's writes to a held document are refused busy by the editor's own
@@ -200,12 +203,16 @@ import UIKit
     /// first and the opened descriptor's real path (`F_GETPATH`) must be inside `roots`, so a link
     /// swapped in after `hostPath` checked the path can't lead the read anywhere else.
     static func readText(_ hostPath: String, roots: [String]) -> String? {
+        readBytes(hostPath, roots: roots, maxBytes: maxInputBytes).flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    static func readBytes(_ hostPath: String, roots: [String], maxBytes: Int = 20 << 20) -> Data? {
         let fd = open(hostPath, O_RDONLY | O_NONBLOCK)
         guard fd >= 0 else { return nil }
         defer { close(fd) }
         var info = stat()
         var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN))
-        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, Int(info.st_size) <= maxInputBytes,
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, Int(info.st_size) <= maxBytes,
               fcntl(fd, F_GETPATH, &buffer) == 0,
               contained(String(cString: buffer), roots: roots) != nil else { return nil }
         var data = Data()
@@ -215,9 +222,9 @@ import UIKit
             guard count >= 0 else { return nil }
             if count == 0 { break }
             data.append(contentsOf: chunk[0..<count])
-            guard data.count <= maxInputBytes else { return nil }
+            guard data.count <= maxBytes else { return nil }
         }
-        return String(data: data, encoding: .utf8)
+        return data
     }
 
     /// `open` (B.8): the editor showing this document is already open; another editor is busy;

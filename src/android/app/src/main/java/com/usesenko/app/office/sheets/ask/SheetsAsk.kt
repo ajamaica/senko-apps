@@ -47,17 +47,26 @@ object SheetsAsk {
           edit.fillDown|fillRight {range}  edit.autoFill {source, target}  edit.fillSeries {range, step?}
           edit.clearContents|clearFormats|clearAll {range}
           home.insertRows|deleteRows {rows: "2:3"}  home.insertColumns|deleteColumns {cols: "B:C"}
+          home.hideRows|unhideRows {rows: "2:3"}  home.hideColumns|unhideColumns {cols: "B:C"}
           home.insertSheet {name?}  sheet.rename {sheet, name}  home.deleteSheet {sheet}
-          sheet.move {sheet, to, copy?}  sheet.hide|unhide|activate {sheet}
+          sheet.move {sheet, to, copy?}  sheet.hide|unhide|activate {sheet}  sheet.tabColor {sheet?, color}
           home.numberFormat {range, format: "Number", "Currency", "Percentage", "Short Date" or "Text"}
           home.numberFormat {range, code: "0.00"}  home.percent {range}
           home.bold|italic|underline|strikethrough {range, on?}  home.fontSize {range, size}
           home.fontName {range, name}  home.fontColor|fillColor {range, color: "#RRGGBB"}
           home.borders {range, preset: "all", "outside" or "none", style?}
           home.alignLeft|alignCenter|alignRight|alignTop|alignMiddle|alignBottom {range}
+          home.increaseIndent|decreaseIndent {range}
           home.wrapText {range, on?}  home.mergeCenter|mergeCells|mergeAcross|unmergeCells {range}
+          home.formatAsTable {range, name?, style?}  table.style {table, style}  table.totalRow {table, on?}
+          home.conditionalFormat {range, type, operator?, value?, preset?}  home.clearRules {range?|sheet}
+          insert.chart {range, type?, subtype?, title?, at?, width?, height?}
+          chart.set {chart, type?, title?, legend?, dataLabels?}  chart.switchRowColumn|delete {chart}
+          view.freezeTopRow|freezeFirstColumn|freezePanes|unfreezePanes {}
           data.sortAscending|sortDescending {range, column?}  data.sort {range, header?, keys}
-          data.filter {range}  data.clearFilter {}
+          data.filter {range}  data.clearFilter {}  data.validation {range, type, ...}
+          formulas.defineName {name, refersTo, scope?}  formulas.deleteName {name, scope?}
+          review.newComment|newNote {cell, text, author?}
           home.rowHeight {rows, height}  home.columnWidth {cols, width}  (sizes in points times 4/3)
           home.autofitRowHeight {rows}  home.autofitColumnWidth {cols}
           selection.set {range}  cell.get {cell}  selection.stats {}  history.list {}
@@ -76,7 +85,7 @@ object SheetsAsk {
         ids are accepted:
     """.trimIndent() + "\n" + COMMAND_LIST + """
         Type numbers and dates in inputs as en-US (1234.5, 3/15/2023), even when a read shows them in another format. For many
-        cells use one edit.paste. Charts and PivotTables can't be made or changed here, and copy, cut, undo and redo belong to
+        cells use one edit.paste. PivotTables can't be made or changed here, and copy, cut, undo and redo belong to
         the user: say so instead of trying.
         Each request stands alone: you won't see earlier requests or your replies, and the user can't answer a question
         within this one. If a request is unclear, take the safest reading and say what you assumed, or say in one sentence what

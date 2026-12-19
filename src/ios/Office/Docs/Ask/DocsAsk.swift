@@ -38,9 +38,12 @@ enum DocsAsk {
           {"op":"delete","id":"4-7a8b9c"}
           {"op":"set_style","id":"5-0d1e2f","style":"Heading2"}            (null removes the style)
           {"op":"set_run_props","id":"6-3a4b5c","props":{"bold":true,"color":"C00000"}}
+          {"op":"set_para_props","id":"6-3a4b5c","props":{"align":"center","space_before":12,"space_after":6,"line_spacing":1.15,"indent_left":36,"shading":"F5F5F5","border_bottom":"CBD5E1","border_left":"0F4761","keep_next":true}}
+          {"op":"set_list","id":"6-3a4b5c","kind":"bullet|number|none","level":0,"restart":false}
+          {"op":"set_table_props","id":"7-8a9b0c","props":{"columns":[180,288],"header_row":true,"header_shading":"1B365D","stripe_shading":"F8FAFC","borders":"all|horizontal|none"}}
         - append: markdown added after the last block.
         Ids come from read or outline. They are positional: after any change, read again.
-        Markdown: # ## ### headings, **bold**, *italic*, ~~strike~~, - and 1. lists, | tables |, --- is a page break. \
+        Markdown: # ## ### headings, **bold**, *italic*, ~~strike~~, `code`, - / * / 1. lists (nested by indent, 2 or 4 spaces), - [ ] / - [x] checklists, | tables | with alignment, --- is a page break (use set_para_props border_bottom for a horizontal rule). \
         [[preserved: …]] marks content you can't replace or delete.
         When an edit is refused with stale_ids, the user or another tool changed those blocks. Read the blocks again before \
         you edit; never retry the same ops.

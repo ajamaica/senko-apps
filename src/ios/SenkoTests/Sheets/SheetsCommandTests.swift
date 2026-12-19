@@ -110,8 +110,10 @@ final class SheetsCommandTests: XCTestCase {
         XCTAssertTrue(SheetsCommand.isWrite(["edit", "X"]))
         XCTAssertTrue(SheetsCommand.isWrite(["--compact", "create", "X"]))
         XCTAssertTrue(SheetsCommand.isWrite(["export", "X", "--to", "csv"]))
+        XCTAssertFalse(SheetsCommand.isWrite(["list"]))
         XCTAssertFalse(SheetsCommand.isWrite(["outline", "X"]))
         XCTAssertFalse(SheetsCommand.isWrite(["read", "X"]))
+        XCTAssertFalse(SheetsCommand.isWrite(["open", "X"]))
         XCTAssertFalse(SheetsCommand.isWrite(["edit", "X", "--help"]), "help never asks")
     }
 
@@ -975,6 +977,28 @@ final class SheetsCommandTests: XCTestCase {
         let exported = try await onDisk(root.appendingPathComponent((out as NSString).lastPathComponent), "A1")
         XCTAssertEqual(exported, "unsaved", "the editor session's current state")
         await model.close()
+    }
+
+    func testListAndOpenWork() async throws {
+        _ = try await blank("Budget")
+        try "a,b\n1,2\n".write(to: root.appendingPathComponent("notes.csv"), atomically: true, encoding: .utf8)
+        try "ignored".write(to: root.appendingPathComponent("Report.docx"), atomically: true, encoding: .utf8)
+        let listed = await SheetsCommand.run(["list"], env: env())
+        XCTAssertEqual(listed.exit, 0)
+        XCTAssertEqual(listed.action, "list")
+        let files = try XCTUnwrap(listed.data?["spreadsheets"] as? [[String: Any]])
+        XCTAssertEqual(files.map { $0["name"] as? String }, ["Budget.xlsx", "notes.csv"])
+        XCTAssertEqual(files[0]["open"] as? Bool, false)
+
+        var shown: [URL] = []
+        var e = env()
+        e.showInEditor = { url in shown.append(url); return .shown }
+        let opened = await SheetsCommand.run(["open", "Budget"], env: e)
+        XCTAssertEqual(opened.exit, 0)
+        XCTAssertEqual(opened.action, "open")
+        XCTAssertEqual(opened.data?["path"] as? String, "/var/senko/shared/Documents/Budget.xlsx")
+        XCTAssertEqual(opened.data?["opened"] as? Bool, true)
+        XCTAssertEqual(shown.map(\.lastPathComponent), ["Budget.xlsx"])
     }
 
     // MARK: Registration

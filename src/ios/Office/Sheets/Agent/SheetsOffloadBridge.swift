@@ -72,7 +72,16 @@ import Foundation
                                          DocsOffloadBridge.readText($0, roots: DocsOffloadBridge.allowedRoots(sessionId: sessionId, runtime: runtime))
                                      }
                                  },
-                                 stdin: stdin)
+                                 stdin: stdin,
+                                 showInEditor: { url in show(url, from: sessionId) })
+    }
+
+    @MainActor static func show(_ url: URL, from session: String? = nil, coordinator: DeepLinkCoordinator? = nil) -> DocsShowResult {
+        if OfficeOpenDocuments.sheetModel(for: url) != nil { return .alreadyOpen }
+        if OfficeOpenDocuments.current != nil || OfficeOpenDocuments.openSheets > 0 { return .busy }
+        if DocsOffloadBridge.appIsCovered(for: session) { return .covered }
+        (coordinator ?? .shared).requestDocument(url, from: session)
+        return .shown
     }
 
     private static func action(_ args: [String]) -> String {

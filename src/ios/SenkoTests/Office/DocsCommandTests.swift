@@ -83,6 +83,7 @@ private final class Harness {
     let documents: URL
     let workspace: URL
     var inputs: [String: String] = [:]
+    var binaries: [String: Data] = [:]
     var open: [String: FakeOpenDocument] = [:]
     var show: DocsShowResult = .shown
     var templatesMissing = false
@@ -112,6 +113,7 @@ private final class Harness {
                 return try Data(contentsOf: OfficeFixtures.template(name))
             },
             readInput: { [unowned self] path in inputs[path] },
+            readBinary: { [unowned self] path in binaries[path] },
             resolveOutput: { [unowned self] path in
                 let prefix = "/var/senko/workspace/"
                 guard path.hasPrefix(prefix) else { return nil }
@@ -288,9 +290,46 @@ final class DocsCommandTests: XCTestCase {
     func testHelpMatchesTheSharedText() throws {
         let text = try String(contentsOf: OfficeFixtures.url("agent/help.txt"), encoding: .utf8)
         XCTAssertEqual(DocsCommand.help + "\n", text)
+        XCTAssertTrue(DocsCommand.help.contains("\n  senko-docs list\n"), "an example for list")
         for command in ["create", "read", "outline", "edit", "append", "export", "open"] {
             XCTAssertTrue(DocsCommand.help.contains("\n  senko-docs \(command) \""), "an example for \(command)")
         }
+    }
+
+    @MainActor func testListReturnsDocxFilesInDocuments() async throws {
+        let h = try Harness()
+        try h.add("Report.docx", from: "fixtures/01-plain")
+        try h.add("alpha.docx", from: "fixtures/01-plain")
+        try "ignored".write(to: h.url("notes.txt"), atomically: true, encoding: .utf8)
+        h.open["Report.docx"] = FakeOpenDocument(FakeCore(bytes: Data("open".utf8), log: h.log))
+        let out = await h.run(["list"])
+        XCTAssertEqual(out.exit, 0)
+        XCTAssertEqual(out.action, "list")
+        let docs = try XCTUnwrap(out.data?["documents"] as? [[String: Any]])
+        XCTAssertEqual(docs.map { $0["name"] as? String }, ["alpha.docx", "Report.docx"])
+        XCTAssertEqual(docs[0]["open"] as? Bool, false)
+        XCTAssertEqual(docs[1]["open"] as? Bool, true)
+    }
+
+    @MainActor func testInsertImagePathExpandsToBase64Data() async throws {
+        let h = try Harness()
+        try h.add("Plain.docx", from: "fixtures/01-plain")
+        let png = Data([0x89, 0x50, 0x4E, 0x47])
+        h.binaries["/var/senko/attachments/pic.png"] = png
+        h.inputs["/in/ops.json"] = #"[{"op":"insert_image","id":"1-fake","path":"/var/senko/attachments/pic.png","width":240}]"#
+        let out = await h.run(["edit", "Plain", "--ops", "/in/ops.json"])
+        XCTAssertEqual(out.exit, 0, out.message ?? "")
+        let raw = try XCTUnwrap(h.log.edits.first)
+        let arr = try XCTUnwrap(JSONSerialization.jsonObject(with: raw) as? [[String: Any]])
+        XCTAssertEqual(arr.first?["op"] as? String, "insert_image")
+        XCTAssertNil(arr.first?["path"])
+        XCTAssertEqual(arr.first?["data"] as? String, png.base64EncodedString())
+        XCTAssertEqual(arr.first?["width"] as? Int, 240)
+
+        h.inputs["/in/missing.json"] = #"[{"op":"insert_image","id":"1-fake","path":"/var/senko/attachments/missing.png"}]"#
+        let failed = await h.run(["edit", "Plain", "--ops", "/in/missing.json"])
+        XCTAssertEqual(failed.code, "invalid_args")
+        XCTAssertEqual(failed.exit, 2)
     }
 
     @MainActor func testHelpFlagPrintsTheHelp() async throws {
@@ -308,6 +347,7 @@ final class DocsCommandTests: XCTestCase {
         XCTAssertTrue(DocsCommand.isWrite(["edit", "x", "--ops", "/o"]))
         XCTAssertTrue(DocsCommand.isWrite(["append", "x", "--markdown", "/m"]))
         XCTAssertTrue(DocsCommand.isWrite(["--compact", "export", "x", "--to", "md"]))
+        XCTAssertFalse(DocsCommand.isWrite(["list"]))
         XCTAssertFalse(DocsCommand.isWrite(["read", "x"]))
         XCTAssertFalse(DocsCommand.isWrite(["outline", "x"]))
         XCTAssertFalse(DocsCommand.isWrite(["open", "x"]))

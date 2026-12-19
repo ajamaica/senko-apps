@@ -51,6 +51,8 @@ struct SheetsCommandEnvironment {
     var locale: Data = SheetsLocale.json()
     /// Ask Senko: only this file, and only `outline`, `read` and `edit`.
     var scope: URL?
+    /// Opens a spreadsheet in the Sheets editor (`senko-sheets open`).
+    var showInEditor: @MainActor (URL) -> DocsShowResult = { _ in .shown }
 }
 
 /// The `senko-sheets` agent command, exactly as src/shared/sheets/agent.md specifies it: outline,
@@ -62,7 +64,7 @@ enum SheetsCommand {
     static let tool = "senko-sheets"
     static let guestFolder = DocsCommand.guestFolder
     static let linkFolder = DocsCommand.linkFolder
-    static let commands = ["outline", "read", "edit", "create", "export"]
+    static let commands = ["list", "outline", "read", "edit", "create", "export", "open"]
     static let writes: Set<String> = ["edit", "create", "export"]
     /// R5 parity ruling: `.tsv` opens too, with CSV's one-sheet rules (its save writes the active sheet).
     /// R5 wave 2: `.xls` and `.xlt` are read and exported, and edited only with `--copy` (agent.md
@@ -148,11 +150,13 @@ enum SheetsCommand {
         senko-sheets - Read and edit spreadsheets in /var/senko/shared/Documents
 
         USAGE:
+          senko-sheets list
           senko-sheets outline <file>
           senko-sheets read    <file> [--sheet NAME] [--range A1:H50] [--formulas]
           senko-sheets edit    <file> (--commands '<json>' | --commands-file <path>) [--revision N] [--copy]
           senko-sheets create  <file> [--sheet-name NAME] [--commands '<json>' | --commands-file <path>] [--replace]
           senko-sheets export  <file> --to xlsx|csv|pdf [--sheet NAME] [--out <file>]
+          senko-sheets open    <file>
           common: --help, -h, --compact, -q/--quiet
 
         <file> is NAME, NAME.xlsx, /var/senko/shared/Documents/NAME.xlsx or
@@ -171,17 +175,26 @@ enum SheetsCommand {
           edit.fillDown|fillRight {range}  edit.autoFill {source, target}  edit.fillSeries {range, step?}
           edit.clearContents|clearFormats|clearAll {range}
           home.insertRows|deleteRows {rows: "2:3"}  home.insertColumns|deleteColumns {cols: "B:C"}
+          home.hideRows|unhideRows {rows: "2:3"}  home.hideColumns|unhideColumns {cols: "B:C"}
           home.insertSheet {name?}  sheet.rename {sheet, name}  home.deleteSheet {sheet}
-          sheet.move {sheet, to, copy?}  sheet.hide|unhide|activate {sheet}
+          sheet.move {sheet, to, copy?}  sheet.hide|unhide|activate {sheet}  sheet.tabColor {sheet?, color}
           home.numberFormat {range, format: "Number", "Currency", "Percentage", "Short Date" or "Text"}
           home.numberFormat {range, code: "0.00"}  home.percent {range}
           home.bold|italic|underline|strikethrough {range, on?}  home.fontSize {range, size}
           home.fontName {range, name}  home.fontColor|fillColor {range, color: "#RRGGBB"}
           home.borders {range, preset: "all", "outside" or "none", style?}
           home.alignLeft|alignCenter|alignRight|alignTop|alignMiddle|alignBottom {range}
+          home.increaseIndent|decreaseIndent {range}
           home.wrapText {range, on?}  home.mergeCenter|mergeCells|mergeAcross|unmergeCells {range}
+          home.formatAsTable {range, name?, style?}  table.style {table, style}  table.totalRow {table, on?}
+          home.conditionalFormat {range, type, operator?, value?, preset?}  home.clearRules {range?|sheet}
+          insert.chart {range, type?, subtype?, title?, at?, width?, height?}
+          chart.set {chart, type?, title?, legend?, dataLabels?}  chart.switchRowColumn|delete {chart}
+          view.freezeTopRow|freezeFirstColumn|freezePanes|unfreezePanes {}
           data.sortAscending|sortDescending {range, column?}  data.sort {range, header?, keys}
-          data.filter {range}  data.clearFilter {}
+          data.filter {range}  data.clearFilter {}  data.validation {range, type, ...}
+          formulas.defineName {name, refersTo, scope?}  formulas.deleteName {name, scope?}
+          review.newComment|newNote {cell, text, author?}
           home.rowHeight {rows, height}  home.columnWidth {cols, width}  (sizes in points times 4/3)
           home.autofitRowHeight {rows}  home.autofitColumnWidth {cols}
           selection.set {range}  cell.get {cell}  selection.stats {}  history.list {}
@@ -198,12 +211,12 @@ enum SheetsCommand {
     private static let globalFlags: Set<String> = ["--compact", "-q", "--quiet"]
     /// Options that take a value.
     private static let valued: [String: Set<String>] = [
-        "outline": [], "read": ["--sheet", "--range"], "edit": ["--commands", "--commands-file", "--revision"],
-        "create": ["--sheet-name", "--commands", "--commands-file"], "export": ["--to", "--sheet", "--out"],
+        "list": [], "outline": [], "read": ["--sheet", "--range"], "edit": ["--commands", "--commands-file", "--revision"],
+        "create": ["--sheet-name", "--commands", "--commands-file"], "export": ["--to", "--sheet", "--out"], "open": [],
     ]
     /// Options that are switches.
     private static let switches: [String: Set<String>] = [
-        "outline": [], "read": ["--formulas"], "edit": ["--copy"], "create": ["--replace"], "export": [],
+        "list": [], "outline": [], "read": ["--formulas"], "edit": ["--copy"], "create": ["--replace"], "export": [], "open": [],
     ]
 
     private static func options(_ args: [String]) -> ArraySlice<String> { args.prefix { $0 != "--" } }
@@ -275,6 +288,10 @@ enum SheetsCommand {
             }
             guard options[name] == nil else { throw invalid("\(name) is given more than once.") }
             options[name] = name == "--range" ? value?.trimmingCharacters(in: .whitespaces) : value
+        }
+        if command == "list" {
+            guard positionals.isEmpty else { throw invalid("Unexpected argument '\(positionals[0])'. Use --help for details.") }
+            return Parsed(command: command, file: "", options: options, flags: flags)
         }
         guard let file = positionals.first else { throw invalid("\(command) needs a spreadsheet path. Use --help for details.") }
         guard positionals.count == 1 else { throw invalid("Unexpected argument '\(positionals[1])'. Use --help for details.") }
@@ -383,6 +400,12 @@ enum SheetsCommand {
         let action = meaningful(args)[0]
         do {
             let parsed = try parse(args)
+            if parsed.command == "list" {
+                if let scope = env.scope {
+                    throw Failure(code: .permission, message: "Here Senko can only outline, read and edit \(name(scope)).")
+                }
+                return nil
+            }
             _ = try batch(parsed, env: env)
             _ = try target(parsed, env: env)
             return nil
@@ -456,12 +479,35 @@ enum SheetsCommand {
 
     @MainActor
     private static func execute(_ parsed: Parsed, env: SheetsCommandEnvironment) async throws -> [String: Any] {
+        if parsed.command == "list" {
+            if let scope = env.scope {
+                throw Failure(code: .permission, message: "Here Senko can only outline, read and edit \(name(scope)).")
+            }
+            let entries = (try? FileManager.default.contentsOfDirectory(atPath: env.documentsDir.path)) ?? []
+            let sheets: [[String: Any]] = entries
+                .filter { spreadsheetExtension($0) != nil }
+                .compactMap { entry -> (name: String, url: URL)? in
+                    let url = env.documentsDir.appendingPathComponent(entry)
+                    let isFile = (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+                    return isFile ? (DocsCard.precomposed(entry), url) : nil
+                }
+                .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                .map { ["name": $0.name, "title": title($0.url), "path": guestFolder + $0.name, "link": link(for: $0.url), "open": env.openWorkbook($0.url) != nil || env.isClaimed($0.url)] }
+            return ["spreadsheets": sheets]
+        }
         let batch = try batch(parsed, env: env)
         let url = try target(parsed, env: env)
         switch parsed.command {
         case "create": return try await create(parsed, url: url, batch: batch, env: env)
         case "outline", "read": return try await read(parsed, url: url, env: env)
         case "edit": return try await edit(parsed, url: url, batch: batch!, env: env)
+        case "open":
+            switch env.showInEditor(url) {
+            case .shown: return ["path": guestPath(url), "title": title(url), "opened": true]
+            case .alreadyOpen: return ["path": guestPath(url), "title": title(url), "opened": true, "already_open": true]
+            case .busy: throw Failure(code: .engine, message: DocsCommand.busyMessage)
+            case .covered: throw Failure(code: .engine, message: DocsCommand.coveredMessage)
+            }
         default: return try await export(parsed, url: url, env: env)
         }
     }

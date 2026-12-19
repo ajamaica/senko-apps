@@ -284,12 +284,29 @@ actor DeckWorker {
         return path.hasPrefix(shared) ? AIChatViewModel.senkoSharedLinuxDir + "/" + path.dropFirst(shared.count) : path
     }
     func agentList() throws -> DeckValue { .array(try list().map { .object(["project": .string($0.id.uuidString), "path": .string(Self.agentPath($0.id)), "file": .string(Self.guestFile($0.url)), "title": .string($0.title)]) }) }
-    func agentRead(_ id: UUID, action: String, query: String? = nil, params: DeckValue = .object([:])) throws -> DeckValue {
+    func agentRead(_ id: UUID, action: String, query: String? = nil, params: DeckValue = .object([:]), filter: String? = nil, slide: Int? = nil) throws -> DeckValue {
         guard let project = try list().first(where: { $0.id == id }) else { throw DeckSession.Failure(message: "Presentation no longer exists.") }
         let current = try agentSession(id)
-        if action == "tools" { return try JSONDecoder().decode(DeckValue.self, from: current.call(UInt32(SD_COMMANDS))) }
+        if action == "tools" {
+            let all = try JSONDecoder().decode(DeckValue.self, from: current.call(UInt32(SD_COMMANDS)))
+            let needle = (filter ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !needle.isEmpty else { return all }
+            let matched = all.array.filter { item in
+                item["id"].text.lowercased().contains(needle) || item["label"].text.lowercased().contains(needle) || item["name"].text.lowercased().contains(needle)
+            }
+            return .array(matched)
+        }
         if let query { return try JSONDecoder().decode(DeckValue.self, from: current.call(UInt32(SD_QUERY), DeckValue.object(["id": .string(query), "params": params]).data())) }
-        return try agentResult(current, project: project)
+        var result = try agentResult(current, project: project)
+        if let slide {
+            guard slide >= 1 else { throw DeckSession.Failure(message: "Slide numbers start at 1.") }
+            let slideInfo = try JSONDecoder().decode(DeckValue.self, from: current.call(UInt32(SD_QUERY), DeckValue.object(["id": .string("slide.inspect"), "params": .object(["index": .number(Double(slide - 1))])]).data()))
+            if case .object(var dict) = result {
+                dict["slide"] = slideInfo
+                result = .object(dict)
+            }
+        }
+        return result
     }
     /// One slide's objects (`slide.inspect` at `index`, 0 for the first) and the deck's revision and version, read in one
     /// actor call so no other writer's step can land between them (Ask Senko's `read`; Android: SlidesAskHost.readSlideAt).
@@ -308,11 +325,23 @@ actor DeckWorker {
         guard let project = try list().first(where: { $0.id == id }) else { throw DeckSession.Failure(message: "Presentation no longer exists.") }
         let current = try agentSession(id)
         guard current.revision == revision, try version(current) == expectedVersion else { throw DeckSession.Failure(message: "stale_revision: Presentation changed. Inspect again before editing.") }
+        for op in ops.array where op["id"].text == "format.font" { registerFonts([op["params"]["family"].text], session: current) }
         let prepared = try current.call(UInt32(SD_PREPARE), ops.data())
         do { try write(prepared, to: project.url, id: id) } catch { _ = try? current.call(UInt32(SD_CANCEL)); throw error }
         let committed=try JSONDecoder().decode(DeckValue.self,from:current.call(UInt32(SD_COMMIT)));if !committed["requests"].array.isEmpty || !committed["warnings"].array.isEmpty {pendingHostRequests[id] = .object(["requests":committed["requests"],"warnings":committed["warnings"]])}
         if self.project?.id == id { self.project = project }
         return try agentResult(current, project: project)
+    }
+    func agentPlace(_ id: UUID, revision: UInt64, expectedVersion: String, fileName: String, imageBytes: Data, slide: Int? = nil, rect: [Double]? = nil) throws -> DeckValue {
+        var ops: [DeckValue] = []
+        if let slide {
+            guard slide >= 1 else { throw DeckSession.Failure(message: "Slide numbers start at 1.") }
+            ops.append(.object(["id": .string("slide.go"), "params": .object(["index": .number(Double(slide - 1))])]))
+        }
+        var params: [String: DeckValue] = ["name": .string(fileName), "data": .string(imageBytes.base64EncodedString())]
+        if let rect { params["rect"] = .array(rect.map { .number($0) }) }
+        ops.append(.object(["id": .string("insert.picture"), "params": .object(params)]))
+        return try agentEdit(id, revision: revision, expectedVersion: expectedVersion, ops: .array(ops))
     }
     /// SD_HISTORY_MARK on the deck's session: an Ask Senko request starts changing it. Returns the session's revision.
     func historyMark(projectID: UUID? = nil) throws -> UInt64 {
@@ -345,6 +374,8 @@ actor DeckWorker {
     }
     func agentExport(_ id: UUID, format: String, options: DeckValue = .object([:])) throws -> Data {
         let current = try agentSession(id)
+        let request = try JSONDecoder().decode(DeckValue.self, from: current.call(UInt32(SD_QUERY), DeckValue.object(["id": .string("ui.fontRequests")]).data()))
+        registerFonts(request.array.map(\.text) + ["Arial", "Times New Roman", "Helvetica Neue"], session: current)
         return try current.call(UInt32(SD_EXPORT), DeckValue.object(["format": .string(format), "options": options]).data())
     }
     private func registerFonts(_ families: [String], session: DeckSession) {

@@ -1,9 +1,14 @@
 package com.usesenko.app.sandbox.offload
 
 import android.content.Context
+import android.content.Intent
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import com.usesenko.app.office.DocsGuestPaths
 import com.usesenko.app.office.OfficeOpenDocuments
+import com.usesenko.app.office.core.DocsShowResult
 import com.usesenko.app.office.sheets.EngineSession
+import com.usesenko.app.office.sheets.SheetsActivity
 import com.usesenko.app.office.sheets.agent.SheetsAgent
 import com.usesenko.app.office.sheets.agent.SheetsAgentCommand
 import com.usesenko.app.office.sheets.agent.SheetsAgentEnvironment
@@ -90,7 +95,20 @@ class SheetsOffloadHandler(
             localeJson = { com.usesenko.app.office.sheets.core.SheetsLocale.json() },
             // Documents walked to name by name from its base, a link anywhere refusing it (as senko-docs).
             openDocuments = { FdFolder.openBelow(base, relative, create = true) },
+            showInEditor = ::show,
         )
+    }
+
+    private fun show(file: File): DocsShowResult {
+        if (OfficeOpenDocuments.sheetEditor(file) != null) {
+            if (!ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return DocsShowResult.COVERED
+            context.startActivity(SheetsActivity.intent(context, file).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            return DocsShowResult.ALREADY_OPEN
+        }
+        if (OfficeOpenDocuments.current != null || OfficeOpenDocuments.isSheetOpen(file)) return DocsShowResult.BUSY
+        if (!ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return DocsShowResult.COVERED
+        context.startActivity(SheetsActivity.intent(context, file).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return DocsShowResult.SHOWN
     }
 
     companion object {
