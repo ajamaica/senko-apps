@@ -3,6 +3,7 @@ package com.usesenko.app.ui.sessions
 import com.usesenko.app.ui.components.SenkoCircleButton
 import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.ui.components.SenkoMark
+import com.usesenko.app.ui.components.SenkoMenu
 import com.usesenko.app.ui.components.senkoCard
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -18,6 +19,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -26,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -58,6 +61,7 @@ import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
 import com.usesenko.app.ui.theme.SenkoBorder
 import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoOpacity
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
@@ -88,6 +92,7 @@ fun SessionListScreen(
     sidebar: Boolean = false,
     showsHistoryDrawer: Boolean = true,
     onHome: () -> Unit = {},
+    onToggleSidebar: (() -> Unit)? = null,
 ) {
     val welcomeContext = LocalContext.current
     val welcomePrefs = remember { welcomeContext.getSharedPreferences("permission_welcome", 0) }
@@ -173,8 +178,8 @@ fun SessionListScreen(
         lifecycleOwner.lifecycle.addObserver(onResume)
         onDispose { lifecycleOwner.lifecycle.removeObserver(onResume) }
     }
-    LaunchedEffect(history, selectedSessionId) {
-        if (!history && selectedSessionId == null) {
+    LaunchedEffect(history, selectedSessionId, sidebar) {
+        if (!sidebar && !history && selectedSessionId == null) {
             // Keep initial focus off the first text field. Clearing focus alone lets
             // Android give it straight back to the composer when the window focuses.
             homeFocus.requestFocus()
@@ -190,8 +195,6 @@ fun SessionListScreen(
         onNewChat(id)
     }
     var showCamera by remember { mutableStateOf(false) }
-    // Held outside this screen: rotating moves Home between layouts and would drop local state.
-    if (com.usesenko.app.ui.voice.VoiceSession.open) com.usesenko.app.ui.voice.SenkoVoiceScreen { com.usesenko.app.ui.voice.VoiceSession.close() }
     var showOffice by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (showOffice) com.usesenko.app.office.ui.OfficeDocumentsScreen { showOffice = false }
     var showProduction by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
@@ -234,34 +237,47 @@ fun SessionListScreen(
         },
     )
     val ink = MaterialTheme.colorScheme.onBackground
-    val accent = MaterialTheme.colorScheme.primary
+    val tools = listOf(
+        HomeTool(R.string.home_camera_title, R.string.home_camera_subtitle, R.drawable.home_camera) { showCamera = true },
+        HomeTool(R.string.home_browser_title, R.string.home_browser_subtitle, R.drawable.home_browser) {
+            browserPool.ensureTabForUI()
+            showBrowser = true
+        },
+        HomeTool(R.string.home_files_title, R.string.home_files_subtitle, R.drawable.home_files, onFilesClick),
+        HomeTool(R.string.home_voice_title, R.string.home_voice_subtitle, R.drawable.home_mic) {
+            com.usesenko.app.ui.voice.VoiceSession.open = true
+        },
+        HomeTool(R.string.home_office_title, R.string.home_office_subtitle, R.drawable.home_doc) { showOffice = true },
+        HomeTool(R.string.home_production_title,
+            if (com.usesenko.app.code.core.CodeFeature.isEnabled) R.string.home_production_code_subtitle
+            else R.string.home_production_subtitle, R.drawable.home_video) { showProduction = true },
+    )
+    if (sidebar) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            Row(Modifier.fillMaxWidth().padding(start = SenkoSpace.s20, end = SenkoSpace.s16),
+                verticalAlignment = Alignment.CenterVertically) {
+                SenkoMark(size = SenkoIconSize.large)
+                // style: exception (Brand marks and mascot: the "senko" wordmark keeps its drawn size and weight)
+                Text("senko", Modifier.weight(1f).padding(start = SenkoSpace.s8), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                SenkoIconButton(Icons.Outlined.Settings, stringResource(R.string.settings_title), onSettingsClick, selected = null)
+                if (onToggleSidebar != null) {
+                    SenkoCircleButton(Icons.AutoMirrored.Outlined.ViewSidebar, stringResource(R.string.chat_hide_sidebar), onToggleSidebar)
+                }
+            }
+            SenkoHistory(viewModel, chatRepository, onSessionClick, { start("") },
+                Modifier.weight(1f).imePadding(), activeSessionId = selectedSessionId,
+                sidebarHeader = {
+                    SidebarHomeRow(selectedSessionId == null, onHome, tools)
+                })
+        }
+        return
+    }
     val homeArtifacts = com.usesenko.app.ui.preview.rememberArtifactStore()
     val entryInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val entryPressed by entryInteraction.collectIsPressedAsState()
     val entryScale by androidx.compose.animation.core.animateFloatAsState(
         if (entryPressed) 0.975f else 1f,
         animationSpec = com.usesenko.app.ui.theme.senkoSpec(com.usesenko.app.ui.theme.SenkoMotion.QUICK), label = "homeEntryPress")
-    if (sidebar) {
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(androidx.compose.ui.res.painterResource(com.usesenko.app.R.drawable.senko_mark), null, Modifier.size(SenkoIconSize.large), tint = accent)
-                // style: exception (Brand marks and mascot: the "senko" wordmark keeps its drawn size and weight)
-                Text("senko", Modifier.weight(1f).padding(start = SenkoSpace.s10), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                SenkoIconButton(Icons.Outlined.Settings, stringResource(R.string.settings_title), onSettingsClick, selected = null)
-            }
-            // A sidebar row back to Home: ember glyph and label, the full width of the column.
-            Row(Modifier.fillMaxWidth().padding(horizontal = SenkoSpace.s16).heightIn(min = SenkoControl.hitArea).clip(CircleShape)
-                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onHome)
-                .padding(horizontal = SenkoSpace.s12), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Home, null, Modifier.size(SenkoIconSize.control), tint = accent)
-                Text(stringResource(R.string.home_title), Modifier.weight(1f).padding(start = SenkoSpace.s12),
-                    style = SenkoType.emphasis(SenkoType.body), color = accent)
-            }
-            SenkoHistory(viewModel, chatRepository, onSessionClick, { start("") },
-                Modifier.weight(1f).imePadding(), sidebar = true, activeSessionId = selectedSessionId)
-        }
-        return
-    }
     // BottomSheetScaffold applies its modifier to the body only. Inset the
     // containing layout so the sheet and its drag handle also clear system bars.
     // The grip's label line: the body role at 1.4 times its size, measured so the grip grows with the text size.
@@ -357,21 +373,6 @@ fun SessionListScreen(
                                 kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact, modifier = Modifier.padding(top = SenkoSpace.s4))
                         }
                     }
-                    val tools = listOf(
-                        HomeTool(R.string.home_camera_title, R.string.home_camera_subtitle, R.drawable.home_camera) { showCamera = true },
-                        HomeTool(R.string.home_browser_title, R.string.home_browser_subtitle, R.drawable.home_browser) {
-                            browserPool.ensureTabForUI()
-                            showBrowser = true
-                        },
-                        HomeTool(R.string.home_files_title, R.string.home_files_subtitle, R.drawable.home_files, onFilesClick),
-                        HomeTool(R.string.home_voice_title, R.string.home_voice_subtitle, R.drawable.home_mic) {
-                            com.usesenko.app.ui.voice.VoiceSession.open = true
-                        },
-                        HomeTool(R.string.home_office_title, R.string.home_office_subtitle, R.drawable.home_doc) { showOffice = true },
-                        HomeTool(R.string.home_production_title,
-                            if (com.usesenko.app.code.core.CodeFeature.isEnabled) R.string.home_production_code_subtitle
-                            else R.string.home_production_subtitle, R.drawable.home_video) { showProduction = true },
-                    )
                     HomeTools(tools)
                     if (homeArtifacts.items.isNotEmpty()) {
                         com.usesenko.app.ui.preview.HomeArtifacts(homeArtifacts)
@@ -478,19 +479,46 @@ private fun HistoryGrip(expanded: Boolean, collapsedHeight: androidx.compose.ui.
     }
 }
 
-private data class HomeTool(val title: Int, val subtitle: Int, val icon: Int, val onClick: () -> Unit)
+@Composable
+internal fun SidebarHomeRow(selected: Boolean, onHome: () -> Unit, tools: List<HomeTool>) {
+    var showingApps by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    val fill = if (selected) scheme.primary.copy(alpha = SenkoOpacity.toneFill) else scheme.surfaceContainer
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(SenkoRadius.md)).background(fill),
+        verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min = SenkoControl.hitArea)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onHome)
+            .semantics { this.selected = selected }
+            .padding(horizontal = SenkoSpace.s12), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Home, null, Modifier.size(SenkoIconSize.large))
+            Text(stringResource(R.string.home_title), Modifier.padding(start = SenkoSpace.s12), style = SenkoType.headlinePlain)
+        }
+        VerticalDivider(Modifier.height(SenkoIconSize.control), SenkoBorder.regular, scheme.outlineVariant)
+        Box {
+            SenkoIconButton(Icons.Outlined.GridView, stringResource(R.string.history_show_apps),
+                { showingApps = true }, selected = null)
+            SenkoMenu(showingApps, { showingApps = false }, alignEnd = true, minWidth = SenkoControl.hitArea * 6) {
+                HomeTools(tools, compact = true, onDismiss = { showingApps = false })
+            }
+        }
+    }
+}
+
+internal data class HomeTool(val title: Int, val subtitle: Int, val icon: Int, val onClick: () -> Unit)
 
 @Composable
-private fun HomeTools(tools: List<HomeTool>) {
+private fun HomeTools(tools: List<HomeTool>, compact: Boolean = false, onDismiss: () -> Unit = {}) {
     val stacked = LocalDensity.current.fontScale >= 1.5f
     val line = MaterialTheme.colorScheme.outlineVariant
-    Column(Modifier.fillMaxWidth().padding(vertical = SenkoSpace.s16).senkoCard(large = true)) {
+    val surface = if (compact) Modifier.padding(vertical = SenkoSpace.s6)
+        else Modifier.padding(vertical = SenkoSpace.s16).senkoCard(large = true)
+    Column(Modifier.fillMaxWidth().then(surface)) {
         tools.chunked(if (stacked) 1 else 3).forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = SenkoSpace.s16), SenkoBorder.regular, line)
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
                 row.forEachIndexed { column, tool ->
-                    if (column > 0) VerticalDivider(Modifier.height(SenkoControl.hitArea), SenkoBorder.regular, line)
-                    HomeToolEntry(tool, stacked, Modifier.weight(1f).fillMaxHeight())
+                    if (column > 0) VerticalDivider(Modifier.height(if (compact) SenkoSpace.s32 else SenkoControl.hitArea), SenkoBorder.regular, line)
+                    HomeToolEntry(tool, stacked, compact, Modifier.weight(1f).fillMaxHeight(), onDismiss)
                 }
             }
         }
@@ -498,16 +526,16 @@ private fun HomeTools(tools: List<HomeTool>) {
 }
 
 @Composable
-private fun HomeToolEntry(tool: HomeTool, stacked: Boolean, modifier: Modifier) {
+private fun HomeToolEntry(tool: HomeTool, stacked: Boolean, compact: Boolean, modifier: Modifier, onDismiss: () -> Unit) {
     val hint = stringResource(tool.subtitle)
     val scale = LocalDensity.current.fontScale.coerceIn(1f, 2f)
     val icon = painterResource(tool.icon)
     val title = stringResource(tool.title)
-    val style = SenkoType.emphasis(SenkoType.body)
+    val style = SenkoType.emphasis(if (compact && !stacked) SenkoType.footnote else SenkoType.body)
     val entry = modifier.heightIn(min = SenkoControl.hitArea)
-        .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = tool.onClick)
+        .clickable(role = androidx.compose.ui.semantics.Role.Button) { onDismiss(); tool.onClick() }
         .semantics { contentDescription = hint }
-        .padding(horizontal = if (stacked) SenkoSpace.s16 else SenkoSpace.s4, vertical = SenkoSpace.s16)
+        .padding(horizontal = if (stacked) SenkoSpace.s16 else SenkoSpace.s4, vertical = if (compact) SenkoSpace.s6 else SenkoSpace.s16)
     if (stacked) {
         Row(entry, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s16)) {
             Icon(icon, null, Modifier.size(SenkoIconSize.large * scale))
@@ -515,8 +543,8 @@ private fun HomeToolEntry(tool: HomeTool, stacked: Boolean, modifier: Modifier) 
         }
     } else {
         Column(entry, horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8, Alignment.CenterVertically)) {
-            Icon(icon, null, Modifier.size(SenkoIconSize.large * scale))
+            verticalArrangement = Arrangement.spacedBy(if (compact) SenkoSpace.s4 else SenkoSpace.s8, Alignment.CenterVertically)) {
+            Icon(icon, null, Modifier.size((if (compact) SenkoIconSize.control else SenkoIconSize.large) * scale))
             Text(title, style = style, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }

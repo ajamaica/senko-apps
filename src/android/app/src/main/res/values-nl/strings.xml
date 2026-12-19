@@ -1872,6 +1872,11 @@
     <string name="history_conversations">Gesprekken</string>
     <string name="history_your_history">Jouw geschiedenis</string>
     <string name="history_clear_search">Wis zoekopdracht</string>
+    <string name="history_show_apps">Apps tonen</string>
+    <string name="history_filters">Filters</string>
+    <string name="history_pinned_only">Alleen vastgezet</string>
+    <string name="history_group">Groepeer</string>
+    <string name="history_all_groups">Alle groepen</string>
     <string name="history_all">Alle</string>
     <string name="history_ungrouped">Niet gegroepeerd</string>
     <string name="history_deselect_all">Deselecteer alles</string>

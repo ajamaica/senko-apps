@@ -19,6 +19,8 @@ import com.usesenko.app.data.repository.*
 import com.usesenko.app.ui.chat.ChatScreen
 import com.usesenko.app.ui.sandbox.FileItem
 import com.usesenko.app.ui.sessions.SessionListScreen
+import com.usesenko.app.ui.voice.SenkoVoiceScreen
+import com.usesenko.app.ui.voice.VoiceSession
 
 internal class ChatOuterActions(private val navigate: (String) -> Unit, private val providers: () -> List<ProviderInstance>) {
     fun settings() = navigate(Routes.SETTINGS)
@@ -50,20 +52,23 @@ fun ChatSplitScaffoldRoute(
         ChatOuterActions({ navController.safeNavigate(it) }, { providerRepository.instances })
     }
     val twoPanes = chatUsesTwoPanes()
+    // The sidebar and Home can both be mounted. Voice has a single session and dialog.
+    if (VoiceSession.open) SenkoVoiceScreen { VoiceSession.close() }
     ChatSplitScaffold(initialSessionId,
-        listPane = { selected, draft, select ->
+        listPane = { selected, draft, select, toggle ->
             SessionListScreen(chatRepository, providerRepository, onSessionClick = select, onNewChat = select,
                 onSettingsClick = actions::settings, onAddProviderClick = actions::addProvider,
                 onOpenAIConnection = actions::connectOpenAI, onSelectModelsClick = actions::selectModels,
                 onTerminalClick = { actions.terminal() }, onFilesClick = { actions.files() },
                 onRootfsClick = actions::rootfs, onScheduledTasksClick = actions::scheduled,
                 onPublishedAppsClick = actions::publishedApps,
-                sidebar = twoPanes, onHome = { select(HOME_PANE_ID) }, selectedSessionId = selected, draftPlaceholderId = draft)
+                sidebar = twoPanes, onHome = { select(HOME_PANE_ID) }, onToggleSidebar = toggle,
+                selectedSessionId = selected?.takeUnless { it == HOME_PANE_ID }, draftPlaceholderId = draft)
         },
         detailPane = { id, back, newChat, move, toggle, collapsed ->
             if (id == HOME_PANE_ID) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-                    if (toggle != null) SenkoIconButton(Icons.Default.Menu, stringResource(R.string.navigation_toggle_sidebar), toggle, selected = null)
+                    if (toggle != null && collapsed) SenkoIconButton(Icons.Default.Menu, stringResource(R.string.navigation_toggle_sidebar), toggle, selected = null)
                     SessionListScreen(chatRepository, providerRepository, onSessionClick = move, onNewChat = move,
                         onSettingsClick = actions::settings, onOpenAIConnection = actions::connectOpenAI,
                         onTerminalClick = { actions.terminal() }, onFilesClick = { actions.files() },

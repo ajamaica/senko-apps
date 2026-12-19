@@ -1879,6 +1879,11 @@
     <string name="history_conversations">对话</string>
     <string name="history_your_history">你的历史记录</string>
     <string name="history_clear_search">清除搜索</string>
+    <string name="history_show_apps">显示应用</string>
+    <string name="history_filters">筛选</string>
+    <string name="history_pinned_only">仅看置顶</string>
+    <string name="history_group">分组</string>
+    <string name="history_all_groups">所有分组</string>
     <string name="history_all">全部</string>
     <string name="history_ungrouped">未分组</string>
     <string name="history_deselect_all">取消全选</string>

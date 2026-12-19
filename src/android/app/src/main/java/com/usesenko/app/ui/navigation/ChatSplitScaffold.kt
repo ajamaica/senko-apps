@@ -93,7 +93,7 @@ private fun rememberSidebarState(initialSessionId: String?): SidebarState {
 @Composable
 fun ChatSplitScaffold(
     initialSessionId: String?,
-    listPane: @Composable (selectedSessionId: String?, draftPlaceholderId: String?, onSessionSelected: (String) -> Unit) -> Unit,
+    listPane: @Composable (selectedSessionId: String?, draftPlaceholderId: String?, onSessionSelected: (String) -> Unit, onToggleSidebar: (() -> Unit)?) -> Unit,
     detailPane: @Composable (sessionId: String, onBack: () -> Unit, onNewChatInPane: () -> Unit,
         onMoveToInPane: (String) -> Unit, onToggleSidebar: (() -> Unit)?, sidebarCollapsed: Boolean) -> Unit,
 ) {
@@ -144,7 +144,8 @@ fun ChatSplitScaffold(
             listPane = {
                 HistoryPane(twoPanes, displayedWidth, historyState) {
                     listPane(if (twoPanes) canonical else null,
-                        selected?.takeIf { twoPanes && isDraftSessionId(canonical) }, select)
+                        selected?.takeIf { twoPanes && isDraftSessionId(canonical) }, select,
+                        if (twoPanes) sidebar::toggle else null)
                 }
             },
             detailPane = {

@@ -1868,6 +1868,11 @@
     <string name="history_conversations">Hội thoại</string>
     <string name="history_your_history">Lịch sử của bạn</string>
     <string name="history_clear_search">Xóa tìm kiếm</string>
+    <string name="history_show_apps">Hiện ứng dụng</string>
+    <string name="history_filters">Các bộ lọc</string>
+    <string name="history_pinned_only">Chỉ cuộc trò chuyện đã ghim</string>
+    <string name="history_group">Nhóm</string>
+    <string name="history_all_groups">Tất cả nhóm</string>
     <string name="history_all">Tất cả</string>
     <string name="history_ungrouped">Chưa nhóm</string>
     <string name="history_deselect_all">Bỏ chọn tất cả</string>

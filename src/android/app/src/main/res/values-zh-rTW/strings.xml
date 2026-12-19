@@ -1706,6 +1706,11 @@
     <string name="history_conversations">對話</string>
     <string name="history_your_history">你的歷史記錄</string>
     <string name="history_clear_search">清除搜尋</string>
+    <string name="history_show_apps">顯示應用程式</string>
+    <string name="history_filters">篩選</string>
+    <string name="history_pinned_only">僅顯示置頂項目</string>
+    <string name="history_group">分組</string>
+    <string name="history_all_groups">所有群組</string>
     <string name="history_all">全部</string>
     <string name="history_ungrouped">未分組</string>
     <string name="history_deselect_all">取消全選</string>

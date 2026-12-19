@@ -168,8 +168,8 @@ struct SenkoHome: View {
     @State private var history = false
     @State private var groupFilter: String?
     @State private var pinnedOnly = false
-    /// History's filter chips run past the row's trailing edge (the row then fades out there).
-    @State private var filterChipsCut = false
+    @State private var showingApps = false
+    @State private var pendingApp: (() -> Void)?
     @State private var actionSession: ChatSession?
     @State private var pendingSessionAction: SessionMenuAction?
     @AppStorage("homeTaskPinsV1") private var taskPins = SenkoHomeTask.defaultPins
@@ -193,6 +193,20 @@ struct SenkoHome: View {
         Group {
             if sidebar {
                 historySheet
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            HStack(spacing: SenkoSpace.s8) {
+                                SenkoMark.image(size: .large).foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                                Text("senko").font(.custom("Manrope-Bold", fixedSize: 24)) // style: exception (Brand marks and mascot: the senko wordmark keeps its fixed drawn size)
+                            }
+                            .fixedSize()
+                            .foregroundStyle(SenkoColor.ink)
+                        }.sharedBackgroundVisibility(.hidden)
+                        ToolbarItem(placement: .topBarTrailing) {
+                            SenkoIconButton("gearshape", label: "Settings", action: onSettings)
+                        }.sharedBackgroundVisibility(.hidden)
+                    }
             } else if !welcomeDone && !welcomeDismissed {
                 SenkoIntroduction { welcomeDone = true; welcomeDismissed = true }
             } else {
@@ -207,7 +221,20 @@ struct SenkoHome: View {
         .onAppear { updateMascot() }
         .onChange(of: showMascot) { _ in updateMascot() }
         .onChange(of: scenePhase) { phase in if phase == .active { updateMascot() } }
-            .fullScreenCover(isPresented: $showingVoice) { SenkoVoiceView() }
+        .fullScreenCover(isPresented: $showingCamera, onDismiss: {
+            guard let task = pendingCameraTask else { return }
+            pendingCameraTask = nil
+            onCameraTask(task.0, task.1)
+        }) {
+            SenkoCameraTaskView { prompt, attachment in
+                pendingCameraTask = (prompt, attachment)
+                showingCamera = false
+            }
+        }
+        .onChange(of: folders.map(\.id)) { ids in
+            if let groupFilter, groupFilter != "ungrouped", !ids.contains(groupFilter) { self.groupFilter = nil }
+        }
+        .fullScreenCover(isPresented: $showingVoice) { SenkoVoiceView() }
     }
     private func updateMascot() {
         guard !sidebar else { return }
@@ -243,7 +270,7 @@ struct SenkoHome: View {
                             .buttonStyle(.senko(.secondary, size: .compact))
                             .padding(.top, SenkoSpace.s4)
                     }
-                    inputShortcuts.padding(.vertical, SenkoSpace.s16)
+                    inputShortcuts.senkoCard(large: true).padding(.vertical, SenkoSpace.s16)
                     if !artifacts.items.isEmpty { SenkoHomeArtifacts() }
                     SenkoHomePublishedApps()
                     SenkoTaskShortcuts(pins: $taskPins, ready: ready, explore: { exploringTasks = true }, start: onStart)
@@ -323,16 +350,6 @@ struct SenkoHome: View {
             search = query; onSearch()
             if showsHistoryDrawer && !sidebar { history = true }
         }
-        .fullScreenCover(isPresented: $showingCamera, onDismiss: {
-            guard let task = pendingCameraTask else { return }
-            pendingCameraTask = nil
-            onCameraTask(task.0, task.1)
-        }) {
-            SenkoCameraTaskView { prompt, attachment in
-                pendingCameraTask = (prompt, attachment)
-                showingCamera = false
-            }
-        }
         .sheet(isPresented: $exploringTasks, onDismiss: {
             if let prompt = pendingTaskPrompt { pendingTaskPrompt = nil; onStart(prompt) }
         }) {
@@ -340,9 +357,6 @@ struct SenkoHome: View {
                 pendingTaskPrompt = prompt
                 exploringTasks = false
             }
-        }
-        .onChange(of: folders.map(\.id)) { ids in
-            if let groupFilter, groupFilter != "ungrouped", !ids.contains(groupFilter) { self.groupFilter = nil }
         }
     }
 
@@ -397,7 +411,6 @@ struct SenkoHome: View {
             rowSeparator
             row { creationTools }
         }
-        .senkoCard(large: true)
     }
 
     private var rowSeparator: some View {
@@ -409,7 +422,7 @@ struct SenkoHome: View {
         if dynamicTypeSize.isAccessibilitySize {
             rowSeparator
         } else {
-            SenkoColor.line.frame(width: SenkoBorder.regular, height: SenkoControl.hitArea)
+            SenkoColor.line.frame(width: SenkoBorder.regular, height: sidebar ? SenkoSpace.s32 : SenkoControl.hitArea)
                 .accessibilityHidden(true)
         }
     }
@@ -440,23 +453,35 @@ struct SenkoHome: View {
         let stacked = dynamicTypeSize.isAccessibilitySize
         let layout = stacked
             ? AnyLayout(HStackLayout(spacing: SenkoSpace.s16))
-            : AnyLayout(VStackLayout(spacing: SenkoSpace.s8))
-        return Button(action: action) {
+            : AnyLayout(VStackLayout(spacing: sidebar ? SenkoSpace.s4 : SenkoSpace.s8))
+        return Button {
+            if sidebar {
+                // Present the destination after the apps popover has dismissed.
+                pendingApp = action
+                showingApps = false
+            } else {
+                action()
+            }
+        } label: {
             layout {
-                HomeTileIcon(name: icon).accessibilityHidden(true)
-                Text(title).senkoType(.body, emphasis: true)
+                if sidebar && !stacked {
+                    homeIcon(icon, size: SenkoIconSize.control).accessibilityHidden(true)
+                } else {
+                    HomeTileIcon(name: icon).accessibilityHidden(true)
+                }
+                Text(title).senkoType(sidebar && !stacked ? .footnote : .body, emphasis: true)
                     .multilineTextAlignment(stacked ? .leading : .center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, stacked ? SenkoSpace.s16 : SenkoSpace.s4)
-            .padding(.vertical, SenkoSpace.s16)
+            .padding(.vertical, sidebar ? SenkoSpace.s6 : SenkoSpace.s16)
             .frame(minWidth: SenkoControl.hitArea, maxWidth: .infinity, minHeight: SenkoControl.hitArea,
                    alignment: stacked ? .leading : .center)
             .contentShape(Rectangle())
         }
         .buttonStyle(SenkoEntryButtonStyle())
         .accessibilityHint(Text(detail))
-        .accessibilityIdentifier(id)
+        .accessibilityIdentifier(sidebar ? "sidebar." + id : id)
     }
 
     // The drawer belongs to the navigation root. Keep its place and filters
@@ -558,24 +583,40 @@ struct SenkoHome: View {
     /// The history header's side inset inside its list row (the sidebar's is wider).
     private var historyRowInset: CGFloat { sidebar ? SenkoSpace.s24 : SenkoSpace.s18 }
 
-    private var historyHeader: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if sidebar {
-                HStack {
-                    Image("SenkoMark").renderingMode(.template).resizable().frame(width: 24, height: 24)
-                        .foregroundStyle(SenkoColor.ember)
-                    Text("senko").font(.custom("Manrope-Bold", fixedSize: 24)) // style: exception (Brand marks and mascot: the senko wordmark keeps its fixed drawn size)
-                    Spacer()
-                    Button(action: onSettings) { Image(systemName: "gearshape").frame(width: 44, height: 44) }
-                        .accessibilityLabel("Settings")
-                }
-                Button(action: onHome) {
-                    Label("Home", systemImage: "house")
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .padding(.horizontal, 12)
-                        .background(activeSessionId == nil ? SenkoColor.ember.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: SenkoRadius.md))
-                }.buttonStyle(.plain)
+    private var sidebarShortcuts: some View {
+        HStack(spacing: SenkoSpace.s0) {
+            Button(action: onHome) {
+                Label("Home", systemImage: "house")
+                    .senkoType(.headline, plain: true)
+                    .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea, alignment: .leading)
+                    .padding(.horizontal, SenkoSpace.s12)
+                    .contentShape(Rectangle())
             }
+            SenkoColor.line.frame(width: SenkoBorder.regular, height: SenkoIconSize.control)
+                .accessibilityHidden(true)
+            SenkoIconButton("square.grid.2x2", label: "Show apps", tone: .ink) {
+                historySearchFocused = false
+                showingApps = true
+            }
+            .accessibilityIdentifier("sidebar.apps")
+            .popover(isPresented: $showingApps) {
+                SenkoPopoverMenu {
+                    inputShortcuts.frame(width: SenkoControl.hitArea * 6)
+                }
+                .onDisappear {
+                    let action = pendingApp
+                    pendingApp = nil
+                    action?()
+                }
+            }
+        }
+        .background(activeSessionId == nil ? SenkoColor.ember.opacity(0.12) : SenkoColor.surface,
+                    in: RoundedRectangle(cornerRadius: SenkoRadius.md))
+    }
+
+    private var historyHeader: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            if sidebar { sidebarShortcuts }
             HStack(spacing: 12) {
                 Text(selecting ? "Select chats" : sidebar ? "Conversations" : "Your history")
                     .senkoType(.title)
@@ -594,49 +635,16 @@ struct SenkoHome: View {
                         .disabled(!ready)
                 }
             }
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass").senkoIcon(SenkoIconSize.control).foregroundStyle(SenkoColor.secondary)
-                TextField("Search history", text: $search)
-                    .senkoType(.body)
-                    .focused($historySearchFocused)
-                    .accessibilityIdentifier("Search conversations and messages")
-                    .onChange(of: search) { _ in onSearch() }
-                if !search.isEmpty {
-                    Button { search = ""; onSearch() } label: { Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44) }
-                        .accessibilityLabel("Clear search").foregroundStyle(SenkoColor.secondary)
+            historySearch
+            HStack(spacing: SenkoSpace.s4) {
+                if selecting {
+                    Text("\(selectedIds.count) selected").senkoType(.micro)
+                } else {
+                    let count = String(localized: "\(visible.count) conversations")
+                    Text(verbatim: (filterNames + [count]).joined(separator: " · "))
+                        .senkoType(.micro)
+                        .foregroundStyle(hasFilters ? SenkoColor.ember : SenkoColor.secondary)
                 }
-            }.padding(.horizontal, SenkoControl.Field.paddingHorizontal).frame(minHeight: SenkoControl.Field.height)
-                .background(SenkoColor.surface, in: RoundedRectangle(cornerRadius: SenkoControl.Field.radius))
-                .overlay(RoundedRectangle(cornerRadius: SenkoControl.Field.radius).stroke(SenkoColor.line, lineWidth: SenkoBorder.hairline))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    filter(String(localized: "All"), icon: "tray.full", active: groupFilter == nil && !pinnedOnly) { groupFilter = nil; pinnedOnly = false }
-                    filter(String(localized: "Pinned"), icon: "pin", active: pinnedOnly) { pinnedOnly.toggle() }
-                    filter(String(localized: "Ungrouped"), icon: "folder", active: groupFilter == "ungrouped") { groupFilter = groupFilter == "ungrouped" ? nil : "ungrouped" }
-                    ForEach(folders.sorted { $0.isPinned && !$1.isPinned }) { folder in
-                        filter(folder.name, icon: "folder", active: groupFilter == folder.id) { groupFilter = groupFilter == folder.id ? nil : folder.id }
-                    }
-                }
-            }
-            // The row runs to the list row's edges, so a chip past the width scrolls in from the sidebar's edge
-            // instead of being cut at the inset.
-            .contentMargins(.horizontal, historyRowInset, for: .scrollContent)
-            // While chips lie past the trailing edge, they fade into the paper there: the row reads as one that scrolls.
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.x + geometry.containerSize.width < geometry.contentSize.width - SenkoSpace.s2
-            } action: { _, cut in filterChipsCut = cut }
-            .overlay(alignment: .trailing) {
-                if filterChipsCut {
-                    LinearGradient(colors: [SenkoColor.paper.opacity(0), SenkoColor.paper], startPoint: .leading, endPoint: .trailing)
-                        .flipsForRightToLeftLayoutDirection(true)
-                        .frame(width: SenkoSpace.s32).allowsHitTesting(false).accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, -historyRowInset)
-            HStack {
-                Text(selecting ? "\(selectedIds.count) selected" : "\(visible.count) conversations")
-                    .senkoType(.micro)
-                    .foregroundStyle(selecting ? SenkoColor.ink : SenkoColor.secondary)
                 Spacer()
                 if selecting {
                     let allSelected = !visible.isEmpty && visible.allSatisfy { selectedIds.contains($0.id) }
@@ -644,6 +652,12 @@ struct SenkoHome: View {
                         if allSelected { selectedIds.subtract(visible.map(\.id)) }
                         else { selectedIds.formUnion(visible.map(\.id)) }
                     }
+                } else if hasFilters {
+                    SenkoIconButton("xmark", label: "Clear filters", tone: .ember) {
+                        pinnedOnly = false
+                        groupFilter = nil
+                    }
+                    .accessibilityIdentifier("history.clearFilters")
                 }
             }
             .frame(minHeight: selecting ? SenkoControl.hitArea : SenkoSpace.s24)
@@ -660,10 +674,61 @@ struct SenkoHome: View {
             }
         }
     }
-    private func filter(_ title: String, icon: String, active: Bool, action: @escaping () -> Void) -> some View {
-        SenkoChip(verbatim: title, systemImage: icon, isSelected: active, action: action)
+    private var hasFilters: Bool { pinnedOnly || groupFilter != nil }
+
+    private var filterNames: [String] {
+        var names: [String] = []
+        if pinnedOnly { names.append(String(localized: "Pinned")) }
+        if groupFilter == "ungrouped" { names.append(String(localized: "Ungrouped")) }
+        else if let folder = folders.first(where: { $0.id == groupFilter }) { names.append(folder.name) }
+        return names
     }
 
+    private var historySearch: some View {
+        HStack(spacing: SenkoSpace.s8) {
+            SenkoSearchField(focused: historySearchFocused, systemImage: search.isEmpty ? "magnifyingglass" : nil) {
+                TextField("Search history", text: $search)
+                    .senkoType(.body)
+                    .focused($historySearchFocused)
+                    .accessibilityIdentifier("Search conversations and messages")
+                    .onChange(of: search) { _ in onSearch() }
+                if !search.isEmpty {
+                    SenkoIconButton("xmark.circle.fill", label: "Clear search", tone: .muted) { search = "" }
+                }
+            }
+            Menu {
+                Button {
+                    pinnedOnly.toggle()
+                } label: {
+                    Label("Pinned only", systemImage: pinnedOnly ? "checkmark" : "pin")
+                }
+                .menuActionDismissBehavior(.disabled)
+                .accessibilityAddTraits(pinnedOnly ? .isSelected : [])
+                Section("Group") {
+                    groupChoice(nil, title: String(localized: "All groups"))
+                    groupChoice("ungrouped", title: String(localized: "Ungrouped"))
+                    ForEach(folders.sorted { $0.isPinned && !$1.isPinned }) { folder in
+                        groupChoice(folder.id, title: folder.name)
+                    }
+                }
+                Button("Done") {}
+            } label: {
+                SenkoCircleLabel(symbol: "slider.horizontal.3", ember: hasFilters)
+            }
+            .accessibilityIdentifier("history.filters")
+            .accessibilityLabel("Filters")
+            .accessibilityValue(Text(verbatim: filterNames.joined(separator: ", ")))
+        }
+    }
+
+    private func groupChoice(_ id: String?, title: String) -> some View {
+        Button { groupFilter = id } label: {
+            Label { Text(verbatim: title) } icon: {
+                Image(systemName: groupFilter == id ? "checkmark" : id == nil ? "tray.full" : "folder")
+            }
+        }
+        .accessibilityAddTraits(groupFilter == id ? .isSelected : [])
+    }
 
     private func conversationText(_ session: ChatSession) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -796,15 +861,17 @@ struct SenkoHome: View {
     }
 
     private var historyEmptyState: some View {
-        let filtered = !search.isEmpty || pinnedOnly || groupFilter != nil
+        let filtered = !search.isEmpty || hasFilters
+        let actionTitle: LocalizedStringKey = hasFilters ? "Clear filters" : filtered ? "Clear search" : "Start a task"
         return SenkoSectionEmpty(filtered ? "No matches" : "No tasks yet",
                                  systemImage: filtered ? "magnifyingglass" : "clock.arrow.circlepath",
                                  message: filtered ? "Try another search or filter." : "Your conversations will appear here.") {
             Button {
-                if filtered { search = ""; pinnedOnly = false; groupFilter = nil; onSearch() }
+                if hasFilters { pinnedOnly = false; groupFilter = nil }
+                else if filtered { search = "" }
                 else { performHistoryAction { onStart("") } }
             } label: {
-                Label(filtered ? "Clear filters" : "Start a task", systemImage: filtered ? "xmark" : "square.and.pencil")
+                Label(actionTitle, systemImage: filtered ? "xmark" : "square.and.pencil")
             }.buttonStyle(.senko(.secondary, size: .compact))
         }
     }
@@ -1075,7 +1142,7 @@ private struct HistoryPullGesture: UIGestureRecognizerRepresentable {
             scrollView = nil
             while let current = view {
                 if let scroll = current as? UIScrollView {
-                    // Filters have their own horizontal scroll view; never take it over.
+                    // Leave nested horizontal scrolling to its owner.
                     if scroll.contentSize.width > scroll.bounds.width + 1 { return false }
                     scrollView = scroll
                     break

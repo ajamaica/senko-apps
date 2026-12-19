@@ -1712,6 +1712,11 @@
     <string name="history_conversations">Konuşmalar</string>
     <string name="history_your_history">Geçmişiniz</string>
     <string name="history_clear_search">Aramayı temizle</string>
+    <string name="history_show_apps">Uygulamaları göster</string>
+    <string name="history_filters">Filtreler</string>
+    <string name="history_pinned_only">Yalnızca sabitlenenler</string>
+    <string name="history_group">Grup</string>
+    <string name="history_all_groups">Tüm gruplar</string>
     <string name="history_all">Tümü</string>
     <string name="history_ungrouped">Gruplanmamış</string>
     <string name="history_deselect_all">Tümünün seçimini kaldır</string>

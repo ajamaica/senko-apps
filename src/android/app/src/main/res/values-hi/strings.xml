@@ -1872,6 +1872,11 @@
     <string name="history_conversations">बातचीत</string>
     <string name="history_your_history">आपका इतिहास</string>
     <string name="history_clear_search">खोज साफ़ करें</string>
+    <string name="history_show_apps">ऐप दिखाएँ</string>
+    <string name="history_filters">फ़िल्टर</string>
+    <string name="history_pinned_only">सिर्फ़ पिन की गई बातचीत</string>
+    <string name="history_group">ग्रुप करें</string>
+    <string name="history_all_groups">सभी समूह</string>
     <string name="history_all">सभी</string>
     <string name="history_ungrouped">समूह हटाया गया</string>
     <string name="history_deselect_all">सभी का चयन हटाएँ</string>

@@ -36,7 +36,10 @@ class HistorySurfaceTest {
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(title))
         return row(title)
     }
-    private fun chip(title: String) = compose.onAllNodesWithText(title).onFirst()
+    private fun filters() = compose.onNodeWithContentDescription(label(R.string.history_filters)).performClick()
+    private fun choose(title: String) = compose.onNode(hasText(title) and hasAnyAncestor(isPopup()))
+        .performScrollTo().performClick()
+    private fun clearFilters() = compose.onNodeWithContentDescription(label(R.string.history_clear_filters)).performClick()
     private fun session(id: String, folder: String? = null, pin: Long? = null) =
         ChatSessionEntity(id = id, title = id, modelId = "fixture", createdAt = 1,
             updatedAt = 10, folderId = folder, pinnedAt = pin)
@@ -81,20 +84,42 @@ class HistorySurfaceTest {
         }
     }
 
+    @Test fun appsMenuOpensSeparatelyFromHomeAndDismissesOnSelection() {
+        val opened = mutableListOf<String>()
+        val files = HomeTool(R.string.home_files_title, R.string.home_files_subtitle, R.drawable.home_files) { opened += "files" }
+        compose.setContent { SenkoTheme {
+            SidebarHomeRow(true, { opened += "home" }, listOf(files))
+        } }
+        row(label(R.string.home_title)).assertIsSelected().performClick()
+        row(label(R.string.home_files_title)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(label(R.string.history_show_apps)).performClick()
+        compose.runOnIdle { assertEquals(listOf("home"), opened) }
+        choose(label(R.string.home_files_title))
+        row(label(R.string.home_files_title)).assertDoesNotExist()
+        compose.runOnIdle { assertEquals(listOf("home", "files"), opened) }
+    }
+
     @Test fun groupAndPinnedFiltersKeepOrphansAndEmptyGroupsReachable() = history { _, _ ->
-        chip(label(R.string.history_ungrouped)).performClick()
+        filters()
+        choose(label(R.string.history_ungrouped))
         row("Filed alpha").assertDoesNotExist()
         row("Orphan delta").assertIsDisplayed()
         row("Loose gamma").assertIsDisplayed()
-        chip(label(R.string.history_all)).performClick()
-        chip(label(R.string.sessionlist_section_pinned)).performClick()
+        filters()
+        choose(label(R.string.history_pinned_only))
+        choose(label(R.string.done))
         row("Pinned beta").assertIsDisplayed()
         row("Loose gamma").assertDoesNotExist()
-        chip(label(R.string.history_all)).performClick()
-        chip("Fixture work").performScrollTo().performClick()
+        filters()
+        choose("Fixture work")
+        row(label(R.string.history_no_matches)).assertIsDisplayed()
+        clearFilters()
+        filters()
+        choose("Fixture work")
         row("Filed alpha").assertIsDisplayed()
         row("Pinned beta").assertDoesNotExist()
-        chip("Fixture empty").performScrollTo().performClick()
+        filters()
+        choose("Fixture empty")
         row(label(R.string.history_no_matches)).assertIsDisplayed()
         row(label(R.string.history_clear_filters)).performClick()
         row("Filed alpha").assertIsDisplayed()
@@ -115,6 +140,12 @@ class HistorySurfaceTest {
     @Test fun repositorySearchAndClearKeepHistoryUsable() = history { vm, _ ->
         compose.onNode(hasSetTextAction()).performTextInput("gamma")
         compose.waitUntil(10_000) { !vm.isSearching.value && vm.displayedSessions.value.map { it.id } == listOf("Loose gamma") }
+        filters()
+        choose(label(R.string.history_pinned_only))
+        choose(label(R.string.done))
+        row(label(R.string.history_no_matches)).assertIsDisplayed()
+        clearFilters()
+        compose.runOnIdle { assertEquals("gamma", vm.searchQuery.value) }
         row("Loose gamma").assertIsDisplayed()
         row("Filed alpha").assertDoesNotExist()
         compose.onNodeWithContentDescription(label(R.string.history_clear_search)).performClick()
