@@ -82,6 +82,14 @@ import Foundation
         return SystemVoiceProvider.shared
     }
 
+    static func senkoVoiceOutputProvider(sessionId: String? = nil) -> (any VoiceOutputCapable)? {
+        guard store.usesSenko(sessionId: sessionId),
+              let entry = eligible(SenkoManaged.instanceID + "/senko-voice", direction: .output),
+              let provider = outputProvider(for: entry) else { return nil }
+        diagnostics.info("Resolved Senko voice provider from entry \(entry.id)")
+        return provider
+    }
+
     static func inputProvider(for entry: ModelEntry) -> (any VoiceInputCapable)? {
         guard let instance = store.instance(for: entry.providerInstanceId),
               let provider = VoiceProviderFactory.make(for: instance), provider.supportsVoiceInput else { return nil }

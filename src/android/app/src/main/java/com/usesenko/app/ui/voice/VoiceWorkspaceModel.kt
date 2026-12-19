@@ -13,6 +13,8 @@ import com.usesenko.app.R
 import com.usesenko.app.SenkoApp
 import com.usesenko.app.data.model.LLMMessage
 import com.usesenko.app.provider.ProviderFactory
+import com.usesenko.app.provider.voice.VoiceOutputRequest
+import com.usesenko.app.provider.voice.VoiceProviderFactory
 import com.usesenko.app.speech.RecognitionState
 import com.usesenko.app.speech.SpeechRecognitionManager
 import com.usesenko.app.speech.TextToSpeechManager
@@ -107,6 +109,7 @@ internal class VoiceWorkspaceModel(
     private var work: Job? = null
     private var notedMissingVoice = false
     private val tts = TextToSpeechManager()
+    private val senkoSpeech = VoiceSpeechPlayer(app.applicationContext)
     private var chat: ChatViewModel? = newChat()
 
     /** A fresh chat session behind Senko; clearing the conversation starts another. */
@@ -220,6 +223,7 @@ internal class VoiceWorkspaceModel(
         clock?.cancel()
         running = false
         SpeechRecognitionManager.stopRecording()
+        senkoSpeech.stop()
         tts.stop()
         speaking = false
         persistMeeting()
@@ -380,14 +384,42 @@ internal class VoiceWorkspaceModel(
         error = message; busy = false; running = false
     }
 
-    /** Reads [text] aloud. A missing voice is a one-time note, never a stopped conversation. */
+    /** Reads [text] aloud, using Senko Voice when Senko is selected and falling back to device TTS. */
     private suspend fun speak(text: String, language: String) {
-        if (text.isBlank()) return
-        if (!tts.awaitReady()) { missingVoice(); return }
+        val sanitized = VoiceTextSanitizer.sanitize(text)
+        if (sanitized.isBlank()) return
         // The recognizer publishes its IDLE state just after delivering its final callback.
         SpeechRecognitionManager.state.first { it == RecognitionState.IDLE }
+        val fallbackText = speakWithSenkoIfSelected(sanitized) ?: return
+        speakWithSystem(fallbackText, language)
+    }
+
+    /**
+     * Plays [sanitized] through Senko Voice when Senko is selected and available.
+     * Returns null when Senko audio finished (or was explicitly stopped), or the unsaid text for device TTS fallback.
+     */
+    private suspend fun speakWithSenkoIfSelected(sanitized: String): String? {
+        if (!app.subsystemsReady()) return sanitized
+        val sessionId = if (mode == VoiceMode.ASSISTANT) chat?.realSessionId?.ifEmpty { null } else null
+        val selection = app.providerRepository.senkoVoiceOutputEntry(sessionId) ?: return sanitized
+        val (instance, entry) = selection
+        val provider = VoiceProviderFactory.make(instance, app.providerRepository.loadApiKey(instance.id))
+            ?.takeIf { it.supportsVoiceOutput } ?: return sanitized
         speaking = true
-        tts.speak(VoiceTextSanitizer.sanitize(text), Locale.forLanguageTag(language))
+        return try {
+            senkoSpeech.speak(sanitized) { chunk ->
+                provider.synthesize(VoiceOutputRequest(input = chunk, model = entry.model.id, voice = entry.model.id))
+            }
+        } finally {
+            speaking = false
+        }
+    }
+
+    private suspend fun speakWithSystem(sanitized: String, language: String) {
+        if (sanitized.isBlank()) return
+        if (!tts.awaitReady()) { missingVoice(); return }
+        speaking = true
+        tts.speak(sanitized, Locale.forLanguageTag(language))
         if (!tts.isSpeaking.value) { speaking = false; missingVoice(); return }
         tts.isSpeaking.first { !it }
         speaking = false
