@@ -131,11 +131,11 @@ final class PromptExampleBlocksTests: XCTestCase {
     func testPromptTeachesSenkoDocs() throws {
         let src = try String(contentsOf: sharedRoot.appendingPathComponent("ios/Agent/Chat/AgentPrompt.swift"),
                              encoding: .utf8)
-        let line = "senko-docs: Word documents in /var/senko/shared/Documents. create <name> [--template blank|letter|resume|report] "
+        let line = "senko-docs: Word documents in /var/senko/shared/Documents. list, create <name> [--template blank|letter|resume|report] "
             + "[--from-markdown <file>], read <name> (Markdown with <!-- b:ID --> block ids), outline, edit <name> --ops <file> "
-            + "(JSON ops insert_after/replace/delete/set_style/set_run_props by block id; re-read when it says the document changed), "
+            + "(JSON ops insert_after/replace/delete/set_style/set_run_props/set_para_props/set_list/set_table_props/insert_image by block id; re-read when it says the document changed), "
             + "append <name> --markdown <file>, export --to pdf|md, open. Write Markdown or ops to a file with file_write first; "
-            + "stdin is not supported. Markdown: # ## ### headings, **bold**, *italic*, - and 1. lists, | tables |, --- is a page break. "
+            + "stdin is not supported. Markdown: # ## ### headings, **bold**, *italic*, ~~strike~~, `code`, - / * / 1. lists (nested by indent, 2 or 4 spaces), - [ ] / - [x] checklists, | tables | with alignment, --- is a page break (use set_para_props border_bottom for a horizontal rule). "
             + "For a document longer than a few pages, outline it (ids with a short preview per block) and read --blocks <ids> for only the blocks you change; a long read stops after 12,000 characters and gives `next`: continue with read --from <next>. edit returns `changed`, the new ids of the blocks it touched; ids are positional, so outline again before editing other blocks after an insert or delete. "
             + "After create, edit or append, paste the `card` field from the output into your reply exactly as given. "
         XCTAssertTrue(src.contains("\"" + line + "\""), "the senko-docs line is missing from the system prompt")

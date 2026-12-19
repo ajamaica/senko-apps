@@ -65,6 +65,7 @@ private class Harness {
     val documents = File(root, "Documents").apply { mkdirs() }
     val workspace = File(root, "workspace").apply { mkdirs() }
     val inputs = mutableMapOf<String, String>()
+    val binaries = mutableMapOf<String, ByteArray>()
     val open = mutableMapOf<String, FakeOpenDocument>()
     var show = DocsShowResult.SHOWN
     /** Guest folders the user locked: prefixes of normalized paths. */
@@ -78,6 +79,7 @@ private class Harness {
         documentsDir = documents,
         template = { name -> OfficeFixtures.template(name).readBytes() },
         readInput = { path -> inputs[path] },
+        readBinary = { path -> binaries[path] },
         resolveOutput = { path ->
             val prefix = "/var/senko/workspace/"
             val alias = docsAlias
@@ -178,7 +180,48 @@ class DocsCommandTest {
 
     @Test fun helpMatchesTheSharedText() {
         assertEquals(OfficeFixtures.url("agent/help.txt").readText(), DocsCommand.HELP + "\n")
-        for (command in DocsCommand.COMMANDS) assertTrue(command, DocsCommand.HELP.contains("\n  senko-docs $command \""))
+        for (command in DocsCommand.COMMANDS) {
+            val pattern = if (command == "list") "\n  senko-docs list\n" else "\n  senko-docs $command \""
+            assertTrue(command, DocsCommand.HELP.contains(pattern))
+        }
+    }
+
+    @Test fun listReturnsDocxFilesInDocuments() {
+        val h = Harness()
+        h.add("Report.docx", "fixtures/01-plain")
+        h.add("alpha.docx", "fixtures/01-plain")
+        File(h.documents, "notes.txt").writeText("ignored")
+        val open = FakeOpenDocument(FakeCore("open".toByteArray(), h.log))
+        h.open["Report.docx"] = open
+        val out = h.run("list")
+        assertEquals(0, out.exit)
+        assertEquals("list", out.action)
+        val docs = out.data!!.getJSONArray("documents")
+        assertEquals(2, docs.length())
+        assertEquals("alpha.docx", docs.getJSONObject(0).getString("name"))
+        assertFalse(docs.getJSONObject(0).getBoolean("open"))
+        assertEquals("Report.docx", docs.getJSONObject(1).getString("name"))
+        assertTrue(docs.getJSONObject(1).getBoolean("open"))
+    }
+
+    @Test fun insertImagePathExpandsToBase64Data() {
+        val h = Harness()
+        h.add("Plain.docx", "fixtures/01-plain")
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)
+        h.binaries["/var/senko/attachments/pic.png"] = png
+        h.inputs["/in/ops.json"] = """[{"op":"insert_image","id":"1-fake","path":"/var/senko/attachments/pic.png","width":240}]"""
+        val out = h.run("edit", "Plain", "--ops", "/in/ops.json")
+        assertEquals(out.message, 0, out.exit)
+        val sent = JSONArray(h.log.edits.single()).getJSONObject(0)
+        assertEquals("insert_image", sent.getString("op"))
+        assertFalse(sent.has("path"))
+        assertEquals(java.util.Base64.getEncoder().encodeToString(png), sent.getString("data"))
+        assertEquals(240, sent.getInt("width"))
+
+        h.inputs["/in/missing.json"] = """[{"op":"insert_image","id":"1-fake","path":"/var/senko/attachments/missing.png"}]"""
+        val failed = h.run("edit", "Plain", "--ops", "/in/missing.json")
+        assertEquals("invalid_args", failed.code)
+        assertEquals(2, failed.exit)
     }
 
     @Test fun helpFlagPrintsTheHelp() {
@@ -196,6 +239,7 @@ class DocsCommandTest {
         assertTrue(DocsCommand.isWrite(listOf("edit", "x", "--ops", "/o")))
         assertTrue(DocsCommand.isWrite(listOf("append", "x", "--markdown", "/m")))
         assertTrue(DocsCommand.isWrite(listOf("--compact", "export", "x", "--to", "md")))
+        assertFalse(DocsCommand.isWrite(listOf("list")))
         assertFalse(DocsCommand.isWrite(listOf("read", "x")))
         assertFalse(DocsCommand.isWrite(listOf("outline", "x")))
         assertFalse(DocsCommand.isWrite(listOf("open", "x")))

@@ -3,6 +3,7 @@ package com.usesenko.app.office.sheets.agent
 import com.usesenko.app.office.core.DocsCard
 import com.usesenko.app.office.core.DocsCommand
 import com.usesenko.app.office.core.DocsFolder
+import com.usesenko.app.office.core.DocsShowResult
 import com.usesenko.app.office.core.DocumentStore
 import com.usesenko.app.office.core.PathFolder
 import com.usesenko.app.office.sheets.SheetFiles
@@ -40,6 +41,8 @@ class SheetsAgentEnvironment(
         runCatching { documentsDir.mkdirs() }
         PathFolder.open(documentsDir)
     },
+    /** Opens a spreadsheet in the Sheets editor (`senko-sheets open`). */
+    val showInEditor: (File) -> DocsShowResult = { DocsShowResult.SHOWN },
 )
 
 /**
@@ -53,24 +56,28 @@ object SheetsAgentCommand {
     const val TOOL = SheetsAgent.TOOL
     const val GUEST_FOLDER = "/var/senko/shared/Documents/"
     const val LINK_FOLDER = "senko://shared/Documents/"
-    val COMMANDS = listOf("outline", "read", "edit", "create", "export")
+    val COMMANDS = listOf("list", "outline", "read", "edit", "create", "export", "open")
     private val WRITES = setOf("edit", "create", "export")
     private val GLOBAL_FLAGS = setOf("--compact", "-q", "--quiet")
 
     /** Each command's options with a value, and its switches. */
     private val VALUES = mapOf(
+        "list" to emptySet(),
         "outline" to emptySet(),
         "read" to setOf("--sheet", "--range"),
         "edit" to setOf("--commands", "--commands-file", "--revision"),
         "create" to setOf("--sheet-name", "--commands", "--commands-file"),
         "export" to setOf("--to", "--sheet", "--out"),
+        "open" to emptySet(),
     )
     private val SWITCHES = mapOf(
+        "list" to emptySet(),
         "outline" to emptySet(),
         "read" to setOf("--formulas"),
         "edit" to setOf("--copy"),
         "create" to setOf("--replace"),
         "export" to emptySet(),
+        "open" to emptySet(),
     )
     private val EXPORTS = listOf("xlsx", "csv", "pdf")
 
@@ -79,11 +86,13 @@ object SheetsAgentCommand {
 senko-sheets - Read and edit spreadsheets in /var/senko/shared/Documents
 
 USAGE:
+  senko-sheets list
   senko-sheets outline <file>
   senko-sheets read    <file> [--sheet NAME] [--range A1:H50] [--formulas]
   senko-sheets edit    <file> (--commands '<json>' | --commands-file <path>) [--revision N] [--copy]
   senko-sheets create  <file> [--sheet-name NAME] [--commands '<json>' | --commands-file <path>] [--replace]
   senko-sheets export  <file> --to xlsx|csv|pdf [--sheet NAME] [--out <file>]
+  senko-sheets open    <file>
   common: --help, -h, --compact, -q/--quiet
 
 <file> is NAME, NAME.xlsx, /var/senko/shared/Documents/NAME.xlsx or
@@ -102,17 +111,26 @@ nothing as one undo step. Ranges are A1 ("B2", "A1:C9"); sheet is a name or 0-ba
   edit.fillDown|fillRight {range}  edit.autoFill {source, target}  edit.fillSeries {range, step?}
   edit.clearContents|clearFormats|clearAll {range}
   home.insertRows|deleteRows {rows: "2:3"}  home.insertColumns|deleteColumns {cols: "B:C"}
+  home.hideRows|unhideRows {rows: "2:3"}  home.hideColumns|unhideColumns {cols: "B:C"}
   home.insertSheet {name?}  sheet.rename {sheet, name}  home.deleteSheet {sheet}
-  sheet.move {sheet, to, copy?}  sheet.hide|unhide|activate {sheet}
+  sheet.move {sheet, to, copy?}  sheet.hide|unhide|activate {sheet}  sheet.tabColor {sheet?, color}
   home.numberFormat {range, format: "Number", "Currency", "Percentage", "Short Date" or "Text"}
   home.numberFormat {range, code: "0.00"}  home.percent {range}
   home.bold|italic|underline|strikethrough {range, on?}  home.fontSize {range, size}
   home.fontName {range, name}  home.fontColor|fillColor {range, color: "#RRGGBB"}
   home.borders {range, preset: "all", "outside" or "none", style?}
   home.alignLeft|alignCenter|alignRight|alignTop|alignMiddle|alignBottom {range}
+  home.increaseIndent|decreaseIndent {range}
   home.wrapText {range, on?}  home.mergeCenter|mergeCells|mergeAcross|unmergeCells {range}
+  home.formatAsTable {range, name?, style?}  table.style {table, style}  table.totalRow {table, on?}
+  home.conditionalFormat {range, type, operator?, value?, preset?}  home.clearRules {range?|sheet}
+  insert.chart {range, type?, subtype?, title?, at?, width?, height?}
+  chart.set {chart, type?, title?, legend?, dataLabels?}  chart.switchRowColumn|delete {chart}
+  view.freezeTopRow|freezeFirstColumn|freezePanes|unfreezePanes {}
   data.sortAscending|sortDescending {range, column?}  data.sort {range, header?, keys}
-  data.filter {range}  data.clearFilter {}
+  data.filter {range}  data.clearFilter {}  data.validation {range, type, ...}
+  formulas.defineName {name, refersTo, scope?}  formulas.deleteName {name, scope?}
+  review.newComment|newNote {cell, text, author?}
   home.rowHeight {rows, height}  home.columnWidth {cols, width}  (sizes in points times 4/3)
   home.autofitRowHeight {rows}  home.autofitColumnWidth {cols}
   selection.set {range}  cell.get {cell}  selection.stats {}  history.list {}
@@ -218,6 +236,10 @@ OUTPUT: edit, create and export print a card field: paste it into your reply, as
                 }
                 else -> throw invalid("Unknown option '$name' for $command. Use --help for details.")
             }
+        }
+        if (command == "list") {
+            if (positionals.isNotEmpty()) throw invalid("Unexpected argument '${positionals[0]}'. Use --help for details.")
+            return Parsed(command, "", given, on)
         }
         val path = positionals.firstOrNull() ?: throw invalid("$command needs a spreadsheet path. Use --help for details.")
         if (positionals.size > 1) throw invalid("Unexpected argument '${positionals[1]}'. Use --help for details.")
@@ -356,6 +378,7 @@ OUTPUT: edit, create and export print a card field: paste it into your reply, as
         val action = meaningful(args).first()
         return try {
             val parsed = parse(args)
+            if (parsed.command == "list") return null
             val docs = env.openDocuments() ?: throw SheetsAgentFailure("engine", "Couldn't open /var/senko/shared/Documents.")
             // A malformed or oversized batch is an argument error; the path comes after it.
             if (parsed.command == "edit" || parsed.command == "create") batch(parsed, env)
@@ -401,6 +424,24 @@ OUTPUT: edit, create and export print a card field: paste it into your reply, as
     }
 
     private suspend fun execute(parsed: Parsed, env: SheetsAgentEnvironment, docs: DocsFolder): JSONObject = when (parsed.command) {
+        "list" -> {
+            val items = docs.list()
+                .filter { SheetFiles.isAgentSheet(it) && docs.kind(it) == DocsFolder.Kind.FILE }
+                .map { DocsCard.precomposed(it) to File(docs.path, it) }
+                .sortedBy { it.first.lowercase() }
+            val array = JSONArray()
+            for ((entryName, file) in items) {
+                array.put(
+                    JSONObject()
+                        .put("name", entryName)
+                        .put("title", title(file))
+                        .put("path", GUEST_FOLDER + entryName)
+                        .put("link", link(file))
+                        .put("open", env.isOpen(file)),
+                )
+            }
+            JSONObject().put("spreadsheets", array)
+        }
         "outline" -> {
             val file = existing(parsed.path, docs)
             JSONObject().put("path", guestPath(file)).put("link", link(file)).also { merge(it, query(file, env, docs) { SheetsAgent.outline(it) }) }
@@ -414,6 +455,15 @@ OUTPUT: edit, create and export print a card field: paste it into your reply, as
         }
         "edit" -> edit(parsed, env, docs)
         "create" -> create(parsed, env, docs)
+        "open" -> {
+            val file = existing(parsed.path, docs)
+            when (env.showInEditor(file)) {
+                DocsShowResult.SHOWN -> JSONObject().put("path", guestPath(file)).put("title", title(file)).put("opened", true)
+                DocsShowResult.ALREADY_OPEN -> JSONObject().put("path", guestPath(file)).put("title", title(file)).put("opened", true).put("already_open", true)
+                DocsShowResult.BUSY -> throw SheetsAgentFailure("engine", DocsCommand.BUSY_MESSAGE)
+                DocsShowResult.COVERED -> throw SheetsAgentFailure("engine", DocsCommand.COVERED_MESSAGE)
+            }
+        }
         else -> export(parsed, env, docs)
     }
 

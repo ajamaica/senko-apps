@@ -7,19 +7,21 @@ import UIKit
     senko-slides — editable DeckCraft presentations
       list
       create --name TITLE
-      inspect PROJECT
-      tools PROJECT
+      inspect PROJECT [--slide N]
+      tools PROJECT [--filter TEXT]
       query PROJECT --id QUERY [--params JSON]
       edit PROJECT --ops GUEST_JSON_FILE --revision REVISION --version VERSION
+      place PROJECT --file GUEST_IMAGE_PATH --revision REVISION --version VERSION [--slide N] [--rect x,y,w,h]
       export PROJECT --format pptx|potx|ppsx|deckcraft|pdf|png|jpeg|outline --out GUEST_PATH [--options JSON]
       open PROJECT
     PROJECT is a UUID, /var/senko/shared/Presentations/UUID.deckcraft, or a
     presentation's file in /var/senko/shared/Documents (NAME.deckcraft).
     Inspect before editing and use its revision AND version. Write an array of
-    {id,params} with file_write, using tools for real IDs/availability. Reinspect
-    after stale errors. Queries do not edit. Each edit batch is one native undo
-    step and atomically saves. Use the native picker to embed media. Paste the
-    returned slide-project card exactly. Writes require the Slides permission.
+    {id,params} with file_write, using tools (with --filter) for real IDs/availability.
+    Use place to embed a PNG/JPEG/GIF/WebP image from the sandbox onto a slide (1-based
+    --slide, optional --rect x,y,w,h in points). Reinspect after stale errors.
+    Queries do not edit. Each edit/place batch is one native undo step and atomically
+    saves. Paste the returned slide-project card exactly. Writes require the Slides permission.
     """
     @MainActor private static var permissionQueue: Task<Void, Never>?
     @objc public static func run(args: [String], fsContext: UInt64) -> NSDictionary {
@@ -29,7 +31,7 @@ import UIKit
         let invocation = DocsOffloadBridge.Invocation(timeout: DocsOffloadBridge.decisionTimeout)
         Task { @MainActor in
             let action = args.first ?? "unknown"
-            if ["create","edit","export"].contains(action) {
+            if ["create","edit","place","export"].contains(action) {
                 let previous = permissionQueue
                 let check = Task { @MainActor in
                     await previous?.value
@@ -61,7 +63,16 @@ import UIKit
             switch action {
             case "list": try parsed.allow([]); output = try await worker.agentList()
             case "create": try parsed.allow(["name"]); output = try await worker.agentCreate(parsed.required("name"))
-            case "inspect","tools": try parsed.allow([],project:true); output = try await worker.agentRead(parsed.project(),action:action)
+            case "inspect":
+                try parsed.allow(["slide"],project:true)
+                let slide: Int? = try parsed.flags["slide"].map { raw in
+                    guard let n = Int(raw), n >= 1 else { throw DeckSession.Failure(message:"--slide must be a whole number starting at 1.") }
+                    return n
+                }
+                output = try await worker.agentRead(parsed.project(),action:action,slide:slide)
+            case "tools":
+                try parsed.allow(["filter"],project:true)
+                output = try await worker.agentRead(parsed.project(),action:action,filter:parsed.flags["filter"])
             case "query":
                 try parsed.allow(["id","params"],project:true)
                 output = try await worker.agentRead(parsed.project(),action:action,query:parsed.required("id"),params:parsed.flags["params"].map { try JSONDecoder().decode(DeckValue.self,from:Data($0.utf8)) } ?? .object([:]))
@@ -73,6 +84,26 @@ import UIKit
                       let text = DocsOffloadBridge.readText(host,roots:DocsOffloadBridge.allowedRoots(sessionId:session, runtime:runtime)), text.utf8.count <= 16 << 20 else { throw DeckSession.Failure(message:"Choose a readable editing file in the sandbox.") }
                 let ops = try JSONDecoder().decode(DeckValue.self,from:Data(text.utf8))
                 output = try await worker.agentEdit(parsed.project(),revision:revision,expectedVersion:parsed.required("version"),ops:ops)
+            case "place":
+                try parsed.allow(["file","revision","version","slide","rect"],project:true)
+                guard let revision = UInt64(try parsed.required("revision")) else { throw DeckSession.Failure(message:"Use the revision from inspect.") }
+                let guest = try parsed.required("file")
+                guard let host = DocsOffloadBridge.hostPath(forGuest:guest,sessionId:session,runtime:runtime),
+                      let bytes = DocsOffloadBridge.readBytes(host,roots:DocsOffloadBridge.allowedRoots(sessionId:session,runtime:runtime),maxBytes:20 << 20),
+                      !bytes.isEmpty else { throw DeckSession.Failure(message:"Choose a readable image file of at most 20 MiB in the sandbox.") }
+                let slide: Int? = try parsed.flags["slide"].map { raw in
+                    guard let n = Int(raw), n >= 1 else { throw DeckSession.Failure(message:"--slide must be a whole number starting at 1.") }
+                    return n
+                }
+                let rect: [Double]? = try parsed.flags["rect"].map { raw in
+                    let parts = raw.split(separator:",").compactMap { Double($0.trimmingCharacters(in:.whitespaces)) }
+                    guard parts.count == 4, parts.allSatisfy(\.isFinite), parts[2] > 0, parts[3] > 0 else {
+                        throw DeckSession.Failure(message:"--rect must be x,y,w,h with positive width and height.")
+                    }
+                    return parts
+                }
+                let fileName = URL(fileURLWithPath:host).lastPathComponent
+                output = try await worker.agentPlace(parsed.project(),revision:revision,expectedVersion:parsed.required("version"),fileName:fileName,imageBytes:bytes,slide:slide,rect:rect)
             case "export":
                 try parsed.allow(["format","out","options"],project:true)
                 let guest = try parsed.required("out")
@@ -94,7 +125,7 @@ import UIKit
                 output = .object(["project":.string(id.uuidString),"status":.string("requested")])
             default: throw DeckSession.Failure(message:help)
             }
-            if ["edit","create"].contains(action) { NotificationCenter.default.post(name:.senkoDecksChanged,object:nil) }
+            if ["edit","place","create"].contains(action) { NotificationCenter.default.post(name:.senkoDecksChanged,object:nil) }
             return ["exit":0,"json":NativeTool.envelope(tool,action,try JSONSerialization.jsonObject(with:output.data()))]
         } catch { return failure(action,error.localizedDescription.hasPrefix("stale_revision") ? "stale_revision" : "invalid_args",error.localizedDescription) }
     }

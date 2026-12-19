@@ -37,7 +37,7 @@ class SheetsAgentCommandTest {
     private var editors = mutableMapOf<String, SheetsAgentEditor>()
     private var folder: (File) -> DocsFolder? = { PathFolder.open(it) }
 
-    /** Files a Sheets screen shows without a workbook to share (opening, closing, read-only). */
+    private val openedInUi = mutableListOf<File>()
     private var claimed = emptySet<String>()
 
     @Before fun setUp() {
@@ -58,6 +58,7 @@ class SheetsAgentCommandTest {
         createSession = { FakeSheetsSession().also { created += it } },
         readInput = { path -> if (path == "/var/senko/workspace/batch.json") SET_A1 else null },
         openDocuments = { folder(documents) },
+        showInEditor = { file -> openedInUi += file; com.usesenko.app.office.core.DocsShowResult.SHOWN },
     )
 
     /** The fake's save bytes are its cell map (`{A1=42}`); a session opened from them starts with those cells. */
@@ -99,7 +100,7 @@ class SheetsAgentCommandTest {
 
     @Test fun argumentMessagesAreAgentMds() = runTest {
         put("Budget.xlsx")
-        assertEquals("Unknown command 'delete'. Valid commands: outline, read, edit, create, export. Use --help for details.", run("delete", "B").message)
+        assertEquals("Unknown command 'delete'. Valid commands: list, outline, read, edit, create, export, open. Use --help for details.", run("delete", "B").message)
         assertEquals(2, run("delete", "B").exit)
         assertEquals("Unknown option '--x' for edit. Use --help for details.", run("edit", "Budget", "--x").message)
         assertEquals("--range needs a value.", run("read", "Budget", "--range").message)
@@ -145,7 +146,9 @@ class SheetsAgentCommandTest {
         assertNull(SheetsAgentCommand.precheck(listOf("edit", "Budget", "--commands", SET_A1), env()))
         assertNull(SheetsAgentCommand.precheck(listOf("create", "New", "--commands", SET_A1), env()))
         assertTrue(SheetsAgentCommand.isWrite(listOf("--compact", "create", "x")))
+        assertFalse(SheetsAgentCommand.isWrite(listOf("list")))
         assertFalse(SheetsAgentCommand.isWrite(listOf("read", "x")))
+        assertFalse(SheetsAgentCommand.isWrite(listOf("open", "x")))
         assertFalse(SheetsAgentCommand.isWrite(listOf("edit", "--help")))
     }
 
@@ -542,6 +545,27 @@ class SheetsAgentCommandTest {
         put("Budget.xlsx")
         prepare = { _, s -> s.failSave = true }
         assertEquals("engine", run("export", "Budget", "--to", "pdf").code)
+    }
+
+    @Test fun listAndOpenWork() = runTest {
+        put("Budget.xlsx")
+        put("notes.csv")
+        put("Report.docx")
+        val list = run("list")
+        assertEquals(0, list.exit)
+        assertEquals("list", list.action)
+        val files = list.data!!.getJSONArray("spreadsheets")
+        assertEquals(2, files.length())
+        assertEquals("Budget.xlsx", files.getJSONObject(0).getString("name"))
+        assertFalse(files.getJSONObject(0).getBoolean("open"))
+        assertEquals("notes.csv", files.getJSONObject(1).getString("name"))
+
+        val opened = run("open", "Budget")
+        assertEquals(0, opened.exit)
+        assertEquals("open", opened.action)
+        assertEquals("/var/senko/shared/Documents/Budget.xlsx", opened.data!!.getString("path"))
+        assertTrue(opened.data!!.getBoolean("opened"))
+        assertEquals(listOf("Budget.xlsx"), openedInUi.map { it.name })
     }
 
     // The envelope

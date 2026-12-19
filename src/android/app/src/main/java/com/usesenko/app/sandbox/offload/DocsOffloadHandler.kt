@@ -102,6 +102,14 @@ class DocsOffloadHandler(
         documentsDir = File(base, relative),
         template = { OfficeEnvironment.template(context, it) },
         readInput = readInput,
+        readBinary = { guestPath ->
+            val file = DocsGuestPaths.hostFile(guestPath, layout)
+            val parent = file?.parentFile
+            if (file == null || parent == null) null
+            else runCatching {
+                FdFolder.open(parent) { real -> DocsGuestPaths.inside(real, layout.roots) }?.use { it.read(file.name, 20L shl 20) }
+            }.getOrNull()
+        },
         resolveOutput = { DocsGuestPaths.outputFile(it, layout) },
         // While Ask Senko's message runs on the open document, this chat's writes go through its host (one Undo step,
         // under its lock, no banner); another chat's writes to a held document are refused busy by the editor's own
