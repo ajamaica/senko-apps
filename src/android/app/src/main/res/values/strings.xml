@@ -4043,6 +4043,11 @@
     <string name="voice_summary">Summary</string>
     <string name="voice_add_title">Add title</string>
     <string name="voice_note_confirmation">Start a new note?</string>
+    <string name="voice_delete_note">Delete note</string>
+    <string name="voice_delete_note_named">Delete %1$s</string>
+    <string name="voice_delete_note_confirm_title">Delete “%1$s”?</string>
+    <string name="voice_delete_note_saved_detail">This removes the note from Files › shared › Voice. This can\'t be undone.</string>
+    <string name="voice_delete_note_draft_detail">Your unsaved draft will be permanently removed.</string>
     <string name="voice_keep_note">Your transcript and notes will stay in Files › shared › Voice.</string>
     <string name="voice_files">Files › shared › Voice</string>
     <string name="voice_archive_hint">Open a saved note here. Your current draft stays in Notes.</string>

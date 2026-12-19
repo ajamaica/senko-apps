@@ -2,7 +2,7 @@ import Foundation
 
 /// A lightweight index of Voice's existing Markdown exports. Opening one never
 /// changes the editable draft or rewrites the file.
-struct VoiceNoteArchive: Identifiable, Sendable {
+struct VoiceNoteArchive: Identifiable, Sendable, Equatable {
     let url: URL
     let title: String
     let preview: String
@@ -42,5 +42,32 @@ struct VoiceNoteArchive: Identifiable, Sendable {
         }
         return Document(entry: self, notes: body[..<marker.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines),
                         transcript: body[marker.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Deletes a saved Voice note Markdown file only when it lives inside `directory` and matches
+    /// Voice's `meeting-<UUID>.md` naming rule (never follows symlinks or deletes unrelated files).
+    @discardableResult
+    static func delete(_ url: URL, in directory: URL) throws -> Bool {
+        let canonicalDir = directory.resolvingSymlinksInPath().standardizedFileURL
+        let canonicalFile = url.standardizedFileURL
+        let parent = canonicalFile.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+        let name = canonicalFile.deletingPathExtension().lastPathComponent
+        guard parent == canonicalDir,
+              canonicalFile.pathExtension == "md",
+              name.hasPrefix("meeting-"),
+              UUID(uuidString: String(name.dropFirst("meeting-".count))) != nil else {
+            return false
+        }
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
+        guard let info = try? canonicalFile.resourceValues(forKeys: keys),
+              info.isRegularFile == true, info.isSymbolicLink != true else {
+            return false
+        }
+        do {
+            try FileManager.default.removeItem(at: canonicalFile)
+            return true
+        } catch CocoaError.fileNoSuchFile {
+            return false
+        }
     }
 }

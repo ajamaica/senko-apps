@@ -79,4 +79,33 @@ class VoiceMeetingFilesTest {
         assertTrue(exported.readText().contains(edited.notes))
         assertFalse(exported.readText().contains(meeting.transcript))
     }
+
+    @Test fun deleteArchiveRemovesOnlyValidNoteFiles() {
+        val files = store()
+        val first = files.archive(draft("First"), "Meeting")
+        val second = files.archive(draft("Second"), "Meeting")
+        val unrelated = File(first.parentFile, "other.md").apply { writeText("# Keep") }
+        val outside = File(temp.root, "meeting-${UUID.randomUUID()}.md").apply { writeText("# Outside") }
+
+        assertTrue(files.deleteArchive(first))
+        assertFalse(first.exists())
+        assertTrue(second.exists())
+        assertEquals(listOf("Second"), files.entries().map { it.title })
+        assertFalse(files.deleteArchive(first))
+        assertFalse(files.deleteArchive(unrelated))
+        assertFalse(files.deleteArchive(outside))
+        assertTrue(unrelated.exists())
+        assertTrue(outside.exists())
+    }
+
+    @Test fun clearDraftRemovesDraftWithoutTouchingArchives() {
+        val files = store()
+        val saved = files.archive(draft("Saved"), "Meeting")
+        files.writeDraft(draft("In progress"))
+        assertNotNull(files.readDraft())
+
+        files.clearDraft()
+        assertNull(files.readDraft())
+        assertTrue(saved.exists())
+    }
 }

@@ -168,6 +168,12 @@ struct SenkoVoiceView: View {
             } else if !meeting.transcript.isEmpty {
                 ShareLink(item: meeting.transcript) { Label("Share", systemImage: "square.and.arrow.up") }
             }
+            Divider()
+            Button(role: .destructive) { meeting.requestDeleteCurrent() } label: {
+                Label("Delete note", systemImage: "trash")
+            }
+            .disabled(!meeting.editingAllowed || !meeting.canDeleteCurrentNote)
+            .accessibilityIdentifier("voice.menu.deleteNote")
         case .assistant:
             Button(role: .destructive) { confirmClear = true } label: {
                 Label("Clear conversation", systemImage: "trash")
@@ -1037,13 +1043,24 @@ private struct VoiceNotesTab: View {
                     .senkoType(.body).foregroundStyle(SenkoColor.secondary)
                 LazyVStack(spacing: SenkoSpace.s0) {
                     ForEach(model.recent) { entry in
-                        noteRow(title: entry.title, preview: entry.preview, detail: entry.modified.formatted(date: .abbreviated, time: .omitted)) {
+                        noteRow(title: entry.title, preview: entry.preview, detail: entry.modified.formatted(date: .abbreviated, time: .omitted),
+                                onDelete: model.editingAllowed ? { model.requestDelete(.archived(entry)) } : nil) {
                             browsing = false
                             model.openNote(entry)
                         }
                     }
                 }
             } footer: { EmptyView() }
+            .confirmationDialog(
+                deleteDialogTitle,
+                isPresented: Binding(get: { browsing && model.pendingDeleteNote != nil }, set: { if !$0 { model.pendingDeleteNote = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Delete", role: .destructive) { model.confirmDeletePendingNote() }
+                Button("Cancel", role: .cancel) { model.pendingDeleteNote = nil }
+            } message: {
+                Text(deleteDialogMessage)
+            }
         }
         .sheet(isPresented: $model.editingTranscript) {
             SenkoSheetScaffold(title: "Edit transcript", close: { model.editingTranscript = false }) {
@@ -1067,6 +1084,28 @@ private struct VoiceNotesTab: View {
             Button("New note") { model.newMeeting() }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Your transcript and notes will stay in Files › shared › Voice.") }
+        .confirmationDialog(
+            deleteDialogTitle,
+            isPresented: Binding(get: { !browsing && model.pendingDeleteNote != nil }, set: { if !$0 { model.pendingDeleteNote = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) { model.confirmDeletePendingNote() }
+            Button("Cancel", role: .cancel) { model.pendingDeleteNote = nil }
+        } message: {
+            Text(deleteDialogMessage)
+        }
+    }
+
+    private var deleteDialogTitle: String {
+        guard let target = model.pendingDeleteNote else { return String(localized: "Delete note?") }
+        return String(localized: "Delete “\(target.title)”?")
+    }
+
+    private var deleteDialogMessage: String {
+        if model.pendingDeleteNote?.isSavedFile == true {
+            return String(localized: "This removes the note from Files › shared › Voice. This can’t be undone.")
+        }
+        return String(localized: "Your unsaved draft will be permanently removed.")
     }
 
     private var language: some View {
@@ -1105,10 +1144,13 @@ private struct VoiceNotesTab: View {
                     }
                     if model.hasDraft {
                         noteRow(title: model.meetingTitle.isEmpty ? String(localized: "New note") : model.meetingTitle,
-                                preview: model.transcript, detail: String(localized: "Current draft"), action: continueDraft)
+                                preview: model.transcript, detail: String(localized: "Current draft"),
+                                onDelete: model.editingAllowed ? { model.requestDelete(.currentDraft) } : nil,
+                                action: continueDraft)
                     }
                     ForEach(model.recent.prefix(5)) { entry in
-                        noteRow(title: entry.title, preview: entry.preview, detail: entry.modified.formatted(date: .abbreviated, time: .omitted)) {
+                        noteRow(title: entry.title, preview: entry.preview, detail: entry.modified.formatted(date: .abbreviated, time: .omitted),
+                                onDelete: model.editingAllowed ? { model.requestDelete(.archived(entry)) } : nil) {
                             model.openNote(entry)
                         }
                     }
@@ -1137,20 +1179,42 @@ private struct VoiceNotesTab: View {
         model.showingNotes = false
     }
 
-    @ViewBuilder private func noteRow(title: String, preview: String, detail: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: SenkoSpace.s12) {
-                Image(systemName: "waveform").senkoIcon(SenkoIconSize.large).foregroundStyle(SenkoColor.ember)
-                VStack(alignment: .leading, spacing: SenkoSpace.s4) {
-                    Text(title).senkoType(.headline).lineLimit(1)
-                    Text(preview).senkoType(.body).foregroundStyle(SenkoColor.secondary).lineLimit(1)
-                    Text(detail).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.forward").senkoIcon(SenkoIconSize.inline).foregroundStyle(SenkoColor.secondary)
+    @ViewBuilder private func noteRow(title: String, preview: String, detail: String,
+                                      onDelete: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
+        HStack(spacing: SenkoSpace.s4) {
+            Button(action: action) {
+                HStack(spacing: SenkoSpace.s12) {
+                    Image(systemName: "waveform").senkoIcon(SenkoIconSize.large).foregroundStyle(SenkoColor.ember)
+                    VStack(alignment: .leading, spacing: SenkoSpace.s4) {
+                        Text(title).senkoType(.headline).lineLimit(1)
+                        Text(preview).senkoType(.body).foregroundStyle(SenkoColor.secondary).lineLimit(1)
+                        Text(detail).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.forward").senkoIcon(SenkoIconSize.inline).foregroundStyle(SenkoColor.secondary)
+                }
+                .padding(.vertical, SenkoSpace.s14).contentShape(Rectangle())
             }
-            .padding(.vertical, SenkoSpace.s14).contentShape(Rectangle())
+            .buttonStyle(.plain)
+            if let onDelete {
+                Button(role: .destructive, action: onDelete) {
+                    Image(systemName: "trash").senkoIcon(SenkoIconSize.inline).foregroundStyle(SenkoColor.secondary)
+                        .frame(minWidth: SenkoControl.hitArea, minHeight: SenkoControl.hitArea)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(localized: "Delete \(title)"))
+            }
         }
-        .buttonStyle(.plain)
+        .contextMenu {
+            if let onDelete {
+                Button(role: .destructive, action: onDelete) { Label("Delete", systemImage: "trash") }
+            }
+        }
+        .accessibilityActions {
+            if let onDelete {
+                Button(role: .destructive, action: onDelete) { Text("Delete") }
+            }
+        }
         Divider()
     }
 
@@ -1247,6 +1311,13 @@ private struct VoiceNotesTab: View {
                 if model.archived == nil {
                     Button(action: model.askForNewNote) { Label("New note", systemImage: "plus").frame(maxWidth: .infinity) }
                         .buttonStyle(.senko(.primary))
+                } else {
+                    Button(role: .destructive) { model.requestDeleteCurrent() } label: {
+                        Label("Delete", systemImage: "trash").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.senko(.secondary))
+                    .disabled(!model.editingAllowed)
+                    .accessibilityIdentifier("voice.note.delete")
                 }
             }
         } else {
@@ -1505,15 +1576,33 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
     @Published var savedURL: URL?
     // Meeting UI state lives here so the shared top-bar menu can drive it.
     enum NotePage { case library, capture, review }
+    enum PendingNoteDelete: Equatable {
+        case archived(VoiceNoteArchive)
+        case currentDraft
+        var title: String {
+            switch self {
+            case .archived(let entry): entry.title
+            case .currentDraft: String(localized: "Current draft")
+            }
+        }
+        var isSavedFile: Bool {
+            if case .archived = self { return true }
+            return false
+        }
+    }
     @Published var notePage = NotePage.library
     @Published var recent: [VoiceNoteArchive] = []
     @Published var archived: VoiceNoteArchive.Document?
+    @Published var pendingDeleteNote: PendingNoteDelete?
     @Published var confirmNew = false
     @Published var showingNotes = false
     @Published var recordingBegan: Date?
     @Published var recorded: TimeInterval = 0
     private var reading: Task<Void, Never>?
     var hasDraft: Bool { savedURL == nil && !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var canDeleteCurrentNote: Bool {
+        archived != nil || savedURL != nil || !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
     @Published var editingTranscript = false
     @Published var renaming = false
     private var meetingID = UUID().uuidString
@@ -2302,14 +2391,75 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
         stop()
         do {
             if !transcript.isEmpty { try saveMeeting() }
-            meetingID = UUID().uuidString
-            meetingTitle = ""; transcript = ""; notes = ""; savedURL = nil
-            showingNotes = false; editingTranscript = false
-            recorded = 0
-            input.clearAndRearm()
+            resetDraftState()
             persistMeeting()
             showLibrary()
         } catch { self.error = error.localizedDescription }
+    }
+
+    func requestDelete(_ target: PendingNoteDelete) {
+        guard editingAllowed else { return }
+        pendingDeleteNote = target
+    }
+
+    func requestDeleteCurrent() {
+        guard editingAllowed else { return }
+        if let doc = archived {
+            pendingDeleteNote = .archived(doc.entry)
+        } else if let url = savedURL {
+            let entry = recent.first(where: { $0.url.standardizedFileURL == url.standardizedFileURL })
+                ?? VoiceNoteArchive(url: url, title: meetingTitle.isEmpty ? String(localized: "Meeting notes") : meetingTitle,
+                                    preview: "", modified: Date())
+            pendingDeleteNote = .archived(entry)
+        } else if !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            pendingDeleteNote = .currentDraft
+        }
+    }
+
+    func confirmDeletePendingNote() {
+        guard let target = pendingDeleteNote else { return }
+        pendingDeleteNote = nil
+        switch target {
+        case .archived(let entry): deleteNote(entry)
+        case .currentDraft: discardDraft()
+        }
+    }
+
+    func deleteNote(_ entry: VoiceNoteArchive) {
+        guard editingAllowed else { return }
+        do {
+            try VoiceNoteArchive.delete(entry.url, in: archiveDirectory)
+            let target = entry.url.standardizedFileURL
+            recent.removeAll { $0.url.standardizedFileURL == target }
+            if archived?.entry.url.standardizedFileURL == target {
+                archived = nil
+                notePage = .library
+            }
+            if savedURL?.standardizedFileURL == target {
+                stop()
+                resetDraftState()
+                try? FileManager.default.removeItem(at: draftURL)
+                notePage = .library
+            }
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func discardDraft() {
+        guard editingAllowed else { return }
+        stop()
+        resetDraftState()
+        try? FileManager.default.removeItem(at: draftURL)
+        showLibrary()
+    }
+
+    private func resetDraftState() {
+        meetingID = UUID().uuidString
+        meetingTitle = ""; transcript = ""; notes = ""; savedURL = nil
+        showingNotes = false; editingTranscript = false
+        recorded = 0
+        input.clearAndRearm()
     }
 
     private func saveMeeting() throws {

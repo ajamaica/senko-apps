@@ -89,10 +89,17 @@ internal class VoiceWorkspaceModel(
     /** Language pack waiting for consent to download over mobile data. */
     var consentLanguage by mutableStateOf<String?>(null)
         private set
+    sealed interface PendingNoteDelete {
+        data class Archived(val entry: VoiceArchiveEntry) : PendingNoteDelete
+        data object CurrentDraft : PendingNoteDelete
+    }
+
     var notePage by mutableStateOf(NotePage.LIBRARY)
     var showTranscript by mutableStateOf(true)
     var archived by mutableStateOf<VoiceMeetingDraft?>(null)
         private set
+    private var archivedEntry: VoiceArchiveEntry? = null
+    var pendingDeleteNote by mutableStateOf<PendingNoteDelete?>(null)
     var recent by mutableStateOf<List<VoiceArchiveEntry>>(emptyList())
         private set
     var elapsedSeconds by mutableIntStateOf(0)
@@ -100,6 +107,7 @@ internal class VoiceWorkspaceModel(
     private var clock: Job? = null
     private var reading: Job? = null
     val hasDraft get() = savedFile == null && transcript.isNotBlank()
+    val canDeleteCurrentNote get() = archived != null || savedFile != null || transcript.isNotBlank()
     var savedFile by mutableStateOf<File?>(null)
     val translator = if (mode == VoiceMode.TRANSLATE) VoiceTranslator(app) else null
     private var meetingId = UUID.randomUUID().toString()
@@ -437,6 +445,7 @@ internal class VoiceWorkspaceModel(
         if (running) pause()
         notePage = NotePage.LIBRARY
         archived = null
+        archivedEntry = null
         reading?.cancel()
         reading = scope.launch {
             recent = withContext(Dispatchers.IO) { meetingFiles.entries() }
@@ -455,6 +464,7 @@ internal class VoiceWorkspaceModel(
                 val document = withContext(Dispatchers.IO) { entry.read() }
                 if (notePage != NotePage.LIBRARY) return@launch
                 archived = document
+                archivedEntry = entry
                 showTranscript = document.notes.isBlank()
                 notePage = NotePage.ARCHIVE
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -524,14 +534,78 @@ internal class VoiceWorkspaceModel(
         stop()
         try {
             if (transcript.isNotBlank()) saveMeeting()
-            meetingId = UUID.randomUUID().toString()
-            title = ""; transcript = ""; notes = ""; savedFile = null
-            elapsedSeconds = 0
-            liveTranscript = ""
-            showTranscript = true
+            resetDraftState()
             persistMeeting()
             showLibrary()
         } catch (e: Exception) { error = e.localizedMessage }
+    }
+
+    fun requestDelete(target: PendingNoteDelete) {
+        if (!idle) return
+        pendingDeleteNote = target
+    }
+
+    fun requestDeleteCurrent() {
+        if (!idle) return
+        val archive = archivedEntry
+        val saved = savedFile
+        when {
+            archive != null -> pendingDeleteNote = PendingNoteDelete.Archived(archive)
+            saved != null -> {
+                val entry = recent.firstOrNull { it.file == saved }
+                    ?: VoiceArchiveEntry(saved, title.ifBlank { app.getString(R.string.voice_meeting) }, "", saved.lastModified())
+                pendingDeleteNote = PendingNoteDelete.Archived(entry)
+            }
+            transcript.isNotBlank() -> pendingDeleteNote = PendingNoteDelete.CurrentDraft
+        }
+    }
+
+    fun confirmDeletePendingNote() {
+        val target = pendingDeleteNote ?: return
+        pendingDeleteNote = null
+        when (target) {
+            is PendingNoteDelete.Archived -> deleteNote(target.entry)
+            PendingNoteDelete.CurrentDraft -> discardDraft()
+        }
+    }
+
+    fun deleteNote(entry: VoiceArchiveEntry) {
+        if (!idle) return
+        try {
+            meetingFiles.deleteArchive(entry.file)
+            val targetPath = entry.file.canonicalPath
+            recent = recent.filterNot { it.file.canonicalPath == targetPath }
+            if (archivedEntry?.file?.canonicalPath == targetPath) {
+                archived = null
+                archivedEntry = null
+                notePage = NotePage.LIBRARY
+            }
+            if (savedFile?.canonicalPath == targetPath) {
+                stop()
+                resetDraftState()
+                meetingFiles.clearDraft()
+                notePage = NotePage.LIBRARY
+            }
+        } catch (e: Exception) {
+            error = e.localizedMessage
+        }
+    }
+
+    fun discardDraft() {
+        if (!idle) return
+        stop()
+        resetDraftState()
+        try { meetingFiles.clearDraft() }
+        catch (e: Exception) { error = e.localizedMessage }
+        showLibrary()
+    }
+
+    private fun resetDraftState() {
+        meetingId = UUID.randomUUID().toString()
+        title = ""; transcript = ""; notes = ""; savedFile = null
+        elapsedSeconds = 0
+        liveTranscript = ""
+        showTranscript = true
     }
     fun close() {
         if (mode == VoiceMode.MEETING && liveTranscript.isNotBlank()) {
