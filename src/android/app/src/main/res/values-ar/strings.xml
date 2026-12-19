@@ -1888,6 +1888,11 @@
     <string name="history_conversations">المحادثات</string>
     <string name="history_your_history">سجلك</string>
     <string name="history_clear_search">مسح البحث</string>
+    <string name="history_show_apps">إظهار التطبيقات</string>
+    <string name="history_filters">المرشحات</string>
+    <string name="history_pinned_only">المثبّتة فقط</string>
+    <string name="history_group">مجموعة</string>
+    <string name="history_all_groups">كل المجموعات</string>
     <string name="history_all">الكل</string>
     <string name="history_ungrouped">غير مجمّعة</string>
     <string name="history_deselect_all">إلغاء تحديد الكل</string>

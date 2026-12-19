@@ -1716,6 +1716,11 @@
     <string name="history_conversations">Percakapan</string>
     <string name="history_your_history">Riwayat Anda</string>
     <string name="history_clear_search">Hapus pencarian</string>
+    <string name="history_show_apps">Tampilkan aplikasi</string>
+    <string name="history_filters">Filter</string>
+    <string name="history_pinned_only">Hanya yang disematkan</string>
+    <string name="history_group">Grup</string>
+    <string name="history_all_groups">Semua grup</string>
     <string name="history_all">Semua</string>
     <string name="history_ungrouped">Tanpa grup</string>
     <string name="history_deselect_all">Batalkan pilihan semua</string>

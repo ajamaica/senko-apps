@@ -1882,6 +1882,11 @@
     <string name="history_conversations">Unterhaltungen</string>
     <string name="history_your_history">Dein Verlauf</string>
     <string name="history_clear_search">Suche löschen</string>
+    <string name="history_show_apps">Apps anzeigen</string>
+    <string name="history_filters">Filter</string>
+    <string name="history_pinned_only">Nur angeheftete</string>
+    <string name="history_group">Gruppe</string>
+    <string name="history_all_groups">Alle Gruppen</string>
     <string name="history_all">Alle</string>
     <string name="history_ungrouped">Nicht gruppiert</string>
     <string name="history_deselect_all">Auswahl aufheben</string>

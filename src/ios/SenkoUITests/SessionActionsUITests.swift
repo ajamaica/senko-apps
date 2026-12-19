@@ -152,7 +152,7 @@ final class SessionActionsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Plain Text"].waitForExistence(timeout: 5))
         app.buttons["Plain Text"].tap()
         XCTAssertTrue(app.navigationBars["Export Preview"].waitForExistence(timeout: 15))
-        log.append("export two: \(texts("label IN {'Format', 'TXT', 'Sessions', '2', 'Messages'}")) copy=\(app.buttons["Copy"].exists)")
+        log.append("export two: \(texts("label IN {'Format', 'Plain Text', 'Sessions', '2', 'Messages'}")) copy=\(app.buttons["Copy"].exists)")
         // The sheet's close is the shared ✕ circle: in the bar, or in the Duo side rail when that shows.
         app.buttons["export.preview.done"].tap()
         settle()
@@ -174,15 +174,17 @@ final class SessionActionsUITests: XCTestCase {
         log.append("after move, selecting: \(app.buttons["Move"].exists)")
         record("grouped")
 
-        let chip = app.buttons["UITest Group"]
-        XCTAssertTrue(chip.waitForExistence(timeout: 5))
-        chip.tap()
+        app.buttons["history.filters"].tap()
+        let group = app.buttons["UITest Group"]
+        XCTAssertTrue(group.waitForExistence(timeout: 5))
+        group.tap()
         record("group filter")
         app.buttons["Group options"].tap()
         log.append("group options: \(["Pin group", "Unpin group", "Rename group", "New conversation in group", "Remove group, keep conversations", "Delete group & conversations"].filter { app.buttons[$0].exists })")
         app.buttons["Delete group & conversations"].tap()
         XCTAssertTrue(app.buttons["history.delete.cancel"].waitForExistence(timeout: 5))
-        log.append("delete group sheet: \(texts("label BEGINSWITH 'Delete'"))")
+        XCTAssertTrue(app.buttons["history.delete.confirm"].exists)
+        log.append("delete group sheet: \(texts("label BEGINSWITH 'Delete ' AND label ENDSWITH 'chats?'"))")
         app.buttons["history.delete.cancel"].tap()
         settle()
         app.buttons["Group options"].tap()
@@ -191,7 +193,9 @@ final class SessionActionsUITests: XCTestCase {
         log.append("dissolve alert: \(app.alerts.firstMatch.label) \(app.alerts.firstMatch.staticTexts.allElementsBoundByIndex.map { $0.label })")
         app.alerts.firstMatch.buttons["Dissolve"].tap()
         settle(2)
-        log.append("chip after dissolve: \(app.buttons["UITest Group"].exists)")
+        app.buttons["history.filters"].tap()
+        XCTAssertTrue(app.buttons["Ungrouped"].waitForExistence(timeout: 5))
+        log.append("group after dissolve: \(app.buttons["UITest Group"].exists)")
         XCTAssertEqual(log.joined(separator: "\n"), Self.selectionGolden)
     }
 
@@ -208,7 +212,7 @@ final class SessionActionsUITests: XCTestCase {
     static let selectionGolden = """
         toolbar: ["Export=on", "Move=on", "Force Sync=absent", "Delete=on"]
         selected: ["2 selected"]
-        export two: ["Format", "TXT", "Sessions", "2", "Messages", "2"] copy=false
+        export two: ["Format", "Plain Text", "Sessions", "2", "Messages", "2"] copy=false
         after export, selecting: true ["2 selected"]
         picker: Move 2 to Group
         after move, selecting: false
@@ -217,6 +221,6 @@ final class SessionActionsUITests: XCTestCase {
         group options: ["Pin group", "Rename group", "New conversation in group", "Remove group, keep conversations", "Delete group & conversations"]
         delete group sheet: ["Delete 2 chats?"]
         dissolve alert: Dissolve Group? ["Dissolve Group?", "2 sessions will move back to the main list. No session will be deleted."]
-        chip after dissolve: false
+        group after dissolve: false
         """
 }

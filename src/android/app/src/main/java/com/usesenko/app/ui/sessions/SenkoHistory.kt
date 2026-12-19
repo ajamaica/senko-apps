@@ -8,7 +8,8 @@ import com.usesenko.app.ui.components.ProactiveTag
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.ui.components.SenkoActionSize
-import com.usesenko.app.ui.components.SenkoChip
+import com.usesenko.app.ui.components.SenkoMenuCheck
+import com.usesenko.app.ui.components.SenkoMenuDivider
 import com.usesenko.app.ui.components.SenkoCircleButton
 import com.usesenko.app.ui.components.SenkoDialog
 import com.usesenko.app.ui.components.SenkoDialogAction
@@ -33,7 +34,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -72,7 +72,8 @@ import com.usesenko.app.ui.theme.SenkoIconSize
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, onOpen: (String) -> Unit, onStartTask: () -> Unit, modifier: Modifier = Modifier, resetFiltersKey: Int = 0, sidebar: Boolean = false, activeSessionId: String? = null, performHistoryAction: (() -> Unit) -> Unit = { it() }) {
+internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, onOpen: (String) -> Unit, onStartTask: () -> Unit, modifier: Modifier = Modifier, resetFiltersKey: Int = 0, sidebarHeader: (@Composable () -> Unit)? = null, activeSessionId: String? = null, performHistoryAction: (() -> Unit) -> Unit = { it() }) {
+    val sidebar = sidebarHeader != null
     val sessions by vm.displayedSessions.collectAsState()
     val folders by vm.folders.collectAsState()
     val counts by vm.folderMemberCounts.collectAsState()
@@ -84,9 +85,8 @@ internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, 
     val selecting by vm.isSelecting.collectAsState()
     val picker by vm.groupPickerRequest.collectAsState()
     val regenerating by vm.regeneratingIds.collectAsState()
-    var group by rememberSaveable { mutableStateOf<String?>(null) }
-    var pinned by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(resetFiltersKey) { group = null; pinned = false }
+    var group by rememberSaveable(resetFiltersKey) { mutableStateOf<String?>(null) }
+    var pinned by rememberSaveable(resetFiltersKey) { mutableStateOf(false) }
     var actionSession by remember { mutableStateOf<ChatSessionEntity?>(null) }
     var edit by remember { mutableStateOf<ChatSessionEntity?>(null) }
     var delete by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -99,7 +99,7 @@ internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, 
     val scope = rememberCoroutineScope()
     BackHandler(selecting) { vm.clearSelection() }
     DisposableEffect(Unit) { onDispose { vm.clearSelection() } }
-    LaunchedEffect(folders) { if (group != null && group != "ungrouped" && folders.none { it.id == group }) group = null }
+    LaunchedEffect(folders, loaded) { if (loaded && group != null && group != "ungrouped" && folders.none { it.id == group }) group = null }
     val visible = sessions.filter { s ->
         (!pinned || s.pinnedAt != null) && when(group) {
             null -> true
@@ -128,8 +128,16 @@ internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, 
             finally { exporting = false }
         }
     }
+    val hasFilters = group != null || pinned
+    val filterNames = listOfNotNull(
+        context.getString(R.string.sessionlist_section_pinned).takeIf { pinned },
+        if (group == "ungrouped") context.getString(R.string.history_ungrouped) else folders.firstOrNull { it.id == group }?.name,
+    )
     Column(modifier) {
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = if (sidebar) 20.dp else 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(
+            horizontal = if (sidebar) SenkoSpace.s16 else SenkoSpace.s18, vertical = SenkoSpace.s8,
+        )) {
+            if (sidebarHeader != null) item { sidebarHeader() }
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(if (selecting) context.getString(R.string.history_select_chats) else if (sidebar) context.getString(R.string.history_conversations) else context.getString(R.string.history_your_history), Modifier.weight(1f), style = SenkoType.title)
@@ -137,28 +145,32 @@ internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, 
                         kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
                     if (!selecting) SenkoCircleButton(Icons.Outlined.Edit, context.getString(R.string.scheduled_task_target_new), onStartTask)
                 }
-                SenkoSearchField(query, { vm.searchQuery.value = it; vm.isSearchActive.value = it.isNotBlank() },
-                    context.getString(R.string.browser_history_search), Modifier.padding(top = SenkoSpace.s8),
-                    trailing = if (query.isEmpty()) null else ({
-                        SenkoIconButton(Icons.Outlined.Close, context.getString(R.string.history_clear_search),
-                            { vm.searchQuery.value = ""; vm.isSearchActive.value = false })
-                    }))
+                Row(Modifier.fillMaxWidth().padding(top = SenkoSpace.s8),
+                    horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8), verticalAlignment = Alignment.CenterVertically) {
+                    SenkoSearchField(query, { vm.searchQuery.value = it; vm.isSearchActive.value = it.isNotBlank() },
+                        context.getString(R.string.browser_history_search), Modifier.weight(1f),
+                        trailing = if (query.isEmpty()) null else ({
+                            SenkoIconButton(Icons.Outlined.Close, context.getString(R.string.history_clear_search),
+                                { vm.searchQuery.value = ""; vm.isSearchActive.value = false })
+                        }))
+                    HistoryFilters(folders, pinned, group, { pinned = !pinned }, { group = it })
+                }
                 // Loading with no measure: the Style spinner, under the field where the bar was.
                 if (searching || !loaded) Box(Modifier.fillMaxWidth().padding(top = SenkoSpace.s8), contentAlignment = Alignment.Center) {
                     SenkoSpinner(size = SenkoControl.Spinner.small)
                 }
             }
             item {
-                Row(Modifier.heightIn(min = SenkoControl.hitArea).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
-                    SenkoChip(context.getString(R.string.history_all), Icons.Outlined.AllInbox, group == null && !pinned, { group = null; pinned = false })
-                    SenkoChip(context.getString(R.string.sessionlist_section_pinned), Icons.Outlined.PushPin, pinned, { pinned = !pinned })
-                    SenkoChip(context.getString(R.string.history_ungrouped), Icons.Outlined.FolderOpen, group == "ungrouped", { group = if (group == "ungrouped") null else "ungrouped" })
-                    folders.sortedByDescending { it.isPinned }.forEach { folder ->
-                        SenkoChip(folder.name, Icons.Outlined.Folder, group == folder.id, { group = if (group == folder.id) null else folder.id })
+                Row(Modifier.heightIn(min = SenkoSpace.s32), verticalAlignment = Alignment.CenterVertically) {
+                    val count = context.resources.getQuantityString(R.plurals.history_conversation_count, visible.size, visible.size)
+                    Text(if (selecting) context.getString(R.string.sessionlist_n_selected, selected.size)
+                        else (filterNames + count).joinToString(" · "),
+                        Modifier.weight(1f), style = SenkoType.micro,
+                        color = if (!selecting && hasFilters) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (hasFilters && !selecting) {
+                        SenkoIconButton(Icons.Outlined.Close, context.getString(R.string.history_clear_filters),
+                            { pinned = false; group = null })
                     }
-                }
-                Row(Modifier.heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (selecting) context.getString(R.string.sessionlist_n_selected, selected.size) else context.resources.getQuantityString(R.plurals.history_conversation_count, visible.size, visible.size), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (selecting) {
                         val allSelected = visible.isNotEmpty() && visible.all { it.id in selected }
                         SenkoActionButton(if (allSelected) context.getString(R.string.history_deselect_all) else context.getString(R.string.history_select_all),
@@ -240,15 +252,21 @@ internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, 
                 HorizontalDivider(thickness = SenkoBorder.hairline, color = MaterialTheme.colorScheme.outlineVariant)
             }
             if (visible.isEmpty() && loaded && !searching) item {
-                val filtered = query.isNotBlank() || pinned || group != null
+                val filtered = query.isNotBlank() || hasFilters
+                val actionTitle = when {
+                    hasFilters -> R.string.history_clear_filters
+                    filtered -> R.string.history_clear_search
+                    else -> R.string.history_start_a_task
+                }
                 SenkoSectionEmpty(
                     title = if (filtered) context.getString(R.string.history_no_matches) else context.getString(R.string.history_no_tasks_yet),
                     message = if (filtered) context.getString(R.string.history_try_another_search_or_filter) else context.getString(R.string.history_your_conversations_will_appear_here),
                     icon = if (filtered) Icons.Outlined.SearchOff else Icons.Outlined.History,
                     action = {
-                        SenkoActionButton(if (filtered) context.getString(R.string.history_clear_filters) else context.getString(R.string.history_start_a_task),
+                        SenkoActionButton(context.getString(actionTitle),
                             if (filtered) Icons.Outlined.FilterAltOff else Icons.Outlined.Edit, {
-                                if (filtered) { group = null; pinned = false; vm.searchQuery.value = ""; vm.isSearchActive.value = false }
+                                if (hasFilters) { group = null; pinned = false }
+                                else if (filtered) { vm.searchQuery.value = ""; vm.isSearchActive.value = false }
                                 else onStartTask()
                             }, kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
                     },
@@ -380,5 +398,39 @@ private fun HistorySelectionAction(title: String, icon: androidx.compose.ui.grap
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4, Alignment.CenterVertically)) {
         Icon(icon, null, Modifier.size(SenkoIconSize.large), tint = tint)
         Text(title, style = MaterialTheme.typography.labelMedium, color = tint)
+    }
+}
+
+@Composable
+private fun HistoryFilters(
+    folders: List<FolderEntity>, pinned: Boolean, group: String?,
+    togglePinned: () -> Unit, selectGroup: (String?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    fun choose(id: String?) {
+        selectGroup(id)
+        expanded = false
+    }
+    Box {
+        SenkoCircleButton(Icons.Outlined.Tune, context.getString(R.string.history_filters),
+            { expanded = true }, filled = pinned || group != null)
+        SenkoMenu(expanded, { expanded = false }, alignEnd = true) {
+            SenkoMenuItem(context.getString(R.string.done), { expanded = false })
+            SenkoMenuItem(context.getString(R.string.history_pinned_only), togglePinned,
+                icon = Icons.Outlined.PushPin, selected = pinned, check = SenkoMenuCheck.Highlight)
+            SenkoMenuDivider()
+            Text(context.getString(R.string.history_group),
+                Modifier.padding(horizontal = SenkoSpace.s16, vertical = SenkoSpace.s8),
+                style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SenkoMenuItem(context.getString(R.string.history_all_groups), { choose(null) },
+                icon = Icons.Outlined.AllInbox, selected = group == null, check = SenkoMenuCheck.Highlight)
+            SenkoMenuItem(context.getString(R.string.history_ungrouped), { choose("ungrouped") },
+                icon = Icons.Outlined.FolderOpen, selected = group == "ungrouped", check = SenkoMenuCheck.Highlight)
+            folders.sortedByDescending { it.isPinned }.forEach { folder ->
+                SenkoMenuItem(folder.name, { choose(folder.id) },
+                    icon = Icons.Outlined.Folder, selected = group == folder.id, check = SenkoMenuCheck.Highlight)
+            }
+        }
     }
 }

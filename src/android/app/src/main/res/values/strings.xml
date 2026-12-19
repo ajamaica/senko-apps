@@ -2040,6 +2040,11 @@
     <string name="history_conversations">Conversations</string>
     <string name="history_your_history">Your history</string>
     <string name="history_clear_search">Clear search</string>
+    <string name="history_show_apps">Show apps</string>
+    <string name="history_filters">Filters</string>
+    <string name="history_pinned_only">Pinned only</string>
+    <string name="history_group">Group</string>
+    <string name="history_all_groups">All groups</string>
     <string name="history_all">All</string>
     <string name="history_ungrouped">Ungrouped</string>
     <string name="history_deselect_all">Deselect all</string>

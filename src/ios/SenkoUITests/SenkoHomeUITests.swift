@@ -8,6 +8,55 @@ final class SenkoHomeUITests: XCTestCase {
     }
 
     @MainActor
+    func testSidebarAppsAndHistoryFilters() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                                "-launchScreen", "3", "-permissionWelcomeCompletedV2", "YES",
+                                "-cloudSync.v2.enabled", "NO", "--uitest-history"]
+        app.launch()
+        let window = app.windows.firstMatch
+        try XCTSkipUnless(min(window.frame.width, window.frame.height) >= 600, "Needs a wide sidebar")
+        let apps = app.buttons["sidebar.apps"]
+        XCTAssertTrue(apps.waitForExistence(timeout: 20))
+        let camera = app.buttons["sidebar.home.camera"]
+        XCTAssertFalse(camera.exists)
+        let filters = app.buttons["history.filters"]
+        let filterY = filters.frame.minY
+        apps.tap()
+        for tool in ["camera", "browser", "files", "voice", "office", "production"] {
+            XCTAssertTrue(app.buttons["sidebar.home." + tool].waitForExistence(timeout: 3))
+        }
+        let menu = XCTAttachment(screenshot: app.screenshot())
+        menu.name = "Sidebar apps"
+        menu.lifetime = .keepAlways
+        add(menu)
+        app.buttons["sidebar.home.browser"].tap()
+        XCTAssertTrue(app.textFields["browser.address"].waitForExistence(timeout: 10))
+        app.buttons["Close browser"].tap()
+        XCTAssertTrue(camera.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(filters.frame.minY, filterY, accuracy: 1)
+        let search = app.textFields["Search conversations and messages"]
+        search.tap()
+        search.typeText("Gamma")
+        filters.tap()
+        app.buttons["Pinned only"].tap()
+        app.buttons["Ungrouped"].tap()
+        XCTAssertTrue(app.staticTexts["No matches"].waitForExistence(timeout: 5))
+        app.buttons["history.clearFilters"].tap()
+        XCTAssertEqual(search.value as? String, "Gamma")
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "History conversation "))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(rows.firstMatch.label.contains("Gamma"))
+        app.buttons["Clear search"].tap()
+        rows.firstMatch.tap()
+        XCTAssertTrue(app.buttons["Home"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Home"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Start task"].waitForExistence(timeout: 5))
+        XCTAssertFalse(camera.exists)
+    }
+
+    @MainActor
     func testWideHomeAndChatKeepInputsBesideHistory() throws {
         XCUIDevice.shared.orientation = .portrait
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -1328,15 +1377,19 @@ final class SenkoHomeUITests: XCTestCase {
     @MainActor
     func testHistoryOrganizationStaysInNewInterface() throws {
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3", "-permissionWelcomeCompletedV2", "YES"]
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                                "-launchScreen", "3", "-permissionWelcomeCompletedV2", "YES",
+                                "-cloudSync.v2.enabled", "NO", "--uitest-history"]
         app.launch()
         XCTAssertTrue(app.buttons["Open history"].waitForExistence(timeout: 20))
         app.buttons["Open history"].tap()
         XCTAssertTrue(app.staticTexts["Your history"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["Organize conversations"].exists)
         XCTAssertTrue(app.textFields["Search history"].exists)
-        app.buttons["Pinned"].tap()
-        app.buttons["All"].tap()
+        app.buttons["history.filters"].tap()
+        app.buttons["Pinned only"].tap()
+        app.buttons["Done"].tap()
+        app.buttons["history.clearFilters"].tap()
         XCTAssertFalse(app.buttons["Select"].exists)
         let firstConversation = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "History conversation ")).firstMatch
         guard firstConversation.waitForExistence(timeout: 5) else {

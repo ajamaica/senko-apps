@@ -70,12 +70,13 @@ class NativeChatSplitTest {
                     Box(Modifier.fillMaxSize()) {
                         Box(Modifier.requiredSize(size.width.dp, size.height.dp)) {
                             ChatSplitScaffold(initial,
-                                listPane = { selected, draft, select ->
+                                listPane = { selected, draft, select, toggle ->
                                     var count by rememberSaveable { mutableIntStateOf(0) }
                                     val focus = remember { FocusRequester() }
                                     SideEffect { highlighted = selected; placeholder = draft; keyboard = focus }
                                     Column(Modifier.fillMaxSize()) {
                                         Text("History count $count")
+                                        if (toggle != null) Button(onClick = toggle) { Text("Hide sidebar") }
                                         Button(onClick = { count++ }) { Text("Bump history") }
                                         Button(onClick = { select("fixture-A") }) { Text("Open A") }
                                         Button(onClick = { select("fixture-B") }) { Text("Open B") }
@@ -148,7 +149,7 @@ class NativeChatSplitTest {
         assertEquals(360f, listWidth(), 1f / pixelsPerDp)
         click("Move B")
         val before = detailMounts
-        click("Toggle sidebar")
+        click("Hide sidebar")
         divider().assertDoesNotExist()
         visible(ui.onNodeWithText("Collapsed true"))
         assertEquals(before, detailMounts)

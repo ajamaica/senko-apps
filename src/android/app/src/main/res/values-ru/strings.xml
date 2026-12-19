@@ -1890,6 +1890,11 @@
     <string name="history_conversations">Беседы</string>
     <string name="history_your_history">Ваша история</string>
     <string name="history_clear_search">Очистить поиск</string>
+    <string name="history_show_apps">Показать приложения</string>
+    <string name="history_filters">Фильтры</string>
+    <string name="history_pinned_only">Только закреплённые</string>
+    <string name="history_group">Группа</string>
+    <string name="history_all_groups">Все группы</string>
     <string name="history_all">Все</string>
     <string name="history_ungrouped">Без группы</string>
     <string name="history_deselect_all">Снять выделение</string>

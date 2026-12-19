@@ -1882,6 +1882,11 @@
     <string name="history_conversations">Conversas</string>
     <string name="history_your_history">Seu histórico</string>
     <string name="history_clear_search">Limpar pesquisa</string>
+    <string name="history_show_apps">Mostrar apps</string>
+    <string name="history_filters">Filtros</string>
+    <string name="history_pinned_only">Somente fixadas</string>
+    <string name="history_group">Grupo</string>
+    <string name="history_all_groups">Todos os grupos</string>
     <string name="history_all">Todas</string>
     <string name="history_ungrouped">Sem grupo</string>
     <string name="history_deselect_all">Desmarcar tudo</string>
