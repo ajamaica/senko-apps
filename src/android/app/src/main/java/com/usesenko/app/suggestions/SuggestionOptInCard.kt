@@ -57,6 +57,7 @@ internal object SuggestionOptInActions {
         context: Context,
         cancel: SuggestionKind? = null,
         cancelAll: Boolean = false,
+        onComplete: (() -> Unit)? = null,
         write: ((SuggestionSettings) -> Unit)? = null,
     ) {
         val app = context.applicationContext
@@ -67,6 +68,7 @@ internal object SuggestionOptInActions {
                 else if (cancel != null) SuggestionScheduler.cancel(app, cancel)
                 SuggestionScheduler.replan(app)
             }
+            onComplete?.invoke()
         }
     }
 
@@ -97,7 +99,10 @@ internal fun rememberSuggestionTurnOn(onDone: () -> Unit): () -> Unit {
         done()
     }
     return {
-        SuggestionOptInActions.replanAsync(context) { it.enabled = true }
+        SuggestionOptInActions.replanAsync(context) {
+            it.enabled = true
+            it.clearPause()
+        }
         val permission = Manifest.permission.POST_NOTIFICATIONS
         val canAsk = Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED

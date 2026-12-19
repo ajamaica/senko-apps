@@ -134,4 +134,32 @@ class SuggestionSettingsTest {
             settings.planned,
         )
     }
+
+    @Test fun tryThisAnchorPersistsAndClearPauseResetsMisses() {
+        val first = 1_800_000_000_000L
+        val later = first + 3 * 86_400_000L
+        assertEquals(first, settings.ensureTryThisAnchor(first))
+        assertEquals(first, settings.ensureTryThisAnchor(later))
+
+        settings.history = SuggestionHistory(
+            misses = mapOf("try-this" to 1),
+            pausedUntil = mapOf("try-this" to later, "pick-up" to later),
+        )
+        settings.clearPause(SuggestionKind.TRY_THIS)
+        assertFalse("try-this" in settings.history.misses)
+        assertFalse("try-this" in settings.history.pausedUntil)
+        assertEquals(later, settings.history.pausedUntil["pick-up"])
+
+        settings.clearPause()
+        assertTrue(settings.history.pausedUntil.isEmpty())
+    }
+
+    @Test fun nextPlannedReturnsEarliestFutureSuggestion() {
+        val now = 1_800_000_000_000L
+        val past = PlannedSuggestion(SuggestionKind.TRY_THIS, now - 60_000L, taskId = "web")
+        val soon = PlannedSuggestion(SuggestionKind.PICK_UP, now + 3_600_000L, sessionId = "c1")
+        val later = PlannedSuggestion(SuggestionKind.TOMORROW_BRIEF, now + 7_200_000L, eventCount = 2)
+        settings.planned = listOf(later, past, soon)
+        assertEquals(soon, settings.nextPlanned(now))
+    }
 }

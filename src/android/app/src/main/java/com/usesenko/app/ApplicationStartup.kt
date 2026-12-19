@@ -327,7 +327,10 @@ class SenkoApp : Application(), ImageLoaderFactory {
             this, chatRepository, backgroundSettingsRepository, ::isAppForeground)
         SessionActivityTracker.setCompletionListener { sessionId, failed ->
             backgroundTaskNotifier.notifyTaskCompleted(sessionId, failed)
-            replanSuggestions()
+            safelyInBackground("Suggestion replan") {
+                com.usesenko.app.suggestions.SuggestionScheduler.recordRoutineUseFromSession(this, sessionId)
+                com.usesenko.app.suggestions.SuggestionScheduler.replan(this)
+            }
         }
         val confirmations = ConfigConfirmNotifier(this, backgroundSettingsRepository, ::isAppForeground)
         ConfigConfirmationGate.backgroundNotifier = confirmations::notifyIfBackgrounded

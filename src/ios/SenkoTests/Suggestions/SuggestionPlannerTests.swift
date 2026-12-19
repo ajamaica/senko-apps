@@ -134,14 +134,36 @@ final class SuggestionPlannerTests: XCTestCase {
         XCTAssertTrue(kinds(plan, .pickUp).isEmpty)
     }
 
-    func testP12TryThisOnDayFiveAndTwelve() {
-        let plan = SuggestionPlanner.plan(inputs(tryThisCandidates: ["agenda", "weather", "web"]), history: .init())
-        XCTAssertEqual(plan.count, 2)
-        XCTAssertEqual(plan[0].kind, .tryThis)
-        XCTAssertEqual(plan[0].fireAt, at(day: 5, hour: 11))
-        XCTAssertEqual(plan[0].taskId, "agenda")
-        XCTAssertEqual(plan[1].fireAt, at(day: 12, hour: 11))
-        XCTAssertEqual(plan[1].taskId, "weather")
+    func testP12TryThisSchedulesNextDayFirstAndEveryFiveDaysAfter() {
+        // First time after opting in: tomorrow at 11:00, then 5 days later.
+        let initial = SuggestionPlanner.plan(inputs(tryThisCandidates: ["agenda", "weather", "web"]), history: .init())
+        XCTAssertEqual(initial.count, 2)
+        XCTAssertEqual(initial[0].kind, .tryThis)
+        XCTAssertEqual(initial[0].fireAt, at(day: 1, hour: 11))
+        XCTAssertEqual(initial[0].taskId, "agenda")
+        XCTAssertEqual(initial[1].fireAt, at(day: 6, hour: 11))
+        XCTAssertEqual(initial[1].taskId, "weather")
+
+        // After one has fired, subsequent ideas pace at +5 and +12 days from the last try-this delivery.
+        var history = SuggestionHistory()
+        history.deliveries = [.init(kind: .tryThis, fireAt: at(day: -2, hour: 11), key: "agenda", tapped: true, settled: true)]
+        let ongoing = SuggestionPlanner.plan(inputs(tryThisCandidates: ["weather", "web"]), history: history)
+        XCTAssertEqual(ongoing.count, 2)
+        XCTAssertEqual(ongoing[0].fireAt, at(day: 3, hour: 11))
+        XCTAssertEqual(ongoing[0].taskId, "weather")
+        XCTAssertEqual(ongoing[1].fireAt, at(day: 10, hour: 11))
+        XCTAssertEqual(ongoing[1].taskId, "web")
+    }
+
+    func testTryThisOverdueAnchorClampsToNextElevenAm() {
+        let morning = at(day: 0, hour: 9)
+        let morningPlan = SuggestionPlanner.plan(
+            inputs(now: morning, lastUse: at(day: -4, hour: 10), tryThisCandidates: ["web"]), history: .init())
+        XCTAssertEqual(kinds(morningPlan, .tryThis).map(\.fireAt), [at(day: 0, hour: 11)])
+
+        let afternoonPlan = SuggestionPlanner.plan(
+            inputs(now: now, lastUse: at(day: -4, hour: 10), tryThisCandidates: ["web"]), history: .init())
+        XCTAssertEqual(kinds(afternoonPlan, .tryThis).map(\.fireAt), [at(day: 1, hour: 11)])
     }
 
     func testP13BriefWinsDayAndRoutineMovesOn() {
@@ -159,7 +181,7 @@ final class SuggestionPlannerTests: XCTestCase {
         let plan = SuggestionPlanner.plan(
             inputs(eventCounts: [dayStart(1): 3], tryThisCandidates: ["agenda"]), history: .init())
         XCTAssertEqual(kinds(plan, .tomorrowBrief).first?.fireAt, at(day: 0, hour: 20))
-        XCTAssertEqual(kinds(plan, .tryThis).first?.fireAt, at(day: 5, hour: 11))
+        XCTAssertEqual(kinds(plan, .tryThis).first?.fireAt, at(day: 1, hour: 11))
     }
 
     func testP15DisabledKindIsSkippedOthersUnaffected() {
@@ -277,13 +299,13 @@ final class SuggestionPlannerTests: XCTestCase {
     }
 
     // B4: displacement.
-    func testDisplacedTryThisIsDropped() {
-        // Day 5 holds both a brief (day 6 is busy) and the first try-this.
+    func testDisplacedTryThisSlidesToNextFreeDay() {
+        // Day 1 holds both a brief (day 2 is busy) and the first try-this; the try-this slides to day 2.
         let plan = SuggestionPlanner.plan(
-            inputs(eventCounts: [dayStart(6): 3], tryThisCandidates: ["web", "research"]), history: .init())
-        XCTAssertEqual(kinds(plan, .tomorrowBrief).map(\.fireAt), [at(day: 5, hour: 20)])
-        XCTAssertEqual(kinds(plan, .tryThis).map(\.fireAt), [at(day: 12, hour: 11)], "day 5's try-this is not moved")
-        XCTAssertEqual(kinds(plan, .tryThis).map(\.taskId), ["research"])
+            inputs(eventCounts: [dayStart(2): 3], tryThisCandidates: ["web", "research"]), history: .init())
+        XCTAssertEqual(kinds(plan, .tomorrowBrief).map(\.fireAt), [at(day: 1, hour: 20)])
+        XCTAssertEqual(kinds(plan, .tryThis).map(\.fireAt), [at(day: 2, hour: 11), at(day: 6, hour: 11)])
+        XCTAssertEqual(kinds(plan, .tryThis).map(\.taskId), ["web", "research"])
     }
 
     func testDisplacedPickUpMovesToTheNextFreeDay() {
@@ -352,15 +374,24 @@ final class SuggestionPlannerTests: XCTestCase {
         assertWallClock(kinds(plan, .makeRoutine).first, ny, hour: 9)
         XCTAssertTrue(ny.isDate(kinds(plan, .makeRoutine)[0].fireAt, inSameDayAs: local(0, 12)))
 
-        // try-this on day 5 lands on the transition day at 11:00.
-        let lapse = local(-5, 10)
+        // try-this lands on the transition day at 11:00 (both initial opt-in and post-delivery cadence).
         plan = SuggestionPlanner.plan(
-            inputs(now: start, calendar: ny, lastUse: lapse, tryThisCandidates: ["agenda", "weather"]),
+            inputs(now: start, calendar: ny, lastUse: start, tryThisCandidates: ["agenda", "weather"]),
             history: .init())
         let tries = kinds(plan, .tryThis)
         XCTAssertEqual(tries.count, 2)
         XCTAssertTrue(ny.isDate(tries[0].fireAt, inSameDayAs: local(0, 12)))
         for t in tries { assertWallClock(t, ny, hour: 11) }
+
+        var priorTry = SuggestionHistory()
+        priorTry.deliveries = [.init(kind: .tryThis, fireAt: local(-5, 11), key: "web", tapped: true, settled: true)]
+        plan = SuggestionPlanner.plan(
+            inputs(now: start, calendar: ny, lastUse: start, tryThisCandidates: ["agenda", "weather"]),
+            history: priorTry)
+        let recurringTries = kinds(plan, .tryThis)
+        XCTAssertEqual(recurringTries.count, 2)
+        XCTAssertTrue(ny.isDate(recurringTries[0].fireAt, inSameDayAs: local(0, 12)))
+        for t in recurringTries { assertWallClock(t, ny, hour: 11) }
 
         // Briefs at 20:00; pick-up moved to 09:00 on the transition day (24 h is elapsed time).
         let chat = SuggestionInputs.LastChat(id: "c1", title: "T", lastMessageAt: local(-1, 8), endedOpen: true)
@@ -376,7 +407,7 @@ final class SuggestionPlannerTests: XCTestCase {
         for d in -1...16 { counts[ny.startOfDay(for: local(d, 12))] = 3 }
         plan = SuggestionPlanner.plan(
             inputs(now: start, calendar: ny, eventCounts: counts, taskUses: ["agenda": uses(22)],
-                   routineCandidates: ["agenda"], lastChat: chat, lastUse: lapse,
+                   routineCandidates: ["agenda"], lastChat: chat, lastUse: start,
                    tryThisCandidates: ["web", "research"]),
             history: .init())
         XCTAssertGreaterThan(plan.count, 3)

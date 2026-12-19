@@ -91,4 +91,27 @@ class TaskUseLogTest {
         assertEquals(setOf("web"), TaskUseLog(prefs).everUsed())
         assertTrue(prefs.contains("task_uses_v1") && prefs.contains("task_ever_used_v1"))
     }
+
+    @Test fun inferredRoutineTaskIdMatchesReadOnlyAsksOnly() {
+        assertEquals("weather", SuggestionTaskFacts.inferredRoutineTaskId("What's the weather today?"))
+        assertEquals("agenda", SuggestionTaskFacts.inferredRoutineTaskId("Check my schedule for today"))
+        assertEquals("device", SuggestionTaskFacts.inferredRoutineTaskId("How much battery do I have?"))
+        assertEquals("location", SuggestionTaskFacts.inferredRoutineTaskId("Where am I right now?"))
+        assertEquals(
+            "custom-1",
+            SuggestionTaskFacts.inferredRoutineTaskId("Morning digest", listOf("custom-1" to "Morning digest")),
+        )
+        assertNull(SuggestionTaskFacts.inferredRoutineTaskId("Add a dentist appointment to my calendar"))
+        assertNull(SuggestionTaskFacts.inferredRoutineTaskId("Write me a poem about rain"))
+    }
+
+    @Test fun recordFromChatDeduplicatesRecentChipTap() {
+        val log = TaskUseLog(FakePrefs())
+        val now = 1_800_000_000_000L
+        log.record("agenda", now)
+        log.recordFromChat("agenda", now + 30_000L)
+        assertEquals(1, log.uses(now - 60_000L)["agenda"]?.size)
+        log.recordFromChat("agenda", now + 10 * 60_000L)
+        assertEquals(2, log.uses(now - 60_000L)["agenda"]?.size)
+    }
 }

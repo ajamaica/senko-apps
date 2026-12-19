@@ -105,9 +105,30 @@ object SuggestionScheduler {
     private fun granted(context: Context, permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
+    /** Records a repeated manual ask from a completed chat so "Offer routines" sees regular chats too. */
+    fun recordRoutineUseFromSession(context: Context, sessionId: String) {
+        val app = context.applicationContext
+        val repository = (app as? SenkoApp)?.chatRepositoryOrNull ?: return
+        runCatching {
+            runBlocking {
+                val session = repository.dao.getSession(sessionId) ?: return@runBlocking
+                if (session.source != null) return@runBlocking
+                val rows = repository.loadMessages(sessionId).sortedBy { it.sortOrder }
+                val userRows = rows.filter { it.role == "user" }
+                if (userRows.size != 1) return@runBlocking
+                val prompt = textOf(userRows.first().partsJson) ?: return@runBlocking
+                val taskId = SuggestionTaskFacts.inferredRoutineTaskId(prompt) ?: return@runBlocking
+                synchronized(SuggestionSettings.lock) {
+                    TaskUseLog(app.getSharedPreferences(SuggestionSettings.FILE, Context.MODE_PRIVATE)).recordFromChat(taskId)
+                }
+            }
+        }.onFailure { AppLogger.warning(TAG, "Routine inference failed: ${it.message}") }
+    }
+
     /** Everything the planner reads from the device. [SuggestionInputs.enabled] is a placeholder; the caller sets it under the lock. */
     private fun gatherInputs(context: Context, now: Long): SuggestionInputs {
         val zone = ZoneId.systemDefault()
+        val settings = SuggestionSettings(context)
         val log = TaskUseLog(context.getSharedPreferences(SuggestionSettings.FILE, Context.MODE_PRIVATE))
         val uses = log.uses(now - 14 * DAY_MS)
         // First task wins an id clash, as in a lookup by id.
@@ -115,14 +136,17 @@ object SuggestionScheduler {
         val scheduledPrompts = runCatching { ScheduledTaskStore(context).all().map { it.prompt }.toSet() }.getOrDefault(emptySet())
         val hasAccess = { access: TaskAccess -> accessGranted(context, access) }
         val routines = SuggestionCandidates.routines(uses, taskPrompts, scheduledPrompts, hasAccess)
-        // An unlocked read: the history is only used to skip tasks already offered.
-        val tryThis = SuggestionCandidates.tryThis(taskPrompts.keys, log.everUsed(), SuggestionSettings(context).history, hasAccess)
+        // An unlocked read: the history is only used to skip tasks already offered and past pick-ups.
+        val history = settings.history
+        val tryThis = SuggestionCandidates.tryThis(taskPrompts.keys, log.everUsed(), history, hasAccess)
+        val deliveredPickUps = history.deliveries.filter { it.kind == SuggestionKind.PICK_UP }.mapNotNull { it.key }.toSet()
+        val anchor = synchronized(SuggestionSettings.lock) { settings.ensureTryThisAnchor(now) }
         return SuggestionInputs(
             now = now, zone = zone, enabled = emptySet(),
             eventCounts = eventCounts(context, now, zone),
             taskUses = uses, routineCandidates = routines,
-            lastChat = lastChat(context),
-            lastUse = now, tryThisCandidates = tryThis,
+            lastChat = lastChat(context, now, deliveredPickUps),
+            lastUse = anchor, tryThisCandidates = tryThis,
         )
     }
 
@@ -160,16 +184,24 @@ object SuggestionScheduler {
         return SuggestionEventCounts.perDay(instances, today, SuggestionPlanner.HORIZON_DAYS, zone)
     }
 
-    /** The most recently updated chat that has messages. */
-    private fun lastChat(context: Context): LastChat? {
+    /** The most recently updated chat within the pick-up window that ended open and has not already been nudged. */
+    private fun lastChat(context: Context, now: Long, deliveredIds: Set<String>): LastChat? {
         val repository = (context.applicationContext as? SenkoApp)?.chatRepositoryOrNull ?: return null
+        val cutoff = now - 3 * DAY_MS
         return runCatching {
             runBlocking {
-                for (session in repository.dao.listSessions().sortedByDescending { it.updatedAt }) {
+                val recent = repository.dao.listSessions()
+                    .filter { it.updatedAt >= cutoff && it.id !in deliveredIds }
+                    .sortedByDescending { it.updatedAt }
+                    .take(20)
+                for (session in recent) {
                     val rows = repository.loadMessages(session.id).sortedBy { it.sortOrder }
                     val last = rows.lastOrNull() ?: continue
+                    if (last.createdAt < cutoff) continue
                     val messages = rows.map { SuggestionChatRule.Row(it.role == "assistant", textOf(it.partsJson)) }
-                    return@runBlocking LastChat(session.id, session.title.orEmpty(), last.createdAt, SuggestionChatRule.endedOpen(messages))
+                    if (SuggestionChatRule.endedOpen(messages)) {
+                        return@runBlocking LastChat(session.id, session.title.orEmpty(), last.createdAt, true)
+                    }
                 }
                 null
             }

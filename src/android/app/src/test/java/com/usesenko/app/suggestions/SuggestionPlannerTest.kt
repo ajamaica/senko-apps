@@ -130,14 +130,34 @@ class SuggestionPlannerTest {
         assertTrue(kinds(plan, SuggestionKind.PICK_UP).isEmpty())
     }
 
-    @Test fun p12TryThisOnDayFiveAndTwelve() {
-        val plan = SuggestionPlanner.plan(inputs(tryThisCandidates = listOf("agenda", "weather", "web")), SuggestionHistory())
-        assertEquals(2, plan.size)
-        assertEquals(SuggestionKind.TRY_THIS, plan[0].kind)
-        assertEquals(at(5, 11), plan[0].fireAt)
-        assertEquals("agenda", plan[0].taskId)
-        assertEquals(at(12, 11), plan[1].fireAt)
-        assertEquals("weather", plan[1].taskId)
+    @Test fun p12TryThisSchedulesNextDayFirstAndEveryFiveDaysAfter() {
+        val initial = SuggestionPlanner.plan(inputs(tryThisCandidates = listOf("agenda", "weather", "web")), SuggestionHistory())
+        assertEquals(2, initial.size)
+        assertEquals(SuggestionKind.TRY_THIS, initial[0].kind)
+        assertEquals(at(1, 11), initial[0].fireAt)
+        assertEquals("agenda", initial[0].taskId)
+        assertEquals(at(6, 11), initial[1].fireAt)
+        assertEquals("weather", initial[1].taskId)
+
+        val history = SuggestionHistory(deliveries = listOf(
+            SuggestionHistory.Delivery(SuggestionKind.TRY_THIS, at(-2, 11), "agenda", tapped = true, settled = true)))
+        val ongoing = SuggestionPlanner.plan(inputs(tryThisCandidates = listOf("weather", "web")), history)
+        assertEquals(2, ongoing.size)
+        assertEquals(at(3, 11), ongoing[0].fireAt)
+        assertEquals("weather", ongoing[0].taskId)
+        assertEquals(at(10, 11), ongoing[1].fireAt)
+        assertEquals("web", ongoing[1].taskId)
+    }
+
+    @Test fun tryThisOverdueAnchorClampsToNextElevenAm() {
+        val morning = at(0, 9)
+        val morningPlan = SuggestionPlanner.plan(
+            inputs(now = morning, lastUse = at(-4, 10), tryThisCandidates = listOf("web")), SuggestionHistory())
+        assertEquals(listOf(at(0, 11)), kinds(morningPlan, SuggestionKind.TRY_THIS).map { it.fireAt })
+
+        val afternoonPlan = SuggestionPlanner.plan(
+            inputs(now = now, lastUse = at(-4, 10), tryThisCandidates = listOf("web")), SuggestionHistory())
+        assertEquals(listOf(at(1, 11)), kinds(afternoonPlan, SuggestionKind.TRY_THIS).map { it.fireAt })
     }
 
     @Test fun p13BriefWinsDayAndRoutineMovesOn() {
@@ -155,7 +175,7 @@ class SuggestionPlannerTest {
         val plan = SuggestionPlanner.plan(
             inputs(eventCounts = mapOf(dayStart(1) to 3), tryThisCandidates = listOf("agenda")), SuggestionHistory())
         assertEquals(at(0, 20), kinds(plan, SuggestionKind.TOMORROW_BRIEF).firstOrNull()?.fireAt)
-        assertEquals(at(5, 11), kinds(plan, SuggestionKind.TRY_THIS).firstOrNull()?.fireAt)
+        assertEquals(at(1, 11), kinds(plan, SuggestionKind.TRY_THIS).firstOrNull()?.fireAt)
     }
 
     @Test fun p15DisabledKindIsSkippedOthersUnaffected() {
@@ -257,14 +277,22 @@ class SuggestionPlannerTest {
         assertWallClock(kinds(plan, SuggestionKind.MAKE_ROUTINE).firstOrNull(), ny, 9)
         assertEquals(transitionDay, nyDate(kinds(plan, SuggestionKind.MAKE_ROUTINE)[0].fireAt))
 
-        // try-this on day 5 lands on the transition day at 11:00.
-        val lapse = local(-5, 10)
+        // try-this lands on the transition day at 11:00 (both initial opt-in and post-delivery cadence).
         plan = SuggestionPlanner.plan(
-            inputs(now = start, zone = ny, lastUse = lapse, tryThisCandidates = listOf("agenda", "weather")), SuggestionHistory())
+            inputs(now = start, zone = ny, lastUse = start, tryThisCandidates = listOf("agenda", "weather")), SuggestionHistory())
         val tries = kinds(plan, SuggestionKind.TRY_THIS)
         assertEquals(2, tries.size)
         assertEquals(transitionDay, nyDate(tries[0].fireAt))
         for (t in tries) assertWallClock(t, ny, 11)
+
+        val priorTry = SuggestionHistory(deliveries = listOf(
+            SuggestionHistory.Delivery(SuggestionKind.TRY_THIS, local(-5, 11), "web", tapped = true, settled = true)))
+        plan = SuggestionPlanner.plan(
+            inputs(now = start, zone = ny, lastUse = start, tryThisCandidates = listOf("agenda", "weather")), priorTry)
+        val recurringTries = kinds(plan, SuggestionKind.TRY_THIS)
+        assertEquals(2, recurringTries.size)
+        assertEquals(transitionDay, nyDate(recurringTries[0].fireAt))
+        for (t in recurringTries) assertWallClock(t, ny, 11)
 
         // Briefs at 20:00; pick-up moved to 09:00 on the transition day (24 h is elapsed time).
         val chat = LastChat("c1", "T", local(-1, 8), true)
@@ -278,7 +306,7 @@ class SuggestionPlannerTest {
         val counts = (-1..16).associate { nyDate(local(it, 12)) to 3 }
         plan = SuggestionPlanner.plan(
             inputs(now = start, zone = ny, eventCounts = counts, taskUses = mapOf("agenda" to uses(22)),
-                routineCandidates = setOf("agenda"), lastChat = chat, lastUse = lapse,
+                routineCandidates = setOf("agenda"), lastChat = chat, lastUse = start,
                 tryThisCandidates = listOf("web", "research")), SuggestionHistory())
         assertTrue(plan.size > 3)
         assertEquals(plan.size, plan.map { nyDate(it.fireAt) }.toSet().size)
@@ -360,13 +388,13 @@ class SuggestionPlannerTest {
     }
 
     // B4: displacement.
-    @Test fun displacedTryThisIsDropped() {
-        // Day 5 holds both a brief (day 6 is busy) and the first try-this.
+    @Test fun displacedTryThisSlidesToNextFreeDay() {
+        // Day 1 holds both a brief (day 2 is busy) and the first try-this; the try-this slides to day 2.
         val plan = SuggestionPlanner.plan(
-            inputs(eventCounts = mapOf(dayStart(6) to 3), tryThisCandidates = listOf("web", "research")), SuggestionHistory())
-        assertEquals(listOf(at(5, 20)), kinds(plan, SuggestionKind.TOMORROW_BRIEF).map { it.fireAt })
-        assertEquals("day 5's try-this is not moved", listOf(at(12, 11)), kinds(plan, SuggestionKind.TRY_THIS).map { it.fireAt })
-        assertEquals(listOf("research"), kinds(plan, SuggestionKind.TRY_THIS).map { it.taskId })
+            inputs(eventCounts = mapOf(dayStart(2) to 3), tryThisCandidates = listOf("web", "research")), SuggestionHistory())
+        assertEquals(listOf(at(1, 20)), kinds(plan, SuggestionKind.TOMORROW_BRIEF).map { it.fireAt })
+        assertEquals(listOf(at(2, 11), at(6, 11)), kinds(plan, SuggestionKind.TRY_THIS).map { it.fireAt })
+        assertEquals(listOf("web", "research"), kinds(plan, SuggestionKind.TRY_THIS).map { it.taskId })
     }
 
     @Test fun displacedPickUpMovesToTheNextFreeDay() {

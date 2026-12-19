@@ -2,6 +2,16 @@
 
 package com.usesenko.app.ui.settings
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.BatteryFull
@@ -24,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -173,20 +184,66 @@ private fun BackgroundProgress(controller: BackgroundActivitySettingsModel, disp
 private fun SuggestionsGroup(notificationsAllowed: Boolean) {
     val context = LocalContext.current
     val settings = remember(context) { SuggestionSettings(context) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var masterOn by remember { mutableStateOf(settings.enabled) }
     val kindStates = remember { SuggestionKind.entries.associateWith { mutableStateOf(settings.isOn(it)) } }
+    fun readCalendarGranted(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+    var calendarGranted by remember { mutableStateOf(readCalendarGranted()) }
+    var nextPlannedAt by remember { mutableStateOf(settings.nextPlanned()?.fireAt) }
+    fun refreshStatus() {
+        calendarGranted = readCalendarGranted()
+        nextPlannedAt = settings.nextPlanned()?.fireAt
+    }
+    fun refreshStatusOnMain() { mainHandler.post { refreshStatus() } }
+    val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        calendarGranted = granted || readCalendarGranted()
+        if (!calendarGranted) {
+            runCatching {
+                context.startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        }
+        SuggestionOptInActions.replanAsync(context, onComplete = ::refreshStatusOnMain)
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshStatus()
+                if (masterOn) SuggestionOptInActions.replanAsync(context, onComplete = ::refreshStatusOnMain)
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     // Turning on always turns suggestions on; a missing permission is asked for, or, when it was already
     // denied, the app's notification settings open. The footer says when notifications are off.
-    val turnOn = rememberSuggestionTurnOn { masterOn = true }
+    val turnOn = rememberSuggestionTurnOn {
+        masterOn = true
+        SuggestionOptInActions.replanAsync(context, onComplete = ::refreshStatusOnMain)
+    }
     // Notifications granted again in system settings: the alarms were cleared while they were off.
     var wasAllowed by remember { mutableStateOf(notificationsAllowed) }
     LaunchedEffect(notificationsAllowed) {
-        if (notificationsAllowed && !wasAllowed && masterOn) SuggestionOptInActions.replanAsync(context)
+        if (notificationsAllowed && !wasAllowed && masterOn) {
+            SuggestionOptInActions.replanAsync(context, onComplete = ::refreshStatusOnMain)
+        }
         wasAllowed = notificationsAllowed
     }
+    val nextPlannedLabel = nextPlannedAt?.takeIf { masterOn && notificationsAllowed }?.let { whenMs ->
+        val formatted = DateUtils.formatDateTime(
+            context, whenMs,
+            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_TIME,
+        )
+        stringResource(R.string.suggestion_settings_next_planned, formatted)
+    }
+    val briefOn by kindStates.getValue(SuggestionKind.TOMORROW_BRIEF)
     SettingsGroup(
         header = stringResource(R.string.suggestion_settings_header),
-        footer = if (notificationsAllowed) null else stringResource(R.string.suggestion_settings_notifications_off),
+        footer = if (!notificationsAllowed) stringResource(R.string.suggestion_settings_notifications_off) else nextPlannedLabel,
     ) {
         SwitchRow(
             icon = Icons.Outlined.NotificationsActive,
@@ -199,7 +256,9 @@ private fun SuggestionsGroup(notificationsAllowed: Boolean) {
                     turnOn()
                 } else {
                     masterOn = false
-                    SuggestionOptInActions.replanAsync(context, cancelAll = true) { it.enabled = false }
+                    SuggestionOptInActions.replanAsync(context, cancelAll = true, onComplete = ::refreshStatusOnMain) {
+                        it.enabled = false
+                    }
                 }
             },
         )
@@ -225,8 +284,23 @@ private fun SuggestionsGroup(notificationsAllowed: Boolean) {
                 enabled = masterOn,
                 onCheckedChange = { value ->
                     on = value
-                    SuggestionOptInActions.replanAsync(context, cancel = if (value) null else kind) { it.set(kind, value) }
+                    SuggestionOptInActions.replanAsync(
+                        context,
+                        cancel = if (value) null else kind,
+                        onComplete = ::refreshStatusOnMain,
+                    ) {
+                        it.set(kind, value)
+                        if (value) it.clearPause(kind)
+                    }
                 },
+            )
+        }
+        if (masterOn && briefOn && !calendarGranted) {
+            NavigationRow(
+                title = stringResource(R.string.suggestion_settings_calendar_access),
+                icon = Icons.Outlined.CalendarMonth,
+                subtitle = stringResource(R.string.suggestion_settings_calendar_access_detail),
+                onClick = { calendarLauncher.launch(Manifest.permission.READ_CALENDAR) },
             )
         }
     }

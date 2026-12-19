@@ -279,18 +279,37 @@ object SuggestionPlanner {
             }
         }
 
-        // try-this: day 5 and day 12 after the last use, 11:00, with different tasks.
-        val useDay = localDate(inputs.lastUse)
-        for ((slot, lapseDay) in listOf(5, 12).withIndex()) {
-            if (slot >= inputs.tryThisCandidates.size) continue
-            val taskId = inputs.tryThisCandidates[slot]
-            val fireAt = timeOn(useDay.plusDays(lapseDay.toLong()), 11 * 60)
-            if (!allowed(SuggestionKind.TRY_THIS, fireAt) || fireAt >= horizonEnd) continue
-            val alreadyFired = history.deliveries.any {
-                it.kind == SuggestionKind.TRY_THIS && localDate(it.fireAt) == localDate(fireAt)
+        // try-this: first idea the day after opting in (anchored to inputs.lastUse, never reset on app open),
+        // then every 5 days after the last try-this delivery (with a second slot 7 days later), at 11:00.
+        // If a higher-priority suggestion takes that day, a try-this may slide up to 3 days rather than vanishing.
+        if (inputs.tryThisCandidates.isNotEmpty()) {
+            val lastTryThis = history.deliveries.filter { it.kind == SuggestionKind.TRY_THIS }.maxOfOrNull { it.fireAt }
+            val anchorDay = localDate(lastTryThis ?: inputs.lastUse)
+            val initialOffset = if (lastTryThis == null) 1L else 5L
+            val nextGap = if (lastTryThis == null) 5L else 7L
+            val rawFirst = timeOn(anchorDay.plusDays(initialOffset), 11 * 60)
+            val firstFireAt = if (rawFirst > now) {
+                rawFirst
+            } else {
+                val todayEleven = time(0, 11 * 60)
+                if (todayEleven > now) todayEleven else time(1, 11 * 60)
             }
-            if (alreadyFired) continue
-            candidates.add(Candidate(PlannedSuggestion(SuggestionKind.TRY_THIS, fireAt, taskId = taskId), null))
+            val firstDay = localDate(firstFireAt)
+            val secondFireAt = timeOn(firstDay.plusDays(nextGap), 11 * 60)
+            for ((slot, fireAt) in listOf(firstFireAt, secondFireAt).withIndex()) {
+                if (slot >= inputs.tryThisCandidates.size) continue
+                val taskId = inputs.tryThisCandidates[slot]
+                if (!allowed(SuggestionKind.TRY_THIS, fireAt) || fireAt >= horizonEnd) continue
+                val alreadyFired = history.deliveries.any {
+                    it.kind == SuggestionKind.TRY_THIS && localDate(it.fireAt) == localDate(fireAt)
+                }
+                if (alreadyFired) continue
+                val slideLimit = minOf(
+                    Instant.ofEpochMilli(fireAt).atZone(zone).plusDays(3).toInstant().toEpochMilli(),
+                    horizonEnd,
+                )
+                candidates.add(Candidate(PlannedSuggestion(SuggestionKind.TRY_THIS, fireAt, taskId = taskId), slideLimit))
+            }
         }
 
         // One per day, by priority; displaced routines and pick-ups move to the next free day.

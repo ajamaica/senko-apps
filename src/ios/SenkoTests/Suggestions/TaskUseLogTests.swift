@@ -42,4 +42,28 @@ final class TaskUseLogTests: XCTestCase {
         XCTAssertEqual(log.uses(since: now.addingTimeInterval(-30 * 86_400))["agenda"]?.count, 1)
         XCTAssertEqual(log.everUsed(), ["weather", "agenda"])
     }
+
+    func testInferredRoutineTaskIdMatchesReadOnlyAsksOnly() {
+        XCTAssertEqual(SuggestionTaskFacts.inferredRoutineTaskId(fromUserPrompt: "What's the weather today?"), "weather")
+        XCTAssertEqual(SuggestionTaskFacts.inferredRoutineTaskId(fromUserPrompt: "Check my schedule for today"), "agenda")
+        XCTAssertEqual(SuggestionTaskFacts.inferredRoutineTaskId(fromUserPrompt: "How much battery do I have?"), "device")
+        XCTAssertEqual(SuggestionTaskFacts.inferredRoutineTaskId(fromUserPrompt: "Where am I right now?"), "location")
+        XCTAssertEqual(
+            SuggestionTaskFacts.inferredRoutineTaskId(
+                fromUserPrompt: "Morning digest",
+                customPrompts: [(id: "custom-1", prompt: "Morning digest")]),
+            "custom-1")
+        XCTAssertNil(SuggestionTaskFacts.inferredRoutineTaskId(fromUserPrompt: "Add a dentist appointment to my calendar"))
+        XCTAssertNil(SuggestionTaskFacts.inferredRoutineTaskId(fromUserPrompt: "Write me a poem about rain"))
+    }
+
+    func testRecordFromChatDeduplicatesRecentChipTap() {
+        let log = TaskUseLog(defaults: makeDefaults())
+        let now = Date()
+        log.record("agenda", at: now)
+        log.recordFromChat("agenda", at: now.addingTimeInterval(30))
+        XCTAssertEqual(log.uses(since: now.addingTimeInterval(-60))["agenda"]?.count, 1)
+        log.recordFromChat("agenda", at: now.addingTimeInterval(10 * 60))
+        XCTAssertEqual(log.uses(since: now.addingTimeInterval(-60))["agenda"]?.count, 2)
+    }
 }
