@@ -1,3 +1,5 @@
+import CoreMedia
+import MediaIntelligence
 import UIKit
 import Vision
 
@@ -18,9 +20,12 @@ enum VisionTool {
           classify   Classify image contents
           detect     Detect rectangles/objects
           faces      Detect faces
-          analyze    Combined analysis (ocr + classify + barcode)
-          similarity Compare two or more images for similarity
-          overlap    Detect overlapping regions between consecutive image pairs
+          analyze          Combined analysis (ocr + classify + barcode)
+          similarity       Compare two or more images for similarity
+          overlap          Detect overlapping regions between consecutive image pairs
+          face-groups      Group recurring faces across one or more images (MediaIntelligence)
+          video-highlights Find highlight segments in a video (MediaIntelligence)
+          video-keyframes  Find the representative keyframe timestamp in a video (MediaIntelligence)
 
         OPTIONS:
           --help, -h          Print this help and exit with status 0; runs nothing else
@@ -87,6 +92,21 @@ enum VisionTool {
             let skipTop = max(call.value("--skip-top").map(integerValue) ?? 0, 0)
             let skipBottom = max(call.value("--skip-bottom").map(integerValue) ?? 0, 0)
             return finish(call, command, overlap(paths, threshold: threshold, skipTop: skipTop, skipBottom: skipBottom))
+        case "face-groups":
+            guard !paths.isEmpty else {
+                return call.usage(command, "At least 1 image path is required for face-groups.")
+            }
+            return finish(call, command, faceGroups(paths))
+        case "video-highlights":
+            guard let videoPath = paths.first else {
+                return call.usage(command, "No video path specified.")
+            }
+            return finish(call, command, videoHighlights(videoPath))
+        case "video-keyframes":
+            guard let videoPath = paths.first else {
+                return call.usage(command, "No video path specified.")
+            }
+            return finish(call, command, videoKeyFrame(videoPath))
         default:
             break
         }
@@ -111,7 +131,7 @@ enum VisionTool {
         case "analyze": data = analyze(image.cg, call)
         default:
             _ = call.help(help)
-            return call.usage(command, "Unknown command '\(command)'. Valid commands: ocr, classify, detect, faces, barcode, analyze, similarity, overlap. Use --help for details.")
+            return call.usage(command, "Unknown command '\(command)'. Valid commands: ocr, classify, detect, faces, barcode, analyze, similarity, overlap, face-groups, video-highlights, video-keyframes. Use --help for details.")
         }
         data["image"] = ["width": image.width, "height": image.height, "path": imagePath]
         return call.ok(command, data)
@@ -465,5 +485,129 @@ enum VisionTool {
             "region_a": ["y": heightA - bestOverlap, "height": bestOverlap, "description": "bottom of image A"],
             "region_b": ["y": 0, "height": bestOverlap, "description": "top of image B"],
         ]
+    }
+
+    // MARK: - MediaIntelligence (iOS 27)
+
+    private static func runAsyncMedia(_ work: @escaping @Sendable () async -> [String: Any]) -> [String: Any] {
+        final class Box: @unchecked Sendable { var value: [String: Any] = [:] }
+        let box = Box()
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            box.value = await work()
+            done.signal()
+        }
+        done.wait()
+        return box.value
+    }
+
+    private static func timeRangeDict(_ range: CMTimeRange) -> [String: Any] {
+        let start = CMTimeGetSeconds(range.start)
+        let duration = CMTimeGetSeconds(range.duration)
+        return [
+            "start": start.isFinite ? start : 0,
+            "duration": duration.isFinite ? duration : 0,
+            "end": (start + duration).isFinite ? (start + duration) : 0,
+        ]
+    }
+
+    private static func videoHighlights(_ videoPath: String) -> [String: Any] {
+        guard FileManager.default.fileExists(atPath: videoPath) else {
+            return ["error": "Video file not found: \(videoPath)"]
+        }
+        let url = URL(fileURLWithPath: videoPath)
+        return runAsyncMedia {
+            do {
+                let asset = MediaIntelligenceVideoAsset(id: .init(videoPath), kind: .url(url))
+                let result = try await VideoAnalyzer.shared.analyze(asset, for: HighlightAnalysisRequest())
+                let output = try result.get()
+                let highlights = output.highlights.map(timeRangeDict)
+                let levels = output.levels.map { entry -> [String: Any] in
+                    var dict = timeRangeDict(entry.timeRange)
+                    dict["level"] = entry.level
+                    return dict
+                }
+                return [
+                    "path": videoPath,
+                    "highlights": highlights,
+                    "levels": levels,
+                    "count": highlights.count,
+                ]
+            } catch {
+                return ["error": "Video highlight analysis failed: \(error.localizedDescription)"]
+            }
+        }
+    }
+
+    private static func videoKeyFrame(_ videoPath: String) -> [String: Any] {
+        guard FileManager.default.fileExists(atPath: videoPath) else {
+            return ["error": "Video file not found: \(videoPath)"]
+        }
+        let url = URL(fileURLWithPath: videoPath)
+        return runAsyncMedia {
+            do {
+                let asset = MediaIntelligenceVideoAsset(id: .init(videoPath), kind: .url(url))
+                let result = try await VideoAnalyzer.shared.analyze(asset, for: KeyFrameAnalysisRequest())
+                let output = try result.get()
+                let seconds = CMTimeGetSeconds(output.timestamp)
+                return [
+                    "path": videoPath,
+                    "timestamp": seconds.isFinite ? seconds : 0,
+                ]
+            } catch {
+                return ["error": "Video keyframe analysis failed: \(error.localizedDescription)"]
+            }
+        }
+    }
+
+    private static func faceGroups(_ imagePaths: [String]) -> [String: Any] {
+        for path in imagePaths where !FileManager.default.fileExists(atPath: path) {
+            return ["error": "Image file not found: \(path)"]
+        }
+        let assets = imagePaths.enumerated().map { index, path in
+            MediaIntelligenceImageAsset(id: .init("img-\(index)"), kind: .url(URL(fileURLWithPath: path)))
+        }
+        let pathByID = Dictionary(uniqueKeysWithValues: imagePaths.enumerated().map { ("img-\($0.offset)", $0.element) })
+        return runAsyncMedia {
+            let workDir = FileManager.default.temporaryDirectory.appendingPathComponent("senko-facegroups-\(UUID().uuidString)", isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: workDir) }
+            do {
+                try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+                let analyzer = try FaceGroupAnalyzer(workingDirectory: workDir)
+                try await analyzer.insertOrUpdateAssets(assets)
+                try await analyzer.update()
+                var grouped: [String: [[String: Any]]] = [:]
+                var ungrouped: [[String: Any]] = []
+                for try await face in analyzer.allFaces {
+                    let entry: [String: Any] = [
+                        "face_id": face.id.rawValue,
+                        "asset_id": face.assetID.rawValue,
+                        "path": pathByID[face.assetID.rawValue] ?? "",
+                        "bounds": [
+                            "x": face.bounds.origin.x,
+                            "y": face.bounds.origin.y,
+                            "width": face.bounds.size.width,
+                            "height": face.bounds.size.height,
+                        ],
+                    ]
+                    if let entityID = face.entityID {
+                        grouped[entityID.rawValue, default: []].append(entry)
+                    } else {
+                        ungrouped.append(entry)
+                    }
+                }
+                let groups = grouped.keys.sorted().map { key -> [String: Any] in
+                    ["entity_id": key, "faces": grouped[key] ?? [], "count": (grouped[key] ?? []).count]
+                }
+                return [
+                    "groups": groups,
+                    "ungrouped": ungrouped,
+                    "group_count": groups.count,
+                    "image_count": imagePaths.count,
+                ]
+            } catch {
+                return ["error": "Face grouping failed: \(error.localizedDescription)"]
+            }
+        }
     }
 }

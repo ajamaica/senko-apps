@@ -57,7 +57,7 @@ struct SessionEntity: AppEntity, IndexedEntity, Transferable {
     }
 }
 
-struct SessionEntityQuery: EntityStringQuery {
+struct SessionEntityQuery: EntityStringQuery, IndexedEntityQuery {
     func entities(for identifiers: [String]) async throws -> [SessionEntity] {
         var resolved: [SessionEntity] = []
         for id in identifiers {
@@ -70,6 +70,38 @@ struct SessionEntityQuery: EntityStringQuery {
     }
     func entities(matching string: String) async throws -> [SessionEntity] {
         Self.rank(await ChatStore.shared.listSessions(), matching: string).map(SessionEntity.init(from:))
+    }
+    func reindexEntities(for identifiers: [String], indexDescription: CSSearchableIndexDescription) async throws {
+        let entities = await Self.unlockedEntities(for: identifiers)
+        let foundIDs = Set(entities.map(\.id))
+        let missing = identifiers.filter { !foundIDs.contains($0) }
+        let index = CSSearchableIndex.default()
+        if !missing.isEmpty { try await index.deleteAppEntities(identifiedBy: missing, ofType: SessionEntity.self) }
+        if !entities.isEmpty { try await index.indexAppEntities(entities) }
+    }
+    func reindexAllEntities(indexDescription: CSSearchableIndexDescription) async throws {
+        let entities = await Self.allUnlockedEntities()
+        let index = CSSearchableIndex.default()
+        try await index.deleteAppEntities(ofType: SessionEntity.self)
+        if !entities.isEmpty { try await index.indexAppEntities(entities) }
+    }
+    @MainActor
+    static func unlockedEntities(for identifiers: [String]) async -> [SessionEntity] {
+        let locks = SessionLockStore.shared
+        guard !locks.appLockEnabled else { return [] }
+        var resolved: [SessionEntity] = []
+        for id in identifiers where !locks.isLocked(id) {
+            if let session = await ChatStore.shared.getSession(id) { resolved.append(.init(from: session)) }
+        }
+        return resolved
+    }
+    @MainActor
+    static func allUnlockedEntities() async -> [SessionEntity] {
+        let locks = SessionLockStore.shared
+        guard !locks.appLockEnabled else { return [] }
+        return await ChatStore.shared.listSessions()
+            .filter { !locks.isLocked($0.id) }
+            .map(SessionEntity.init(from:))
     }
     static func rank(_ sessions: [ChatSession], matching query: String) -> [ChatSession] {
         func folded(_ value: String) -> String { value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current) }

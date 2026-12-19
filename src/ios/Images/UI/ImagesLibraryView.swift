@@ -1,6 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 import CoreTransferable
+import ImagePlayground
 import PhotosUI
 
 struct ImagesExport: Identifiable, Transferable {
@@ -51,11 +52,13 @@ struct ImagesLibraryView: View {
     var switcher: AnyView? = nil
     init(inbox: Binding<URL?> = .constant(nil), switcher: AnyView? = nil) { _inbox = inbox; self.switcher = switcher }
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.supportsImagePlayground) private var supportsImagePlayground
     @State private var listing = ImagesLibraryListing()
     @State private var importing = false
     @State private var pickingPhoto = false
     @State private var photo: PhotosPickerItem?
     @State private var creating = false
+    @State private var creatingWithPlayground = false
     @State private var newTitle = "Untitled"
     @State private var newWidth = "1920"
     @State private var newHeight = "1080"
@@ -180,6 +183,14 @@ struct ImagesLibraryView: View {
                 }
             }
         }
+        .imagePlaygroundSheet(isPresented: $creatingWithPlayground) { url in
+            run {
+                let owner = UUID()
+                let snapshot = try await coordinator.importPickedFile(from: url, owner: owner)
+                editor = ImagesEditorModel(snapshot: snapshot, owner: owner, coordinator: coordinator)
+            }
+        }
+        .imagePlaygroundOptions(ImagePlaygroundOptions())
         .fullScreenCover(item: $editor, onDismiss: { Task { await refresh() } }) { model in
             ImagesEditorView(model: model) { editor = nil }
                 .siriOnScreen(SenkoSiriOnScreen.image(model.id), title: AppLocalized("Image"))
@@ -213,6 +224,9 @@ struct ImagesLibraryView: View {
     private var addMenu: some View {
         Menu {
             Button("New Image", systemImage: "photo.badge.plus") { creating = true }.accessibilityIdentifier("images.library.create")
+            if supportsImagePlayground {
+                Button("Image Playground…", systemImage: "wand.and.stars") { creatingWithPlayground = true }.accessibilityIdentifier("images.library.playground")
+            }
             Divider()
             Button("Import from Photos…", systemImage: "photo.on.rectangle") { pickingPhoto = true }.accessibilityIdentifier("images.library.importPhotos")
             Button("Import from Files…", systemImage: "folder") { importing = true }.accessibilityIdentifier("images.library.importFiles")
@@ -289,6 +303,9 @@ struct ImagesLibraryView: View {
 
     private var importMenu: some View {
         Menu {
+            if supportsImagePlayground {
+                Button("Image Playground…", systemImage: "wand.and.stars") { creatingWithPlayground = true }
+            }
             Button("From Photos", systemImage:"photo.on.rectangle") { pickingPhoto = true }
             Button("From Files", systemImage:"folder") { importing = true }
         } label: { Label("Import Image", systemImage: "square.and.arrow.down") }
