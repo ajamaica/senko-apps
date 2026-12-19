@@ -1,6 +1,10 @@
 import AppIntents
+import CoreSpotlight
 import CoreTransferable
 import Foundation
+#if canImport(VisualIntelligence)
+import VisualIntelligence
+#endif
 
 /// IndexedEntity so Spotlight results from SenkoSpotlightIndex resolve to this entity.
 struct ArtifactEntity: IndexedEntity {
@@ -28,7 +32,7 @@ extension ArtifactEntity: Transferable {
     }
 }
 
-struct ArtifactEntityQuery: EntityStringQuery {
+struct ArtifactEntityQuery: EntityStringQuery, IndexedEntityQuery {
     @MainActor
     func entities(for identifiers: [String]) async throws -> [ArtifactEntity] {
         let items = available()
@@ -40,14 +44,77 @@ struct ArtifactEntityQuery: EntityStringQuery {
     func entities(matching string: String) async throws -> [ArtifactEntity] {
         available().filter { $0.title.localizedCaseInsensitiveContains(string) }
     }
+    func reindexEntities(for identifiers: [String], indexDescription: CSSearchableIndexDescription) async throws {
+        let entities = await Self.unlockedEntities(for: identifiers)
+        let foundIDs = Set(entities.map(\.id))
+        let missing = identifiers.filter { !foundIDs.contains($0) }
+        let index = CSSearchableIndex.default()
+        if !missing.isEmpty { try await index.deleteAppEntities(identifiedBy: missing, ofType: ArtifactEntity.self) }
+        if !entities.isEmpty { try await index.indexAppEntities(entities) }
+    }
+    func reindexAllEntities(indexDescription: CSSearchableIndexDescription) async throws {
+        let entities = await Self.allUnlockedEntities()
+        let index = CSSearchableIndex.default()
+        try await index.deleteAppEntities(ofType: ArtifactEntity.self)
+        if !entities.isEmpty { try await index.indexAppEntities(entities) }
+    }
     @MainActor
-    private func available() -> [ArtifactEntity] {
-        SenkoArtifactStore.shared.items.compactMap { item in
-            guard let url = item.url, !url.isFileURL || FileManager.default.fileExists(atPath: url.path) else { return nil }
+    static func unlockedEntities(for identifiers: [String]) -> [ArtifactEntity] {
+        let items = allUnlockedEntities()
+        return identifiers.compactMap { id in items.first { $0.id == id } }
+    }
+    @MainActor
+    static func allUnlockedEntities() -> [ArtifactEntity] {
+        let locks = SessionLockStore.shared
+        guard !locks.appLockEnabled else { return [] }
+        return SenkoArtifactStore.shared.items.compactMap { item in
+            guard let url = item.url,
+                  !url.isFileURL || FileManager.default.fileExists(atPath: url.path),
+                  !locks.lockedSessionIds.contains(where: { item.id.contains($0) }) else { return nil }
             return ArtifactEntity(id: SenkoArtifactStore.widgetID(item.id), title: item.title)
         }
     }
+    @MainActor
+    private func available() -> [ArtifactEntity] {
+        Self.allUnlockedEntities()
+    }
 }
+
+/// Pure label-matching helper shared with Visual Intelligence queries and unit tests.
+enum SenkoVisualIntelligenceMatcher {
+    @MainActor
+    static func matchSessions(labels: [String]) async -> [SessionEntity] {
+        let locks = SessionLockStore.shared
+        guard !locks.appLockEnabled else { return [] }
+        let unlocked = await ChatStore.shared.listSessions().filter { !locks.isLocked($0.id) }
+        return rankSessions(unlocked, labels: labels).map(SessionEntity.init(from:))
+    }
+
+    static func rankSessions(_ sessions: [ChatSession], labels: [String]) -> [ChatSession] {
+        let cleaned = labels.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        guard !cleaned.isEmpty else { return [] }
+        var seen = Set<String>()
+        var matches: [ChatSession] = []
+        for label in cleaned {
+            for session in SessionEntityQuery.rank(sessions, matching: label) where seen.insert(session.id).inserted {
+                matches.append(session)
+            }
+        }
+        return Array(matches.prefix(10))
+    }
+}
+
+#if canImport(VisualIntelligence)
+/// Visual Intelligence integration (iOS 26+/27): lets Camera Control and Visual Lookup
+/// match unlocked Senko conversations from Apple's semantic content labels.
+struct SenkoVisualIntelligenceQuery: IntentValueQuery {
+    static var allowedExecutionTargets: IntentExecutionTargets { .main }
+
+    func values(for input: SemanticContentDescriptor) async throws -> [SessionEntity] {
+        await SenkoVisualIntelligenceMatcher.matchSessions(labels: input.labels)
+    }
+}
+#endif
 
 struct OpenArtifactIntent: AppIntent {
     static var title: LocalizedStringResource = "Open Artifact"

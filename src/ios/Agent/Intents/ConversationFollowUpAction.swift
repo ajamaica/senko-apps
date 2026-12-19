@@ -23,20 +23,34 @@ struct FollowUpSessionIntent: AppIntent {
 
     @MainActor func perform() async throws -> some IntentResult & ReturnsValue<SendPromptResult> & ProvidesDialog {
         try IntentLockGate.admit(fileCount: files?.count ?? 0)
+        if waitForResult {
+            return try await runSenkoTask { run in try await performTask(run: run) }
+        }
+        return try await performTask(run: nil)
+    }
+
+    @MainActor private func performTask(run: IntentAgentRun?) async throws -> some IntentResult & ReturnsValue<SendPromptResult> & ProvidesDialog {
         let sid = session.id
         let service = BackgroundKeepAliveManager.shared
         service.setup()
-        let activation = service.armEagerlyForShortcut(sessionId: sid, caller: "FollowUpSessionIntent")
+        let activation = run == nil ? service.armEagerlyForShortcut(sessionId: sid, caller: "FollowUpSessionIntent")
+            : (armed: false, skipReason: Optional("system-progress"))
         let record = IntentExecutionSupport.begin("FollowUpSessionIntent", session: sid, activation: activation)
+        defer {
+            if run != nil { ShortcutRunTracker.markCompleted(recordId: record, reason: "system-intent-exit") }
+        }
         let (vm, created) = ViewModelCache.shared.getOrCreate(for: sid)
+        if run != nil && vm.isProcessing { throw IntentAgentRun.RunError.busy }
         vm.suppressGeneralCompletionNotification = true
         if created { await vm.loadSession() }
-        await IntentExecutionSupport.wait(vm)
+        if run == nil { await IntentExecutionSupport.wait(vm) }
         IntentExecutionSupport.attach(files, to: vm)
+        try run?.attach(vm)
         vm.inputText = prompt
         vm.pendingTurnSourceNote = SendPromptIntent.shortcutSourceNote
         vm.send()
         vm.pendingTurnSourceNote = nil
+        run?.agentTask = vm.currentTask
         let modelName = IntentExecutionSupport.modelName(vm, session: sid)
         if sendCompletionNotification {
             let preview = String(prompt.prefix(50)) + (prompt.count > 50 ? "…" : "")
@@ -49,12 +63,13 @@ struct FollowUpSessionIntent: AppIntent {
                 body: "\(modelName): \(String(response.prefix(200)))", sessionId: sid)
         }
         if waitForResult {
-            await IntentExecutionSupport.wait(vm)
+            if let run { try await run.waitForCompletion() } else { await IntentExecutionSupport.wait(vm) }
             ShortcutRunTracker.markCompleted(recordId: record, reason: "waitForResult.done")
             let response = SendPromptIntent.extractResponseText(from: vm)
             completed(response)
-            return .result(value: SendPromptResult(sessionId: sid, modelName: modelName, status: "Completed", isNewSession: false,
-                prompt: prompt, responseText: response), dialog: IntentDialog(stringLiteral: String(response.prefix(500))))
+            let status = run != nil && vm.errorMessage != nil ? "Failed" : "Completed"
+            return .result(value: SendPromptResult(sessionId: sid, modelName: modelName, status: status, isNewSession: false,
+                prompt: prompt, responseText: response, runId: run?.record.id ?? ""), dialog: IntentDialog(stringLiteral: String(response.prefix(500))))
         }
         Task { @MainActor in
             await IntentExecutionSupport.wait(vm)
@@ -64,4 +79,8 @@ struct FollowUpSessionIntent: AppIntent {
         return .result(value: SendPromptResult(sessionId: sid, modelName: modelName, status: "Running", isNewSession: false, prompt: prompt),
             dialog: IntentDialog(stringLiteral: AppLocalized("Follow-up sent to \(session.displayName) with \(modelName).")))
     }
+}
+
+extension FollowUpSessionIntent: LongRunningIntent, CancellableIntent {
+    static var allowedExecutionTargets: IntentExecutionTargets { .main }
 }
