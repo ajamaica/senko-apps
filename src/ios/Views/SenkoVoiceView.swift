@@ -1484,7 +1484,7 @@ final class MeetingRecordingActivity {
 // MARK: - Model
 
 @MainActor
-final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
     let mode: VoiceWorkspaceMode
     let input = VoiceInputViewModel()
     let translator = VoiceTranslator()
@@ -1524,11 +1524,17 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
     private var generation = 0
     private var restart: Task<Void, Never>?
     private var activeUtterance: AVSpeechUtterance?
+    private var speechTask: Task<Void, Never>?
+    private var speechGeneration = 0
+    private var audioPlayer: AVAudioPlayer?
+    private var audioContinuation: CheckedContinuation<Void, Never>?
     // Injectable I/O keeps lifecycle tests independent of microphones and network.
     struct IO {
         var listen: () -> Void
         var translate: (String, String, String) async throws -> String
         var speak: (AVSpeechUtterance) -> Void
+        var senkoSpeech: ((String) async throws -> Data)? = nil
+        var playAudio: ((Data) async throws -> Void)? = nil
     }
     private let io: IO?
     private let synthesizer = AVSpeechSynthesizer()
@@ -1652,13 +1658,15 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
             }
         }.store(in: &subscriptions)
         input.$permissionDenied.filter { $0 }.sink { [weak self] _ in self?.pause() }.store(in: &subscriptions)
-        if mode == .translate {
+        if mode != .meeting {
             NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
                 .sink { [weak self] notification in
                     guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                           raw == AVAudioSession.InterruptionType.began.rawValue else { return }
                     Task { @MainActor [weak self] in self?.pause() }
                 }.store(in: &subscriptions)
+        }
+        if mode == .translate {
             input.$startError.merge(with: input.$transcribeError).compactMap { $0 }.sink { [weak self] message in
                 guard let self, running else { return }
                 error = message
@@ -1713,7 +1721,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
 
     private func listen() {
         guard running, !closed, !busy, !speaking else { return }
-        synthesizer.stopSpeaking(at: .immediate)
+        cancelSpeech()
         input.language = mode == .translate && speaker == 1 ? secondLanguage : firstLanguage
         if mode == .assistant { delivery = VoiceDelivery(); pose = .steady }
         input.setTranscript(mode == .meeting ? transcript : "")
@@ -1725,10 +1733,8 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
     func pause() {
         running = false
         delivery = VoiceDelivery()
-        resumeAfterSpeech = false
         restart?.cancel()
         restart = nil
-        activeUtterance = nil
         if mode == .translate {
             generation += 1
             work?.cancel()
@@ -1740,9 +1746,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
             input.cancelTranscription()
         }
         if input.state == .recording { input.handleMainButtonTap() }
-        synthesizer.stopSpeaking(at: .immediate)
-        if speaking { AudioSessionCoordinator.shared.end(.replyTTS) }
-        speaking = false
+        cancelSpeech()
         persistMeeting()
     }
 
@@ -1957,7 +1961,160 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
 
     // MARK: Speech
 
+    private func cancelSpeech() {
+        speechGeneration += 1
+        speechTask?.cancel()
+        speechTask = nil
+        stopAudioPlayer()
+        resumeAfterSpeech = false
+        activeUtterance = nil
+        synthesizer.stopSpeaking(at: .immediate)
+        if speaking {
+            speaking = false
+            AudioSessionCoordinator.shared.end(.replyTTS)
+        }
+    }
+
+    private func stopAudioPlayer() {
+        audioPlayer?.delegate = nil
+        audioPlayer?.stop()
+        audioPlayer = nil
+        let continuation = audioContinuation
+        audioContinuation = nil
+        continuation?.resume()
+    }
+
     private func speak(_ text: String, language: String, resume: Bool, nextSpeaker: Int) {
+        let sanitized = VoiceTextSanitizer.sanitize(text)
+        guard !sanitized.isEmpty else {
+            if resume && running { speaker = nextSpeaker; scheduleListening() }
+            return
+        }
+        cancelSpeech()
+        let senkoSynthesize: ((String) async throws -> Data)?
+        if let io {
+            senkoSynthesize = io.senkoSpeech
+        } else {
+            let sessionId = mode == .assistant ? chat?.sessionId : nil
+            if let provider = VoiceProviderResolver.senkoVoiceOutputProvider(sessionId: sessionId) {
+                senkoSynthesize = { chunk in
+                    try await provider.synthesize(VoiceOutputRequest(input: chunk, model: "senko-voice"))
+                }
+            } else {
+                senkoSynthesize = nil
+            }
+        }
+        if let senkoSynthesize {
+            speakWithSenko(sanitized, language: language, resume: resume, nextSpeaker: nextSpeaker, synthesize: senkoSynthesize)
+            return
+        }
+        speakWithSystem(sanitized, language: language, resume: resume, nextSpeaker: nextSpeaker)
+    }
+
+    private func speakWithSenko(_ sanitized: String, language: String, resume: Bool, nextSpeaker: Int,
+                                synthesize: @escaping (String) async throws -> Data) {
+        let chunks = VoiceSpeechChunks.chunks(for: sanitized)
+        guard !chunks.isEmpty else {
+            if resume && running { speaker = nextSpeaker; scheduleListening() }
+            return
+        }
+        input.stopListening()
+        if io == nil { AIChatViewModel.ensureSpeechPlaybackSession() }
+        resumeAfterSpeech = resume
+        if resume { speaker = nextSpeaker }
+        speaking = true
+        speechGeneration += 1
+        let token = speechGeneration
+        speechTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            var nextPrefetch: Task<Data, Error>?
+            defer { nextPrefetch?.cancel() }
+            for index in chunks.indices {
+                guard !Task.isCancelled, token == self.speechGeneration else { return }
+                let fetch = nextPrefetch ?? Task { try await synthesize(chunks[index]) }
+                nextPrefetch = nil
+                do {
+                    let data = try await withTaskCancellationHandler {
+                        try await fetch.value
+                    } onCancel: {
+                        fetch.cancel()
+                    }
+                    guard !Task.isCancelled, token == self.speechGeneration else { return }
+                    guard !data.isEmpty else { throw VoiceProviderError.noAudioData }
+                    // Start fetching the next chunk only once this chunk is ready to play,
+                    // keeping at most one backend speech request in flight at a time.
+                    if index + 1 < chunks.count {
+                        let upcoming = chunks[index + 1]
+                        nextPrefetch = Task { try await synthesize(upcoming) }
+                    }
+                    try await self.playAudioData(data)
+                } catch {
+                    nextPrefetch?.cancel()
+                    guard !Task.isCancelled, token == self.speechGeneration else { return }
+                    voiceLogger.info("Senko voice playback unavailable, falling back to system TTS: \(error.localizedDescription)")
+                    let remaining = chunks[index...].joined(separator: " ")
+                    let shouldResume = self.resumeAfterSpeech
+                    self.speechTask = nil
+                    self.resumeAfterSpeech = false
+                    self.speaking = false
+                    AudioSessionCoordinator.shared.end(.replyTTS)
+                    self.speakWithSystem(remaining, language: language, resume: shouldResume, nextSpeaker: nextSpeaker)
+                    return
+                }
+            }
+            guard !Task.isCancelled, token == self.speechGeneration else { return }
+            self.speechTask = nil
+            self.speaking = false
+            AudioSessionCoordinator.shared.end(.replyTTS)
+            if self.resumeAfterSpeech && self.running {
+                self.resumeAfterSpeech = false
+                self.scheduleListening()
+            }
+        }
+    }
+
+    private func playAudioData(_ data: Data) async throws {
+        if let playAudio = io?.playAudio {
+            try await playAudio(data)
+            return
+        }
+        try Task.checkCancellation()
+        let player = try AVAudioPlayer(data: data)
+        player.delegate = self
+        _ = player.prepareToPlay()
+        guard player.play() else { throw VoiceProviderError.noAudioData }
+        audioPlayer = player
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                if Task.isCancelled || self.audioPlayer !== player {
+                    continuation.resume()
+                } else {
+                    self.audioContinuation = continuation
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let self, self.audioPlayer === player else { return }
+                self.stopAudioPlayer()
+            }
+        }
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor [weak self] in
+            guard let self, self.audioPlayer === player else { return }
+            self.stopAudioPlayer()
+        }
+    }
+
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+        Task { @MainActor [weak self] in
+            guard let self, self.audioPlayer === player else { return }
+            self.stopAudioPlayer()
+        }
+    }
+
+    private func speakWithSystem(_ sanitized: String, language: String, resume: Bool, nextSpeaker: Int) {
         let resumeSpeaker = { [weak self] in
             guard let self else { return }
             if resume && self.running { self.speaker = nextSpeaker; self.scheduleListening() }
@@ -1972,7 +2129,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
         }
         input.stopListening()
         if io == nil { AIChatViewModel.ensureSpeechPlaybackSession() }
-        let utterance = AVSpeechUtterance(string: VoiceTextSanitizer.sanitize(text))
+        let utterance = AVSpeechUtterance(string: sanitized)
         utterance.voice = voice
         resumeAfterSpeech = resume
         if resume { speaker = nextSpeaker }
@@ -2163,6 +2320,36 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
         let contents = "# \(title)\n\n\(notes)\n\n## Transcript\n\n\(transcript)\n"
         try contents.write(to: url, atomically: true, encoding: .utf8)
         savedURL = url
+    }
+}
+
+enum VoiceSpeechChunks {
+    /// First chunk stays compact for quick time-to-first-audio; later chunks are
+    /// larger for natural prosody and fewer requests, always under the 5,000-char limit.
+    static let firstMaxChars = 220
+    static let nextMaxChars = 800
+
+    static func chunks(for text: String) -> [String] {
+        var remaining = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !remaining.isEmpty else { return [] }
+        var result: [String] = []
+        while !remaining.isEmpty {
+            let maxChars = result.isEmpty ? firstMaxChars : nextMaxChars
+            if remaining.count <= maxChars {
+                result.append(remaining)
+                break
+            }
+            let cut = SpeechSegmenter.coherentCutIndex(in: remaining, minChars: 1, maxChars: maxChars)
+            let head = remaining[..<cut].trimmingCharacters(in: .whitespacesAndNewlines)
+            let tail = remaining[cut...].trimmingCharacters(in: .whitespacesAndNewlines)
+            if head.isEmpty {
+                result.append(remaining)
+                break
+            }
+            result.append(head)
+            remaining = tail
+        }
+        return result
     }
 }
 

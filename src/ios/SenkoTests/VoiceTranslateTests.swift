@@ -289,6 +289,148 @@ final class VoiceTranslateLifecycleTests: XCTestCase {
         model.start()
         XCTAssertEqual(listens, 1)
     }
+
+    func testSenkoSpeechPlaysSynthesizedAudioAndResumesListening() async throws {
+        var synthesized: [String] = []
+        var played: [Data] = []
+        var finishPlayback: CheckedContinuation<Void, Never>?
+        let model = VoiceWorkspaceModel(mode: .translate, io: .init(
+            listen: { [weak self] in self?.listens += 1 },
+            translate: { _, _, _ in "Hola" },
+            speak: { [weak self] in self?.utterances.append($0) },
+            senkoSpeech: { text in
+                synthesized.append(text)
+                return Data("mp3-hola".utf8)
+            },
+            playAudio: { data in
+                played.append(data)
+                await withCheckedContinuation { finishPlayback = $0 }
+            }
+        ))
+        defer { model.close() }
+        model.firstLanguage = "en-US"
+        model.secondLanguage = "es-ES"
+        model.playTranslations = true
+        model.start()
+        segment(model)
+        try await settle()
+        XCTAssertEqual(synthesized, ["Hola"])
+        XCTAssertEqual(played, [Data("mp3-hola".utf8)])
+        XCTAssertTrue(utterances.isEmpty, "Senko audio must be used instead of phone TTS")
+        XCTAssertTrue(model.speaking)
+        XCTAssertEqual(listens, 1)
+        finishPlayback?.resume()
+        try await settle()
+        XCTAssertFalse(model.speaking)
+        XCTAssertEqual(model.speaker, 1)
+        XCTAssertEqual(listens, 2)
+    }
+
+    func testSenkoSpeechFailureFallsBackToSystemVoice() async throws {
+        var attempts = 0
+        let model = VoiceWorkspaceModel(mode: .translate, io: .init(
+            listen: { [weak self] in self?.listens += 1 },
+            translate: { _, _, _ in "Hola" },
+            speak: { [weak self] in self?.utterances.append($0) },
+            senkoSpeech: { _ in
+                attempts += 1
+                throw NSError(domain: "offline", code: -1009)
+            },
+            playAudio: { _ in XCTFail("should not play audio after synthesis failure") }
+        ))
+        defer { model.close() }
+        model.firstLanguage = "en-US"
+        model.secondLanguage = "es-ES"
+        model.playTranslations = true
+        model.start()
+        segment(model)
+        try await settle()
+        XCTAssertEqual(attempts, 1)
+        XCTAssertEqual(utterances.map(\.speechString), ["Hola"])
+        XCTAssertTrue(model.speaking)
+        model.finishedSpeech(try XCTUnwrap(utterances.first))
+        try await settle()
+        XCTAssertFalse(model.speaking)
+        XCTAssertEqual(listens, 2)
+    }
+
+    func testPauseDuringSenkoSpeechCancelsSynthesisAndDoesNotResume() async throws {
+        var finishSynth: CheckedContinuation<Data, Error>?
+        var played = 0
+        let model = VoiceWorkspaceModel(mode: .translate, io: .init(
+            listen: { [weak self] in self?.listens += 1 },
+            translate: { _, _, _ in "Hola" },
+            speak: { [weak self] in self?.utterances.append($0) },
+            senkoSpeech: { _ in
+                try await withCheckedThrowingContinuation { finishSynth = $0 }
+            },
+            playAudio: { _ in played += 1 }
+        ))
+        defer { model.close() }
+        model.firstLanguage = "en-US"
+        model.secondLanguage = "es-ES"
+        model.playTranslations = true
+        model.start()
+        segment(model)
+        await Task.yield()
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(model.speaking)
+        model.pause()
+        XCTAssertFalse(model.speaking)
+        XCTAssertFalse(model.running)
+        finishSynth?.resume(returning: Data("late-mp3".utf8))
+        try await settle()
+        XCTAssertEqual(played, 0)
+        XCTAssertTrue(utterances.isEmpty)
+        XCTAssertEqual(listens, 1)
+    }
+
+    func testSenkoSpeechChunksPlaySequentiallyAndFallbackCarriesRemainingText() async throws {
+        let firstSentence = String(repeating: "a", count: 150) + "."
+        let secondSentence = String(repeating: "b", count: 150) + "."
+        let combined = firstSentence + " " + secondSentence
+        var synthesized: [String] = []
+        var playedCount = 0
+        let model = VoiceWorkspaceModel(mode: .translate, io: .init(
+            listen: { [weak self] in self?.listens += 1 },
+            translate: { _, _, _ in combined },
+            speak: { [weak self] in self?.utterances.append($0) },
+            senkoSpeech: { chunk in
+                synthesized.append(chunk)
+                if synthesized.count == 2 { throw NSError(domain: "quota", code: 429) }
+                return Data("chunk-1".utf8)
+            },
+            playAudio: { _ in playedCount += 1 }
+        ))
+        defer { model.close() }
+        model.firstLanguage = "en-US"
+        model.secondLanguage = "es-ES"
+        model.playTranslations = true
+        model.submitTyped("Long text", side: 0)
+        try await settle()
+        XCTAssertEqual(synthesized, [firstSentence, secondSentence])
+        XCTAssertEqual(playedCount, 1)
+        XCTAssertEqual(utterances.map(\.speechString), [secondSentence])
+    }
+}
+
+final class VoiceSpeechChunksTests: XCTestCase {
+    func testShortTextStaysSingleChunk() {
+        XCTAssertEqual(VoiceSpeechChunks.chunks(for: "Hello there!"), ["Hello there!"])
+        XCTAssertEqual(VoiceSpeechChunks.chunks(for: "   \n "), [])
+    }
+
+    func testLongTextSplitsAtBoundariesUnderBackendLimit() {
+        let sentence = "This is a clear sentence with natural pacing. "
+        let long = String(repeating: sentence, count: 150)
+        let chunks = VoiceSpeechChunks.chunks(for: long)
+        XCTAssertGreaterThan(chunks.count, 1)
+        XCTAssertLessThanOrEqual(chunks[0].count, VoiceSpeechChunks.firstMaxChars)
+        for chunk in chunks.dropFirst() {
+            XCTAssertLessThanOrEqual(chunk.count, VoiceSpeechChunks.nextMaxChars)
+        }
+        XCTAssertTrue(chunks.allSatisfy { $0.count <= 5000 })
+    }
 }
 
 final class VoiceTranslatePresentationTests: XCTestCase {

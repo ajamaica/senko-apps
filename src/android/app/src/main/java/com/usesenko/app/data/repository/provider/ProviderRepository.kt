@@ -178,13 +178,16 @@ class ProviderRepository @JvmOverloads internal constructor(
         return custom.filter { "image" !in it.model.outputModalities.orEmpty() } +
             state.value.modelEntries.filter { it.providerInstanceId == SenkoApiClient.INSTANCE_ID && it.model.id != "senko-voice" }
     }
-    suspend fun voiceOutputEntryForSession(sessionId: String?): Pair<ProviderInstance, ModelEntry>? {
-        if (!usesSenko(sessionId)) return resolveVoiceOutputEntry()
+    private fun managedVoiceOutputEntry(): Pair<ProviderInstance, ModelEntry>? {
         val entry = state.value.modelEntries.firstOrNull {
             it.providerInstanceId == SenkoApiClient.INSTANCE_ID && it.model.id == "senko-voice" && it.model.hasAudioOutput
         } ?: return null
         return instance(entry.providerInstanceId)?.takeIf { it.isEnabled }?.let { it to entry }
     }
+    suspend fun senkoVoiceOutputEntry(sessionId: String?): Pair<ProviderInstance, ModelEntry>? =
+        if (usesSenko(sessionId)) managedVoiceOutputEntry() else null
+    suspend fun voiceOutputEntryForSession(sessionId: String?): Pair<ProviderInstance, ModelEntry>? =
+        if (usesSenko(sessionId)) managedVoiceOutputEntry() else resolveVoiceOutputEntry()
 
     var defaultPrimaryGroupId: String?
         get() = state.value.defaultPrimaryGroupId
