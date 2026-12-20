@@ -4044,7 +4044,7 @@
     <string name="voice_add_title">Add title</string>
     <string name="voice_note_confirmation">Start a new note?</string>
     <string name="voice_delete_note">Delete note</string>
-    <string name="voice_delete_note_named">Delete %1$s</string>
+    <string name="voice_more_for">More for %1$s</string>
     <string name="voice_delete_note_confirm_title">Delete “%1$s”?</string>
     <string name="voice_delete_note_saved_detail">This removes the note from Files › shared › Voice. This can\'t be undone.</string>
     <string name="voice_delete_note_draft_detail">Your unsaved draft will be permanently removed.</string>
