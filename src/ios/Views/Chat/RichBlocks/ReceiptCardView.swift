@@ -218,14 +218,31 @@ struct ReceiptFullScreenView: View {
         let block = state.block
         NavigationStack {
             ScrollView {
-                VStack(spacing: 0) {
-                    ForEach(Array(block.items.enumerated()), id: \.offset) { _, item in
-                        ReceiptItemRow(item: item, block: block)
+                VStack(spacing: SenkoSpace.s16) {
+                    // What there is to pay, large: the total, and each person's share once it is split.
+                    VStack(spacing: SenkoSpace.s4) {
+                        Text(AppLocalized("Total")).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                        Text(ReceiptCardModel.moneyText(state.totals.total, block: block)).senkoType(.display, emphasis: true)
+                            .monospacedDigit().lineLimit(1).senkoFit(.most)
+                        if state.people > 1 {
+                            Text(AppLocalized("Each: \(ReceiptCardModel.moneyText(state.totals.each, block: block))"))
+                                .senkoType(.body).monospacedDigit().foregroundStyle(SenkoColor.secondary)
+                        }
                     }
-                    Divider().padding(.vertical, 4)
-                    ReceiptSummary(state: state)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, SenkoSpace.s8)
+                    .richCardDetailPanel()
+                    .accessibilityElement(children: .combine)
+                    VStack(spacing: 0) {
+                        ForEach(Array(block.items.enumerated()), id: \.offset) { _, item in
+                            ReceiptItemRow(item: item, block: block)
+                        }
+                        Divider().padding(.vertical, 4)
+                        ReceiptSummary(state: state)
+                    }
+                    .richCardDetailPanel()
                 }
-                .padding()
+                .richCardDetailMargins()
             }
             .senkoNavigationTitle(Text(block.title ?? AppLocalized("Receipt")))
             .richCardDetailBar()

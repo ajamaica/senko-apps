@@ -123,21 +123,24 @@ struct WeatherFullScreenView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    WeatherHeaderView(block: block, showStrip: false)
-                    if !block.alerts.isEmpty { WeatherAlertsView(alerts: block.alerts) }
+                VStack(alignment: .leading, spacing: SenkoSpace.s16) {
+                    VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+                        WeatherHeaderView(block: block, showStrip: false)
+                        if !block.alerts.isEmpty { WeatherAlertsView(alerts: block.alerts) }
+                    }
+                    .richCardDetailPanel()
                     if let spec = WeatherCharts.temperature(block, unit: unit) {
-                        RichChartView(spec: spec, interactive: true).frame(height: 220)
+                        RichChartView(spec: spec, interactive: true).frame(height: 220).richCardDetailPanel()
                     }
                     if let spec = WeatherCharts.precipitation(block) {
-                        RichChartView(spec: spec, interactive: true).frame(height: 160)
+                        RichChartView(spec: spec, interactive: true).frame(height: 160).richCardDetailPanel()
                     }
-                    if !block.daily.isEmpty { WeatherDailyList(days: block.daily) }
-                    WeatherDetailsGrid(block: block)
+                    if !block.daily.isEmpty { WeatherDailyList(days: block.daily).richCardDetailPanel() }
+                    WeatherDetailsGrid(block: block).richCardDetailPanel()
                     CardErrorLine(text: actions.lastError)
                     WeatherAttributionView()
                 }
-                .padding()
+                .richCardDetailMargins()
             }
             .senkoNavigationTitle(Text(locationTitle(block)))
             .richCardDetailBar {

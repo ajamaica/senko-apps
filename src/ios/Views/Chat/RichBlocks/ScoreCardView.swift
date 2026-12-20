@@ -131,6 +131,52 @@ private struct ScoreTeamRow: View {
     }
 }
 
+/// The game at full-screen size: each side's short name large over its full name, the score between them, then the
+/// start or venue and when it was checked.
+private struct ScoreHero: View {
+    let block: ScoreBlock
+
+    var body: some View {
+        VStack(spacing: SenkoSpace.s16) {
+            ScoreHeader(block: block)
+            HStack(alignment: .center, spacing: SenkoSpace.s8) {
+                side(.away)
+                Text(scoreLine).senkoType(.display, emphasis: true).monospacedDigit().lineLimit(1)
+                    .senkoFit(.most).layoutPriority(1)
+                side(.home)
+            }
+            VStack(spacing: SenkoSpace.s2) {
+                if let info = ScoreCardModel.infoText(block) { Text(info).senkoType(.footnote).foregroundStyle(SenkoColor.secondary) }
+                if let checked = block.checkedAt {
+                    Text(AppLocalized("As of \(TrackCardModel.instantText(checked))")).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, SenkoSpace.s12)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "1 – 2", or a dash alone before either side has a score.
+    private var scoreLine: String {
+        guard block.away.score != nil || block.home.score != nil else { return "–" }
+        return "\(ScoreCardModel.cell(block.away.score)) – \(ScoreCardModel.cell(block.home.score))"
+    }
+
+    private func side(_ side: ScoreSide) -> some View {
+        let team = block.team(side)
+        let lost = block.winner != nil && block.winner != side
+        return VStack(spacing: SenkoSpace.s4) {
+            Text(team.abbr ?? team.name).senkoType(.title, emphasis: !lost).lineLimit(1).senkoFit(.most)
+            if team.abbr != nil {
+                Text(team.name).senkoType(.footnote).foregroundStyle(SenkoColor.secondary).lineLimit(2).multilineTextAlignment(.center)
+            }
+        }
+        .foregroundStyle(lost ? SenkoColor.secondary : SenkoColor.ink)
+        .frame(maxWidth: .infinity)
+    }
+}
+
 struct ScoreCardView: View {
     let block: ScoreBlock
     @ObservedObject var actions: RichCardActions
@@ -178,15 +224,9 @@ struct ScoreFullScreenView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            RichCardDetailList {
                 Section {
-                    ScoreHeader(block: block)
-                    ScoreTeamRow(block: block, side: .away)
-                    ScoreTeamRow(block: block, side: .home)
-                    if let info = ScoreCardModel.infoText(block) { Text(info).senkoType(.footnote).foregroundStyle(SenkoColor.secondary) }
-                    if let checked = block.checkedAt {
-                        Text(AppLocalized("As of \(TrackCardModel.instantText(checked))")).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
-                    }
+                    ScoreHero(block: block)
                     if actions.lastError != nil { CardErrorLine(text: actions.lastError) }
                 }
                 if !block.periods.isEmpty {

@@ -211,18 +211,23 @@ struct StockFullScreenView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            RichCardDetailList {
                 Section {
-                    StockHeader(block: block)
-                    Text(StockCardModel.priceText(block)).senkoType(.display, emphasis: true).monospacedDigit()
-                    Text(StockCardModel.changeText(block)).senkoType(.headline).monospacedDigit().foregroundStyle(block.direction.tint)
-                    Text(AppLocalized("As of \(TrackCardModel.instantText(block.checkedAt))")).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                    VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+                        StockHeader(block: block)
+                        Text(StockCardModel.priceText(block)).senkoType(.display, emphasis: true).monospacedDigit()
+                            .lineLimit(1).senkoFit(.most).padding(.top, SenkoSpace.s8)
+                        Text(StockCardModel.changeText(block)).senkoType(.headline).monospacedDigit().foregroundStyle(block.direction.tint)
+                        Text(AppLocalized("As of \(TrackCardModel.instantText(block.checkedAt))")).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                    }
+                    .padding(.vertical, SenkoSpace.s8)
+                    .accessibilityElement(children: .combine)
                     if actions.lastError != nil { CardErrorLine(text: actions.lastError) }
                 }
                 if StockCardModel.hasChart(block) {
                     Section(block.range ?? "") {
                         // style: exception (Markdown and code: the price line is chart data)
-                        StockSparkline(block: block, lineWidth: 3).frame(height: 160).padding(.vertical, 8)
+                        StockSparkline(block: block, lineWidth: 3).frame(height: 220).padding(.vertical, 8)
                     }
                 }
                 let rows = (block.exchange.map { [StockStat(label: AppLocalized("Exchange"), value: $0)] } ?? []) + block.stats

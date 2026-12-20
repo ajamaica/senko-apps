@@ -197,7 +197,7 @@ private func homeTitle(_ model: HomeCardModel) -> String {
     return parts.isEmpty ? AppLocalized("Home") : parts.joined(separator: " · ")
 }
 
-private func homeSummary(_ a: HomeAccessory) -> String {
+func homeSummary(_ a: HomeAccessory) -> String {
     if !a.reachable { return AppLocalized("Unreachable") }
     var parts: [String] = []
     if let p = a.power { parts.append(p ? AppLocalized("On") : AppLocalized("Off")) }
@@ -407,7 +407,7 @@ struct HomeFullScreenView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            RichCardDetailList {
                 if actions.needsEnable || actions.lastError != nil {
                     Section {
                         if actions.needsEnable {

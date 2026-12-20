@@ -1005,7 +1005,7 @@ over; the Project 3 clean-up moved their call sites onto it.
   item the system keeps in its first slot); `.sideRailCircle()` draws the 48 glass circle with
   a 20 (`icon.rail`) glyph; `.senkoSheetClose(_:usesRail:accessibilityID:action:)` adds a sheet's ✕ in the bar
   or the rail; `SideRailCircleLabelStyle()` draws a `Label`'s icon in that circle (a rich card's full-screen
-  action moved to the rail). Names unchanged from before 1.0. Android has none.
+  actions moved to the rail: Done, Pin as widget, Refresh, More). Names unchanged from before 1.0. Android has none.
 - **Replaces:** hand-computed rail columns and per-screen close buttons.
 
 ## System chrome that counts as the component

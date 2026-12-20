@@ -6,6 +6,7 @@ import SwiftUI
     var body: some Widget {
         SenkoTasksWidget()
         SenkoArtifactsWidget()
+        SenkoPinnedCardWidget()
         SenkoLockScreenWidget(voice: false)
         SenkoLockScreenWidget(voice: true)
         SenkoAskControl()

@@ -240,11 +240,14 @@ struct HealthFullScreenView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text(lastDaysText(block.days)).senkoType(.body).foregroundStyle(SenkoColor.secondary)
-                    if let rings = block.rings { HealthRingsRow(rings: rings).frame(height: HealthCardLayout.ringsHeight) }
+                VStack(alignment: .leading, spacing: SenkoSpace.s16) {
+                    VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+                        Text(lastDaysText(block.days)).senkoType(.body).foregroundStyle(SenkoColor.secondary)
+                        if let rings = block.rings { HealthRingsRow(rings: rings).frame(height: HealthCardLayout.ringsHeight) }
+                    }
+                    .richCardDetailPanel()
                     ForEach(block.metrics, id: \.key) { metric in
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: SenkoSpace.s6) {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(metric.key.title).senkoType(.headline)
                                 Spacer()
@@ -256,9 +259,10 @@ struct HealthFullScreenView: View {
                                 Text(AppLocalized("No daily data")).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
                             }
                         }
+                        .richCardDetailPanel()
                     }
                 }
-                .padding()
+                .richCardDetailMargins()
             }
             .senkoNavigationTitle(Text(AppLocalized("Health")))
             .richCardDetailBar()

@@ -208,7 +208,16 @@ struct ChecklistFullScreenView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            RichCardDetailList {
+                // How far along the list is, where the bar's bare count used to be.
+                Section {
+                    VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+                        Text(AppLocalized("\(model.doneCount) of \(model.done.count)")).senkoType(.title, emphasis: true).monospacedDigit()
+                        SenkoProgressBar(value: model.done.isEmpty ? 0 : Double(model.doneCount) / Double(model.done.count))
+                    }
+                    .padding(.vertical, SenkoSpace.s8)
+                    .accessibilityElement(children: .combine)
+                }
                 ForEach(model.block.items.indices, id: \.self) { i in
                     ChecklistRow(model: model, actions: actions, index: i)
                         .listRowInsets(EdgeInsets())
@@ -221,9 +230,7 @@ struct ChecklistFullScreenView: View {
                 }
             }
             .senkoNavigationTitle(Text(ChecklistFormat.heading(model.block)))
-            .richCardDetailBar {
-                Text(verbatim: "\(model.doneCount)/\(model.done.count)").monospacedDigit().foregroundStyle(SenkoColor.secondary)
-            }
+            .richCardDetailBar()
         }
     }
 }
