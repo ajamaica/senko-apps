@@ -193,6 +193,40 @@ final class ChatScreenRulesTests: XCTestCase {
         XCTAssertEqual(ChatLinkRoute.missingName(URL(string: "senko://")!), "senko://")
     }
 
+    /// A chat file's link tapped in a transcript row reaches the chat screen's router; the system only gets a link
+    /// that router leaves, or any link before a screen has shown the chat.
+    func testRowLinksReachTheChatScreen() async throws {
+        var opened: [URL] = []
+        let savedOpen = ChatLinkEntry.systemOpen
+        ChatLinkEntry.systemOpen = { opened.append($0) }
+        defer { ChatLinkEntry.systemOpen = savedOpen }
+        let file = try XCTUnwrap(URL(string: "senko://workspace/video.mp4"))
+        let mail = try XCTUnwrap(URL(string: "mailto:a@b.c"))
+        let vm = AIChatViewModel()
+        func tap(_ url: URL) async {
+            // Taken at once (never UIKit's own Open); delivered once the chat's kind is known.
+            guard case .handled = ChatLinkEntry.rowAction(vm).handle(url) else { return XCTFail("\(url) was left to the system") }
+            await ChatLinkEntry.lastDecision?.value
+        }
+
+        var routed: [URL] = []
+        vm.screenLinkRouter = { url in
+            routed.append(url)
+            return url.scheme == "senko"
+        }
+        await tap(file)
+        XCTAssertEqual(routed, [file])
+        XCTAssertTrue(opened.isEmpty, "the chat took its file: \(opened)")
+        await tap(mail)
+        XCTAssertEqual(routed, [file, mail])
+        XCTAssertEqual(opened, [mail], "left by the chat: the system opens it")
+
+        vm.screenLinkRouter = nil
+        await tap(file)
+        XCTAssertEqual(routed, [file, mail])
+        XCTAssertEqual(opened, [mail, file], "no screen has shown the chat: the system, as before")
+    }
+
     func testFilePreviewKinds() {
         XCTAssertEqual(ChatFilePreview.forExtension("PNG"), .image)
         XCTAssertEqual(ChatFilePreview.forExtension("mp4"), .video)

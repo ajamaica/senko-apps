@@ -329,11 +329,14 @@ enum ChatLinkRoute: Equatable {
     }
 
     /// A transcript row's links. Each row is its own SwiftUI hierarchy (a hosting configuration), so the chat screen's
-    /// handler doesn't reach it: links go to the system as before, through this gate.
+    /// environment doesn't reach it: past this gate a link goes to the router the screen showing the chat left on its
+    /// view model (`screenLinkRouter`: chat files and web pages open in the chat's previews), and to the system when
+    /// no screen did or that router leaves it.
     static func rowAction(_ vm: AIChatViewModel) -> SenkoURLAction {
         SenkoURLAction { [weak vm] url in
             guard let vm else { return isPlainWeb(url) ? .systemAction : .handled }
-            return open(url, isCodeConversation: { await vm.isCodeConversation() }, deliver: { _ in false }).taken
+            return open(url, isCodeConversation: { await vm.isCodeConversation() },
+                        deliver: { [weak vm] url in vm?.screenLinkRouter?(url) ?? false }).taken
                 ? .handled : .systemAction
         }
     }

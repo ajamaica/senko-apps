@@ -29,6 +29,10 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     var lifecycleCancellables: Set<AnyCancellable> = []
     var bgHintBackgroundEntryDate: Date?
     nonisolated(unsafe) var _deinitSnapshot = "not processing"
+    /// The app routes of the chat screen showing this chat, for links tapped in its transcript rows
+    /// (`ChatLinkEntry.rowAction`): false when the system should open the link. Nil until a
+    /// screen has shown the chat; kept after, as a screen rebuilt over the same chat may appear before the old one goes.
+    var screenLinkRouter: (@MainActor (URL) -> Bool)?
 
     init() { startObserving() }
     deinit {
