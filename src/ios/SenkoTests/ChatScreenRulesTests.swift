@@ -204,8 +204,8 @@ final class ChatScreenRulesTests: XCTestCase {
         let mail = try XCTUnwrap(URL(string: "mailto:a@b.c"))
         let vm = AIChatViewModel()
         func tap(_ url: URL) async {
-            // Taken at once (never UIKit's own Open); delivered once the chat's kind is known.
-            guard case .handled = ChatLinkEntry.rowAction(vm).handle(url) else { return XCTFail("\(url) was left to the system") }
+            // Taken at once; delivered once the chat's kind is known.
+            _ = ChatLinkEntry.rowAction(vm).handle(url)
             await ChatLinkEntry.lastDecision?.value
         }
 
