@@ -355,16 +355,22 @@ struct SessionLockGateOverlay: View {
 struct RichBlockActionBinding: ViewModifier {
     let vm: AIChatViewModel
     let openURL: (URL) -> Void
+    /// This screen's claim on the chat's card link handler.
+    @State private var owner = UUID()
 
     func body(content: Content) -> some View {
         content
             .onAppear {
                 RichBlockActionRouter.register(vm)
                 vm.richBlockOpenURL = openURL
+                vm.richBlockOpenURLOwner = owner
             }
             .onDisappear {
                 RichBlockActionRouter.unregister(vm)
+                // A screen rebuilt over the same chat appears before this one goes: its handler stays.
+                guard vm.richBlockOpenURLOwner == owner else { return }
                 vm.richBlockOpenURL = nil
+                vm.richBlockOpenURLOwner = nil
             }
     }
 }
