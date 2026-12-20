@@ -837,6 +837,8 @@ struct AIChatView: View {
     // MARK: Lifecycle
 
     private func appeared() {
+        // Transcript rows are hosted apart from this view: their links reach its previews through the view model.
+        vm.screenLinkRouter = deliverChatLink
         let sinceInit = (CFAbsoluteTimeGetCurrent() - AIChatViewModel.onAppearTimestamp) * 1000
         chatLogger.info("[SessionLoad] onAppear T+\(String(format: "%.0f", sinceInit))ms isNew=\(cached.isNew) msgs=\(vm.messages.count)")
         // Re-entering the same session keeps this view's state (it is keyed
@@ -1294,10 +1296,14 @@ struct AIChatView: View {
     /// stop here, before anything is published (ChatLinkEntry).
     private func routeSenkoURL(_ url: URL) -> Bool {
         let vm = vm
-        return ChatLinkEntry.open(url, isCodeConversation: { await vm.isCodeConversation() }, deliver: { url in
-            ChatLinkEntry.deliver(url, shareCoordinator: shareCoordinator,
-                                  web: { url in withSenkoAnimation { previews.showWeb(url, recordScope: nil) } }, resource: openChatFile)
-        }).taken
+        return ChatLinkEntry.open(url, isCodeConversation: { await vm.isCodeConversation() }, deliver: deliverChatLink).taken
+    }
+
+    /// The app routes of a link that passed the chat's gate: this screen's, and its transcript rows'
+    /// (`screenLinkRouter`).
+    private func deliverChatLink(_ url: URL) -> Bool {
+        ChatLinkEntry.deliver(url, shareCoordinator: shareCoordinator,
+                              web: { url in withSenkoAnimation { previews.showWeb(url, recordScope: nil) } }, resource: openChatFile)
     }
 
     private func openChatFile(_ url: URL) {
