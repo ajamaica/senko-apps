@@ -44,6 +44,8 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     var historicalMessageIds: Set<UUID> = []
     var pendingCardActionNotes: [String] = []
     var richBlockOpenURL: ((URL) -> Void)?
+    /// The chat screen that set `richBlockOpenURL`; only that screen clears it.
+    var richBlockOpenURLOwner: UUID?
     var voiceUsedInComposition = false
     @Published var inputText = "" {
         didSet {

@@ -36,6 +36,19 @@ final class RichBlockActionRouterTests: XCTestCase {
         XCTAssertFalse(RichBlockActionRouter.isHistoryMessage(id))
     }
 
+    /// A rebuilt chat screen registers before the old one unregisters: the chat stays reachable until both went.
+    func testARebuiltScreenKeepsItsChatRegistered() async {
+        let handler = FakeHandler(session: "rebuilt")
+        RichBlockActionRouter.register(handler) // the old screen
+        RichBlockActionRouter.register(handler) // the new screen appears
+        RichBlockActionRouter.unregister(handler) // the old screen goes
+        let kept = await RichBlockActionRouter.perform(request(), sessionId: "rebuilt")
+        XCTAssertEqual(kept, .sent)
+        RichBlockActionRouter.unregister(handler) // the new screen goes
+        let gone = await RichBlockActionRouter.perform(request(), sessionId: "rebuilt")
+        XCTAssertEqual(gone, .rejected("Open the chat to use this card."))
+    }
+
     // MARK: One handler per chat
 
     private func request() -> RichBlockActionRequest {

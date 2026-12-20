@@ -16,19 +16,27 @@ extension RichBlockActionHandling {
 /// environment (inside text attachments), so they cannot reach the view model directly;
 /// this mirrors `MarkdownImageTapRouter` but returns a result. Every visible chat is registered
 /// (one per window); a card names its chat by session id, and a card with no session
-/// reaches the chat registered last.
+/// reaches the chat registered last. Registrations are counted: a chat whose screen was rebuilt
+/// is registered by the new screen before the old one unregisters, and stays registered.
 @MainActor
 enum RichBlockActionRouter {
-    private struct Entry { weak var handler: RichBlockActionHandling? }
+    private struct Entry {
+        weak var handler: RichBlockActionHandling?
+        var count = 1
+    }
     private static var entries: [Entry] = []
 
     static func register(_ h: RichBlockActionHandling) {
+        let count = entries.first { $0.handler === h }?.count ?? 0
         entries.removeAll { $0.handler == nil || $0.handler === h }
-        entries.append(Entry(handler: h))
+        entries.append(Entry(handler: h, count: count + 1))
     }
 
     static func unregister(_ h: RichBlockActionHandling) {
-        entries.removeAll { $0.handler == nil || $0.handler === h }
+        entries.removeAll { $0.handler == nil }
+        guard let index = entries.firstIndex(where: { $0.handler === h }) else { return }
+        entries[index].count -= 1
+        if entries[index].count <= 0 { entries.remove(at: index) }
     }
 
     private static func handler(for sessionId: String?) -> RichBlockActionHandling? {
