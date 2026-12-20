@@ -49,7 +49,12 @@ import com.usesenko.app.SenkoApp
 import com.usesenko.app.speech.RecognitionState
 import com.usesenko.app.speech.SpeechRecognitionManager
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.usesenko.app.ui.components.SenkoMenuDivider
 import com.usesenko.app.ui.components.SenkoMenuItem
+import com.usesenko.app.ui.components.SenkoMenuTone
 import com.usesenko.app.ui.components.SenkoMenuTrailing
 
 /** Locales offered even when the recognizer doesn't list them, so common pairs are always there. */
@@ -154,12 +159,19 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
       CompositionLocalProvider(LocalSenkoPassingNotes provides notes) {
         val backToNotes = tab == VoiceMode.MEETING && model.notePage != NotePage.LIBRARY
         val back = if (backToNotes) model::showLibrary else onClose
-        val share = {
-            val text = model.meetingShareText()
+        val shareScope = rememberCoroutineScope()
+        val shareText: (String) -> Unit = { text ->
             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, text)
             }, null))
+        }
+        val share = { shareText(model.meetingShareText()) }
+        val shareEntry: (VoiceArchiveEntry) -> Unit = { entry ->
+            shareScope.launch {
+                val text = withContext(Dispatchers.IO) { runCatching { entry.file.readText() }.getOrNull() }
+                if (text != null) shareText(text)
+            }
         }
         BackHandler(onBack = back)
         if (confirmClear) {
@@ -249,9 +261,14 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
                             item(R.string.voice_rename_meeting, Icons.Outlined.DriveFileRenameOutline, true) { renaming = true }
                         }
                         item(R.string.common_share, Icons.Outlined.IosShare, archived || model.transcript.isNotBlank(), share)
-                        item(R.string.voice_delete_note, Icons.Outlined.DeleteOutline, idle && model.canDeleteCurrentNote) {
-                            model.requestDeleteCurrent()
-                        }
+                        SenkoMenuDivider()
+                        SenkoMenuItem(
+                            stringResource(R.string.voice_delete_note),
+                            onClick = { close(); model.requestDeleteCurrent() },
+                            icon = Icons.Outlined.DeleteOutline,
+                            enabled = idle && model.canDeleteCurrentNote,
+                            tone = SenkoMenuTone.Destructive,
+                        )
                     }
                     VoiceMode.ASSISTANT -> {
                         item(R.string.voice_copy_conversation, Icons.Outlined.ContentCopy, model.turns.isNotEmpty()) { clipboard.setText(AnnotatedString(model.conversationText())); model.note = copiedText }
@@ -270,7 +287,7 @@ fun SenkoVoiceScreen(onClose: () -> Unit) {
                         }
                         VoiceMode.MEETING -> VoiceNotesTab(model, recognition, notesEditing,
                             onEdit = { notesEditing = it }, onRename = { renaming = true },
-                            onMic = onMic, onShare = share, onNew = { confirmNew = true },
+                            onMic = onMic, onShare = share, onShareEntry = shareEntry, onNew = { confirmNew = true },
                             language = label(model.firstLanguage), languages = spokenLanguages, label = label)
                         VoiceMode.ASSISTANT -> VoiceSenkoTab(model)
                     }

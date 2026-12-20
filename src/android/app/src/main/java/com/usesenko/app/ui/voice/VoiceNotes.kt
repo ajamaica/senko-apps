@@ -1,6 +1,8 @@
 package com.usesenko.app.ui.voice
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -8,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,7 +38,8 @@ import java.util.Locale
 internal fun VoiceNotesTab(
     model: VoiceWorkspaceModel, recognition: RecognitionState, editing: Boolean,
     onEdit: (Boolean) -> Unit, onRename: () -> Unit, onMic: () -> Unit,
-    onShare: () -> Unit, onNew: () -> Unit, language: String, languages: List<String>, label: (String) -> String,
+    onShare: () -> Unit, onShareEntry: (VoiceArchiveEntry) -> Unit, onNew: () -> Unit,
+    language: String, languages: List<String>, label: (String) -> String,
 ) {
     val idle = !model.busy && !model.running && recognition == RecognitionState.IDLE
     var picking by remember { mutableStateOf(false) }
@@ -46,7 +48,7 @@ internal fun VoiceNotesTab(
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s10)) {
         when (model.notePage) {
             NotePage.LIBRARY -> {
-                NoteLibrary(model, idle, Modifier.weight(1f))
+                NoteLibrary(model, idle, onShareEntry, Modifier.weight(1f))
                 if (model.hasDraft) {
                     SenkoActionButton(stringResource(R.string.voice_continue_draft), Icons.Outlined.Edit, {
                         model.notePage = NotePage.REVIEW
@@ -126,7 +128,7 @@ private fun NoteTitle(title: String, onRename: (() -> Unit)?, modifier: Modifier
 }
 
 @Composable
-private fun NoteLibrary(model: VoiceWorkspaceModel, idle: Boolean, modifier: Modifier) {
+private fun NoteLibrary(model: VoiceWorkspaceModel, idle: Boolean, onShareEntry: (VoiceArchiveEntry) -> Unit, modifier: Modifier) {
     if (model.recent.isEmpty() && !model.hasDraft) {
         Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = SenkoSpace.s16),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -148,7 +150,9 @@ private fun NoteLibrary(model: VoiceWorkspaceModel, idle: Boolean, modifier: Mod
                     title = entry.title,
                     preview = entry.preview,
                     detail = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(entry.modified)),
-                    onDelete = if (idle) ({ model.requestDelete(VoiceWorkspaceModel.PendingNoteDelete.Archived(entry)) }) else null,
+                    onShare = { onShareEntry(entry) },
+                    canDelete = idle,
+                    onDelete = { model.requestDelete(VoiceWorkspaceModel.PendingNoteDelete.Archived(entry)) },
                 ) {
                     browse = false
                     model.readNote(entry)
@@ -170,7 +174,9 @@ private fun NoteLibrary(model: VoiceWorkspaceModel, idle: Boolean, modifier: Mod
                 title = model.title.ifBlank { stringResource(R.string.voice_new_note) },
                 preview = model.transcript,
                 detail = stringResource(R.string.voice_current_draft),
-                onDelete = if (idle) ({ model.requestDelete(VoiceWorkspaceModel.PendingNoteDelete.CurrentDraft) }) else null,
+                onShare = null,
+                canDelete = idle,
+                onDelete = { model.requestDelete(VoiceWorkspaceModel.PendingNoteDelete.CurrentDraft) },
             ) {
                 model.notePage = NotePage.REVIEW
                 model.showTranscript = true
@@ -181,7 +187,9 @@ private fun NoteLibrary(model: VoiceWorkspaceModel, idle: Boolean, modifier: Mod
                 title = entry.title,
                 preview = entry.preview,
                 detail = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(entry.modified)),
-                onDelete = if (idle) ({ model.requestDelete(VoiceWorkspaceModel.PendingNoteDelete.Archived(entry)) }) else null,
+                onShare = { onShareEntry(entry) },
+                canDelete = idle,
+                onDelete = { model.requestDelete(VoiceWorkspaceModel.PendingNoteDelete.Archived(entry)) },
             ) {
                 model.readNote(entry)
             }
@@ -189,22 +197,53 @@ private fun NoteLibrary(model: VoiceWorkspaceModel, idle: Boolean, modifier: Mod
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NoteRow(title: String, preview: String, detail: String, onDelete: (() -> Unit)? = null, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = SenkoSpace.s4), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).clickable(role = Role.Button, onClick = onClick).padding(vertical = SenkoSpace.s10),
-            horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s12), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.GraphicEq, null, Modifier.size(SenkoIconSize.large), tint = VoiceColors.accent)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(preview, style = MaterialTheme.typography.bodyMedium, color = VoiceColors.secondary,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                NoteHint(detail)
-            }
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(SenkoIconSize.control))
+private fun NoteRow(
+    title: String,
+    preview: String,
+    detail: String,
+    onShare: (() -> Unit)?,
+    canDelete: Boolean,
+    onDelete: () -> Unit,
+    onClick: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    val moreLabel = stringResource(R.string.voice_more_for, title)
+    val hasMenu = onShare != null || canDelete
+    Row(
+        Modifier.fillMaxWidth()
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClickLabel = moreLabel, onLongClick = { if (hasMenu) menu = true })
+            .padding(vertical = SenkoSpace.s12),
+        horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.GraphicEq, null, Modifier.size(SenkoIconSize.large), tint = VoiceColors.accent)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(preview, style = MaterialTheme.typography.bodyMedium, color = VoiceColors.secondary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            NoteHint(detail)
         }
-        if (onDelete != null) {
-            SenkoIconButton(Icons.Outlined.DeleteOutline, stringResource(R.string.voice_delete_note_named, title), onDelete)
+        Box {
+            SenkoCircleButton(Icons.Outlined.MoreHoriz, moreLabel, { menu = true }, enabled = hasMenu)
+            SenkoMenu(menu, { menu = false }, alignEnd = true) {
+                if (onShare != null) {
+                    SenkoMenuItem(
+                        stringResource(R.string.common_share),
+                        onClick = { menu = false; onShare() },
+                        icon = Icons.Outlined.IosShare,
+                    )
+                    SenkoMenuDivider()
+                }
+                SenkoMenuItem(
+                    stringResource(R.string.common_delete),
+                    onClick = { menu = false; onDelete() },
+                    icon = Icons.Outlined.DeleteOutline,
+                    enabled = canDelete,
+                    tone = SenkoMenuTone.Destructive,
+                )
+            }
         }
     }
     HorizontalDivider(color = VoiceColors.line)
@@ -249,10 +288,6 @@ private fun ColumnScope.NoteReview(model: VoiceWorkspaceModel, idle: Boolean, on
             if (archive == null) {
                 SenkoActionButton(stringResource(R.string.voice_new_note), Icons.Outlined.Add,
                     onNew, fillWidth = true, modifier = Modifier.weight(1f))
-            } else {
-                SenkoActionButton(stringResource(R.string.common_delete), Icons.Outlined.DeleteOutline,
-                    model::requestDeleteCurrent, kind = SenkoActionKind.Secondary, enabled = idle,
-                    fillWidth = true, modifier = Modifier.weight(1f).testTag("voice.note.delete"))
             }
         }
         else -> Row(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {

@@ -1043,18 +1043,24 @@ private struct VoiceNotesTab: View {
                     .senkoType(.body).foregroundStyle(SenkoColor.secondary)
                 LazyVStack(spacing: SenkoSpace.s0) {
                     ForEach(model.recent) { entry in
-                        noteRow(title: entry.title, preview: entry.preview, detail: entry.modified.formatted(date: .abbreviated, time: .omitted),
-                                onDelete: model.editingAllowed ? { model.requestDelete(.archived(entry)) } : nil) {
+                        noteRow(
+                            title: entry.title,
+                            preview: entry.preview,
+                            detail: entry.modified.formatted(date: .abbreviated, time: .omitted),
+                            shareURL: entry.url,
+                            canDelete: model.editingAllowed,
+                            onDelete: { model.requestDelete(.archived(entry)) }
+                        ) {
                             browsing = false
                             model.openNote(entry)
                         }
+                        Divider().overlay(SenkoColor.line)
                     }
                 }
             } footer: { EmptyView() }
-            .confirmationDialog(
+            .alert(
                 deleteDialogTitle,
-                isPresented: Binding(get: { browsing && model.pendingDeleteNote != nil }, set: { if !$0 { model.pendingDeleteNote = nil } }),
-                titleVisibility: .visible
+                isPresented: Binding(get: { browsing && model.pendingDeleteNote != nil }, set: { if !$0 { model.pendingDeleteNote = nil } })
             ) {
                 Button("Delete", role: .destructive) { model.confirmDeletePendingNote() }
                 Button("Cancel", role: .cancel) { model.pendingDeleteNote = nil }
@@ -1084,10 +1090,9 @@ private struct VoiceNotesTab: View {
             Button("New note") { model.newMeeting() }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Your transcript and notes will stay in Files › shared › Voice.") }
-        .confirmationDialog(
+        .alert(
             deleteDialogTitle,
-            isPresented: Binding(get: { !browsing && model.pendingDeleteNote != nil }, set: { if !$0 { model.pendingDeleteNote = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { !browsing && model.pendingDeleteNote != nil }, set: { if !$0 { model.pendingDeleteNote = nil } })
         ) {
             Button("Delete", role: .destructive) { model.confirmDeletePendingNote() }
             Button("Cancel", role: .cancel) { model.pendingDeleteNote = nil }
@@ -1119,8 +1124,8 @@ private struct VoiceNotesTab: View {
     }
 
     @ViewBuilder private var library: some View {
-        ScrollView {
-            if model.recent.isEmpty && !model.hasDraft {
+        if model.recent.isEmpty && !model.hasDraft {
+            ScrollView {
                 VStack(spacing: SenkoSpace.s14) {
                     Image(systemName: "note.text").senkoIcon(SenkoIconSize.hero).foregroundStyle(SenkoColor.ember)
                     Text("Capture a thought").senkoType(.display, emphasis: true)
@@ -1129,36 +1134,74 @@ private struct VoiceNotesTab: View {
                 }
                 .multilineTextAlignment(.center).padding(.horizontal, SenkoSpace.s16)
                 .frame(maxWidth: .infinity)
-            } else {
-                LazyVStack(alignment: .leading, spacing: SenkoSpace.s0) {
-                    HStack {
-                        Text("Recent notes").senkoType(.title, emphasis: true)
-                        Spacer()
-                        if !model.recent.isEmpty {
-                            Button { browsing = true } label: {
-                                Label("Files", systemImage: "folder").senkoType(.body, emphasis: true)
-                                    .frame(minHeight: SenkoControl.hitArea)
+            }
+            .defaultScrollAnchor(.center, for: .alignment)
+            .layoutPriority(-1)
+        } else {
+            HStack {
+                Text("Recent notes").senkoType(.title, emphasis: true)
+                Spacer()
+                if !model.recent.isEmpty {
+                    Button { browsing = true } label: {
+                        Label("Files", systemImage: "folder").senkoType(.body, emphasis: true)
+                            .frame(minHeight: SenkoControl.hitArea)
+                    }
+                    .accessibilityIdentifier("voice.files")
+                }
+            }
+            List {
+                if model.hasDraft {
+                    noteRow(
+                        title: model.meetingTitle.isEmpty ? String(localized: "New note") : model.meetingTitle,
+                        preview: model.transcript,
+                        detail: String(localized: "Current draft"),
+                        shareURL: nil,
+                        canDelete: model.editingAllowed,
+                        onDelete: { model.requestDelete(.currentDraft) },
+                        action: continueDraft
+                    )
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                    .listRowSeparatorTint(SenkoColor.line)
+                    .listRowBackground(SenkoColor.paper)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if model.editingAllowed {
+                            Button(role: .destructive) { model.requestDelete(.currentDraft) } label: {
+                                Label("Delete", systemImage: "trash")
                             }
-                            .accessibilityIdentifier("voice.files")
+                            .accessibilityIdentifier("voice.note.swipe.delete")
                         }
                     }
-                    if model.hasDraft {
-                        noteRow(title: model.meetingTitle.isEmpty ? String(localized: "New note") : model.meetingTitle,
-                                preview: model.transcript, detail: String(localized: "Current draft"),
-                                onDelete: model.editingAllowed ? { model.requestDelete(.currentDraft) } : nil,
-                                action: continueDraft)
+                }
+                ForEach(model.recent.prefix(5)) { entry in
+                    noteRow(
+                        title: entry.title,
+                        preview: entry.preview,
+                        detail: entry.modified.formatted(date: .abbreviated, time: .omitted),
+                        shareURL: entry.url,
+                        canDelete: model.editingAllowed,
+                        onDelete: { model.requestDelete(.archived(entry)) }
+                    ) {
+                        model.openNote(entry)
                     }
-                    ForEach(model.recent.prefix(5)) { entry in
-                        noteRow(title: entry.title, preview: entry.preview, detail: entry.modified.formatted(date: .abbreviated, time: .omitted),
-                                onDelete: model.editingAllowed ? { model.requestDelete(.archived(entry)) } : nil) {
-                            model.openNote(entry)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                    .listRowSeparatorTint(SenkoColor.line)
+                    .listRowBackground(SenkoColor.paper)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if model.editingAllowed {
+                            Button(role: .destructive) { model.requestDelete(.archived(entry)) } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                            .accessibilityIdentifier("voice.note.swipe.delete")
                         }
                     }
                 }
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .layoutPriority(-1)
         }
-        .defaultScrollAnchor(model.recent.isEmpty && !model.hasDraft ? .center : .top, for: .alignment)
-        .layoutPriority(-1)
         if model.hasDraft {
             Button(action: continueDraft) {
                 Label("Continue draft", systemImage: "pencil").frame(maxWidth: .infinity)
@@ -1179,9 +1222,19 @@ private struct VoiceNotesTab: View {
         model.showingNotes = false
     }
 
+    @ViewBuilder private func noteRowActions(shareURL: URL?, canDelete: Bool, onDelete: @escaping () -> Void) -> some View {
+        if let shareURL {
+            ShareLink(item: shareURL) { Label("Share", systemImage: "square.and.arrow.up") }
+            Divider()
+        }
+        Button(role: .destructive, action: onDelete) { Label("Delete", systemImage: "trash") }
+            .disabled(!canDelete)
+    }
+
     @ViewBuilder private func noteRow(title: String, preview: String, detail: String,
-                                      onDelete: (() -> Void)? = nil, action: @escaping () -> Void) -> some View {
-        HStack(spacing: SenkoSpace.s4) {
+                                      shareURL: URL?, canDelete: Bool,
+                                      onDelete: @escaping () -> Void, action: @escaping () -> Void) -> some View {
+        HStack(spacing: SenkoSpace.s8) {
             Button(action: action) {
                 HStack(spacing: SenkoSpace.s12) {
                     Image(systemName: "waveform").senkoIcon(SenkoIconSize.large).foregroundStyle(SenkoColor.ember)
@@ -1190,32 +1243,29 @@ private struct VoiceNotesTab: View {
                         Text(preview).senkoType(.body).foregroundStyle(SenkoColor.secondary).lineLimit(1)
                         Text(detail).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                     }.frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.forward").senkoIcon(SenkoIconSize.inline).foregroundStyle(SenkoColor.secondary)
                 }
                 .padding(.vertical, SenkoSpace.s14).contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
             }
             .buttonStyle(.plain)
-            if let onDelete {
-                Button(role: .destructive, action: onDelete) {
-                    Image(systemName: "trash").senkoIcon(SenkoIconSize.inline).foregroundStyle(SenkoColor.secondary)
-                        .frame(minWidth: SenkoControl.hitArea, minHeight: SenkoControl.hitArea)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(String(localized: "Delete \(title)"))
+            Menu {
+                noteRowActions(shareURL: shareURL, canDelete: canDelete, onDelete: onDelete)
+            } label: {
+                SenkoCircleLabel(symbol: "ellipsis")
             }
+            .buttonStyle(.plain)
+            .disabled(!canDelete && shareURL == nil)
+            .accessibilityLabel(String(localized: "More for \(title)"))
+            .accessibilityIdentifier("voice.note.more")
         }
         .contextMenu {
-            if let onDelete {
-                Button(role: .destructive, action: onDelete) { Label("Delete", systemImage: "trash") }
-            }
+            noteRowActions(shareURL: shareURL, canDelete: canDelete, onDelete: onDelete)
         }
         .accessibilityActions {
-            if let onDelete {
+            if canDelete {
                 Button(role: .destructive, action: onDelete) { Text("Delete") }
             }
         }
-        Divider()
     }
 
     private func title(compact: Bool) -> some View {
@@ -1311,13 +1361,6 @@ private struct VoiceNotesTab: View {
                 if model.archived == nil {
                     Button(action: model.askForNewNote) { Label("New note", systemImage: "plus").frame(maxWidth: .infinity) }
                         .buttonStyle(.senko(.primary))
-                } else {
-                    Button(role: .destructive) { model.requestDeleteCurrent() } label: {
-                        Label("Delete", systemImage: "trash").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.senko(.secondary))
-                    .disabled(!model.editingAllowed)
-                    .accessibilityIdentifier("voice.note.delete")
                 }
             }
         } else {
