@@ -194,7 +194,7 @@ struct SenseFullScreenView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            RichCardDetailList {
                 Section {
                     ForEach(block.readings, id: \.self) { reading in
                         LabeledContent(reading.title, value: SenseFormat.text(block, reading))

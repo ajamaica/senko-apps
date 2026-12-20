@@ -42,6 +42,9 @@ enum RichBlockRegistry {
     /// Size-checks the body and builds the card; nil means "render as code".
     static func attachment(language: String?, body: String, context: RichBlockContext) -> HostedCardAttachment? {
         guard let renderer = renderer(for: language), body.utf8.count <= renderer.maxBytes else { return nil }
-        return renderer.makeAttachment(body: body, context: context)
+        guard let card = renderer.makeAttachment(body: body, context: context) else { return nil }
+        card.fenceBody = body
+        RichCardPins.noteDrawn(language: card.language, body: body, sessionId: context.sessionId)
+        return card
     }
 }

@@ -325,7 +325,7 @@ struct AgendaFullScreenView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            RichCardDetailList {
                 ForEach(AgendaFormat.days(block), id: \.self) { day in
                     Section(day.formatted(date: .complete, time: .omitted)) {
                         ForEach(Array(block.events.enumerated()).filter { Calendar.current.isDate($0.element.start, inSameDayAs: day) },

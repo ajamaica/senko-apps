@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Per-card helper for rich block actions: "Enable actions" for cards in history messages,
 /// progress, and the last failure as readable text. Contract: src/shared/blocks/README.md ("Card helpers").
@@ -143,10 +144,23 @@ struct CardErrorLine: View {
 
 // MARK: - Full-screen card bar
 
+/// What a full-screen card shows, as its chat card was built: the bar's Pin, Share and Copy work from it.
+struct RichCardSource: Equatable {
+    var language: String
+    var body: String
+    var sessionId: String?
+}
+
+extension EnvironmentValues {
+    /// Set by `CardContainerView.presentFullScreen`; nil for a screen opened without its card.
+    @Entry var richCardSource: RichCardSource?
+}
+
 extension View {
-    /// The bar of a card's full-screen view: Done at the leading edge and `primary` (Refresh, More, a count) at the
-    /// trailing edge. On iPhone Duo's outer display both move into the side rail as circles (see `sideRailActions`),
-    /// and content is kept clear of the rail instead of scrolling under it. Apply inside the card's `NavigationStack`.
+    /// The bar of a card's full-screen view, the same on every card: Done at the leading edge; Pin as widget, `primary`
+    /// (the card's Refresh) and More (Share, Copy) at the trailing edge. On iPhone Duo's outer display they all move
+    /// into the side rail as circles (see `sideRailActions`), and content is kept clear of the rail instead of
+    /// scrolling under it. Apply inside the card's `NavigationStack`.
     func richCardDetailBar<Primary: View>(@ViewBuilder primary: () -> Primary) -> some View {
         modifier(RichCardDetailBar(primary: primary()))
     }
@@ -159,18 +173,38 @@ extension View {
 private struct RichCardDetailBar<Primary: View>: ViewModifier {
     let primary: Primary
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.richCardSource) private var source
     @State private var sideRail = WindowMetrics.hasSideRail()
+    @State private var pinned = false
+
+    /// The card as text; nil for a card with nothing to pin or share (a map).
+    private var summary: RichCardSummary? {
+        source.flatMap { RichCardSummary.make(language: $0.language, body: $0.body) }
+    }
 
     func body(content: Content) -> some View {
+        let summary = summary
         content
-            // A wide table or chart would otherwise scroll under the rail's clock and actions. Only the trailing
-            // edge is cut: content still scrolls under the bar.
-            .mask { Rectangle().padding([.vertical, .leading], -4000).padding(.trailing, sideRail ? 0 : -4000) }
+            // The one layout of every card's full screen: paper behind surface cards. Lists keep the system's margins
+            // (an explicit content margin replaces the rail's inset and runs the rows under it); scrolling screens
+            // match them with `richCardDetailMargins`.
+            .scrollContentBackground(.hidden)
+            .background(SenkoColor.paper.ignoresSafeArea())
+            // A wide table or chart would otherwise scroll under the rail's clock and actions: paper covers the rail
+            // behind them. (A mask over the content did this before and took the list's leading margin with it.)
+            .overlay(alignment: .trailing) {
+                if sideRail, let rail = WindowMetrics.keyWindow?.safeAreaInsets.right, rail > 0 {
+                    SenkoColor.paper.frame(width: rail).offset(x: rail).ignoresSafeArea(.container, edges: .vertical)
+                        .allowsHitTesting(false)
+                }
+            }
             .toolbar {
                 if !sideRail {
                     ToolbarItem(placement: .cancellationAction) { Button(AppLocalized("Done")) { dismiss() } }
-                    if Primary.self != EmptyView.self {
-                        ToolbarItem(placement: .primaryAction) { primary }
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        if let summary { pinButton(summary) }
+                        primary
+                        if let summary { moreMenu(summary) { Label(AppLocalized("More"), systemImage: "ellipsis") } }
                     }
                 }
             }
@@ -178,9 +212,70 @@ private struct RichCardDetailBar<Primary: View>: ViewModifier {
                 Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
                     .buttonStyle(.plain)
                     .accessibilityLabel(AppLocalized("Done"))
+                if let summary { pinButton(summary).buttonStyle(.plain).labelStyle(SideRailCircleLabelStyle()) }
                 primary.labelStyle(SideRailCircleLabelStyle())
+                if let summary {
+                    moreMenu(summary) { SenkoCircleLabel(symbol: "ellipsis") }.accessibilityLabel(AppLocalized("More"))
+                }
             }
             .tracksSideRail($sideRail)
+            .onAppear {
+                if let source, let summary { pinned = RichCardPins.isPinned(language: source.language, summary: summary) }
+            }
+    }
+
+    private func pinButton(_ summary: RichCardSummary) -> some View {
+        Button {
+            guard let source else { return }
+            pinned = RichCardPins.toggle(language: source.language, summary: summary, sessionId: source.sessionId)
+            SenkoHaptics.play(.actionConfirmed)
+            SenkoPassingNote.show(pinned ? AppLocalized("Pinned. Add the Pinned Card widget to your Home Screen.") : AppLocalized("Widget unpinned"),
+                                  systemImage: pinned ? "pin.fill" : "pin.slash", duration: pinned ? .seconds(3) : SenkoPassingNote.defaultDuration)
+        } label: {
+            Label(pinned ? AppLocalized("Unpin widget") : AppLocalized("Pin as widget"), systemImage: pinned ? "pin.fill" : "pin")
+        }
+    }
+
+    private func moreMenu<MenuLabel: View>(_ summary: RichCardSummary, @ViewBuilder label: () -> MenuLabel) -> some View {
+        Menu {
+            ShareLink(item: summary.text) { Label(AppLocalized("Share"), systemImage: "square.and.arrow.up") }
+            Button {
+                UIPasteboard.general.string = summary.text
+                SenkoPassingNote.show(AppLocalized("Copied"), systemImage: "doc.on.doc")
+            } label: {
+                Label(AppLocalized("Copy"), systemImage: "doc.on.doc")
+            }
+        } label: {
+            label()
+        }
+    }
+}
+
+/// The list of a card's full screen: surface rows on paper with `line` separators, as every other card's.
+struct RichCardDetailList<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        List {
+            Group { content }
+                .listRowBackground(SenkoColor.surface)
+                .listRowSeparatorTint(SenkoColor.line)
+        }
+    }
+}
+
+extension View {
+    /// The margins of a scrolling card screen's content, matching the lists': 20 at the sides, 16 above and below.
+    func richCardDetailMargins() -> some View {
+        padding(.horizontal, SenkoSpace.s20).padding(.vertical, SenkoSpace.s16)
+    }
+
+    /// One block of a scrolling card screen (a chart, a table, a summary) on the same surface card the lists draw:
+    /// 16 inside, full width, leading.
+    func richCardDetailPanel() -> some View {
+        padding(SenkoSpace.s16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .senkoCard()
     }
 }
 

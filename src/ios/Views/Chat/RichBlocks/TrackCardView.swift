@@ -213,7 +213,7 @@ struct TrackFullScreenView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            RichCardDetailList {
                 Section {
                     TrackHeader(block: block)
                     if let route = block.route { Text(route) }

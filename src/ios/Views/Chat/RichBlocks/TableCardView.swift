@@ -133,7 +133,9 @@ struct TableFullScreenView: View {
                         }
                     }
                 }
-                .padding()
+                .padding(SenkoSpace.s10)
+                .senkoCard()
+                .richCardDetailMargins()
             }
             .senkoNavigationTitle(Text(TableCardModel.heading(block)))
             .richCardDetailBar()

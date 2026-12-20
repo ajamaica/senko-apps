@@ -126,8 +126,17 @@ struct TripFullScreenView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if actions.lastError != nil { CardErrorLine(text: actions.lastError) }
+            RichCardDetailList {
+                // The trip at a glance: its dates large, over its name.
+                Section {
+                    VStack(alignment: .leading, spacing: SenkoSpace.s4) {
+                        Text(TripCardModel.dateRange(block)).senkoType(.title, emphasis: true)
+                        if let title = block.title { Text(title).senkoType(.footnote).foregroundStyle(SenkoColor.secondary) }
+                    }
+                    .padding(.vertical, SenkoSpace.s8)
+                    .accessibilityElement(children: .combine)
+                    if actions.lastError != nil { CardErrorLine(text: actions.lastError) }
+                }
                 ForEach(Array(block.days.enumerated()), id: \.offset) { _, day in
                     Section(TripCardModel.dayTitle(day)) {
                         ForEach(Array(day.items.enumerated()), id: \.offset) { _, item in

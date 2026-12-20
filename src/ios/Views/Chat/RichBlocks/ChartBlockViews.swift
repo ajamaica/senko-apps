@@ -211,16 +211,19 @@ struct ChartFullScreenView: View {
         let plot = ChartPlot(spec: spec)
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    if let caption = plot.axisCaption {
-                        Text(verbatim: caption).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                VStack(alignment: .leading, spacing: SenkoSpace.s16) {
+                    VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+                        if let caption = plot.axisCaption {
+                            Text(verbatim: caption).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                        }
+                        RichChartView(spec: spec, interactive: true).frame(height: 320)
+                        Text("Pinch to zoom. Touch and drag to read values.")
+                            .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                     }
-                    RichChartView(spec: spec, interactive: true).frame(height: 320)
-                    Text("Pinch to zoom. Touch and drag to read values.")
-                        .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                    ChartDataTable(plot: plot, xLabel: spec.xLabel)
+                    .richCardDetailPanel()
+                    ChartDataTable(plot: plot, xLabel: spec.xLabel).richCardDetailPanel()
                 }
-                .padding()
+                .richCardDetailMargins()
             }
             .senkoNavigationTitle(Text(spec.title ?? AppLocalized("Chart")))
             .richCardDetailBar()

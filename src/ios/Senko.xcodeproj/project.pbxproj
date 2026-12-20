@@ -296,6 +296,10 @@
 		E5AT00004 /* LiveActivityAudioAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5AT00011 /* LiveActivityAudioAction.swift */; };
 		E5WI00001 /* SenkoWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5WI00011 /* SenkoWidgetIntents.swift */; };
 		E5WI00002 /* SenkoWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5WI00011 /* SenkoWidgetIntents.swift */; };
+		PNC000001 /* SenkoPinnedCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = PNC000011 /* SenkoPinnedCard.swift */; };
+		PNC000002 /* SenkoPinnedCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = PNC000011 /* SenkoPinnedCard.swift */; };
+		PNC000003 /* SenkoPinnedCardWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = PNC000012 /* SenkoPinnedCardWidget.swift */; };
+		PNC000004 /* RichCardSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = PNC000013 /* RichCardSummary.swift */; };
 		E5WI00003 /* SenkoWidgetAppBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5WI00012 /* SenkoWidgetAppBridge.swift */; };
 		E5BADGE001 /* SessionBadgeQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5BADGE011 /* SessionBadgeQueue.swift */; };
 		E5BSH0001 /* ShellSyntaxCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5BSH0011 /* ShellSyntaxCheck.swift */; };
@@ -1053,6 +1057,9 @@ C7AD00000000000000000007 = {isa = PBXContainerItemProxy; containerPortal = E5100
 		CTL000012 /* SenkoControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SenkoControls.swift; sourceTree = "<group>"; };
 		E5AT00011 /* LiveActivityAudioAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityAudioAction.swift; sourceTree = "<group>"; };
 		E5WI00011 /* SenkoWidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SenkoWidgetIntents.swift; sourceTree = "<group>"; };
+		PNC000011 /* SenkoPinnedCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SenkoPinnedCard.swift; sourceTree = "<group>"; };
+		PNC000012 /* SenkoPinnedCardWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SenkoPinnedCardWidget.swift; sourceTree = "<group>"; };
+		PNC000013 /* RichCardSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichCardSummary.swift; sourceTree = "<group>"; };
 		E5WI00012 /* SenkoWidgetAppBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SenkoWidgetAppBridge.swift; sourceTree = "<group>"; };
 		E5BADGE011 /* SessionBadgeQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionBadgeQueue.swift; sourceTree = "<group>"; };
 		E5BSH0011 /* ShellSyntaxCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellSyntaxCheck.swift; sourceTree = "<group>"; };
@@ -2015,6 +2022,7 @@ C7AD00000000000000000001,
 				FA1000000000000000000004 /* SenkoHomeTask.swift */,
 				E5AT00011 /* LiveActivityAudioAction.swift */,
 				E5WI00011 /* SenkoWidgetIntents.swift */,
+				PNC000011 /* SenkoPinnedCard.swift */,
 				CTL000011 /* SenkoControlIntents.swift */,
 				E5Q000013 /* CategoryLogger.swift */,
 				LOC00002 /* AppLanguageLookup.swift */,
@@ -2112,6 +2120,7 @@ C7AD00000000000000000001,
 				D0C5000000000000000000F5 /* DocumentCardView.swift */,
 				A11CE00000000000000005A5 /* AgendaCard.swift */,
 				A11CE0000000000000000202 /* RichCardActions.swift */,
+				PNC000013 /* RichCardSummary.swift */,
 				A11CE00000000000000003F2 /* ChoicesBlockViews.swift */,
 				A11CE00000000000000003F4 /* ChartBlockViews.swift */,
 				A11CE00000000000000004F3 /* WeatherCardModel.swift */,
@@ -2164,6 +2173,7 @@ C7AD00000000000000000001,
 				E5H000011 /* WidgetRegistration.swift */,
 				AF1700000000000000000002 /* WidgetAssets.xcassets */,
 				FA1000000000000000000005 /* SenkoTasksWidget.swift */,
+				PNC000012 /* SenkoPinnedCardWidget.swift */,
 				E5H000012 /* AgentLiveActivityWidget.swift */,
 				MRW000003 /* MeetingRecordingLiveActivityWidget.swift */,
 				CTL000012 /* SenkoControls.swift */,
@@ -3279,6 +3289,7 @@ C7AD00000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147
 				A11CE00000000000000003B2 /* ChoicesBlockViews.swift in Sources */,
 				A11CE00000000000000003B4 /* ChartBlockViews.swift in Sources */,
 				A11CE0000000000000000201 /* RichCardActions.swift in Sources */,
+				PNC000004 /* RichCardSummary.swift in Sources */,
 				A11CE0000000000000000B03 /* MapRouteStore.swift in Sources */,
 				E5VSN0001 /* SessionNavigation.swift in Sources */,
 				E5VLD0001 /* LaunchDestination.swift in Sources */,
@@ -3539,6 +3550,7 @@ C7AD00000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147
 				FA1000000000000000000001 /* SenkoHomeTask.swift in Sources */,
 				E5AT00004 /* LiveActivityAudioAction.swift in Sources */,
 				E5WI00001 /* SenkoWidgetIntents.swift in Sources */,
+				PNC000001 /* SenkoPinnedCard.swift in Sources */,
 				E5WI00003 /* SenkoWidgetAppBridge.swift in Sources */,
 				CTL000001 /* SenkoControlIntents.swift in Sources */,
 				E5I000001 /* SpeechRecognitionManager.swift in Sources */,
@@ -3653,6 +3665,8 @@ C7AD00000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147
 				FA1000000000000000000003 /* SenkoTasksWidget.swift in Sources */,
 				E5AT00003 /* LiveActivityAudioAction.swift in Sources */,
 				E5WI00002 /* SenkoWidgetIntents.swift in Sources */,
+				PNC000002 /* SenkoPinnedCard.swift in Sources */,
+				PNC000003 /* SenkoPinnedCardWidget.swift in Sources */,
 				CTL000002 /* SenkoControlIntents.swift in Sources */,
 				CTL000003 /* SenkoControls.swift in Sources */,
 				SHL000002 /* SharedLanguage.swift in Sources */,

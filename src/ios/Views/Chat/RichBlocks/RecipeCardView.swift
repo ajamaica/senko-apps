@@ -160,7 +160,7 @@ struct RecipeFullScreenView: View {
     var body: some View {
         let block = model.block
         NavigationStack {
-            List {
+            RichCardDetailList {
                 Section { RecipeHeader(block: block) }
                 if !block.ingredients.isEmpty {
                     Section(AppLocalized("Ingredients")) {

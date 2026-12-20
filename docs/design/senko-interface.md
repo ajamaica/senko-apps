@@ -150,6 +150,33 @@ run actions. No chat data is migrated or removed. Existing custom providers,
 model groups, folder management, terminal access and tool detail views remain
 available. Backend inference and guest-session contracts are unchanged.
 
+### A chat card's full screen (iOS)
+
+Every card that opens full screen uses one layout and one set of actions
+(`richCardDetailBar`, `RichCardDetailList`, `richCardDetailPanel` in
+`RichCardActions.swift`). Android does not have this yet.
+
+- Layout: `paper` behind `surface` cards. A list keeps the system list margins;
+  a scrolling screen puts each block (a chart, a table, a summary) on its own
+  card with the same margins.
+- Lead: a card that is short inline leads with its main figure at `display`
+  size (the score between the two sides, the price, the receipt total, the
+  checklist's progress) instead of repeating the inline card.
+- Actions, in this order, in the bar or in the iPhone Duo side rail: Done, Pin
+  as widget, Refresh (cards with a refresh prompt), More (Share, Copy). Pin,
+  Share and Copy work from the card's text summary (`RichCardSummary`): a
+  title, one headline, an optional caption and label/value rows. A card with
+  no summary (a map) shows Done only.
+
+Pin as widget stores that summary for the Pinned Card widget (small, medium,
+large). The widget holds text only; the card's data and the chat stay in the
+app, and a tap opens the card's chat. There is one pin per card subject (a
+city's weather, a ticker, a game, a tracking number, else the card's title),
+newest first, at most 12. A pinned card that says when its data was checked
+(weather, stock, score, track, sense) is updated when a newer card for the same
+subject is drawn in a chat, so Refresh updates the widget. The other cards stay
+as they were when pinned.
+
 ## Validation
 
 Both native builds passed. Seven Android managed tests and twelve iOS managed

@@ -12,6 +12,9 @@ class HostedCardAttachment: NSTextAttachment {
     /// The card's actions, kept across re-hosts so "Enable actions", progress and the last error
     /// survive scrolling. Set by `cardActions()`; nil until a card asks for it.
     @MainActor private(set) var actions: RichCardActions?
+    /// The fence body the card was built from (set by `RichBlockRegistry.attachment`), for the full screen's Pin,
+    /// Share and Copy.
+    var fenceBody: String?
 
     init(language: String, cardHeight: CGFloat) {
         self.language = language
@@ -54,6 +57,7 @@ class HostedCardAttachment: NSTextAttachment {
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         container.addSubview(host.view)
         container.attach(host)
+        container.card = self
         return container
     }
 }
@@ -62,6 +66,8 @@ class HostedCardAttachment: NSTextAttachment {
 /// (the controller is not a child VC; the text view only keeps the UIView).
 final class CardContainerView: UIView {
     private(set) var host: UIViewController?
+    /// The card this view draws, so its full screen knows what it shows.
+    fileprivate weak var card: HostedCardAttachment?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -86,7 +92,10 @@ final class CardContainerView: UIView {
     /// image/video/audio attachments present their previews.
     func presentFullScreen<V: View>(_ view: V) {
         guard let presenter = presenterViewController() else { return }
-        let full = UIHostingController(rootView: view)
+        let source = card.flatMap { card in
+            card.fenceBody.map { RichCardSource(language: card.language, body: $0, sessionId: card.context.sessionId) }
+        }
+        let full = UIHostingController(rootView: view.environment(\.richCardSource, source))
         full.modalPresentationStyle = .fullScreen
         presenter.present(full, animated: true)
     }
