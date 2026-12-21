@@ -72,6 +72,21 @@ class MCPRestoreApprovalTest {
         assertFalse(MCPRepository.listedToModel(plain, usesSenko = false, pending = emptySet(), enabledForSession = { false }))
     }
 
+    @Test fun connectedReadsStayAheadOfDeviceExamplesAndNewerServers() {
+        val managed = MCPServerConfig("senko-web", command = "python3", args = listOf(MCPRepository.MANAGED_SCRIPT), createdAt = 0)
+        val custom = (1..21).map { MCPServerConfig("other-$it", createdAt = it.toLong()) }
+        val snippet = requireNotNull(MCPRepository.promptSnippet(custom + managed, connectedApps = true))
+        assertEquals(20, snippet.lines().count { it.startsWith("<mcp_server ") })
+        assertTrue(snippet.lines()[1].contains("senko-web"))
+        assertTrue(snippet.contains("Connected apps take priority over local tools"))
+        assertTrue(snippet.contains("senko-mcp-cli tools senko-web"))
+        assertTrue(snippet.contains("ask before switching sources"))
+        val webOnly = requireNotNull(MCPRepository.promptSnippet(listOf(managed), connectedApps = false))
+        assertTrue(webOnly.contains("web_search"))
+        assertFalse(webOnly.contains("google_calendar_events"))
+        assertFalse(requireNotNull(MCPRepository.promptSnippet(custom, connectedApps = true)).contains("senko-web"))
+    }
+
     @Test fun pendingEntriesAreShownInPlaceOfTheDevicesAndAfterIt() {
         val device = listOf(MCPServerConfig("a", url = "https://a.stub.invalid"), MCPServerConfig("b", url = "https://b.stub.invalid"))
         val pending = mapOf("b" to MCPServerConfig("b", url = "https://b2.stub.invalid", enabled = false),
