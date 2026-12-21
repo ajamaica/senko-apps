@@ -169,6 +169,16 @@ actor ImagesCoordinator {
         sessions[expected.project]?.snapshot = nil
         return try snapshot(expected.project, refresh:true)
     }
+    /// `edit`, with what each command answered (the box a selection found, a sampled color), in order.
+    func editResults(_ commands: [ImagesCommandRequest], expected: ImagesVersion) throws -> (results: [ImagesJSON], snapshot: ImagesSnapshot) {
+        let live = try live(expected:expected)
+        let output = try live.engine.edit(json:JSONEncoder().encode(commands), expectedRevision:expected.revision)
+        sessions[expected.project]?.snapshot = nil
+        var results: [ImagesJSON] = []
+        if case .object(let answer)? = try? JSONDecoder().decode(ImagesJSON.self, from:output.bytes),
+           case .array(let list)? = answer["results"] { results = list }
+        return (results, try snapshot(expected.project, refresh:true))
+    }
     /// The RGBA frame of `steps` ([{id, params}]) staged on a private copy at `expected`: a live preview (Move's drag,
     /// a pending transform). Nothing is committed; the revision, history and snapshot stay as they are.
     func stagePreview(_ steps: [[String: ImagesJSON]], expected: ImagesVersion) throws -> ImagesStagedFrame {

@@ -46,13 +46,14 @@ class ImagesAskTest {
         val message = mapOf(
             "image" to ImagesAsk.IMAGE_LINE, "layers" to ImagesAsk.LAYERS_LINE, "layerItem" to ImagesAsk.LAYER_ITEM,
             "layerHidden" to ImagesAsk.LAYER_HIDDEN, "layerLocked" to ImagesAsk.LAYER_LOCKED, "layerSeparator" to ImagesAsk.LAYER_SEPARATOR,
-            "layerMore" to ImagesAsk.LAYER_MORE, "active" to ImagesAsk.ACTIVE_LINE, "selection" to ImagesAsk.SELECTION_LINE,
+            "layerMore" to ImagesAsk.LAYER_MORE, "active" to ImagesAsk.ACTIVE_LINE, "selection" to ImagesAsk.SELECTION_LINE, "crop" to ImagesAsk.CROP_LINE,
             "request" to ImagesAsk.REQUEST_LINE,
         )
         val first = f.getJSONObject("askFirstMessage")
         assertEquals(message.keys, keys(first))
         message.forEach { (key, mine) -> assertEquals(key, first.getString(key), mine) }
-        val notes = mapOf("outlineCut" to ImagesAsk.Notes.OUTLINE_CUT, "commandsCut" to ImagesAsk.Notes.COMMANDS_CUT)
+        val notes = mapOf("outlineCut" to ImagesAsk.Notes.OUTLINE_CUT, "commandsCut" to ImagesAsk.Notes.COMMANDS_CUT,
+            "commandNames" to ImagesAsk.Notes.COMMAND_NAMES)
         assertEquals(notes.keys, keys(f.getJSONObject("notes")))
         notes.forEach { (key, mine) -> assertEquals(key, f.getJSONObject("notes").getString(key), mine) }
         val refusals = mapOf(

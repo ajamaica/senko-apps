@@ -43,6 +43,10 @@ final class ImagesEditorHost: ChatEditorHost {
     private var inMessage = false
     /// The selection box the chip last followed: only a selection that changed since brings the chip back.
     private var chipBox: [Int]?
+    /// Chip off: the selection there is now is one Senko made in this message, so it may read and fill it.
+    private var ownSelection = false
+    /// The crop frame the user had drawn when Senko's first change dropped it: the note keeps giving it for this message.
+    private var askedCrop: CropFrame?
     /// This host holds the image (`holdForAsk`) for the running message.
     private(set) var holding = false
     /// `senko.history.mark` was sent for this message.
@@ -130,6 +134,20 @@ final class ImagesEditorHost: ChatEditorHost {
         chipBox = selectionBox
         let label = withSelection && showsImage ? Self.chipLabel(editor.snapshot.document) : nil
         state.chip = label.map { EditorPanelChip(label: $0) }
+    }
+
+    /// The crop frame as `image.crop` takes it, on a canvas of `canvas` size.
+    private struct CropFrame {
+        let x: Int, y: Int, width: Int, height: Int
+        let angle: Double
+        let canvas: CGSize
+    }
+
+    /// The frame the user drew with Crop and hasn't applied; nil with none.
+    private var drawnCrop: CropFrame? {
+        guard showsImage, editor.cropDirty, let draft = editor.crop else { return nil }
+        let frame = ImagesEditorModel.cropFrame(draft, canvas: editor.cropCanvas)
+        return CropFrame(x: frame.x, y: frame.y, width: frame.width, height: frame.height, angle: draft.angle, canvas: editor.cropCanvas)
     }
 
     private var selectionBox: [Int]? {
@@ -323,15 +341,20 @@ final class ImagesEditorHost: ChatEditorHost {
         senko_images works on this image only:
         - outline: the image's size, its layers top first (id, name, kind, visible, locked), the active layer and, when \
         the user gave you one, the selection box. Outlines are capped; the output says when it was cut.
-        - commands: the editing commands you may use and their parameters (filter narrows them, such as "layer" or "adjust").
+        - commands: the editing commands you may use and their parameters (filter narrows them, such as "layer" or \
+          "adjust"; a list too long for parameters gives names only, so filter it).
         - edit: commands, a JSON array of PhotoCraft editing commands {"id","params"}, such as \
         [{"id":"layer.newAdjustmentLayer.hueSaturation","params":{}}] or \
         [{"id":"layer.new.layer","params":{}},{"id":"edit.fill","params":{"color":"#1F4E79"}}]. The batch is applied all \
-        or nothing. Put the edits for one request in one edit batch when you can.
+        or nothing. Put the edits for one request in one edit batch when you can. The answer has each command's \
+        result, such as the box select.subject found or the color document.sampleColor read. Filters, auto corrections \
+        and layer.removeBackground need a pixel layer: when the active layer is another kind, run layer.select on a \
+        pixel layer first in the same batch.
         Work on the active layer, and inside the selection when the user gave you one; without one, work as if nothing is \
         selected. Put your results on new layers, such as an adjustment layer or layer.new.layer, rather than changing the \
         existing pixels. Never delete, merge or flatten layers unless the user asks.
-        To crop to the user's selection, use image.crop without parameters. To crop off the plain white or black paper around a \
+        To crop to the user's selection, use image.crop without parameters. When the user has drawn a crop frame, crop \
+        to it with image.crop and its numbers. To crop off the plain white or black paper around a \
         scanned photo, use image.trim with {"basedOn":"border"}: it finds the photo's edges by itself, so don't ask the user to \
         select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.
         You can't see the image itself, only its size, layers and the selection box. Don't describe or judge what it shows. \
@@ -339,8 +362,9 @@ final class ImagesEditorHost: ChatEditorHost {
         say that you can't see it and that the user can select the area or describe it.
         Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, \
         replaces or removes something inside the selected area so it blends with what is around it, such as "remove the \
-        person" or "add a hat". mode new makes a new picture or background layer. Without a selection, use mode new or an \
-        edit, never mode selection. File commands are not available.
+        person" or "add a hat". mode new makes a new picture or background layer. Without a selection, use mode new or \
+        an edit, never mode selection; when the request is about the photo's main subject, select.subject makes a \
+        selection that mode selection can fill. File commands are not available.
         Edits go out at the revision you last read: when one is refused with stale_revision, the user or another tool \
         changed the image, so read it again with outline before editing.
         Everything you change for one message is one step the user can undo. When you change the image, say in one or two \
@@ -363,6 +387,11 @@ final class ImagesEditorHost: ChatEditorHost {
             lines.append("Selected: \(chip.label)") // l10n-ok: said to the model
             lines.append(Self.line(ImagesAsk.selectionLine, ["x": String(box[0]), "y": String(box[1]),
                                                              "width": String(box[2]), "height": String(box[3])]))
+        }
+        // The canvas still has the size the frame was drawn on: once Senko cropped, the frame means nothing.
+        if let crop = drawnCrop ?? askedCrop, crop.canvas == CGSize(width: document.width, height: document.height) {
+            lines.append(Self.line(ImagesAsk.cropLine, ["x": String(crop.x), "y": String(crop.y), "width": String(crop.width),
+                                                        "height": String(crop.height), "angle": String(crop.angle)]))
         }
         return lines.joined(separator: "\n")
     }
@@ -408,6 +437,8 @@ final class ImagesEditorHost: ChatEditorHost {
         deselectPending = false
         savedSelection = nil
         undoBeforeHold = nil
+        ownSelection = false
+        askedCrop = nil
     }
 
     /// Squashes the message's changes into one step, lets the image go and sets the panel's Undo, for every outcome. Runs
@@ -438,6 +469,8 @@ final class ImagesEditorHost: ChatEditorHost {
 
     private func finishMessage() async {
         await letGo(held: holding)
+        ownSelection = false
+        askedCrop = nil
         followSelection()
     }
 
@@ -482,6 +515,7 @@ final class ImagesEditorHost: ChatEditorHost {
         await waitForIdle()
         guard showsImage else { throw Hold.closed }
         if editor.askCanHold {
+            askedCrop = drawnCrop ?? askedCrop
             await editor.prepareForAsk()
             await waitForIdle()
         }
@@ -506,8 +540,8 @@ final class ImagesEditorHost: ChatEditorHost {
         for _ in 0..<200 where editor.busy && !editor.closing && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
-    /// The chip is on and the image has a selection: Senko sees the box and may fill it.
-    private var selectionOn: Bool { state.chip != nil && editor.snapshot.document?.hasSelection == true }
+    /// The image has a selection, and the chip is on or Senko made it in this message: Senko sees the box and may fill it.
+    private var selectionOn: Bool { (state.chip != nil || ownSelection) && editor.snapshot.document?.hasSelection == true }
 
     /// A refused step with nothing of Senko's landed in this message: the mark is dropped (best effort; unmark is accepted
     /// at any revision and never moves it), so a retry marks again after the other writer's step (it stays its own), and
@@ -638,15 +672,20 @@ final class ImagesEditorHost: ChatEditorHost {
             let saving = deselectPending ? Self.temporaryChannel() : nil
             let steps = (saving.map(Self.saveAndDeselect) ?? []) + ops
             let expected = version(at)
-            let next = try await editor.askStep(self) { coordinator in
-                let next = try await coordinator.edit(steps, expected: expected)
-                return (next, next)
+            let (results, next) = try await editor.askStep(self) { coordinator in
+                let answer = try await coordinator.editResults(steps, expected: expected)
+                return (answer, answer.snapshot)
             }
             if let saving { savedSelection = saving; deselectPending = false }
             ownSteps += 1
             changeLanded(next.version.revision)
             guard let document = next.document else { return ok("{\"ok\":true}") }
-            var answer: [String: ImagesJSON] = ["ok": .bool(true), "layers": .number(Double(document.flattenedLayers.count))]
+            // Chip off, the user's own selection is parked by now: one that is there is Senko's.
+            ownSelection = state.chip == nil && document.hasSelection
+            var answer: [String: ImagesJSON] = ["ok": .bool(true), "layers": .number(Double(document.flattenedLayers.count)),
+                                                "width": .number(Double(document.width)), "height": .number(Double(document.height))]
+            let answered = ImagesAsk.results(Array(results.suffix(ops.count)))
+            if !answered.isEmpty { answer["results"] = .array(answered) }
             if let active = document.activeLayer { answer["activeLayer"] = .number(Double(active)) }
             if selectionOn, let box = document.selectionBounds { answer["selection"] = .array(box.map { .number(Double($0)) }) }
             return ok(ImagesAsk.text(.object(answer)))

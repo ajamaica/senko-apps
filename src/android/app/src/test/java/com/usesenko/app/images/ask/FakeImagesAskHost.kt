@@ -65,7 +65,10 @@ class FakeImagesAskHost(var width: Int = 64, var height: Int = 64) : ImagesAskHo
     var prepares = 0
     /** prepare() commits this: a pending rename (one step) and drops a crop frame. */
     var pendingRename: Pair<Long, String>? = null
-    var cropDirty = false
+    override var crop: com.usesenko.app.images.ImagesCropFrame? = null
+    var cropDirty: Boolean
+        get() = crop != null
+        set(value) { crop = if (value) com.usesenko.app.images.ImagesCropFrame(4, 6, 20, 10, 0.0) else null }
     var drafts = 0
     /** Every engine step's id (batches as `[a, b]`), in order. */
     val log = mutableListOf<String>()
@@ -127,6 +130,8 @@ class FakeImagesAskHost(var width: Int = 64, var height: Int = 64) : ImagesAskHo
         }
         "select.rect" -> from.copy(selection = listOf(params.getInt("x"), params.getInt("y"), params.getInt("width"), params.getInt("height")))
         "select.deselect" -> from.copy(selection = null)
+        "select.subject" -> from.copy(selection = listOf(5, 6, 20, 12))
+        "document.sampleColor" -> from
         "select.saveSelection" -> from.copy(channels = from.channels + (params.getString("name") to from.selection))
         "select.loadSelection" -> {
             val channel = from.channels.firstOrNull { it.first == params.getString("channel") } ?: error("no such channel")
@@ -217,6 +222,7 @@ class FakeImagesAskHost(var width: Int = 64, var height: Int = 64) : ImagesAskHo
     override suspend fun commands(): JSONArray = JSONArray()
         .put(JSONObject().put("id", "layer.new.layer").put("label", "New Layer").put("params", "{name?}").put("enabled", true))
         .put(JSONObject().put("id", "layer.newAdjustmentLayer.hueSaturation").put("label", "Hue/Saturation Layer").put("params", "{}").put("enabled", true))
+        .put(JSONObject().put("id", "tools.setColors").put("label", "Set layer colors").put("params", "{}").put("enabled", true).put("batch", false))
         .put(JSONObject().put("id", "file.save").put("label", "Save layer").put("params", "{}").put("enabled", true))
         .put(JSONObject().put("id", "edit.undo").put("label", "Undo layer").put("params", "{}").put("enabled", true))
 
@@ -232,7 +238,13 @@ class FakeImagesAskHost(var width: Int = 64, var height: Int = 64) : ImagesAskHo
         log += (0 until ops.length()).joinToString(", ", "[", "]") { ops.getJSONObject(it).getString("id") }
         commit("Batch", next)
         if ((0 until ops.length()).any { ops.getJSONObject(it).getString("id") == "layer.smartObjects.editContents" }) contentsOpen = true
-        return step()
+        return step().copy(results = JSONArray((0 until ops.length()).map { i ->
+            when (ops.getJSONObject(i).getString("id")) {
+                "select.subject" -> JSONObject().put("bounds", JSONArray(listOf(5, 6, 25, 18)))
+                "document.sampleColor" -> JSONArray(listOf(0.5, 0.25, 0.75, 1.0))
+                else -> JSONObject.NULL
+            }
+        }))
     }
 
     override suspend fun place(bytes: ByteArray, name: String, revision: Long): ImagesAskHost.Step {

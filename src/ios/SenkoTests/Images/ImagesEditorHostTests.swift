@@ -497,6 +497,87 @@ final class ImagesEditorHostTests: XCTestCase {
 
     // MARK: The selection chip
 
+    /// An edit answers with what its commands found, without the host's own parking steps, and the canvas size.
+    func testEditAnswersWithItsCommandsResults() async throws {
+        let editor = try await imagesAskEditor(self)
+        await select(editor, 8, 8, 16, 16)
+        let host = try host(editor)
+        host.beginMessage()
+        let sampled = await edit(host, "[{\"id\":\"document.sampleColor\",\"params\":{\"x\":1,\"y\":1}}]")
+        let answer = try JSONDecoder().decode(ImagesJSON.self, from: Data(sampled.text.utf8))
+        guard case .object(let object) = answer, case .array(let results)? = object["results"], case .array(let color)? = results.first else {
+            return XCTFail(sampled.text)
+        }
+        XCTAssertEqual(results.count, 1, "the parking steps' answers are left out")
+        XCTAssertEqual(color.count, 4)
+        XCTAssertEqual(object["width"], .number(64))
+        await end(host)
+    }
+
+    /// Chip off, a selection Senko made itself: it reads it and fills it, and the user's own comes back afterwards.
+    func testSenkoFillsASelectionItMade() async throws {
+        for userSelected in [false, true] {
+            let editor = try await imagesAskEditor(self)
+            if userSelected { await select(editor, 8, 8, 16, 16) }
+            let box = editor.snapshot.document?.selectionBounds
+            let (pictures, requests) = scripted()
+            let host = try host(editor, pictures: pictures)
+            host.beginMessage()
+            let refused = await picture(host, "A hat", mode: "selection")
+            XCTAssertTrue(refused.text.contains("no_selection"), refused.text)
+            let made = await edit(host, "[{\"id\":\"select.rect\",\"params\":{\"x\":20,\"y\":20,\"width\":10,\"height\":10}}]")
+            XCTAssertTrue(made.text.contains("\"selection\":[20,20,10,10]"), made.text)
+            let filled = await picture(host, "A hat", mode: "selection")
+            XCTAssertTrue(filled.success, filled.text)
+            XCTAssertEqual(requests.all.count, 1)
+            await end(host)
+            if userSelected { XCTAssertEqual(editor.snapshot.document?.selectionBounds, box) }
+            host.setChip(withSelection: false)
+            host.beginMessage()
+            let read = await outline(host)
+            XCTAssertFalse(read.text.contains("\"selection\""), "only for the message that made it")
+            await end(host)
+        }
+    }
+
+    /// A crop frame the user drew is in the note, also after Senko's first change dropped it, until the message ends.
+    func testNoteGivesTheDrawnCropFrame() async throws {
+        let editor = try await imagesAskEditor(self)
+        let host = try host(editor)
+        var note = await host.contextNote()
+        XCTAssertFalse(note.contains("Crop frame"), note)
+        editor.selectedTool = .crop
+        editor.crop = ImagesCropDraft(rect: CGRect(x: 4, y: 6, width: 20, height: 10), aspect: nil, angle: 0)
+        host.beginMessage()
+        let line = "Crop frame the user drew, not applied yet: 20x10 px at x 4, y 6, angle 0.0"
+        note = await host.contextNote()
+        XCTAssertTrue(note.contains(line), note)
+        _ = await addLayer(host)
+        XCTAssertFalse(editor.cropDirty)
+        note = await host.contextNote()
+        XCTAssertTrue(note.contains(line), note)
+        _ = await edit(host, "[{\"id\":\"image.crop\",\"params\":{\"x\":4,\"y\":6,\"width\":20,\"height\":10}}]")
+        XCTAssertEqual(editor.snapshot.document?.width, 20)
+        note = await host.contextNote()
+        XCTAssertFalse(note.contains("Crop frame"), "cropped: the frame means nothing now")
+        await end(host)
+    }
+
+    /// The real registry: without a filter every name fits, grouped; none a batch refuses; a filter gives whole parameters.
+    func testCommandListGivesEveryNameThenParameters() async throws {
+        let editor = try await imagesAskEditor(self)
+        let registered = try await editor.coordinator.commands(editor.id)
+        let names = ImagesAsk.commands(registered, filter: nil)
+        XCTAssertLessThanOrEqual(names.utf16.count, ImagesAsk.readCap)
+        XCTAssertTrue(names.contains("Names only"), String(names.suffix(300)))
+        XCTAssertTrue(names.contains("select: ") && names.contains(" subject"), "every group is there")
+        XCTAssertFalse(names.contains("setColors") || names.contains("tools: "))
+        let shape = ImagesAsk.commands(registered, filter: "Shape create")
+        let whole = try XCTUnwrap(registered.first { $0.id == "shape.create" }).params
+        XCTAssertGreaterThan(whole.count, 500)
+        XCTAssertTrue(shape.contains(String(ImagesAsk.text(.string(whole)).dropFirst().dropLast())), shape)
+    }
+
     /// A selection made while the panel is open goes on the chip, so Senko sees it; one the user removed stays off until
     /// they select again; a message keeps the chip it was sent with and the next one has the selection as it is then.
     func testChipFollowsASelectionMadeWhileThePanelIsOpen() async throws {

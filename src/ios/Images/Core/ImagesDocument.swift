@@ -131,4 +131,6 @@ struct ImagesRegisteredCommand: Decodable, Identifiable, Sendable {
     let enabled: Bool
     let disabledReason: String?
     let journal: Bool
+    /// False: the engine refuses it in a batch (a tool or preference setting), so Ask Senko isn't offered it.
+    var batch: Bool? = nil
 }

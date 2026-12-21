@@ -55,8 +55,9 @@ The model gets two tools.
 - **`outline`:** the image's size; its layers, top first (id, name, kind, visible, locked); the active layer; and the
   selection box when the chip is on.
 - **`commands`:** the editing commands Senko may use, with their parameters. `filter` narrows the list, as in "layer"
-  or "adjust".
+  or "adjust". A list too long for parameters gives every name, grouped. Commands a batch refuses aren't listed.
 - **`edit`:** a JSON array of 1–100 PhotoCraft commands, each `{"id","params"}`. The batch applies all or nothing.
+  The answer has the canvas size and each command's result, such as the box `select.subject` found.
 
 To crop off the paper around a scanned photo, Senko uses `image.trim` with `{"basedOn":"border"}`. The engine finds the
 photo's edges, allowing for scanner noise, so nobody has to draw a rectangle.
@@ -82,6 +83,9 @@ characters), `mode` and `quality` (`auto`, `low`, `medium` or `high`). It return
 One call makes one picture. Nothing retries, so a picture is never requested, or billed, twice. A failed picture adds
 nothing, and the model is told not to retry. A Stop while the picture is being made drops it.
 
+A crop frame the person drew and hasn't applied is in the note as `crop`, until the message ends or the canvas size
+changes. Senko's first change still takes the frame off the canvas.
+
 ## The selection chip
 
 This is `_selectionRule` in agent-prompts.json. The chip follows the image: a selection made, changed or dropped while the
@@ -89,6 +93,8 @@ panel is open updates it for the next message. A chip the person removed stays o
 message keeps the chip it was sent with.
 
 - **Chip on:** the first message and `outline` give the selection box, and `mode selection` fills it.
+- **Senko's own selection:** with the chip off, a selection Senko makes in a message can be read and filled until that
+  message ends.
 - **Chip off:** the request runs as if nothing were selected. The box is left out and `mode selection` is refused.
   Before Senko's first change, the host saves the selection and deselects. It puts the selection back when the request
   settles, inside the same undo step. The person's selection is unchanged afterwards. If nothing of Senko's is left (a

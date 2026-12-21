@@ -20,15 +20,20 @@ enum ImagesAsk {
         change. Answer briefly in plain text, in the user's language. Use the senko_images tool on this image only:
         - outline: the image's size, its layers top first (id, name, kind, visible, locked), the active layer and, when the
           user gave you one, the selection box. Outlines are capped; the output says when it was cut.
-        - commands: the editing commands you may use and their parameters (filter narrows them, such as "layer" or "adjust").
+        - commands: the editing commands you may use and their parameters (filter narrows them, such as "layer" or
+          "adjust"; a list too long for parameters gives names only, so filter it).
         - edit: commands, a JSON array of PhotoCraft editing commands {"id","params"}, such as
           [{"id":"layer.newAdjustmentLayer.hueSaturation","params":{}}] or
           [{"id":"layer.new.layer","params":{}},{"id":"edit.fill","params":{"color":"#1F4E79"}}]. The batch is applied all
-          or nothing. Put the edits for one request in one edit batch when you can.
+          or nothing. Put the edits for one request in one edit batch when you can. The answer has each command's
+          result, such as the box select.subject found or the color document.sampleColor read. Filters, auto
+          corrections and layer.removeBackground need a pixel layer: when the active layer is another kind, run
+          layer.select on a pixel layer first in the same batch.
         Work on the active layer, and inside the selection when the user gave you one; without one, work as if nothing is
         selected. Put your results on new layers, such as an adjustment layer or layer.new.layer, rather than changing the
         existing pixels. Never delete, merge or flatten layers unless the user asks.
-        To crop to the user's selection, use image.crop without parameters. To crop off the plain white or black paper around a
+        To crop to the user's selection, use image.crop without parameters. When the user has drawn a crop frame, crop
+        to it with image.crop and its numbers. To crop off the plain white or black paper around a
         scanned photo, use image.trim with {"basedOn":"border"}: it finds the photo's edges by itself, so don't ask the user to
         select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.
         You can't see the picture itself, only its size, layers and the selection box. Don't describe or judge what it shows.
@@ -36,8 +41,9 @@ enum ImagesAsk {
         say that you can't see it and that the user can select the area or describe it.
         Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, replaces or
         removes something inside the selected area so it blends with what is around it, such as "remove the person" or "add a
-        hat". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never mode
-        selection. File commands are not available.
+        hat". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never
+        mode selection; when the request is about the photo's main subject, select.subject makes a selection that mode
+        selection can fill. File commands are not available.
         Each request stands alone: you won't see earlier requests or your replies, and the user can't answer a question
         within this one. If a request is unclear, take the safest reading and say what you assumed, or say in one sentence what
         you need and change nothing.
@@ -81,6 +87,7 @@ enum ImagesAsk {
     static let layerMore = "+{count} more"
     static let activeLine = "Active layer: {layer}\n"
     static let selectionLine = "Selection: {width}x{height} px at x {x}, y {y}\n"
+    static let cropLine = "Crop frame the user drew, not applied yet: {width}x{height} px at x {x}, y {y}, angle {angle}\n"
     static let requestLine = "\nRequest: {request}"
     /// The most layers the first message names; the rest are counted with `layerMore`.
     static let layerCap = 30
@@ -91,6 +98,7 @@ enum ImagesAsk {
     enum Note {
         static let outlineCut = "Showing layers 1-{shown} of {count}; the rest didn't fit."
         static let commandsCut = "Showing {shown} of {count} commands; use filter to narrow them."
+        static let commandNames = "Names only, grouped by how their ids start (group.name): {count} commands. Use filter to get parameters."
     }
 
     /// A refused call: the tool result `{code, message}` the model reads (agent-prompts.json `refusals`).
@@ -105,7 +113,7 @@ enum ImagesAsk {
         static let staleRetry = "The image changed since you last read it. Read it again with outline, then retry once."
         static let staleStop = "The image keeps changing. Stop editing and tell the user." // l10n-ok: said to the model
         static let badPrompt = "prompt must say what the picture shows (at most 4000 characters)."
-        static let noSelection = "mode selection needs a selection, and nothing is selected. Use mode new, or tell the user to select an area and ask again."
+        static let noSelection = "mode selection needs a selection, and nothing is selected. Use mode new, run select.subject first when the request is about the photo's main subject, or tell the user to select an area and ask again."
         static let imageUnavailable = "Senko Images needs a Senko account with picture credits. Tell the user; don't retry."
         static let imageFailed = "The picture couldn't be made: {message}. Nothing was added. Tell the user; don't retry."
     }
@@ -272,25 +280,51 @@ extension ImagesAsk {
         }
     }
 
-    /// `commands`: the editing commands Ask may run (the engine's registry less refused ids), whose id or label contains
-    /// `filter` (any case), capped at readCap with Note.commandsCut. Labels are cut to 200 units, params to 500.
+    /// `commands`: the editing commands Ask may run (the engine's registry less refused ids and those a batch refuses) whose
+    /// id or label contains every word of `filter` (any case). Labels are cut to 200 units, params to 2000. A list that
+    /// doesn't fit readCap gives every name instead, grouped by the id up to its last dot, with Note.commandNames.
     static func commands(_ registered: [ImagesRegisteredCommand], filter: String?) -> String {
-        let needle = (filter ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+        let words = (filter ?? "").lowercased().split(whereSeparator: \.isWhitespace)
         let usable = registered.filter { command in
-            allowed(command.id) && (needle.isEmpty || command.id.lowercased().contains(needle) || command.label.lowercased().contains(needle))
+            let id = command.id.lowercased(), label = command.label.lowercased()
+            return allowed(command.id) && command.batch != false && words.allSatisfy { id.contains($0) || label.contains($0) }
         }
-        var rows: [ImagesJSON] = []
-        var used = 200
+        let rows = usable.map { command in
+            ImagesJSON.object(["id": .string(command.id), "label": .string(SlidesAsk.cut(command.label, 200)),
+                               "params": .string(SlidesAsk.cut(command.params, 2000)), "enabled": .bool(command.enabled)])
+        }
+        let full = text(.object(["commands": .array(rows)]))
+        if SlidesAsk.size(full) <= readCap { return full }
+        var groups: [String: [String]] = [:]
         for command in usable {
-            let entry = ImagesJSON.object(["id": .string(command.id), "label": .string(SlidesAsk.cut(command.label, 200)),
-                                           "params": .string(SlidesAsk.cut(command.params, 500)), "enabled": .bool(command.enabled)])
-            used += SlidesAsk.size(text(entry)) + 1
-            if used > readCap { break }
-            rows.append(entry)
+            let dot = command.id.lastIndex(of: ".")
+            let group = dot.map { String(command.id[..<$0]) } ?? ""
+            groups[group, default: []].append(dot.map { String(command.id[command.id.index(after: $0)...]) } ?? command.id)
         }
-        return capped([:], list: "commands", rows) { kept in
-            kept.count < usable.count ? SlidesAsk.fill(Note.commandsCut, ["shown": String(kept.count), "count": String(usable.count)]) : nil
+        let names = groups.keys.sorted().map { ImagesJSON.string($0 + ": " + groups[$0, default: []].joined(separator: " ")) }
+        return capped([:], list: "commands", names) { kept in
+            kept.count < names.count ? SlidesAsk.fill(Note.commandsCut, ["shown": String(kept.count), "count": String(names.count)])
+                : SlidesAsk.fill(Note.commandNames, ["count": String(usable.count)])
         }
+    }
+
+    /// The most units one command's result, and all of an edit's results, give the model.
+    static let resultCap = 2_000, resultsCap = 8_000
+
+    /// An edit's `results` as the model reads them, one per command; a long one is cut to text, and the rest left out once
+    /// they don't fit. Empty when no command answered anything.
+    static func results(_ results: [ImagesJSON]) -> [ImagesJSON] {
+        guard results.contains(where: { $0 != .null && $0 != .object([:]) }) else { return [] }
+        var kept: [ImagesJSON] = []
+        var used = 0
+        for result in results {
+            let json = text(result)
+            let row = SlidesAsk.size(json) > resultCap ? ImagesJSON.string(SlidesAsk.cut(json, resultCap)) : result
+            used += min(SlidesAsk.size(json), resultCap) + 1
+            if used > resultsCap { break }
+            kept.append(row)
+        }
+        return kept
     }
 
     /// `out` with `rows` under `key`, and `note(rows)` when it gives one; rows are dropped from the end until the whole JSON
