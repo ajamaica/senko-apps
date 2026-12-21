@@ -39,6 +39,7 @@ python3 "$RUNTIME/tests/check_terminal.py" "$CARGO_TARGET_DIR/debug/senko-run" \
     -o "$CARGO_TARGET_DIR/runtime-fixtures/runtime-store-test"
 python3 "$RUNTIME/tests/check_store.py" "$CARGO_TARGET_DIR/debug/senko-run" \
     "$CARGO_TARGET_DIR/runtime-fixtures/store" "$CARGO_TARGET_DIR/runtime-fixtures/runtime-store-test"
+PYTHONPATH="$RUNTIME/tests" python3 "$ROOT/scripts/tests/test_senko_core_large_store.py" "$CARGO_TARGET_DIR/debug/senko-run"
 python3 "$RUNTIME/tests/check_seed.py" "$CARGO_TARGET_DIR/runtime-fixtures/runtime-store-test"
 python3 "$RUNTIME/tests/check_bootstrap.py" "$CARGO_TARGET_DIR/runtime-fixtures/runtime-store-test" \
     "$CARGO_TARGET_DIR/runtime-fixtures/bootstrap"
