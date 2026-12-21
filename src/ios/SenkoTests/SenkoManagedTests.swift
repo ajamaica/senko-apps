@@ -1,9 +1,75 @@
 import XCTest
+import UIKit
 import SQLite3
 @testable import Senko
 
 @MainActor
 final class SenkoManagedTests: XCTestCase {
+    func testEveryIntegrationHasABundledIcon() {
+        let services = ServiceIntegration.catalog
+        XCTAssertFalse(services.isEmpty)
+        let chatServices = """
+        gmail googlecalendar googledrive slack notion googlesheets github outlook googledocs microsoft_teams
+        youtube discord zoom dropbox one_drive excel microsoft_word googleslides todoist googlemeet
+        google_maps googlephotos canva figma asana linear clickup airtable calendly hubspot linkedin
+        instagram facebook reddit tiktok stripe aircall apaleo attio bitbucket blackbaud boldsign box cal
+        capsule_crm contentful crowdin dart dialpad discordbot dub eventbrite exist fathom freshbooks gitlab
+        google_adsense google_analytics googlebigquery google_business_profile google_classroom
+        google_search_console googlesuper googletasks greenhouse gumroad harvest highlevel_location
+        hugging_face intercom kit linkhut mailchimp metaads microsoft_365 microsoft_fabric onenote
+        microsoft_planner microsoft_power_bi microsoft_powerpoint microsoft_todo miro monday moneybird mural
+        omnisend pagerduty pinterest pinterest_ads pipedrive prisma productboard pushbullet reddit_ads resend
+        roam sentry servicem8 shippo slackbot splitwise square stack_exchange ticketmaster ticktick
+        tiktok_ads timely twitch typeform wakatime webex wrike yandex ynab zeplin zoho_bugtracker
+        zoho_projects
+        """.split(whereSeparator: \.isWhitespace).map(String.init)
+        for id in Set(services.map(\.id)).union(chatServices) {
+            XCTAssertNotNil(UIImage(named: "integration_\(id)"), "Missing icon for \(id)")
+        }
+    }
+
+    func testChatDirectorySearchAndOrder() {
+        let drive = ChatConnection(id: "one_drive", status: "available", name: "OneDrive", summary: "List files")
+        let mail = ChatConnection(id: "gmail", status: "connected", name: "Gmail", summary: "Inbox")
+        XCTAssertTrue(drive.isValid)
+        XCTAssertFalse(ChatConnection(id: "../mail", status: "available", name: "Bad", summary: "Bad").isValid)
+        XCTAssertEqual(ChatConnection.matching([drive, mail], search: "").map(\.id), ["gmail", "one_drive"])
+        XCTAssertEqual(ChatConnection.matching([drive, mail], search: " FILES ").map(\.id), ["one_drive"])
+    }
+
+    func testIntegrationFiltersAndSearchRanking() {
+        let gmail = ChatConnection(id: "gmail", status: "available", name: "Gmail", summary: "Inbox",
+                                   category: "Communication", keywords: "email", featured: true)
+        let drive = ChatConnection(id: "googledrive", status: "available", name: "Google Drive",
+                                   summary: "Files", category: "Files", keywords: "gdrive", featured: false)
+        let box = ChatConnection(id: "box", status: "available", name: "Box", summary: "Drive files",
+                                 category: "Files", featured: false)
+        let apps = [gmail, box, drive]
+        func matches(_ query: String, _ filter: String = "popular") -> [String] {
+            ChatConnection.matching(apps, search: query, filter: filter).map(\.id)
+        }
+        XCTAssertEqual(matches(""), ["gmail"])
+        XCTAssertEqual(matches("", "Files"), ["box", "googledrive"])
+        XCTAssertEqual(matches(" G-Drive ", "linked"), ["googledrive"])
+        XCTAssertEqual(matches("DRIVE"), ["googledrive", "box"])
+        XCTAssertEqual(matches("box"), ["box", "gmail"])
+        XCTAssertEqual(matches("email"), ["gmail"])
+        XCTAssertTrue(matches("nonexistent").isEmpty)
+    }
+
+    func testChatSignInLinksOnlyOpenComposio() throws {
+        func decode(_ text: String) throws -> URL {
+            let data = try JSONSerialization.data(withJSONObject: ["url": text])
+            return try SenkoAPIClient.decode(ChatConnectLink.self, data: data).url
+        }
+        let expected = "https://connect.composio.dev/link/test"
+        XCTAssertEqual(try decode(expected).absoluteString, expected)
+        for invalid in ["http://connect.composio.dev/link/test", "https://connect.composio.dev/",
+                        "https://connect.composio.dev.example.org/link", "https://connect.composio.dev@example.org/link"] {
+            XCTAssertThrowsError(try decode(invalid))
+        }
+    }
+
     func testManagedCredentialPresenceKeepsCacheAndApplePrecedence() throws {
         let id = SenkoManaged.instanceID
         let savedSession = SenkoSessionKeychain.load()

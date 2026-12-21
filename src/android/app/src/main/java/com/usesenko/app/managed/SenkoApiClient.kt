@@ -184,6 +184,75 @@ class SenkoApiClient private constructor(context: Context) {
             throw e
         }
     }
+    @kotlinx.serialization.Serializable
+    data class ChatConnection(
+        val id: String, val status: String, val name: String, val summary: String,
+        val category: String? = null, val keywords: String = "", val featured: Boolean = true,
+    ) {
+        companion object {
+            private val separator = Regex("[^\\p{L}\\p{N}]+")
+            private fun words(text: String) = text.lowercase().split(separator).filter(String::isNotEmpty)
+
+            fun matching(services: List<ChatConnection>, search: String, filter: String = "all"): List<ChatConnection> {
+                val terms = words(search)
+                if (terms.isEmpty()) {
+                    return services.filter {
+                        when (filter) {
+                            "popular" -> it.featured || it.status != "available"
+                            "linked" -> it.status != "available"
+                            "all" -> true
+                            else -> it.category == filter
+                        }
+                    }.sortedBy { it.status == "available" }
+                }
+                val query = terms.joinToString("")
+                return services.mapNotNull { service ->
+                    val name = words(service.name).joinToString("")
+                    val text = listOfNotNull(service.name, service.keywords, service.category, service.summary)
+                        .joinToString(" ").lowercase()
+                    val rank = when {
+                        name == query -> 0
+                        name.startsWith(query) -> 1
+                        name.contains(query) -> 2
+                        query in words(service.keywords) -> 3
+                        terms.all { text.contains(it) } -> 4
+                        else -> return@mapNotNull null
+                    }
+                    rank to service
+                }.sortedBy { it.first }.map { it.second }
+            }
+        }
+    }
+
+    @kotlinx.serialization.Serializable
+    private data class Directory(val services: List<ChatConnection>)
+
+    suspend fun chatConnections(): List<ChatConnection> {
+        if (!configured || !signedIn) return emptyList()
+        return try {
+            json.decodeFromString<Directory>(authenticated("integrations")).services
+                .filter { validIntegrationId(it.id) && it.name.isNotBlank() && it.summary.isNotBlank() }
+        } catch (error: SenkoApiException) {
+            if (error.status == 404) emptyList() else throw error
+        }
+    }
+
+    suspend fun updateChatConnection(service: String, connect: Boolean): Uri? {
+        require(configured && validIntegrationId(service))
+        val action = if (connect) "connect" else "disconnect"
+        val request = Request.Builder().url("$baseUrl/v1/integrations/$service/$action")
+            .header("Authorization", "Bearer ${validAccessToken()}")
+            .post(ByteArray(0).toRequestBody(null)).build()
+        val reply = org.json.JSONObject(execute(request, toolsHttp))
+        if (!connect) {
+            check(reply.getBoolean("removed"))
+            return null
+        }
+        val url = reply.getString("url")
+        check(validChatConnectLink(url))
+        return Uri.parse(url)
+    }
+
     suspend fun managedMCP(body: String): String {
         require(body.toByteArray().size <= 16000)
         val started = System.nanoTime()
@@ -492,3 +561,13 @@ class SenkoApiClient private constructor(context: Context) {
     }
 }
 internal object SenkoAuthCallback { var pending: CompletableDeferred<Uri>? = null }
+
+
+private val integrationId = Regex("[a-z][a-z0-9_]{0,63}")
+internal fun validIntegrationId(id: String) = integrationId.matches(id)
+
+internal fun validChatConnectLink(text: String): Boolean {
+    if (!text.startsWith("https://connect.composio.dev/")) return false
+    val uri = runCatching { java.net.URI(text) }.getOrNull() ?: return false
+    return uri.host == "connect.composio.dev" && uri.rawPath.length > 1
+}

@@ -1,5 +1,11 @@
 package com.usesenko.app.ui.settings
 
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.usesenko.app.managed.SenkoApiClient
+import com.usesenko.app.managed.SenkoApiClient.ChatConnection
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -8,9 +14,13 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.usesenko.app.R
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.horizontalScroll
+import com.usesenko.app.ui.components.SenkoChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -20,12 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material3.*
 import com.usesenko.app.ui.components.SenkoCircleButton
 import androidx.compose.runtime.*
@@ -52,8 +56,22 @@ import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoField
+import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
+
+@Composable
+private fun IntegrationIcon(id: String) {
+    val size = Modifier.size(SenkoIconSize.large)
+    val resource = integrationIconResource(id)
+        ?: return Icon(Icons.Outlined.Link, contentDescription = null, modifier = size)
+    val icon = painterResource(resource)
+    if (id == "github") {
+        Icon(icon, contentDescription = null, modifier = size, tint = MaterialTheme.colorScheme.onSurface)
+    } else {
+        Image(icon, contentDescription = null, modifier = size)
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +86,60 @@ fun IntegrationsScreen(
     val revision by environment.revision.collectAsState()
     var search by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<ServiceIntegration?>(null) }
+    val api = remember(context) { SenkoApiClient.get(context) }
+    val scope = rememberCoroutineScope()
+    var connections by remember { mutableStateOf(emptyList<ChatConnection>()) }
+    var selectedFilter by remember { mutableStateOf("popular") }
+    var displayLimit by remember(search, selectedFilter) { mutableIntStateOf(8) }
+    var loading by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var removal by remember { mutableStateOf<ChatConnection?>(null) }
+
+    fun update(service: ChatConnection? = null) {
+        if (loading) return
+        loading = true
+        failed = false
+        scope.launch {
+            try {
+                if (service != null) {
+                    val uri = api.updateChatConnection(service.id, service.status == "available")
+                    if (uri != null) {
+                        connections = connections.map { if (it.id == service.id) it.copy(status = "pending") else it }
+                        CustomTabsIntent.Builder().build().launchUrl(context, uri)
+                        return@launch
+                    }
+                }
+                connections = api.chatConnections()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                failed = true
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) update()
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    removal?.let { service ->
+        SenkoDialog(
+            title = stringResource(R.string.integrations_disconnect_title, service.name),
+            text = stringResource(R.string.integrations_chat_remove),
+            actions = listOf(
+                SenkoDialogAction(stringResource(R.string.common_cancel), Icons.Outlined.Close, onClick = { removal = null }),
+                SenkoDialogAction(stringResource(R.string.integrations_disconnect_named, service.name), Icons.Outlined.LinkOff,
+                    SenkoActionKind.Destructive, onClick = { removal = null; update(service) }),
+            ),
+            onDismiss = { removal = null },
+        )
+    }
     selected?.let { integration ->
         BackHandler { selected = null }
         IntegrationDetailScreen(integration, environment, skills, { selected = null }, onEnvironmentClick)
@@ -82,13 +154,72 @@ fun IntegrationsScreen(
             Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 SenkoSearchField(text = search, onChange = { search = it }, placeholder = stringResource(R.string.integrations_search_placeholder))
                 val visible = integrations.filter { search.isBlank() || it.name.contains(search.trim(), true) || it.summary.contains(search.trim(), true) }
-                if (visible.isEmpty() && integrations.isNotEmpty()) Text(stringResource(R.string.integrations_no_matches))
+                val matches = remember(connections, search, selectedFilter) {
+                    ChatConnection.matching(connections, search, selectedFilter)
+                }
+                val displayed = matches.take(displayLimit)
+                if (connections.isNotEmpty() || failed) {
+                    Text(stringResource(R.string.integrations_chat_title), style = MaterialTheme.typography.titleMedium)
+                    if (connections.isNotEmpty() && search.isBlank()) {
+                        val filters = listOf(
+                            "popular" to stringResource(R.string.integrations_popular),
+                            "all" to stringResource(R.string.integrations_chat_all, connections.size),
+                            "linked" to stringResource(R.string.integrations_my_apps),
+                        ) + connections.mapNotNull { it.category }.distinct().sorted().map { it to it }
+                        Row(Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+                            filters.forEach { (key, label) ->
+                                SenkoChip(label, null, key == selectedFilter, { selectedFilter = key }, value = true)
+                            }
+                        }
+                        if (selectedFilter == "linked" && matches.isEmpty()) {
+                            Text(stringResource(R.string.integrations_no_linked), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    if (matches.isNotEmpty()) Text(stringResource(R.string.integrations_chat_privacy), style = MaterialTheme.typography.bodySmall)
+                    displayed.forEach { service ->
+                        Column(Modifier.fillMaxWidth().senkoCard(large = true).padding(SenkoSpace.s16),
+                            verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+                                IntegrationIcon(service.id)
+                                Text(service.name, style = MaterialTheme.typography.titleMedium)
+                            }
+                            Text(service.summary,
+                                style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(when (service.status) {
+                                "connected" -> R.string.integrations_chat_connected
+                                "pending" -> R.string.integrations_chat_pending
+                                "disabled" -> R.string.integrations_chat_disabled
+                                "available" -> R.string.integrations_connect_account
+                                else -> R.string.integrations_chat_repair
+                            }), style = MaterialTheme.typography.labelMedium)
+                            if (service.status == "available") {
+                                SenkoActionButton(stringResource(R.string.integrations_connect_named, service.name),
+                                    Icons.Outlined.Link, { update(service) }, enabled = !loading)
+                            } else {
+                                SenkoActionButton(stringResource(R.string.integrations_disconnect_named, service.name),
+                                    Icons.Outlined.LinkOff, { removal = service }, kind = SenkoActionKind.Secondary, enabled = !loading)
+                            }
+                        }
+                    }
+                    if (matches.size > displayLimit) {
+                        SenkoActionButton(stringResource(R.string.integrations_more_apps), Icons.Outlined.ExpandMore,
+                            { displayLimit += 8 }, kind = SenkoActionKind.Secondary)
+                    }
+                    if (failed) Text(stringResource(R.string.integrations_chat_failed), color = MaterialTheme.colorScheme.error)
+                    SenkoActionButton(stringResource(R.string.integrations_chat_refresh), Icons.Outlined.Sync, { update() },
+                        kind = SenkoActionKind.Secondary, enabled = !loading, loading = loading)
+                }
+                if (connections.isNotEmpty() && visible.isNotEmpty()) {
+                    Text(stringResource(R.string.integrations_manual), style = MaterialTheme.typography.titleMedium)
+                }
+                if (matches.isEmpty() && visible.isEmpty() && integrations.isNotEmpty()) Text(stringResource(R.string.integrations_no_matches))
                 visible.forEach { integration ->
                     val key = remember(revision, integration) { integration.effectiveKey(integration.credentialKeys.mapNotNull { key -> environment.getValue(key)?.let { key to it } }.toMap()) }
                     Row(Modifier.fillMaxWidth().senkoCard(large = true)
                         .clickable { selected = integration }.padding(SenkoSpace.s16),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Icon(when (integration.id) { "notion" -> Icons.Outlined.Description; "home_assistant" -> Icons.Outlined.Home; "todoist" -> Icons.Outlined.Checklist; "airtable" -> Icons.Outlined.TableChart; "linear" -> Icons.Outlined.TrackChanges; else -> Icons.Outlined.Code }, null, tint = MaterialTheme.colorScheme.onSurface)
+                        IntegrationIcon(integration.id)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(integration.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(integration.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -105,9 +236,11 @@ fun IntegrationsScreen(
                         com.usesenko.app.code.git.CodeGitHubIntegrationNotice(fingerprint)
                     }
                 }
-                Text(if (integrations.isEmpty()) stringResource(R.string.integrations_load_failed)
-                    else stringResource(R.string.integrations_footer),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (integrations.isEmpty() || visible.isNotEmpty()) {
+                    Text(if (integrations.isEmpty()) stringResource(R.string.integrations_load_failed)
+                        else stringResource(R.string.integrations_footer),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
@@ -200,7 +333,12 @@ private fun IntegrationDetailScreen(
     }
 
     Scaffold(topBar = {
-        SenkoNavigationBar(title = { Text(integration.name) }, navigationIcon = {
+        SenkoNavigationBar(title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+                IntegrationIcon(integration.id)
+                Text(integration.name)
+            }
+        }, navigationIcon = {
             SenkoCircleButton(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), onBack)
         })
     }) { padding ->
