@@ -3250,6 +3250,21 @@
     <!-- IntegrationsScreen: switch before connecting; %1$s = integration name -->
     <string name="integrations_enable_skill">Enable %1$s skill</string>
     <!-- IntegrationsScreen: primary button; %1$s = integration name -->
+    <string name="integrations_chat_title">Sign in for Senko chats</string>
+    <string name="integrations_chat_all">All (%1$d)</string>
+    <string name="integrations_popular">Popular</string>
+    <string name="integrations_my_apps">My apps</string>
+    <string name="integrations_no_linked">No linked apps yet. Choose an app in Popular or All to sign in.</string>
+    <string name="integrations_more_apps">Show more apps</string>
+    <string name="integrations_chat_connected">Connected</string>
+    <string name="integrations_chat_pending">Finish signing in, then return to Senko.</string>
+    <string name="integrations_chat_disabled">Senko online tools are unavailable.</string>
+    <string name="integrations_chat_repair">Disconnect and sign in again.</string>
+    <string name="integrations_chat_failed">Couldn’t update connections. Check again.</string>
+    <string name="integrations_chat_refresh">Check connections</string>
+    <string name="integrations_chat_privacy">Composio stores your authorization and may log requests and results. Review the permissions before granting access. They may cover more than Senko uses.</string>
+    <string name="integrations_chat_remove">This removes the Composio connection and requests revocation. Manually saved tokens stay in place.</string>
+    <string name="integrations_manual">Manual setup</string>
     <string name="integrations_connect_named">Connect %1$s</string>
     <!-- IntegrationsScreen: primary button when replacing a saved token -->
     <string name="integrations_verify_replace">Verify &amp; replace token</string>

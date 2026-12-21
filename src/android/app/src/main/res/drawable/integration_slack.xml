@@ -1,0 +1,38 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp"
+    android:height="128dp"
+    android:viewportWidth="128"
+    android:viewportHeight="128">
+  <group>
+    <clip-path
+        android:pathData="M0,0h128v128h-128z"/>
+    <group>
+      <clip-path
+          android:pathData="M0,0h128v128h-128z"/>
+      <path
+          android:pathData="M26.89,80.89C26.89,88.29 20.85,94.33 13.45,94.33C6.05,94.33 0,88.29 0,80.89C0,73.49 6.05,67.44 13.45,67.44H26.89V80.89Z"
+          android:fillColor="#E01E5A"/>
+      <path
+          android:pathData="M33.67,80.89C33.67,73.49 39.71,67.44 47.11,67.44C54.51,67.44 60.56,73.49 60.56,80.89V114.55C60.56,121.95 54.51,128 47.11,128C39.71,128 33.67,121.95 33.67,114.55V80.89Z"
+          android:fillColor="#E01E5A"/>
+      <path
+          android:pathData="M47.11,26.89C39.71,26.89 33.67,20.85 33.67,13.45C33.67,6.05 39.71,-0 47.11,-0C54.51,-0 60.56,6.05 60.56,13.45V26.89H47.11Z"
+          android:fillColor="#36C5F0"/>
+      <path
+          android:pathData="M47.11,33.67C54.51,33.67 60.56,39.71 60.56,47.11C60.56,54.51 54.51,60.56 47.11,60.56H13.45C6.05,60.56 0,54.51 0,47.11C0,39.71 6.05,33.67 13.45,33.67H47.11Z"
+          android:fillColor="#36C5F0"/>
+      <path
+          android:pathData="M101.11,47.11C101.11,39.71 107.15,33.67 114.55,33.67C121.95,33.67 128,39.71 128,47.11C128,54.51 121.95,60.56 114.55,60.56H101.11V47.11Z"
+          android:fillColor="#2EB67D"/>
+      <path
+          android:pathData="M94.33,47.11C94.33,54.51 88.29,60.56 80.89,60.56C73.49,60.56 67.44,54.51 67.44,47.11V13.45C67.44,6.05 73.49,-0 80.89,-0C88.29,-0 94.33,6.05 94.33,13.45V47.11Z"
+          android:fillColor="#2EB67D"/>
+      <path
+          android:pathData="M80.89,101.11C88.29,101.11 94.33,107.15 94.33,114.55C94.33,121.95 88.29,128 80.89,128C73.49,128 67.44,121.95 67.44,114.55V101.11H80.89Z"
+          android:fillColor="#ECB22E"/>
+      <path
+          android:pathData="M80.89,94.33C73.49,94.33 67.44,88.29 67.44,80.89C67.44,73.49 73.49,67.44 80.89,67.44H114.55C121.95,67.44 128,73.49 128,80.89C128,88.29 121.95,94.33 114.55,94.33H80.89Z"
+          android:fillColor="#ECB22E"/>
+    </group>
+  </group>
+</vector>

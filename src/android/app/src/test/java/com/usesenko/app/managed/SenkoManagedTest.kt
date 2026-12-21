@@ -12,6 +12,34 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SenkoManagedTest {
+    @Test fun chatIntegrationIdsAndSearch() {
+        assertTrue(validIntegrationId("one_drive"))
+        assertFalse(validIntegrationId("../mail"))
+        assertFalse(validIntegrationId("mail/connect"))
+        val drive = SenkoApiClient.ChatConnection("googledrive", "available", "Google Drive",
+            "Files", "Files", "gdrive", false)
+        val mail = SenkoApiClient.ChatConnection("gmail", "available", "Gmail", "Inbox", "Communication", "email")
+        val box = SenkoApiClient.ChatConnection("box", "available", "Box", "Drive files", "Files", featured = false)
+        val apps = listOf(mail, box, drive)
+        fun matches(search: String, filter: String = "popular") =
+            SenkoApiClient.ChatConnection.matching(apps, search, filter).map { it.id }
+        assertEquals(listOf("gmail"), matches(""))
+        assertEquals(listOf("box", "googledrive"), matches("", "Files"))
+        assertEquals(listOf("googledrive"), matches(" G-Drive ", "linked"))
+        assertEquals(listOf("googledrive", "box"), matches("DRIVE"))
+        assertEquals(listOf("box", "gmail"), matches("box"))
+        assertEquals(listOf("gmail"), matches("email"))
+        assertTrue(matches("nonexistent").isEmpty())
+    }
+
+    @Test fun chatSignInLinksOnlyOpenComposio() {
+        assertTrue(validChatConnectLink("https://connect.composio.dev/link/test"))
+        for (invalid in listOf("http://connect.composio.dev/link/test", "https://connect.composio.dev/",
+            "https://connect.composio.dev.example.org/link", "https://connect.composio.dev@example.org/link")) {
+            assertFalse(validChatConnectLink(invalid))
+        }
+    }
+
     @org.junit.Test
     fun mediaErrorsPreserveActionableDetail() {
         val error = SenkoApiException(400, "invalid_reference_image", "[invalid_reference_image] Attach a PNG or JPEG.")

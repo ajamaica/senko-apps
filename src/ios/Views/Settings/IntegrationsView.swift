@@ -1,7 +1,222 @@
 import CryptoKit
 import SwiftUI
 
+private struct IntegrationIcon: View {
+    let id: String
+    var fallback = "link"
+
+    var body: some View {
+        SenkoRowGlyph {
+            if let icon = UIImage(named: "integration_\(id)") {
+                Image(uiImage: icon)
+                    .resizable().scaledToFit()
+                    .frame(width: SenkoIconSize.large, height: SenkoIconSize.large)
+            } else {
+                Image(systemName: fallback).senkoIcon(SenkoIconSize.control)
+            }
+        }
+        .foregroundStyle(SenkoColor.ink)
+        .accessibilityHidden(true)
+    }
+}
+
+struct ChatConnection: Decodable, Identifiable {
+    let id: String
+    var status: String
+    let name: String
+    let summary: String
+    var category: String? = nil
+    var keywords: String? = nil
+    var featured: Bool? = nil
+
+    var isValid: Bool {
+        id.wholeMatch(of: /[a-z][a-z0-9_]{0,63}/) != nil && !name.isEmpty && !summary.isEmpty
+    }
+
+    private static func words(_ text: String) -> [String] {
+        text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    }
+
+    static func matching(_ services: [Self], search: String, filter: String = "all") -> [Self] {
+        let terms = words(search)
+        if terms.isEmpty {
+            return services.filter { service in
+                switch filter {
+                case "popular": service.featured != false || service.status != "available"
+                case "linked": service.status != "available"
+                case "all": true
+                default: service.category == filter
+                }
+            }.sorted { $0.status != "available" && $1.status == "available" }
+        }
+        let query = terms.joined()
+        // Keep server popularity order within a rank. Search always spans every category.
+        return services.compactMap { service -> (Int, Self)? in
+            let name = words(service.name).joined()
+            if name == query { return (0, service) }
+            if name.hasPrefix(query) { return (1, service) }
+            if name.contains(query) { return (2, service) }
+            let keywords = words(service.keywords ?? "")
+            if keywords.contains(query) { return (3, service) }
+            let fields = [service.name, service.keywords ?? "", service.category ?? "", service.summary]
+            let text = fields.joined(separator: " ").lowercased()
+            return terms.allSatisfy { text.contains($0) } ? (4, service) : nil
+        }.sorted { $0.0 < $1.0 }.map(\.1)
+    }
+
+    var stateText: LocalizedStringKey {
+        switch status {
+        case "connected": "Connected"
+        case "pending": "Finish signing in, then return to Senko."
+        case "disabled": "Senko online tools are unavailable."
+        case "available": "Sign in with your account"
+        default: "Disconnect and sign in again."
+        }
+    }
+}
+
+private struct ChatDirectory: Decodable { let services: [ChatConnection] }
+struct ChatConnectLink: Decodable {
+    let url: URL
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let text = try values.decode(String.self, forKey: .url)
+        guard text.hasPrefix("https://connect.composio.dev/"), let link = URL(string: text),
+              link.host == "connect.composio.dev", link.path.count > 1 else {
+            throw SenkoAccountError.invalidResponse
+        }
+        url = link
+    }
+
+    private enum CodingKeys: String, CodingKey { case url }
+}
+private struct ChatDisconnectResult: Decodable { let removed: Bool }
+
 struct IntegrationsView: View {
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.openURL) private var openURL
+    @ObservedObject private var session = SenkoSessionStore.shared
+    @State private var connections: [ChatConnection] = []
+    @State private var loadingConnections = false
+    @State private var connectionFailed = false
+    @State private var pendingRemoval: ChatConnection?
+
+    @State private var selectedFilter = "popular"
+    @State private var displayLimit = 8
+
+    private var matchedConnections: [ChatConnection] {
+        ChatConnection.matching(connections, search: search, filter: selectedFilter)
+    }
+
+    private var visibleConnections: [ChatConnection] {
+        Array(matchedConnections.prefix(displayLimit))
+    }
+
+    private var connectionFilters: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: SenkoSpace.s8) {
+                filterChip("popular", AppLocalized("Popular"))
+                filterChip("all", AppLocalized("All (\(connections.count))"))
+                filterChip("linked", AppLocalized("My apps"))
+                ForEach(Set(connections.compactMap(\.category)).sorted(), id: \.self) { category in
+                    filterChip(category, category)
+                }
+            }
+        }
+    }
+
+    private func filterChip(_ key: String, _ title: String) -> some View {
+        SenkoChip(value: title, isSelected: selectedFilter == key) {
+            selectedFilter = key
+            displayLimit = 8
+        }.emberSelected()
+    }
+
+    private func updateConnections(_ service: ChatConnection? = nil) async {
+        guard session.isSignedIn else { connections = []; return }
+        guard !loadingConnections else { return }
+        loadingConnections = true
+        defer { loadingConnections = false }
+        connectionFailed = false
+        do {
+            if let service {
+                let path = "v1/integrations/\(service.id)"
+                if service.status == "available" {
+                    let link: ChatConnectLink = try await SenkoAPIClient.post(path + "/connect")
+                    try Task.checkCancellation()
+                    if let index = connections.firstIndex(where: { $0.id == service.id }) {
+                        connections[index].status = "pending"
+                    }
+                    openURL(link.url) { accepted in
+                        if !accepted { connectionFailed = true }
+                    }
+                    return
+                }
+                let result: ChatDisconnectResult = try await SenkoAPIClient.post(path + "/disconnect")
+                guard result.removed else { throw SenkoAccountError.invalidResponse }
+            }
+            let directory: ChatDirectory = try await SenkoAPIClient.get("v1/integrations")
+            try Task.checkCancellation()
+            connections = directory.services.filter(\.isValid)
+        } catch SenkoAccountError.http(404) where service == nil {
+            connections = []
+        } catch {
+            if !Task.isCancelled { connectionFailed = true }
+        }
+    }
+
+    @ViewBuilder private var connectedServices: some View {
+        if !connections.isEmpty || connectionFailed {
+            Section {
+                if !connections.isEmpty && search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    connectionFilters
+                    if selectedFilter == "linked" && matchedConnections.isEmpty {
+                        Text("No linked apps yet. Choose an app in Popular or All to sign in.")
+                            .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                    }
+                }
+                if !visibleConnections.isEmpty {
+                    Text("Composio stores your authorization and may log requests and results. Review the permissions before granting access. They may cover more than Senko uses.")
+                        .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                }
+                ForEach(visibleConnections) { service in
+                    VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+                        HStack(spacing: SenkoSpace.s8) {
+                            IntegrationIcon(id: service.id)
+                            Text(service.name).senkoType(.body, emphasis: true)
+                        }
+                        Text(service.summary).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                        Text(service.stateText).senkoType(.caption, emphasis: true)
+                        if service.status == "available" {
+                            Button { Task { await updateConnections(service) } } label: {
+                                Label("Connect \(service.name)", systemImage: "link")
+                            }.buttonStyle(.senko(.primary, size: .compact))
+                        } else {
+                            Button { pendingRemoval = service } label: {
+                                Label("Disconnect \(service.name)", systemImage: "link")
+                            }.buttonStyle(.senko(.secondary, size: .compact))
+                        }
+                    }.padding(.vertical, SenkoSpace.s8)
+                }
+                if matchedConnections.count > displayLimit {
+                    Button { displayLimit += 8 } label: {
+                        Label("Show more apps", systemImage: "chevron.down")
+                    }.buttonStyle(.senko(.secondary, size: .compact))
+                }
+                if connectionFailed {
+                    Text("Couldn’t update connections. Check again.").senkoType(.caption)
+                }
+                Button { Task { await updateConnections() } } label: {
+                    Label("Check connections", systemImage: "arrow.clockwise")
+                }.buttonStyle(.senko(.secondary, size: .compact))
+                if loadingConnections { SenkoSpinner() }
+            } header: {
+                Text("Sign in for Senko chats")
+            }.listRowBackground(SenkoColor.surface).disabled(loadingConnections)
+        }
+    }
+
     /// Set when the screen is its own stacked sheet (Code's Connect GitHub): it gets a ✕ (in iPhone Duo's side rail when
     /// that shows) and no editor toolbar role. Nil, as from Settings, changes nothing.
     var close: (() -> Void)? = nil
@@ -17,13 +232,14 @@ struct IntegrationsView: View {
 
     var body: some View {
         List {
+            connectedServices
             Section {
                 ForEach(visibleIntegrations) { integration in
                     NavigationLink {
                         IntegrationDetailView(integration: integration)
                     } label: {
                         HStack(spacing: 14) {
-                            SenkoRowGlyph(integration.symbol).foregroundStyle(SenkoColor.ink)
+                            IntegrationIcon(id: integration.id, fallback: integration.symbol)
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(integration.name).senkoType(.body, emphasis: true)
                                 Text(integration.summary).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
@@ -38,12 +254,30 @@ struct IntegrationsView: View {
                     }
                 }
                 if integrations.isEmpty { Text("Integrations couldn’t load. Please reopen Senko.") }
-                else if visibleIntegrations.isEmpty { Text("No matching integrations") }
+                else if visibleIntegrations.isEmpty && visibleConnections.isEmpty { Text("No matching integrations") }
+            } header: {
+                if !connections.isEmpty && !visibleIntegrations.isEmpty { Text("Manual setup") }
             } footer: {
-                Text("Connect your own accounts so Senko can work with the services you use.")
+                if !visibleIntegrations.isEmpty {
+                    Text("Connect your own accounts so Senko can work with the services you use.")
+                }
             }.listRowBackground(SenkoColor.surface)
         }
         .senkoSettingsChrome(editorRole: close == nil)
+        .onChange(of: search) { _, _ in displayLimit = 8 }
+        .task(id: session.isSignedIn) { await updateConnections() }
+        .onChange(of: phase) { _, newPhase in
+            if newPhase == .active { Task { await updateConnections() } }
+        }
+        .confirmationDialog("Disconnect this account?", isPresented: Binding(
+            get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }
+        ), presenting: pendingRemoval) { service in
+            Button("Disconnect \(service.name)", role: .destructive) {
+                Task { await updateConnections(service) }
+            }
+        } message: { _ in
+            Text("This removes the Composio connection and requests revocation. Manually saved tokens stay in place.")
+        }
         .modifier(IntegrationsSheetClose(close: close))
         // At the top, not in the bottom toolbar, where it floated over the last rows on iPhone.
         .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find an integration")
@@ -144,7 +378,7 @@ private struct IntegrationDetailView: View {
                             .senkoType(.headline)
                         Text(integration.summary).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                     }
-                } icon: { Image(systemName: integration.symbol).foregroundStyle(SenkoColor.ember) }
+                } icon: { IntegrationIcon(id: integration.id, fallback: integration.symbol) }
                 .padding(.vertical, 6)
                 if savedToken != nil {
                     Button { check(replacing: false) } label: {

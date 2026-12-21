@@ -95,6 +95,12 @@ Test-only dependencies: JUnit 4.13.2 (**EPL-1.0**), MockWebServer 4.12.0 (**Apac
 | [Material Icons](https://github.com/google/material-design-icons) glyphs `mic`, `photo_camera`, `chat` and `check_circle` | Android `app/src/main/res/drawable/ic_shortcut_{voice,camera,new}_chat.xml` and `ic_notification_completed.xml` | **Apache-2.0** (Google) |
 | cl100k_base BPE vocabulary ([tiktoken](https://github.com/openai/tiktoken)) | iOS `src/ios/Shared/cl100k_base.tiktoken`; copied into Android assets at build time | **MIT** (OpenAI tiktoken) |
 
+### Service icons
+
+The integration rows use the [Todoist app icon](https://www.todoist.com/static/android-chrome-192x192.png), the [Home Assistant logomark](https://github.com/OpenHomeFoundation/brand-assets/blob/main/home-assistant/logo/screen/logomark/HA-logomark-color.svg) and the following marks from the Composio catalog: [Slack](https://logos.composio.dev/api/slack), [GitHub](https://logos.composio.dev/api/github), [Notion](https://logos.composio.dev/api/notion), [Linear](https://logos.composio.dev/api/linear), [Airtable](https://logos.composio.dev/api/airtable) and [GitLab](https://logos.composio.dev/api/gitlab). The apps also bundle PNGs rendered from the Composio marks for [Google Calendar](https://logos.composio.dev/api/googlecalendar), [Gmail](https://logos.composio.dev/api/gmail), [Google Drive](https://logos.composio.dev/api/googledrive), [Outlook](https://logos.composio.dev/api/outlook), [OneDrive](https://logos.composio.dev/api/one_drive), [Microsoft Teams](https://logos.composio.dev/api/microsoft_teams), [Google Tasks](https://logos.composio.dev/api/googletasks), [Dropbox](https://logos.composio.dev/api/dropbox), [Asana](https://logos.composio.dev/api/asana), [Zoom](https://logos.composio.dev/api/zoom). Android uses vector drawables for the remaining SVGs. The marks identify the respective services and belong to their owners.
+
+Additional integration icons are bundled as PNGs rendered from the [Composio toolkit catalog](https://docs.composio.dev/toolkits). Each `integration_<slug>` resource corresponds to the service mark at `https://logos.composio.dev/api/<slug>`. The marks belong to the respective services.
+
 ## Removed / historical
 
 - **swift-markdown-ui** (MIT) — formerly vendored under `deps/swift-markdown-ui`; no longer referenced by the Xcode project or imported by any source file, and is not part of the open-source tree.
