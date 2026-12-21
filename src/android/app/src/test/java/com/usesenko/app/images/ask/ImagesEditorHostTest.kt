@@ -469,6 +469,36 @@ class ImagesEditorHostTest {
     // The selection chip
 
     /**
+     * A selection made while the panel is open goes on the chip, so Senko sees it; one the user removed stays off until
+     * they select again; a message keeps the chip it was sent with and the next one has the selection as it is then.
+     */
+    @Test fun chipFollowsASelectionMadeWhileThePanelIsOpen() = runTest {
+        val image = FakeImagesAskHost()
+        val host = host(image)
+        host.setChip(withSelection = true)
+        assertNull(host.state.chip.value)
+        image.select(8, 8, 16, 16)
+        host.imageChanged()
+        assertEquals("Selection · 16 × 16 px", host.state.chip.value?.label)
+        host.beginMessage()
+        assertTrue(host.outline().text.contains("\"selection\""))
+        image.select(4, 4, 20, 10)
+        host.imageChanged()
+        assertEquals("the running message keeps its chip", "Selection · 16 × 16 px", host.state.chip.value?.label)
+        host.end()
+        assertEquals("Selection · 20 × 10 px", host.state.chip.value?.label)
+        host.state.onRemoveChip()
+        host.imageChanged()
+        assertNull("removed: off until the user selects again", host.state.chip.value)
+        image.select(8, 8, 16, 16)
+        host.imageChanged()
+        assertEquals("Selection · 16 × 16 px", host.state.chip.value?.label)
+        image.user("select.deselect")
+        host.imageChanged()
+        assertNull(host.state.chip.value)
+    }
+
+    /**
      * `_selectionRule`, chip off: outline leaves the box out; Senko's first edit runs with nothing selected; the user's
      * selection is parked in a temporary channel and back at the squash, inside the one step.
      */
@@ -1123,6 +1153,7 @@ class ImagesEditorHostTest {
             "- commands: the editing commands you may use and their parameters (filter narrows them, such as \"layer\" or \"adjust\").",
             "- edit: commands, a JSON array of PhotoCraft editing commands {\"id\",\"params\"}, such as [{\"id\":\"layer.newAdjustmentLayer.hueSaturation\",\"params\":{}}] or [{\"id\":\"layer.new.layer\",\"params\":{}},{\"id\":\"edit.fill\",\"params\":{\"color\":\"#1F4E79\"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can.",
             "Work on the active layer, and inside the selection when the user gave you one; without one, work as if nothing is selected. Put your results on new layers, such as an adjustment layer or layer.new.layer, rather than changing the existing pixels. Never delete, merge or flatten layers unless the user asks.",
+            "To crop to the user's selection, use image.crop without parameters. To crop off the plain white or black paper around a scanned photo, use image.trim with {\"basedOn\":\"border\"}: it finds the photo's edges by itself, so don't ask the user to select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.",
             "You can't see the image itself, only its size, layers and the selection box. Don't describe or judge what it shows. When a request depends on what is in the image, use senko_picture mode selection if an area is selected; otherwise say that you can't see it and that the user can select the area or describe it.",
             "Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, replaces or removes something inside the selected area so it blends with what is around it, such as \"remove the person\" or \"add a hat\". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never mode selection. File commands are not available.",
             "Edits go out at the revision you last read: when one is refused with stale_revision, the user or another tool changed the image, so read it again with outline before editing.",

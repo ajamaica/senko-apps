@@ -41,6 +41,8 @@ final class ImagesEditorHost: ChatEditorHost {
     /// A user message is running (between `beginMessage` and `endMessage`): the chat's senko-images writes to this image
     /// come through the host (`messageHost`).
     private var inMessage = false
+    /// The selection box the chip last followed: only a selection that changed since brings the chip back.
+    private var chipBox: [Int]?
     /// This host holds the image (`holdForAsk`) for the running message.
     private(set) var holding = false
     /// `senko.history.mark` was sent for this message.
@@ -117,14 +119,29 @@ final class ImagesEditorHost: ChatEditorHost {
             Task { await self.undo() }
         }
         Self.register(self)
+        chipBox = selectionBox
         imageChanged()
         observeImage()
     }
 
-    /// The chip for the next message: the image's selection now (canvas menu, Move bar), or none (the header, the chip's ✕).
+    /// The chip for the next message: the image's selection now (the panel's entry points, a selection made while the panel
+    /// is open), or none (the chip's ✕).
     func setChip(withSelection: Bool) {
+        chipBox = selectionBox
         let label = withSelection && showsImage ? Self.chipLabel(editor.snapshot.document) : nil
         state.chip = label.map { EditorPanelChip(label: $0) }
+    }
+
+    private var selectionBox: [Int]? {
+        guard showsImage, let document = editor.snapshot.document, document.hasSelection else { return nil }
+        return document.selectionBounds
+    }
+
+    /// A selection made, changed or dropped while the panel is open goes on the chip, so the next message works on it. The
+    /// chip the user removed stays off until they select again; a running message keeps the chip it was sent with.
+    private func followSelection() {
+        guard !inMessage, !holding, selectionBox != chipBox else { return }
+        setChip(withSelection: true)
     }
 
     /// "Selection · 40 × 30 px": the chip for the image's selection; nil without one.
@@ -314,6 +331,9 @@ final class ImagesEditorHost: ChatEditorHost {
         Work on the active layer, and inside the selection when the user gave you one; without one, work as if nothing is \
         selected. Put your results on new layers, such as an adjustment layer or layer.new.layer, rather than changing the \
         existing pixels. Never delete, merge or flatten layers unless the user asks.
+        To crop to the user's selection, use image.crop without parameters. To crop off the plain white or black paper around a \
+        scanned photo, use image.trim with {"basedOn":"border"}: it finds the photo's edges by itself, so don't ask the user to \
+        select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.
         You can't see the image itself, only its size, layers and the selection box. Don't describe or judge what it shows. \
         When a request depends on what is in the image, use senko_picture mode selection if an area is selected; otherwise \
         say that you can't see it and that the user can select the area or describe it.
@@ -369,6 +389,7 @@ final class ImagesEditorHost: ChatEditorHost {
 
     /// Per-message state starts over, after the previous message's squash. The mark and the lock wait for the first change.
     func beginMessage() {
+        followSelection()
         inMessage = true
         _ = enqueue { host in host.resetMessage() }
     }
@@ -417,6 +438,7 @@ final class ImagesEditorHost: ChatEditorHost {
 
     private func finishMessage() async {
         await letGo(held: holding)
+        followSelection()
     }
 
     /// The editor closes while this host still holds the image, past `ImagesEditorModel.close()`'s wait (a picture
@@ -533,6 +555,7 @@ final class ImagesEditorHost: ChatEditorHost {
             state.contextLine = editor.snapshot.document?.active?.name ?? ""
             openedName = editor.snapshot.title
         }
+        followSelection()
         updateUndo()
     }
 

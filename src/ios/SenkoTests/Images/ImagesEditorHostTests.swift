@@ -497,6 +497,34 @@ final class ImagesEditorHostTests: XCTestCase {
 
     // MARK: The selection chip
 
+    /// A selection made while the panel is open goes on the chip, so Senko sees it; one the user removed stays off until
+    /// they select again; a message keeps the chip it was sent with and the next one has the selection as it is then.
+    func testChipFollowsASelectionMadeWhileThePanelIsOpen() async throws {
+        let editor = try await imagesAskEditor(self)
+        let host = try host(editor)
+        host.setChip(withSelection: true)
+        XCTAssertNil(host.state.chip)
+        await select(editor, 8, 8, 16, 16)
+        host.beginMessage()
+        XCTAssertEqual(host.state.chip?.label, "Selection · 16 × 16 px")
+        let read = await outline(host)
+        XCTAssertTrue(read.text.contains("\"selection\":{\"height\":16,\"width\":16,\"x\":8,\"y\":8}"), read.text)
+        await select(editor, 4, 4, 20, 10)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(host.state.chip?.label, "Selection · 16 × 16 px", "the running message keeps its chip")
+        await end(host)
+        XCTAssertEqual(host.state.chip?.label, "Selection · 20 × 10 px")
+        host.state.onRemoveChip()
+        host.beginMessage()
+        XCTAssertNil(host.state.chip, "removed: off until the user selects again")
+        await end(host)
+        XCTAssertNil(host.state.chip)
+        await select(editor, 8, 8, 16, 16)
+        try await slidesAskWait(5) { host.state.chip?.label == "Selection · 16 × 16 px" }
+        await editor.run("select.deselect")
+        try await slidesAskWait(5) { host.state.chip == nil }
+    }
+
     /// `_selectionRule`, chip off: outline leaves the box out; Senko's first edit runs with nothing selected; the user's
     /// selection is parked in a temporary channel and back at the squash, inside the one step.
     func testChipOffParksTheSelectionAndRestoresItAtTheSquash() async throws {
@@ -766,6 +794,7 @@ final class ImagesEditorHostTests: XCTestCase {
         await end(host)
         await select(editor, 10, 10, 20, 20)
         let selected = editor.snapshot.version.revision
+        host.setChip(withSelection: false)
         host.beginMessage()
         result = await picture(host, "A hat", mode: "selection")
         XCTAssertTrue(result.text.contains("no_selection"), result.text)
