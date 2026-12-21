@@ -130,6 +130,7 @@ struct SenkoBootstrap: Decodable, Sendable {
         let webRead: Bool
         /// Absent from older backends.
         let typesafe: Bool?
+        let connectedApps: Bool?
     }
     struct Limits: Decodable, Sendable { let dailyTokens: Int; let maxOutputTokens: Int }
     let schemaVersion: Int
@@ -614,6 +615,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
         SenkoManagedStreams.shared.cancelAll()
         SenkoSessionKeychain.clear()
         SenkoTypeSafe.shared.reset()
+        UserDefaults.standard.removeObject(forKey: MCPStore.connectedAppsKey)
         // What Home kept of the account's published apps goes with the account.
         PublishedAppsHomeStore.shared.accountChanged()
         isSignedIn = false
@@ -694,7 +696,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
                 var server = MCPServerConfig(id: "senko-web", enabled: true)
                 server.note = managedToolsNote
                 server.command = "python3"
-                server.args = ["/usr/local/lib/senko-mcp-cli/managed_senko.py"]
+                server.args = [MCPServerConfig.managedScript]
                 mcp.add(server)
             } else if var server = mcp.servers.first(where: { $0.id == "senko-web" }),
                       server.note != managedToolsNote {
@@ -704,6 +706,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
         } else if mcp.servers.contains(where: { $0.id == "senko-web" }) {
             mcp.delete(id: "senko-web")
         }
+        UserDefaults.standard.set(config.capabilities.connectedApps == true, forKey: MCPStore.connectedAppsKey)
         let typeSafe = config.capabilities.typesafe == true
         SenkoTypeSafe.shared.setAvailable(typeSafe)
         if typeSafe {

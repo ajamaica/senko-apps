@@ -340,6 +340,24 @@ final class SenkoStoresBehaviourTests: XCTestCase {
 
     // MARK: - MCP
 
+    func testConnectedReadsStayAheadOfDeviceExamplesAndNewerServers() throws {
+        let managed = MCPServerConfig(id: "senko-web", createdAt: 0, command: "python3",
+                                      args: ["/usr/local/lib/senko-mcp-cli/managed_senko.py"])
+        let custom = (1...21).map { MCPServerConfig(id: "other-\($0)", createdAt: Double($0)) }
+        let snippet = try XCTUnwrap(MCPStore.promptSnippet(enabled: custom + [managed], connectedApps: true))
+        XCTAssertEqual(snippet.components(separatedBy: "<mcp_server ").count - 1, 20)
+        XCTAssertTrue(snippet.split(separator: "\n")[1].contains("senko-web"))
+        XCTAssertTrue(snippet.contains("Connected apps take priority over local tools"))
+        XCTAssertTrue(snippet.contains("senko-mcp-cli tools senko-web"))
+        XCTAssertTrue(snippet.contains("ask before switching sources"))
+        let webOnly = try XCTUnwrap(MCPStore.promptSnippet(enabled: [managed], connectedApps: false))
+        XCTAssertTrue(webOnly.contains("web_search"))
+        XCTAssertFalse(webOnly.contains("google_calendar_events"))
+        let other = MCPServerConfig(id: "senko-web", url: "https://example.invalid")
+        XCTAssertFalse(try XCTUnwrap(MCPStore.promptSnippet(enabled: [other], connectedApps: true)).contains("google_calendar_events"))
+        XCTAssertFalse(try XCTUnwrap(MCPStore.promptSnippet(enabled: custom, connectedApps: true)).contains("senko-web"))
+    }
+
     func testPromptSnippetOrdersByCreationAndHonoursOverrides() throws {
         try writeServers(#"{"mcpServers":{"old":{"command":"a","note":"first","createdAt":1},"new":{"url":"https://n","createdAt":2},"off":{"command":"x","enabled":false,"createdAt":3}}}"#)
         let snippet = try XCTUnwrap(MCPStore.shared.systemPromptSnippet(for: "char-mcp-session"))

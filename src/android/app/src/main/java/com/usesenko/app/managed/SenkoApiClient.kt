@@ -120,6 +120,7 @@ class SenkoApiClient private constructor(context: Context) {
         }
     }
     val signedIn: Boolean get() = session != null
+    val connectedAppsAvailable: Boolean get() = signedIn && capabilityPreferences.getBoolean("connected_apps", false)
     val configured: Boolean get() = runCatching {
         java.net.URI(baseUrl).let { it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null && it.query == null && it.fragment == null }
     }.getOrDefault(false)
@@ -343,7 +344,8 @@ class SenkoApiClient private constructor(context: Context) {
     suspend fun bootstrap(): SenkoBootstrap = json.decodeFromString<SenkoBootstrap>(authenticated("bootstrap")).also {
         require(it.schemaVersion == 1 && it.models.any { model -> model.id == it.defaultModel }) { "Unsupported Senko configuration" }
         val typeSafe = it.capabilities["typesafe"] == true
-        capabilityPreferences.edit().putBoolean("typesafe", typeSafe).apply()
+        capabilityPreferences.edit().putBoolean("typesafe", typeSafe)
+            .putBoolean("connected_apps", it.capabilities["connected_apps"] == true).apply()
         if (!typeSafe) typeSafeKey = null
         // Like senko-web below: an app-managed skill, hidden from skill lists, Senko chats only.
         (appContext as? com.usesenko.app.SenkoApp)?.skillRepositoryOrNull?.let { skills ->
@@ -431,6 +433,7 @@ class SenkoApiClient private constructor(context: Context) {
     }
     private fun clearSession() {
         mediaHttp.dispatcher.cancelAll(); store.clear(); session = null; typeSafeKey = null
+        capabilityPreferences.edit().remove("connected_apps").apply()
         // What Home kept of the account's published apps goes with the account.
         com.usesenko.app.publish.PublishedAppsHomeStore.sessionEnded(appContext)
     }

@@ -96,7 +96,14 @@ struct MCPServerConfig: Identifiable, Equatable, Hashable {
             || (!isHTTP && (args ?? []).contains { $0.hasSuffix("/managed_senko.py") })
     }
 
+    // Reserved names and scripts are excluded from imports, but only the installed
+    // bridge gets the managed tool instructions.
+    var isManagedBridge: Bool {
+        id == Self.managedId && !isHTTP && command == "python3" && args == [Self.managedScript]
+    }
+
     static let managedId = "senko-web"
+    static let managedScript = "/usr/local/lib/senko-mcp-cli/managed_senko.py"
 }
 
 /// Encodes as the stored `servers.json` entry (no name, no secrets).

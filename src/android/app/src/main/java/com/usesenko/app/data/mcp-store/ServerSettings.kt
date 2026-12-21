@@ -185,15 +185,9 @@ class MCPRepository(private val context: Context) {
     fun previewImport(text: String): Int = try { importEntries(JSONObject(text)).size } catch (_: Exception) { 0 }
     fun mcpPromptFragment(sessionId: String, usesSenko: Boolean = false): String? {
         val pending = awaitingApproval.value
-        val enabled = state.value.filter { listedToModel(it, usesSenko, pending) { id -> isEnabledForSession(id, sessionId) } }.sortedByDescending { it.createdAt }.take(20)
-        if (enabled.isEmpty()) return null
-        return buildString {
-            append(MCP_PROMPT_HEADING)
-            append(enabled.joinToString("\n") { PromptTags.wrap("mcp_server", listOf("id" to it.id), it.note.orEmpty().let { note -> if (note.length > 200) note.take(200) + "…" else note }) })
-            append(MCP_USAGE_GUIDANCE)
-            if (enabled.any { it.isSenkoManaged }) append(SENKO_TOOLS_GUIDANCE).append('\n')
-            append(MCP_ENV_GUIDANCE)
-        }
+        val enabled = state.value.filter { listedToModel(it, usesSenko, pending) { id -> isEnabledForSession(id, sessionId) } }
+        val connectedApps = usesSenko && com.usesenko.app.managed.SenkoApiClient.get(context).connectedAppsAvailable
+        return promptSnippet(enabled, connectedApps)
     }
 
     private fun persist() {
@@ -326,6 +320,24 @@ class MCPRepository(private val context: Context) {
             if (reviewed.id != id || runsBoth(reviewed)) return false
             return (pending ?: current) == reviewed
         }
+        internal fun promptSnippet(servers: List<MCPServerConfig>, connectedApps: Boolean): String? {
+            // Keep the managed server visible even after many newer imports.
+            val enabled = servers.sortedWith(
+                compareByDescending<MCPServerConfig> { connectedApps && it.isSenkoManaged }.thenByDescending { it.createdAt }
+            ).take(20)
+            if (enabled.isEmpty()) return null
+            return buildString {
+                append(MCP_PROMPT_HEADING)
+                append(enabled.joinToString("\n") { PromptTags.wrap("mcp_server", listOf("id" to it.id), it.note.orEmpty().let { note -> if (note.length > 200) note.take(200) + "…" else note }) })
+                append(MCP_USAGE_GUIDANCE)
+                if (enabled.any { it.isSenkoManaged }) {
+                    if (connectedApps) append(MCP_CONNECTED_APPS_GUIDANCE).append("\n\n")
+                    append(SENKO_TOOLS_GUIDANCE).append('\n')
+                }
+                append(MCP_ENV_GUIDANCE)
+            }
+        }
+
         const val MANAGED_ID = "senko-web"
         const val MANAGED_COMMAND = "python3"
         const val MANAGED_SCRIPT = "/usr/local/lib/senko-mcp-cli/managed_senko.py"
