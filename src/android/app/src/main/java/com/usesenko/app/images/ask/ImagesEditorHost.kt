@@ -215,6 +215,8 @@ class ImagesEditorHost(
     // Per message.
     /** A user message is running (between [beginMessage] and [endMessage]): the chat's senko-images writes come through here. */
     private var inMessage = false
+    /** The selection box the chip last followed: only a selection that changed since brings the chip back. */
+    private var chipBox: List<Int>? = null
     /** This host holds the image (`askHold`) for the running message. */
     override var holding = false
         private set
@@ -279,6 +281,7 @@ class ImagesEditorHost(
         state.onRemoveChip = { setChip(withSelection = false) }
         state.onUndo = { enqueue { undo() } }
         register(this)
+        chipBox = selectionBox()
         imageChanged()
     }
 
@@ -290,13 +293,29 @@ class ImagesEditorHost(
     private val selectionOn: Boolean get() = state.chip.value != null && editor.document?.optBoolean("hasSelection") == true
 
     /**
-     * The chip for the next message: the image's selection now (canvas menu, Move bar), or none (the header, the chip's ✕).
+     * The chip for the next message: the image's selection now (the panel's entry points, a selection made while the panel
+     * is open), or none (the chip's ✕).
      * The caller must not call this while the chat is answering, or the running message's note would change under it.
      */
     @MainThread
     override fun setChip(withSelection: Boolean) {
+        chipBox = selectionBox()
         val label = if (withSelection && showsImage) chipLabel(editor.document) else null
         state.chip.value = label?.let { EditorPanelChip(it) }
+    }
+
+    private fun selectionBox(): List<Int>? {
+        val document = editor.document
+        if (!showsImage || document == null || !document.optBoolean("hasSelection")) return null
+        return ImagesAsk.bounds(document)?.toList()
+    }
+
+    /**
+     * A selection made, changed or dropped while the panel is open goes on the chip, so the next message works on it. The
+     * chip the user removed stays off until they select again; a running message keeps the chip it was sent with.
+     */
+    private fun followSelection() {
+        if (!inMessage && !holding && selectionBox() != chipBox) setChip(withSelection = true)
     }
 
     /** "Selection · 40 × 30 px": the chip for the image's selection; null without one. */
@@ -313,6 +332,7 @@ class ImagesEditorHost(
             state.contextLine.value = active(editor.document)?.optString("name").orEmpty()
             editor.title?.let { name = it }
         }
+        followSelection()
         updateUndo()
     }
 
@@ -498,6 +518,7 @@ class ImagesEditorHost(
 
     /** Per-message state starts over, after the previous message's squash. The mark and the lock wait for the first change. */
     override fun beginMessage() {
+        followSelection()
         inMessage = true
         enqueue { resetMessage() }
     }
@@ -505,7 +526,7 @@ class ImagesEditorHost(
     /** Squashes the message's changes into one step, lets the image go and sets the panel's Undo, for every outcome. */
     override fun endMessage(outcome: EditorMessageOutcome) {
         inMessage = false
-        enqueue { withContext(NonCancellable) { letGo(held = holding) } }
+        enqueue { withContext(NonCancellable) { letGo(held = holding); followSelection() } }
     }
 
     // Message lifecycle
@@ -1000,6 +1021,7 @@ class ImagesEditorHost(
             - commands: the editing commands you may use and their parameters (filter narrows them, such as "layer" or "adjust").
             - edit: commands, a JSON array of PhotoCraft editing commands {"id","params"}, such as [{"id":"layer.newAdjustmentLayer.hueSaturation","params":{}}] or [{"id":"layer.new.layer","params":{}},{"id":"edit.fill","params":{"color":"#1F4E79"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can.
             Work on the active layer, and inside the selection when the user gave you one; without one, work as if nothing is selected. Put your results on new layers, such as an adjustment layer or layer.new.layer, rather than changing the existing pixels. Never delete, merge or flatten layers unless the user asks.
+            To crop to the user's selection, use image.crop without parameters. To crop off the plain white or black paper around a scanned photo, use image.trim with {"basedOn":"border"}: it finds the photo's edges by itself, so don't ask the user to select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.
             You can't see the image itself, only its size, layers and the selection box. Don't describe or judge what it shows. When a request depends on what is in the image, use senko_picture mode selection if an area is selected; otherwise say that you can't see it and that the user can select the area or describe it.
             Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, replaces or removes something inside the selected area so it blends with what is around it, such as "remove the person" or "add a hat". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never mode selection. File commands are not available.
             Edits go out at the revision you last read: when one is refused with stale_revision, the user or another tool changed the image, so read it again with outline before editing.

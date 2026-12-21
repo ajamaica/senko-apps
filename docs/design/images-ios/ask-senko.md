@@ -58,6 +58,9 @@ The model gets two tools.
   or "adjust".
 - **`edit`:** a JSON array of 1–100 PhotoCraft commands, each `{"id","params"}`. The batch applies all or nothing.
 
+To crop off the paper around a scanned photo, Senko uses `image.trim` with `{"basedOn":"border"}`. The engine finds the
+photo's edges, allowing for scanner noise, so nobody has to draw a rectangle.
+
 The `senko-images` agent tool contract is the engine's own and is unchanged. Ask refuses these ids before the engine
 sees them:
 
@@ -81,7 +84,9 @@ nothing, and the model is told not to retry. A Stop while the picture is being m
 
 ## The selection chip
 
-This is `_selectionRule` in agent-prompts.json.
+This is `_selectionRule` in agent-prompts.json. The chip follows the image: a selection made, changed or dropped while the
+panel is open updates it for the next message. A chip the person removed stays off until they select again, and a running
+message keeps the chip it was sent with.
 
 - **Chip on:** the first message and `outline` give the selection box, and `mode selection` fills it.
 - **Chip off:** the request runs as if nothing were selected. The box is left out and `mode selection` is refused.
