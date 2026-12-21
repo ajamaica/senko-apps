@@ -68,6 +68,7 @@ struct ChatConnection: Decodable, Identifiable {
         switch status {
         case "connected": "Connected"
         case "pending": "Finish signing in, then return to Senko."
+        case "paused": "Paused by your plan. Disconnect another app or upgrade to resume."
         case "disabled": "Senko online tools are unavailable."
         case "available": "Sign in with your account"
         default: "Disconnect and sign in again."
@@ -75,7 +76,16 @@ struct ChatConnection: Decodable, Identifiable {
     }
 }
 
-private struct ChatDirectory: Decodable { let services: [ChatConnection] }
+struct ChatDirectory: Decodable {
+    var services: [ChatConnection] = []
+    var used: Int?
+    var limit: Int?
+
+    var atLimit: Bool {
+        guard let used, let limit else { return false }
+        return used >= limit
+    }
+}
 struct ChatConnectLink: Decodable {
     let url: URL
 
@@ -97,7 +107,9 @@ struct IntegrationsView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     @ObservedObject private var session = SenkoSessionStore.shared
-    @State private var connections: [ChatConnection] = []
+    @State private var directory = ChatDirectory()
+    @State private var showPlans = false
+    private var connections: [ChatConnection] { directory.services }
     @State private var loadingConnections = false
     @State private var connectionFailed = false
     @State private var pendingRemoval: ChatConnection?
@@ -134,7 +146,7 @@ struct IntegrationsView: View {
     }
 
     private func updateConnections(_ service: ChatConnection? = nil) async {
-        guard session.isSignedIn else { connections = []; return }
+        guard session.isSignedIn else { directory = ChatDirectory(); return }
         guard !loadingConnections else { return }
         loadingConnections = true
         defer { loadingConnections = false }
@@ -143,10 +155,18 @@ struct IntegrationsView: View {
             if let service {
                 let path = "v1/integrations/\(service.id)"
                 if service.status == "available" {
-                    let link: ChatConnectLink = try await SenkoAPIClient.post(path + "/connect")
+                    let link: ChatConnectLink
+                    do {
+                        link = try await SenkoAPIClient.post(path + "/connect")
+                    } catch SenkoAccountError.http(402) {
+                        // Capacity can change on another device while this screen is open.
+                        try await refreshDirectory()
+                        return
+                    }
                     try Task.checkCancellation()
                     if let index = connections.firstIndex(where: { $0.id == service.id }) {
-                        connections[index].status = "pending"
+                        directory.services[index].status = "pending"
+                        directory.used = directory.used.map { $0 + 1 }
                     }
                     openURL(link.url) { accepted in
                         if !accepted { connectionFailed = true }
@@ -156,19 +176,36 @@ struct IntegrationsView: View {
                 let result: ChatDisconnectResult = try await SenkoAPIClient.post(path + "/disconnect")
                 guard result.removed else { throw SenkoAccountError.invalidResponse }
             }
-            let directory: ChatDirectory = try await SenkoAPIClient.get("v1/integrations")
-            try Task.checkCancellation()
-            connections = directory.services.filter(\.isValid)
+            try await refreshDirectory()
         } catch SenkoAccountError.http(404) where service == nil {
-            connections = []
+            directory = ChatDirectory()
         } catch {
             if !Task.isCancelled { connectionFailed = true }
         }
     }
 
+    private func refreshDirectory() async throws {
+        var current: ChatDirectory = try await SenkoAPIClient.get("v1/integrations")
+        try Task.checkCancellation()
+        current.services = current.services.filter(\.isValid)
+        directory = current
+    }
+
     @ViewBuilder private var connectedServices: some View {
         if !connections.isEmpty || connectionFailed {
             Section {
+                if let used = directory.used {
+                    if let limit = directory.limit {
+                        Text("\(used) of \(limit) connections used").senkoType(.body, emphasis: true)
+                        if directory.atLimit {
+                            Text("Pending sign-ins count toward your limit. Disconnect an app or upgrade for more connections. Plus includes 5. Pro and Max are unlimited.")
+                                .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                            Button("View plans") { showPlans = true }.buttonStyle(.senko(.secondary, size: .compact))
+                        }
+                    } else {
+                        Text("Unlimited connections").senkoType(.body, emphasis: true)
+                    }
+                }
                 if !connections.isEmpty && search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     connectionFilters
                     if selectedFilter == "linked" && matchedConnections.isEmpty {
@@ -187,11 +224,15 @@ struct IntegrationsView: View {
                             Text(service.name).senkoType(.body, emphasis: true)
                         }
                         Text(service.summary).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                        Text(service.stateText).senkoType(.caption, emphasis: true)
+                        if service.status != "available" || !directory.atLimit {
+                            Text(service.stateText).senkoType(.caption, emphasis: true)
+                        }
                         if service.status == "available" {
-                            Button { Task { await updateConnections(service) } } label: {
-                                Label("Connect \(service.name)", systemImage: "link")
-                            }.buttonStyle(.senko(.primary, size: .compact))
+                            if !directory.atLimit {
+                                Button { Task { await updateConnections(service) } } label: {
+                                    Label("Connect \(service.name)", systemImage: "link")
+                                }.buttonStyle(.senko(.primary, size: .compact))
+                            }
                         } else {
                             Button { pendingRemoval = service } label: {
                                 Label("Disconnect \(service.name)", systemImage: "link")
@@ -264,6 +305,7 @@ struct IntegrationsView: View {
             }.listRowBackground(SenkoColor.surface)
         }
         .senkoSettingsChrome(editorRole: close == nil)
+        .sheet(isPresented: $showPlans, onDismiss: { Task { await updateConnections() } }) { SenkoSubscriptionSheet() }
         .onChange(of: search) { _, _ in displayLimit = 8 }
         .task(id: session.isSignedIn) { await updateConnections() }
         .onChange(of: phase) { _, newPhase in

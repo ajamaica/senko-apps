@@ -28,6 +28,19 @@ final class SenkoManagedTests: XCTestCase {
         }
     }
 
+    func testConnectionCapacity() throws {
+        for (json, full) in [
+            (#"{"services":[],"used":1,"limit":1}"#, true),
+            (#"{"services":[],"used":4,"limit":5}"#, false),
+            (#"{"services":[],"used":6,"limit":5}"#, true),
+            (#"{"services":[],"used":8,"limit":null}"#, false),
+            (#"{"services":[]}"#, false)
+        ] {
+            let directory = try SenkoAPIClient.decode(ChatDirectory.self, data: Data(json.utf8))
+            XCTAssertEqual(directory.atLimit, full)
+        }
+    }
+
     func testChatDirectorySearchAndOrder() {
         let drive = ChatConnection(id: "one_drive", status: "available", name: "OneDrive", summary: "List files")
         let mail = ChatConnection(id: "gmail", status: "connected", name: "Gmail", summary: "Inbox")

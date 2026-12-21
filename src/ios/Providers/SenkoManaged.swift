@@ -616,6 +616,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
         SenkoSessionKeychain.clear()
         SenkoTypeSafe.shared.reset()
         UserDefaults.standard.removeObject(forKey: MCPStore.connectedAppsKey)
+        UserDefaults.standard.removeObject(forKey: MCPStore.webToolsKey)
         // What Home kept of the account's published apps goes with the account.
         PublishedAppsHomeStore.shared.accountChanged()
         isSignedIn = false
@@ -688,10 +689,12 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
         }
         guard generation == currentGeneration else { throw SenkoAccountError.signInRequired }
         ProviderConfigStore.shared.installManagedConfiguration(config)
-        let managedToolsNote = "Paid data and media included with Senko: places, prices, travel, social, news, people and company data, video and music. Use discover, inspect, run. Only in chats using Senko."
+        let webTools = config.capabilities.webSearch || config.capabilities.webRead
+        let managedToolsNote = webTools ? "Paid data and media included with Senko: places, prices, travel, social, news, people and company data, video and music. Use discover, inspect, run. Only in chats using Senko."
+            : "Read connected apps on request in Senko chats."
         let mcp = MCPStore.shared
         mcp.load()
-        if config.capabilities.webSearch || config.capabilities.webRead {
+        if webTools || config.capabilities.connectedApps == true {
             if !mcp.servers.contains(where: { $0.id == "senko-web" }) {
                 var server = MCPServerConfig(id: "senko-web", enabled: true)
                 server.note = managedToolsNote
@@ -706,6 +709,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
         } else if mcp.servers.contains(where: { $0.id == "senko-web" }) {
             mcp.delete(id: "senko-web")
         }
+        UserDefaults.standard.set(webTools, forKey: MCPStore.webToolsKey)
         UserDefaults.standard.set(config.capabilities.connectedApps == true, forKey: MCPStore.connectedAppsKey)
         let typeSafe = config.capabilities.typesafe == true
         SenkoTypeSafe.shared.setAvailable(typeSafe)

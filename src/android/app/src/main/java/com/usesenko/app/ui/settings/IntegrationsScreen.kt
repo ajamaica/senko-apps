@@ -6,6 +6,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.usesenko.app.managed.SenkoApiClient
 import com.usesenko.app.managed.SenkoApiClient.ChatConnection
+import com.usesenko.app.managed.SenkoApiClient.ChatDirectory
+import com.usesenko.app.managed.SenkoApiException
+import com.usesenko.app.managed.SenkoSubscriptionSheet
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -88,7 +91,9 @@ fun IntegrationsScreen(
     var selected by remember { mutableStateOf<ServiceIntegration?>(null) }
     val api = remember(context) { SenkoApiClient.get(context) }
     val scope = rememberCoroutineScope()
-    var connections by remember { mutableStateOf(emptyList<ChatConnection>()) }
+    var directory by remember { mutableStateOf(ChatDirectory()) }
+    val connections = directory.services
+    var showPlans by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf("popular") }
     var displayLimit by remember(search, selectedFilter) { mutableIntStateOf(8) }
     var loading by remember { mutableStateOf(false) }
@@ -102,14 +107,23 @@ fun IntegrationsScreen(
         scope.launch {
             try {
                 if (service != null) {
-                    val uri = api.updateChatConnection(service.id, service.status == "available")
+                    val uri = try {
+                        api.updateChatConnection(service.id, service.status == "available")
+                    } catch (error: SenkoApiException) {
+                        if (error.status != 402) throw error
+                        // A connection on another device may have used the last slot.
+                        null
+                    }
                     if (uri != null) {
-                        connections = connections.map { if (it.id == service.id) it.copy(status = "pending") else it }
+                        directory = directory.copy(
+                            services = connections.map { if (it.id == service.id) it.copy(status = "pending") else it },
+                            used = directory.used?.plus(1),
+                        )
                         CustomTabsIntent.Builder().build().launchUrl(context, uri)
                         return@launch
                     }
                 }
-                connections = api.chatConnections()
+                directory = api.chatConnections()
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -128,6 +142,7 @@ fun IntegrationsScreen(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
+    if (showPlans) SenkoSubscriptionSheet(onDismiss = { showPlans = false; update() })
     removal?.let { service ->
         SenkoDialog(
             title = stringResource(R.string.integrations_disconnect_title, service.name),
@@ -160,6 +175,17 @@ fun IntegrationsScreen(
                 val displayed = matches.take(displayLimit)
                 if (connections.isNotEmpty() || failed) {
                     Text(stringResource(R.string.integrations_chat_title), style = MaterialTheme.typography.titleMedium)
+                    directory.used?.let { used ->
+                        val limit = directory.limit
+                        Text(if (limit == null) stringResource(R.string.integrations_unlimited)
+                            else stringResource(R.string.integrations_used, used, limit),
+                            style = MaterialTheme.typography.titleMedium)
+                        if (directory.atLimit) {
+                            Text(stringResource(R.string.integrations_full), style = MaterialTheme.typography.bodySmall)
+                            SenkoActionButton(stringResource(R.string.view_plans), Icons.Outlined.ExpandMore,
+                                { showPlans = true }, kind = SenkoActionKind.Secondary, enabled = !loading)
+                        }
+                    }
                     if (connections.isNotEmpty() && search.isBlank()) {
                         val filters = listOf(
                             "popular" to stringResource(R.string.integrations_popular),
@@ -186,15 +212,16 @@ fun IntegrationsScreen(
                             }
                             Text(service.summary,
                                 style = MaterialTheme.typography.bodyMedium)
-                            Text(stringResource(when (service.status) {
+                            if (service.status != "available" || !directory.atLimit) Text(stringResource(when (service.status) {
                                 "connected" -> R.string.integrations_chat_connected
                                 "pending" -> R.string.integrations_chat_pending
+                                "paused" -> R.string.integrations_paused
                                 "disabled" -> R.string.integrations_chat_disabled
                                 "available" -> R.string.integrations_connect_account
                                 else -> R.string.integrations_chat_repair
                             }), style = MaterialTheme.typography.labelMedium)
                             if (service.status == "available") {
-                                SenkoActionButton(stringResource(R.string.integrations_connect_named, service.name),
+                                if (!directory.atLimit) SenkoActionButton(stringResource(R.string.integrations_connect_named, service.name),
                                     Icons.Outlined.Link, { update(service) }, enabled = !loading)
                             } else {
                                 SenkoActionButton(stringResource(R.string.integrations_disconnect_named, service.name),
