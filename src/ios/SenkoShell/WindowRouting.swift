@@ -16,6 +16,16 @@ struct SenkoWindowRoute: Codable, Hashable {
 // Navigation actions belong to a scene, even when two chats are visible together.
 struct SenkoWindowActions {
     let newChat: () -> Void
+    var goHome: (() -> Void)? = nil
+    var toggleSidebar: (() -> Void)? = nil
+    var focusSearch: (() -> Void)? = nil
+    var openSettings: (() -> Void)? = nil
+    var openTerminal: (() -> Void)? = nil
+    var openFiles: (() -> Void)? = nil
+    var openBrowser: (() -> Void)? = nil
+    var openVoice: (() -> Void)? = nil
+    var openOffice: (() -> Void)? = nil
+    var openProduction: (() -> Void)? = nil
 }
 
 /// Read the focused window's actions here, never in `SenkoApp` itself.
@@ -28,6 +38,7 @@ struct SenkoWindowActions {
 /// settled or took a tap. Isolated here, a new value only refreshes the command.
 struct SenkoWindowCommands: Commands {
     @FocusedValue(\.senkoWindowActions) private var focusedWindowActions
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -36,9 +47,399 @@ struct SenkoWindowCommands: Commands {
             }
             .keyboardShortcut("n", modifiers: .command)
             .disabled(focusedWindowActions == nil)
+
+            #if targetEnvironment(macCatalyst)
+            Button("New Window") {
+                openWindow(value: SenkoWindowRoute())
+            }
+            .keyboardShortcut("n", modifiers: [.command, .shift])
+            #endif
+        }
+
+        #if targetEnvironment(macCatalyst)
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") {
+                focusedWindowActions?.openSettings?()
+            }
+            .keyboardShortcut(",", modifiers: .command)
+            .disabled(focusedWindowActions?.openSettings == nil)
+        }
+
+        CommandGroup(after: .sidebar) {
+            Button("Toggle Sidebar") {
+                focusedWindowActions?.toggleSidebar?()
+            }
+            .keyboardShortcut("s", modifiers: [.command, .option])
+            .disabled(focusedWindowActions?.toggleSidebar == nil)
+
+            Button("Home") {
+                focusedWindowActions?.goHome?()
+            }
+            .keyboardShortcut("h", modifiers: [.command, .shift])
+            .disabled(focusedWindowActions?.goHome == nil)
+
+            Button("Search History") {
+                focusedWindowActions?.focusSearch?()
+            }
+            .keyboardShortcut("f", modifiers: .command)
+            .disabled(focusedWindowActions?.focusSearch == nil)
+        }
+
+        CommandMenu("Tools") {
+            Button("Terminal") {
+                focusedWindowActions?.openTerminal?()
+            }
+            .keyboardShortcut("t", modifiers: [.command, .shift])
+            .disabled(focusedWindowActions?.openTerminal == nil)
+
+            Button("Files") {
+                focusedWindowActions?.openFiles?()
+            }
+            .keyboardShortcut("f", modifiers: [.command, .shift])
+            .disabled(focusedWindowActions?.openFiles == nil)
+
+            Button("Browser") {
+                focusedWindowActions?.openBrowser?()
+            }
+            .keyboardShortcut("b", modifiers: [.command, .shift])
+            .disabled(focusedWindowActions?.openBrowser == nil)
+
+            Button("Voice") {
+                focusedWindowActions?.openVoice?()
+            }
+            .keyboardShortcut("v", modifiers: [.command, .shift])
+            .disabled(focusedWindowActions?.openVoice == nil)
+
+            Divider()
+
+            Button("Office") {
+                focusedWindowActions?.openOffice?()
+            }
+            .keyboardShortcut("o", modifiers: [.command, .shift])
+            .disabled(focusedWindowActions?.openOffice == nil)
+
+            Button("Production") {
+                focusedWindowActions?.openProduction?()
+            }
+            .keyboardShortcut("p", modifiers: [.command, .shift])
+            .disabled(focusedWindowActions?.openProduction == nil)
+        }
+        #endif
+    }
+}
+
+extension View {
+    /// Gives modal sheets comfortable desktop dimensions on Mac Catalyst without altering iPhone or iPad sizing.
+    @ViewBuilder
+    func senkoMacSheet(width: CGFloat, height: CGFloat, minWidth: CGFloat? = nil, minHeight: CGFloat? = nil) -> some View {
+        #if targetEnvironment(macCatalyst)
+        self
+            .frame(minWidth: minWidth ?? min(width, 460), idealWidth: width,
+                   minHeight: minHeight ?? min(height, 360), idealHeight: height)
+            .presentationSizing(.fitted)
+        #else
+        self
+        #endif
+    }
+}
+
+extension EnvironmentValues {
+    /// True when an app screen (Files, Browser, Office, Production, Terminal, Voice, etc.)
+    /// is hosted in its own standalone macOS window rather than an iOS full-screen cover.
+    @Entry var senkoIsStandaloneWindow = false
+    /// Closes the current standalone macOS app window when invoked.
+    @Entry var senkoCloseWindow: (@MainActor () -> Void)? = nil
+}
+
+#if targetEnvironment(macCatalyst)
+/// Identifies each standalone macOS window for Senko's built-in apps and editors.
+enum SenkoAppWindowRoute: Codable, Hashable {
+    case browser
+    case chatBrowser(sessionId: String)
+    case files(rootPath: String? = nil, initialPath: String? = nil, rootLabel: String? = nil, chatId: String? = nil)
+    case terminal(keptId: String? = nil, sessionId: String? = nil, initCommand: String? = nil)
+    case voice
+    case office
+    case officeDocument(url: URL)
+    case deck(projectId: UUID?, opensAsk: Bool)
+    case production
+    case images(projectURL: URL? = nil)
+    case videos(projectId: UUID? = nil, sharedMediaURL: URL? = nil)
+    case code(projectURL: URL? = nil)
+    case camera(requestId: UUID)
+
+    var windowTitle: String {
+        switch self {
+        case .browser, .chatBrowser: return AppLocalized("Browser") + " — Senko"
+        case .files: return AppLocalized("Files") + " — Senko"
+        case .terminal(let keptId, _, _):
+            if let keptId, let name = MainActor.assumeIsolated({ TerminalSessions.shared.title(of: keptId) }), !name.isEmpty {
+                return "\(name) — Senko"
+            }
+            return AppLocalized("Terminal") + " — Senko"
+        case .voice: return AppLocalized("Voice") + " — Senko"
+        case .office: return AppLocalized("Office") + " — Senko"
+        case .officeDocument(let url): return "\(url.deletingPathExtension().lastPathComponent) — Senko"
+        case .deck: return AppLocalized("Slides (Office tab)") + " — Senko"
+        case .production: return AppLocalized("Production") + " — Senko"
+        case .images: return AppLocalized("Images") + " — Senko"
+        case .videos: return AppLocalized("Videos") + " — Senko"
+        case .code: return AppLocalized("Code (app name)") + " — Senko"
+        case .camera: return AppLocalized("Camera") + " — Senko"
+        }
+    }
+
+    var defaultSize: CGSize {
+        switch self {
+        case .browser, .chatBrowser: return CGSize(width: 1120, height: 780)
+        case .files: return CGSize(width: 960, height: 680)
+        case .terminal: return CGSize(width: 920, height: 620)
+        case .voice: return CGSize(width: 620, height: 740)
+        case .office: return CGSize(width: 1060, height: 760)
+        case .officeDocument: return CGSize(width: 1120, height: 800)
+        case .deck: return CGSize(width: 1180, height: 800)
+        case .production: return CGSize(width: 1080, height: 780)
+        case .images, .videos, .code: return CGSize(width: 1180, height: 800)
+        case .camera: return CGSize(width: 860, height: 680)
+        }
+    }
+
+    var minSize: CGSize {
+        switch self {
+        case .voice: return CGSize(width: 460, height: 560)
+        case .terminal: return CGSize(width: 560, height: 400)
+        case .camera: return CGSize(width: 620, height: 500)
+        case .files: return CGSize(width: 620, height: 480)
+        default: return CGSize(width: 680, height: 520)
         }
     }
 }
+
+/// Bridges non-Codable runtime objects (browser pools, camera callbacks) between
+/// the main Senko workspace window and standalone macOS app windows.
+@MainActor
+final class MacAppWindowBridge {
+    static let shared = MacAppWindowBridge()
+
+    let homeBrowserPool = BrowserTabPool()
+    var onShowChatsFromBrowser: (() -> Void)?
+
+    struct ChatBrowserContext {
+        let pool: BrowserTabPool
+        let askTarget: BrowserAskModel.Target?
+        let onTakeover: () -> Void
+    }
+
+    private var chatBrowsers: [String: ChatBrowserContext] = [:]
+    private var cameraHandlers: [UUID: (String, InputAttachment) -> Void] = [:]
+    private var terminalMountHandlers: [String: () -> Void] = [:]
+
+    func registerChatBrowser(sessionId: String, pool: BrowserTabPool, askTarget: BrowserAskModel.Target?, onTakeover: @escaping () -> Void) {
+        chatBrowsers[sessionId] = ChatBrowserContext(pool: pool, askTarget: askTarget, onTakeover: onTakeover)
+    }
+
+    func chatBrowser(for sessionId: String) -> ChatBrowserContext? {
+        chatBrowsers[sessionId]
+    }
+
+    func registerTerminalMount(sessionId: String, handler: @escaping () -> Void) {
+        terminalMountHandlers[sessionId] = handler
+    }
+
+    func runTerminalMount(for sessionId: String) {
+        terminalMountHandlers[sessionId]?()
+    }
+
+    func registerCameraTask(handler: @escaping (String, InputAttachment) -> Void) -> UUID {
+        let id = UUID()
+        cameraHandlers[id] = handler
+        return id
+    }
+
+    func deliverCameraTask(requestId: UUID, prompt: String, attachment: InputAttachment) {
+        let handler = cameraHandlers.removeValue(forKey: requestId)
+        handler?(prompt, attachment)
+    }
+
+    func cancelCameraTask(requestId: UUID) {
+        cameraHandlers.removeValue(forKey: requestId)
+    }
+}
+
+/// Root container for every standalone macOS app window (`SenkoAppWindowRoute`).
+@MainActor
+struct SenkoAppWindowRoot: View {
+    let route: SenkoAppWindowRoute
+    @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.openWindow) private var openWindow
+    @State private var officeInbox: URL?
+    @State private var imagesInbox: URL?
+    @State private var videosInbox: UUID?
+    @State private var videosSharedMedia: URL?
+    @State private var codeInbox: URL?
+    @State private var seededInboxes = false
+
+    var body: some View {
+        content
+            .background(
+                MacAppWindowSceneBridge(title: route.windowTitle, defaultSize: route.defaultSize, minSize: route.minSize)
+                    .frame(width: 0, height: 0)
+            )
+            .environment(\.senkoIsStandaloneWindow, true)
+            .environment(\.senkoCloseWindow, { dismissWindow() })
+            .tint(SenkoColor.ember)
+            .appFontScale()
+            .onAppear { seedInboxesIfNeeded() }
+    }
+
+    private func seedInboxesIfNeeded() {
+        guard !seededInboxes else { return }
+        seededInboxes = true
+        switch route {
+        case .images(let url): imagesInbox = url
+        case .videos(let id, let media): videosInbox = id; videosSharedMedia = media
+        case .code(let url): codeInbox = url
+        default: break
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch route {
+        case .browser:
+            let pool = MacAppWindowBridge.shared.homeBrowserPool
+            BrowserSheetView(pool: pool, isAgentBusy: pool.isAgentBrowsing,
+                             showsCloseButton: false, askTarget: .home,
+                             onShowChats: { MacAppWindowBridge.shared.onShowChatsFromBrowser?() })
+
+        case .chatBrowser(let sessionId):
+            if let ctx = MacAppWindowBridge.shared.chatBrowser(for: sessionId) {
+                BrowserSheetView(pool: ctx.pool, isAgentBusy: ctx.pool.isAgentBrowsing,
+                                 showsCloseButton: false, askTarget: ctx.askTarget,
+                                 onTakeover: ctx.onTakeover)
+            } else {
+                let pool = MacAppWindowBridge.shared.homeBrowserPool
+                BrowserSheetView(pool: pool, isAgentBusy: pool.isAgentBrowsing,
+                                 showsCloseButton: false, askTarget: .home)
+            }
+
+        case .files(let rootPath, let initialPath, let rootLabel, _):
+            let root = rootPath.map { URL(fileURLWithPath: $0) } ?? RuntimeBrowserFiles.root
+            let initial = initialPath.map { URL(fileURLWithPath: $0) } ?? root.appendingPathComponent("var/senko")
+            NavigationStack {
+                FileBrowserView(rootPath: root, initialPath: initial, rootLabel: rootLabel ?? "/")
+            }
+
+        case .terminal(let keptId, let sessionId, let initCommand):
+            NavigationStack {
+                if let keptId, let session = TerminalSessions.shared.session(for: keptId) {
+                    LinuxTerminalView(session: session, title: TerminalSessions.shared.title(of: keptId) ?? "",
+                                      showCloseButton: false) { TerminalSessions.shared.saveOutput() }
+                } else {
+                    LinuxTerminalView(sessionId: sessionId, showCloseButton: false, initCommand: initCommand)
+                        .onAppear {
+                            if let sessionId { MacAppWindowBridge.shared.runTerminalMount(for: sessionId) }
+                        }
+                        .onDisappear { DeepLinkCoordinator.shared.terminalInitCommand = nil }
+                }
+            }
+
+        case .voice:
+            SenkoVoiceView()
+
+        case .office:
+            OfficeDocumentsView(inbox: $officeInbox) { DeepLinkCoordinator.shared.pendingOfficeDocument = nil }
+
+        case .officeDocument(let url):
+            OfficeFileScreen(url: url) { dismissWindow() }
+                .siriOnScreen(SenkoSiriOnScreen.officeEntity(for: url), title: url.deletingPathExtension().lastPathComponent)
+                .onDisappear {
+                    if DeepLinkCoordinator.shared.pendingOfficeDocument == url {
+                        DeepLinkCoordinator.shared.pendingOfficeDocument = nil
+                    }
+                }
+
+        case .deck(let projectId, let opensAsk):
+            DeckScreen(initialProject: projectId, audioSession: DeckPresenter.appAudioSession, opensAsk: opensAsk)
+
+        case .production:
+            ProductionScreen { terminalId in
+                openWindow(value: SenkoAppWindowRoute.terminal(keptId: terminalId, sessionId: nil, initCommand: nil))
+            }
+
+        case .images:
+            ImagesLibraryView(inbox: $imagesInbox)
+                .onDisappear { DeepLinkCoordinator.shared.pendingImageProject = nil }
+
+        case .videos:
+            VideosScreen(inbox: $videosInbox, sharedMedia: $videosSharedMedia)
+                .onDisappear { DeepLinkCoordinator.shared.pendingVideoProject = nil }
+
+        case .code:
+            CodeLibraryView(inbox: $codeInbox)
+                .onDisappear { DeepLinkCoordinator.shared.pendingCodeProject = nil }
+
+        case .camera(let requestId):
+            SenkoCameraTaskView { prompt, attachment in
+                MacAppWindowBridge.shared.deliverCameraTask(requestId: requestId, prompt: prompt, attachment: attachment)
+                dismissWindow()
+            }
+            .onDisappear { MacAppWindowBridge.shared.cancelCameraTask(requestId: requestId) }
+        }
+    }
+}
+
+private struct MacAppWindowSceneBridge: UIViewRepresentable {
+    let title: String
+    let defaultSize: CGSize
+    let minSize: CGSize
+
+    final class BridgeView: UIView {
+        var title = ""
+        var defaultSize = CGSize(width: 1020, height: 740)
+        var minSize = CGSize(width: 640, height: 480)
+        private var didConfigure = false
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            configure()
+        }
+
+        func configure() {
+            guard let windowScene = window?.windowScene else { return }
+            windowScene.title = title
+            windowScene.sizeRestrictions?.minimumSize = minSize
+            if let titlebar = windowScene.titlebar {
+                titlebar.titleVisibility = .hidden
+                titlebar.toolbarStyle = .unified
+                titlebar.separatorStyle = .none
+            }
+            guard !didConfigure else { return }
+            didConfigure = true
+            let current = windowScene.effectiveGeometry.systemFrame
+            let target = CGRect(x: current.origin.x + 28, y: current.origin.y + 20,
+                                width: defaultSize.width, height: defaultSize.height)
+            windowScene.requestGeometryUpdate(.Mac(systemFrame: target))
+        }
+    }
+
+    func makeUIView(context: Context) -> BridgeView {
+        let view = BridgeView()
+        view.isUserInteractionEnabled = false
+        view.title = title
+        view.defaultSize = defaultSize
+        view.minSize = minSize
+        return view
+    }
+
+    func updateUIView(_ uiView: BridgeView, context: Context) {
+        uiView.title = title
+        uiView.defaultSize = defaultSize
+        uiView.minSize = minSize
+        uiView.configure()
+    }
+}
+#endif
 
 private struct SenkoWindowActionsKey: EnvironmentKey {
     static let defaultValue: SenkoWindowActions? = nil

@@ -7,7 +7,9 @@
 //  Called synchronously from SensorsTool on a guest (non-main) thread.
 //
 
+#if !targetEnvironment(macCatalyst)
 import CoreMotion
+#endif
 import Foundation
 
 /// Everything one snapshot read, before normalization. Tests build it by hand.
@@ -75,6 +77,32 @@ enum SensorSnapshotBuilder {
     }
 }
 
+#if targetEnvironment(macCatalyst)
+enum SensorsOffloadBridge {
+    static func availability() -> [String: Any] {
+        [
+            "sensors": [
+                "accelerometer": ["available": false],
+                "gyroscope": ["available": false],
+                "magnetometer": ["available": false],
+                "device_motion": ["available": false],
+                "barometer": ["available": false],
+                "absolute_altitude": ["available": false],
+                "activity": ["available": false],
+                "pedometer": ["available": false],
+            ],
+            "motion_permission": "restricted",
+            "activity_available": false,
+        ]
+    }
+
+    static func snapshot(durationMs: Int, includeBlock: Bool) -> [String: Any] {
+        let sample = SensorSample(time: Date(), up: nil, userAccelRMS: nil, heading: nil,
+                                  pressureKPa: nil, altitudeM: nil, activity: nil)
+        return SensorSnapshotBuilder.output(sample, durationMs: durationMs, includeBlock: includeBlock)
+    }
+}
+#else
 /// Lock-guarded accumulator shared with Core Motion's handler queue.
 private final class SampleBox: @unchecked Sendable {
     private let lock = NSLock()
@@ -224,3 +252,4 @@ private final class ActivityResult: @unchecked Sendable {
         set { lock.lock(); stored = newValue; lock.unlock() }
     }
 }
+#endif

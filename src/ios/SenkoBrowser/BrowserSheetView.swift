@@ -74,6 +74,7 @@ private struct BrowserScreen: View {
     var onShowChats: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.senkoIsStandaloneWindow) private var isStandaloneWindow
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.windowSize) private var windowSize
     /// The collapsed panel sheet's top (global), so the page and toolbar end above it.
@@ -183,7 +184,10 @@ private struct BrowserScreen: View {
         .onChange(of: address) { _, text in
             if addressFocused { suggestions.update(query: text) }
         }
-        .sheet(isPresented: $showTabs) { BrowserTabSwitcherView(pool: pool) }
+        .sheet(isPresented: $showTabs) {
+            BrowserTabSwitcherView(pool: pool)
+                .senkoMacSheet(width: 640, height: 560)
+        }
         .sheet(isPresented: $showMenu, onDismiss: {
             guard let action = pendingMenuAction else { return }
             pendingMenuAction = nil
@@ -194,12 +198,20 @@ private struct BrowserScreen: View {
                 pendingMenuAction = action
                 showMenu = false
             }
+            .senkoMacSheet(width: 460, height: 540)
         }
         .sheet(isPresented: $showSettings) {
             NavigationStack { BrowserManagementView(pool: pool) }
+                .senkoMacSheet(width: 680, height: 580)
         }
-        .sheet(isPresented: $showBookmarks) { BrowserBookmarksView { open($0) } }
-        .sheet(isPresented: $showHistory) { BrowserHistoryView { open($0) } }
+        .sheet(isPresented: $showBookmarks) {
+            BrowserBookmarksView { open($0) }
+                .senkoMacSheet(width: 580, height: 540)
+        }
+        .sheet(isPresented: $showHistory) {
+            BrowserHistoryView { open($0) }
+                .senkoMacSheet(width: 580, height: 540)
+        }
         // An alert, not a confirmation dialog: on iPhone the dialog shows as a popover without Cancel.
         .alert("Close all tabs and clear browsing data?", isPresented: $confirmFire) {
             Button("Close tabs and clear data", role: .destructive, action: fire)
@@ -215,10 +227,10 @@ private struct BrowserScreen: View {
         HStack(spacing: 8) {
             // In the Duo's side rail, Close and Ask Senko sit beside the clock instead.
             let inRail = browserOnRail
-            if showsCloseButton && !inRail { closeButton }
+            if showsCloseButton && !inRail && !isStandaloneWindow { closeButton }
             addressPill
             if canAsk, !inRail { askButton }
-            if !showsCloseButton, !inRail {
+            if !showsCloseButton, !inRail, !isStandaloneWindow {
                 Button { dismiss() } label: { Label("Done", systemImage: "checkmark") }
                     .labelStyle(.titleAndIcon)
                     .senkoType(.body, emphasis: true)
@@ -236,7 +248,11 @@ private struct BrowserScreen: View {
         Button { dismiss() } label: {
             SenkoCircleLabel(symbol: "xmark")
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Close browser")
+        #if targetEnvironment(macCatalyst)
+        .keyboardShortcut(.escape, modifiers: [])
+        #endif
     }
 
     private var addressPill: some View {

@@ -19,7 +19,13 @@ enum SharedLanguage {
     static let appGroupID = "group.com.usesenko.app"
     static let defaultsKey = "appLanguage"
 
-    static var sharedDefaults: UserDefaults? { UserDefaults(suiteName: appGroupID) }
+    static var sharedDefaults: UserDefaults? {
+        #if targetEnvironment(macCatalyst)
+        .standard
+        #else
+        UserDefaults(suiteName: appGroupID)
+        #endif
+    }
 
     /// Persist the chosen in-app language code. `nil` / empty clears the
     /// override so the widget falls back to the system language.

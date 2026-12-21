@@ -1,4 +1,6 @@
+#if !targetEnvironment(macCatalyst)
 import ActivityKit
+#endif
 import Foundation
 
 struct LiveSessionSnapshot: Codable, Hashable {
@@ -11,7 +13,7 @@ struct LiveSessionSnapshot: Codable, Hashable {
     var lastMessage: String = ""
 }
 
-struct AgentActivityAttributes: ActivityAttributes {
+struct AgentActivityAttributes {
     var startDate: Date
 
     struct ContentState: Codable, Hashable {
@@ -29,6 +31,10 @@ struct AgentActivityAttributes: ActivityAttributes {
         var privacyMode: Bool = false
     }
 }
+
+#if !targetEnvironment(macCatalyst)
+extension AgentActivityAttributes: ActivityAttributes {}
+#endif
 
 extension LiveSessionSnapshot {
     init(from decoder: Decoder) throws {

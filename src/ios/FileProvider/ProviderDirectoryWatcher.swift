@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import Foundation
 import FileProvider
 import UIKit
@@ -128,3 +129,4 @@ final class AppGroupChangeWatcher {
         }
     }
 }
+#endif

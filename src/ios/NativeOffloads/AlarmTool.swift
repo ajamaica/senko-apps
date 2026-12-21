@@ -57,7 +57,7 @@ enum AlarmTool {
             _ = call.help(help)
             return call.usage("unknown", "No command specified. Use --help for usage.")
         }
-        #if canImport(AlarmKit)
+        #if canImport(AlarmKit) && !targetEnvironment(macCatalyst)
         switch command {
         case "set": return set(call)
         case "timer": return timer(call)
@@ -115,7 +115,7 @@ enum AlarmTool {
         return date > Date() ? date : calendar.date(byAdding: .day, value: 1, to: date)
     }
 
-    #if canImport(AlarmKit)
+    #if canImport(AlarmKit) && !targetEnvironment(macCatalyst)
 
     // MARK: - Authorization
 

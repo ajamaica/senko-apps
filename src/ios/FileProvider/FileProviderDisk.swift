@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import FileProvider
 import Foundation
 
@@ -999,3 +1000,4 @@ struct FileProviderDisk: Sendable {
         POSIXError(POSIXErrorCode(rawValue: code) ?? .EIO)
     }
 }
+#endif

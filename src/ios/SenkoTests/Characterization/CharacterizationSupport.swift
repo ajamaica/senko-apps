@@ -183,7 +183,7 @@ enum CharKeychain {
     }
 
     static func delete(service: String, account: String) {
-        SecItemDelete(item(service: service, account: account) as CFDictionary)
+        SenkoKeychain.delete(stringKeyed(item(service: service, account: account)))
     }
 
     /// The generic-password item at service/account. With `synchronizable` nil it matches the
@@ -199,10 +199,14 @@ enum CharKeychain {
 
     /// The first item matching `query`, returned as `returnKey` asks (data or attributes).
     private static func firstMatch(_ query: [CFString: Any], returning returnKey: CFString) -> AnyObject? {
-        var query = query
-        query[returnKey] = true
-        query[kSecMatchLimit] = kSecMatchLimitOne
+        var query = stringKeyed(query)
+        query[returnKey as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
         var out: AnyObject?
-        return SecItemCopyMatching(query as CFDictionary, &out) == errSecSuccess ? out : nil
+        return SenkoKeychain.copyMatching(query, &out) == errSecSuccess ? out : nil
+    }
+
+    private static func stringKeyed(_ dict: [CFString: Any]) -> [String: Any] {
+        Dictionary(uniqueKeysWithValues: dict.map { ($0.key as String, $0.value) })
     }
 }

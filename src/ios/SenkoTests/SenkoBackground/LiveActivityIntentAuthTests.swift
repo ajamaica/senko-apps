@@ -83,10 +83,12 @@ final class LiveActivityIntentAuthTests: XCTestCase {
         wait(for: [stopped], timeout: 1)
     }
 
+    #if !targetEnvironment(macCatalyst)
     func testStopMeetingIntentStopsThroughTheModel() async throws {
         var stops = 0
         MeetingRecordingActivity.shared.onStop = { stops += 1 }
         _ = try await StopMeetingRecordingIntent().perform()
         XCTAssertEqual(stops, 1)
     }
+    #endif
 }

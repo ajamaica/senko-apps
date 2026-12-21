@@ -97,7 +97,7 @@ final class CookieBackupStore {
         lookup[kSecReturnData as String] = true
         lookup[kSecMatchLimit as String] = kSecMatchLimitOne
         var found: CFTypeRef?
-        let status = SecItemCopyMatching(lookup as CFDictionary, &found)
+        let status = SenkoKeychain.copyMatching(lookup, &found)
         if status == errSecSuccess, let bytes = found as? Data, bytes.count == 32 {
             cachedKey = SymmetricKey(data: bytes)
             return cachedKey
@@ -111,8 +111,8 @@ final class CookieBackupStore {
         add[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         add[kSecAttrSynchronizable as String] = kCFBooleanFalse
-        SecItemDelete(item as CFDictionary)
-        let added = SecItemAdd(add as CFDictionary, nil)
+        SenkoKeychain.delete(item)
+        let added = SenkoKeychain.add(add)
         guard added == errSecSuccess else {
             logger.warning("Cookie backup key not saved: \(added)")
             return nil

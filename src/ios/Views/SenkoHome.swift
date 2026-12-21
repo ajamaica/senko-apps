@@ -181,7 +181,11 @@ struct SenkoHome: View {
     /// iPhone Duo's outer display (see `tracksSideRail`).
     @State private var sideRail = WindowMetrics.hasSideRail()
     /// Home's top safe-area inset: about 0 when no status bar or navigation bar sits above the header.
+    #if targetEnvironment(macCatalyst)
+    @State private var homeTopInset: CGFloat = 0
+    #else
     @State private var homeTopInset = WindowMetrics.keyWindow?.safeAreaInsets.top ?? 0
+    #endif
     private var ready: Bool { access.isSignedIn || ((!providers.config.agentLoopModelEntryIds.isEmpty || !providers.config.agentLoopGroupIds.isEmpty) && providers.instances.contains { $0.isEnabled }) }
     private var visible: [ChatSession] {
         return historySessions.filter { session in
@@ -280,6 +284,9 @@ struct SenkoHome: View {
                     SenkoHomeReminders(ready: ready, onStart: onStart)
                 }
                 // Keep the last visible action clear of the History handle.
+                #if targetEnvironment(macCatalyst)
+                .padding(.top, showsHistoryDrawer ? SenkoSpace.s0 : SenkoSpace.s24)
+                #endif
                 .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s20).frame(maxWidth: 680)
                 .frame(minHeight: viewport.size.height, alignment: .top)
                 .frame(maxWidth: .infinity)
@@ -329,7 +336,11 @@ struct SenkoHome: View {
                 }
             }
         }
+        #if targetEnvironment(macCatalyst)
+        .toolbar(.hidden, for: .navigationBar)
+        #else
         .toolbar(!showsHistoryDrawer || (sideRail && !history) ? .visible : .hidden, for: .navigationBar)
+        #endif
         .onAppear { SenkoWidgetStore.sync(taskPins) }
         .onChange(of: taskPins) { SenkoWidgetStore.sync($0) }
 
@@ -357,6 +368,7 @@ struct SenkoHome: View {
                 pendingTaskPrompt = prompt
                 exploringTasks = false
             }
+            .senkoMacSheet(width: 660, height: 620)
         }
     }
 
@@ -428,7 +440,14 @@ struct SenkoHome: View {
     }
 
     @ViewBuilder private var captureTools: some View {
-        toolEntry("Camera", detail: "Read, identify, or measure", icon: "HomeCamera", id: "home.camera", action: { showingCamera = true })
+        toolEntry("Camera", detail: "Read, identify, or measure", icon: "HomeCamera", id: "home.camera", action: {
+            #if targetEnvironment(macCatalyst)
+            let reqId = MacAppWindowBridge.shared.registerCameraTask(handler: onCameraTask)
+            openWindow(value: SenkoAppWindowRoute.camera(requestId: reqId))
+            #else
+            showingCamera = true
+            #endif
+        })
             .disabled(!ready)
             .opacity(ready ? 1 : SenkoOpacity.disabled)
         toolSeparator
@@ -438,7 +457,13 @@ struct SenkoHome: View {
     }
 
     @ViewBuilder private var creationTools: some View {
-        toolEntry("Voice", detail: "Meeting notes, translation, and conversation", icon: "HomeMic", id: "home.voice", action: { showingVoice = true })
+        toolEntry("Voice", detail: "Meeting notes, translation, and conversation", icon: "HomeMic", id: "home.voice", action: {
+            #if targetEnvironment(macCatalyst)
+            openWindow(value: SenkoAppWindowRoute.voice)
+            #else
+            showingVoice = true
+            #endif
+        })
             .disabled(!ready)
             .opacity(ready ? 1 : SenkoOpacity.disabled)
         toolSeparator
@@ -502,8 +527,13 @@ struct SenkoHome: View {
                 .listRowInsets(EdgeInsets(top: SenkoSpace.s8, leading: historyRowInset, bottom: 0, trailing: historyRowInset))
             ForEach(visible) { session in
                 historyRow(session)
+                    #if targetEnvironment(macCatalyst)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: SenkoSpace.s2, leading: SenkoSpace.s12, bottom: SenkoSpace.s2, trailing: SenkoSpace.s12))
+                    #else
                     .listRowBackground(sidebar && activeSessionId == session.id ? SenkoColor.ember.opacity(0.12) : Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: historyRowInset, bottom: 0, trailing: historyRowInset))
+                    #endif
                     .listRowSeparatorTint(SenkoColor.line)
                     .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
                     .swipeActions(edge: .leading, allowsFullSwipe: false) {
@@ -543,6 +573,10 @@ struct SenkoHome: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        #if targetEnvironment(macCatalyst)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarBackground(SenkoColor.paper, for: .navigationBar)
+        #endif
         .frame(maxWidth: 680)
         .frame(maxWidth: .infinity)
 
@@ -799,6 +833,65 @@ struct SenkoHome: View {
                     selecting = true
                     selectedIds.insert(session.id)
                 }
+                #if targetEnvironment(macCatalyst)
+                .padding(.horizontal, SenkoSpace.s12)
+                .modifier(MacSidebarRowSurface(isSelected: sidebar && activeSessionId == session.id))
+                .contextMenu {
+                    if supportsMultipleWindows {
+                        Button {
+                            openWindow(value: SenkoWindowRoute(sessionId: session.id, chatOnly: true))
+                        } label: {
+                            Label("Open in new window", systemImage: "macwindow.on.rectangle")
+                        }
+                    }
+                    Button { performHistoryAction { onAction(.togglePin(session.id)) } } label: {
+                        Label(session.isPinned ? "Unpin" : "Pin", systemImage: session.isPinned ? "pin.slash" : "pin")
+                    }
+                    Button { performHistoryAction { onAction(.editTitle(session.id)) } } label: {
+                        Label("Rename chat", systemImage: "pencil")
+                    }
+                    Button { performHistoryAction { onAction(.regenerateTitle(session.id)) } } label: {
+                        Label("Regenerate title", systemImage: "arrow.clockwise")
+                    }
+                    Button { performHistoryAction { onAction(.duplicate(session.id)) } } label: {
+                        Label("Duplicate", systemImage: "doc.on.doc")
+                    }
+                    Button { performHistoryAction { onAction(.moveToFolder(session.id)) } } label: {
+                        Label("Move to group", systemImage: "folder")
+                    }
+                    Menu {
+                        Button { performHistoryAction { onAction(.exportJSON(session.id)) } } label: {
+                            Label("JSON", systemImage: "doc.badge.gearshape")
+                        }
+                        Button { performHistoryAction { onAction(.exportText(session.id)) } } label: {
+                            Label("Plain text", systemImage: "doc.text")
+                        }
+                    } label: {
+                        Label("Export", systemImage: "square.and.arrow.up")
+                    }
+                    if SessionLockStore.shared.isLocked(session.id) {
+                        Button { performHistoryAction { onAction(.unlockSession(session.id)) } } label: {
+                            Label("Remove conversation lock", systemImage: "lock.open")
+                        }
+                    } else {
+                        Button { performHistoryAction { onAction(.lockSession(session.id)) } } label: {
+                            Label("Lock conversation", systemImage: "lock")
+                        }
+                    }
+                    if syncEnabled {
+                        Button { performHistoryAction { onAction(.forceSync(session.id)) } } label: {
+                            Label("Sync conversation", systemImage: "icloud.and.arrow.up")
+                        }
+                        Button { performHistoryAction { onAction(.forcePull(session.id)) } } label: {
+                            Label("Restore from iCloud", systemImage: "icloud.and.arrow.down")
+                        }
+                    }
+                    Divider()
+                    Button(role: .destructive) { performHistoryAction { onAction(.delete(session.id)) } } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                }
+                #endif
 
             }
         }
@@ -858,6 +951,7 @@ struct SenkoHome: View {
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
+        .senkoMacSheet(width: 440, height: 500)
     }
 
     private var historyEmptyState: some View {
@@ -876,6 +970,31 @@ struct SenkoHome: View {
         }
     }
 
+}
+
+/// Rounded selection and Mac hover surface for sidebar items.
+private struct MacSidebarRowSurface: ViewModifier {
+    let isSelected: Bool
+    #if targetEnvironment(macCatalyst)
+    @State private var hovered = false
+    #endif
+
+    func body(content: Content) -> some View {
+        content
+            #if targetEnvironment(macCatalyst)
+            .background(
+                isSelected ? SenkoColor.ember.opacity(SenkoOpacity.toneFill)
+                    : hovered ? SenkoColor.raised : Color.clear,
+                in: RoundedRectangle(cornerRadius: SenkoRadius.md)
+            )
+            .onHover { hovered = $0 }
+            #else
+            .background(
+                isSelected ? SenkoColor.ember.opacity(0.12) : Color.clear,
+                in: RoundedRectangle(cornerRadius: SenkoRadius.md)
+            )
+            #endif
+    }
 }
 
 /// One persistent surface: its offset follows the drag continuously, then settles at an edge.
@@ -1755,6 +1874,9 @@ private struct SenkoTaskExplorer: View {
         // "Done" stays the accessibility label from the earlier text button.
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
             .buttonStyle(.plain).accessibilityLabel("Done").accessibilityIdentifier("tasks.done")
+            #if targetEnvironment(macCatalyst)
+            .keyboardShortcut(.escape, modifiers: [])
+            #endif
     }
 
     private func row(_ task: SenkoHomeTask) -> some View {
@@ -2057,11 +2179,8 @@ final class SenkoArtifactStore: ObservableObject {
         SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
     }
     nonisolated private static var roots: [(String, URL)] {
-        var values = [("home:", URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true))]
-        if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedContainerStore.appGroupID) {
-            values.append(("group:", group))
-        }
-        return values
+        [("home:", URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)),
+         ("group:", SenkoPaths.containerRoot)]
     }
     nonisolated static func identity(_ url: URL) -> String {
         guard url.isFileURL else { return url.absoluteString }

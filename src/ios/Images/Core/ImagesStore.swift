@@ -36,8 +36,7 @@ struct ImagesStore: Sendable {
     }
 
     static func applicationStore() -> Self {
-        Self(root: applicationRoot(), trustedContainer: FileManager.default.containerURL(
-            forSecurityApplicationGroupIdentifier: SharedContainerStore.appGroupID))
+        Self(root: applicationRoot(), trustedContainer: SenkoPaths.containerRoot)
     }
 
     static func title(_ input: String) throws -> String {

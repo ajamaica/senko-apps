@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import FileProvider
 import Foundation
 import UniformTypeIdentifiers
@@ -330,3 +331,4 @@ struct FileProviderRecovery {
         }
     }
 }
+#endif

@@ -53,6 +53,7 @@ struct ImagesLibraryView: View {
     init(inbox: Binding<URL?> = .constant(nil), switcher: AnyView? = nil) { _inbox = inbox; self.switcher = switcher }
     @Environment(\.dismiss) private var dismiss
     @Environment(\.supportsImagePlayground) private var supportsImagePlayground
+    @Environment(\.senkoIsStandaloneWindow) private var isStandaloneWindow
     @State private var listing = ImagesLibraryListing()
     @State private var importing = false
     @State private var pickingPhoto = false
@@ -132,7 +133,7 @@ struct ImagesLibraryView: View {
                 // An X like Voice, Camera and Files: every screen Home opens closes the same way.
                 // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                 ToolbarItem(placement: .topBarLeading) {
-                    if !sideRail { closeButton }
+                    if !sideRail && !isStandaloneWindow { closeButton }
                 }.sharedBackgroundVisibility(.hidden)
                 // One + menu, like Office: new first, then the imports.
                 ToolbarItem(placement: .topBarTrailing) {

@@ -8,6 +8,8 @@ import Translation
 struct SenkoCameraTaskView: View {
     let onUse: (String, InputAttachment) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.senkoIsStandaloneWindow) private var isStandaloneWindow
+    @Environment(\.senkoCloseWindow) private var closeWindow
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -119,7 +121,7 @@ struct SenkoCameraTaskView: View {
             && (mode != .measure || estimate != nil || arSummary != nil)
     }
 
-    private var cameraAvailable: Bool { UIImagePickerController.isSourceTypeAvailable(.camera) }
+    private var cameraAvailable: Bool { SenkoCaptureEngine.hasCamera }
 
     var body: some View {
         Group {
@@ -340,7 +342,7 @@ struct SenkoCameraTaskView: View {
 
     private var liveTopBarContent: some View {
         HStack(spacing: 12) {
-            closeButton
+            if !isStandaloneWindow { closeButton }
             Spacer()
             liveTools(compact: false)
         }
@@ -348,7 +350,9 @@ struct SenkoCameraTaskView: View {
     }
 
     private var closeButton: some View {
-        Button { dismiss() } label: {
+        Button {
+            if let closeWindow { closeWindow() } else { dismiss() }
+        } label: {
             CameraCircleLabel(symbol: "xmark")
         }.accessibilityLabel("Close").accessibilityIdentifier("camera.close")
     }
@@ -724,7 +728,7 @@ struct SenkoCameraTaskView: View {
                 Image(systemName: "arrow.triangle.2.circlepath").font(.title3.weight(.semibold)).frame(width: 52, height: 52)
                     .cameraGlass(Circle())
             }.accessibilityLabel("Switch camera")
-                .disabled(mode != .ask || capturing || saving || loadingPhoto || !cameraReady || !authorized || !UIImagePickerController.isCameraDeviceAvailable(.front))
+                .disabled(mode != .ask || capturing || saving || loadingPhoto || !cameraReady || !authorized || !SenkoCaptureEngine.hasMultipleCameras)
                 .opacity(mode == .ask ? 1 : 0)
         case .liveText:
             Button {

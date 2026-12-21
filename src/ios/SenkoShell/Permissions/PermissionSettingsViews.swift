@@ -42,11 +42,21 @@ struct OffloadPermissionSettingsView: View {
     init(adapter: PermissionSettingsAdapter? = nil) {
         _model = StateObject(wrappedValue: PermissionSettingsModel(adapter: adapter ?? .live()))
     }
+    private static let iosOnlyTools: Set<String> = [
+        "apple-healthkit", "apple-homekit", "apple-sensors", "apple-nfc", "apple-alarm", "apple-media",
+    ]
+    private var visibleCommands: [OffloadCommandInfo] {
+        #if targetEnvironment(macCatalyst)
+        model.commands.filter { !Self.iosOnlyTools.contains($0.name) }
+        #else
+        model.commands
+        #endif
+    }
     private var cleared: Bool { model.clearResults.allSatisfy { $0.succeeded == true } }
     var body: some View {
         List {
             Section("Tool access") {
-                ForEach(model.commands, id: \.name) { command in
+                ForEach(visibleCommands, id: \.name) { command in
                     NavigationLink {
                         PermissionRuleView(command: command, model: model)
                     } label: {

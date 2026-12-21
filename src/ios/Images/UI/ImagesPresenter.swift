@@ -9,18 +9,29 @@ extension EnvironmentValues {
 struct ImagesPresenter: ViewModifier {
     @ObservedObject private var links = DeepLinkCoordinator.shared
     @Environment(\.senkoWindow) private var window
+    @Environment(\.openWindow) private var openWindow
     @State private var showing = false
     @State private var inbox: URL?
     /// While App Lock is on, an agent's or card's open waits, and shows once after unlock (R5b).
     @State private var gate = OfficePresentationGate()
     func body(content: Content) -> some View {
         content
-            .environment(\.showImages) { gate.run("images") { showing = true } }
+            .environment(\.showImages) {
+                #if targetEnvironment(macCatalyst)
+                gate.run("images") { openWindow(value: SenkoAppWindowRoute.images(projectURL: nil)) }
+                #else
+                gate.run("images") { showing = true }
+                #endif
+            }
             .onReceive(links.$pendingImageProject) { url in
                 guard let url, links.claim(.imageProject, for: window) else { return }
                 gate.run("images") {
+                    #if targetEnvironment(macCatalyst)
+                    openWindow(value: SenkoAppWindowRoute.images(projectURL: url))
+                    #else
                     inbox = url
                     showing = true
+                    #endif
                 }
             }
             .releasesHeldPresentations(gate)
@@ -41,11 +52,18 @@ extension EnvironmentValues {
 struct ProductionPresenter: ViewModifier {
     /// Opens the kept terminal with this id.
     let openTerminal: (String) -> Void
+    @Environment(\.openWindow) private var openWindow
     @State private var showing = false
     @State private var terminalRequested: String?
     func body(content: Content) -> some View {
         content
-            .environment(\.showProduction) { showing = true }
+            .environment(\.showProduction) {
+                #if targetEnvironment(macCatalyst)
+                openWindow(value: SenkoAppWindowRoute.production)
+                #else
+                showing = true
+                #endif
+            }
             .background {
                 Color.clear.fullScreenCover(isPresented: $showing, onDismiss: {
                     // A second cover can't present until this one is gone.
@@ -118,6 +136,7 @@ private struct ProductionTerminalList: View {
     let onTerminal: (String) -> Void
     let switcher: AnyView
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.senkoIsStandaloneWindow) private var isStandaloneWindow
     @ObservedObject private var terminals = TerminalSessions.shared
     @State private var renaming: TerminalRecord?
     @State private var deleting: TerminalRecord?
@@ -129,6 +148,15 @@ private struct ProductionTerminalList: View {
         NavigationStack {
             Group {
                 if terminals.records.isEmpty {
+                    #if targetEnvironment(macCatalyst)
+                    SenkoEmptyState(title: "No terminals yet",
+                                    message: "Run commands in Senko’s own Linux environment. Your files and tools stay on this Mac.",
+                                    symbol: "terminal") {
+                        Button { open(terminals.create()) } label: { Label("New Terminal", systemImage: "plus") }
+                            .buttonStyle(.senko(.primary))
+                            .accessibilityIdentifier("production.terminal")
+                    }
+                    #else
                     SenkoEmptyState(title: "No terminals yet",
                                     message: "Run commands in Senko’s own Linux environment. Your files and tools stay on this phone.",
                                     symbol: "terminal") {
@@ -136,6 +164,7 @@ private struct ProductionTerminalList: View {
                             .buttonStyle(.senko(.primary))
                             .accessibilityIdentifier("production.terminal")
                     }
+                    #endif
                 } else {
                     List {
                         ForEach(terminals.sorted) { record in row(record) }
@@ -151,7 +180,7 @@ private struct ProductionTerminalList: View {
             .toolbar {
                 // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                 ToolbarItem(placement: .topBarLeading) {
-                    if !sideRail { closeButton }
+                    if !sideRail && !isStandaloneWindow { closeButton }
                 }.sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarTrailing) {
                     if !sideRail { addButton }

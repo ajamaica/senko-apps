@@ -38,7 +38,7 @@ enum CodeDeviceKey {
         query[kSecReturnAttributes as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var found: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &found)
+        let status = SenkoKeychain.copyMatching(query, &found)
         if status == errSecSuccess { return }
         guard status == errSecItemNotFound else { throw Unavailable(status: status) }
         try add(item)
@@ -46,7 +46,7 @@ enum CodeDeviceKey {
 
     /// A new key in place of the old one (machines then need the new public key).
     static func reset(_ item: Item = .device) throws {
-        let status = SecItemDelete(base(item) as CFDictionary)
+        let status = SenkoKeychain.delete(base(item))
         guard status == errSecSuccess || status == errSecItemNotFound else { throw Unavailable(status: status) }
         try add(item)
     }
@@ -64,7 +64,7 @@ enum CodeDeviceKey {
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
         var found: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let found,
+        guard SenkoKeychain.copyMatching(query, &found) == errSecSuccess, let found,
               CFGetTypeID(found) == CFDataGetTypeID() else { return nil }
         let data = found as! CFData // swiftlint:disable:this force_cast
         let count = CFDataGetLength(data)
@@ -113,7 +113,7 @@ enum CodeDeviceKey {
 
     /// Tests only: removes `item`.
     static func delete(_ item: Item) {
-        SecItemDelete(base(item) as CFDictionary)
+        SenkoKeychain.delete(base(item))
     }
 
     /// UI tests only (`-codeTestDeviceSeed <64 hex digits>`): a test key kept in memory in place of the device's, so a
@@ -164,7 +164,7 @@ enum CodeDeviceKey {
             var attributes = base(item)
             attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             attributes[kSecValueData as String] = value
-            return SecItemAdd(attributes as CFDictionary, nil)
+            return SenkoKeychain.add(attributes)
         }
         guard status == errSecSuccess else { throw Unavailable(status: status) }
     }

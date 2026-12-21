@@ -235,9 +235,49 @@ struct ChatToolSheetsModifier: ViewModifier {
     @Binding var selectedPhotos: [PhotosPickerItem]
     let onMoveDraft: (String) -> Void
     let onPhotosPicked: ([PhotosPickerItem]) -> Void
+    #if targetEnvironment(macCatalyst)
+    @Environment(\.openWindow) private var openWindow
+    #endif
 
     func body(content: Content) -> some View {
         content
+            #if targetEnvironment(macCatalyst)
+            .onChange(of: sheets.fileBrowser) { _, open in
+                guard open else { return }
+                sheets.fileBrowser = false
+                let root = RuntimeBrowserFiles.root(chat: vm.sessionId)
+                openWindow(value: SenkoAppWindowRoute.files(
+                    rootPath: root.path,
+                    initialPath: root.appendingPathComponent("var/senko").path,
+                    rootLabel: "/",
+                    chatId: vm.sessionId
+                ))
+            }
+            .onChange(of: sheets.terminal) { _, open in
+                guard open else { return }
+                let command = sheets.terminalCommand
+                sheets.terminal = false
+                sheets.terminalCommand = nil
+                if let sid = vm.sessionId {
+                    MacAppWindowBridge.shared.registerTerminalMount(sessionId: sid) { [weak vm] in
+                        vm?.mountSenko(for: sid)
+                    }
+                }
+                openWindow(value: SenkoAppWindowRoute.terminal(keptId: nil, sessionId: vm.sessionId, initCommand: command))
+            }
+            .onChange(of: sheets.browser) { _, open in
+                guard open else { return }
+                sheets.browser = false
+                let sid = vm.sessionId ?? "draft-\(ObjectIdentifier(vm).hashValue)"
+                MacAppWindowBridge.shared.registerChatBrowser(
+                    sessionId: sid,
+                    pool: vm.browserTabPool,
+                    askTarget: BrowserAskModel.Target.forChat(vm),
+                    onTakeover: { [weak vm] in vm?.browserTakeoverActive = true }
+                )
+                openWindow(value: SenkoAppWindowRoute.chatBrowser(sessionId: sid))
+            }
+            #else
             // Full screen, as Home's Files: a sheet stops short of the top, and on Duo the chat behind showed as a strip there.
             .fullScreenCover(isPresented: $sheets.fileBrowser) {
                 NavigationStack {
@@ -252,6 +292,7 @@ struct ChatToolSheetsModifier: ViewModifier {
                 BrowserSheetView(pool: vm.browserTabPool, isAgentBusy: vm.browserTabPool.isAgentBrowsing,
                                  askTarget: BrowserAskModel.Target.forChat(vm), onTakeover: { vm.browserTakeoverActive = true })
             }
+            #endif
             .sheet(isPresented: $sheets.modelPicker) {
                 NavigationStack {
                     SessionModelPicker(sessionId: vm.sessionId) { await vm.ensureSessionReturningId() }
@@ -274,6 +315,7 @@ struct ChatToolSheetsModifier: ViewModifier {
             }
             .sheet(isPresented: $sheets.sessionMemory) { SessionMemoryView(vm: vm) }
             .sheet(isPresented: $sheets.moveDraft) { MoveToSessionSheet(currentSessionId: vm.sessionId, onSelect: onMoveDraft) }
+            #if !targetEnvironment(macCatalyst)
             .fullScreenCover(isPresented: $sheets.terminal) {
                 sheets.terminalCommand = nil
             } content: {
@@ -289,6 +331,7 @@ struct ChatToolSheetsModifier: ViewModifier {
                         }
                 }
             }
+            #endif
             .fullScreenCover(isPresented: $sheets.camera, onDismiss: {
                 presentLogger.info("[QuickAction] fullScreenCover(camera) onDismiss showCamera=\(sheets.camera)")
             }) {

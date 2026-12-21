@@ -117,6 +117,9 @@ private struct SenkoActionButtonBody: View {
     @Environment(\.isEnabled) private var enabled
     /// Set by `.senkoLoading(_:)`, which also disables the button.
     @Environment(\.senkoActionLoading) private var loading
+    #if targetEnvironment(macCatalyst)
+    @State private var hovered = false
+    #endif
 
     var body: some View {
         // Keep the ends round at the resting height. A wrapped label needs room in all four corners.
@@ -130,7 +133,12 @@ private struct SenkoActionButtonBody: View {
             // inside the minimum height.
             .padding(.vertical, style.size.padding.vertical)
             .frame(minHeight: style.size.drawnHeight)
+            #if targetEnvironment(macCatalyst)
+            .background(style.fill(pressed: pressed || (hovered && style.kind == .secondary && !style.toneFilled)), in: face)
+            .brightness(hovered && !pressed && (style.kind != .secondary || style.toneFilled) ? -0.04 : 0)
+            #else
             .background(style.fill(pressed: pressed), in: face)
+            #endif
             .actionDrawnAnchor()
             .overlay {
                 if style.kind == .secondary && !style.toneFilled {
@@ -141,6 +149,9 @@ private struct SenkoActionButtonBody: View {
             // In-card: the whole label frame takes the tap, as the rich cards' buttons did before 1.0 (a capsule would
             // lose its corners, and the in-card size has no 48 hit frame to make up for them).
             .contentShape(style.size == .inCard ? AnyShape(Rectangle()) : AnyShape(face))
+            #if targetEnvironment(macCatalyst)
+            .onHover { hovered = $0 }
+            #endif
             // Pressed: a filled capsule (primary, destructive, the ember tone fill) dims; a plain secondary turns raised.
             .opacity(!enabled && !loading ? SenkoOpacity.disabled
                      : (pressed && (style.kind != .secondary || style.toneFilled)) ? SenkoOpacity.pressed : 1)

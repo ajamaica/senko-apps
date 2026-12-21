@@ -1,4 +1,6 @@
+#if !targetEnvironment(macCatalyst)
 import ActivityKit
+#endif
 import XCTest
 @testable import Senko
 
@@ -105,15 +107,23 @@ final class LiveActivityCharacterizationTests: XCTestCase {
     // MARK: ContentState pushed to ActivityKit
 
     private func currentState() -> AgentActivityAttributes.ContentState? {
+        #if targetEnvironment(macCatalyst)
+        nil
+        #else
         Activity<AgentActivityAttributes>.activities.last?.content.state
+        #endif
     }
 
     private func requireActivities() throws {
+        #if targetEnvironment(macCatalyst)
+        throw XCTSkip("Live Activities are not available on Mac")
+        #else
         guard AgentLiveActivityManager.isLiveActivitySupported,
               ActivityAuthorizationInfo().areActivitiesEnabled else {
             throw XCTSkip("Live Activities are not available in this simulator")
         }
         UserDefaults.standard.set(true, forKey: "liveActivityEnabled")
+        #endif
     }
 
     private func snapshot(_ sid: String, title: String, icon: String = "terminal",

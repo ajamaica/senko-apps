@@ -1,4 +1,6 @@
+#if !targetEnvironment(macCatalyst)
 import FileProvider
+#endif
 import Foundation
 
 /// What other features expect after the browser deletes something (§8.9).
@@ -13,6 +15,7 @@ enum FileBrowserSideEffects {
 
     // MARK: FileProvider
 
+    #if !targetEnvironment(macCatalyst)
     /// The parent item whose enumerator must refresh after `guestPath` is deleted, or nil when
     /// the path is outside the exposed roots.
     static func fileProviderParent(forDeleted guestPath: String) -> NSFileProviderItemIdentifier? {
@@ -39,6 +42,9 @@ enum FileBrowserSideEffects {
     static func guestItemDeleted(_ guestPath: String) {
         if let parent = fileProviderParent(forDeleted: guestPath) { signalEnumerator(parent) }
     }
+    #else
+    static func guestItemDeleted(_ guestPath: String) {}
+    #endif
 
     // MARK: Session files
 

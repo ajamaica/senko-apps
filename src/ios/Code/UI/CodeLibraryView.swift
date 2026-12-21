@@ -27,6 +27,7 @@ struct CodeLibraryView: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.senkoIsStandaloneWindow) private var isStandaloneWindow
     @State private var entries: [CodeLibraryEntry]?
     @State private var creating = false
     @State private var cloning = false
@@ -66,7 +67,7 @@ struct CodeLibraryView: View {
                 .toolbar {
                     // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                     ToolbarItem(placement: .topBarLeading) {
-                        if !sideRail { closeButton }
+                        if !sideRail && !isStandaloneWindow { closeButton }
                     }.sharedBackgroundVisibility(.hidden)
                     ToolbarItem(placement: .topBarTrailing) {
                         if !sideRail { addMenu }

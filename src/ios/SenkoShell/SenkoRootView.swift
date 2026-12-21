@@ -17,6 +17,7 @@ struct ContentView: View {
     @Binding var windowRoute: SenkoWindowRoute?
     let windowContext: SenkoWindowContext
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.windowSize) private var windowSize
     @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var shareCoordinator: ShareCoordinator
@@ -38,6 +39,9 @@ struct ContentView: View {
     /// back its History drawer once the user collapses the sidebar.
     @State private var splitColumns: NavigationSplitViewVisibility = .all
     @State private var didInitialLoad = false
+    #if targetEnvironment(macCatalyst)
+    @State private var appliedDetachedWindowSize = false
+    #endif
     /// Set when the launch `.task` first starts. SwiftUI restarts `.task` whenever the root comes back on screen, e.g.
     /// after a UIKit full-screen modal (a card's or artifact's full view) is dismissed; running the launch again
     /// re-opened the last chat on top of itself.
@@ -57,6 +61,7 @@ struct ContentView: View {
     @State private var openTerminalID: OpenTerminal?
     @State private var showFiles = false
     @State private var showBrowser = false
+    @State private var showVoice = false
     @State private var showAlarmList = false
     @State private var prefilledAutomation: SenkoAutomation?
     @State private var activeToolSheet: RootToolSheet?
@@ -76,6 +81,9 @@ struct ContentView: View {
         _navigation = StateObject(wrappedValue: navigation)
         _actions = StateObject(wrappedValue: actions)
         _commands = StateObject(wrappedValue: RootSessionCommands(navigation: navigation, actions: actions))
+        #if targetEnvironment(macCatalyst)
+        _browserPool = StateObject(wrappedValue: MacAppWindowBridge.shared.homeBrowserPool)
+        #endif
         _windowRoute = windowRoute
         self.windowContext = windowContext ?? SenkoWindowContext()
     }
@@ -106,6 +114,17 @@ struct ContentView: View {
 
     var body: some View {
         eventContent
+            .modifier(RootWindowActionsBridge(
+                newChat: handleNewChatRequest,
+                goHome: goHome,
+                toggleSidebar: toggleSidebar,
+                focusSearch: { searchRequest += 1 },
+                openSettings: { activeToolSheet = .settings },
+                openTerminal: { resumeTerminal() },
+                openFiles: { openFilesApp() },
+                openBrowser: { openBrowserApp() },
+                openVoice: { openVoiceApp() }
+            ))
             .background {
                 Button("Search") { searchRequest += 1 }
                     .keyboardShortcut("f", modifiers: .command)
@@ -117,7 +136,13 @@ struct ContentView: View {
             .modifier(ImagesPresenter())
             .modifier(CodePresenter())
             .modifier(SenkoSuiteSiriPresenter(browserPool: browserPool, showBrowser: $showBrowser))
-            .modifier(ProductionPresenter(openTerminal: { openTerminalID = OpenTerminal(id: $0) }))
+            .modifier(ProductionPresenter(openTerminal: { id in
+                #if targetEnvironment(macCatalyst)
+                openWindow(value: SenkoAppWindowRoute.terminal(keptId: id, sessionId: nil, initCommand: nil))
+                #else
+                openTerminalID = OpenTerminal(id: id)
+                #endif
+            }))
             .modifier(DeckPresenter(audioSession: DeckPresenter.appAudioSession))
             .task {
                 guard !startedInitialLoad else { return }
@@ -132,8 +157,6 @@ struct ContentView: View {
             .onChange(of: useSplit) { wide in if LayoutChangeGate.applies(in: scenePhase) { changeLayout(wide) } }
             .onChange(of: appLanguage) { _ in ViewModelCache.shared.suspendAllForTreeRemount() }
             .onChange(of: scenePhase) { phaseChanged($0) }
-            .focusedSceneValue(\.senkoWindowActions, SenkoWindowActions(newChat: handleNewChatRequest))
-            .environment(\.senkoWindowActions, SenkoWindowActions(newChat: handleNewChatRequest))
     }
 
     @ViewBuilder private var layout: some View {
@@ -145,11 +168,21 @@ struct ContentView: View {
         } else if isWideLayout {
             NavigationSplitView(columnVisibility: $splitColumns) {
                 home(sidebar: true)
+                    #if targetEnvironment(macCatalyst)
+                    .navigationSplitViewColumnWidth(min: 260, ideal: 290, max: 360)
+                    #else
                     .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 380)
+                    #endif
                     .appFontScale()
             } detail: {
                 if let id = navigation.selectedSessionId { chat(id).appFontScale() }
-                else { home(sidebar: false, drawer: splitColumns == .detailOnly).appFontScale() }
+                else {
+                    #if targetEnvironment(macCatalyst)
+                    home(sidebar: false, drawer: false).appFontScale()
+                    #else
+                    home(sidebar: false, drawer: splitColumns == .detailOnly).appFontScale()
+                    #endif
+                }
             }
             .navigationSplitViewStyle(.balanced)
         } else {
@@ -177,8 +210,8 @@ struct ContentView: View {
                   onOpen: { id in if !commands.isSessionHighlighted(id) { openSession(id) } },
                   onStart: { startDraft(prompt: $0) },
                   onSettings: { activeToolSheet = .settings },
-                  onBrowser: { showBrowser = true }, onTerminal: { resumeTerminal() },
-                  onFiles: { showFiles = true },
+                  onBrowser: { openBrowserApp() }, onTerminal: { resumeTerminal() },
+                  onFiles: { openFilesApp() },
                   onCameraTask: { startDraft(prompt: $0, attachments: [$1]) },
                   historySessions: filteredSessions, folders: folders,
                   snippets: navigation.searchMatchSnippets, search: $navigation.searchText,
@@ -195,6 +228,11 @@ struct ContentView: View {
             .onChange(of: navigation.searchText) { _ in navigation.scheduleSearch() }
             .onChange(of: navigation.selectedSessionId) { selectionChanged($0) }
             .onChange(of: navigation.currentStackSessionId) { stackChanged($0) }
+            #if targetEnvironment(macCatalyst)
+            .onAppear { syncMacWindowScene() }
+            .onChange(of: visibleSession) { _ in syncMacWindowScene() }
+            .onChange(of: sessions.map { "\($0.id):\($0.title ?? "")" }) { _ in syncMacWindowScene() }
+            #endif
             .onChange(of: navigation.navigationPath.count) { count in
                 if count == 0, navigation.pendingBackgroundNavigation == nil {
                     navigation.currentStackSessionId = nil
@@ -241,7 +279,45 @@ struct ContentView: View {
     private func resumeTerminal() {
         let record = TerminalSessions.shared.mostRecent()
         TerminalSessions.shared.markUsed(record.id)
+        #if targetEnvironment(macCatalyst)
+        openWindow(value: SenkoAppWindowRoute.terminal(keptId: record.id, sessionId: nil, initCommand: nil))
+        #else
         openTerminalID = OpenTerminal(id: record.id)
+        #endif
+    }
+
+    private func openFilesApp() {
+        #if targetEnvironment(macCatalyst)
+        openWindow(value: SenkoAppWindowRoute.files(
+            rootPath: filesRoot.path,
+            initialPath: filesRoot.appendingPathComponent("var/senko").path,
+            rootLabel: "/",
+            chatId: nil
+        ))
+        #else
+        showFiles = true
+        #endif
+    }
+
+    private func openBrowserApp() {
+        #if targetEnvironment(macCatalyst)
+        MacAppWindowBridge.shared.onShowChatsFromBrowser = { [weak navigation] in
+            guard let navigation else { return }
+            navigation.selectedSessionId = nil
+            navigation.currentStackSessionId = nil
+        }
+        openWindow(value: SenkoAppWindowRoute.browser)
+        #else
+        showBrowser = true
+        #endif
+    }
+
+    private func openVoiceApp() {
+        #if targetEnvironment(macCatalyst)
+        openWindow(value: SenkoAppWindowRoute.voice)
+        #else
+        showVoice = true
+        #endif
     }
 
     private func sessionCreated(_ note: Notification) {
@@ -280,6 +356,52 @@ struct ContentView: View {
         navigation.commitNavigationPath(NavigationPath(), animated: false)
         resignKeyboard()
     }
+    private func toggleSidebar() {
+        if windowRoute?.chatOnly == true {
+            var route = windowRoute ?? SenkoWindowRoute(sessionId: visibleSession)
+            route.chatOnly = false
+            windowRoute = route
+            splitColumns = .all
+            #if targetEnvironment(macCatalyst)
+            syncMacWindowScene()
+            #endif
+            return
+        }
+        guard isWideLayout else { return }
+        splitColumns = splitColumns == .detailOnly ? .all : .detailOnly
+    }
+
+    #if targetEnvironment(macCatalyst)
+    private func syncMacWindowScene() {
+        guard let windowScene = windowContext.window?.windowScene else { return }
+        let isDetached = windowRoute?.chatOnly == true
+        windowScene.sizeRestrictions?.minimumSize = isDetached
+            ? CGSize(width: 480, height: 520)
+            : CGSize(width: 780, height: 560)
+        if isDetached && !appliedDetachedWindowSize {
+            appliedDetachedWindowSize = true
+            let currentFrame = windowScene.effectiveGeometry.systemFrame
+            if currentFrame.width > 820 {
+                let targetWidth: CGFloat = 680
+                let targetHeight = min(max(currentFrame.height, 680), 820)
+                let frame = CGRect(x: currentFrame.origin.x + 36, y: currentFrame.origin.y + 24,
+                                   width: targetWidth, height: targetHeight)
+                windowScene.requestGeometryUpdate(.Mac(systemFrame: frame))
+            }
+        }
+        if let activeId = visibleSession {
+            if DraftSessionID.isDraft(activeId) {
+                windowScene.title = AppLocalized("New Chat") + " — Senko"
+            } else if let title = sessions.first(where: { $0.id == activeId })?.title, !title.isEmpty {
+                windowScene.title = "\(title) — Senko"
+            } else {
+                windowScene.title = "Senko"
+            }
+        } else {
+            windowScene.title = "Senko"
+        }
+    }
+    #endif
     /// Waits for the initial load: until it ends, the launch destination could still replace the chat.
     private func advanceWorkflow() {
         guard windowContext.isTarget(origin: nil), didInitialLoad else { return }
@@ -396,13 +518,23 @@ struct ContentView: View {
                                   chatPreferences: { ChatPreferencesSettingsView() },
                                   eraseConversations: { SenkoEraseLocalConversationsView() },
                                   showTerminal: $showTerminal, browserPool: browserPool)
-                case .rootfsManagement: NavigationStack { RootfsManagementView().toolbar { closeToolButton } }
-                case .browserManagement: NavigationStack { BrowserManagementView(pool: browserPool, presentedAsSheet: true) }
-                case .syncMigrationDetail: NavigationStack { SyncMigrationDetailView().toolbar { closeToolButton } }
+                        .senkoMacSheet(width: 720, height: 640, minWidth: 560, minHeight: 500)
+                case .rootfsManagement:
+                    NavigationStack { RootfsManagementView().toolbar { closeToolButton } }
+                        .senkoMacSheet(width: 620, height: 560)
+                case .browserManagement:
+                    NavigationStack { BrowserManagementView(pool: browserPool, presentedAsSheet: true) }
+                        .senkoMacSheet(width: 680, height: 580)
+                case .syncMigrationDetail:
+                    NavigationStack { SyncMigrationDetailView().toolbar { closeToolButton } }
+                        .senkoMacSheet(width: 600, height: 520)
                 }
             }
             .sheet(isPresented: $showAlarmList) { AlarmListView(presentedAsSheet: true) }
-            .sheet(item: $prefilledAutomation) { PrefilledAutomationSheet(automation: $0) }
+            .sheet(item: $prefilledAutomation) {
+                PrefilledAutomationSheet(automation: $0)
+                    .senkoMacSheet(width: 620, height: 560)
+            }
             .onReceive(NotificationCenter.default.publisher(for: .openAutomationEditorPrefilled).receive(on: DispatchQueue.main)) { note in
                 drainSuggestionAction()
             }
@@ -410,18 +542,36 @@ struct ContentView: View {
             // Duo side rail), so no outer stack or Done button.
             .sheet(item: $deepLink.pendingArtifact) { artifact in
                 if let url = artifact.url {
-                    if url.isFileURL { SenkoHTMLPreviewView(fileURL: url) }
-                    else { SenkoLinkPreviewView(url: url, browserPool: browserPool) }
+                    if url.isFileURL { SenkoHTMLPreviewView(fileURL: url).senkoMacSheet(width: 860, height: 680) }
+                    else { SenkoLinkPreviewView(url: url, browserPool: browserPool).senkoMacSheet(width: 860, height: 680) }
                 }
             }
             // Settings and plain links ask for "the terminal": that is the kept one too. A link
             // that carries a command keeps its own one-off shell, so the command is not typed
             // into whatever the person left running.
             .onChange(of: showTerminal) { _, shown in
-                guard shown, deepLink.terminalInitCommand?.isEmpty != false else { return }
+                guard shown else { return }
+                #if targetEnvironment(macCatalyst)
+                showTerminal = false
+                if let command = deepLink.terminalInitCommand, !command.isEmpty {
+                    deepLink.terminalInitCommand = nil
+                    openWindow(value: SenkoAppWindowRoute.terminal(keptId: nil, sessionId: nil, initCommand: command))
+                } else {
+                    resumeTerminal()
+                }
+                #else
+                guard deepLink.terminalInitCommand?.isEmpty != false else { return }
                 showTerminal = false
                 resumeTerminal()
+                #endif
             }
+            #if targetEnvironment(macCatalyst)
+            .onChange(of: showBrowser) { _, shown in
+                guard shown else { return }
+                showBrowser = false
+                openBrowserApp()
+            }
+            #endif
             // A link with a command opens nothing until the user has seen the command.
             .onChange(of: deepLink.pendingTerminalCommand) { _, command in
                 if let command { terminalCommandAccepted = false; shownTerminalCommand = command; confirmingTerminalCommand = command }
@@ -443,6 +593,10 @@ struct ContentView: View {
                        shownTerminalCommand = nil
                    }) {
                 TerminalCommandConfirmation(command: shownTerminalCommand ?? "") { terminalCommandAccepted = true }
+                    .senkoMacSheet(width: 520, height: 340)
+            }
+            .fullScreenCover(isPresented: $showVoice) {
+                SenkoVoiceView()
             }
             .fullScreenCover(isPresented: $showTerminal) {
                 NavigationStack {
@@ -491,6 +645,7 @@ struct ContentView: View {
             .sheet(isPresented: $commands.showDeleteConfirm, onDismiss: commands.finishDeletionSheet) {
                 DeleteConfirmSheet(info: $commands.deleteInfo, isLoading: commands.isComputingDelete,
                                    onDelete: { commands.deleteSelectedSessions(deleting: $0) })
+                    .senkoMacSheet(width: 480, height: 340)
             }
             .sheet(item: $commands.sessionToDelete, onDismiss: { commands.singleDeleteInfo = nil }) { session in
                 DeleteConfirmSheet(info: $commands.singleDeleteInfo, isLoading: commands.singleDeleteInfo == nil,
@@ -498,16 +653,19 @@ struct ContentView: View {
                                        commands.deleteSession(session, info: commands.singleDeleteInfo, deleting: deleting)
                                        commands.sessionToDelete = nil
                                    })
+                    .senkoMacSheet(width: 480, height: 340)
             }
             .sheet(item: $commands.sessionToEdit) { session in
                 SessionEditSheet(session: session) { title, category in
                     commands.saveTitle(session: session, title: title, category: category)
                     commands.sessionToEdit = nil
                 }.presentationDetents([.medium])
+                    .senkoMacSheet(width: 460, height: 340)
             }
             .sheet(isPresented: $commands.showExportPreview) {
                 ExportPreviewSheet(fileURL: commands.exportFileURL, previewURL: commands.exportPreviewURL,
                                    summary: commands.exportSummary)
+                    .senkoMacSheet(width: 620, height: 540)
             }
             .overlay {
                 if commands.isExporting {
@@ -545,6 +703,7 @@ struct ContentView: View {
                                   sessionIds: Array(request.sessionIds), anyFiled: request.anyFiled) { choice in
                     moveSessions(request, choice: choice)
                 }.presentationDetents([.medium, .large])
+                    .senkoMacSheet(width: 460, height: 480)
             }
             .modifier(FolderAlertsModifier(folderToRename: $folderToRename,
                                            renameFolderText: $renameFolderText, renameFolderDesc: $renameFolderDesc,
@@ -754,4 +913,38 @@ private enum RootToolSheet: String, Identifiable {
 /// Which kept terminal the root is showing.
 private struct OpenTerminal: Identifiable {
     let id: String
+}
+
+/// Publishes window menu actions from inside the document/production presenters so menu commands can open Office and Production too.
+private struct RootWindowActionsBridge: ViewModifier {
+    let newChat: () -> Void
+    let goHome: () -> Void
+    let toggleSidebar: () -> Void
+    let focusSearch: () -> Void
+    let openSettings: () -> Void
+    let openTerminal: () -> Void
+    let openFiles: () -> Void
+    let openBrowser: () -> Void
+    let openVoice: () -> Void
+    @Environment(\.showOfficeDocuments) private var showOfficeDocuments
+    @Environment(\.showProduction) private var showProduction
+
+    func body(content: Content) -> some View {
+        let actions = SenkoWindowActions(
+            newChat: newChat,
+            goHome: goHome,
+            toggleSidebar: toggleSidebar,
+            focusSearch: focusSearch,
+            openSettings: openSettings,
+            openTerminal: openTerminal,
+            openFiles: openFiles,
+            openBrowser: openBrowser,
+            openVoice: openVoice,
+            openOffice: showOfficeDocuments,
+            openProduction: showProduction
+        )
+        content
+            .focusedSceneValue(\.senkoWindowActions, actions)
+            .environment(\.senkoWindowActions, actions)
+    }
 }

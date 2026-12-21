@@ -1,4 +1,7 @@
+#if !targetEnvironment(macCatalyst)
 import HealthKit
+#endif
+import Foundation
 
 /// `apple-healthkit`: query and log HealthKit data.
 ///
@@ -201,6 +204,10 @@ enum HealthTool {
 
     static func run(_ call: NativeToolCall) -> Int32 {
         if call.wantsHelp { return call.help(help) }
+        #if targetEnvironment(macCatalyst)
+        return call.fail(call.subcommand ?? "healthkit", .notAvailable,
+                         "HealthKit is not available on Mac.", exit: NativeTool.Exit.notAvailable)
+        #else
         if let refused = call.refuseInBackgroundCheck() { return refused }
         guard let command = call.subcommand else {
             _ = call.help(help)
@@ -238,8 +245,10 @@ enum HealthTool {
             _ = call.help(help)
             return call.usage(command, "Unknown command '\(command)'. Valid commands: steps, basal-energy, heart-rate, resting-heart-rate, vo2-max, sleep, workouts, cadence, elevation, weight, blood-oxygen, blood-glucose, hrv, nutrition, summary, types, log, log-blood-pressure, delete, batch, characteristic, ecg, audiogram, vision-rx, assessment, state-of-mind, dashboard. Use --help for details.")
         }
+        #endif
     }
 
+    #if !targetEnvironment(macCatalyst)
     static let logger = AppLogger(category: "HealthKit")
 
     // MARK: - Store
@@ -533,8 +542,10 @@ enum HealthTool {
         default: return 0
         }
     }
+    #endif
 }
 
+#if !targetEnvironment(macCatalyst)
 /// A value written by a HealthKit callback and read by the waiting thread.
 final class HealthSlot<Value>: @unchecked Sendable {
     private let lock = NSLock()
@@ -547,3 +558,4 @@ final class HealthSlot<Value>: @unchecked Sendable {
         set { lock.lock(); stored = newValue; lock.unlock() }
     }
 }
+#endif

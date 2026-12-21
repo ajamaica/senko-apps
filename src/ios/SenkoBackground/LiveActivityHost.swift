@@ -1,4 +1,6 @@
+#if !targetEnvironment(macCatalyst)
 import ActivityKit
+#endif
 import Foundation
 import UIKit
 
@@ -30,6 +32,7 @@ final class UnavailableLiveActivityHost: LiveActivityHost {
     func endImmediately(id: String, state: AgentActivityAttributes.ContentState) {}
 }
 
+#if !targetEnvironment(macCatalyst)
 /// Real ActivityKit. Only constructed after `LiveActivityAvailability.isSupported`.
 @MainActor
 final class SystemLiveActivityHost: LiveActivityHost {
@@ -78,6 +81,9 @@ final class SystemLiveActivityHost: LiveActivityHost {
         requested[id] ?? AgentActivity.activities.first { $0.id == id }
     }
 }
+#else
+typealias SystemLiveActivityHost = UnavailableLiveActivityHost
+#endif
 
 /// Decides once per process whether Live Activities may be used at all.
 ///

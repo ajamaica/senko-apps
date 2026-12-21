@@ -12,10 +12,21 @@ enum SharedContainerStore {
     private static let access = NSRecursiveLock()
     private static let log = Logger(subsystem: "com.usesenko.app", category: "ShareTransfer")
 
-    static var sharedDefaults: UserDefaults? { UserDefaults(suiteName: appGroupID) }
+    static var sharedDefaults: UserDefaults? {
+        #if targetEnvironment(macCatalyst)
+        .standard
+        #else
+        UserDefaults(suiteName: appGroupID)
+        #endif
+    }
     static var sharedFileDirectory: URL? {
+        #if targetEnvironment(macCatalyst)
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("SenkoAppGroup/ShareExtension", isDirectory: true)
+        #else
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)?
             .appendingPathComponent("ShareExtension", isDirectory: true)
+        #endif
     }
 
     static func savePendingShare(_ share: PendingShare) {
@@ -92,8 +103,13 @@ enum SharedContainerStore {
 
     /// Where "Save to Senko Files" leaves files for the app: one folder per share, so names stay as they were.
     static var savedFilesDirectory: URL? {
+        #if targetEnvironment(macCatalyst)
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("SenkoAppGroup/SavedToFiles", isDirectory: true)
+        #else
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)?
             .appendingPathComponent("SavedToFiles", isDirectory: true)
+        #endif
     }
 
     static func stageSavedFile(_ data: Data, fileName: String, batch: String) -> Bool {

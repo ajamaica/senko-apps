@@ -1,4 +1,6 @@
+#if !targetEnvironment(macCatalyst)
 import SafariServices
+#endif
 import SwiftUI
 
 @MainActor struct KimiDeviceLoginSheet: View {
@@ -61,9 +63,13 @@ import SwiftUI
         onFinish(success); dismiss()
     }
     private func presentSafari(_ url: URL) {
+        #if targetEnvironment(macCatalyst)
+        UIApplication.shared.open(url)
+        #else
         guard let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows).first(where: \.isKeyWindow),
               var presenter = window.rootViewController else { return }
         while let next = presenter.presentedViewController { presenter = next }
         presenter.present(SFSafariViewController(url: url), animated: true)
+        #endif
     }
 }

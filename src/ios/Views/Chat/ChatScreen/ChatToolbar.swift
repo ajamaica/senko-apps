@@ -134,9 +134,16 @@ struct ChatToolbarHost<Title: View, Trailing: View>: View, Equatable {
             .frame(width: 0, height: 0)
             .allowsHitTesting(false)
             .toolbar {
+                #if targetEnvironment(macCatalyst)
+                ToolbarItem(placement: .principal) { title() }
+                    .sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarTrailing) { trailing() }
+                    .sharedBackgroundVisibility(.hidden)
+                #else
                 ToolbarItem(placement: .principal) { title() }
                 ToolbarItem(placement: .topBarTrailing) { trailing() }
                     .sharedBackgroundVisibility(key.navTitle.bubble ? .automatic : .hidden)
+                #endif
             }
     }
 }
@@ -162,6 +169,20 @@ struct ChatTitleButton: View {
                         Image(systemName: "slider.horizontal.3")
                             .senkoIcon(SenkoIconSize.control, weight: .semibold)
                     } else {
+                        #if targetEnvironment(macCatalyst)
+                        VStack(spacing: SenkoSpace.s2) {
+                            HStack(spacing: SenkoSpace.s4) {
+                                Text(verbatim: title).senkoType(.body, emphasis: true).lineLimit(1).truncationMode(.tail)
+                                if key.isProactive { ProactiveTag() }
+                                Image(systemName: "chevron.down").senkoIcon(SenkoIconSize.small)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(key.modelName)
+                                .senkoType(.micro)
+                                .foregroundStyle(SenkoColor.secondary)
+                                .lineLimit(1)
+                        }
+                        #else
                         VStack(spacing: SenkoSpace.s2) {
                             // The tag sits beside the title, so the title keeps its two lines.
                             HStack(spacing: SenkoSpace.s4) {
@@ -176,10 +197,17 @@ struct ChatTitleButton: View {
                                 .foregroundStyle(SenkoColor.secondary)
                                 .lineLimit(1)
                         }
+                        #endif
                     }
                 }
                 .foregroundStyle(SenkoColor.ink)
+                #if targetEnvironment(macCatalyst)
+                .padding(.horizontal, SenkoSpace.s10)
+                .frame(minWidth: 44, minHeight: 34)
+                .contentShape(Capsule())
+                #else
                 .modifier(SenkoNavigationPicker(floating: key.bubble, iconOnly: largeText))
+                #endif
             }
             .buttonStyle(.plain)
             // The button's label replaces its children's, and the large-text glyph has no tag: say it here.
@@ -231,6 +259,11 @@ struct NavBarStyleModifier: ViewModifier {
     var floatingTitle = false
 
     func body(content: Content) -> some View {
+        #if targetEnvironment(macCatalyst)
+        content
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(ChatColors.background, for: .navigationBar)
+        #else
         if #available(iOS 26, *) {
             content
                 .ignoresSafeArea(.container, edges: extendsBehindNavigation ? .top : [])
@@ -249,6 +282,7 @@ struct NavBarStyleModifier: ViewModifier {
                         .frame(height: 0)
                 }
         }
+        #endif
     }
 }
 
@@ -307,6 +341,9 @@ struct ChatOptionsButton: View {
                 SenkoCircleLabel(symbol: "ellipsis")
             }
         }
+        #if targetEnvironment(macCatalyst)
+        .buttonStyle(.plain)
+        #endif
         .accessibilityLabel("More options")
         .sheet(isPresented: $showing, onDismiss: runQueued) {
             NavigationStack {
@@ -318,6 +355,7 @@ struct ChatOptionsButton: View {
             .tint(SenkoColor.ember)
             .presentationDetents([.fraction(0.7), .large])
             .presentationDragIndicator(.visible)
+            .senkoMacSheet(width: 480, height: 560)
         }
     }
 
@@ -348,6 +386,17 @@ struct ChatOptionsButton: View {
             }
             .listRowBackground(SenkoColor.surface)
 
+            #if targetEnvironment(macCatalyst)
+            Section("On this Mac") {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
+                    tile("Terminal", icon: "terminal", action: onOpenTerminal)
+                    tile("Browser", icon: "globe", action: onOpenBrowser)
+                    tile("Files", icon: "folder", action: onBrowseFiles)
+                }
+                .padding(.vertical, 4)
+            }
+            .listRowBackground(SenkoColor.surface)
+            #else
             Section("On this phone") {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
                     tile("Terminal", icon: "terminal", action: onOpenTerminal)
@@ -357,6 +406,7 @@ struct ChatOptionsButton: View {
                 .padding(.vertical, 4)
             }
             .listRowBackground(SenkoColor.surface)
+            #endif
 
             Section {
                 NavigationLink { chatDetails } label: {

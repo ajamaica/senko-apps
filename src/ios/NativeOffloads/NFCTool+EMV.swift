@@ -1,9 +1,12 @@
+#if !targetEnvironment(macCatalyst)
 import CoreNFC
+#endif
 import Foundation
 
 /// `read-emv` (read-only contactless bank card flow) and the offline lookups:
 /// lookup-tag, lookup-aid, search.
 extension NFCTool {
+    #if !targetEnvironment(macCatalyst)
 
     static func readEMV(_ call: NativeToolCall) -> Int32 {
         let message = call.value("--message") ?? "Hold your iPhone near the bank card"
@@ -175,6 +178,7 @@ extension NFCTool {
         }
         return call.ok("read-emv", output.values)
     }
+    #endif
 
     // MARK: - Lookups (no NFC session)
 
@@ -266,6 +270,7 @@ enum EMV {
         var bytes: [UInt8] { data.map { [UInt8]($0) } ?? [] }
     }
 
+    #if !targetEnvironment(macCatalyst)
     /// Sends one APDU and blocks up to 5 s for the answer.
     static func send(_ tag: any NFCISO7816Tag, _ cla: UInt8, _ ins: UInt8, _ p1: UInt8, _ p2: UInt8,
                      _ data: Data?, le: Int = 256) -> Response {
@@ -280,6 +285,7 @@ enum EMV {
         _ = done.wait(timeout: .now() + 5)
         return box.get()
     }
+    #endif
 
     private final class ResponseBox: @unchecked Sendable {
         private let lock = NSLock()

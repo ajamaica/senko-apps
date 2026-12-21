@@ -56,8 +56,9 @@ Every native dependency is built for one SDK, picked by `IOS_SDK_NAME`:
 
 | `IOS_SDK_NAME` | Builds for | Rust target |
 |---|---|---|
-| `iphoneos` (default) | a device | `aarch64-apple-ios` |
-| `iphonesimulator` | the simulator | `aarch64-apple-ios-sim` |
+| `iphoneos` (default) | an iOS device | `aarch64-apple-ios` |
+| `iphonesimulator` | the iOS simulator | `aarch64-apple-ios-sim` |
+| `maccatalyst` | macOS (Mac Catalyst, Optimized for Mac) | `aarch64-apple-ios-macabi` |
 
 All dependencies must be built for the same SDK as the app. LAME and FFmpeg write
 to one output directory, so switching SDK means building them again. The Rust core
@@ -74,12 +75,15 @@ CI_XCODEBUILD_ACTION=build-for-testing bash src/ios/ci_scripts/ci_post_clone.sh
 
 # Device build
 CI_XCODEBUILD_ACTION=archive bash src/ios/ci_scripts/ci_post_clone.sh
+
+# macOS (Mac Catalyst) build
+CI_XCODEBUILD_ACTION=maccatalyst bash src/ios/ci_scripts/ci_post_clone.sh
 ```
 
 `bash scripts/revyl/prepare.sh ios` is a shortcut for the simulator command, and
-`src/ios/ci_scripts/bitrise_prepare.sh simulator|device` is the wrapper Bitrise
-uses. The recipe also creates `src/ios/Configs/ProviderCustomization.xcconfig` from
-its example if it does not exist yet (see [Optional: Claude OAuth](#optional-claude-oauth)).
+`src/ios/ci_scripts/bitrise_prepare.sh simulator|device|maccatalyst` is the wrapper
+Bitrise uses. The recipe also creates `src/ios/Configs/ProviderCustomization.xcconfig`
+from its example if it does not exist yet (see [Optional: Claude OAuth](#optional-claude-oauth)).
 
 ### Step by step
 
@@ -125,9 +129,29 @@ Device Release builds use `release`.
 From the command line:
 
 ```sh
+# iOS Simulator
 xcodebuild -project src/ios/Senko.xcodeproj -scheme Senko \
   -destination 'platform=iOS Simulator,name=<your simulator>' build
+
+# macOS (Mac Catalyst, Optimized for Mac)
+xcodebuild -project src/ios/Senko.xcodeproj -scheme SenkoMac \
+  -destination 'platform=macOS,variant=Mac Catalyst' build
 ```
+
+For local ad-hoc signed macOS builds without a provisioning team, pass
+`CODE_SIGN_IDENTITY="-"` to `xcodebuild`. To run unit tests on macOS:
+
+```sh
+xcodebuild -project src/ios/Senko.xcodeproj -scheme SenkoMac \
+  -destination 'platform=macOS,variant=Mac Catalyst' \
+  -only-testing:SenkoTests test
+```
+
+On macOS, `Senko-macOS.entitlements` configures the macOS App Sandbox entitlements,
+and iOS-only hardware features (NFC, HealthKit, HomeKit, Motion sensors, AlarmKit,
+Live Activities, Apple Watch, AR ruler, and Live Text camera scanner) are cleanly
+disabled while all core features (Chat, Agent, Alpine Linux sandbox, Terminal, Files,
+Browser, Voice, Docs, Sheets, Slides, Photos, Videos, and Code) run natively.
 
 ### Optional: Claude OAuth
 

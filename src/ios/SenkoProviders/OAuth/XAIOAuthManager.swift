@@ -1,14 +1,18 @@
 import Foundation
 import Combine
 import UIKit
+#if !targetEnvironment(macCatalyst)
 import SafariServices
+#endif
 
 @MainActor
-final class XAIOAuthManager: NSObject, ObservableObject, SFSafariViewControllerDelegate {
+final class XAIOAuthManager: NSObject, ObservableObject {
     static let shared = XAIOAuthManager()
     @Published private(set) var isAuthenticating = false
     private var callbackServer: OAuthCallbackServer?
+    #if !targetEnvironment(macCatalyst)
     private weak var safariVC: SFSafariViewController?
+    #endif
     private let flights = OAuthRefreshSingleFlight<XAITokenStorage>()
     private let logger = AppLogger(category: "XAIOAuth")
 
@@ -26,7 +30,9 @@ final class XAIOAuthManager: NSObject, ObservableObject, SFSafariViewControllerD
         defer {
             isAuthenticating = false
             callbackServer?.stop()
+            #if !targetEnvironment(macCatalyst)
             safariVC?.dismiss(animated: true)
+            #endif
         }
         let discovery = try await XAIOAuthWire.discover()
         let verifier = try OAuthPKCE.randomBytes(count: 32).map { String(format: "%02x", $0) }.joined()
@@ -76,6 +82,9 @@ final class XAIOAuthManager: NSObject, ObservableObject, SFSafariViewControllerD
     }
     private func stored(_ id: String) -> XAITokenStorage? { ProviderKeychainHelper.loadOAuthToken(instanceId: id, as: XAITokenStorage.self) }
     private func presentSafariViewController(url: URL) {
+        #if targetEnvironment(macCatalyst)
+        UIApplication.shared.open(url)
+        #else
         let browser = SFSafariViewController(url: url)
         browser.delegate = self
         safariVC = browser
@@ -83,8 +92,14 @@ final class XAIOAuthManager: NSObject, ObservableObject, SFSafariViewControllerD
         var presenter = scene?.windows.first(where: \.isKeyWindow)?.rootViewController
         while let presented = presenter?.presentedViewController { presenter = presented }
         presenter?.present(browser, animated: true)
+        #endif
     }
+}
+
+#if !targetEnvironment(macCatalyst)
+extension XAIOAuthManager: SFSafariViewControllerDelegate {
     nonisolated func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
         Task { @MainActor [weak self] in self?.callbackServer?.stop() }
     }
 }
+#endif

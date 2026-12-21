@@ -85,6 +85,15 @@ final class BackgroundSettingsModel: ObservableObject {
     }
     var notificationStatusLabel: String {
         guard notificationStatusLoaded else { return "Checking device access…" }
+        #if targetEnvironment(macCatalyst)
+        switch notificationAccess.status {
+        case .authorized: return "Allowed. Review alerts in System Settings."
+        case .provisional, .ephemeral: return "Quiet delivery. Review alerts in System Settings."
+        case .denied: return "Blocked in System Settings. Click to review."
+        case .notDetermined: return "Not enabled yet. Click to allow notifications."
+        @unknown default: return "Review access in System Settings."
+        }
+        #else
         switch notificationAccess.status {
         case .authorized: return "Allowed. Review alerts in iOS Settings."
         case .provisional, .ephemeral: return "Quiet delivery. Review alerts in iOS Settings."
@@ -92,6 +101,7 @@ final class BackgroundSettingsModel: ObservableObject {
         case .notDetermined: return "Not enabled yet. Tap to allow notifications."
         @unknown default: return "Review access in iOS Settings."
         }
+        #endif
     }
 
     func refreshNotificationStatus() async {

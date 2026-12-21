@@ -2,7 +2,9 @@ import SwiftUI
 import AVFoundation
 import Combine
 import Translation
+#if !targetEnvironment(macCatalyst)
 import ActivityKit
+#endif
 
 private let voiceLogger = AppLogger(category: "Voice")
 
@@ -11,6 +13,7 @@ private let voiceLogger = AppLogger(category: "Voice")
 /// canvas, in the style of Apple Translate.
 struct SenkoVoiceView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.senkoIsStandaloneWindow) private var isStandaloneWindow
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("voice.selectedTab") private var tabRaw = VoiceWorkspaceMode.translate.rawValue
     @StateObject private var meeting = VoiceWorkspaceModel(mode: .meeting)
@@ -109,7 +112,7 @@ struct SenkoVoiceView: View {
 
     private var topBar: some View {
         HStack(spacing: SenkoSpace.s8) {
-            if !sideRail { closeButton }
+            if !sideRail && !isStandaloneWindow { closeButton }
             Text(tab.title).senkoType(.headline).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
@@ -1559,6 +1562,7 @@ final class MeetingRecordingActivity {
     /// Set by the meeting model; the Live Activity's Stop button calls it
     /// (`StopMeetingRecordingIntent.perform()`, in this process).
     var onStop: (() -> Void)?
+    #if !targetEnvironment(macCatalyst)
     private var activity: Activity<MeetingRecordingAttributes>?
 
     private init() {
@@ -1593,6 +1597,11 @@ final class MeetingRecordingActivity {
                                dismissalPolicy: away ? .after(.now.addingTimeInterval(600)) : .immediate)
         }
     }
+    #else
+    private init() {}
+    func start(title: String) {}
+    func end() {}
+    #endif
 }
 
 // MARK: - Model

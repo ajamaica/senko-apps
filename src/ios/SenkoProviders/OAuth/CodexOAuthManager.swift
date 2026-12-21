@@ -2,7 +2,9 @@ import Foundation
 import Combine
 import Security
 import UIKit
+#if !targetEnvironment(macCatalyst)
 import SafariServices
+#endif
 
 struct CodexTokenStorage: Codable, Sendable, RefreshableOAuthToken {
     var accessToken: String
@@ -22,7 +24,9 @@ final class CodexOAuthManager: NSObject, ObservableObject {
     static let legacyKeychainAccount = "token"
     @Published private(set) var isAuthenticating = false
     private var callbackServer: OAuthCallbackServer?
+    #if !targetEnvironment(macCatalyst)
     private weak var safariVC: SFSafariViewController?
+    #endif
     private let flights = OAuthRefreshSingleFlight<CodexTokenStorage>()
     private let logger = AppLogger(category: "CodexOAuth")
 
@@ -39,7 +43,9 @@ final class CodexOAuthManager: NSObject, ObservableObject {
         defer {
             isAuthenticating = false
             server.stop()
+            #if !targetEnvironment(macCatalyst)
             safariVC?.dismiss(animated: true)
+            #endif
         }
         let verifier = try OAuthPKCE.randomURLString(byteCount: 64)
         let state = try OAuthPKCE.randomURLString(byteCount: 32)
@@ -92,11 +98,15 @@ final class CodexOAuthManager: NSObject, ObservableObject {
     }
     private func stored(_ id: String) -> CodexTokenStorage? { ProviderKeychainHelper.loadOAuthToken(instanceId: id, as: CodexTokenStorage.self) }
     private func presentSafariViewController(url: URL) {
+        #if targetEnvironment(macCatalyst)
+        UIApplication.shared.open(url)
+        #else
         let browser = SFSafariViewController(url: url)
         safariVC = browser
         let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
         var presenter = scene?.windows.first(where: \.isKeyWindow)?.rootViewController
         while let presented = presenter?.presentedViewController { presenter = presented }
         presenter?.present(browser, animated: true)
+        #endif
     }
 }

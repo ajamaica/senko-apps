@@ -1,4 +1,6 @@
+#if !targetEnvironment(macCatalyst)
 import FileProvider
+#endif
 import XCTest
 @testable import Senko
 
@@ -73,6 +75,7 @@ final class FileBrowserRulesTests: XCTestCase {
         XCTAssertEqual(FilePreviewText.decode(Data([0x63, 0x61, 0x66, 0xE9]), truncated: false), "café", "Latin-1 fallback")
     }
 
+    #if !targetEnvironment(macCatalyst)
     // F7
     func testFileProviderParentMapping() {
         XCTAssertEqual(FileBrowserSideEffects.fileProviderParent(forDeleted: "/var/senko/shared/foo"), NSFileProviderItemIdentifier("shared"))
@@ -95,6 +98,7 @@ final class FileBrowserRulesTests: XCTestCase {
         FileBrowserSideEffects.guestItemDeleted("/root/a.txt")
         XCTAssertEqual(box.items, [NSFileProviderItemIdentifier("shared/docs")])
     }
+    #endif
 
     // F8
     func testSessionFileMapping() {
@@ -388,12 +392,14 @@ final class FileBrowserRulesTests: XCTestCase {
     }
 }
 
+#if !targetEnvironment(macCatalyst)
 private final class SignalBox: @unchecked Sendable {
     private let lock = NSLock()
     private var stored: [NSFileProviderItemIdentifier] = []
     var items: [NSFileProviderItemIdentifier] { lock.withLock { stored } }
     func append(_ item: NSFileProviderItemIdentifier) { lock.withLock { stored.append(item) } }
 }
+#endif
 
 /// Guest-side rules through `RuntimeBrowserFiles` (F4 and §8.2, §8.6).
 final class RuntimeBrowserFilesTests: XCTestCase {

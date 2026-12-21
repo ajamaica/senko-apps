@@ -31,7 +31,9 @@ import AppIntents
         FileProviderLifecycle.register()
         AppStorageLifecycle.migrateLegacyDirectories()
         AppStorageLifecycle.logContainerPaths()
+        #if !targetEnvironment(macCatalyst)
         AppGroupChangeWatcher.shared.start()
+        #endif
         MountedFoldersManager.shared.activateAll()
         if #available(iOS 17.0, *) { Task { await SyncV2Bootstrap.startIfEnabled() } }
     }

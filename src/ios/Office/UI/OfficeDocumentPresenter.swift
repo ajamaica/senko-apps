@@ -52,6 +52,7 @@ extension EnvironmentValues {
 struct OfficeDocumentPresenter: ViewModifier {
     @ObservedObject private var deepLink = DeepLinkCoordinator.shared
     @Environment(\.senkoWindow) private var window
+    @Environment(\.openWindow) private var openWindow
     @State private var presentation = OfficePresentation()
     /// Nothing is presented while App Lock is on; it shows once after unlock (R5b fix round 2).
     @State private var gate = OfficePresentationGate()
@@ -90,7 +91,11 @@ struct OfficeDocumentPresenter: ViewModifier {
             let result = await OfficeOpenWith.importFile(request)
             done()
             if let url = result.url {
+                #if targetEnvironment(macCatalyst)
+                gate.run("document") { openWindow(value: SenkoAppWindowRoute.officeDocument(url: url)) }
+                #else
                 gate.run("document") { presentation.open(url) }
+                #endif
             } else if app == .docs {
                 OfficeOpenWithFeedback.failure(result.problem ?? AppLocalized("Senko couldn't open this file."),
                                                title: AppLocalized("Can't Open This File"))
@@ -114,7 +119,11 @@ struct OfficeDocumentPresenter: ViewModifier {
                     return
                 }
                 #endif
+                #if targetEnvironment(macCatalyst)
+                gate.run("document") { openWindow(value: SenkoAppWindowRoute.officeDocument(url: url)) }
+                #else
                 gate.run("document") { presentation.open(url) }
+                #endif
             }
             // R5: a spreadsheet opened from another app ("Open in Senko"): imported, then shown.
             .onReceive(deepLink.$pendingOfficeImport) { request in
@@ -140,7 +149,13 @@ struct OfficeDocumentPresenter: ViewModifier {
                     OfficeDocumentsView(inbox: $presentation.documentsInbox) { deepLink.pendingOfficeDocument = nil }
                 }
             }
-            .environment(\.showOfficeDocuments) { gate.run("documents") { presentation.showingDocuments = true } }
+            .environment(\.showOfficeDocuments) {
+                #if targetEnvironment(macCatalyst)
+                gate.run("documents") { openWindow(value: SenkoAppWindowRoute.office) }
+                #else
+                gate.run("documents") { presentation.showingDocuments = true }
+                #endif
+            }
             #if DEBUG
             .sheet(item: $testMarkdown, onDismiss: {
                 if let url = deepLink.pendingOfficeDocument { gate.run("document") { presentation.open(url) } }

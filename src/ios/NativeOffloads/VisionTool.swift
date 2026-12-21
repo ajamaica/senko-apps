@@ -1,5 +1,7 @@
 import CoreMedia
+#if canImport(MediaIntelligence)
 import MediaIntelligence
+#endif
 import UIKit
 import Vision
 
@@ -489,6 +491,7 @@ enum VisionTool {
 
     // MARK: - MediaIntelligence (iOS 27)
 
+    #if canImport(MediaIntelligence)
     private static func runAsyncMedia(_ work: @escaping @Sendable () async -> [String: Any]) -> [String: Any] {
         final class Box: @unchecked Sendable { var value: [String: Any] = [:] }
         let box = Box()
@@ -610,4 +613,17 @@ enum VisionTool {
             }
         }
     }
+    #else
+    private static func videoHighlights(_ videoPath: String) -> [String: Any] {
+        ["error": "MediaIntelligence is not available on Mac."]
+    }
+
+    private static func videoKeyFrame(_ videoPath: String) -> [String: Any] {
+        ["error": "MediaIntelligence is not available on Mac."]
+    }
+
+    private static func faceGroups(_ imagePaths: [String]) -> [String: Any] {
+        ["error": "MediaIntelligence is not available on Mac."]
+    }
+    #endif
 }

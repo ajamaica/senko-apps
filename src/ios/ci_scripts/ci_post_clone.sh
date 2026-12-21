@@ -5,17 +5,24 @@ set -euo pipefail
 REPOSITORY_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$REPOSITORY_ROOT"
 
-case "${CI_XCODEBUILD_ACTION:-archive}" in
-    build-for-testing) export IOS_SDK_NAME=iphonesimulator ;;
-    archive|build|analyze) export IOS_SDK_NAME=iphoneos ;;
-    test-without-building) exit 0 ;;
-    *) echo 'error: Unsupported Xcode Cloud action.' >&2; exit 1 ;;
-esac
+if [[ -z "${IOS_SDK_NAME:-}" ]]; then
+    case "${CI_XCODEBUILD_ACTION:-archive}" in
+        build-for-testing) export IOS_SDK_NAME=iphonesimulator ;;
+        archive|build|analyze) export IOS_SDK_NAME=iphoneos ;;
+        maccatalyst) export IOS_SDK_NAME=maccatalyst ;;
+        test-without-building) exit 0 ;;
+        *) echo 'error: Unsupported Xcode Cloud action.' >&2; exit 1 ;;
+    esac
+fi
 if [[ "$(uname -m)" != arm64 ]]; then
     echo 'error: Senko native dependencies require an Apple Silicon build environment.' >&2
     exit 1
 fi
-SDK_VERSION="$(xcrun --sdk "$IOS_SDK_NAME" --show-sdk-version)"
+XC_SDK="$IOS_SDK_NAME"
+if [[ "$IOS_SDK_NAME" == maccatalyst ]]; then
+    XC_SDK=macosx
+fi
+SDK_VERSION="$(xcrun --sdk "$XC_SDK" --show-sdk-version)"
 if [[ "${SDK_VERSION%%.*}" -lt 27 ]]; then
     echo 'error: Select Xcode 27 or newer in the Xcode Cloud workflow environment.' >&2
     exit 1
@@ -24,6 +31,8 @@ fi
 case "$IOS_SDK_NAME" in
     iphonesimulator) IMAGES_TARGET=aarch64-apple-ios-sim; CORE_PROFILE=fast ;;
     iphoneos) IMAGES_TARGET=aarch64-apple-ios; CORE_PROFILE=release ;;
+    maccatalyst) IMAGES_TARGET=aarch64-apple-ios-macabi; CORE_PROFILE=fast ;;
+    *) echo "error: Unsupported IOS_SDK_NAME '$IOS_SDK_NAME'." >&2; exit 1 ;;
 esac
 
 FFMPEG_KEY="$(python3 scripts/ci/native_cache.py ios-ffmpeg-key --sdk "$IOS_SDK_NAME" --sdk-version "$SDK_VERSION")"
@@ -75,7 +84,6 @@ if [[ "$NEED_CORE" -eq 1 ]]; then
         sh deps/build_senko_core_ios.sh "$IMAGES_TARGET"
 else
     echo "Reusing cached senko-core archive ($CORE_KEY)."
-    sh deps/build_senko_core_ios.sh "$IMAGES_TARGET"
 fi
 
 SEED_KEY="$(python3 scripts/ci/native_cache.py ios-seed-key)"

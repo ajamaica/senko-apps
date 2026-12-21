@@ -111,7 +111,11 @@ private final class SoundCard: UIView {
         addSubview(playButton)
 
         position.frame = CGRect(x: 46, y: 34, width: width - 100, height: 22)
+        #if targetEnvironment(macCatalyst)
+        position.tintColor = Self.accent
+        #else
         position.minimumTrackTintColor = Self.accent
+        #endif
         position.addTarget(self, action: #selector(positionMoved), for: .valueChanged)
         addSubview(position)
         position.keepsLeftToRight() // time runs left to right in every language

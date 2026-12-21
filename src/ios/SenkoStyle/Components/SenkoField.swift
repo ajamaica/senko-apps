@@ -42,6 +42,7 @@ struct SenkoField<Field: View>: View {
                     .foregroundStyle(SenkoColor.secondary).accessibilityHidden(true)
             }
             field
+                .textFieldStyle(.plain)
                 .modifier(SenkoFieldSpokenName(label: label, fieldSpeaks: fieldSpeaks))
                 .senkoType(.body)
                 .foregroundStyle(SenkoColor.ink)
@@ -108,6 +109,7 @@ struct SenkoSearchField<Field: View>: View {
                 field
             } else {
                 TextField(prompt, text: $text).focused($focused)
+                    .textFieldStyle(.plain)
                     .senkoType(.body).foregroundStyle(SenkoColor.ink)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
             }

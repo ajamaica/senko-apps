@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import FileProvider
 import UniformTypeIdentifiers
 import XCTest
@@ -449,3 +450,4 @@ final class FileProviderRulesTests: XCTestCase {
         XCTAssertEqual(try read(root.appendingPathComponent("mounted-folders.json")), "only")
     }
 }
+#endif

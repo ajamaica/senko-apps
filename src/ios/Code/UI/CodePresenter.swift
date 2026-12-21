@@ -21,6 +21,7 @@ struct CodePresenter: ViewModifier {
 private struct ActiveCodePresenter: ViewModifier {
     @ObservedObject private var links = DeepLinkCoordinator.shared
     @Environment(\.senkoWindow) private var window
+    @Environment(\.openWindow) private var openWindow
     @State private var showing = false
     @State private var inbox: URL?
     /// While App Lock is on, an agent's or card's open waits, and shows once after unlock.
@@ -28,12 +29,22 @@ private struct ActiveCodePresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.showCode) { gate.run("code") { showing = true } }
+            .environment(\.showCode) {
+                #if targetEnvironment(macCatalyst)
+                gate.run("code") { openWindow(value: SenkoAppWindowRoute.code(projectURL: nil)) }
+                #else
+                gate.run("code") { showing = true }
+                #endif
+            }
             .onReceive(links.$pendingCodeProject) { url in
                 guard let url, links.claim(.codeProject, for: window) else { return }
                 gate.run("code") {
+                    #if targetEnvironment(macCatalyst)
+                    openWindow(value: SenkoAppWindowRoute.code(projectURL: url))
+                    #else
                     inbox = url
                     showing = true
+                    #endif
                 }
             }
             .releasesHeldPresentations(gate)

@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import HealthKit
 
 /// Single-metric reads: daily sums, sample lists, sleep, cadence and the
@@ -309,3 +310,4 @@ extension HealthTool {
         return call.ok("summary", ["summaries": items, "count": items.count, "range": range(start, end)])
     }
 }
+#endif

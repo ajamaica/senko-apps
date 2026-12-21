@@ -796,7 +796,9 @@ private final class CodeInputSpy: NSObject, UITextInputDelegate {
     func selectionDidChange(_ textInput: UITextInput?) { events.append("selectionDidChange") }
     func textWillChange(_ textInput: UITextInput?) { events.append("textWillChange") }
     func textDidChange(_ textInput: UITextInput?) { events.append("textDidChange") }
+    #if !targetEnvironment(macCatalyst)
     func conversationContext(_ context: UIConversationContext?, didChange textInput: UITextInput?) {}
+    #endif
 }
 
 /// A clone that starts as id 7 and whose first poll fails.

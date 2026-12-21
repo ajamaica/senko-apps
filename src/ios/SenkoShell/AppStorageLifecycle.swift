@@ -10,9 +10,11 @@ import Foundation
         var transfers = ProviderRecoveryFiles.folders.map {
             (oldRoot.appendingPathComponent($0), AIChatViewModel.senkoAppGroupRoot.appendingPathComponent($0))
         }
+        #if !targetEnvironment(macCatalyst)
         if let group = manager.containerURL(forSecurityApplicationGroupIdentifier: "group.com.usesenko.app") {
             transfers.append((group.appendingPathComponent("SenkoShared"), AIChatViewModel.senkoSharedPersistentDir))
         }
+        #endif
         for (source, destination) in transfers {
             guard source.resolvingSymlinksInPath() != destination.resolvingSymlinksInPath(),
                   manager.fileExists(atPath: source.path) else { continue }

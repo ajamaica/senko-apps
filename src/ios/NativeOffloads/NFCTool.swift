@@ -1,4 +1,6 @@
+#if !targetEnvironment(macCatalyst)
 import CoreNFC
+#endif
 import Foundation
 
 /// `apple-nfc`: NDEF reading and writing, raw tag access (MIFARE, ISO 7816,
@@ -114,6 +116,13 @@ enum NFCTool {
         }
         switch subcommand {
         case "status": return status(call)
+        case "lookup-tag": return lookupTag(call)
+        case "lookup-aid": return lookupAID(call)
+        case "search": return search(call)
+        #if targetEnvironment(macCatalyst)
+        case "scan", "write", "tag-info", "tag-read", "tag-write", "apdu", "felica", "read-emv":
+            return call.fail(subcommand, .notAvailable, "NFC is not available on Mac.", exit: NativeTool.Exit.notAvailable)
+        #else
         case "scan": return scan(call)
         case "write": return write(call)
         case "tag-info": return tagInfo(call)
@@ -122,9 +131,7 @@ enum NFCTool {
         case "apdu": return apdu(call)
         case "felica": return feliCa(call)
         case "read-emv": return readEMV(call)
-        case "lookup-tag": return lookupTag(call)
-        case "lookup-aid": return lookupAID(call)
-        case "search": return search(call)
+        #endif
         default:
             _ = call.help(help)
             return call.usage(subcommand, "Unknown command '\(subcommand)'. Valid: status, scan, write, tag-info, tag-read, tag-write, apdu, felica, read-emv, lookup-tag, lookup-aid, search.")
@@ -182,7 +189,11 @@ enum NFCTool {
     // MARK: - NDEF
 
     private static func status(_ call: NativeToolCall) -> Int32 {
+        #if targetEnvironment(macCatalyst)
+        let available = false
+        #else
         let available = NFCNDEFReaderSession.readingAvailable
+        #endif
         return call.ok("status", [
             "nfc_available": available,
             "ndef_supported": available,
@@ -193,6 +204,8 @@ enum NFCTool {
                 : "NFC is not available on this device (requires iPhone 7+).",
         ])
     }
+
+    #if !targetEnvironment(macCatalyst)
 
     /// --timeout for scan/write: anything outside (0, 120] falls back to 30.
     private static func ndefTimeout(_ call: NativeToolCall) -> Double {
@@ -285,8 +298,10 @@ enum NFCTool {
             "hint": "Write successful. Use 'apple-nfc scan' to verify.",
         ])
     }
+    #endif
 }
 
+#if !targetEnvironment(macCatalyst)
 /// One NDEF reader session: reads the first tag's records, or writes `message` to it.
 private final class NDEFReader: NSObject, NFCNDEFReaderSessionDelegate, @unchecked Sendable {
     let semaphore = DispatchSemaphore(value: 0)
@@ -432,3 +447,4 @@ private final class NDEFReader: NSObject, NFCNDEFReaderSessionDelegate, @uncheck
         return dict
     }
 }
+#endif

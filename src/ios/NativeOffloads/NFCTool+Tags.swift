@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import CoreNFC
 import Foundation
 
@@ -574,3 +575,4 @@ final class NFCFlag: @unchecked Sendable {
         set { lock.lock(); stored = newValue; lock.unlock() }
     }
 }
+#endif

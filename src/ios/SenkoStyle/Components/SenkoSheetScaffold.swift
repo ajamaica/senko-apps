@@ -80,6 +80,7 @@ struct SenkoSheetScaffold<Content: View, Footer: View>: View {
         .tint(SenkoColor.ember).foregroundStyle(SenkoColor.ink)
         .presentationBackground(SenkoColor.paper)
         .presentationDragIndicator(close == nil && !titleInBody ? .hidden : .visible)
+        .senkoMacSheet(width: 540, height: 460, minWidth: 440, minHeight: 320)
     }
 }
 

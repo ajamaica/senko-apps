@@ -99,7 +99,7 @@ enum SheetsPDF {
                 if let error { failed(String(format: AppLocalized("Senko couldn't print this spreadsheet: %@"), error.localizedDescription)) }
             }
         }
-        if let source, let view, UIDevice.current.userInterfaceIdiom == .pad {
+        if let source, let view, UIDevice.current.userInterfaceIdiom == .pad || UIDevice.current.userInterfaceIdiom == .mac {
             controller.present(from: source, in: view, animated: true, completionHandler: done)
         } else {
             controller.present(animated: true, completionHandler: done)

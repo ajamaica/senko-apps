@@ -49,8 +49,19 @@ enum SenkoPaths {
     /// MCP configs hold credentials, so they stay in the private config folder.
     static var mcpServers: URL { configRoot.appendingPathComponent("mcp-servers", isDirectory: true) }
 
-    private static func appGroup(_ name: String) -> URL {
+    /// Writable container root shared with extensions on iOS, or an app-sandboxed
+    /// folder on Mac Catalyst (where macOS returns an unwritable Group Containers
+    /// path unless a team-prefixed provisioning profile is present).
+    static var containerRoot: URL {
+        #if targetEnvironment(macCatalyst)
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+            .appendingPathComponent("SenkoAppGroup", isDirectory: true)
+        #else
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: SharedContainerStore.appGroupID)!
-            .appendingPathComponent(name, isDirectory: true)
+        #endif
+    }
+
+    private static func appGroup(_ name: String) -> URL {
+        containerRoot.appendingPathComponent(name, isDirectory: true)
     }
 }

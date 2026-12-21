@@ -30,6 +30,9 @@ struct SenkoChip: View {
     private var showsLabel = true
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
+    #if targetEnvironment(macCatalyst)
+    @State private var hovered = false
+    #endif
 
     init(_ title: LocalizedStringKey, systemImage: String, isSelected: Bool, action: @escaping () -> Void) {
         self.init(title: Text(title), icon: Self.symbol(systemImage), isSelected: isSelected, action: action)
@@ -96,7 +99,12 @@ struct SenkoChip: View {
             .foregroundStyle(SenkoColor.ink)
             .padding(.horizontal, SenkoSpace.s8)
             .frame(minHeight: Self.statusHeight)
+            #if targetEnvironment(macCatalyst)
+            .background(hovered ? SenkoColor.raised : SenkoColor.surface, in: Capsule())
+            .onHover { hovered = $0 }
+            #else
             .background(SenkoColor.surface, in: Capsule())
+            #endif
             .overlay(Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular))
             .contentShape(Capsule())
         }
@@ -110,7 +118,12 @@ struct SenkoChip: View {
                 .foregroundStyle(SenkoColor.ink)
                 .padding(SenkoSpace.s8)
                 .frame(minHeight: SenkoControl.Action.compactHeight)
+                #if targetEnvironment(macCatalyst)
+                .background(isSelected ? selectedFill : hovered ? SenkoColor.raised : SenkoColor.surface, in: chipOutline)
+                .onHover { hovered = $0 }
+                #else
                 .background(isSelected ? selectedFill : SenkoColor.surface, in: chipOutline)
+                #endif
                 .overlay { if !isSelected { chipOutline.strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular) } }
                 .chipDrawnAnchor()
                 .frame(minHeight: SenkoControl.hitArea)
@@ -153,7 +166,12 @@ struct SenkoChip: View {
             .padding(.horizontal, compact ? SenkoSpace.s10 : SenkoSpace.s14)
             .padding(.vertical, SenkoSpace.s8)
             .frame(minHeight: compact ? SenkoControl.Action.compactHeight : SenkoControl.hitArea)
+            #if targetEnvironment(macCatalyst)
+            .background(isSelected ? selectedFill : hovered ? SenkoColor.raised : SenkoColor.surface, in: chipOutline)
+            .onHover { hovered = $0 }
+            #else
             .background(isSelected ? selectedFill : SenkoColor.surface, in: chipOutline)
+            #endif
             .overlay { if !isSelected { chipOutline.strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular) } }
             .chipDrawnAnchor()
             .frame(minWidth: SenkoControl.hitArea, minHeight: SenkoControl.hitArea)
@@ -187,6 +205,9 @@ private struct SenkoChipButtonBody: View {
     let fillsWidth: Bool
     let configuration: ButtonStyleConfiguration
     @Environment(\.isEnabled) private var enabled
+    #if targetEnvironment(macCatalyst)
+    @State private var hovered = false
+    #endif
 
     var body: some View {
         configuration.label
@@ -194,7 +215,12 @@ private struct SenkoChipButtonBody: View {
             .foregroundStyle(SenkoColor.ink)
             .padding(.horizontal, SenkoChipButtonStyle.sidePadding).padding(.vertical, SenkoSpace.s8)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: SenkoControl.hitArea)
+            #if targetEnvironment(macCatalyst)
+            .background(configuration.isPressed || hovered ? SenkoColor.raised : SenkoColor.surface, in: chipOutline)
+            .onHover { hovered = $0 }
+            #else
             .background(configuration.isPressed ? SenkoColor.raised : SenkoColor.surface, in: chipOutline)
+            #endif
             .overlay { chipOutline.strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular) }
             .contentShape(chipOutline)
             .opacity(enabled ? 1 : SenkoOpacity.disabled)

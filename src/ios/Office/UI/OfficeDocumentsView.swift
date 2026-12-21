@@ -11,6 +11,9 @@ struct OfficeDocumentsView: View {
     /// The inbox's document closed (the presenter clears the request).
     var inboxClosed: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.senkoIsStandaloneWindow) private var isStandaloneWindow
+    @Environment(\.senkoCloseWindow) private var closeWindow
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.scenePhase) private var scenePhase
     @State private var model = OfficeDocumentsModel()
     @State private var choosingTemplate = false
@@ -58,15 +61,81 @@ struct OfficeDocumentsView: View {
     }
 
     var body: some View {
+        baseBody
+            .sheet(item: $sharing) { document in
+                DocumentExportView(fileURL: document.url)
+                    .senkoMacSheet(width: 480, height: 420)
+            }
+            .sheet(item: $renaming, onDismiss: {
+                if let request = pendingRename {
+                    pendingRename = nil
+                    model.rename(url: request.document.url, to: request.title)
+                }
+            }) { document in
+                OfficeRenameSheet(title: document.url.deletingPathExtension().lastPathComponent) { title in
+                    pendingRename = (document, title)
+                }
+                .senkoMacSheet(width: 440, height: 280, minWidth: 380, minHeight: 240)
+            }
+            .alert(deleting.map { DocumentStore.Kind.of($0.url) == .spreadsheets } == true ? "Delete Spreadsheet?" : "Delete Document?",
+                   isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                   presenting: deleting) { document in
+                Button("Delete", role: .destructive) { model.delete(document) }
+                Button("Cancel", role: .cancel) {}
+            } message: { document in
+                Text("“\(document.title)” will be deleted. This can't be undone.")
+            }
+            #if !targetEnvironment(macCatalyst)
+            // Slides: its editor, rename and delete. A second full-screen cover can't sit on the same view.
+            .background {
+                Color.clear.fullScreenCover(item: $openedDeck, onDismiss: {
+                    Task { await model.refreshPresentations() }
+                }) { deck in
+                    DeckScreen(initialProject: deck.id, audioSession: DeckPresenter.appAudioSession)
+                }
+            }
+            #endif
+            .sheet(item: $renamingDeck, onDismiss: {
+                if let request = pendingDeckRename {
+                    pendingDeckRename = nil
+                    Task { await model.renamePresentation(request.project, to: request.title) }
+                }
+            }) { project in
+                OfficeRenameSheet(title: project.title, heading: "Rename Presentation") { title in
+                    pendingDeckRename = (project, title)
+                }
+                .senkoMacSheet(width: 440, height: 280, minWidth: 380, minHeight: 240)
+            }
+            .alert("Delete Presentation?",
+                   isPresented: Binding(get: { deletingDeck != nil }, set: { if !$0 { deletingDeck = nil } }),
+                   presenting: deletingDeck) { project in
+                Button("Delete", role: .destructive) { Task { await model.deletePresentation(project) } }
+                Button("Cancel", role: .cancel) {}
+            } message: { project in
+                Text("“\(project.title)” will be deleted. This can't be undone.")
+            }
+            .alert("Can't Do That", isPresented: Binding(get: { model.errorMessage != nil },
+                                                        set: { if !$0 { model.errorMessage = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(model.errorMessage ?? "")
+            }
+    }
+
+    private var baseBody: some View {
         NavigationStack {
             content
                 // D2 (review M-1): WordCraft warms up when Office opens, as on Android, not for every launch.
                 .task { DocsEditorSetup.warmUp() }
                 .senkoNavigationTitle(model.tab == .docs ? Text("Documents") : model.tab == .sheets ? Text("Spreadsheets") : Text("Presentations"))
+                #if targetEnvironment(macCatalyst)
+                .toolbarBackground(SenkoColor.paper, for: .navigationBar)
+                .toolbarBackground(.visible, for: .navigationBar)
+                #endif
                 .toolbar {
                     // Close and New move to the Duo's side rail on its outer display (see `sideRailActions`).
                     ToolbarItem(placement: .topBarLeading) {
-                        if !sideRail { closeButton }
+                        if !sideRail && !isStandaloneWindow { closeButton }
                     }.sharedBackgroundVisibility(.hidden)
                     ToolbarItem(placement: .topBarTrailing) {
                         if !sideRail { addMenu }
@@ -102,12 +171,25 @@ struct OfficeDocumentsView: View {
                 pendingTemplate = template
                 choosingTemplate = false
             }
+            .senkoMacSheet(width: 560, height: 520)
         }
         .fileImporter(isPresented: $importing,
                       allowedContentTypes: importingAsSpreadsheet ? Self.textSpreadsheetTypes : Self.importTypes) { result in
             guard case .success(let source) = result else { return }
             picked(source, asSpreadsheet: importingAsSpreadsheet)
         }
+        #if targetEnvironment(macCatalyst)
+        .onChange(of: opened?.url) { _, url in
+            guard let url else { return }
+            opened = nil
+            openWindow(value: SenkoAppWindowRoute.officeDocument(url: url))
+        }
+        .onChange(of: openedDeck?.id) { _, id in
+            guard let id else { return }
+            openedDeck = nil
+            openWindow(value: SenkoAppWindowRoute.deck(projectId: id, opensAsk: false))
+        }
+        #else
         .fullScreenCover(item: $opened, onDismiss: {
             model.refresh()
             if openedFromInbox {
@@ -118,59 +200,7 @@ struct OfficeDocumentsView: View {
         }) { document in
             OfficeFileScreen(url: document.url) { opened = nil }
         }
-        .sheet(item: $sharing) { document in
-            DocumentExportView(fileURL: document.url)
-        }
-        .sheet(item: $renaming, onDismiss: {
-            if let request = pendingRename {
-                pendingRename = nil
-                model.rename(url: request.document.url, to: request.title)
-            }
-        }) { document in
-            OfficeRenameSheet(title: document.url.deletingPathExtension().lastPathComponent) { title in
-                pendingRename = (document, title)
-            }
-        }
-        .alert(deleting.map { DocumentStore.Kind.of($0.url) == .spreadsheets } == true ? "Delete Spreadsheet?" : "Delete Document?",
-               isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-               presenting: deleting) { document in
-            Button("Delete", role: .destructive) { model.delete(document) }
-            Button("Cancel", role: .cancel) {}
-        } message: { document in
-            Text("“\(document.title)” will be deleted. This can't be undone.")
-        }
-        // Slides: its editor, rename and delete. A second full-screen cover can't sit on the same view.
-        .background {
-            Color.clear.fullScreenCover(item: $openedDeck, onDismiss: {
-                Task { await model.refreshPresentations() }
-            }) { deck in
-                DeckScreen(initialProject: deck.id, audioSession: DeckPresenter.appAudioSession)
-            }
-        }
-        .sheet(item: $renamingDeck, onDismiss: {
-            if let request = pendingDeckRename {
-                pendingDeckRename = nil
-                Task { await model.renamePresentation(request.project, to: request.title) }
-            }
-        }) { project in
-            OfficeRenameSheet(title: project.title, heading: "Rename Presentation") { title in
-                pendingDeckRename = (project, title)
-            }
-        }
-        .alert("Delete Presentation?",
-               isPresented: Binding(get: { deletingDeck != nil }, set: { if !$0 { deletingDeck = nil } }),
-               presenting: deletingDeck) { project in
-            Button("Delete", role: .destructive) { Task { await model.deletePresentation(project) } }
-            Button("Cancel", role: .cancel) {}
-        } message: { project in
-            Text("“\(project.title)” will be deleted. This can't be undone.")
-        }
-        .alert("Can't Do That", isPresented: Binding(get: { model.errorMessage != nil },
-                                                    set: { if !$0 { model.errorMessage = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.errorMessage ?? "")
-        }
+        #endif
     }
 
     /// An X like Voice, Camera and Files: every screen Home opens closes the same way.
@@ -178,6 +208,9 @@ struct OfficeDocumentsView: View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }.buttonStyle(.plain)
             .accessibilityLabel("Close")
             .accessibilityIdentifier("office.close")
+            #if targetEnvironment(macCatalyst)
+            .keyboardShortcut(.escape, modifiers: [])
+            #endif
     }
 
     private var addMenu: some View {

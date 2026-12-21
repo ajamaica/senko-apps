@@ -2,7 +2,9 @@ import AuthenticationServices
 import CryptoKit
 import Foundation
 import Network
+#if !targetEnvironment(macCatalyst)
 import SafariServices
+#endif
 import Security
 import UIKit
 
@@ -20,10 +22,10 @@ struct MCPKeychainOperations: @unchecked Sendable {
     var delete: ([String: Any]) -> OSStatus
 
     static let system = Self(
-        copy: { query, result in SecItemCopyMatching(query as CFDictionary, &result) },
-        add: { SecItemAdd($0 as CFDictionary, nil) },
-        update: { SecItemUpdate($0 as CFDictionary, $1 as CFDictionary) },
-        delete: { SecItemDelete($0 as CFDictionary) })
+        copy: { query, result in SenkoKeychain.copyMatching(query, &result) },
+        add: { SenkoKeychain.add($0) },
+        update: { SenkoKeychain.update($0, $1) },
+        delete: { SenkoKeychain.delete($0) })
 }
 
 @MainActor
@@ -290,7 +292,9 @@ final class MCPOAuthController: NSObject {
     // MARK: - Authorization
 
     private var activeSession: ASWebAuthenticationSession?
+    #if !targetEnvironment(macCatalyst)
     private var activeSafari: SFSafariViewController?
+    #endif
     private var loopback: LoopbackCallbackServer?
 
     /// Signs in: browser consent, callback, token exchange, then the tokens
@@ -438,6 +442,9 @@ final class MCPOAuthController: NSObject {
         }
         try await server.start()
 
+        #if targetEnvironment(macCatalyst)
+        _ = await UIApplication.shared.open(url)
+        #else
         let safari = SFSafariViewController(url: url)
         safari.delegate = self
         activeSafari = safari
@@ -448,6 +455,7 @@ final class MCPOAuthController: NSObject {
                 activeSafari = nil
             }
         }
+        #endif
 
         let timeout = Task { @MainActor [weak server] in
             try? await Task.sleep(nanoseconds: UInt64(Self.callbackTimeout * 1_000_000_000))
@@ -479,6 +487,7 @@ extension MCPOAuthController: ASWebAuthenticationPresentationContextProviding {
     }
 }
 
+#if !targetEnvironment(macCatalyst)
 extension MCPOAuthController: SFSafariViewControllerDelegate {
     /// Closing the in-app browser cancels a loopback sign-in.
     nonisolated func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
@@ -488,6 +497,7 @@ extension MCPOAuthController: SFSafariViewControllerDelegate {
         }
     }
 }
+#endif
 
 private extension Data {
     var base64URLEncoded: String {
