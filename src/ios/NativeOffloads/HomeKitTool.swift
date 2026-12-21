@@ -1,4 +1,7 @@
+#if !targetEnvironment(macCatalyst)
 import HomeKit
+#endif
+import Foundation
 
 /// `apple-homekit`: list, search, read and control HomeKit accessories and scenes.
 ///
@@ -76,6 +79,10 @@ enum HomeKitTool {
 
     static func run(_ call: NativeToolCall) -> Int32 {
         if call.wantsHelp { return call.help(help) }
+        #if targetEnvironment(macCatalyst)
+        return call.fail(call.subcommand ?? "homekit", .notAvailable,
+                         "HomeKit is not available on Mac.", exit: NativeTool.Exit.notAvailable)
+        #else
         if let refused = call.refuseInBackgroundCheck() { return refused }
         guard let command = call.subcommand else {
             _ = call.help(help)
@@ -92,7 +99,10 @@ enum HomeKitTool {
             _ = call.help(help)
             return call.usage(command, "Unknown command '\(command)'. Valid commands: list, search, get, set, scenes, trigger. Use --help for details.")
         }
+        #endif
     }
+
+    #if !targetEnvironment(macCatalyst)
 
     // MARK: - Home manager
 
@@ -532,6 +542,7 @@ enum HomeKitTool {
         return call.ok("trigger", ["scene": scene.name, "home": home.name, "triggered": true,
                                    "action_count": scene.actions.count])
     }
+    #endif
 }
 
 /// Completion result handed from a HomeKit callback to the waiting handler thread.

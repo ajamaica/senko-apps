@@ -1,5 +1,6 @@
 import QuickLook
 import SwiftUI
+import UniformTypeIdentifiers
 import WebKit
 
 /// How a file is shown (§8.7), chosen by the lowercased extension of the link-resolved file.
@@ -20,8 +21,18 @@ enum FilePreviewKind: Equatable {
         "dockerfile", "makefile", "readme", "license", "licence", "changelog", "authors", "copying", "notice", "todo",
     ]
 
+    static func defaultCanQuickLook(_ url: URL) -> Bool {
+        #if targetEnvironment(macCatalyst)
+        guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
+        let supported: [UTType] = [.pdf, .image, .audiovisualContent, .rtf, .rtfd, .spreadsheet, .presentation, .usd, .usdz]
+        return supported.contains { type.conforms(to: $0) }
+        #else
+        return QLPreviewController.canPreview(url as NSURL)
+        #endif
+    }
+
     static func resolve(_ url: URL, isDirectory: Bool,
-                        canQuickLook: (URL) -> Bool = { QLPreviewController.canPreview($0 as NSURL) }) -> FilePreviewKind {
+                        canQuickLook: (URL) -> Bool = FilePreviewKind.defaultCanQuickLook) -> FilePreviewKind {
         guard !isDirectory else { return .info }
         let resolved = url.resolvingSymlinksInPath()
         let ext = resolved.pathExtension.lowercased()

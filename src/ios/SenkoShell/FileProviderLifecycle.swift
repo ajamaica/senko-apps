@@ -1,9 +1,13 @@
 import Foundation
+#if !targetEnvironment(macCatalyst)
 import FileProvider
+#endif
 
 @MainActor enum FileProviderLifecycle {
+    #if !targetEnvironment(macCatalyst)
     static let domain = NSFileProviderDomain(
         identifier: NSFileProviderDomainIdentifier(rawValue: "com.usesenko.app.files"), displayName: "Senko")
+    #endif
     private static let generation = 3
     private static let generationKey = "fileProviderResetGeneration"
     private static let log = AppLogger(category: "FileProvider lifecycle")
@@ -20,12 +24,14 @@ import FileProvider
     }
 
     static func signal() {
+        #if !targetEnvironment(macCatalyst)
         guard let manager = NSFileProviderManager(for: domain) else { return }
         for item in [NSFileProviderItemIdentifier.rootContainer, .workingSet] {
             manager.signalEnumerator(for: item) { error in
                 if let error { log.error("FileProvider refresh failed: \(error.localizedDescription)") }
             }
         }
+        #endif
     }
 
     private static func reconcile() async throws {
@@ -34,6 +40,9 @@ import FileProvider
         try await disk { try prepare(root: root, backup: backup) }
         SoulStore.ensureExists()
         SoulStore.refreshCache()
+        #if targetEnvironment(macCatalyst)
+        try await finishRecovery(root: root, backup: backup)
+        #else
         let domains = try await registeredDomains()
         let registered = domains.contains { $0.identifier == domain.identifier }
         if registered, UserDefaults.standard.integer(forKey: generationKey) < generation {
@@ -54,6 +63,7 @@ import FileProvider
             try await add()
             try await finishRecovery(root: root, backup: backup)
         }
+        #endif
     }
 
     private static func finishRecovery(root: URL, backup: URL) async throws {
@@ -92,6 +102,7 @@ import FileProvider
         try await Task.detached(priority: .utility, operation: operation).value
     }
 
+    #if !targetEnvironment(macCatalyst)
     private static func registeredDomains() async throws -> [NSFileProviderDomain] {
         try await withCheckedThrowingContinuation { continuation in
             NSFileProviderManager.getDomainsWithCompletionHandler { domains, error in
@@ -120,4 +131,5 @@ import FileProvider
             else { NSFileProviderManager.remove(domain, completionHandler: completion) }
         }
     }
+    #endif
 }

@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import HealthKit
 
 /// `dashboard [--days N] [--block]`: reads every dashboard metric, then
@@ -120,3 +121,4 @@ extension HealthTool {
                               goal: summary.appleStandHoursGoal.doubleValue(for: count)))
     }
 }
+#endif

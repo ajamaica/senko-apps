@@ -45,10 +45,10 @@ struct LaunchWindowPolicy {
         return windows.filter { !$0.isConnected }.map(\.id)
     }
 
-    /// iPad only: Info.plist turns multiple scenes on, so `supportsMultipleScenes` is also true on
-    /// iPhone and the fold, which show one window.
+    /// iPad and Mac only: Info.plist turns multiple scenes on, so `supportsMultipleScenes` is also
+    /// true on iPhone and the fold, which show one window.
     static func supportsMultipleWindows(idiom: UIUserInterfaceIdiom, scenesEnabled: Bool) -> Bool {
-        idiom == .pad && scenesEnabled
+        (idiom == .pad || idiom == .mac) && scenesEnabled
     }
 
     /// Last check before a window is dismissed: with no other kept window it adopts instead, so the app never ends up with none.

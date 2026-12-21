@@ -1,6 +1,8 @@
 import SwiftUI
+#if !targetEnvironment(macCatalyst)
 import ARKit
 import RealityKit
+#endif
 import Combine
 
 /// Live AR ruler state. The controller owns the session; SwiftUI only sees summarized values.
@@ -13,9 +15,13 @@ final class SenkoARMeasureModel {
     /// Distance from the open line's end to the reticle, in meters.
     private(set) var liveMeters: Double?
     private(set) var trackingHint: String?
+    #if !targetEnvironment(macCatalyst)
     @ObservationIgnored weak var controller: SenkoARMeasureController?
 
     static var isSupported: Bool { ARWorldTrackingConfiguration.isSupported }
+    #else
+    static var isSupported: Bool { false }
+    #endif
 
     var liveReadout: String? {
         if let liveMeters { return CameraARRuler.format(meters: liveMeters, metric: metric) }
@@ -24,15 +30,23 @@ final class SenkoARMeasureModel {
     }
 
     func addPoint() {
+        #if !targetEnvironment(macCatalyst)
         guard let point = controller?.currentPoint else { return }
         ruler.add(point)
         SenkoHaptics.play(.lightTap)
+        #endif
     }
 
     func finishLine() { ruler.finishLine(); liveMeters = nil }
     func undo() { ruler.undo() }
     func reset() { ruler.reset(); liveMeters = nil }
-    func snapshot() async -> UIImage? { await controller?.snapshot() }
+    func snapshot() async -> UIImage? {
+        #if !targetEnvironment(macCatalyst)
+        await controller?.snapshot()
+        #else
+        nil
+        #endif
+    }
 
     fileprivate func report(surface: Bool, live: Double?, hint: String?) {
         if surfaceFound != surface { surfaceFound = surface }
@@ -42,6 +56,12 @@ final class SenkoARMeasureModel {
     }
 }
 
+#if targetEnvironment(macCatalyst)
+struct SenkoARMeasureView: View {
+    let model: SenkoARMeasureModel
+    var body: some View { EmptyView() }
+}
+#else
 struct SenkoARMeasureView: UIViewControllerRepresentable {
     let model: SenkoARMeasureModel
     func makeUIViewController(context: Context) -> SenkoARMeasureController {
@@ -250,3 +270,4 @@ final class SenkoARMeasureController: UIViewController {
         }
     }
 }
+#endif

@@ -122,8 +122,8 @@ enum BackupLegacyRemoteCleanup {
         guard !defaults.bool(forKey: doneKey) else { return }
         defaults.removeObject(forKey: remotesKey)
         try? FileManager.default.removeItem(at: FileManager.default.temporaryDirectory.appendingPathComponent("rclone-ephemeral.conf"))
-        let status = SecItemDelete([kSecClass as String: kSecClassGenericPassword,
-                                    kSecAttrService as String: keychainService] as CFDictionary)
+        let status = SenkoKeychain.delete([kSecClass as String: kSecClassGenericPassword,
+                                           kSecAttrService as String: keychainService])
         if status == errSecSuccess || status == errSecItemNotFound {
             defaults.set(true, forKey: doneKey)
         } else {

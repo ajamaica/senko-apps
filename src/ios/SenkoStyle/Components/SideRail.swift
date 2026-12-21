@@ -73,11 +73,13 @@ extension WindowMetrics {
     /// centred under them rather than in the middle of the rail.
     @MainActor static func sideRailSlot(_ window: UIWindow) -> CGRect {
         let bounds = window.bounds
+        #if !targetEnvironment(macCatalyst)
         if #available(iOS 27.1, *), window.safeAreaInsets.right > 0 {
             let insets = window.edgeInsets(for: .bar(onEdge: UIRectEdge.right, extent: sideRailItemExtent))
             let slot = bounds.inset(by: insets)
             if insets.top > 0, slot.width > 0 { return CGRect(x: slot.minX, y: slot.minY, width: slot.width, height: sideRailItemExtent) }
         }
+        #endif
         // Measured on the Duo simulator without a Live Activity: 24pt in from the right edge, 174pt down.
         return CGRect(x: bounds.width - 24 - sideRailItemExtent, y: 174, width: sideRailItemExtent, height: sideRailItemExtent)
     }
@@ -121,6 +123,7 @@ private struct SideRailSlotReader: UIViewRepresentable {
         }
 
         private func pinMarker() {
+            #if !targetEnvironment(macCatalyst)
             guard marker == nil, let window, #available(iOS 27.1, *) else { return }
             guard window.safeAreaInsets.right > 0 else { return }
             let marker = UIView()
@@ -135,6 +138,7 @@ private struct SideRailSlotReader: UIViewRepresentable {
                 marker.heightAnchor.constraint(equalToConstant: 0),
             ])
             self.marker = marker
+            #endif
         }
 
         private func report() {
@@ -192,6 +196,9 @@ private struct SenkoSheetCloseButton: ViewModifier {
     @ViewBuilder private var button: some View {
         let close = Button(action: action) { SenkoCircleLabel(symbol: "xmark") }
             .buttonStyle(.plain).accessibilityLabel(label)
+            #if targetEnvironment(macCatalyst)
+            .keyboardShortcut(.escape, modifiers: [])
+            #endif
         if let accessibilityID { close.accessibilityIdentifier(accessibilityID) } else { close }
     }
 }

@@ -13,6 +13,7 @@ extension EnvironmentValues {
 struct VideosPresenter: ViewModifier {
     @ObservedObject private var links = DeepLinkCoordinator.shared
     @Environment(\.senkoWindow) private var window
+    @Environment(\.openWindow) private var openWindow
     @State private var showing = false
     @State private var inbox: UUID?
     /// A video shared with "Open in Senko" that this window took.
@@ -20,12 +21,22 @@ struct VideosPresenter: ViewModifier {
     /// Nothing presents while App Lock is on (R5b).
     @State private var gate = OfficePresentationGate()
     func body(content: Content) -> some View {
-        content.environment(\.showVideos) { gate.run("videos") { showing = true } }
+        content.environment(\.showVideos) {
+            #if targetEnvironment(macCatalyst)
+            gate.run("videos") { openWindow(value: SenkoAppWindowRoute.videos(projectId: nil, sharedMediaURL: nil)) }
+            #else
+            gate.run("videos") { showing = true }
+            #endif
+        }
             .onReceive(links.$pendingVideoProject) { id in
                 guard let id, links.claim(.videoProject, for: window) else { return }
                 gate.run("videos") {
+                    #if targetEnvironment(macCatalyst)
+                    openWindow(value: SenkoAppWindowRoute.videos(projectId: id, sharedMediaURL: nil))
+                    #else
                     inbox = id
                     showing = true
+                    #endif
                 }
             }
             .onReceive(links.$pendingVideoMedia) { url in
@@ -33,8 +44,12 @@ struct VideosPresenter: ViewModifier {
                 // After this emission: @Published stores the new value once its subscribers have run.
                 Task { @MainActor in if links.pendingVideoMedia == url { links.pendingVideoMedia = nil } }
                 gate.run("videos") {
+                    #if targetEnvironment(macCatalyst)
+                    openWindow(value: SenkoAppWindowRoute.videos(projectId: nil, sharedMediaURL: url))
+                    #else
                     sharedMedia = url
                     showing = true
+                    #endif
                 }
             }
             .background {
@@ -66,6 +81,7 @@ struct VideosScreen: View {
         _model = State(initialValue: model ?? VideosModel())
     }
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.senkoIsStandaloneWindow) private var isStandaloneWindow
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -246,7 +262,7 @@ struct VideosScreen: View {
             .toolbar {
                 // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                 ToolbarItem(placement: .cancellationAction) {
-                    if !sideRail { libraryClose }
+                    if !sideRail && !isStandaloneWindow { libraryClose }
                 }.sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarTrailing) {
                     if !sideRail { libraryAdd }

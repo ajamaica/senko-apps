@@ -1,6 +1,8 @@
 import Foundation
 import Combine
+#if !targetEnvironment(macCatalyst)
 import FileProvider
+#endif
 
 @MainActor final class MountedFoldersManager: ObservableObject {
     static let shared = MountedFoldersManager()
@@ -239,6 +241,7 @@ import FileProvider
             var error: NSError?
             NSFileCoordinator().coordinate(readingItemAt: $0, options: [.withoutChanges], error: &error) { _ in }
         }
+        #if !targetEnvironment(macCatalyst)
         var domains: @Sendable () async -> [NSFileProviderDomain] = {
             await withCheckedContinuation { continuation in
                 NSFileProviderManager.getDomainsWithCompletionHandler { domains, _ in
@@ -252,6 +255,7 @@ import FileProvider
                 manager.signalEnumerator(for: .rootContainer) { _ in continuation.resume() }
             }
         }
+        #endif
         var pause: @Sendable () async -> Void = { try? await Task.sleep(nanoseconds: 250_000_000) }
     }
     nonisolated private static func materializeContents(
@@ -266,12 +270,14 @@ import FileProvider
         let coordinated = io.reachable(url)
         guard io.now() < expires else { return .unavailable }
         if coordinated { return .materialized }
+        #if !targetEnvironment(macCatalyst)
         let domains = await io.domains()
         guard io.now() < expires else { return .unavailable }
         let components = Set(url.pathComponents)
         let domain = domains.first { components.contains($0.identifier.rawValue) }
             ?? domains.first { url.path.contains($0.identifier.rawValue) }
         if let domain { await io.signal(domain) }
+        #endif
         while io.now() < expires {
             let available = io.reachable(url)
             guard io.now() < expires else { return .unavailable }

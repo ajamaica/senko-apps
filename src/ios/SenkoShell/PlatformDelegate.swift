@@ -1,6 +1,8 @@
 import UIKit
 import CoreLocation
+#if !targetEnvironment(macCatalyst)
 import BackgroundTasks
+#endif
 import WidgetKit
 
 @MainActor final class AppDelegate: NSObject, UIApplicationDelegate {
@@ -20,6 +22,17 @@ import WidgetKit
         ShortcutNotificationDelegate.shared.register()
         SenkoWatchBridge.shared.activate()
         AppAppearance.install()
+        #if targetEnvironment(macCatalyst)
+        // Keep each Senko window standalone instead of injecting an unstyled AppKit tab strip.
+        if let nsWindowClass = NSClassFromString("NSWindow") as? NSObject.Type {
+            let selector = NSSelectorFromString("setAllowsAutomaticWindowTabbing:")
+            if nsWindowClass.responds(to: selector) {
+                typealias SetTabbingFn = @convention(c) (AnyObject, Selector, Bool) -> Void
+                let fn = unsafeBitCast(nsWindowClass.method(for: selector), to: SetTabbingFn.self)
+                fn(nsWindowClass, selector, false)
+            }
+        }
+        #endif
         // A document chat in the chat list opens its editor with the Ask Senko panel.
         SlidesEditorDocuments.register()
         SheetsEditorDocuments.register()
@@ -39,6 +52,7 @@ import WidgetKit
             PlaceMonitor.shared.start()
             SenkoWidgetStore.sync(UserDefaults.standard.string(forKey: "homeTaskPinsV1") ?? SenkoHomeTask.defaultPins)
         }
+        #if !targetEnvironment(macCatalyst)
         BGTaskScheduler.shared.register(forTaskWithIdentifier: WaitScheduler.refreshTaskId, using: nil) { task in
             guard let refresh = task as? BGAppRefreshTask else {
                 task.setTaskCompleted(success: false)
@@ -46,6 +60,7 @@ import WidgetKit
             }
             Task { @MainActor in WaitScheduler.shared.handleRefresh(refresh) }
         }
+        #endif
         return true
     }
 
@@ -62,7 +77,17 @@ import WidgetKit
 @MainActor final class SceneDelegate: NSObject, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         Task { @MainActor in
-            if let windowScene = scene as? UIWindowScene { AppLockWindows.shared.attach(to: windowScene) }
+            if let windowScene = scene as? UIWindowScene {
+                #if targetEnvironment(macCatalyst)
+                windowScene.sizeRestrictions?.minimumSize = CGSize(width: 520, height: 520)
+                if let titlebar = windowScene.titlebar {
+                    titlebar.titleVisibility = .hidden
+                    titlebar.toolbarStyle = .unified
+                    titlebar.separatorStyle = .none
+                }
+                #endif
+                AppLockWindows.shared.attach(to: windowScene)
+            }
             if let shortcut = connectionOptions.shortcutItem { _ = QuickActionRouter.shared.handle(shortcut) }
             deliver(connectionOptions.urlContexts)
         }

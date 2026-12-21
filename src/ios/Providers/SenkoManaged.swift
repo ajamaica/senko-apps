@@ -237,7 +237,7 @@ enum SenkoSessionKeychain {
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
-        guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess else { return nil }
+        guard SenkoKeychain.copyMatching(request, &result) == errSecSuccess else { return nil }
         return result as? Data
     }
     /// Readable from the first unlock after a restart, so a task started from the
@@ -248,22 +248,22 @@ enum SenkoSessionKeychain {
     /// Sessions saved by earlier versions could only be read while unlocked.
     /// Call while the phone is unlocked; it does nothing once the item is moved.
     static func allowUseWhileLocked() {
-        SecItemUpdate(query as CFDictionary, [kSecAttrAccessible as String: accessibility] as CFDictionary)
+        SenkoKeychain.update(query, [kSecAttrAccessible as String: accessibility])
     }
 
     static func save(_ data: Data) throws {
         let attributes: [String: Any] = [kSecValueData as String: data,
             kSecAttrAccessible as String: accessibility]
-        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        let status = SenkoKeychain.update(query, attributes)
         if status == errSecItemNotFound {
-            guard SecItemAdd(query.merging(attributes) { _, new in new } as CFDictionary, nil) == errSecSuccess else {
+            guard SenkoKeychain.add(query.merging(attributes) { _, new in new }) == errSecSuccess else {
                 throw SenkoAccountError.storage
             }
         } else if status != errSecSuccess { throw SenkoAccountError.storage }
         ProviderCredentialCache.shared.invalidate(SenkoManaged.instanceID)
     }
     static func clear() {
-        SecItemDelete(query as CFDictionary)
+        SenkoKeychain.delete(query)
         ProviderCredentialCache.shared.invalidate(SenkoManaged.instanceID)
     }
 }

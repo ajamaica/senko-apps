@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Builds FFmpeg 6.1.2 for iOS (arm64) as the frameworks the app embeds:
+# Builds FFmpeg 6.1.2 for iOS or Mac Catalyst (arm64) as the frameworks the app embeds:
 #   deps/frameworks/lib{avcodec,avformat,avutil,avfilter,swresample,swscale}.framework
 #   deps/frameworks/FFmpeg.framework   umbrella: the in-process `ffmpeg` command
 #                                      (fftools) plus re-exports of the six libraries
 #
-#   bash deps/build_ffmpeg.sh          build (IOS_SDK_NAME=iphoneos|iphonesimulator)
+#   bash deps/build_ffmpeg.sh          build (IOS_SDK_NAME=iphoneos|iphonesimulator|maccatalyst)
 #   bash deps/build_ffmpeg.sh clean    remove the output and restore the source tree
 #
 # Run deps/build_lame.sh first for the same SDK, or MP3 encoding is left out.
@@ -80,15 +80,29 @@ fi
 [[ $# -eq 0 ]] || die "usage: $0 [clean]"
 
 SDK="${IOS_SDK_NAME:-iphoneos}"
+VERSIONED_FRAMEWORK=0
 case "$SDK" in
-  iphoneos) MIN_FLAG="-miphoneos-version-min=$MIN_IOS"; PLATFORM=iPhoneOS ;;
-  iphonesimulator) MIN_FLAG="-mios-simulator-version-min=$MIN_IOS"; PLATFORM=iPhoneSimulator ;;
-  *) die "IOS_SDK_NAME must be iphoneos or iphonesimulator, not '$SDK'" ;;
+  iphoneos)
+    XC_SDK=iphoneos
+    MIN_FLAG="-miphoneos-version-min=$MIN_IOS"
+    PLATFORM=iPhoneOS
+    ;;
+  iphonesimulator)
+    XC_SDK=iphonesimulator
+    MIN_FLAG="-mios-simulator-version-min=$MIN_IOS"
+    PLATFORM=iPhoneSimulator
+    ;;
+  maccatalyst)
+    XC_SDK=macosx
+    PLATFORM=MacOSX
+    VERSIONED_FRAMEWORK=1
+    ;;
+  *) die "IOS_SDK_NAME must be iphoneos, iphonesimulator, or maccatalyst, not '$SDK'" ;;
 esac
 
 # Apple's toolchain, even when Homebrew's llvm is first on PATH.
-tool() { xcrun --sdk "$SDK" -f "$1"; }
-SYSROOT="$(xcrun --sdk "$SDK" --show-sdk-path)"
+tool() { xcrun --sdk "$XC_SDK" -f "$1"; }
+SYSROOT="$(xcrun --sdk "$XC_SDK" --show-sdk-path)"
 CC="$(tool clang)"
 AR="$(tool ar)"
 RANLIB="$(tool ranlib)"
@@ -96,7 +110,11 @@ NM="$(tool nm)"
 STRIP="$(tool strip)"
 INSTALL_NAME_TOOL="$(tool install_name_tool)"
 OTOOL="$(tool otool)"
-ARCH=(-arch arm64 -isysroot "$SYSROOT" "$MIN_FLAG")
+if [[ "$SDK" == maccatalyst ]]; then
+  ARCH=(-target "arm64-apple-ios${MIN_IOS}-macabi" -isysroot "$SYSROOT")
+else
+  ARCH=(-arch arm64 -isysroot "$SYSROOT" "$MIN_FLAG")
+fi
 # configure takes the same flags as one string.
 ARCH_FLAGS="${ARCH[*]}"
 JOBS="$(sysctl -n hw.ncpu)"
@@ -136,7 +154,8 @@ fi
 # --- configure and build the libraries ---------------------------------------
 EXTRA_CFLAGS="$ARCH_FLAGS -Oz -fPIC -DCONFIG_FFMPEG_MAIN=1"
 # configure enables iconv by name but does not add the library to the link line.
-EXTRA_LDFLAGS="$ARCH_FLAGS -liconv"
+# -headerpad_max_install_names gives install_name_tool room for versioned framework paths.
+EXTRA_LDFLAGS="$ARCH_FLAGS -liconv -Wl,-headerpad_max_install_names"
 MP3_FLAGS=()
 if [[ -f "$LAME/lib/libmp3lame.a" ]]; then
   EXTRA_CFLAGS+=" -I$LAME/include"
@@ -208,6 +227,12 @@ if grep -Eq '^CONFIG_(GPL|NONFREE)=yes' ffbuild/config.mak; then
   die "configuration is not LGPL; check the configure flags"
 fi
 
+# Security.framework's macOS tbd exports SecItemImport so configure's link probe
+# succeeds, but the header marks SecItemImport unavailable on Mac Catalyst.
+if [[ "$SDK" == maccatalyst ]]; then
+  sed -i '' 's/^#define HAVE_SECITEMIMPORT 1$/#define HAVE_SECITEMIMPORT 0/' config.h
+fi
+
 say "building libraries"
 make -j"$JOBS" >"$BUILD/make.log" 2>&1 || { tail -40 "$BUILD/make.log" >&2; die "make failed"; }
 make install >>"$BUILD/make.log" 2>&1 || die "make install failed"
@@ -230,8 +255,12 @@ FFTOOLS_ARCHIVE="$BUILD/libfftools.a"
 "$RANLIB" "$FFTOOLS_ARCHIVE"
 
 # --- frameworks ----------------------------------------------------------------
-write_info_plist() { # <framework dir> <executable> <bundle id>
-  cat >"$1/Info.plist" <<PLIST
+write_info_plist() { # <plist path> <executable> <bundle id>
+  local min_key="MinimumOSVersion"
+  if [[ "$VERSIONED_FRAMEWORK" -eq 1 ]]; then
+    min_key="LSMinimumSystemVersion"
+  fi
+  cat >"$1" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -245,7 +274,7 @@ write_info_plist() { # <framework dir> <executable> <bundle id>
   <key>CFBundleShortVersionString</key><string>$FFMPEG_VERSION</string>
   <key>CFBundleVersion</key><string>$FFMPEG_VERSION</string>
   <key>CFBundleSupportedPlatforms</key><array><string>$PLATFORM</string></array>
-  <key>MinimumOSVersion</key><string>$MIN_IOS</string>
+  <key>$min_key</key><string>$MIN_IOS</string>
 </dict>
 </plist>
 PLIST
@@ -253,38 +282,76 @@ PLIST
 
 sign() { codesign --force --sign - --timestamp=none "$1" >/dev/null; }
 
-# Point every @rpath/libNAME.*.dylib reference at @rpath/libNAME.framework/libNAME.
+framework_install_name() { # <name>
+  if [[ "$VERSIONED_FRAMEWORK" -eq 1 ]]; then
+    printf '@rpath/%s.framework/Versions/A/%s' "$1" "$1"
+  else
+    printf '@rpath/%s.framework/%s' "$1" "$1"
+  fi
+}
+
+# Point every @rpath/libNAME.*.dylib reference at the embedded framework binary.
 rewrite_references() { # <binary>
   local reference name
   while read -r reference; do
     name="${reference#@rpath/}"
     name="${name%%.*}"
-    "$INSTALL_NAME_TOOL" -change "$reference" "@rpath/$name.framework/$name" "$1"
+    "$INSTALL_NAME_TOOL" -change "$reference" "$(framework_install_name "$name")" "$1"
   done < <("$OTOOL" -L "$1" | awk 'NR > 1 && $1 ~ /^@rpath\/lib[a-z0-9]+\..*dylib$/ { print $1 }')
+}
+
+finalize_versioned_links() { # <framework dir> <binary name>
+  ln -s A "$1/Versions/Current"
+  ln -s "Versions/Current/$2" "$1/$2"
+  ln -s "Versions/Current/Headers" "$1/Headers"
+  ln -s "Versions/Current/Resources" "$1/Resources"
 }
 
 remove_frameworks
 mkdir -p "$FRAMEWORKS"
 for name in "${LIBRARIES[@]}"; do
   framework="$FRAMEWORKS/lib$name.framework"
-  mkdir -p "$framework/Headers"
-  cp -L "$PREFIX/lib/lib$name.dylib" "$framework/lib$name"
-  chmod u+w "$framework/lib$name"
-  "$INSTALL_NAME_TOOL" -id "@rpath/lib$name.framework/lib$name" "$framework/lib$name"
-  rewrite_references "$framework/lib$name"
-  "$STRIP" -x "$framework/lib$name"
-  cp -R "$PREFIX/include/lib$name/." "$framework/Headers/"
-  write_info_plist "$framework" "lib$name" "org.ffmpeg.lib$name"
+  if [[ "$VERSIONED_FRAMEWORK" -eq 1 ]]; then
+    mkdir -p "$framework/Versions/A/Headers" "$framework/Versions/A/Resources"
+    binary="$framework/Versions/A/lib$name"
+    headers_dir="$framework/Versions/A/Headers"
+    plist_path="$framework/Versions/A/Resources/Info.plist"
+  else
+    mkdir -p "$framework/Headers"
+    binary="$framework/lib$name"
+    headers_dir="$framework/Headers"
+    plist_path="$framework/Info.plist"
+  fi
+  cp -L "$PREFIX/lib/lib$name.dylib" "$binary"
+  chmod u+w "$binary"
+  "$INSTALL_NAME_TOOL" -id "$(framework_install_name "lib$name")" "$binary"
+  rewrite_references "$binary"
+  "$STRIP" -x "$binary"
+  cp -R "$PREFIX/include/lib$name/." "$headers_dir/"
+  write_info_plist "$plist_path" "lib$name" "org.ffmpeg.lib$name"
+  if [[ "$VERSIONED_FRAMEWORK" -eq 1 ]]; then
+    finalize_versioned_links "$framework" "lib$name"
+  fi
   sign "$framework"
 done
 
 say "linking FFmpeg.framework"
 UMBRELLA="$FRAMEWORKS/FFmpeg.framework"
-mkdir -p "$UMBRELLA/Headers"
+if [[ "$VERSIONED_FRAMEWORK" -eq 1 ]]; then
+  mkdir -p "$UMBRELLA/Versions/A/Headers" "$UMBRELLA/Versions/A/Resources"
+  UMBRELLA_BIN="$UMBRELLA/Versions/A/FFmpeg"
+  UMBRELLA_HEADERS="$UMBRELLA/Versions/A/Headers"
+  UMBRELLA_PLIST="$UMBRELLA/Versions/A/Resources/Info.plist"
+else
+  mkdir -p "$UMBRELLA/Headers"
+  UMBRELLA_BIN="$UMBRELLA/FFmpeg"
+  UMBRELLA_HEADERS="$UMBRELLA/Headers"
+  UMBRELLA_PLIST="$UMBRELLA/Info.plist"
+fi
 for name in "${LIBRARIES[@]}"; do
-  cp -R "$PREFIX/include/lib$name" "$UMBRELLA/Headers/"
+  cp -R "$PREFIX/include/lib$name" "$UMBRELLA_HEADERS/"
 done
-cat >"$UMBRELLA/Headers/FFmpeg.h" <<'HEADER'
+cat >"$UMBRELLA_HEADERS/FFmpeg.h" <<'HEADER'
 /* Umbrella header for FFmpeg.framework: the FFmpeg libraries plus the entry
  * points of the in-process ffmpeg command. Generated by deps/build_ffmpeg.sh. */
 #ifndef FFMPEG_FRAMEWORK_H
@@ -330,7 +397,7 @@ for name in "${LIBRARIES[@]}"; do
   REEXPORTS+=("-Wl,-reexport_framework,lib$name")
 done
 "$CC" -dynamiclib "${ARCH[@]}" \
-  -install_name @rpath/FFmpeg.framework/FFmpeg \
+  -install_name "$(framework_install_name FFmpeg)" \
   -current_version "$FFMPEG_VERSION" -compatibility_version 1.0 \
   -F "$FRAMEWORKS" "${REEXPORTS[@]}" \
   -Wl,-force_load,"$FFTOOLS_ARCHIVE" \
@@ -338,9 +405,12 @@ done
   -framework CoreFoundation -framework CoreServices -framework Security \
   -framework AudioToolbox \
   -lz -lbz2 -liconv \
-  -o "$UMBRELLA/FFmpeg"
-"$STRIP" -x "$UMBRELLA/FFmpeg"
-write_info_plist "$UMBRELLA" FFmpeg org.ffmpeg.FFmpeg
+  -o "$UMBRELLA_BIN"
+"$STRIP" -x "$UMBRELLA_BIN"
+write_info_plist "$UMBRELLA_PLIST" FFmpeg org.ffmpeg.FFmpeg
+if [[ "$VERSIONED_FRAMEWORK" -eq 1 ]]; then
+  finalize_versioned_links "$UMBRELLA" FFmpeg
+fi
 sign "$UMBRELLA"
 
 # --- summary -------------------------------------------------------------------

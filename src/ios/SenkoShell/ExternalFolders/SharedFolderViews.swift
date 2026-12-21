@@ -1,5 +1,7 @@
 import SwiftUI
+#if !targetEnvironment(macCatalyst)
 import FileProvider
+#endif
 
 struct SharedFolderEntry: Identifiable,Hashable {
     let name: String
@@ -66,8 +68,10 @@ struct SharedFolderDetailView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Save") {
                         SharedFolderVisibility.setVisible(entry.name,to: visible)
+                        #if !targetEnvironment(macCatalyst)
                         let domain = NSFileProviderDomain(identifier: .init("com.usesenko.app.files"),displayName: "Senko")
                         NSFileProviderManager(for: domain)?.signalEnumerator(for: .rootContainer) { _ in }
+                        #endif
                         onSaved();dismiss()
                     }.disabled(visible == original)
                 }

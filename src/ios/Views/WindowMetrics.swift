@@ -98,7 +98,7 @@ extension WindowMetrics {
     /// on a foldable. Excludes every slab iPhone in either orientation (a Pro
     /// Max in landscape is still only 440pt tall).
     static func isExpanded(windowSize: CGSize, idiom: UIUserInterfaceIdiom) -> Bool {
-        idiom == .pad || min(windowSize.width, windowSize.height) >= 600
+        idiom == .pad || idiom == .mac || min(windowSize.width, windowSize.height) >= 600
     }
 
     /// Keeps Home and the chat composer in the detail column on an unfolded

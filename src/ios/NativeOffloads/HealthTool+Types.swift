@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import HealthKit
 
 /// The quantity and category type registries behind `types`, `log`, `delete`,
@@ -476,3 +477,4 @@ extension HealthTool {
         ])
     }
 }
+#endif

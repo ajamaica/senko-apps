@@ -51,7 +51,7 @@ enum DeviceTool {
                 "model": device.model,
                 "localized_model": device.localizedModel,
                 "identifier_for_vendor": device.identifierForVendor?.uuidString ?? "",
-                "user_interface_idiom": device.userInterfaceIdiom == .pad ? "pad" : "phone",
+                "user_interface_idiom": device.userInterfaceIdiom == .mac ? "mac" : (device.userInterfaceIdiom == .pad ? "pad" : "phone"),
             ]
         }
 

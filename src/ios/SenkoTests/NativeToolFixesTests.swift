@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import CoreBluetooth
 import HealthKit
 import XCTest
@@ -252,3 +253,4 @@ final class NativeToolFixesTests: XCTestCase {
         XCTAssertFalse(DebugTool.rpcCommands.contains("logs"))
     }
 }
+#endif

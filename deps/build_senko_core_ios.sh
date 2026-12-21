@@ -1,7 +1,8 @@
 #!/bin/sh
-# Builds libsenko_core.a for one iOS SDK and installs it where the app links it:
-#   deps/build_senko_core_ios.sh aarch64-apple-ios       -> deps/senko-core/iphoneos/
-#   deps/build_senko_core_ios.sh aarch64-apple-ios-sim   -> deps/senko-core/iphonesimulator/
+# Builds libsenko_core.a for one Apple SDK and installs it where the app links it:
+#   deps/build_senko_core_ios.sh aarch64-apple-ios        -> deps/senko-core/iphoneos/
+#   deps/build_senko_core_ios.sh aarch64-apple-ios-sim    -> deps/senko-core/iphonesimulator/
+#   deps/build_senko_core_ios.sh aarch64-apple-ios-macabi -> deps/senko-core/maccatalyst/
 # With no argument it builds for Xcode's PLATFORM_NAME (the "Build Senko Core" phase), else
 # for the device. It installs Rust 1.95.0 and the target when they are missing and prepares
 # the patched GridCraft first. libsenko_core is the app's one Rust library for
@@ -15,6 +16,13 @@ if [ "$#" -eq 0 ] && [ -n "${PLATFORM_NAME:-}" ]; then
     case "$PLATFORM_NAME" in
         iphoneos) set -- aarch64-apple-ios ;;
         iphonesimulator) set -- aarch64-apple-ios-sim ;;
+        macosx)
+            if [ "${IS_MACCATALYST:-NO}" = YES ] || [ "${EFFECTIVE_PLATFORM_NAME:-}" = "-maccatalyst" ]; then
+                set -- aarch64-apple-ios-macabi
+            else
+                echo "Unsupported macosx variant (expected Mac Catalyst): EFFECTIVE_PLATFORM_NAME=${EFFECTIVE_PLATFORM_NAME:-}" >&2; exit 1
+            fi
+            ;;
         *) echo "Unsupported platform: $PLATFORM_NAME" >&2; exit 1 ;;
     esac
 fi
@@ -22,7 +30,8 @@ TARGET="${1:-aarch64-apple-ios}"
 case "$TARGET" in
     aarch64-apple-ios) PLATFORM=iPhoneOS; INSTALL=iphoneos ;;
     aarch64-apple-ios-sim) PLATFORM=iPhoneSimulator; INSTALL=iphonesimulator ;;
-    *) echo "Supported targets: aarch64-apple-ios aarch64-apple-ios-sim" >&2; exit 1 ;;
+    aarch64-apple-ios-macabi) PLATFORM=MacOSX; INSTALL=maccatalyst ;;
+    *) echo "Supported targets: aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-ios-macabi" >&2; exit 1 ;;
 esac
 . "$ROOT/src/shared/core/scripts/env.sh"
 # Without Xcode's environment, use the selected Xcode (CI images may name it Xcode_27.1.app).
@@ -37,6 +46,7 @@ export CFLAGS_aarch64_apple_ios="${CFLAGS_aarch64_apple_ios:--Oz}"
 export CXXFLAGS_aarch64_apple_ios="${CXXFLAGS_aarch64_apple_ios:--Oz}"
 export CARGO_TARGET_AARCH64_APPLE_IOS_LINKER="$BIN/clang"
 export CARGO_TARGET_AARCH64_APPLE_IOS_SIM_LINKER="$BIN/clang"
+export CARGO_TARGET_AARCH64_APPLE_IOS_MACABI_LINKER="$BIN/clang"
 # Keep Xcode's tool discovery away from user toolchain symlinks.
 export CFFIXED_USER_HOME="${CFFIXED_USER_HOME:-$CARGO_TARGET_DIR/xcode-home}"
 mkdir -p "$CFFIXED_USER_HOME"

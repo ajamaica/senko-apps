@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Builds a static arm64 libmp3lame for iOS, which deps/build_ffmpeg.sh links into
-# libavcodec for MP3 encoding. Run it before the FFmpeg build, for the same SDK.
+# Builds a static arm64 libmp3lame for iOS or Mac Catalyst, which deps/build_ffmpeg.sh
+# links into libavcodec for MP3 encoding. Run it before the FFmpeg build, for the same SDK.
 #
-#   bash deps/build_lame.sh          build (IOS_SDK_NAME=iphoneos|iphonesimulator)
+#   bash deps/build_lame.sh          build (IOS_SDK_NAME=iphoneos|iphonesimulator|maccatalyst)
 #   bash deps/build_lame.sh clean    remove the build output
 #
 # Output: deps/lame-build/lib/libmp3lame.a and deps/lame-build/include/lame/lame.h.
@@ -56,9 +56,19 @@ fi
 
 SDK="${IOS_SDK_NAME:-iphoneos}"
 case "$SDK" in
-  iphoneos) MIN_FLAG="-miphoneos-version-min=$MIN_IOS" ;;
-  iphonesimulator) MIN_FLAG="-mios-simulator-version-min=$MIN_IOS" ;;
-  *) die "IOS_SDK_NAME must be iphoneos or iphonesimulator, not '$SDK'" ;;
+  iphoneos)
+    XC_SDK=iphoneos
+    MIN_FLAG="-miphoneos-version-min=$MIN_IOS"
+    ;;
+  iphonesimulator)
+    XC_SDK=iphonesimulator
+    MIN_FLAG="-mios-simulator-version-min=$MIN_IOS"
+    ;;
+  maccatalyst)
+    XC_SDK=macosx
+    MIN_FLAG="-target arm64-apple-ios${MIN_IOS}-macabi"
+    ;;
+  *) die "IOS_SDK_NAME must be iphoneos, iphonesimulator, or maccatalyst, not '$SDK'" ;;
 esac
 
 if [[ ! -d "$SRC" ]]; then
@@ -73,9 +83,13 @@ fi
 # Use Apple's toolchain even when Homebrew's llvm is first on PATH. LAME 3.100's
 # decoder sources call functions they never declare, which current clang rejects
 # unless that error is turned back into a warning (see CFLAGS below).
-SYSROOT="$(xcrun --sdk "$SDK" --show-sdk-path)"
-CC="$(xcrun --sdk "$SDK" -f clang)"
-ARCH_FLAGS="-arch arm64 -isysroot $SYSROOT $MIN_FLAG"
+SYSROOT="$(xcrun --sdk "$XC_SDK" --show-sdk-path)"
+CC="$(xcrun --sdk "$XC_SDK" -f clang)"
+if [[ "$SDK" == maccatalyst ]]; then
+  ARCH_FLAGS="$MIN_FLAG -isysroot $SYSROOT"
+else
+  ARCH_FLAGS="-arch arm64 -isysroot $SYSROOT $MIN_FLAG"
+fi
 
 say "building for $SDK (arm64, iOS $MIN_IOS+)"
 cd "$SRC"
@@ -92,9 +106,9 @@ unconfigure
   CC="$CC" \
   CFLAGS="$ARCH_FLAGS -Os -fPIC -Wno-error=implicit-function-declaration" \
   LDFLAGS="$ARCH_FLAGS" \
-  AR="$(xcrun --sdk "$SDK" -f ar)" \
-  RANLIB="$(xcrun --sdk "$SDK" -f ranlib)" \
-  NM="$(xcrun --sdk "$SDK" -f nm)" \
+  AR="$(xcrun --sdk "$XC_SDK" -f ar)" \
+  RANLIB="$(xcrun --sdk "$XC_SDK" -f ranlib)" \
+  NM="$(xcrun --sdk "$XC_SDK" -f nm)" \
   >/dev/null
 # The tracked tree carries object files that may come from another SDK.
 make clean >/dev/null

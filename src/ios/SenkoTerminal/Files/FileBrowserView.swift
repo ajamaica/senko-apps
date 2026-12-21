@@ -8,6 +8,7 @@ struct FileBrowserView: View {
     private let highlightFileName: String?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.senkoIsStandaloneWindow) private var isStandaloneWindow
     @AppStorage(FileListOrder.sortKeyDefaultsKey) private var storedSortKey = FileSortKey.name.rawValue
     @AppStorage(FileListOrder.ascendingDefaultsKey) private var storedAscending = true
     @AppStorage(FileListOrder.foldersFirstDefaultsKey) private var storedFoldersFirst = true
@@ -175,7 +176,7 @@ struct FileBrowserView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         // Close and options move to the Duo's side rail on its outer display (see `sideRailActions`).
         ToolbarItem(placement: .topBarLeading) {
-            if !sideRail { closeButton }
+            if !sideRail && !isStandaloneWindow { closeButton }
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {
@@ -240,6 +241,9 @@ struct FileBrowserView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Close files"))
             .accessibilityIdentifier("files.close")
+            #if targetEnvironment(macCatalyst)
+            .keyboardShortcut(.escape, modifiers: [])
+            #endif
     }
 
     private var busyOverlay: some View {

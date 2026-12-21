@@ -1,4 +1,6 @@
+#if !targetEnvironment(macCatalyst)
 import BackgroundTasks
+#endif
 import Foundation
 import UIKit
 import UserNotifications
@@ -175,6 +177,7 @@ final class WaitScheduler: ObservableObject {
         }
     }
 
+    #if !targetEnvironment(macCatalyst)
     /// Background refresh entry point (registered in AppDelegate). Completes the task exactly once.
     func handleRefresh(_ task: BGAppRefreshTask) {
         let completion = OnceCompletion { task.setTaskCompleted(success: $0) }
@@ -187,6 +190,7 @@ final class WaitScheduler: ObservableObject {
             completion.finish(success: false)
         }
     }
+    #endif
 
     private func changed() {
         waits = store.all
@@ -370,11 +374,13 @@ struct LocalWaitNotifier: WaitNotifier {
 
 struct BGWaitRefresh: WaitRefreshScheduler {
     func submit(earliest: Date?) {
+        #if !targetEnvironment(macCatalyst)
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: WaitScheduler.refreshTaskId)
         guard let earliest else { return }
         let request = BGAppRefreshTaskRequest(identifier: WaitScheduler.refreshTaskId)
         request.earliestBeginDate = earliest
         Task.detached { try? await BGTaskScheduler.shared.submitTaskRequest(request) }
+        #endif
     }
 }
 

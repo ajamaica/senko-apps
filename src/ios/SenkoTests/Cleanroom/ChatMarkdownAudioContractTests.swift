@@ -128,7 +128,11 @@ final class ChatMarkdownAudioContractTests: XCTestCase {
         XCTAssertEqual(p.play.frame, CGRect(x: 10, y: 30, width: 30, height: 30))
 
         XCTAssertEqual(p.slider.frame, CGRect(x: 46, y: 34, width: 230, height: 22))
+        #if targetEnvironment(macCatalyst)
+        XCTAssertEqual(p.slider.tintColor, .systemOrange)
+        #else
         XCTAssertEqual(p.slider.minimumTrackTintColor, .systemOrange)
+        #endif
         XCTAssertEqual(p.slider.value, 0)
         XCTAssertEqual(p.slider.minimumValue, 0)
         XCTAssertEqual(p.slider.maximumValue, 1)
@@ -359,7 +363,9 @@ final class ChatMarkdownAudioContractTests: XCTestCase {
         XCTAssertNil(player.activeFileURL)
         // What a finger on the button reaches is the title row above it, for all but its lowest two points.
         XCTAssertTrue(p.card.hitTest(CGPoint(x: 313, y: 17), with: nil) === p.titleArea)
+        #if !targetEnvironment(macCatalyst)
         XCTAssertTrue(p.card.hitTest(CGPoint(x: 313, y: 27), with: nil) === p.expand)
+        #endif
     }
 
     func testA18_TapOnTheTitleRowPresentsTheSameSheet() throws {

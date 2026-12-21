@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import HealthKit
 
 /// `batch --types t1,t2,...`: several metrics over one date range, with one
@@ -199,3 +200,4 @@ extension HealthTool {
         return call.ok("batch", data)
     }
 }
+#endif

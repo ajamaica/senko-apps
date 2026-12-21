@@ -147,7 +147,7 @@ final class WebAppWebViewController: UIViewController, WKNavigationDelegate {
 
     fileprivate func share() {
         let sheet = UIActivityViewController(activityItems: [resolved.htmlURL], applicationActivities: nil)
-        if UIDevice.current.userInterfaceIdiom == .pad, let popover = sheet.popoverPresentationController {
+        if UIDevice.current.userInterfaceIdiom == .pad || UIDevice.current.userInterfaceIdiom == .mac, let popover = sheet.popoverPresentationController {
             popover.sourceView = view
             popover.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
             popover.permittedArrowDirections = []

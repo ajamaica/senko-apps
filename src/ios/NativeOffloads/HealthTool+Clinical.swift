@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import HealthKit
 
 /// Profile and clinical reads: `characteristic`, `ecg`, `audiogram`,
@@ -270,3 +271,4 @@ private protocol LegacyEarSensitivity {
 }
 
 extension HKAudiogramSensitivityPoint: LegacyEarSensitivity {}
+#endif

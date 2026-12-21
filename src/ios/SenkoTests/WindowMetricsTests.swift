@@ -89,4 +89,9 @@ final class WindowMetricsTests: XCTestCase {
         // Not measured yet.
         XCTAssertNil(crease(.partiallyOpen, window: duoInnerLandscape, frame: .zero))
     }
+
+    func testMacIsAlwaysExpanded() {
+        XCTAssertTrue(WindowMetrics.isExpanded(windowSize: CGSize(width: 500, height: 500), idiom: .mac))
+        XCTAssertTrue(WindowMetrics.usesSplitNavigation(windowSize: CGSize(width: 1180, height: 780), idiom: .mac))
+    }
 }

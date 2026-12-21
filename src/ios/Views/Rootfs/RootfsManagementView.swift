@@ -65,9 +65,15 @@ struct RootfsManagementView: View {
                         Text(stateTitle)
                             .senkoType(.headline)
                             .foregroundStyle(SenkoColor.ink)
+                        #if targetEnvironment(macCatalyst)
+                        Text("The local tools Senko uses to work on your Mac.")
+                            .senkoType(.body)
+                            .foregroundStyle(SenkoColor.secondary)
+                        #else
                         Text("The local tools Senko uses to work on your phone.")
                             .senkoType(.body)
                             .foregroundStyle(SenkoColor.secondary)
+                        #endif
                     }
                 }
                 .padding(.vertical, 8)

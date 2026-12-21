@@ -246,10 +246,13 @@ final class SenkoCaptureEngine: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
         }
         let input = try AVCaptureDeviceInput(device: device)
         // Start at the familiar 1× framing while leaving lens switching automatic.
-        try device.lockForConfiguration()
-        let naturalZoom = 1 / device.displayVideoZoomFactorMultiplier
-        device.videoZoomFactor = min(device.maxAvailableVideoZoomFactor, max(device.minAvailableVideoZoomFactor, naturalZoom))
-        device.unlockForConfiguration()
+        if device.maxAvailableVideoZoomFactor > device.minAvailableVideoZoomFactor,
+           device.displayVideoZoomFactorMultiplier > 0 {
+            try device.lockForConfiguration()
+            let naturalZoom = 1 / device.displayVideoZoomFactorMultiplier
+            device.videoZoomFactor = min(device.maxAvailableVideoZoomFactor, max(device.minAvailableVideoZoomFactor, naturalZoom))
+            device.unlockForConfiguration()
+        }
         session.beginConfiguration()
         defer { session.commitConfiguration() }
         session.sessionPreset = .photo
@@ -276,12 +279,36 @@ final class SenkoCaptureEngine: NSObject, AVCapturePhotoCaptureDelegate, AVCaptu
         configured = true
     }
 
+    static var hasCamera: Bool {
+        #if targetEnvironment(macCatalyst)
+        AVCaptureDevice.default(for: .video) != nil
+        #else
+        UIImagePickerController.isSourceTypeAvailable(.camera)
+        #endif
+    }
+
+    static var hasMultipleCameras: Bool {
+        #if targetEnvironment(macCatalyst)
+        let types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera, .continuityCamera, .external]
+        return AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: .unspecified).devices.count > 1
+        #else
+        UIImagePickerController.isCameraDeviceAvailable(.front)
+        #endif
+    }
+
     static func device(front: Bool) -> AVCaptureDevice? {
+        #if targetEnvironment(macCatalyst)
+        let types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera, .continuityCamera, .external]
+        let devices = AVCaptureDevice.DiscoverySession(deviceTypes: types, mediaType: .video, position: .unspecified).devices
+        if devices.count > 1 { return front ? devices.last : devices.first }
+        return devices.first ?? AVCaptureDevice.default(for: .video)
+        #else
         if front { return AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front) }
         // A virtual rear camera can switch to its close-focusing lens automatically.
         return AVCaptureDevice.default(.builtInTripleCamera, for: .video, position: .back)
             ?? AVCaptureDevice.default(.builtInDualWideCamera, for: .video, position: .back)
             ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back)
+        #endif
     }
 
     static func presets(for device: AVCaptureDevice) -> [CGFloat] {

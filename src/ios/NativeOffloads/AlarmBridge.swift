@@ -1,10 +1,43 @@
 import Foundation
+#if !targetEnvironment(macCatalyst)
 import AlarmKit
 
 // Existing scheduled attributes identify this exact empty metadata type.
 struct SenkoAlarmMetadata: AlarmMetadata {}
+#endif
 
 enum AlarmOffloadBridge {
+    #if targetEnvironment(macCatalyst)
+    static func requestAuthorization(completion: @escaping (Bool, Error?) -> Void) {
+        completion(false, failure(-3, "AlarmKit is not available on Mac."))
+    }
+
+    static func scheduleAlarm(withId id: String, fireDate: Date, label: String, repeatMode: String,
+                              completion: @escaping (AlarmBridgeCreation?, Error?) -> Void) {
+        completion(nil, failure(-3, "AlarmKit is not available on Mac."))
+    }
+
+    static func scheduleTimer(withId id: String, duration: TimeInterval, label: String,
+                              completion: @escaping (AlarmBridgeCreation?, Error?) -> Void) {
+        guard duration.isFinite, duration > 0, duration <= 31_536_000 else {
+            completion(nil, failure(-2, "Invalid timer duration")); return
+        }
+        completion(nil, failure(-3, "AlarmKit is not available on Mac."))
+    }
+
+    static func listAlarms(completion: @escaping ([AlarmBridgeEntry]?, Error?) -> Void) {
+        completion([], nil)
+    }
+
+    static func cancelAlarm(withId id: String, completion: @escaping (Bool, Error?) -> Void) {
+        guard UUID(uuidString: id) != nil else { completion(false, failure(-1, "Invalid alarm ID")); return }
+        completion(false, failure(-3, "AlarmKit is not available on Mac."))
+    }
+
+    static func cancelAllAlarms(completion: @escaping (Int, Error?) -> Void) {
+        completion(0, nil)
+    }
+    #else
     static func requestAuthorization(completion: @escaping (Bool, Error?) -> Void) {
         Task {
             do {
@@ -120,6 +153,7 @@ enum AlarmOffloadBridge {
         return AlarmBridgeEntry(id: alarm.id, state: state, countdown: alarm.countdownDuration?.preAlert,
                                 schedule: schedule, label: label, hasCountdown: alarm.countdownDuration != nil)
     }
+    #endif
 
     private static func failure(_ code: Int, _ message: String) -> NSError {
         NSError(domain: "AlarmOffload", code: code, userInfo: [NSLocalizedDescriptionKey: message])

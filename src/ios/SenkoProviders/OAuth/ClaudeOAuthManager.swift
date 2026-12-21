@@ -3,7 +3,9 @@ import Combine
 import CryptoKit
 import Security
 import UIKit
+#if !targetEnvironment(macCatalyst)
 import SafariServices
+#endif
 
 @MainActor
 final class ClaudeOAuthManager: NSObject, ObservableObject {
@@ -14,7 +16,9 @@ final class ClaudeOAuthManager: NSObject, ObservableObject {
 
     private let refreshes = OAuthRefreshSingleFlight<ClaudeTokenStorage>()
     private var callbackServer: OAuthCallbackServer?
+    #if !targetEnvironment(macCatalyst)
     private weak var safariVC: SFSafariViewController?
+    #endif
 
     func isAuthenticated(instanceId: String) -> Bool { stored(instanceId) != nil }
     func maskedToken(instanceId: String) -> String? { stored(instanceId).map { Self.maskToken($0.accessToken) } }
@@ -32,7 +36,9 @@ final class ClaudeOAuthManager: NSObject, ObservableObject {
         defer {
             isAuthenticating = false
             server.stop()
+            #if !targetEnvironment(macCatalyst)
             safariVC?.dismiss(animated: true)
+            #endif
         }
         let verifier = try ClaudeOAuthWire.randomURLString(byteCount: 96)
         let state = try ClaudeOAuthWire.randomURLString(byteCount: 32)
@@ -101,11 +107,15 @@ final class ClaudeOAuthManager: NSObject, ObservableObject {
         ProviderKeychainHelper.loadOAuthToken(instanceId: id, as: ClaudeTokenStorage.self)
     }
     private func presentSafariViewController(url: URL) {
+        #if targetEnvironment(macCatalyst)
+        UIApplication.shared.open(url)
+        #else
         let browser = SFSafariViewController(url: url)
         safariVC = browser
         let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
         var presenter = windows.first(where: \.isKeyWindow)?.rootViewController
         while let presented = presenter?.presentedViewController { presenter = presented }
         presenter?.present(browser, animated: true)
+        #endif
     }
 }

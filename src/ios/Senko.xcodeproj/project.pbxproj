@@ -12,19 +12,19 @@
 		SAS000003 /* SharePayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000016 /* SharePayload.swift */; };
 		SAS000004 /* SharedContainerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000017 /* SharedContainerStore.swift */; };
 		SAS000005 /* Share Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C60800000000000000000001 /* Share Localizable.xcstrings */; };
-		SAS000009 /* SenkoSaveAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = SAS000010 /* SenkoSaveAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		SAS000009 /* SenkoSaveAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = SAS000010 /* SenkoSaveAction.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		SAA000001 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000011 /* ShareViewController.swift */; };
 		SAA000002 /* ShareViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000013 /* ShareViewModel.swift */; };
 		SAA000003 /* SharePayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000016 /* SharePayload.swift */; };
 		SAA000004 /* SharedContainerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000017 /* SharedContainerStore.swift */; };
 		SAA000005 /* Share Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C60800000000000000000001 /* Share Localizable.xcstrings */; };
-		SAA000009 /* SenkoAskAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = SAA000010 /* SenkoAskAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		SAA000009 /* SenkoAskAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = SAA000010 /* SenkoAskAction.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		SAO000001 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000011 /* ShareViewController.swift */; };
 		SAO000002 /* ShareViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000013 /* ShareViewModel.swift */; };
 		SAO000003 /* SharePayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000016 /* SharePayload.swift */; };
 		SAO000004 /* SharedContainerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000017 /* SharedContainerStore.swift */; };
 		SAO000005 /* Share Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C60800000000000000000001 /* Share Localizable.xcstrings */; };
-		SAO000009 /* SenkoOpenAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = SAO000010 /* SenkoOpenAction.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		SAO000009 /* SenkoOpenAction.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = SAO000010 /* SenkoOpenAction.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E5AU00001 /* SenkoAutomation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5AU00011 /* SenkoAutomation.swift */; };
 		E5AU00002 /* AutomationIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5AU00012 /* AutomationIntents.swift */; };
 		E5AU00003 /* PlaceMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5AU00013 /* PlaceMonitor.swift */; };
@@ -209,7 +209,7 @@
 		C51000000000000000000009 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = C50000000000000000000009 /* AppShortcuts.strings */; };
 		C51000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C50000000000000000000006 /* Assets.xcassets */; };
 		C5100000000000000000000F /* IdentityFonts in Resources */ = {isa = PBXBuildFile; fileRef = C1D000000000000000000002 /* IdentityFonts */; };
-		C51000000000000000000007 /* SenkoWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = C50000000000000000000007 /* SenkoWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C51000000000000000000007 /* SenkoWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = C50000000000000000000007 /* SenkoWatch.app */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E5VSN0001 /* SessionNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5VSN0011 /* SessionNavigation.swift */; };
 		E5VLD0001 /* LaunchDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5VLD0011 /* LaunchDestination.swift */; };
 		E5VSA0001 /* SessionActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5VSA0011 /* SessionActions.swift */; };
@@ -350,7 +350,7 @@
 		E5E000005 /* SharedContainerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000017 /* SharedContainerStore.swift */; };
 		E5E000006 /* SharePayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000016 /* SharePayload.swift */; };
 		E5E000008 /* IncomingShareCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E000019 /* IncomingShareCoordinator.swift */; };
-		E5E000009 /* SenkoShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E5E000010 /* SenkoShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E5E000009 /* SenkoShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E5E000010 /* SenkoShare.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E5E00000A /* MainInterface.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = E5E00001A /* MainInterface.storyboard */; };
 		E5E0000A1 /* IncomingFileImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5E0000A2 /* IncomingFileImporter.swift */; };
 		E5F000002 /* SessionFileRoutes.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5F000012 /* SessionFileRoutes.swift */; };
@@ -362,7 +362,7 @@
 		E5FMI0001 /* ConversationFileMentions.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5FMI0011 /* ConversationFileMentions.swift */; };
 		E5FP00002 /* ProviderDirectoryEnumerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5FP00012 /* ProviderDirectoryEnumerator.swift */; };
 		E5FP00003 /* ProviderFileRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5FP00013 /* ProviderFileRecord.swift */; };
-		E5FP00009 /* SenkoFileProvider.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E5FP00010 /* SenkoFileProvider.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E5FP00009 /* SenkoFileProvider.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E5FP00010 /* SenkoFileProvider.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E5FP00100 /* ProviderDirectoryWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5FP00101 /* ProviderDirectoryWatcher.swift */; };
 		E5FP00200 /* ProviderSyncTrace.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5FP00201 /* ProviderSyncTrace.swift */; };
 		E5FP00301 /* SenkoFilesExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5FP00311 /* SenkoFilesExtension.swift */; };
@@ -381,7 +381,7 @@
 		MRA000001 /* MeetingRecordingActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = MRA000003 /* MeetingRecordingActivity.swift */; };
 		MRA000002 /* MeetingRecordingActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = MRA000003 /* MeetingRecordingActivity.swift */; };
 		MRW000001 /* MeetingRecordingLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = MRW000003 /* MeetingRecordingLiveActivityWidget.swift */; };
-		E5H000009 /* AgentWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E5H000010 /* AgentWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E5H000009 /* AgentWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E5H000010 /* AgentWidgetExtension.appex */; platformFilters = (ios, ); settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E5I000001 /* SpeechRecognitionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5I000011 /* SpeechRecognitionManager.swift */; };
 		A11CE0000000000000000B04 /* ChatMapCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000F04 /* ChatMapCardView.swift */; };
 		A11CE0000000000000000B05 /* MapAttachment.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11CE0000000000000000F05 /* MapAttachment.swift */; };
@@ -1115,6 +1115,7 @@ C7AD00000000000000000007 = {isa = PBXContainerItemProxy; containerPortal = E5100
 		E5E000016 /* SharePayload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharePayload.swift; sourceTree = "<group>"; };
 		E5E000017 /* SharedContainerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SenkoShell/Share/ShareTransferStore.swift; sourceTree = SOURCE_ROOT; };
 		E5E000018 /* Senko.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Senko.entitlements; sourceTree = "<group>"; };
+		E5E000019 /* Senko-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Senko-macOS.entitlements"; sourceTree = "<group>"; };
 		E5E000019 /* IncomingShareCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IncomingShareCoordinator.swift; sourceTree = "<group>"; };
 		E5E00001A /* MainInterface.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = MainInterface.storyboard; sourceTree = "<group>"; };
 		E5E0000A2 /* IncomingFileImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IncomingFileImporter.swift; sourceTree = "<group>"; };
@@ -1695,6 +1696,7 @@ C7AD00000000000000000001,
 			children = (
 				D84B1E020000000000000001 /* Rust Runtime */,
 				E5E000018 /* Senko.entitlements */,
+				E5E000019 /* Senko-macOS.entitlements */,
 				E5PV00002 /* PrivacyInfo.xcprivacy */,
 				E5LC00002 /* Localizable.xcstrings */,
 				E5IP00010 /* InfoPlist.strings */,
@@ -3691,36 +3693,57 @@ C7AD00000000000000000004 = {isa = PBXSourcesBuildPhase; buildActionMask = 214748
 		};
 		C56000000000000000000002 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
 			target = C54000000000000000000001 /* SenkoWatch */;
 			targetProxy = C56000000000000000000001 /* PBXContainerItemProxy */;
 		};
 		SAO000080 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
 			target = SAO000040 /* SenkoOpenAction */;
 			targetProxy = SAO000081 /* PBXContainerItemProxy */;
 		};
 		SAA000080 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
 			target = SAA000040 /* SenkoAskAction */;
 			targetProxy = SAA000081 /* PBXContainerItemProxy */;
 		};
 		SAS000080 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
 			target = SAS000040 /* SenkoSaveAction */;
 			targetProxy = SAS000081 /* PBXContainerItemProxy */;
 		};
 		E5E000080 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
 			target = E5E000040 /* SenkoShare */;
 			targetProxy = E5E000081 /* PBXContainerItemProxy */;
 		};
 		E5FP00080 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
 			target = E5FP00040 /* SenkoFileProvider */;
 			targetProxy = E5FP00081 /* PBXContainerItemProxy */;
 		};
 		E5H000080 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
+			platformFilters = (
+				ios,
+			);
 			target = E5H000040 /* AgentWidgetExtension */;
 			targetProxy = E5H000081 /* PBXContainerItemProxy */;
 		};
@@ -3839,6 +3862,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.SenkoUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -3859,6 +3883,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.SenkoUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -3887,15 +3912,17 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"$(SRCROOT)/../shared/vendor/cppjieba/include",
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MARKETING_VERSION = 2.0.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.SenkoTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTS_MACCATALYST = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OBJC_BRIDGING_HEADER = "SenkoApp-Bridging-Header.h";
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Senko.app/Senko";
+				TARGETED_DEVICE_FAMILY = "1,2,6";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Senko.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Senko";
 			};
 			name = Debug;
 		};
@@ -3916,15 +3943,17 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"$(SRCROOT)/../shared/vendor/cppjieba/include",
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				MARKETING_VERSION = 2.0.11;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.SenkoTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SUPPORTS_MACCATALYST = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
 				SWIFT_OBJC_BRIDGING_HEADER = "SenkoApp-Bridging-Header.h";
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Senko.app/Senko";
+				TARGETED_DEVICE_FAMILY = "1,2,6";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Senko.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Senko";
 			};
 			name = Release;
 		};
@@ -4126,8 +4155,10 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = Senko.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Senko-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_ASSET_PATHS = "\"Preview Content\"";
 				DEVELOPMENT_TEAM = N8R9NFD23H;
 				ENABLE_PREVIEWS = YES;
@@ -4144,6 +4175,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				);
 				INFOPLIST_FILE = "$(SRCROOT)/Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NFCReaderUsageDescription = "Senko uses NFC so the AI agent can read and write NFC tags on your behalf.";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Let Senko browse your music library and control playback when you ask.";
@@ -4178,7 +4210,13 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
 				LIBRARY_SEARCH_PATHS = ("$(SRCROOT)/../../deps/libs", "$(SRCROOT)/../../deps/senko-core/$(PLATFORM_NAME)");
+				"LIBRARY_SEARCH_PATHS[sdk=macosx*]" = ("$(SRCROOT)/../../deps/libs", "$(SRCROOT)/../../deps/senko-core/maccatalyst");
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/../shared/core/include";
 				MARKETING_VERSION = 2.0.11;
 				OTHER_LDFLAGS = (
@@ -4200,10 +4238,12 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				SENKO_API_BASE_URL = "https://api.senko.computer";
 				"SENKO_API_BASE_URL[sdk=iphonesimulator*]" = "https://senko-apple-sandbox-apple-sandbox.up.railway.app";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "$(SRCROOT)/SenkoApp-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = "1,2,6";
 			};
 			name = Debug;
 		};
@@ -4215,8 +4255,10 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = Senko.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "Senko-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				DEVELOPMENT_ASSET_PATHS = "\"Preview Content\"";
 				DEVELOPMENT_TEAM = N8R9NFD23H;
 				ENABLE_PREVIEWS = YES;
@@ -4233,6 +4275,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				);
 				INFOPLIST_FILE = "$(SRCROOT)/Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NFCReaderUsageDescription = "Senko uses NFC so the AI agent can read and write NFC tags on your behalf.";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Let Senko browse your music library and control playback when you ask.";
@@ -4267,7 +4310,13 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
 				LIBRARY_SEARCH_PATHS = ("$(SRCROOT)/../../deps/libs", "$(SRCROOT)/../../deps/senko-core/$(PLATFORM_NAME)");
+				"LIBRARY_SEARCH_PATHS[sdk=macosx*]" = ("$(SRCROOT)/../../deps/libs", "$(SRCROOT)/../../deps/senko-core/maccatalyst");
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/../shared/core/include";
 				MARKETING_VERSION = 2.0.11;
 				OTHER_LDFLAGS = (
@@ -4289,10 +4338,12 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				SENKO_API_BASE_URL = "https://api.senko.computer";
 				"SENKO_API_BASE_URL[sdk=iphonesimulator*]" = "https://senko-apple-sandbox-apple-sandbox.up.railway.app";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTS_MACCATALYST = YES;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "$(SRCROOT)/SenkoApp-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
+				TARGETED_DEVICE_FAMILY = "1,2,6";
 			};
 			name = Release;
 		};

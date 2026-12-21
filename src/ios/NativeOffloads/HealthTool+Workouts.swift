@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import HealthKit
 
 /// `workouts`: completed workouts with their totals and metadata.
@@ -120,3 +121,4 @@ private protocol LegacyWorkoutTotals {
 }
 
 extension HKWorkout: LegacyWorkoutTotals {}
+#endif

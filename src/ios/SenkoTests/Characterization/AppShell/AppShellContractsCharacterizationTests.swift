@@ -1,4 +1,6 @@
+#if !targetEnvironment(macCatalyst)
 import FileProvider
+#endif
 import UIKit
 import UserNotifications
 import XCTest
@@ -71,6 +73,7 @@ final class AppShellContractsCharacterizationTests: XCTestCase {
 
     func testFileProviderDomainAndAppGroupFoldersAfterLaunch() async throws {
         let root = AIChatViewModel.senkoAppGroupRoot
+        #if !targetEnvironment(macCatalyst)
         // Root appear runs the FileProvider registration asynchronously; give it a moment.
         var domains: [NSFileProviderDomain] = []
         for _ in 0..<50 {
@@ -80,6 +83,12 @@ final class AppShellContractsCharacterizationTests: XCTestCase {
         }
         let domain = try XCTUnwrap(domains.first { $0.identifier.rawValue == "com.usesenko.app.files" })
         XCTAssertEqual(domain.displayName, "Senko")
+        #else
+        for _ in 0..<50 {
+            if UserDefaults.standard.integer(forKey: "fileProviderResetGeneration") == 3 { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #endif
         XCTAssertEqual(UserDefaults.standard.integer(forKey: "fileProviderResetGeneration"), 3)
         for name in ["memory", "skills", "shared"] {
             var isDir: ObjCBool = false
@@ -145,7 +154,7 @@ final class AppShellContractsCharacterizationTests: XCTestCase {
         let dir = SharedContainerStore.sharedFileDirectory
         XCTAssertEqual(dir?.lastPathComponent, "ShareExtension")
         XCTAssertEqual(dir?.deletingLastPathComponent().standardizedFileURL.path,
-                       FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.usesenko.app")?.standardizedFileURL.path)
+                       SenkoPaths.containerRoot.standardizedFileURL.path)
     }
 
     func testStagedAttachmentsKeepTheirNamesInTheTransferFolder() throws {

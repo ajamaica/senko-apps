@@ -142,6 +142,8 @@ final class LaunchWindowPolicyTests: XCTestCase {
         XCTAssertFalse(LaunchWindowPolicy.supportsMultipleWindows(idiom: .phone, scenesEnabled: true))
         XCTAssertTrue(LaunchWindowPolicy.supportsMultipleWindows(idiom: .pad, scenesEnabled: true))
         XCTAssertFalse(LaunchWindowPolicy.supportsMultipleWindows(idiom: .pad, scenesEnabled: false))
+        XCTAssertTrue(LaunchWindowPolicy.supportsMultipleWindows(idiom: .mac, scenesEnabled: true))
+        XCTAssertFalse(LaunchWindowPolicy.supportsMultipleWindows(idiom: .mac, scenesEnabled: false))
     }
 }
 

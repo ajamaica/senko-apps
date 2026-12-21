@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import Combine
 import Observation
 import QuartzCore

@@ -153,7 +153,7 @@ final class OAuthCallbackServerTests: XCTestCase {
         address.sin_port = UInt16(first.port + 1).bigEndian
         address.sin_addr = in_addr(s_addr: INADDR_ANY.bigEndian)
         _ = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(blocker, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(blocker, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
         listen(blocker, 1)
         let second = OAuthCallbackServer(port: first.port + 1)

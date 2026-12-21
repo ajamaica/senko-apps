@@ -87,8 +87,14 @@ struct SettingsSheet<Appearance: View, ChatPreferences: View, EraseConversations
                     simpleSettings
                 } else {
                 Section("Device tools") {
+                    #if !targetEnvironment(macCatalyst)
                     NavigationLink { AlarmListView(presentedAsSheet: false) } label: { settingsLabel("Alarms", icon: "alarm") }
+                    #endif
+                    #if targetEnvironment(macCatalyst)
+                    NavigationLink { RootfsManagementView() } label: { settingsLabel("Device environment", icon: "terminal", detail: "Manage the tools that run on your Mac") }
+                    #else
                     NavigationLink { RootfsManagementView() } label: { settingsLabel("Device environment", icon: "terminal", detail: "Manage the tools that run on your phone") }
+                    #endif
                     NavigationLink { BrowserManagementView(pool: browserPool, presentedAsSheet: false) } label: { settingsLabel("Browser settings", icon: "globe", detail: "Website data and browsing preferences") }
                 }.listRowBackground(SenkoColor.surface)
                 Section("Assistant behavior") {
@@ -102,7 +108,9 @@ struct SettingsSheet<Appearance: View, ChatPreferences: View, EraseConversations
                 }.listRowBackground(SenkoColor.surface)
                 Section("Files & storage") {
                     NavigationLink { StorageManagementView() } label: { settingsLabel("Storage", icon: "internaldrive", detail: "Review space used by chats and files") }
+                    #if !targetEnvironment(macCatalyst)
                     NavigationLink { SharedFoldersSettingsView() } label: { settingsLabel("Shared folders", icon: "folder", detail: "Choose what appears in Files") }
+                    #endif
                     NavigationLink { MountedFoldersSettingsView() } label: { settingsLabel("External folders", icon: "externaldrive", detail: "Give tools access to a folder") }
                     if #available(iOS 17.0, *) {
                         NavigationLink { CloudSyncSettingsV2View() } label: { settingsLabel("iCloud sync", icon: "icloud", detail: "Keep your devices in sync") }
@@ -231,5 +239,8 @@ private struct SettingsRootBarButtons: ViewModifier {
     private var doneButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
             .buttonStyle(.plain).accessibilityLabel("Done")
+            #if targetEnvironment(macCatalyst)
+            .keyboardShortcut(.escape, modifiers: [])
+            #endif
     }
 }

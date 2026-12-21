@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import Foundation
 
 /// Canonical PCM16 WAV conversion. One converter owns the whole stream,

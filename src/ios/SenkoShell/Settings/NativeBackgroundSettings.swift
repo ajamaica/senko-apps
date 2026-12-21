@@ -27,7 +27,11 @@ struct EnhancedBackgroundSettingsView: View {
             } header: {
                 Text("While you’re away")
             } footer: {
+                #if targetEnvironment(macCatalyst)
+                Text("macOS manages background activity automatically.")
+                #else
                 Text("iOS controls background time. Tasks can still pause when resources are limited.")
+                #endif
             }
             .listRowBackground(SenkoColor.surface)
 
@@ -49,7 +53,11 @@ struct EnhancedBackgroundSettingsView: View {
                     Task { await model.manageNotifications() }
                 } label: {
                     HStack(spacing: 16) {
+                        #if targetEnvironment(macCatalyst)
+                        settingLabel("Device notifications", detail: LocalizedStringKey(model.notificationStatusLabel), icon: "desktopcomputer")
+                        #else
                         settingLabel("Device notifications", detail: LocalizedStringKey(model.notificationStatusLabel), icon: "iphone")
+                        #endif
                         Spacer()
                         if model.requestingNotifications { SenkoSpinner() }
                         else { Image(systemName: "arrow.up.forward") }
@@ -105,6 +113,7 @@ struct EnhancedBackgroundSettingsView: View {
             }
             .listRowBackground(SenkoColor.surface)
 
+            #if !targetEnvironment(macCatalyst)
             Section {
                 Toggle(isOn: $model.locationTrackingEnabled) {
                     settingLabel("Use location for background activity", detail: "Use low-accuracy location updates to help tasks continue. Precise location is not stored.", icon: "location")
@@ -131,6 +140,7 @@ struct EnhancedBackgroundSettingsView: View {
                 Text("Location access is optional and can increase battery use.")
             }
             .listRowBackground(SenkoColor.surface)
+            #endif
 
             Section {
                 NavigationLink {
@@ -170,7 +180,11 @@ struct EnhancedBackgroundSettingsView: View {
         .alert("Couldn’t request notifications", isPresented: $model.notificationError) {
             Button("OK", role: .cancel) {}
         } message: {
+            #if targetEnvironment(macCatalyst)
+            Text("Try again, or review Senko’s notification access in System Settings.")
+            #else
             Text("Try again, or review Senko’s notification access in iOS Settings.")
+            #endif
         }
     }
 
@@ -294,7 +308,11 @@ private struct BackgroundSpeechControls: View {
             } header: {
                 Text("Voice")
             } footer: {
+                #if targetEnvironment(macCatalyst)
+                Text("Choose a specific voice for each language. Manage downloaded voices in System Settings.")
+                #else
                 Text("Choose a specific voice for each language. Manage downloaded voices in iOS Accessibility settings.")
+                #endif
             }
             .listRowBackground(SenkoColor.surface)
             Section {

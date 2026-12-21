@@ -60,10 +60,10 @@ private enum EnvironmentCredential {
         request[kSecMatchLimit as String] = kSecMatchLimitOne
         request[kSecAttrSynchronizable as String] = true
         var value: CFTypeRef?
-        var status = SecItemCopyMatching(request as CFDictionary, &value)
+        var status = SenkoKeychain.copyMatching(request, &value)
         if status != errSecSuccess {
             request.removeValue(forKey: kSecAttrSynchronizable as String)
-            status = SecItemCopyMatching(request as CFDictionary, &value)
+            status = SenkoKeychain.copyMatching(request, &value)
         }
         guard status == errSecSuccess, let bytes = value as? Data else { return nil }
         return String(data: bytes, encoding: .utf8)
@@ -75,11 +75,11 @@ private enum EnvironmentCredential {
         request[kSecAttrSynchronizable as String] = true
         let changes: [String: Any] = [kSecValueData as String: Data(value.utf8),
                                       kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
-        var status = SecItemUpdate(request as CFDictionary, changes as CFDictionary)
+        var status = SenkoKeychain.update(request, changes)
         if status == errSecItemNotFound {
-            status = SecItemAdd(request.merging(changes) { _, new in new } as CFDictionary, nil)
+            status = SenkoKeychain.add(request.merging(changes) { _, new in new })
             if status == errSecDuplicateItem {
-                status = SecItemUpdate(request as CFDictionary, changes as CFDictionary)
+                status = SenkoKeychain.update(request, changes)
             }
         }
         guard status == errSecSuccess else {
@@ -87,15 +87,15 @@ private enum EnvironmentCredential {
             return false
         }
         request[kSecAttrSynchronizable as String] = false
-        SecItemDelete(request as CFDictionary)
+        SenkoKeychain.delete(request)
         return true
     }
 
     static func delete(_ key: String) {
         var request = query(key)
-        SecItemDelete(request as CFDictionary)
+        SenkoKeychain.delete(request)
         request[kSecAttrSynchronizable as String] = true
-        SecItemDelete(request as CFDictionary)
+        SenkoKeychain.delete(request)
     }
 }
 

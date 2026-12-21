@@ -28,6 +28,15 @@ struct BackupAndRestoreView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            #if targetEnvironment(macCatalyst)
+            SenkoModeControl(modes: [
+                SenkoMode(id: Tab.backup, title: AppLocalized("Backup"), symbol: "arrow.up.doc"),
+                SenkoMode(id: Tab.restore, title: AppLocalized("Restore"), symbol: "arrow.down.doc"),
+            ], selection: $tab)
+            .frame(maxWidth: 360)
+            .padding(.horizontal, SenkoSpace.s16)
+            .padding(.vertical, SenkoSpace.s10)
+            #else
             Picker("Section", selection: $tab) {
                 Text("Backup").tag(Tab.backup)
                 Text("Restore").tag(Tab.restore)
@@ -35,6 +44,7 @@ struct BackupAndRestoreView: View {
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
+            #endif
             ZStack {
                 pane(.backup) { BackupTabView() }
                 pane(.restore) { RestoreTabView(session: restoreSession) }

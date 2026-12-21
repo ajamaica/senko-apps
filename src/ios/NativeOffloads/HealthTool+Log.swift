@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import HealthKit
 
 /// Writes: `log`, `log-blood-pressure` and `delete`.
@@ -278,3 +279,4 @@ extension HealthTool {
         ])
     }
 }
+#endif

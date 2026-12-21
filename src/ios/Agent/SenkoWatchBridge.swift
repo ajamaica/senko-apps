@@ -1,18 +1,23 @@
 import Combine
 import UIKit
+#if !targetEnvironment(macCatalyst)
 import WatchConnectivity
+#endif
 
 /// The phone remains the sole owner of providers, permissions, tools and execution.
 @MainActor
-final class SenkoWatchBridge: NSObject, WCSessionDelegate {
+final class SenkoWatchBridge: NSObject {
     static let shared = SenkoWatchBridge()
+    #if !targetEnvironment(macCatalyst)
     private var ledger: SenkoWatchLedger?
     private var activeRunID: String?
     private var activeVM: AIChatViewModel?
     private var observers = Set<AnyCancellable>()
     private var started = false
+    #endif
 
     func activate() {
+        #if !targetEnvironment(macCatalyst)
         guard !started, WCSession.isSupported() else { return }
         started = true
         loadLedgerIfNeeded()
@@ -33,7 +38,10 @@ final class SenkoWatchBridge: NSObject, WCSessionDelegate {
         NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)
             .sink { [weak self] _ in Task { @MainActor in await self?.publish() } }
             .store(in: &observers)
+        #endif
     }
+
+    #if !targetEnvironment(macCatalyst)
 
     /// The ledger, like the chat database, is readable from the first unlock
     /// after a restart, including while the phone is locked again. Before that
@@ -100,6 +108,7 @@ final class SenkoWatchBridge: NSObject, WCSessionDelegate {
         let earlier = UserDefaults.standard.object(forKey: Self.earlierLedgerResetKey) as? Date
         return [saved, earlier].compactMap { $0 }.max()
     }
+    #endif
 
     /// A failure as a sentence for a small screen. The chat's own text names the
     /// provider twice and adds a warning sign ("Provider error: ⚠️ Senko (Senko):
@@ -140,6 +149,7 @@ final class SenkoWatchBridge: NSObject, WCSessionDelegate {
 
     static let consentNotice = "Waiting for you on your iPhone: allow Senko to use AI services to start this task."
 
+    #if !targetEnvironment(macCatalyst)
     private var blockedNotice: String {
         awaitsFirstUnlock ? "Unlock your iPhone once after restarting it." : "Unlock Senko on your iPhone to continue."
     }
@@ -313,7 +323,11 @@ final class SenkoWatchBridge: NSObject, WCSessionDelegate {
         }
         await publish()
     }
+    #endif
+}
 
+#if !targetEnvironment(macCatalyst)
+extension SenkoWatchBridge: WCSessionDelegate {
     nonisolated func session(_ session: WCSession, didReceiveMessageData messageData: Data, replyHandler: @escaping (Data) -> Void) {
         guard messageData.count < SenkoWatchProtocol.maximumMessageBytes,
               let command = try? JSONDecoder().decode(SenkoWatchProtocol.Command.self, from: messageData) else {
@@ -333,3 +347,4 @@ final class SenkoWatchBridge: NSObject, WCSessionDelegate {
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
     nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
 }
+#endif

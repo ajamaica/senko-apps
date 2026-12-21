@@ -1,5 +1,7 @@
 import SwiftUI
+#if !targetEnvironment(macCatalyst)
 import VisionKit
+#endif
 import NaturalLanguage
 @preconcurrency import Translation
 
@@ -23,7 +25,9 @@ final class SenkoLiveTextModel {
     private(set) var sourceLanguage: Locale.Language?
     private(set) var target = Locale.Language(identifier: "en")
     var selected: SenkoLiveTextItem?
+    #if !targetEnvironment(macCatalyst)
     @ObservationIgnored weak var scanner: DataScannerViewController?
+    #endif
     @ObservationIgnored private var pending: [String] = []
     @ObservationIgnored private var attempted: Set<String> = []
     @ObservationIgnored private var wake: AsyncStream<Void>.Continuation?
@@ -46,6 +50,7 @@ final class SenkoLiveTextModel {
 
     func translation(for item: SenkoLiveTextItem) -> String? { shown[item.id] }
 
+    #if !targetEnvironment(macCatalyst)
     func update(_ recognized: [RecognizedItem]) {
         items = recognized.map { item in
             let bounds = item.bounds
@@ -62,6 +67,7 @@ final class SenkoLiveTextModel {
         refreshShown()
         enqueueVisible()
     }
+    #endif
 
     func select(_ id: UUID) { selected = items.first { $0.id == id } }
 
@@ -179,11 +185,23 @@ final class SenkoLiveTextModel {
     }
 
     func capture() async throws -> UIImage {
+        #if targetEnvironment(macCatalyst)
+        throw CancellationError()
+        #else
         guard let scanner else { throw CancellationError() }
         return try await scanner.capturePhoto()
+        #endif
     }
 }
 
+#if targetEnvironment(macCatalyst)
+struct SenkoLiveTextScanner: View {
+    let model: SenkoLiveTextModel
+    let onUnavailable: (String) -> Void
+    static var isAvailable: Bool { false }
+    var body: some View { EmptyView() }
+}
+#else
 /// Full-screen live text camera. Highlights and translations are drawn by SwiftUI overlays.
 struct SenkoLiveTextScanner: UIViewControllerRepresentable {
     let model: SenkoLiveTextModel
@@ -256,6 +274,7 @@ struct SenkoLiveTextScanner: UIViewControllerRepresentable {
         }
     }
 }
+#endif
 
 /// Draws highlights (Read) or in-place translations (Translate) on top of tracked text.
 struct SenkoLiveTextOverlay: View {

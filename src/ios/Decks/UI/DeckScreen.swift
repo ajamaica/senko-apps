@@ -7,6 +7,7 @@ struct DeckPresenter: ViewModifier {
     }
     var audioSession: @MainActor @Sendable (Bool) -> Void = { _ in }
     @Environment(\.senkoWindow) private var window
+    @Environment(\.openWindow) private var openWindow
     @State private var showing = false
     @State private var requestedProject: UUID?
     /// The request came from a document chat: the editor opens with Ask Senko's panel.
@@ -23,9 +24,13 @@ struct DeckPresenter: ViewModifier {
                 guard window?.isTarget(origin: senkoDecksOpenOrigin(notification)) ?? true else { return }
                 let ask = senkoDecksOpenAsk(notification)
                 Self.request(notification.object as? UUID, gate: gate) { project in
+                    #if targetEnvironment(macCatalyst)
+                    openWindow(value: SenkoAppWindowRoute.deck(projectId: project, opensAsk: ask))
+                    #else
                     requestedProject = project
                     requestedAsk = ask
                     showing = true
+                    #endif
                 }
             }
             .releasesHeldPresentations(gate)
@@ -33,9 +38,13 @@ struct DeckPresenter: ViewModifier {
             .task {
                 guard let project = OfficeSiriRouter.takePendingDeck() else { return }
                 Self.request(project, gate: gate) { project in
+                    #if targetEnvironment(macCatalyst)
+                    openWindow(value: SenkoAppWindowRoute.deck(projectId: project, opensAsk: false))
+                    #else
                     requestedProject = project
                     requestedAsk = false
                     showing = true
+                    #endif
                 }
             }
             #if DEBUG
@@ -85,6 +94,7 @@ struct DeckScreen: View {
         _model = State(initialValue: model ?? DeckModel())
     }
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.senkoCloseWindow) private var closeWindow
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.senkoWindow) private var window
     @Environment(\.windowSize) private var windowSize
@@ -477,7 +487,13 @@ struct DeckScreen: View {
     /// Ask Senko's ✕ beside it in Duo's rail). Usable while Ask Senko holds the deck: back() stops it, waits for the
     /// squash, then closes (ruling 4).
     private func doneButton(_ label: some View) -> some View {
-        Button { Task { closing = true; if model.snapshot != nil { await model.back() }; dismiss() } } label: { label }
+        Button {
+            Task {
+                closing = true
+                if model.snapshot != nil { await model.back() }
+                if let closeWindow { closeWindow() } else { dismiss() }
+            }
+        } label: { label }
             .disabled(!model.canClose)
             .accessibilityLabel("Done")
             .accessibilityIdentifier("slides.editor.done")

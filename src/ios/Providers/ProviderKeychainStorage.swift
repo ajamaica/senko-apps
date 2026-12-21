@@ -9,9 +9,9 @@ struct ProviderKeychainOperations {
     var delete: ([String: Any]) -> OSStatus
 
     static let system = Self(
-        read: { query, result in SecItemCopyMatching(query as CFDictionary, &result) },
-        add: { SecItemAdd($0 as CFDictionary, nil) },
-        delete: { SecItemDelete($0 as CFDictionary) }
+        read: { query, result in SenkoKeychain.copyMatching(query, &result) },
+        add: { SenkoKeychain.add($0) },
+        delete: { SenkoKeychain.delete($0) }
     )
 }
 

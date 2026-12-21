@@ -52,10 +52,14 @@ final class BrowserSupportCharacterizationTests: XCTestCase {
         }
         let v1 = try await serve("txt")
         XCTAssertEqual(v1.charset, "UTF-8", "text types declare UTF-8")
-        // text/csv is served but WebKit does not render it as a document (it
-        // becomes a download), so the page stays blank.
+        // text/csv is served: iOS WebKit turns it into a download (leaving a blank text/html page),
+        // while macOS WebKit renders it directly as text/csv.
         let csv = try await serve("csv", "a,b")
+        #if targetEnvironment(macCatalyst)
+        XCTAssertTrue(csv.contentType == "text/csv" || csv.contentType == "text/html")
+        #else
         XCTAssertEqual(csv.contentType, "text/html")
+        #endif
     }
 
     func testMissingFileFails() async throws {

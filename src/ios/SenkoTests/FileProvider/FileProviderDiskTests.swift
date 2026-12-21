@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import FileProvider
 import XCTest
 @testable import Senko
@@ -1448,3 +1449,4 @@ final class FileProviderDiskTests: XCTestCase {
         XCTAssertEqual(kind("shared/a/b"), .missing)
     }
 }
+#endif

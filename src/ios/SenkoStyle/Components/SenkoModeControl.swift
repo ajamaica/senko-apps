@@ -23,6 +23,9 @@ struct SenkoModeControl<Value: Hashable>: View {
     @Namespace private var pill
     /// Where the pill is drawn; nil follows `selection`.
     @State private var shown: Value?
+    #if targetEnvironment(macCatalyst)
+    @State private var hoveredID: Value?
+    #endif
     private var pillValue: Value { shown ?? selection }
     private var memoryKey: String { modes.map { "\($0.id)" }.joined(separator: "|") }
 
@@ -42,18 +45,36 @@ struct SenkoModeControl<Value: Hashable>: View {
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(SenkoColor.ink)
+                    #if targetEnvironment(macCatalyst)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .padding(.vertical, SenkoSpace.s4)
+                    #else
                     .frame(maxWidth: .infinity, minHeight: SenkoControl.ModeControl.height)
                     .padding(.vertical, typeSize.isAccessibilitySize ? 8 : 0)
+                    #endif
                     .background {
                         if pillValue == mode.id {
                             RoundedRectangle(cornerRadius: SenkoControl.ModeControl.pillRadius).fill(SenkoColor.raised)
                                 .overlay(RoundedRectangle(cornerRadius: SenkoControl.ModeControl.pillRadius).strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular))
                                 .matchedGeometryEffect(id: "selection", in: pill)
+                        } else {
+                            #if targetEnvironment(macCatalyst)
+                            if hoveredID == mode.id {
+                                RoundedRectangle(cornerRadius: SenkoControl.ModeControl.pillRadius)
+                                    .fill(SenkoColor.raised.opacity(0.55))
+                            }
+                            #endif
                         }
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                #if targetEnvironment(macCatalyst)
+                .onHover { isOver in
+                    if isOver { hoveredID = mode.id }
+                    else if hoveredID == mode.id { hoveredID = nil }
+                }
+                #endif
                 .accessibilityLabel(mode.title)
                 .accessibilityAddTraits(selection == mode.id ? [.isSelected] : [])
                 .accessibilityIdentifier(mode.accessibilityID)

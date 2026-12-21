@@ -1,6 +1,8 @@
 import AVFoundation
 import Foundation
+#if !targetEnvironment(macCatalyst)
 import MediaPlayer
+#endif
 import UIKit
 
 /// `apple-media`: control the system music player, set the volume, and
@@ -56,10 +58,17 @@ enum MediaTool {
     // block on an account (DSID) lookup in iTunesCloud, and holding the main
     // thread through that got the app killed by the watchdog (0x8BADF00D).
     // MPMusicPlayerController doesn't need the main thread for these calls.
+    #if !targetEnvironment(macCatalyst)
     private static var player: MPMusicPlayerController { .systemMusicPlayer }
+    #endif
 
     static func run(_ call: NativeToolCall) -> Int32 {
         if call.wantsHelp { return call.help(help) }
+        #if targetEnvironment(macCatalyst)
+        return call.fail(call.subcommand ?? "now-playing", .notAvailable,
+                         "Apple Music system player control is not available on Mac.",
+                         exit: NativeTool.Exit.notAvailable)
+        #else
         // Bare `apple-media` (or flags only) is the read-only now-playing query.
         switch call.subcommand ?? "now-playing" {
         case "now-playing": return call.ok("now-playing", nowPlaying())
@@ -90,8 +99,10 @@ enum MediaTool {
             _ = call.help(help)
             return call.usage(other, "Unknown command '\(other)'. Valid commands: now-playing, play, pause, toggle, next, prev, volume, search, play-search. Use --help for details.")
         }
+        #endif
     }
 
+    #if !targetEnvironment(macCatalyst)
     // MARK: - Player
 
     private static func nowPlaying() -> [String: Any] {
@@ -241,4 +252,5 @@ enum MediaTool {
         player.play()
         return call.ok("play-search", ["status": "playing", "now_playing": currentTrack()])
     }
+    #endif
 }

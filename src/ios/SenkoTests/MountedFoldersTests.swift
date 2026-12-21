@@ -1,5 +1,7 @@
 import Foundation
+#if !targetEnvironment(macCatalyst)
 import FileProvider
+#endif
 import XCTest
 @testable import Senko
 
@@ -382,6 +384,7 @@ final class MountedFoldersLifecycleTests: XCTestCase {
         XCTAssertEqual(mentions, 10, "An unchanged probe does not save")
     }
 
+    #if !targetEnvironment(macCatalyst)
     func testActualMaterializationDeadlineBoundsEveryNativeStageAndDropsLateCompletion() async throws {
         for stage in ["stat", "coordinate", "domain", "signal"] {
             let root = try directory().appendingPathComponent("fixture/Vault")
@@ -470,6 +473,7 @@ final class MountedFoldersLifecycleTests: XCTestCase {
         XCTAssertEqual(manager.activationStates[entry.id], .contentsUnavailable)
         XCTAssertNil(manager.resolvedURL(for: entry.id))
     }
+    #endif
 }
 
 private extension Array {

@@ -1,3 +1,4 @@
+#if !targetEnvironment(macCatalyst)
 import ActivityKit
 import AppIntents
 import Foundation
@@ -34,3 +35,4 @@ struct StopMeetingRecordingIntent: LiveActivityIntent {
         return .result()
     }
 }
+#endif

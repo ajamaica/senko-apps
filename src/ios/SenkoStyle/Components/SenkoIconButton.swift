@@ -18,6 +18,9 @@ struct SenkoIconButton: View {
     var role: ButtonRole?
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
+    #if targetEnvironment(macCatalyst)
+    @State private var hovered = false
+    #endif
 
     init(_ symbol: String, label: LocalizedStringKey, isSelected: Bool = false, fillSlot: Bool = false,
          tone: SenkoIconTone = .ink, role: ButtonRole? = nil, action: @escaping () -> Void) {
@@ -45,16 +48,30 @@ struct SenkoIconButton: View {
                 if let glyph {
                     glyph
                 } else if let symbol {
+                    #if targetEnvironment(macCatalyst)
+                    Image(systemName: symbol).symbolVariant(isSelected ? .fill : .none)
+                        .font(.system(size: 16, weight: .regular))
+                    #else
                     Image(systemName: symbol).symbolVariant(isSelected ? .fill : .none)
                         .font(.system(size: SenkoControl.Circle.glyph, weight: .regular))
+                    #endif
                 }
             }
             .foregroundStyle(tone.color)
+            #if targetEnvironment(macCatalyst)
+            .frame(width: 32, height: 32)
+            .background(isSelected || hovered ? SenkoColor.raised : .clear, in: Circle())
+            .frame(minWidth: 36, maxWidth: fillSlot ? .infinity : 36,
+                   minHeight: 36, maxHeight: fillSlot ? nil : 36)
+            .contentShape(Rectangle())
+            .onHover { hovered = $0 }
+            #else
             .frame(width: SenkoControl.Circle.diameter, height: SenkoControl.Circle.diameter)
             .background(isSelected ? SenkoColor.raised : .clear, in: Circle())
             .frame(minWidth: SenkoControl.hitArea, maxWidth: fillSlot ? .infinity : SenkoControl.hitArea,
                    minHeight: SenkoControl.hitArea, maxHeight: fillSlot ? nil : SenkoControl.hitArea)
             .contentShape(Rectangle())
+            #endif
         }
         .buttonStyle(.plain)
         .opacity(enabled ? 1 : SenkoOpacity.disabled)

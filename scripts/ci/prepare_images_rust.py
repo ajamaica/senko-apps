@@ -15,7 +15,7 @@ BOOTSTRAPS = {
     ("Darwin", "arm64"): ("aarch64-apple-darwin", "ec1b9233e7f72990ecd8e62063fa7f6c3dfc2bec8e97f88bff165f9100ac696a"),
     ("Linux", "x86_64"): ("x86_64-unknown-linux-gnu", "dda7234360b7f578ca8b0ddcb80145646fa61a67c1720a5abc7051b35c9fcb71"),
 }
-TARGETS = ["aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-linux-android"]
+TARGETS = ["aarch64-apple-ios", "aarch64-apple-ios-sim", "aarch64-apple-ios-macabi", "aarch64-linux-android"]
 
 
 def main():

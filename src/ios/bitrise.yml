@@ -146,6 +146,37 @@ workflows:
         - is_key_unique: 'true'
         - compression_level: 1
         - paths: deps/.cache/core-prebuilt/$SENKO_CACHE_IOS_CORE_SUBDIR
+  _prepare_maccatalyst:
+    steps:
+    - script@1:
+        title: Prepare Mac Catalyst dependencies
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            bash src/ios/ci_scripts/bitrise_prepare.sh maccatalyst
+  run_macos_tests:
+    summary: Build Mac Catalyst dependencies and run the Senko macOS unit tests.
+    before_run:
+    - _checkout
+    - _prepare_maccatalyst
+    steps:
+    - script@1:
+        title: Build and test Mac Catalyst app
+        inputs:
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            xcodebuild -project "$BITRISE_PROJECT_PATH" \
+              -scheme SenkoMac \
+              -destination 'platform=macOS,variant=Mac Catalyst' \
+              -configuration Debug \
+              CODE_SIGN_IDENTITY="-" \
+              CODE_SIGNING_REQUIRED=YES \
+              CODE_SIGNING_ALLOWED=YES \
+              -only-testing:SenkoTests test
+    after_run:
+    - _report_tests
   _report_tests:
     steps:
     - script@1:
