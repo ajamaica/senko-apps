@@ -120,6 +120,7 @@ class SenkoApiClient private constructor(context: Context) {
         }
     }
     val signedIn: Boolean get() = session != null
+    val webToolsAvailable: Boolean get() = signedIn && capabilityPreferences.getBoolean("web_tools", false)
     val connectedAppsAvailable: Boolean get() = signedIn && capabilityPreferences.getBoolean("connected_apps", false)
     val configured: Boolean get() = runCatching {
         java.net.URI(baseUrl).let { it.scheme == "https" && !it.host.isNullOrBlank() && it.userInfo == null && it.query == null && it.fragment == null }
@@ -226,15 +227,21 @@ class SenkoApiClient private constructor(context: Context) {
     }
 
     @kotlinx.serialization.Serializable
-    private data class Directory(val services: List<ChatConnection>)
+    data class ChatDirectory(
+        val services: List<ChatConnection> = emptyList(), val used: Int? = null, val limit: Int? = null,
+    ) {
+        val atLimit: Boolean get() = used != null && limit != null && used >= limit
+    }
 
-    suspend fun chatConnections(): List<ChatConnection> {
-        if (!configured || !signedIn) return emptyList()
+    suspend fun chatConnections(): ChatDirectory {
+        if (!configured || !signedIn) return ChatDirectory()
         return try {
-            json.decodeFromString<Directory>(authenticated("integrations")).services
-                .filter { validIntegrationId(it.id) && it.name.isNotBlank() && it.summary.isNotBlank() }
+            val directory = json.decodeFromString<ChatDirectory>(authenticated("integrations"))
+            directory.copy(services = directory.services.filter {
+                validIntegrationId(it.id) && it.name.isNotBlank() && it.summary.isNotBlank()
+            })
         } catch (error: SenkoApiException) {
-            if (error.status == 404) emptyList() else throw error
+            if (error.status == 404) ChatDirectory() else throw error
         }
     }
 
@@ -343,8 +350,10 @@ class SenkoApiClient private constructor(context: Context) {
     suspend fun me(): SenkoAccount = json.decodeFromString(authenticated("me"))
     suspend fun bootstrap(): SenkoBootstrap = json.decodeFromString<SenkoBootstrap>(authenticated("bootstrap")).also {
         require(it.schemaVersion == 1 && it.models.any { model -> model.id == it.defaultModel }) { "Unsupported Senko configuration" }
+        val webTools = it.capabilities["web_search"] == true || it.capabilities["web_read"] == true
         val typeSafe = it.capabilities["typesafe"] == true
         capabilityPreferences.edit().putBoolean("typesafe", typeSafe)
+            .putBoolean("web_tools", webTools)
             .putBoolean("connected_apps", it.capabilities["connected_apps"] == true).apply()
         if (!typeSafe) typeSafeKey = null
         // Like senko-web below: an app-managed skill, hidden from skill lists, Senko chats only.
@@ -352,9 +361,10 @@ class SenkoApiClient private constructor(context: Context) {
             if (typeSafe) skills.installSenkoManagedSkill("integrations/typesafe-ai/SKILL.md")
             else skills.removeSenkoManagedSkill("typesafe-ai")
         }
-        val managedToolsNote = "Paid data and media included with Senko: places, prices, travel, social, news, people and company data, video and music. Use discover, inspect, run. Only in chats using Senko."
+        val managedToolsNote = if (webTools) "Paid data and media included with Senko: places, prices, travel, social, news, people and company data, video and music. Use discover, inspect, run. Only in chats using Senko."
+            else "Read connected apps on request in Senko chats."
         val mcp = com.usesenko.app.data.repository.MCPRepository(appContext)
-        if (it.capabilities["web_search"] == true || it.capabilities["web_read"] == true) {
+        if (webTools || it.capabilities["connected_apps"] == true) {
             val managedId = com.usesenko.app.data.repository.MCPRepository.MANAGED_ID
             val current = mcp.servers.value.firstOrNull { server -> server.id == managedId }
             // Anything else under the managed id (written by the guest or a backup) is replaced by the app's own.
@@ -433,7 +443,7 @@ class SenkoApiClient private constructor(context: Context) {
     }
     private fun clearSession() {
         mediaHttp.dispatcher.cancelAll(); store.clear(); session = null; typeSafeKey = null
-        capabilityPreferences.edit().remove("connected_apps").apply()
+        capabilityPreferences.edit().remove("connected_apps").remove("web_tools").apply()
         // What Home kept of the account's published apps goes with the account.
         com.usesenko.app.publish.PublishedAppsHomeStore.sessionEnded(appContext)
     }

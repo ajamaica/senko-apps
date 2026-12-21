@@ -3258,6 +3258,10 @@
     <string name="integrations_more_apps">Show more apps</string>
     <string name="integrations_chat_connected">Connected</string>
     <string name="integrations_chat_pending">Finish signing in, then return to Senko.</string>
+    <string name="integrations_used">%1$d of %2$d connections used</string>
+    <string name="integrations_unlimited">Unlimited connections</string>
+    <string name="integrations_full">Pending sign-ins count toward your limit. Disconnect an app or upgrade for more connections. Plus includes 5. Pro and Max are unlimited.</string>
+    <string name="integrations_paused">Paused by your plan. Disconnect another app or upgrade to resume.</string>
     <string name="integrations_chat_disabled">Senko online tools are unavailable.</string>
     <string name="integrations_chat_repair">Disconnect and sign in again.</string>
     <string name="integrations_chat_failed">Couldn’t update connections. Check again.</string>

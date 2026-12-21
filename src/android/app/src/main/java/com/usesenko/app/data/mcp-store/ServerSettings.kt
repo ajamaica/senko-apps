@@ -186,8 +186,8 @@ class MCPRepository(private val context: Context) {
     fun mcpPromptFragment(sessionId: String, usesSenko: Boolean = false): String? {
         val pending = awaitingApproval.value
         val enabled = state.value.filter { listedToModel(it, usesSenko, pending) { id -> isEnabledForSession(id, sessionId) } }
-        val connectedApps = usesSenko && com.usesenko.app.managed.SenkoApiClient.get(context).connectedAppsAvailable
-        return promptSnippet(enabled, connectedApps)
+        val api = if (usesSenko) com.usesenko.app.managed.SenkoApiClient.get(context) else null
+        return promptSnippet(enabled, api?.connectedAppsAvailable == true, api?.webToolsAvailable == true)
     }
 
     private fun persist() {
@@ -320,7 +320,7 @@ class MCPRepository(private val context: Context) {
             if (reviewed.id != id || runsBoth(reviewed)) return false
             return (pending ?: current) == reviewed
         }
-        internal fun promptSnippet(servers: List<MCPServerConfig>, connectedApps: Boolean): String? {
+        internal fun promptSnippet(servers: List<MCPServerConfig>, connectedApps: Boolean, webTools: Boolean = true): String? {
             // Keep the managed server visible even after many newer imports.
             val enabled = servers.sortedWith(
                 compareByDescending<MCPServerConfig> { connectedApps && it.isSenkoManaged }.thenByDescending { it.createdAt }
@@ -332,7 +332,7 @@ class MCPRepository(private val context: Context) {
                 append(MCP_USAGE_GUIDANCE)
                 if (enabled.any { it.isSenkoManaged }) {
                     if (connectedApps) append(MCP_CONNECTED_APPS_GUIDANCE).append("\n\n")
-                    append(SENKO_TOOLS_GUIDANCE).append('\n')
+                    if (webTools) append(SENKO_TOOLS_GUIDANCE).append('\n')
                 }
                 append(MCP_ENV_GUIDANCE)
             }

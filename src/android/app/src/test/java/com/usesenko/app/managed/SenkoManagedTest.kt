@@ -12,6 +12,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SenkoManagedTest {
+    @Test fun connectionCapacity() {
+        fun full(json: String) = Json.decodeFromString<SenkoApiClient.ChatDirectory>(json).atLimit
+        assertTrue(full("""{"services":[],"used":1,"limit":1}"""))
+        assertFalse(full("""{"services":[],"used":4,"limit":5}"""))
+        assertTrue(full("""{"services":[],"used":6,"limit":5}"""))
+        assertFalse(full("""{"services":[],"used":8,"limit":null}"""))
+        assertFalse(full("""{"services":[]}"""))
+    }
+
     @Test fun chatIntegrationIdsAndSearch() {
         assertTrue(validIntegrationId("one_drive"))
         assertFalse(validIntegrationId("../mail"))

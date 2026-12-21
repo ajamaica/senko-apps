@@ -72,6 +72,7 @@ final class MCPStore: ObservableObject {
     static let syncRecordType = "MCPServerItem"
     static let fingerprintsKey = "cloudSync.mcp.syncFingerprints"
     static let legacyCleanupKey = "cloudSync.mcp.legacyV2RecordDeleted"
+    static let webToolsKey = "senko.webToolsAvailable"
     static let connectedAppsKey = "senko.connectedAppsAvailable"
     static let promptLimit = 20
     static let noteLimit = 200
@@ -470,10 +471,12 @@ final class MCPStore: ObservableObject {
     /// The servers block for a session's system prompt, or nil when none is enabled.
     func systemPromptSnippet(for sessionId: String) -> String? {
         let enabled = servers.filter { isEnabledForSession($0.id, sessionId: sessionId) }
-        return Self.promptSnippet(enabled: enabled, connectedApps: UserDefaults.standard.bool(forKey: Self.connectedAppsKey))
+        return Self.promptSnippet(enabled: enabled,
+                                  connectedApps: UserDefaults.standard.bool(forKey: Self.connectedAppsKey),
+                                  webTools: UserDefaults.standard.bool(forKey: Self.webToolsKey))
     }
 
-    static func promptSnippet(enabled: [MCPServerConfig], connectedApps: Bool) -> String? {
+    static func promptSnippet(enabled: [MCPServerConfig], connectedApps: Bool, webTools: Bool = true) -> String? {
         guard !enabled.isEmpty else { return nil }
         // Keep the managed server visible even after many newer imports.
         let shown = enabled.sorted {
@@ -491,7 +494,7 @@ final class MCPStore: ObservableObject {
         text += "`senko-mcp-cli call <server> <tool> --input '<JSON object>'`."
         if shown.contains(where: \.isManagedBridge) {
             if connectedApps { text += "\n\n" + Self.connectedAppsGuidance }
-            text += "\n\n" + Self.senkoToolsGuidance
+            if webTools { text += "\n\n" + Self.senkoToolsGuidance }
         }
         text += "\n\nWhen you edit a server config, write secrets as $$VARNAME placeholders, never as literal values."
         return text
