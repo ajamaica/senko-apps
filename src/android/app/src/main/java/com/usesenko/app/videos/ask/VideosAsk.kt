@@ -15,9 +15,27 @@ sealed interface VideosAskScope {
     data class Title(val target: VideoTitleTarget, val text: String) : VideosAskScope
     /** A selected clip and its media name. */
     data class Clip(val id: Long, val name: String) : VideosAskScope
+    /** Several selected clips, in the selection's order; a clip's linked audio counts with it. */
+    data class Clips(val clips: List<Clip>) : VideosAskScope
     /** The in/out range, in frames. */
     data class Range(val start: Long, val end: Long) : VideosAskScope
     data object Sequence : VideosAskScope
+
+    /** The clips it names. */
+    val clipIDs: List<Long>
+        get() = when (this) {
+            is Title -> listOf(target.clip)
+            is Clip -> listOf(id)
+            is Clips -> clips.map { it.id }
+            is Range, Sequence -> emptyList()
+        }
+
+    /** The same title, clips or range, whatever their text and names are now. */
+    fun isSameTarget(other: VideosAskScope): Boolean = when {
+        this is Title && other is Title -> target == other.target
+        this is Clip && other is Clip || this is Clips && other is Clips -> clipIDs == other.clipIDs
+        else -> this == other
+    }
 }
 
 /** One editing command of an Ask `edit` batch: the engine's `{"id","params"}`. */
@@ -39,8 +57,13 @@ object VideosAsk {
     const val READ_CAP = 24_000
     /** The most clips the first message names; the rest are counted with [CLIP_MORE]. */
     const val CLIP_CAP = 40
-    /** The most commands one `commands` read lists. */
-    const val COMMAND_CAP = 60
+    /** The most media items and markers an outline lists; the rest are counted. */
+    const val MEDIA_CAP = 60
+    const val MARKER_CAP = 40
+    /** The most units one command's output, and all of a batch's outputs, give the model; and an `inspect` read. */
+    const val OUTPUT_CAP = 4_000
+    const val OUTPUTS_CAP = 16_000
+    const val INSPECT_CAP = 23_000
     /** The most commands one `edit` batch runs (the adapter's `batch` limit). */
     const val BATCH_CAP = 100
     /** Ask's whole request is squashed into one History step with this label (Task 5); each `edit` batch carries it too. */
@@ -56,14 +79,22 @@ object VideosAsk {
         You are Senko, helping inside the Videos editor. The user is editing one video project and asks about it or asks
         for a change. Answer briefly in plain text, in the user's language. Change the project only through the senko_videos
         tool:
-        - outline: the project's size, frame rate and length, the playhead, the in/out range and every track with its clips
-          (id, frames, media name, effects, transitions). Outlines are capped; the output says when it was cut.
-        - commands: the editing commands you may use and their fields (filter narrows them, such as "timeline" or "effects").
+        - outline: the project's size, frame rate and length, the playhead, the in/out range, the project's media (also what
+          isn't on the timeline), the markers and every track with its clips (id, frames, media name, effects, transitions).
+          Outlines are capped; the output says when it was cut.
+        - inspect: clip (an id) gives that clip's speed, gain and effects with their current values; effect (an id such as
+          "gaussian_blur") gives that effect's parameters with their ranges and choices. Use it before you change a setting or
+          name an effect's parameter.
+        - commands: the editing commands you may use and their fields (filter narrows them, such as "timeline" or "effects";
+          a list too long for fields gives names only, so filter it). enabled is about what the user has selected now.
         - edit: commands, a JSON array of FilmCraft editing commands {"id","params"}, such as
           [{"id":"effects.apply","params":{"clips":[12],"effect":"gaussian_blur"}}]. The batch is applied all or
-          nothing. Put the edits for one request in one edit batch when you can.
-        The Scope line of the first message says what the request is about: a title, a clip, the in/out range or the whole
-        sequence. Keep your changes inside it unless the user asks for more, and don't delete clips, titles or tracks beyond
+          nothing. Put the edits for one request in one edit batch when you can. Times and durations take {"frame":48} or
+          {"seconds":2}; a plain number is engine ticks, only for sending back one you read. Each batch starts with the Scope
+          line's clips selected, or with nothing selected when it names none: for a command that works on the selection, run
+          timeline.select on the right clips first in the same batch.
+        The Scope line of the first message says what the request is about: a title, one or more clips, the in/out range or
+        the whole sequence. Keep your changes inside it unless the user asks for more, and don't delete clips, titles or tracks beyond
         it: say what you left and why.
         You can't make new media: no generated video, pictures, music or voices. Work with the clips, titles, effects,
         transitions and audio already in the project. File, project and recording commands are not available.
@@ -76,22 +107,27 @@ object VideosAsk {
 
     val TOOL = AgentToolDefinition(
         name = TOOL_NAME,
-        description = "Read or edit the video project open in this editor. action is outline, commands or edit.",
+        description = "Read or edit the video project open in this editor. action is outline, inspect, commands or edit.",
         parameters = linkedMapOf(
-            "action" to AgentToolParam("string", "outline, commands or edit", listOf("outline", "commands", "edit")),
+            "action" to AgentToolParam("string", "outline, inspect, commands or edit", listOf("outline", "inspect", "commands", "edit")),
             "commands" to AgentToolParam("string", "edit: a JSON array of 1-100 {\"id\",\"params\"} FilmCraft commands, applied all or nothing"),
-            "filter" to AgentToolParam("string", "commands: only commands whose id or label contains this"),
+            "filter" to AgentToolParam("string", "commands: only commands whose id or label contains every word of this"),
+            "clip" to AgentToolParam("integer", "inspect: the clip's id, from outline"),
+            "effect" to AgentToolParam("string", "inspect: an effect's id, such as \"gaussian_blur\", for its parameters"),
         ),
         required = listOf("action"),
-        propertyOrdering = listOf("action", "commands", "filter"),
+        propertyOrdering = listOf("action", "commands", "filter", "clip", "effect"),
     )
 
     // The first message's parts (agent-prompts.json `askFirstMessage`, whose `_order` gives the rules).
     const val PROJECT_LINE = "Project: {name}\n"
     const val FORMAT_LINE = "Format: {width}x{height} \u00B7 {fps} fps \u00B7 {duration}\n"
-    const val PLAYHEAD_LINE = "Playhead: {timecode}\n"
+    const val PLAYHEAD_LINE = "Playhead: {timecode} (frame {frame})\n"
     const val SCOPE_TITLE_LINE = "Scope: the title \"{text}\" (clip {clip}, layer {layer})\n"
     const val SCOPE_CLIP_LINE = "Scope: the selected clip {name} (id {id})\n"
+    const val SCOPE_CLIPS_LINE = "Scope: the {count} selected clips: {clips}\n"
+    const val SCOPE_CLIPS_ITEM = "{name} (id {id})"
+    const val SCOPE_CLIPS_MORE = "{clips}, +{count} more"
     const val SCOPE_RANGE_LINE = "Scope: the in/out range, frames {in}-{out}\n"
     const val SCOPE_SEQUENCE_LINE = "Scope: the whole sequence\n"
     const val CLIPS_LINE = "Clips:\n"
@@ -108,6 +144,17 @@ object VideosAsk {
 
     // The outline's own parts (agent-prompts.json `askOutline`).
     const val IN_OUT_LINE = "In/out: frames {in}-{out}\n"
+    const val MEDIA_LINE = "Media:\n"
+    const val MEDIA_ITEM = "- item {item}: {name}, {type}{length}{bin}{unused}\n"
+    const val MEDIA_LENGTH = ", {frames} frames"
+    const val MEDIA_BIN = ", in {bin}"
+    const val MEDIA_UNUSED = ", not on the timeline"
+    const val MEDIA_MORE = "- +{count} more items\n"
+    const val MARKERS_LINE = "Markers:\n"
+    const val MARKER_ITEM = "- marker {id}, frame {start}{end}{text}\n"
+    const val MARKER_END = "-{end}"
+    const val MARKER_TEXT = ": {text}"
+    const val MARKER_MORE = "- +{count} more markers\n"
     const val TRACK_LINE = "Track {track}: {name}{flags}\n"
     const val TRACK_LOCKED = ", locked"
     const val TRACK_OFF = ", off"
@@ -119,12 +166,17 @@ object VideosAsk {
     /** What a cut read says (agent-prompts.json `notes`). */
     object Notes {
         const val OUTLINE_CUT = "Showing clips 1-{shown} of {count}; the rest didn't fit."
-        const val COMMANDS_CUT = "Showing {shown} of {count} commands; use filter to narrow them."
+        const val COMMANDS_CUT = "Showing {shown} of {count} groups; use filter to narrow them."
+        const val COMMAND_NAMES = "Names only, grouped by how their ids start (group.name): {count} commands. Use filter to get their fields."
+        const val OUTPUTS_CUT = "Some outputs were too long and were cut or left out. Read less at a time, or use outline or inspect."
+        const val INSPECT_CUT = "The rest was too long and was cut."
     }
 
     /** A refused call's messages: the tool result `{code, message}` the model reads (agent-prompts.json `refusals`). */
     object Refusals {
-        const val UNKNOWN_TOOL = "Use senko_videos with action outline, commands or edit."
+        const val UNKNOWN_TOOL = "Use senko_videos with action outline, inspect, commands or edit."
+        /** {message} is the engine's error. */
+        const val INSPECT_FAILED = "{message} Use inspect with a clip id from outline, or with an effect id."
         const val BAD_COMMANDS = "commands must be a JSON array of 1-100 {\"id\",\"params\"} editing commands."
         const val NOT_ALLOWED = "{id} isn't available here. Use the editing commands that commands lists."
         /** A batch the engine refused (all or nothing, so nothing landed); {message} is the engine's error. */
@@ -152,8 +204,8 @@ object VideosAsk {
     // Scope
 
     /**
-     * Plan ruling 2 (agent-prompts.json `_scopeRule`): with the chip on, a selected title layer, else the selected clip (the
-     * preview's target, then the timeline selection), else the in/out range, else the whole sequence. The chip off is always
+     * Plan ruling 2 (agent-prompts.json `_scopeRule`): with the chip on, a selected title layer, else the selected clips (the
+     * preview's target, then the timeline selection; a clip and its linked audio are one), else the in/out range, else the whole sequence. The chip off is always
      * the whole sequence; it never deselects anything.
      */
     fun scope(snapshot: JSONObject, previewTarget: VideoPreviewTarget?, chipOn: Boolean): VideosAskScope {
@@ -168,15 +220,41 @@ object VideosAsk {
                 }
             }
         }
-        if (previewTarget != null) {
-            findClip(previewTarget.clip, snapshot)?.let { return VideosAskScope.Clip(int(it.opt("clip")), mediaName(text(it.opt("name")))) }
+        val selected = selectedItems(snapshot)
+        val clips = mutableListOf<JSONObject>()
+        for (item in selected) if (clips.none { linked(it, item) }) clips += item
+        fun named(item: JSONObject) = VideosAskScope.Clip(int(item.opt("clip")), mediaName(text(item.opt("name"))))
+        val item = previewTarget?.let { findClip(it.clip, snapshot) }
+        if (item != null) {
+            val picked = previewTarget is VideoPreviewTarget.Clip && clips.size > 1 &&
+                selected.any { same(it.opt("clip"), item.opt("clip")) || linked(it, item) }
+            return if (picked) VideosAskScope.Clips(clips.map(::named)) else named(item)
         }
-        for (id in values(obj(snapshot.opt("sequence")).opt("selection"))) {
-            findClip(int(id), snapshot)?.let { return VideosAskScope.Clip(int(it.opt("clip")), mediaName(text(it.opt("name")))) }
-        }
+        if (clips.size > 1) return VideosAskScope.Clips(clips.map(::named))
+        clips.firstOrNull()?.let { return named(it) }
         range(snapshot)?.let { return VideosAskScope.Range(it.first, it.second) }
         return VideosAskScope.Sequence
     }
+
+    /**
+     * The clips an `edit` batch starts with (agent-prompts.json `_selectionRule`): the selected ones [scope] names or that are
+     * linked to one it names, in the selection's order, then those it names that aren't selected.
+     */
+    fun batchSelection(snapshot: JSONObject, scope: VideosAskScope): List<Long> {
+        val ids = scope.clipIDs
+        if (ids.isEmpty()) return emptyList()
+        val named = ids.mapNotNull { findClip(it, snapshot) }
+        val selected = selectedItems(snapshot).filter { item -> int(item.opt("clip")) in ids || named.any { linked(it, item) } }
+            .map { int(it.opt("clip")) }
+        return selected + ids.filter { it !in selected }
+    }
+
+    /** The timeline's selected clips, in the selection's order. */
+    private fun selectedItems(snapshot: JSONObject): List<JSONObject> =
+        values(obj(snapshot.opt("sequence")).opt("selection")).mapNotNull { findClip(int(it), snapshot) }
+
+    /** Whether two clips are linked, such as a video and its audio. */
+    private fun linked(a: JSONObject, b: JSONObject): Boolean = !isNull(a.opt("link")) && same(a.opt("link"), b.opt("link"))
 
     /** The in/out range in frames: a missing in is frame 0, a missing out the sequence's end; null with neither mark. */
     fun range(snapshot: JSONObject): Pair<Long, Long>? {
@@ -222,19 +300,27 @@ object VideosAsk {
             mapOf("text" to title(scope.text), "clip" to scope.target.clip.toString(), "layer" to scope.target.layer.toString()),
         )
         is VideosAskScope.Clip -> SlidesAsk.fill(SCOPE_CLIP_LINE, mapOf("name" to name(scope.name), "id" to scope.id.toString()))
+        is VideosAskScope.Clips -> SlidesAsk.fill(SCOPE_CLIPS_LINE, mapOf("count" to scope.clips.size.toString(), "clips" to clipList(scope.clips)))
         is VideosAskScope.Range -> SlidesAsk.fill(SCOPE_RANGE_LINE, mapOf("in" to scope.start.toString(), "out" to scope.end.toString()))
         VideosAskScope.Sequence -> SCOPE_SEQUENCE_LINE
+    }
+
+    /** `Beach.mov (id 11), Sunset.mov (id 12)`, at most [CLIP_CAP] of them. */
+    private fun clipList(clips: List<VideosAskScope.Clip>): String {
+        val list = clips.take(CLIP_CAP).joinToString(LIST_SEPARATOR) { SlidesAsk.fill(SCOPE_CLIPS_ITEM, mapOf("name" to name(it.name), "id" to it.id.toString())) }
+        return if (clips.size > CLIP_CAP) SlidesAsk.fill(SCOPE_CLIPS_MORE, mapOf("clips" to list, "count" to (clips.size - CLIP_CAP).toString())) else list
     }
 
     // Outline
 
     /**
-     * `outline`: the first message's header, the in/out range when marked, then every track and all its clips, capped at
+     * `outline`: the first message's header, the in/out range when marked, the media, the markers, then every track and all its clips, capped at
      * [READ_CAP]: it stops at the first line that would leave no room for [Notes.OUTLINE_CUT] and ends with that note.
      */
     fun outline(snapshot: JSONObject): String {
         val text = StringBuilder(header(snapshot))
         range(snapshot)?.let { text.append(SlidesAsk.fill(IN_OUT_LINE, mapOf("in" to it.first.toString(), "out" to it.second.toString()))) }
+        text.append(media(snapshot)).append(markers(snapshot))
         val total = clips(snapshot).size.toString()
         val reserve = SlidesAsk.fill(Notes.OUTLINE_CUT, mapOf("shown" to total, "count" to total)).length
         var used = text.length
@@ -257,37 +343,141 @@ object VideosAsk {
         return text.toString()
     }
 
+    private class Media(val item: JSONObject, val bin: String, val unused: Boolean)
+
+    /**
+     * The outline's media (agent-prompts.json `askOutline._order`): the project's items but the open sequence, those that
+     * aren't on the timeline first, at most [MEDIA_CAP]; empty without any.
+     */
+    private fun media(snapshot: JSONObject): String {
+        val sequence = obj(snapshot.opt("sequence")).opt("id")
+        val used = clips(snapshot).map { int(it.item.opt("item")) }.toSet()
+        val items = mutableListOf<Media>()
+        fun walk(children: JSONArray, bin: String) {
+            for (child in objects(children)) {
+                val nested = child.opt("children") as? JSONArray
+                if (nested != null) { walk(nested, text(child.opt("name"))); continue }
+                if (text(child.opt("type")) == "Sequence" && same(child.opt("item"), sequence)) continue // l10n-ok: an engine type
+                items += Media(child, bin, int(child.opt("item")) !in used)
+            }
+        }
+        walk(obj(obj(snapshot.opt("project")).opt("root")).opt("children") as? JSONArray ?: JSONArray(), "")
+        if (items.isEmpty()) return ""
+        val ordered = items.filter { it.unused } + items.filter { !it.unused }
+        val tpf = ticksPerFrame(snapshot)
+        val lines = ordered.take(MEDIA_CAP).joinToString("") {
+            val ticks = int(it.item.opt("duration"))
+            SlidesAsk.fill(
+                MEDIA_ITEM,
+                mapOf(
+                    "item" to int(it.item.opt("item")).toString(), "name" to name(mediaName(text(it.item.opt("name")))), "type" to text(it.item.opt("type")),
+                    "length" to if (ticks > 0) SlidesAsk.fill(MEDIA_LENGTH, mapOf("frames" to (ticks / tpf).toString())) else "",
+                    "bin" to if (it.bin.isEmpty()) "" else SlidesAsk.fill(MEDIA_BIN, mapOf("bin" to name(it.bin))),
+                    "unused" to if (it.unused) MEDIA_UNUSED else "",
+                ),
+            )
+        }
+        val more = ordered.size - MEDIA_CAP
+        return MEDIA_LINE + lines + if (more > 0) SlidesAsk.fill(MEDIA_MORE, mapOf("count" to more.toString())) else ""
+    }
+
+    /** The outline's markers, at most [MARKER_CAP]; empty without any. */
+    private fun markers(snapshot: JSONObject): String {
+        val all = objects(obj(snapshot.opt("sequence")).opt("markers"))
+        if (all.isEmpty()) return ""
+        val tpf = ticksPerFrame(snapshot)
+        val lines = all.take(MARKER_CAP).joinToString("") { marker ->
+            val start = int(marker.opt("start"))
+            val length = int(marker.opt("duration"))
+            val texts = listOf(title(text(marker.opt("name"))), title(text(marker.opt("comment")))).filter { it.isNotEmpty() }
+            SlidesAsk.fill(
+                MARKER_ITEM,
+                mapOf(
+                    "id" to int(marker.opt("id")).toString(), "start" to (start / tpf).toString(),
+                    "end" to if (length > 0) SlidesAsk.fill(MARKER_END, mapOf("end" to ((start + length) / tpf).toString())) else "",
+                    "text" to if (texts.isEmpty()) "" else SlidesAsk.fill(MARKER_TEXT, mapOf("text" to texts.joinToString(LIST_SEPARATOR))),
+                ),
+            )
+        }
+        val more = all.size - MARKER_CAP
+        return MARKERS_LINE + lines + if (more > 0) SlidesAsk.fill(MARKER_MORE, mapOf("count" to more.toString())) else ""
+    }
+
+    // Inspect and outputs
+
+    /** The adapter's `askInspect` host op for an `inspect` call: an effect's parameters, or a clip's current settings. */
+    fun inspect(args: JSONObject): JSONObject {
+        val input = JSONObject().put("op", "askInspect")
+        val effect = args.opt("effect") as? String
+        val clip = when (val value = args.opt("clip")) {
+            is Number -> value.toLong()
+            is String -> value.toLongOrNull()
+            else -> null
+        }
+        if (!effect.isNullOrEmpty()) input.put("effect", effect) else if (clip != null) input.put("clip", clip)
+        return input
+    }
+
+    /** An `inspect` answer as the model reads it, cut at [INSPECT_CAP] with [Notes.INSPECT_CUT]. */
+    fun inspected(answer: JSONObject): String {
+        val json = SlidesAsk.text(answer)
+        return if (json.length > INSPECT_CAP) SlidesAsk.cut(json, INSPECT_CAP) + "\n" + Notes.INSPECT_CUT else json
+    }
+
+    /**
+     * An `edit` call's answer: `outputs` has one per command; a long one is cut to text, and the rest are left out once they
+     * don't fit, with [Notes.OUTPUTS_CUT].
+     */
+    fun edited(outputs: JSONArray, changed: Boolean): String {
+        val kept = JSONArray()
+        var used = 0
+        var cut = false
+        for (output in values(outputs)) {
+            val json = SlidesAsk.text(output)
+            val long = json.length > OUTPUT_CAP
+            used += minOf(json.length, OUTPUT_CAP) + 1
+            if (used > OUTPUTS_CAP) { cut = true; break }
+            kept.put(if (long) SlidesAsk.cut(json, OUTPUT_CAP) else output ?: JSONObject.NULL)
+            cut = cut || long
+        }
+        val answer = JSONObject().put("ok", true).put("changed", changed).put("outputs", kept)
+        if (cut) answer.put("note", Notes.OUTPUTS_CUT)
+        return SlidesAsk.text(answer)
+    }
+
     // Commands
 
     /**
-     * `commands`: the supported commands Ask may run whose id or label contains [filter] (trimmed of U+0020 spaces, any
-     * case), as compact sorted-key JSON `{"commands":[{enabled, fields, id, label, reason?}], "note"?}` (agent-prompts.json
-     * `_commandsRule`): the first [COMMAND_CAP] of them, then the longest prefix of those rows whose whole JSON, note
-     * included, is within [READ_CAP]. Labels and reasons are cut to 200 units, fields to 500. [registered] is the engine's
-     * command list (VideoCommand objects: id, label, supported, enabled, reason, fields).
+     * `commands`: the supported commands Ask may run whose id or label contains every word of [filter] (split at U+0020
+     * spaces, any case), as compact sorted-key JSON `{"commands":[{enabled, fields, id, label, reason?}], "note"?}`
+     * (agent-prompts.json `_commandsRule`). Labels and reasons are cut to 200 units, fields to 2000. A list that doesn't fit
+     * [READ_CAP] gives every name instead, grouped by the id up to its last dot, with [Notes.COMMAND_NAMES]. [registered] is
+     * the engine's command list (VideoCommand objects: id, label, supported, enabled, reason, fields).
      */
     fun commands(registered: JSONArray, filter: String?): String {
-        val needle = filter.orEmpty().trim { it == ' ' }.lowercase()
+        val words = filter.orEmpty().lowercase().split(' ').filter { it.isNotEmpty() }
         val usable = objects(registered).filter { command ->
             val id = text(command.opt("id"))
             flag(command.opt("supported")) && allowed(id) &&
-                (needle.isEmpty() || id.lowercase().contains(needle) || text(command.opt("label")).lowercase().contains(needle))
+                words.all { id.lowercase().contains(it) || text(command.opt("label")).lowercase().contains(it) }
         }
-        val rows = usable.take(COMMAND_CAP).map { command ->
+        val rows = usable.map { command ->
             val enabled = flag(command.opt("enabled"))
             val row = JSONObject().put("id", text(command.opt("id"))).put("label", SlidesAsk.cut(text(command.opt("label")), 200))
-                .put("enabled", enabled).put("fields", SlidesAsk.cut(fields(command.opt("fields")), 500))
+                .put("enabled", enabled).put("fields", SlidesAsk.cut(fields(command.opt("fields")), 2_000))
             val reason = command.opt("reason") as? String
             if (!enabled && !reason.isNullOrEmpty()) row.put("reason", SlidesAsk.cut(reason, 200))
             row
         }
-        var shown = rows.size
+        val full = SlidesAsk.text(JSONObject().put("commands", JSONArray(rows)))
+        if (full.length <= READ_CAP) return full
+        val names = usable.map { text(it.opt("id")) }.groupBy { it.substringBeforeLast('.', "") }.toSortedMap()
+            .map { (group, ids) -> group + ": " + ids.joinToString(" ") { it.substringAfterLast('.') } }
+        var shown = names.size
         while (true) {
-            val out = JSONObject().put("commands", JSONArray(rows.take(shown)))
-            if (shown < usable.size) {
-                out.put("note", SlidesAsk.fill(Notes.COMMANDS_CUT, mapOf("shown" to shown.toString(), "count" to usable.size.toString())))
-            }
-            val json = SlidesAsk.text(out)
+            val note = if (shown < names.size) SlidesAsk.fill(Notes.COMMANDS_CUT, mapOf("shown" to shown.toString(), "count" to names.size.toString()))
+            else SlidesAsk.fill(Notes.COMMAND_NAMES, mapOf("count" to usable.size.toString()))
+            val json = SlidesAsk.text(JSONObject().put("commands", JSONArray(names.take(shown))).put("note", note))
             if (json.length <= READ_CAP || shown == 0) return json
             shown -= 1
         }
@@ -338,9 +528,16 @@ object VideosAsk {
         return SlidesAsk.Parsed.Ok(steps)
     }
 
-    /** The adapter's all-or-nothing `batch` host op for one `edit` call: one History step labelled [label]. */
-    fun batch(steps: List<VideoCommandStep>, label: String = EDIT_LABEL): JSONObject =
-        JSONObject().put("op", "batch").put("label", label).put("commands", JSONArray(steps.map { it.json }))
+    /**
+     * The adapter's all-or-nothing `batch` host op for one `edit` call: one History step labelled [label]. With [selection],
+     * Ask's own: it starts with those clips selected, takes times in frames or seconds and refuses parameters a command
+     * doesn't have.
+     */
+    fun batch(steps: List<VideoCommandStep>, label: String = EDIT_LABEL, selection: List<Long>? = null): JSONObject {
+        val params = JSONObject().put("op", "batch").put("label", label).put("commands", JSONArray(steps.map { it.json }))
+        if (selection != null) params.put("ask", true).put("selection", JSONArray(selection))
+        return params
+    }
 
     /** JSON a command can carry, as iOS `isValidJSONObject`: only JSON types, no non-finite number, at most 512 deep. */
     private fun valid(value: Any?, depth: Int = 0): Boolean = when (value) {
@@ -439,6 +636,7 @@ object VideosAsk {
         val sequence = obj(snapshot.opt("sequence"))
         val settings = obj(sequence.opt("settings"))
         val rate = nominalRate(snapshot)
+        val frame = int(sequence.opt("playhead")) / ticksPerFrame(snapshot)
         return SlidesAsk.fill(PROJECT_LINE, mapOf("name" to name(text(obj(snapshot.opt("project")).opt("name"))))) +
             SlidesAsk.fill(
                 FORMAT_LINE,
@@ -447,7 +645,7 @@ object VideosAsk {
                     "fps" to rateText(snapshot), "duration" to timecode(int(sequence.opt("durationFrames")), rate),
                 ),
             ) +
-            SlidesAsk.fill(PLAYHEAD_LINE, mapOf("timecode" to timecode(int(sequence.opt("playhead")) / ticksPerFrame(snapshot), rate)))
+            SlidesAsk.fill(PLAYHEAD_LINE, mapOf("timecode" to timecode(frame, rate), "frame" to frame.toString()))
     }
 
     /** The tracks, video then audio, with their labels V1, V2... and A1, A2.... */

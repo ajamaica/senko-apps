@@ -930,9 +930,12 @@ icon; tapping that row reopens the project with the panel at half.
 - **Context line and chip** (`videos.ask.context`, `videos.ask.chip`): what the
   request is about, with the mark and a ✕ (`videos.ask.chip.remove`). The line
   reads "Project · Whole sequence · 00:00:00:12" with no chip, or "Project ·
-  00:00:00:12" with one. The chip reads "Title · Hello", "Clip · beach.mov" or
-  "In–Out · 0:01–0:03". The ✕ makes the request about the whole sequence and
-  deselects nothing. The chip can't change while a request runs.
+  00:00:00:12" with one. The chip reads "Title · Hello", "Clip · beach.mov",
+  "Clip · beach.mov +2" for several clips (a clip and its linked audio count as
+  one) or "In–Out · 0:01–0:03". It follows the selection while the panel is
+  open. The ✕ makes the request about the whole sequence, deselects nothing,
+  and stays until the selection changes. The chip can't change while a request
+  runs.
 - **Transcript:** the question, Senko's reply and the status, as in any chat.
   A model that isn't set up shows "Set up a model in Settings to use Ask Senko."
   with Open AI Settings (`videos.ask.settings`).
@@ -969,18 +972,28 @@ Videos uses the shared placement; there is no card in the monitor column.
 
 - **Scope (ruling 2):** the scope is a prompt hint, not a limit the engine
   enforces. With the chip on, the scope is the selected title layer, else the
-  selected clip, else the in/out range, else the whole sequence. Removing the
-  chip makes it the whole sequence.
+  selected clips, else the in/out range, else the whole sequence. Removing the
+  chip makes it the whole sequence. Commands that work on the selection do
+  follow it: each batch starts with only the scope's clips selected (nothing
+  for a range or the whole sequence), and the user's own selection comes back
+  afterwards unless Senko selected something else.
 - **Model and tool:** the chat's model, run through `VideosEditorHost` (see
   *Engine owner and routing* below), with the system prompt, first message
   and tool from `src/shared/videos/agent-prompts.json` (`ask-cases.json` pins
-  the outputs on both platforms). The one tool, `senko_videos`, has three
+  the outputs on both platforms). The one tool, `senko_videos`, has four
   actions:
-  - `outline`: the project, the clips and the scope;
-  - `commands {filter?}`: the usable commands;
-  - `edit {commands}`: 1–100 `{id, params}`.
+  - `outline`: the project, its media (also what isn't on the timeline), the
+    markers, the tracks and the clips;
+  - `inspect {clip}` or `inspect {effect}`: a clip's current settings, or an
+    effect's parameters with their ranges;
+  - `commands {filter?}`: the usable commands and their fields; a list too long
+    for fields gives every name instead;
+  - `edit {commands}`: 1–100 `{id, params}`. Times are `{"frame":48}` or
+    `{"seconds":2}`. The engine refuses a bare number shorter than a frame and
+    a parameter the command doesn't have, and says which ones it has.
 
-  A request has at most 8 turns. Reads are capped at 24,000 UTF-16 units.
+  A request has at most 8 turns. Reads are capped at 24,000 UTF-16 units; a long
+  output is cut with a note, never dropped silently.
 - **What Senko may run:** the editor's supported commands, minus `file.`,
   `senko.`, `history.`, `project.`, `record.`, `multicam.`, `edit.undo`,
   `edit.redo` and `edit.purge`. The app refuses these before the engine sees

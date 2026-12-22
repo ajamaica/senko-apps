@@ -40,6 +40,7 @@ final class VideosAskTests: XCTestCase {
         let message: [String: String] = [
             "project": VideosAsk.projectLine, "format": VideosAsk.formatLine, "playhead": VideosAsk.playheadLine,
             "scopeTitle": VideosAsk.scopeTitleLine, "scopeClip": VideosAsk.scopeClipLine, "scopeRange": VideosAsk.scopeRangeLine,
+            "scopeClips": VideosAsk.scopeClipsLine, "scopeClipsItem": VideosAsk.scopeClipsItem, "scopeClipsMore": VideosAsk.scopeClipsMore,
             "scopeSequence": VideosAsk.scopeSequenceLine, "clips": VideosAsk.clipsLine, "noClips": VideosAsk.noClipsLine,
             "clipItem": VideosAsk.clipItem, "clipEffects": VideosAsk.clipEffects, "clipTransitions": VideosAsk.clipTransitions,
             "titleEffect": VideosAsk.titleEffect, "transitionIn": VideosAsk.transitionIn, "transitionOut": VideosAsk.transitionOut,
@@ -50,28 +51,33 @@ final class VideosAskTests: XCTestCase {
         let outline: [String: String] = [
             "inOut": VideosAsk.inOutLine, "track": VideosAsk.trackLine, "trackLocked": VideosAsk.trackLocked,
             "trackOff": VideosAsk.trackOff, "trackMuted": VideosAsk.trackMuted,
+            "media": VideosAsk.mediaLine, "mediaItem": VideosAsk.mediaItem, "mediaLength": VideosAsk.mediaLength,
+            "mediaBin": VideosAsk.mediaBin, "mediaUnused": VideosAsk.mediaUnused, "mediaMore": VideosAsk.mediaMore,
+            "markers": VideosAsk.markersLine, "markerItem": VideosAsk.markerItem, "markerEnd": VideosAsk.markerEnd,
+            "markerText": VideosAsk.markerText, "markerMore": VideosAsk.markerMore,
         ]
         XCTAssertEqual(keys(f["askOutline"]), Set(outline.keys))
         for (key, mine) in outline { XCTAssertEqual(f["askOutline"][key].text, mine, key) }
         XCTAssertEqual(Set(f["intrinsicEffects"].array.map(\.text)), VideosAsk.intrinsicEffects)
-        let notes: [String: String] = ["outlineCut": VideosAsk.Note.outlineCut, "commandsCut": VideosAsk.Note.commandsCut]
+        let notes: [String: String] = ["outlineCut": VideosAsk.Note.outlineCut, "commandsCut": VideosAsk.Note.commandsCut,
+                                       "commandNames": VideosAsk.Note.commandNames, "outputsCut": VideosAsk.Note.outputsCut,
+                                       "inspectCut": VideosAsk.Note.inspectCut]
         XCTAssertEqual(keys(f["notes"]), Set(notes.keys))
         for (key, mine) in notes { XCTAssertEqual(f["notes"][key].text, mine, key) }
         let refusals: [String: String] = [
             "unknownTool": VideosAsk.Refusal.unknownTool, "badCommands": VideosAsk.Refusal.badCommands,
             "notAllowed": VideosAsk.Refusal.notAllowed, "editFailed": VideosAsk.Refusal.editFailed,
-            "staleRetry": VideosAsk.Refusal.staleRetry, "staleStop": VideosAsk.Refusal.staleStop,
+            "inspectFailed": VideosAsk.Refusal.inspectFailed, "staleRetry": VideosAsk.Refusal.staleRetry, "staleStop": VideosAsk.Refusal.staleStop,
         ]
         XCTAssertEqual(keys(f["refusals"]), Set(refusals.keys))
         for (key, mine) in refusals { XCTAssertEqual(f["refusals"][key].text, mine, key) }
         // The prompt's required content (the JSON comparison alone would not notice a phrase dropped from both).
-        for phrase in ["only through the senko_videos", "can't make new media", "Scope line", "don't delete clips, titles or tracks", "one step the user can undo"] {
+        for phrase in ["only through the senko_videos", "can't make new media", "Scope line", "don't delete clips, titles or tracks", "{\"seconds\":2}", "timeline.select", "one step the user can undo"] {
             XCTAssertTrue(VideosAsk.systemPrompt.contains(phrase), phrase)
         }
         XCTAssertEqual(VideosAsk.maxTurns, 8)
         XCTAssertEqual(VideosAsk.readCap, 24_000)
         XCTAssertEqual(VideosAsk.clipCap, 40)
-        XCTAssertEqual(VideosAsk.commandCap, 60)
     }
 
     // MARK: Scope and first message (shared cases)
@@ -91,6 +97,7 @@ final class VideosAskTests: XCTestCase {
         switch value["kind"].text {
         case "title": return .title(VideoTitleTarget(clip: Int64(value["clip"].number), layer: Int(value["layer"].number)), text: value["text"].text)
         case "clip": return .clip(id: Int64(value["id"].number), name: value["name"].text)
+        case "clips": return .clips(value["clips"].array.map { .init(id: Int64($0["id"].number), name: $0["name"].text) })
         case "range": return .range(in: Int64(value["in"].number), out: Int64(value["out"].number))
         default: return .sequence
         }
@@ -112,6 +119,16 @@ final class VideosAskTests: XCTestCase {
             let snapshot = try snapshot(file, item)
             let got = VideosAsk.scope(snapshot: snapshot, previewTarget: target(item["previewTarget"]), chipOn: item["chipOn"] == .bool(true))
             XCTAssertEqual(got, scope(item["scope"]), item["name"].text)
+        }
+    }
+
+    func testBatchSelectionMatchesSharedCases() throws {
+        let file = try cases()
+        let pinned = file["cases"].array.filter { $0["batchSelection"] != .null }
+        XCTAssertFalse(pinned.isEmpty)
+        for item in pinned {
+            let got = VideosAsk.batchSelection(snapshot: try snapshot(file, item), scope: scope(item["scope"]))
+            XCTAssertEqual(got, item["batchSelection"].array.map { Int64($0.number) }, item["name"].text)
         }
     }
 
@@ -191,7 +208,7 @@ final class VideosAskTests: XCTestCase {
         VideoCommand(id: id, label: label.isEmpty ? id : label, supported: supported, enabled: enabled, reason: enabled ? nil : "No clip selected", fields: fields)
     }
 
-    /// ask-cases.json `commands`: the registry in, the exact JSON out (the 60 cap, the readCap cut, escaping, cuts).
+    /// ask-cases.json `commands`: the registry in, the exact JSON out (names only past readCap, escaping, cuts).
     func testCommandsMatchSharedCases() throws {
         let file = try cases()
         XCTAssertFalse(file["commands"].array.isEmpty)
@@ -238,10 +255,11 @@ final class VideosAskTests: XCTestCase {
         let byScalar = try JSONDecoder().decode(VideoJSON.self, from: Data(VideosAsk.commands(decomposed, filter: "cafe").utf8))
         XCTAssertEqual(byScalar["commands"].array.map { $0["id"].text }, ["effects.look"], "the filter matches by scalar, not Character")
 
-        list = (0..<90).map { command("timeline.op\($0)") }
+        // More than fit with their fields: every name is still there, by group.
+        list = (0..<400).map { command("timeline.op\($0)", fields: [field, effect]) } + [command("markers.add"), command("markers.clear")]
         let big = try JSONDecoder().decode(VideoJSON.self, from: Data(VideosAsk.commands(list, filter: nil).utf8))
-        XCTAssertEqual(big["commands"].array.count, 60)
-        XCTAssertEqual(big["note"].text, "Showing 60 of 90 commands; use filter to narrow them.")
+        XCTAssertEqual(big["commands"].array.map(\.text), ["markers: add clear", "timeline: " + (0..<400).map { "op\($0)" }.joined(separator: " ")])
+        XCTAssertEqual(big["note"].text, "Names only, grouped by how their ids start (group.name): 402 commands. Use filter to get their fields.")
     }
 
     // MARK: Allowed ids and the edit batch
@@ -284,5 +302,43 @@ final class VideosAskTests: XCTestCase {
         XCTAssertEqual(batch["label"], .string("Senko Edit"))
         XCTAssertEqual(batch["commands"]?.array.map { $0["id"].text }, ["effects.apply", "sequence.addEdit"])
         XCTAssertEqual(batch["commands"]?.array.last?["params"], .object([:]))
+        XCTAssertNil(batch["ask"], "the editor's own batches are not Ask's")
+        let asked = VideosAsk.batch(steps, selection: [12, 11])
+        XCTAssertEqual(asked["ask"], .bool(true))
+        XCTAssertEqual(asked["selection"], .array([.integer(12), .integer(11)]))
+        XCTAssertEqual(VideosAsk.batch(steps, selection: [])["selection"], .array([]), "nothing selected is said too")
+    }
+
+    // MARK: Inspect and outputs
+
+    func testInspectTakesAClipOrAnEffect() {
+        XCTAssertEqual(VideosAsk.inspect(["clip": 12]), ["op": .string("askInspect"), "clip": .integer(12)])
+        XCTAssertEqual(VideosAsk.inspect(["clip": "12"]), ["op": .string("askInspect"), "clip": .integer(12)])
+        XCTAssertEqual(VideosAsk.inspect(["clip": 12, "effect": "tint"]), ["op": .string("askInspect"), "effect": .string("tint")])
+        XCTAssertEqual(VideosAsk.inspect([:]), ["op": .string("askInspect")])
+        let long = VideosAsk.inspected(.object(["a": .string(String(repeating: "x", count: 30_000))]))
+        XCTAssertLessThanOrEqual(long.utf16.count, VideosAsk.readCap)
+        XCTAssertTrue(long.hasSuffix("…\n" + VideosAsk.Note.inspectCut))
+    }
+
+    /// A long output is cut and said to be; it never takes the others with it.
+    func testLongOutputsAreCutWithANote() throws {
+        func outputs(_ list: [VideoJSON]) throws -> VideoJSON {
+            let text = VideosAsk.edited(list, changed: true)
+            XCTAssertLessThanOrEqual(text.utf16.count, VideosAsk.readCap)
+            return try JSONDecoder().decode(VideoJSON.self, from: Data(text.utf8))
+        }
+        let small = VideoJSON.object(["clip": .integer(3)]), big = VideoJSON.string(String(repeating: "x", count: 9_000))
+        let short = try outputs([small, .object([:])])
+        XCTAssertEqual(short["outputs"], .array([small, .object([:])]))
+        XCTAssertEqual(short["note"], .null)
+        let cut = try outputs([small, big, small])
+        XCTAssertEqual(cut["outputs"].array.count, 3)
+        XCTAssertEqual(cut["outputs"].array.last, small)
+        XCTAssertEqual(cut["outputs"].array[1].text.utf16.count, VideosAsk.outputCap + 1)
+        XCTAssertEqual(cut["note"].text, VideosAsk.Note.outputsCut)
+        let many = try outputs(Array(repeating: big, count: 10))
+        XCTAssertEqual(many["outputs"].array.count, 3)
+        XCTAssertEqual(many["note"].text, VideosAsk.Note.outputsCut)
     }
 }

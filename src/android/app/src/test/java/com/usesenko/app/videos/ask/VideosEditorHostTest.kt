@@ -114,7 +114,7 @@ class VideosEditorHostTest {
         assertEquals("Transport fixture · Whole sequence · 00:00:00:12", host.state.contextLine.value)
         var note = host.contextNote()
         assertTrue(note, note.startsWith("Project: Transport fixture\n"))
-        assertTrue(note, note.contains("Playhead: 00:00:00:12\n"))
+        assertTrue(note, note.contains("Playhead: 00:00:00:12 (frame 12)\n"))
         assertTrue(note, note.contains("Scope: the whole sequence\n"))
         assertTrue(note, note.contains("- clip $matte, V1, "))
         assertFalse(note, note.contains("Request:"))
@@ -147,6 +147,65 @@ class VideosEditorHostTest {
         scoped.offered = VideosAskScope.Title(VideoTitleTarget(2, 0), "Hello")
         scoped.setChip(withSelection = true)
         assertEquals("Title · Hello", scoped.state.chip.value?.label)
+    }
+
+    /** The chip follows the selection while the panel is open; one the user removed stays off until they select again, and a
+     *  running message keeps the one it was sent with. */
+    @Test fun theChipFollowsTheSelection() = runTest {
+        val video = FakeVideosAskHost()
+        val host = host(video)
+        video.select(matte)
+        host.projectChanged()
+        assertEquals("Clip · Color Matte", host.state.chip.value?.label)
+        video.select(matte, 2)
+        host.projectChanged()
+        assertEquals("Clip · Color Matte +1", host.state.chip.value?.label)
+        assertTrue(host.contextNote().contains("Scope: the 2 selected clips: Color Matte (id 1), Senko (id 2)\n"))
+        host.state.onRemoveChip()
+        video.sync()
+        host.projectChanged()
+        assertNull("removed: it stays off while the selection is the same", host.state.chip.value)
+        video.previewTarget = com.usesenko.app.videos.VideoPreviewTarget.Mask(2, 0, 0)
+        host.projectChanged()
+        assertEquals("the preview's selection counts too", VideosAskScope.Clip(2, "Senko"), host.scopeChip)
+        video.previewTarget = null
+        host.beginMessage()
+        video.select()
+        host.projectChanged()
+        assertEquals("a running message keeps its chip", VideosAskScope.Clip(2, "Senko"), host.scopeChip)
+        host.end()
+        assertNull("nothing is selected any more", host.state.chip.value)
+    }
+
+    /** Batches start with the clips the Scope line names, as they were when the message began, or with nothing. */
+    @Test fun batchesStartWithTheScopesClips() = runTest {
+        val video = FakeVideosAskHost()
+        video.select(2)
+        val host = host(video)
+        host.beginMessage()
+        host.effect(matte, "tint")
+        host.end()
+        host.setScope(VideosAskScope.Clip(matte, "Color Matte"))
+        host.beginMessage()
+        host.effect(matte, "tint")
+        host.effect(matte, "gaussian_blur")
+        host.end()
+        assertEquals(listOf(emptyList(), listOf(matte), listOf(matte)), video.selections)
+    }
+
+    @Test fun inspectReadsAClipAndAnEffect() = runTest {
+        val video = FakeVideosAskHost()
+        val host = host(video)
+        host.beginMessage()
+        val clip = host.call(JSONObject().put("action", "inspect").put("clip", matte))
+        assertTrue(clip.text, clip.success)
+        assertEquals("""{"clip":1,"effects":[]}""", clip.text)
+        assertTrue(host.call(JSONObject().put("action", "inspect").put("effect", "tint")).success)
+        val missing = host.call(JSONObject().put("action", "inspect").put("clip", 99))
+        assertFalse(missing.success)
+        assertTrue(missing.text, missing.text.contains("There is no such clip. Use inspect with a clip id"))
+        assertEquals("reads never lock", 0, host.holds)
+        host.end()
     }
 
     // The lock and one step
@@ -907,10 +966,11 @@ class VideosEditorHostTest {
         val IOS_PROMPT_TEMPLATE = listOf(
             "You are inside the user's video project '{name}'. Change it only with senko_videos; never recreate it as a file or describe edits instead of making them, unless the user asks for a file. Read before you edit.",
             "senko_videos works on this project only:",
-            "- outline: the project's size, frame rate and length, the playhead, the in/out range and every track with its clips (id, frames, media name, effects, transitions). Outlines are capped; the output says when it was cut.",
-            "- commands: the editing commands you may use and their fields (filter narrows them, such as \"timeline\" or \"effects\").",
-            "- edit: commands, a JSON array of FilmCraft editing commands {\"id\",\"params\"}, such as [{\"id\":\"effects.apply\",\"params\":{\"clips\":[12],\"effect\":\"gaussian_blur\"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can.",
-            "The Scope line of the note about the project says what the request is about: a title, a clip, the in/out range or the whole sequence. Keep your changes inside it unless the user asks for more, and don't delete clips, titles or tracks beyond it: say what you left and why.",
+            "- outline: the project's size, frame rate and length, the playhead, the in/out range, the project's media (also what isn't on the timeline), the markers and every track with its clips (id, frames, media name, effects, transitions). Outlines are capped; the output says when it was cut.",
+            "- inspect: clip (an id) gives that clip's speed, gain and effects with their current values; effect (an id such as \"gaussian_blur\") gives that effect's parameters with their ranges and choices. Use it before you change a setting or name an effect's parameter.",
+            "- commands: the editing commands you may use and their fields (filter narrows them, such as \"timeline\" or \"effects\"; a list too long for fields gives names only, so filter it). enabled is about what the user has selected now.",
+            "- edit: commands, a JSON array of FilmCraft editing commands {\"id\",\"params\"}, such as [{\"id\":\"effects.apply\",\"params\":{\"clips\":[12],\"effect\":\"gaussian_blur\"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can. Times and durations take {\"frame\":48} or {\"seconds\":2}; a plain number is engine ticks, only for sending back one you read. Each batch starts with the Scope line's clips selected, or with nothing selected when it names none: for a command that works on the selection, run timeline.select on the right clips first in the same batch.",
+            "The Scope line of the note about the project says what the request is about: a title, one or more clips, the in/out range or the whole sequence. Keep your changes inside it unless the user asks for more, and don't delete clips, titles or tracks beyond it: say what you left and why.",
             "You can't make new media: no generated video, pictures, music or voices. Work with the clips, titles, effects, transitions and audio already in the project. File, project and recording commands are not available.",
             "Edits go out at the revision you last read: when one is refused with stale_revision, the user or another tool changed the project, so read it again with outline before editing.",
             "Everything you change for one message is one step the user can undo. When you change the video, say in one or two sentences what you changed.",

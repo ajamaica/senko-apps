@@ -15,6 +15,7 @@ import com.usesenko.app.ui.editor.panel.EditorAskHost
 import com.usesenko.app.ui.editor.panel.EditorPanelChip
 import com.usesenko.app.ui.editor.panel.EditorPanelState
 import com.usesenko.app.ui.editor.panel.EditorPanelUndo
+import com.usesenko.app.videos.VideoPreviewTarget
 import com.usesenko.app.videos.VideosModel
 import java.io.File
 import java.lang.ref.WeakReference
@@ -46,6 +47,8 @@ interface VideosAskHost {
     val projectTitle: String
     /** The playhead the context line shows. */
     val frame: Long
+    /** What the preview has selected (a title, a clip, a mask or a point); null with nothing. */
+    val previewTarget: VideoPreviewTarget?
     val busy: Boolean
     /** Someone holds the editor for Ask (VideosModel.askHolding). */
     val holding: Boolean
@@ -70,8 +73,11 @@ interface VideosAskHost {
     suspend fun show(snapshot: JSONObject)
     /** The engine's command registry. Held or not. */
     suspend fun commands(): JSONArray
-    /** One all-or-nothing `batch` labelled "Senko Edit" at [expected]: the snapshot with `output.changed`. */
-    suspend fun batch(steps: List<VideoCommandStep>, expected: Long): JSONObject
+    /** Ask's `inspect` read ([VideosAsk.inspect]) on the project as it is now. Held or not. */
+    suspend fun askInspect(params: JSONObject): JSONObject
+    /** One all-or-nothing `batch` labelled "Senko Edit" at [expected], starting with the clips [selection]: the snapshot with
+     *  `output.changed`. */
+    suspend fun batch(steps: List<VideoCommandStep>, selection: List<Long>, expected: Long): JSONObject
     /** `historyMark` at [expected] (no revision). */
     suspend fun mark(expected: Long)
     /** `historySquash` at [expected]: the snapshot with `squashed: true`; `squashed: false` with the snapshot when Senko's
@@ -98,6 +104,7 @@ class ModelVideosAskHost(private val model: VideosModel, private val root: File?
     override val commandList: JSONArray get() = model.commands
     override val projectTitle: String get() = model.projectTitle
     override val frame: Long get() = model.frame
+    override val previewTarget: VideoPreviewTarget? get() = model.previewTool.target
     override val busy: Boolean get() = model.busy
     override val holding: Boolean get() = model.askHolding
     override val canHold: Boolean get() = model.askCanHold && model.projectRoot == root
@@ -111,8 +118,10 @@ class ModelVideosAskHost(private val model: VideosModel, private val root: File?
     override suspend fun inspect(): JSONObject = model.askRead(root) { inspect() }
     override suspend fun show(snapshot: JSONObject) = model.showForAsk(snapshot)
     override suspend fun commands(): JSONArray = model.askRead(root) { commands() }
-    override suspend fun batch(steps: List<VideoCommandStep>, expected: Long): JSONObject =
-        model.askStep(root, owner) { host(VideosAsk.batch(steps), expected) }
+    override suspend fun askInspect(params: JSONObject): JSONObject =
+        model.askRead(root) { host(params, inspect().optLong("revision")) }
+    override suspend fun batch(steps: List<VideoCommandStep>, selection: List<Long>, expected: Long): JSONObject =
+        model.askStep(root, owner) { host(VideosAsk.batch(steps, selection = selection), expected) }
     override suspend fun mark(expected: Long) { model.askStep(root, owner) { host(JSONObject().put("op", "historyMark"), expected) } }
     override suspend fun squash(expected: Long): JSONObject =
         model.askStep(root, owner) { host(JSONObject().put("op", "historySquash").put("label", VideosAsk.EDIT_LABEL), expected) }
@@ -218,6 +227,11 @@ class VideosEditorHost(
     var scopeChip: VideosAskScope? = null
         private set
 
+    /** What the editor's selection asked for when the chip last followed it ([followSelection]), and the snapshot and preview
+     *  target it was read from. */
+    private var followed: VideosAskScope = VideosAskScope.Sequence
+    private var followedFrom: Pair<JSONObject, VideoPreviewTarget?>? = null
+
     /** The entry point's target the panel's chip offers ([setChip] with a selection); the panel sets it at each open. */
     var offered: VideosAskScope? = initialScope?.takeUnless { it == VideosAskScope.Sequence }
 
@@ -247,6 +261,8 @@ class VideosEditorHost(
     /** Stale refusals in this message: the second tells Senko to stop. */
     var staleRefusals = 0
         private set
+    /** The clips this message's batches start with ([VideosAsk.batchSelection]), as the selection was when it began. */
+    private var selection: List<Long>? = null
     /** The previous Undo (fingerprint, message changed), while the lock is held: a way out with nothing of Senko's puts it back. */
     private var undoBeforeHold: Pair<Fingerprint?, Boolean>? = null
     /** The host's queue: the last queued item. Each item starts after the one before has finished. */
@@ -292,15 +308,38 @@ class VideosEditorHost(
     /** The chip for the next message: a title, a clip, the in/out range; null or [VideosAskScope.Sequence] is the whole sequence (no chip). */
     @MainThread
     fun setScope(scope: VideosAskScope?) {
+        followed = selectedScope()
         scopeChip = scope?.takeUnless { it == VideosAskScope.Sequence }
         state.chip.value = scopeChip?.let { EditorPanelChip(chipLabel(it)) }
-        projectChanged()
+        updateContext()
     }
 
-    /** The chip's text: "Title · Hello", "Clip · beach.mov", "In–Out · 0:01–0:03", "Whole sequence". */
+    /** What the editor's selection asks for now: a title, clips, the in/out range or the whole sequence. */
+    private fun selectedScope(): VideosAskScope {
+        if (!showsProject) return VideosAskScope.Sequence
+        followedFrom = editor.snapshot to editor.previewTarget
+        return VideosAsk.scope(editor.snapshot, editor.previewTarget, chipOn = true)
+    }
+
+    /**
+     * A selection made, changed or dropped while the panel is open goes on the chip, so the next message works on it. The chip
+     * the user removed stays off until they select again; a running message keeps the chip it was sent with.
+     */
+    private fun followSelection() {
+        if (inMessage || holding || !showsProject) return
+        // The playhead calls this every frame: nothing to read while the project and the target are the same.
+        if (followedFrom?.let { it.first === editor.snapshot && it.second == editor.previewTarget } == true) return
+        val now = selectedScope()
+        // The same target under a new name (a title typed on) only renames its chip.
+        if (!now.isSameTarget(followed) || (now != followed && scopeChip?.isSameTarget(now) == true)) setScope(now)
+    }
+
+    /** The chip's text: "Title · Hello", "Clip · beach.mov", "Clip · beach.mov +2", "In–Out · 0:01–0:03", "Whole sequence". */
     fun chipLabel(scope: VideosAskScope): String = when (scope) {
         is VideosAskScope.Title -> messages.chipTitle.replace("%1\$s", VideosAsk.title(scope.text))
         is VideosAskScope.Clip -> messages.chipClip.replace("%1\$s", VideosAsk.name(scope.name))
+        is VideosAskScope.Clips ->
+            messages.chipClip.replace("%1\$s", VideosAsk.name(scope.clips.firstOrNull()?.name.orEmpty()) + " +${scope.clips.size - 1}") // l10n-ok: a count
         is VideosAskScope.Range -> {
             val rate = VideosAsk.nominalRate(editor.snapshot)
             fun time(frame: Long): String {
@@ -312,12 +351,18 @@ class VideosEditorHost(
         VideosAskScope.Sequence -> messages.wholeSequence
     }
 
-    /**
-     * The editor showed a new snapshot or playhead, or closed: the context line ("Trip · Whole sequence · 00:00:12:04"; with a
-     * chip "Trip · 00:00:12:04") and Undo follow it. Main thread.
-     */
+    /** The editor showed a new snapshot, preview target or playhead, or closed: the chip, the context line and Undo follow it. */
     @MainThread
     fun projectChanged() {
+        followSelection()
+        updateContext()
+    }
+
+    /**
+     * The context line ("Trip · Whole sequence · 00:00:12:04"; with a
+     * chip "Trip · 00:00:12:04") and Undo.
+     */
+    private fun updateContext() {
         if (showsProject) {
             name = editor.projectTitle
             val rate = VideosAsk.nominalRate(editor.snapshot)
@@ -490,7 +535,12 @@ class VideosEditorHost(
     /** Squashes the message's changes into one step, lets the editor go and sets the panel's Undo, for every outcome. */
     override fun endMessage(outcome: EditorMessageOutcome) {
         inMessage = false
-        enqueue { withContext(NonCancellable) { letGo(held = holding) } }
+        enqueue {
+            withContext(NonCancellable) {
+                letGo(held = holding)
+                followSelection()
+            }
+        }
     }
 
     // Message lifecycle
@@ -503,6 +553,7 @@ class VideosEditorHost(
         changed = false
         staleRefusals = 0
         undoBeforeHold = null
+        selection = VideosAsk.batchSelection(editor.snapshot, scopeChip ?: VideosAskScope.Sequence)
     }
 
     /** Why the editor couldn't be taken: it closed (or this host was let go), or other work has it. */
@@ -609,6 +660,13 @@ class VideosEditorHost(
                 val latest = refreshSeen() ?: return refuse("engine", FAILED)
                 ok(VideosAsk.outline(latest))
             }
+            "inspect" -> try {
+                ok(VideosAsk.inspected(editor.askInspect(VideosAsk.inspect(args))))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                refuse("invalid", SlidesAsk.fill(VideosAsk.Refusals.INSPECT_FAILED, mapOf("message" to e.message.orEmpty())))
+            }
             "commands" -> {
                 val commands = try {
                     editor.commands()
@@ -694,9 +752,10 @@ class VideosEditorHost(
             val at = seen ?: return refuse("engine", FAILED)
             mark(at)
             val before = expected ?: Fingerprint.of(editor.snapshot)
+            val selection = selection ?: VideosAsk.batchSelection(editor.snapshot, scopeChip ?: VideosAskScope.Sequence)
             batchesSent++
             val next = withContext(NonCancellable) {
-                val next = editor.batch(steps, at)
+                val next = editor.batch(steps, selection, at)
                 if (next.optJSONObject("output")?.optBoolean("changed") == true) editor.parkPlayback()
                 editor.show(next)
                 next
@@ -709,11 +768,7 @@ class VideosEditorHost(
             if (!before.afterBatch(after, pushed)) foreign = true
             expected = after
             if (pushed) { ownSteps++; changed = true }
-            val answer = JSONObject().put("ok", true).put("changed", pushed)
-            next.optJSONObject("output")?.opt("outputs")?.let { answer.put("outputs", it) }
-            var text = SlidesAsk.text(answer)
-            if (text.length > VideosAsk.READ_CAP) { answer.remove("outputs"); text = SlidesAsk.text(answer) }
-            ok(text)
+            ok(VideosAsk.edited(next.optJSONObject("output")?.optJSONArray("outputs") ?: JSONArray(), pushed))
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (hold: Hold) {
@@ -811,10 +866,11 @@ class VideosEditorHost(
         val PROMPT_TEMPLATE = """
             You are inside the user's video project '{name}'. Change it only with senko_videos; never recreate it as a file or describe edits instead of making them, unless the user asks for a file. Read before you edit.
             senko_videos works on this project only:
-            - outline: the project's size, frame rate and length, the playhead, the in/out range and every track with its clips (id, frames, media name, effects, transitions). Outlines are capped; the output says when it was cut.
-            - commands: the editing commands you may use and their fields (filter narrows them, such as "timeline" or "effects").
-            - edit: commands, a JSON array of FilmCraft editing commands {"id","params"}, such as [{"id":"effects.apply","params":{"clips":[12],"effect":"gaussian_blur"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can.
-            The Scope line of the note about the project says what the request is about: a title, a clip, the in/out range or the whole sequence. Keep your changes inside it unless the user asks for more, and don't delete clips, titles or tracks beyond it: say what you left and why.
+            - outline: the project's size, frame rate and length, the playhead, the in/out range, the project's media (also what isn't on the timeline), the markers and every track with its clips (id, frames, media name, effects, transitions). Outlines are capped; the output says when it was cut.
+            - inspect: clip (an id) gives that clip's speed, gain and effects with their current values; effect (an id such as "gaussian_blur") gives that effect's parameters with their ranges and choices. Use it before you change a setting or name an effect's parameter.
+            - commands: the editing commands you may use and their fields (filter narrows them, such as "timeline" or "effects"; a list too long for fields gives names only, so filter it). enabled is about what the user has selected now.
+            - edit: commands, a JSON array of FilmCraft editing commands {"id","params"}, such as [{"id":"effects.apply","params":{"clips":[12],"effect":"gaussian_blur"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can. Times and durations take {"frame":48} or {"seconds":2}; a plain number is engine ticks, only for sending back one you read. Each batch starts with the Scope line's clips selected, or with nothing selected when it names none: for a command that works on the selection, run timeline.select on the right clips first in the same batch.
+            The Scope line of the note about the project says what the request is about: a title, one or more clips, the in/out range or the whole sequence. Keep your changes inside it unless the user asks for more, and don't delete clips, titles or tracks beyond it: say what you left and why.
             You can't make new media: no generated video, pictures, music or voices. Work with the clips, titles, effects, transitions and audio already in the project. File, project and recording commands are not available.
             Edits go out at the revision you last read: when one is refused with stale_revision, the user or another tool changed the project, so read it again with outline before editing.
             Everything you change for one message is one step the user can undo. When you change the video, say in one or two sentences what you changed.

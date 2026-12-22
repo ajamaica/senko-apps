@@ -118,7 +118,7 @@ final class VideosEditorHostTests: XCTestCase {
         XCTAssertEqual(host.state.contextLine, "Transport fixture · Whole sequence · 00:00:00:12")
         var note = await host.contextNote()
         XCTAssertTrue(note.hasPrefix("Project: Transport fixture\n"), note)
-        XCTAssertTrue(note.contains("Playhead: 00:00:00:12\n"), note)
+        XCTAssertTrue(note.contains("Playhead: 00:00:00:12 (frame 12)\n"), note)
         XCTAssertTrue(note.contains("Scope: the whole sequence\n"), note)
         XCTAssertTrue(note.contains("- clip \(matte), V1, "), note)
         XCTAssertFalse(note.contains("Request:"), note)
@@ -139,6 +139,95 @@ final class VideosEditorHostTests: XCTestCase {
         XCTAssertNil(host.state.chip, "the whole sequence is no chip")
         let scoped = try XCTUnwrap(VideosEditorHost(editor: editor, scope: .clip(id: matte, name: "Color Matte")))
         XCTAssertEqual(scoped.state.chip?.label, "Clip · Color Matte")
+    }
+
+    /// The chip follows the selection while the panel is open; one the user removed stays off until they select again, and a
+    /// running message keeps the one it was sent with.
+    func testTheChipFollowsTheSelection() async throws {
+        let editor = try await videosAskEditor(self)
+        let clips = editor.askVideo.array.compactMap { $0["items"].array.first?["clip"].int }
+        XCTAssertEqual(clips.count, 2)
+        let host = try host(editor)
+        func select(_ ids: [Int64]) async throws {
+            editor.snapshot = try await editor.worker.execute("timeline.select", ["clips": .array(ids.map(VideoJSON.integer))])
+            for _ in 0..<5 { await Task.yield() }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertNil(host.scope)
+        try await select([clips[0]])
+        XCTAssertEqual(host.state.chip?.label, "Clip · Color Matte")
+        try await select(clips)
+        XCTAssertEqual(host.scope?.clipIDs, clips)
+        XCTAssertEqual(host.state.chip?.label, "Clip · Color Matte +1")
+        let note = await host.contextNote()
+        XCTAssertTrue(note.contains("Scope: the 2 selected clips: "), note)
+        host.state.onRemoveChip()
+        editor.snapshot = try await editor.worker.inspect()
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertNil(host.state.chip, "removed: it stays off while the selection is the same")
+        try await select([clips[1]])
+        XCTAssertEqual(host.scope?.clipIDs, [clips[1]])
+        host.beginMessage()
+        try await select([])
+        XCTAssertEqual(host.scope?.clipIDs, [clips[1]], "a running message keeps its chip")
+        await end(host)
+        XCTAssertNil(host.state.chip, "nothing is selected any more")
+    }
+
+    /// Senko's commands work on the clips the Scope line names, never on something else the user has selected, and leave that
+    /// selection as it was.
+    func testBatchesStartWithTheScopesClips() async throws {
+        let editor = try await videosAskEditor(self)
+        let clips = editor.askVideo.array.compactMap { $0["items"].array.first?["clip"].int }
+        editor.snapshot = try await editor.worker.execute("timeline.select", ["clips": .array([.integer(clips[1])])])
+        let host = try host(editor)
+        host.beginMessage()
+        let refused = await edit(host, #"[{"id":"edit.clear","params":{}}]"#)
+        XCTAssertFalse(refused.success && refused.text.contains("\"changed\":true"), "nothing is selected with the chip off: \(refused.text)")
+        await end(host)
+        host.setScope(.clip(id: clips[0], name: "Color Matte"))
+        host.beginMessage()
+        let cleared = await edit(host, #"[{"id":"edit.clear","params":{}}]"#)
+        XCTAssertTrue(cleared.success, cleared.text)
+        await end(host)
+        let left = editor.askVideo.array.flatMap { $0["items"].array.map { $0["clip"].int } }
+        XCTAssertEqual(left, [clips[1]], "only the clip the request was about is gone")
+        XCTAssertEqual(editor.snapshot["sequence"]["selection"].array.map(\.int), [clips[1]], "the user's selection stays")
+    }
+
+    /// Times in frames or seconds land where they say; a bare number and an unknown parameter are refused with the reason.
+    func testTimesAndParameterNamesAreChecked() async throws {
+        let editor = try await videosAskEditor(self)
+        let host = try host(editor)
+        host.beginMessage()
+        let marker = await edit(host, #"[{"id":"markers.add","params":{"target":"program","time":{"frame":48},"name":"A"}},{"id":"markers.add","params":{"target":"program","time":{"seconds":3},"name":"B"}}]"#)
+        XCTAssertTrue(marker.success, marker.text)
+        let read = await outline(host)
+        XCTAssertTrue(read.text.contains(", frame 48: A\n") && read.text.contains(", frame 72: B\n"), read.text)
+        let bare = await edit(host, #"[{"id":"markers.add","params":{"target":"program","time":48}}]"#)
+        XCTAssertFalse(bare.success)
+        XCTAssertTrue(bare.text.contains("is a time"), bare.text)
+        let unknown = await edit(host, #"[{"id":"markers.add","params":{"target":"program","titel":"A"}}]"#)
+        XCTAssertFalse(unknown.success)
+        XCTAssertTrue(unknown.text.contains("no parameter") && unknown.text.contains("comment"), unknown.text)
+        await end(host)
+    }
+
+    func testInspectReadsAClipAndAnEffect() async throws {
+        let editor = try await videosAskEditor(self)
+        let matte = editor.askMatte
+        let host = try host(editor)
+        host.beginMessage()
+        let clip = await call(host, ["action": "inspect", "clip": matte])
+        XCTAssertTrue(clip.success, clip.text)
+        XCTAssertTrue(clip.text.contains("\"clip\":\(matte)") && clip.text.contains("\"opacity\""), clip.text)
+        let effect = await call(host, ["action": "inspect", "effect": "gaussian_blur"])
+        XCTAssertTrue(effect.success && effect.text.contains("\"params\":["), effect.text)
+        let missing = await call(host, ["action": "inspect", "clip": 9_999])
+        XCTAssertFalse(missing.success)
+        XCTAssertTrue(missing.text.contains("There is no such clip. Use inspect with a clip id"), missing.text)
+        XCTAssertEqual(host.holds, 0, "reads never lock")
+        await end(host)
     }
 
     // MARK: The lock and one step

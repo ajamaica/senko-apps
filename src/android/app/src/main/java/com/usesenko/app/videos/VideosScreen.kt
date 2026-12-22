@@ -195,9 +195,9 @@ fun VideosScreen(onClose: () -> Unit, model: VideosModel = viewModel(), switcher
         onDispose { process.removeObserver(observer) }
     }
     DisposableEffect(model, activity) { onDispose { if (activity?.isChangingConfigurations != true) model.dropAsk() } }
-    // The panel's context line (the project, the scope, the playhead) and Undo follow the editor (the host doesn't watch
+    // The panel's chip, context line (the project, the scope, the playhead) and Undo follow the editor (the host doesn't watch
     // VideosModel itself).
-    LaunchedEffect(model.snapshot, model.frame, model.open) { model.askPanel.projectChanged() }
+    LaunchedEffect(model.snapshot, model.frame, model.open, model.previewTool.target) { model.askPanel.projectChanged() }
     // A chat-list row opened this project with the panel (VideosActivity's ask extra): it opens at half, with no chip, once
     // the project has.
     LaunchedEffect(model.open, model.projectID, model.askWhenOpened) {
