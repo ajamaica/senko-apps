@@ -47,6 +47,7 @@ class FakeVideosAskHost : VideosAskHost {
         private set
     override val projectTitle: String get() = snapshot.optJSONObject("project")?.optString("name").orEmpty()
     override var frame = 12L
+    override var previewTarget: com.usesenko.app.videos.VideoPreviewTarget? = null
 
     override var busy = false
     override var holding = false
@@ -264,9 +265,19 @@ class FakeVideosAskHost : VideosAskHost {
     /** Batches that went out (the host's own count is VideosEditorHost.batchesSent). */
     val batches = mutableListOf<List<VideoCommandStep>>()
 
-    override suspend fun batch(steps: List<VideoCommandStep>, expected: Long): JSONObject {
+    /** The clips each batch started with. */
+    val selections = mutableListOf<List<Long>>()
+
+    override suspend fun askInspect(params: JSONObject): JSONObject {
+        params.opt("effect")?.let { return JSONObject().put("effect", it).put("params", JSONArray()) }
+        val clip = project.clips.firstOrNull { it.id == params.optLong("clip") } ?: throw IllegalStateException("There is no such clip.")
+        return JSONObject().put("clip", clip.id).put("effects", JSONArray(clip.effects))
+    }
+
+    override suspend fun batch(steps: List<VideoCommandStep>, selection: List<Long>, expected: Long): JSONObject {
         held()
         check(expected)
+        selections += selection
         batches += steps
         log += "batch" + steps.map { it.id }
         var next = project

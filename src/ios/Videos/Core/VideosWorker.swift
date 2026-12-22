@@ -195,8 +195,13 @@ actor VideosWorker {
     // request into one "Senko Edit" step.
     /// One `batch` of `steps` as one History step named `label` (none when only editor state moved); the snapshot, with
     /// `output.changed`. A failure leaves the project as it was: `Command index:N (id) failed: …`.
-    func batch(_ steps: [VideoCommandStep], label: String = VideosAsk.editLabel, expected: UInt64? = nil) throws -> VideoJSON {
-        try host(VideosAsk.batch(steps, label: label), expected: expected)
+    func batch(_ steps: [VideoCommandStep], label: String = VideosAsk.editLabel, selection: [Int64]? = nil, expected: UInt64? = nil) throws -> VideoJSON {
+        try host(VideosAsk.batch(steps, label: label, selection: selection), expected: expected)
+    }
+    /// Ask Senko's `inspect` read (`VideosAsk.inspect`) on the project as it is now.
+    func askInspect(_ params: [String: VideoJSON]) throws -> VideoJSON {
+        let latest = try inspect()
+        return try host(params, expected: UInt64(clamping: latest["revision"].int))
     }
     /// Remembers the project and History's length (`{"marked":true}`); no revision.
     func historyMark(expected: UInt64? = nil) throws { _ = try host(["op": .string("historyMark")], expected: expected) }

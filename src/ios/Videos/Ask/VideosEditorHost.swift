@@ -69,6 +69,8 @@ final class VideosEditorHost: ChatEditorHost {
     private(set) var detached = false
     /// What the chip says the next message is about; nil: no chip, the whole sequence. Removing it deselects nothing.
     private(set) var scope: VideosAskScope?
+    /// What the editor's selection asked for when the chip last followed it (`followSelection`).
+    private var followed: VideosAskScope = .sequence
 
     /// The project's name when the host was made, for when the editor no longer shows it.
     private var openedName: String
@@ -91,6 +93,8 @@ final class VideosEditorHost: ChatEditorHost {
     /// This message pushed a step of Senko's.
     private var changed = false
     private(set) var staleRefusals = 0
+    /// The clips this message's batches start with (`VideosAsk.batchSelection`), as the selection was when it began.
+    private var selection: [Int64]?
     /// The previous Undo, while the lock is held but nothing has landed yet: a way out with nothing of Senko's puts it back.
     private var undoBeforeHold: (after: Fingerprint?, changed: Bool)?
     /// The host's work in order: every tool call, senko-videos write, message start and message end runs after the one
@@ -137,17 +141,35 @@ final class VideosEditorHost: ChatEditorHost {
 
     /// The chip for the next message: a title, a clip, the in/out range; nil or `.sequence` is the whole sequence (no chip).
     func setScope(_ scope: VideosAskScope?) {
+        followed = selectedScope
         self.scope = scope == .sequence ? nil : scope
         let rate = VideosAsk.nominalRate(editor.snapshot)
         state.chip = self.scope.map { EditorPanelChip(label: Self.chipLabel($0, rate: rate)) }
-        projectChanged()
+        updateContext()
     }
 
-    /// The chip's text: "Title · Hello", "Clip · beach.mov", "In–Out · 0:01–0:03", "Whole sequence".
+    /// What the editor's selection asks for now: a title, clips, the in/out range or the whole sequence.
+    private var selectedScope: VideosAskScope {
+        showsProject ? VideosAsk.scope(snapshot: editor.snapshot, previewTarget: editor.previewTarget, chipOn: true) : .sequence
+    }
+
+    /// A selection made, changed or dropped while the panel is open goes on the chip, so the next message works on it. The
+    /// chip the user removed stays off until they select again; a running message keeps the chip it was sent with.
+    private func followSelection() {
+        guard !inMessage, !holding, showsProject else { return }
+        let now = selectedScope
+        // The same target under a new name (a title typed on) only renames its chip.
+        if !now.isSameTarget(as: followed) || (now != followed && scope?.isSameTarget(as: now) == true) { setScope(now) }
+    }
+
+    /// The chip's text: "Title · Hello", "Clip · beach.mov", "Clip · beach.mov +2", "In–Out · 0:01–0:03", "Whole sequence".
     static func chipLabel(_ scope: VideosAskScope, rate: Int64) -> String {
         switch scope {
         case .title(_, let text): return String(format: AppLocalized("Title · %@"), VideosAsk.title(text))
         case .clip(_, let name): return String(format: AppLocalized("Clip · %@"), VideosAsk.name(name))
+        case .clips(let clips):
+            let first = clips.first.map { VideosAsk.name($0.name) } ?? ""
+            return String(format: AppLocalized("Clip · %@"), "\(first) +\(clips.count - 1)") // l10n-ok: a count
         case .range(let start, let end):
             func time(_ frame: Int64) -> String {
                 let seconds = rate > 0 ? frame / rate : 0
@@ -317,14 +339,23 @@ final class VideosEditorHost: ChatEditorHost {
         You are inside the user's video project '{name}'. Change it only with senko_videos; never recreate it as a file or \
         describe edits instead of making them, unless the user asks for a file. Read before you edit.
         senko_videos works on this project only:
-        - outline: the project's size, frame rate and length, the playhead, the in/out range and every track with its clips \
-        (id, frames, media name, effects, transitions). Outlines are capped; the output says when it was cut.
-        - commands: the editing commands you may use and their fields (filter narrows them, such as "timeline" or "effects").
+        - outline: the project's size, frame rate and length, the playhead, the in/out range, the project's media (also \
+        what isn't on the timeline), the markers and every track with its clips (id, frames, media name, effects, \
+        transitions). Outlines are capped; the output says when it was cut.
+        - inspect: clip (an id) gives that clip's speed, gain and effects with their current values; effect (an id such \
+        as "gaussian_blur") gives that effect's parameters with their ranges and choices. Use it before you change a \
+        setting or name an effect's parameter.
+        - commands: the editing commands you may use and their fields (filter narrows them, such as "timeline" or \
+        "effects"; a list too long for fields gives names only, so filter it). enabled is about what the user has \
+        selected now.
         - edit: commands, a JSON array of FilmCraft editing commands {"id","params"}, such as \
         [{"id":"effects.apply","params":{"clips":[12],"effect":"gaussian_blur"}}]. The batch is applied all or nothing. \
-        Put the edits for one request in one edit batch when you can.
-        The Scope line of the note about the project says what the request is about: a title, a clip, the in/out range or \
-        the whole sequence. Keep your changes inside it unless the user asks for more, and don't delete clips, titles or \
+        Put the edits for one request in one edit batch when you can. Times and durations take {"frame":48} or \
+        {"seconds":2}; a plain number is engine ticks, only for sending back one you read. Each batch starts with the \
+        Scope line's clips selected, or with nothing selected when it names none: for a command that works on the \
+        selection, run timeline.select on the right clips first in the same batch.
+        The Scope line of the note about the project says what the request is about: a title, one or more clips, the \
+        in/out range or the whole sequence. Keep your changes inside it unless the user asks for more, and don't delete clips, titles or \
         tracks beyond it: say what you left and why.
         You can't make new media: no generated video, pictures, music or voices. Work with the clips, titles, effects, \
         transitions and audio already in the project. File, project and recording commands are not available.
@@ -359,6 +390,12 @@ final class VideosEditorHost: ChatEditorHost {
         case "outline":
             guard let latest = await refreshSeen() else { return refuse("engine", Self.failedMessage) }
             return ok(VideosAsk.outline(snapshot: latest))
+        case "inspect":
+            do {
+                return ok(VideosAsk.inspected(try await editor.worker.askInspect(VideosAsk.inspect(args))))
+            } catch {
+                return refuse("invalid", SlidesAsk.fill(VideosAsk.Refusal.inspectFailed, ["message": Self.message(error)]))
+            }
         case "commands":
             let commands = (try? await editor.worker.commands()) ?? editor.commands
             return ok(VideosAsk.commands(commands, filter: args["filter"] as? String))
@@ -392,13 +429,17 @@ final class VideosEditorHost: ChatEditorHost {
         changed = false
         staleRefusals = 0
         undoBeforeHold = nil
+        selection = VideosAsk.batchSelection(snapshot: editor.snapshot, scope: scope ?? .sequence)
     }
 
     /// Squashes the message's changes into one step, lets the editor go and sets the panel's Undo, for every outcome. Runs
     /// after the message's tool calls.
     func endMessage(_ outcome: EditorMessageOutcome) {
         inMessage = false
-        _ = enqueue { host in await host.letGo(held: host.holding) }
+        _ = enqueue { host in
+            await host.letGo(held: host.holding)
+            host.followSelection()
+        }
     }
 
     // MARK: Message lifecycle
@@ -506,6 +547,7 @@ final class VideosEditorHost: ChatEditorHost {
             _ = editor.snapshot
             _ = editor.open
             _ = editor.busy
+            _ = editor.previewTarget
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -515,9 +557,14 @@ final class VideosEditorHost: ChatEditorHost {
         }
     }
 
+    private func projectChanged() {
+        followSelection()
+        updateContext()
+    }
+
     /// The context line: the project, "Whole sequence" while no chip narrows the request, and the playhead ("Trip · Whole
     /// sequence · 00:00:12:04"; with a chip "Trip · 00:00:12:04").
-    private func projectChanged() {
+    private func updateContext() {
         if showsProject {
             openedName = editor.projectTitle
             let rate = VideosAsk.nominalRate(editor.snapshot)
@@ -601,7 +648,8 @@ final class VideosEditorHost: ChatEditorHost {
             #if DEBUG
             batchesSent += 1
             #endif
-            let next = try await editor.askStep(self) { try await $0.batch(steps, expected: at) }
+            let selection = selection ?? VideosAsk.batchSelection(snapshot: editor.snapshot, scope: scope ?? .sequence)
+            let next = try await editor.askStep(self) { try await $0.batch(steps, selection: selection, expected: at) }
             let pushed = next["output"]["changed"].flag
             if pushed { editor.parkPlaybackForAsk() }
             await show(next)
@@ -612,11 +660,7 @@ final class VideosEditorHost: ChatEditorHost {
             if !before.afterBatch(after, pushed: pushed) { foreign = true }
             expected = after
             if pushed { ownSteps += 1; changed = true }
-            var answer: [String: VideoJSON] = ["ok": .bool(true), "changed": .bool(pushed)]
-            answer["outputs"] = next["output"]["outputs"]
-            var text = VideosAsk.text(.object(answer))
-            if text.utf16.count > VideosAsk.readCap { answer["outputs"] = nil; text = VideosAsk.text(.object(answer)) }
-            return ok(text)
+            return ok(VideosAsk.edited(next["output"]["outputs"].array, changed: pushed))
         } catch Hold.closed {
             return refuse("closed", Self.closedMessage)
         } catch Hold.busy {

@@ -48,6 +48,7 @@ class VideosAskTest {
         val message = mapOf(
             "project" to VideosAsk.PROJECT_LINE, "format" to VideosAsk.FORMAT_LINE, "playhead" to VideosAsk.PLAYHEAD_LINE,
             "scopeTitle" to VideosAsk.SCOPE_TITLE_LINE, "scopeClip" to VideosAsk.SCOPE_CLIP_LINE, "scopeRange" to VideosAsk.SCOPE_RANGE_LINE,
+            "scopeClips" to VideosAsk.SCOPE_CLIPS_LINE, "scopeClipsItem" to VideosAsk.SCOPE_CLIPS_ITEM, "scopeClipsMore" to VideosAsk.SCOPE_CLIPS_MORE,
             "scopeSequence" to VideosAsk.SCOPE_SEQUENCE_LINE, "clips" to VideosAsk.CLIPS_LINE, "noClips" to VideosAsk.NO_CLIPS_LINE,
             "clipItem" to VideosAsk.CLIP_ITEM, "clipEffects" to VideosAsk.CLIP_EFFECTS, "clipTransitions" to VideosAsk.CLIP_TRANSITIONS,
             "titleEffect" to VideosAsk.TITLE_EFFECT, "transitionIn" to VideosAsk.TRANSITION_IN, "transitionOut" to VideosAsk.TRANSITION_OUT,
@@ -59,29 +60,36 @@ class VideosAskTest {
         val outline = mapOf(
             "inOut" to VideosAsk.IN_OUT_LINE, "track" to VideosAsk.TRACK_LINE, "trackLocked" to VideosAsk.TRACK_LOCKED,
             "trackOff" to VideosAsk.TRACK_OFF, "trackMuted" to VideosAsk.TRACK_MUTED,
+            "media" to VideosAsk.MEDIA_LINE, "mediaItem" to VideosAsk.MEDIA_ITEM, "mediaLength" to VideosAsk.MEDIA_LENGTH,
+            "mediaBin" to VideosAsk.MEDIA_BIN, "mediaUnused" to VideosAsk.MEDIA_UNUSED,
+            "mediaMore" to VideosAsk.MEDIA_MORE, "markers" to VideosAsk.MARKERS_LINE,
+            "markerItem" to VideosAsk.MARKER_ITEM, "markerEnd" to VideosAsk.MARKER_END,
+            "markerText" to VideosAsk.MARKER_TEXT, "markerMore" to VideosAsk.MARKER_MORE,
         )
         val outlineSpec = f.getJSONObject("askOutline")
         assertEquals(outline.keys, keys(outlineSpec))
         outline.forEach { (key, mine) -> assertEquals(key, outlineSpec.getString(key), mine) }
         assertEquals(strings(f.getJSONArray("intrinsicEffects")).toSet(), VideosAsk.INTRINSIC_EFFECTS)
-        val notes = mapOf("outlineCut" to VideosAsk.Notes.OUTLINE_CUT, "commandsCut" to VideosAsk.Notes.COMMANDS_CUT)
+        val notes = mapOf(
+            "outlineCut" to VideosAsk.Notes.OUTLINE_CUT, "commandsCut" to VideosAsk.Notes.COMMANDS_CUT, "commandNames" to VideosAsk.Notes.COMMAND_NAMES,
+            "outputsCut" to VideosAsk.Notes.OUTPUTS_CUT, "inspectCut" to VideosAsk.Notes.INSPECT_CUT,
+        )
         assertEquals(notes.keys, keys(f.getJSONObject("notes")))
         notes.forEach { (key, mine) -> assertEquals(key, f.getJSONObject("notes").getString(key), mine) }
         val refusals = mapOf(
             "unknownTool" to VideosAsk.Refusals.UNKNOWN_TOOL, "badCommands" to VideosAsk.Refusals.BAD_COMMANDS,
             "notAllowed" to VideosAsk.Refusals.NOT_ALLOWED, "editFailed" to VideosAsk.Refusals.EDIT_FAILED,
-            "staleRetry" to VideosAsk.Refusals.STALE_RETRY, "staleStop" to VideosAsk.Refusals.STALE_STOP,
+            "inspectFailed" to VideosAsk.Refusals.INSPECT_FAILED, "staleRetry" to VideosAsk.Refusals.STALE_RETRY, "staleStop" to VideosAsk.Refusals.STALE_STOP,
         )
         assertEquals(refusals.keys, keys(f.getJSONObject("refusals")))
         refusals.forEach { (key, mine) -> assertEquals(key, f.getJSONObject("refusals").getString(key), mine) }
         // The prompt's required content (the JSON comparison alone would not notice a phrase dropped from both).
-        for (phrase in listOf("only through the senko_videos", "can't make new media", "Scope line", "don't delete clips, titles or tracks beyond", "Each request stands alone", "you need and change nothing", "one step the user can undo")) {
+        for (phrase in listOf("only through the senko_videos", "can't make new media", "Scope line", "don't delete clips, titles or tracks beyond", "Each request stands alone", "you need and change nothing", "{\"seconds\":2}", "timeline.select", "one step the user can undo")) {
             assertTrue(phrase, VideosAsk.SYSTEM_PROMPT.contains(phrase))
         }
         assertEquals(8, VideosAsk.MAX_TURNS)
         assertEquals(24_000, VideosAsk.READ_CAP)
         assertEquals(40, VideosAsk.CLIP_CAP)
-        assertEquals(60, VideosAsk.COMMAND_CAP)
     }
 
     // Scope and first message (shared cases)
@@ -101,6 +109,7 @@ class VideosAskTest {
     private fun scope(o: JSONObject): VideosAskScope = when (o.getString("kind")) {
         "title" -> VideosAskScope.Title(VideoTitleTarget(o.getLong("clip"), o.getInt("layer")), o.getString("text"))
         "clip" -> VideosAskScope.Clip(o.getLong("id"), o.getString("name"))
+        "clips" -> VideosAskScope.Clips(objects(o.getJSONArray("clips")).map { VideosAskScope.Clip(it.getLong("id"), it.getString("name")) })
         "range" -> VideosAskScope.Range(o.getLong("in"), o.getLong("out"))
         else -> VideosAskScope.Sequence
     }
@@ -119,6 +128,16 @@ class VideosAskTest {
         for (item in all) {
             val got = VideosAsk.scope(snapshot(file, item), target(item.opt("previewTarget")), item.optBoolean("chipOn"))
             assertEquals(item.getString("name"), scope(item.getJSONObject("scope")), got)
+        }
+    }
+
+    @Test fun batchSelectionMatchesSharedCases() {
+        val file = cases()
+        val pinned = objects(file.getJSONArray("cases")).filter { it.has("batchSelection") }
+        assertFalse(pinned.isEmpty())
+        for (item in pinned) {
+            val want = item.getJSONArray("batchSelection").let { a -> List(a.length()) { a.getLong(it) } }
+            assertEquals(item.getString("name"), want, VideosAsk.batchSelection(snapshot(file, item), scope(item.getJSONObject("scope"))))
         }
     }
 
@@ -246,9 +265,11 @@ class VideosAskTest {
         val byScalar = JSONObject(VideosAsk.commands(decomposed, "cafe"))
         assertEquals("the filter matches by scalar", listOf("effects.look"), objects(byScalar.getJSONArray("commands")).map { it.getString("id") })
 
-        val big = JSONObject(VideosAsk.commands(JSONArray((0 until 90).map { command("timeline.op$it") }), null))
-        assertEquals(60, big.getJSONArray("commands").length())
-        assertEquals("Showing 60 of 90 commands; use filter to narrow them.", big.getString("note"))
+        // More than fit with their fields: every name is still there, by group.
+        val fields = JSONArray(listOf(clips, effect))
+        val big = JSONObject(VideosAsk.commands(JSONArray((0 until 400).map { command("timeline.op$it", fields = fields) } + command("markers.add") + command("markers.clear")), null))
+        assertEquals(listOf("markers: add clear", "timeline: " + (0 until 400).joinToString(" ") { "op$it" }), strings(big.getJSONArray("commands")))
+        assertEquals("Names only, grouped by how their ids start (group.name): 402 commands. Use filter to get their fields.", big.getString("note"))
     }
 
     // Allowed ids and the edit batch
@@ -303,5 +324,44 @@ class VideosAskTest {
             """{"commands":[{"id":"effects.apply","params":{"clips":[12],"effect":"gaussian_blur"}},{"id":"sequence.addEdit","params":{}}],"label":"Senko Edit","op":"batch"}""",
             SlidesAsk.text(batch),
         )
+        val asked = VideosAsk.batch(steps, selection = listOf(12, 11))
+        assertTrue(asked.getBoolean("ask"))
+        assertEquals("[12,11]", asked.getJSONArray("selection").toString())
+        assertEquals("nothing selected is said too", "[]", VideosAsk.batch(steps, selection = emptyList()).getJSONArray("selection").toString())
+    }
+
+    // Inspect and outputs
+
+    @Test fun inspectTakesAClipOrAnEffect() {
+        fun inspect(vararg args: Pair<String, Any>) = SlidesAsk.text(VideosAsk.inspect(JSONObject(args.toMap())))
+        assertEquals("""{"clip":12,"op":"askInspect"}""", inspect("clip" to 12))
+        assertEquals("""{"clip":12,"op":"askInspect"}""", inspect("clip" to "12"))
+        assertEquals("""{"effect":"tint","op":"askInspect"}""", inspect("clip" to 12, "effect" to "tint"))
+        assertEquals("""{"op":"askInspect"}""", inspect())
+        val long = VideosAsk.inspected(JSONObject().put("a", "x".repeat(30_000)))
+        assertTrue(long.length <= VideosAsk.READ_CAP)
+        assertTrue(long.endsWith("\u2026\n" + VideosAsk.Notes.INSPECT_CUT))
+    }
+
+    /** A long output is cut and said to be; it never takes the others with it. */
+    @Test fun longOutputsAreCutWithANote() {
+        fun outputs(vararg list: Any): JSONObject {
+            val text = VideosAsk.edited(JSONArray(list.toList()), changed = true)
+            assertTrue(text.length <= VideosAsk.READ_CAP)
+            return JSONObject(text)
+        }
+        val small = JSONObject().put("clip", 3)
+        val big = "x".repeat(9_000)
+        val short = outputs(small, JSONObject())
+        assertEquals("""[{"clip":3},{}]""", short.getJSONArray("outputs").toString())
+        assertFalse(short.has("note"))
+        val cut = outputs(small, big, small)
+        assertEquals(3, cut.getJSONArray("outputs").length())
+        assertEquals(VideosAsk.OUTPUT_CAP + 1, cut.getJSONArray("outputs").getString(1).length)
+        assertEquals(3, cut.getJSONArray("outputs").getJSONObject(2).getInt("clip"))
+        assertEquals(VideosAsk.Notes.OUTPUTS_CUT, cut.getString("note"))
+        val many = outputs(*Array<Any>(10) { big })
+        assertEquals(3, many.getJSONArray("outputs").length())
+        assertEquals(VideosAsk.Notes.OUTPUTS_CUT, many.getString("note"))
     }
 }
