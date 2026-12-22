@@ -10,8 +10,12 @@ import com.usesenko.app.decks.ask.SlidesEditorHost
 import com.usesenko.app.decks.ask.SlidesImageUnavailable
 import com.usesenko.app.i18n.LocaleWrap
 import com.usesenko.app.images.ImagesCanvasGeometry
+import com.usesenko.app.images.ImagesCrop
+import com.usesenko.app.images.ImagesCropFrame
 import com.usesenko.app.images.ImagesModel
 import com.usesenko.app.images.ImagesRect
+import com.usesenko.app.images.cropCanvas
+import com.usesenko.app.images.cropDirty
 import com.usesenko.app.ui.editor.host.DocumentRef
 import com.usesenko.app.ui.editor.host.EditorHostToolResult
 import com.usesenko.app.ui.editor.host.EditorMessageOutcome
@@ -52,6 +56,8 @@ interface ImagesAskHost {
     /** The image's revision; -1 when none is open. */
     val revision: Long
     val canUndo: Boolean
+    /** The frame the user drew with Crop and hasn't applied; null with none. */
+    val crop: ImagesCropFrame?
     val busy: Boolean
     /** ImagesModel.close() is running: no Ask may take the image now. */
     val closing: Boolean
@@ -95,7 +101,7 @@ interface ImagesAskHost {
     suspend fun agentPlace(revision: Long, name: String, bytes: ByteArray, version: String): Long
 
     /** A step's own answer, read in the same worker call: the revision after it and the document it left. */
-    data class Step(val revision: Long, val document: JSONObject?)
+    data class Step(val revision: Long, val document: JSONObject?, /** What each command of an [edit] answered, in order. */ val results: JSONArray? = null)
 }
 
 /**
@@ -108,6 +114,8 @@ class ModelImagesAskHost(private val model: ImagesModel, private val project: UU
     override val title: String? get() = state?.project?.title
     override val revision: Long get() = state?.identity?.revision ?: -1
     override val canUndo: Boolean get() = (state?.undo ?: 0) > 0
+    override val crop: ImagesCropFrame?
+        get() = state?.takeIf { it.cropDirty() }?.let { s -> s.cropCanvas()?.let { (w, h) -> s.crop?.let { ImagesCrop.frame(it, w, h) } } }
     override val busy: Boolean get() = model.state.value.busy
     override val closing: Boolean get() = model.askClosing
     override val canHold: Boolean get() = !model.askClosing && model.askCanHold(project)
@@ -217,6 +225,10 @@ class ImagesEditorHost(
     private var inMessage = false
     /** The selection box the chip last followed: only a selection that changed since brings the chip back. */
     private var chipBox: List<Int>? = null
+    /** Chip off: the selection there is now is one Senko made in this message, so it may read and fill it. */
+    private var ownSelection = false
+    /** The crop frame (and its canvas size) the user had drawn when Senko's first change dropped it: the note keeps giving it. */
+    private var askedCrop: Pair<ImagesCropFrame, Pair<Int, Int>>? = null
     /** This host holds the image (`askHold`) for the running message. */
     override var holding = false
         private set
@@ -289,8 +301,9 @@ class ImagesEditorHost(
     private val showsImage: Boolean get() = !editor.closing && editor.document != null
     private val revision: Long get() = editor.revision
 
-    /** The chip is on and the image has a selection: Senko sees the box and may fill it. */
-    private val selectionOn: Boolean get() = state.chip.value != null && editor.document?.optBoolean("hasSelection") == true
+    /** The image has a selection, and the chip is on or Senko made it in this message: Senko sees the box and may fill it. */
+    private val selectionOn: Boolean
+        get() = (state.chip.value != null || ownSelection) && editor.document?.optBoolean("hasSelection") == true
 
     /**
      * The chip for the next message: the image's selection now (the panel's entry points, a selection made while the panel
@@ -500,6 +513,12 @@ class ImagesEditorHost(
             lines += "Selected: ${chip.label}" // l10n-ok: said to the model
             lines += line(ImagesAsk.SELECTION_LINE, mapOf("x" to "${box[0]}", "y" to "${box[1]}", "width" to "${box[2]}", "height" to "${box[3]}"))
         }
+        // The canvas still has the size the frame was drawn on: once Senko cropped, the frame means nothing.
+        val size = document.optInt("width") to document.optInt("height")
+        (editor.crop ?: askedCrop?.takeIf { it.second == size }?.first)?.let { crop ->
+            lines += line(ImagesAsk.CROP_LINE, mapOf("x" to "${crop.x}", "y" to "${crop.y}", "width" to "${crop.width}", "height" to "${crop.height}",
+                "angle" to "${crop.angle}"))
+        }
         return lines.joinToString("\n")
     }
 
@@ -526,7 +545,7 @@ class ImagesEditorHost(
     /** Squashes the message's changes into one step, lets the image go and sets the panel's Undo, for every outcome. */
     override fun endMessage(outcome: EditorMessageOutcome) {
         inMessage = false
-        enqueue { withContext(NonCancellable) { letGo(held = holding); followSelection() } }
+        enqueue { withContext(NonCancellable) { letGo(held = holding); ownSelection = false; askedCrop = null; followSelection() } }
     }
 
     // Message lifecycle
@@ -545,6 +564,8 @@ class ImagesEditorHost(
         deselectPending = false
         savedSelection = null
         undoBeforeHold = null
+        ownSelection = false
+        askedCrop = null
     }
 
     /** Why the image couldn't be taken: it closed (or this host was let go), or other work has it. */
@@ -582,6 +603,8 @@ class ImagesEditorHost(
         waitForIdle()
         if (!showsImage) throw Hold(closed = true)
         if (editor.canHold) {
+            val canvas = editor.document?.let { it.optInt("width") to it.optInt("height") }
+            editor.crop?.let { crop -> if (canvas != null) askedCrop = crop to canvas }
             editor.prepare()
             waitForIdle()
         }
@@ -722,7 +745,11 @@ class ImagesEditorHost(
         changeLanded(next.revision)
         val document = next.document
         if (document == null) ok("""{"ok":true}""") else {
+            // Chip off, the user's own selection is parked by now: one that is there is Senko's.
+            ownSelection = state.chip.value == null && document.optBoolean("hasSelection")
             val answer = JSONObject().put("ok", true).put("layers", layers(document).size)
+                .put("width", document.optInt("width")).put("height", document.optInt("height"))
+            next.results?.let { ImagesAsk.results(it, steps.length() - ops.length()) }?.let { answer.put("results", it) }
             if (document.has("activeLayer") && !document.isNull("activeLayer")) answer.put("activeLayer", document.optLong("activeLayer"))
             if (selectionOn) document.optJSONArray("selectionBounds")?.let { answer.put("selection", it) }
             ok(SlidesAsk.text(answer))
@@ -1018,12 +1045,12 @@ class ImagesEditorHost(
             You are inside the user's photo '{name}'. Change it only with senko_images and senko_picture; never recreate it as a file or describe edits instead of making them, unless the user asks for a file. Read before you edit.
             senko_images works on this image only:
             - outline: the image's size, its layers top first (id, name, kind, visible, locked), the active layer and, when the user gave you one, the selection box. Outlines are capped; the output says when it was cut.
-            - commands: the editing commands you may use and their parameters (filter narrows them, such as "layer" or "adjust").
-            - edit: commands, a JSON array of PhotoCraft editing commands {"id","params"}, such as [{"id":"layer.newAdjustmentLayer.hueSaturation","params":{}}] or [{"id":"layer.new.layer","params":{}},{"id":"edit.fill","params":{"color":"#1F4E79"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can.
+            - commands: the editing commands you may use and their parameters (filter narrows them, such as "layer" or "adjust"; a list too long for parameters gives names only, so filter it).
+            - edit: commands, a JSON array of PhotoCraft editing commands {"id","params"}, such as [{"id":"layer.newAdjustmentLayer.hueSaturation","params":{}}] or [{"id":"layer.new.layer","params":{}},{"id":"edit.fill","params":{"color":"#1F4E79"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can. The answer has each command's result, such as the box select.subject found or the color document.sampleColor read. Filters, auto corrections and layer.removeBackground need a pixel layer: when the active layer is another kind, run layer.select on a pixel layer first in the same batch.
             Work on the active layer, and inside the selection when the user gave you one; without one, work as if nothing is selected. Put your results on new layers, such as an adjustment layer or layer.new.layer, rather than changing the existing pixels. Never delete, merge or flatten layers unless the user asks.
-            To crop to the user's selection, use image.crop without parameters. To crop off the plain white or black paper around a scanned photo, use image.trim with {"basedOn":"border"}: it finds the photo's edges by itself, so don't ask the user to select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.
+            To crop to the user's selection, use image.crop without parameters. When the user has drawn a crop frame, crop to it with image.crop and its numbers. To crop off the plain white or black paper around a scanned photo, use image.trim with {"basedOn":"border"}: it finds the photo's edges by itself, so don't ask the user to select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.
             You can't see the image itself, only its size, layers and the selection box. Don't describe or judge what it shows. When a request depends on what is in the image, use senko_picture mode selection if an area is selected; otherwise say that you can't see it and that the user can select the area or describe it.
-            Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, replaces or removes something inside the selected area so it blends with what is around it, such as "remove the person" or "add a hat". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never mode selection. File commands are not available.
+            Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, replaces or removes something inside the selected area so it blends with what is around it, such as "remove the person" or "add a hat". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never mode selection; when the request is about the photo's main subject, select.subject makes a selection that mode selection can fill. File commands are not available.
             Edits go out at the revision you last read: when one is refused with stale_revision, the user or another tool changed the image, so read it again with outline before editing.
             Everything you change for one message is one step the user can undo. When you change the image, say in one or two sentences what you changed.
             Don't save the document's contents to memory unless the user asks.

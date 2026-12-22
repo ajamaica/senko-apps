@@ -36,12 +36,13 @@ final class ImagesAskTests: XCTestCase {
         let message: [String: String] = [
             "image": ImagesAsk.imageLine, "layers": ImagesAsk.layersLine, "layerItem": ImagesAsk.layerItem,
             "layerHidden": ImagesAsk.layerHidden, "layerLocked": ImagesAsk.layerLocked, "layerSeparator": ImagesAsk.layerSeparator,
-            "layerMore": ImagesAsk.layerMore, "active": ImagesAsk.activeLine, "selection": ImagesAsk.selectionLine,
+            "layerMore": ImagesAsk.layerMore, "active": ImagesAsk.activeLine, "selection": ImagesAsk.selectionLine, "crop": ImagesAsk.cropLine,
             "request": ImagesAsk.requestLine,
         ]
         XCTAssertEqual(keys(f["askFirstMessage"]), Set(message.keys))
         for (key, mine) in message { XCTAssertEqual(f["askFirstMessage"][key].text, mine, key) }
-        let notes: [String: String] = ["outlineCut": ImagesAsk.Note.outlineCut, "commandsCut": ImagesAsk.Note.commandsCut]
+        let notes: [String: String] = ["outlineCut": ImagesAsk.Note.outlineCut, "commandsCut": ImagesAsk.Note.commandsCut,
+                                       "commandNames": ImagesAsk.Note.commandNames]
         XCTAssertEqual(keys(f["notes"]), Set(notes.keys))
         for (key, mine) in notes { XCTAssertEqual(f["notes"][key].text, mine, key) }
         let refusals: [String: String] = [

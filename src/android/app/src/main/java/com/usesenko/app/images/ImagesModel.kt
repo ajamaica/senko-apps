@@ -1688,7 +1688,9 @@ class ImagesModel(internal val application: Application, private val storageRoot
             return current()
         }
 
-        fun edit(ops: JSONArray, revision: Long) = native.edit(ops.toString(), revision).let { landed() }
+        fun edit(ops: JSONArray, revision: Long) = native.edit(ops.toString(), revision).let { output ->
+            landed().copy(results = runCatching { JSONObject(output.bytes.toString(Charsets.UTF_8)).optJSONArray("results") }.getOrNull())
+        }
         fun place(bytes: ByteArray, name: String, revision: Long) = native.place(bytes, name, revision).let { landed() }
 
         /**

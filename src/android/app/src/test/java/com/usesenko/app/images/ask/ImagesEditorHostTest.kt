@@ -468,6 +468,75 @@ class ImagesEditorHostTest {
 
     // The selection chip
 
+    /** An edit answers with what its commands found, without the host's own parking steps, and the canvas size. */
+    @Test fun editAnswersWithItsCommandsResults() = runTest {
+        val image = FakeImagesAskHost()
+        image.select(8, 8, 16, 16)
+        val host = host(image)
+        host.beginMessage()
+        val sampled = host.handle("senko_images", JSONObject().put("action", "edit")
+            .put("commands", """[{"id":"document.sampleColor","params":{"x":1,"y":1}}]""").toString())
+        val answer = JSONObject(sampled.text)
+        assertEquals(sampled.text, "[[0.5,0.25,0.75,1]]", answer.getJSONArray("results").toString().replace("1.0", "1"))
+        assertEquals(64, answer.getInt("width"))
+        val plain = host.addLayer()
+        assertFalse("nothing to say", JSONObject(plain.text).has("results"))
+        host.end()
+    }
+
+    /** Chip off, a selection Senko made itself: it reads it and fills it, and the user's own comes back afterwards. */
+    @Test fun senkoFillsASelectionItMade() = runTest {
+        for (userSelected in listOf(false, true)) {
+            val image = FakeImagesAskHost()
+            if (userSelected) image.select(8, 8, 16, 16)
+            val before = image.image.selection
+            val pictures = ScriptedImagesPictureGenerator()
+            val host = host(image, pictures)
+            host.beginMessage()
+            assertTrue(host.picture("A hat", "selection").text.contains("no_selection"))
+            host.handle("senko_images", JSONObject().put("action", "edit").put("commands", """[{"id":"select.subject"}]""").toString())
+            assertTrue(host.outline().text.contains("\"selection\""))
+            val filled = host.picture("A hat", "selection")
+            assertTrue(filled.text, filled.success)
+            host.end()
+            if (userSelected) assertEquals(before, image.image.selection)
+            host.setChip(withSelection = false)
+            host.beginMessage()
+            assertFalse("only for the message that made it", host.outline().text.contains("\"selection\""))
+            host.end()
+        }
+    }
+
+    /** A crop frame the user drew is in the note, also after Senko's first change dropped it, until the message ends. */
+    @Test fun noteGivesTheDrawnCropFrame() = runTest {
+        val image = FakeImagesAskHost()
+        val host = host(image)
+        assertFalse(host.contextNote().contains("Crop frame"))
+        image.cropDirty = true
+        host.beginMessage()
+        val line = "Crop frame the user drew, not applied yet: 20x10 px at x 4, y 6, angle 0.0"
+        assertTrue(host.contextNote(), host.contextNote().contains(line))
+        host.addLayer()
+        assertFalse(image.cropDirty)
+        assertTrue(host.contextNote(), host.contextNote().contains(line))
+        host.end()
+        assertFalse(host.contextNote().contains("Crop frame"))
+    }
+
+    /** Too many commands for their parameters: every name, grouped, and none a batch refuses; a filter's words all count. */
+    @Test fun commandListGivesEveryNameWhenItIsLong() {
+        val many = JSONArray()
+        for (i in 0 until 300) many.put(JSONObject().put("id", "filter.blur.kind$i").put("label", "Blur $i").put("params", "x".repeat(200)).put("enabled", true))
+        many.put(JSONObject().put("id", "tools.setColors").put("label", "Colors").put("params", "{}").put("enabled", true).put("batch", false))
+        val names = JSONObject(ImagesAsk.commandList(many, null))
+        assertTrue(names.getJSONArray("commands").getString(0).startsWith("filter.blur: kind0 kind1 "))
+        assertTrue(names.getString("note"), names.getString("note").contains("300 commands"))
+        assertFalse(names.toString().contains("setColors"))
+        val one = JSONObject(ImagesAsk.commandList(many, "BLUR kind299")).getJSONArray("commands")
+        assertEquals(1, one.length())
+        assertEquals(200, one.getJSONObject(0).getString("params").length)
+    }
+
     /**
      * A selection made while the panel is open goes on the chip, so Senko sees it; one the user removed stays off until
      * they select again; a message keeps the chip it was sent with and the next one has the selection as it is then.
@@ -1150,12 +1219,12 @@ class ImagesEditorHostTest {
             "You are inside the user's photo '{name}'. Change it only with senko_images and senko_picture; never recreate it as a file or describe edits instead of making them, unless the user asks for a file. Read before you edit.",
             "senko_images works on this image only:",
             "- outline: the image's size, its layers top first (id, name, kind, visible, locked), the active layer and, when the user gave you one, the selection box. Outlines are capped; the output says when it was cut.",
-            "- commands: the editing commands you may use and their parameters (filter narrows them, such as \"layer\" or \"adjust\").",
-            "- edit: commands, a JSON array of PhotoCraft editing commands {\"id\",\"params\"}, such as [{\"id\":\"layer.newAdjustmentLayer.hueSaturation\",\"params\":{}}] or [{\"id\":\"layer.new.layer\",\"params\":{}},{\"id\":\"edit.fill\",\"params\":{\"color\":\"#1F4E79\"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can.",
+            "- commands: the editing commands you may use and their parameters (filter narrows them, such as \"layer\" or \"adjust\"; a list too long for parameters gives names only, so filter it).",
+            "- edit: commands, a JSON array of PhotoCraft editing commands {\"id\",\"params\"}, such as [{\"id\":\"layer.newAdjustmentLayer.hueSaturation\",\"params\":{}}] or [{\"id\":\"layer.new.layer\",\"params\":{}},{\"id\":\"edit.fill\",\"params\":{\"color\":\"#1F4E79\"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can. The answer has each command's result, such as the box select.subject found or the color document.sampleColor read. Filters, auto corrections and layer.removeBackground need a pixel layer: when the active layer is another kind, run layer.select on a pixel layer first in the same batch.",
             "Work on the active layer, and inside the selection when the user gave you one; without one, work as if nothing is selected. Put your results on new layers, such as an adjustment layer or layer.new.layer, rather than changing the existing pixels. Never delete, merge or flatten layers unless the user asks.",
-            "To crop to the user's selection, use image.crop without parameters. To crop off the plain white or black paper around a scanned photo, use image.trim with {\"basedOn\":\"border\"}: it finds the photo's edges by itself, so don't ask the user to select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.",
+            "To crop to the user's selection, use image.crop without parameters. When the user has drawn a crop frame, crop to it with image.crop and its numbers. To crop off the plain white or black paper around a scanned photo, use image.trim with {\"basedOn\":\"border\"}: it finds the photo's edges by itself, so don't ask the user to select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.",
             "You can't see the image itself, only its size, layers and the selection box. Don't describe or judge what it shows. When a request depends on what is in the image, use senko_picture mode selection if an area is selected; otherwise say that you can't see it and that the user can select the area or describe it.",
-            "Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, replaces or removes something inside the selected area so it blends with what is around it, such as \"remove the person\" or \"add a hat\". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never mode selection. File commands are not available.",
+            "Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, replaces or removes something inside the selected area so it blends with what is around it, such as \"remove the person\" or \"add a hat\". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never mode selection; when the request is about the photo's main subject, select.subject makes a selection that mode selection can fill. File commands are not available.",
             "Edits go out at the revision you last read: when one is refused with stale_revision, the user or another tool changed the image, so read it again with outline before editing.",
             "Everything you change for one message is one step the user can undo. When you change the image, say in one or two sentences what you changed.",
             "Don't save the document's contents to memory unless the user asks.",
