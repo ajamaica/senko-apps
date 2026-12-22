@@ -29,7 +29,8 @@ struct FollowUpSessionIntent: AppIntent {
         return try await performTask(run: nil)
     }
 
-    @MainActor private func performTask(run: IntentAgentRun?) async throws -> some IntentResult & ReturnsValue<SendPromptResult> & ProvidesDialog {
+    /// Not private: tests run it with their own run, without the system's background task.
+    @MainActor func performTask(run: IntentAgentRun?) async throws -> some IntentResult & ReturnsValue<SendPromptResult> & ProvidesDialog {
         let sid = session.id
         let service = BackgroundKeepAliveManager.shared
         service.setup()
