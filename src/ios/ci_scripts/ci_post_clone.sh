@@ -84,6 +84,9 @@ if [[ "$NEED_CORE" -eq 1 ]]; then
         sh deps/build_senko_core_ios.sh "$IMAGES_TARGET"
 else
     echo "Reusing cached senko-core archive ($CORE_KEY)."
+    # The build script normally installs the archive, and it did not run.
+    mkdir -p "deps/senko-core/$IOS_SDK_NAME"
+    cp "deps/.cache/core-prebuilt/$CORE_KEY/libsenko_core.a" "deps/senko-core/$IOS_SDK_NAME/libsenko_core.a"
 fi
 
 SEED_KEY="$(python3 scripts/ci/native_cache.py ios-seed-key)"

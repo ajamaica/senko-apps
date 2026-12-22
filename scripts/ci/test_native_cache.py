@@ -274,6 +274,43 @@ class NativeCacheKeyTests(unittest.TestCase):
         installed = self.root / "deps/senko-core/iphoneos/libsenko_core.a"
         self.assertEqual(installed.read_bytes(), b"fake-prebuilt-archive")
 
+    def test_ios_prepare_installs_a_fully_cached_core(self):
+        # With every cache restored nothing is built, but the app still links deps/senko-core/<sdk>.
+        script = "src/ios/ci_scripts/ci_post_clone.sh"
+        for sdk in ("iphonesimulator", "iphoneos", "maccatalyst"):
+            with self.subTest(sdk=sdk):
+                root = Path(self.temp.name) / sdk
+                (root / script).parent.mkdir(parents=True)
+                shutil.copyfile(ROOT / script, root / script)
+                files = {
+                    "deps/.cache/ffmpeg-stamp": "key",
+                    "deps/.cache/alpine-seed-stamp": "key",
+                    "deps/.cache/core-prebuilt/key/libsenko_core.a": "cached core",
+                    "deps/resources/alpine-rootfs.zip": "seed",
+                    "src/ios/Configs/ProviderCustomization.xcconfig": "",
+                }
+                for name in ("FFmpeg", "libavutil", "libswresample", "libswscale", "libavcodec", "libavformat", "libavfilter"):
+                    files[f"deps/frameworks/{name}.framework/{name}"] = "framework"
+                for name, text in files.items():
+                    path = root / name
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(text)
+                fake_bin = root / "fake-bin"
+                fake_bin.mkdir()
+                for tool, body in (("uname", "echo arm64"), ("xcrun", "echo 27.1"), ("python3", "echo key"), ("brew", "exit 99")):
+                    path = fake_bin / tool
+                    path.write_text(f"#!/bin/sh\n{body}\n")
+                    path.chmod(0o755)
+                proc = subprocess.run(
+                    ["bash", str(root / script)],
+                    env={"PATH": f"{fake_bin}:{os.environ['PATH']}", "HOME": str(root), "IOS_SDK_NAME": sdk},
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                installed = root / "deps/senko-core" / sdk / "libsenko_core.a"
+                self.assertEqual(installed.read_text(), "cached core")
+
     def test_bitrise_workflows_have_valid_yaml_and_matching_cache_keys(self):
         ios = _load_yaml(ROOT / "src/ios/bitrise.yml")["workflows"]
         for wf_name in ("_prepare_simulator", "archive_and_export_app"):
