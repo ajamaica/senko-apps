@@ -2,6 +2,7 @@ package com.usesenko.app.ui.chat
 
 import android.net.Uri
 import android.util.Log
+import com.usesenko.app.agent.PromptTags
 import com.usesenko.app.data.model.LLMMessage
 import com.usesenko.app.data.model.MediaRef
 import com.usesenko.app.provider.ImageBudget
@@ -63,7 +64,7 @@ internal fun ChatViewModel.buildPastedParts(
 ): ChatViewModel.PastedParts? {
     val (chunks, consumed) = splitPastePlaceholders(text, pastedTexts)
     if (consumed.isEmpty()) return null
-    val bodies = pastedTexts.associate { it.id to it.text }
+    val bodies = pastedTexts.associate { it.id to PromptTags.neutralizeUserText(it.text) }
     val parts = mutableListOf<String>()
     val modelText = StringBuilder()
     val names = mutableListOf<String>()

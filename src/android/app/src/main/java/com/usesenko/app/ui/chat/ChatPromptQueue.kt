@@ -3,6 +3,7 @@ package com.usesenko.app.ui.chat
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.usesenko.app.R
+import com.usesenko.app.agent.PromptTags
 import com.usesenko.app.data.model.AgentContentPart
 import com.usesenko.app.data.model.FallbackStrategy
 import com.usesenko.app.data.model.LLMMessage
@@ -67,14 +68,15 @@ private class QueuedTurn(
 /** Prepares [batch]'s attachments and parts in session [sid]. */
 private fun ChatViewModel.queuedTurn(batch: List<QueuedPrompt>, sid: String): QueuedTurn {
     val prepared = prepareUserAttachments(batch.flatMap { it.attachments }, sid)
+    val texts = batch.map { PromptTags.neutralizeUserText(it.text) }
     val parts = UserTurnParts.build(
-        batch.map { it.text },
+        texts,
         prepared.imageParts,
         prepared.imageUploadPaths,
         prepared.attachedFilesXml,
         ::visionPlaceholderFor,
     )
-    return QueuedTurn(UserTurnParts.joinQueued(batch.map { it.text }), prepared, parts)
+    return QueuedTurn(UserTurnParts.joinQueued(texts), prepared, parts)
 }
 
 /**

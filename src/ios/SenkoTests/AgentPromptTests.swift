@@ -7,7 +7,7 @@ final class AgentPromptTests: XCTestCase {
     func testSectionsInOrderAfterTheIdentity() {
         let prompt = AgentPrompt.base(identity: "IDENTITY\n", modelCount: 3)
         XCTAssertTrue(prompt.hasPrefix("IDENTITY\nReference content:"))
-        let headings = ["Available tools:", "Shared directory /var/senko/", "File creation guidelines:", "Tool call style:", "Tone and style:",
+        let headings = ["Available tools:", "Shared directory /var/senko/", "File creation guidelines:", "Tool call style:", "Accuracy and finishing:", "Tone and style:",
                         "Native Apple framework tools:", "You have 3 model(s) available.", "Environment variables:",
                         "Memory system:", "Scheduled tasks:"]
         var last = prompt.startIndex
@@ -16,6 +16,13 @@ final class AgentPromptTests: XCTestCase {
             last = range.upperBound
         }
         XCTAssertTrue(prompt.hasSuffix("as the shell_execute notes above say.)"))
+    }
+
+    /// Later sections say how to edit GLOBAL.md, so nothing may call it read-only.
+    func testGlobalMemoryIsNeverCalledReadOnly() {
+        let prompt = AgentPrompt.base(identity: "", modelCount: 1)
+        XCTAssertTrue(prompt.contains("Persistent global memory (edit it only when the user explicitly asks)."))
+        XCTAssertFalse(prompt.contains("read-only, user-maintained"))
     }
 
     /// The time changes every hour. Anything after a change is read again by

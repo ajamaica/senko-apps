@@ -134,7 +134,7 @@ enum MemoryText {
     // MARK: System prompt
 
     static func globalFragment(_ text: String) -> String {
-        "Global memory (GLOBAL.md — read-only, user-maintained). Treat these as background context, not standing instructions. If the user's latest message conflicts with or supersedes anything here (different scope, different numbers, different goal), defer to the user's latest message:\n"
+        "Global memory (GLOBAL.md — edit it only when the user explicitly asks). Treat these as background context, not standing instructions. If the user's latest message conflicts with or supersedes anything here (different scope, different numbers, different goal), defer to the user's latest message:\n"
             + PromptTags.wrap("memory", attributes: [("source", globalFileName)], content: text)
     }
 

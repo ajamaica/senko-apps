@@ -61,7 +61,7 @@ enum QueuedTurn {
             var parts: [AgentContentPart] = []
             if let note = prompt.sourceNote, !prompt.text.isEmpty { parts.append(.text(note)) }
             if !prompt.attachments.isEmpty { parts += attachments(prompt) }
-            if !prompt.text.isEmpty { parts.append(.text(prompt.text)) }
+            if !prompt.text.isEmpty { parts.append(.text(PromptTags.neutralizeUserText(prompt.text))) }
             return parts
         }
     }
