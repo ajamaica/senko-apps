@@ -619,6 +619,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
         UserDefaults.standard.removeObject(forKey: MCPStore.webToolsKey)
         // What Home kept of the account's published apps goes with the account.
         PublishedAppsHomeStore.shared.accountChanged()
+        ChatDirectoryStore.shared.reset()
         isSignedIn = false
         usage = nil
         // Preserve chats, model IDs, custom providers and their credentials.
@@ -673,6 +674,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
         try SenkoSessionKeychain.save(JSONEncoder().encode(session))
         // A signed-in account takes the place of whatever session was there before.
         PublishedAppsHomeStore.shared.accountChanged()
+        ChatDirectoryStore.shared.reset()
         do {
             let account: SenkoAccount = try await SenkoAPIClient.get("v1/me")
             guard account.status == "active" else { throw SenkoAccountError.accessPending }

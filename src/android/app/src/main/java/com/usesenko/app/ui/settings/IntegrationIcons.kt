@@ -8,6 +8,7 @@ internal fun integrationIconResource(id: String): Int? = when (id) {
     "apaleo" -> R.drawable.integration_apaleo
     "asana" -> R.drawable.integration_asana
     "attio" -> R.drawable.integration_attio
+    "basecamp" -> R.drawable.integration_basecamp
     "bitbucket" -> R.drawable.integration_bitbucket
     "blackbaud" -> R.drawable.integration_blackbaud
     "boldsign" -> R.drawable.integration_boldsign
@@ -17,6 +18,7 @@ internal fun integrationIconResource(id: String): Int? = when (id) {
     "canva" -> R.drawable.integration_canva
     "capsule_crm" -> R.drawable.integration_capsule_crm
     "clickup" -> R.drawable.integration_clickup
+    "confluence" -> R.drawable.integration_confluence
     "contentful" -> R.drawable.integration_contentful
     "crowdin" -> R.drawable.integration_crowdin
     "dart" -> R.drawable.integration_dart
@@ -60,6 +62,7 @@ internal fun integrationIconResource(id: String): Int? = when (id) {
     "hugging_face" -> R.drawable.integration_hugging_face
     "instagram" -> R.drawable.integration_instagram
     "intercom" -> R.drawable.integration_intercom
+    "jira" -> R.drawable.integration_jira
     "kit" -> R.drawable.integration_kit
     "linear" -> R.drawable.integration_linear
     "linkedin" -> R.drawable.integration_linkedin
@@ -90,10 +93,12 @@ internal fun integrationIconResource(id: String): Int? = when (id) {
     "prisma" -> R.drawable.integration_prisma
     "productboard" -> R.drawable.integration_productboard
     "pushbullet" -> R.drawable.integration_pushbullet
+    "quickbooks" -> R.drawable.integration_quickbooks
     "reddit" -> R.drawable.integration_reddit
     "reddit_ads" -> R.drawable.integration_reddit_ads
     "resend" -> R.drawable.integration_resend
     "roam" -> R.drawable.integration_roam
+    "salesforce" -> R.drawable.integration_salesforce
     "sentry" -> R.drawable.integration_sentry
     "servicem8" -> R.drawable.integration_servicem8
     "shippo" -> R.drawable.integration_shippo
@@ -103,12 +108,14 @@ internal fun integrationIconResource(id: String): Int? = when (id) {
     "square" -> R.drawable.integration_square
     "stack_exchange" -> R.drawable.integration_stack_exchange
     "stripe" -> R.drawable.integration_stripe
+    "supabase" -> R.drawable.integration_supabase
     "ticketmaster" -> R.drawable.integration_ticketmaster
     "ticktick" -> R.drawable.integration_ticktick
     "tiktok" -> R.drawable.integration_tiktok
     "tiktok_ads" -> R.drawable.integration_tiktok_ads
     "timely" -> R.drawable.integration_timely
     "todoist" -> R.drawable.integration_todoist
+    "trello" -> R.drawable.integration_trello
     "twitch" -> R.drawable.integration_twitch
     "typeform" -> R.drawable.integration_typeform
     "wakatime" -> R.drawable.integration_wakatime
@@ -117,9 +124,13 @@ internal fun integrationIconResource(id: String): Int? = when (id) {
     "yandex" -> R.drawable.integration_yandex
     "ynab" -> R.drawable.integration_ynab
     "youtube" -> R.drawable.integration_youtube
+    "zendesk" -> R.drawable.integration_zendesk
     "zeplin" -> R.drawable.integration_zeplin
+    "zoho" -> R.drawable.integration_zoho
     "zoho_bugtracker" -> R.drawable.integration_zoho_bugtracker
+    "zoho_desk" -> R.drawable.integration_zoho_desk
     "zoho_projects" -> R.drawable.integration_zoho_projects
+    "zoho_sign" -> R.drawable.integration_zoho_sign
     "zoom" -> R.drawable.integration_zoom
     else -> null
 }

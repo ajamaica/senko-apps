@@ -4,7 +4,7 @@ import Combine
 enum SettingsDeepLinkTarget: Equatable {
     case home, providers, providerDetail(instanceId: String), modelGroups, modelGroupDetail(groupId: String)
     case usage, skills, soul, memory, storage, mountedFolders, sharedFolders, logs, appearance, background
-    case about, permissions, environments, mcpIntegrations, mcpServerDetail(serverId: String), buildMachines
+    case about, permissions, environments, mcpIntegrations, mcpServerDetail(serverId: String), buildMachines, integrations
 }
 
 @MainActor final class DeepLinkCoordinator: ObservableObject {

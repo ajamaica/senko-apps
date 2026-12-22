@@ -106,6 +106,7 @@ object DeepLinkHandler {
             "about" -> Routes.ABOUT
             "rootfs", "mirrors" -> Routes.ROOTFS_MANAGEMENT
             "environments" -> Routes.ENV_VARS
+            "integrations" -> Routes.INTEGRATIONS
             // Settings › Build machines (senko-machines sends the person here to check a host key); Settings itself without Code.
             "build-machines", "build_machines" -> if (com.usesenko.app.code.core.CodeFeature.isEnabled) Routes.BUILD_MACHINES else Routes.SETTINGS
             else -> Routes.SETTINGS

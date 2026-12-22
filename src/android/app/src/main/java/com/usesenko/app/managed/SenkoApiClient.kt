@@ -233,6 +233,9 @@ class SenkoApiClient private constructor(context: Context) {
         val atLimit: Boolean get() = used != null && limit != null && used >= limit
     }
 
+    /** Kept in memory so the Integrations screen opens with the last list while a new one loads. */
+    val chatDirectory = ChatDirectoryStore(::chatConnections, ::updateChatConnection)
+
     suspend fun chatConnections(): ChatDirectory {
         if (!configured || !signedIn) return ChatDirectory()
         return try {
@@ -446,6 +449,7 @@ class SenkoApiClient private constructor(context: Context) {
         capabilityPreferences.edit().remove("connected_apps").remove("web_tools").apply()
         // What Home kept of the account's published apps goes with the account.
         com.usesenko.app.publish.PublishedAppsHomeStore.sessionEnded(appContext)
+        chatDirectory.reset()
     }
     suspend fun signOut() = mutex.withLock {
         val current = session
@@ -556,6 +560,7 @@ class SenkoApiClient private constructor(context: Context) {
                 saveTokens(tokens, config.tokenEndpoint, config.clientIds.getValue("android"))
                 // A signed-in account takes the place of whatever session was there before.
                 com.usesenko.app.publish.PublishedAppsHomeStore.sessionEnded(appContext)
+                chatDirectory.reset()
             }
         } finally { if (SenkoAuthCallback.pending === callback) SenkoAuthCallback.pending = null }
     }

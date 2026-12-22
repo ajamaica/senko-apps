@@ -7,7 +7,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.usesenko.app.managed.SenkoApiClient
 import com.usesenko.app.managed.SenkoApiClient.ChatConnection
 import com.usesenko.app.managed.SenkoApiClient.ChatDirectory
-import com.usesenko.app.managed.SenkoApiException
 import com.usesenko.app.managed.SenkoSubscriptionSheet
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.material.icons.outlined.Close
@@ -22,7 +21,9 @@ import androidx.compose.ui.res.stringResource
 import com.usesenko.app.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import com.usesenko.app.ui.components.SenkoChip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -42,6 +43,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.data.IntegrationConnectionClient
 import com.usesenko.app.data.ServiceIntegration
@@ -53,6 +55,7 @@ import kotlinx.coroutines.launch
 import java.security.MessageDigest
 import com.usesenko.app.ui.direction.leftToRight
 import com.usesenko.app.ui.components.SenkoSearchField
+import com.usesenko.app.ui.components.SenkoSpinner
 import com.usesenko.app.ui.components.senkoCard
 import com.usesenko.app.ui.components.SenkoDialog
 import com.usesenko.app.ui.components.SenkoDialogAction
@@ -60,6 +63,7 @@ import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
 
@@ -73,6 +77,30 @@ private fun IntegrationIcon(id: String) {
         Icon(icon, contentDescription = null, modifier = size, tint = MaterialTheme.colorScheme.onSurface)
     } else {
         Image(icon, contentDescription = null, modifier = size)
+    }
+}
+
+/** The section's shape while the first list loads, so the rest of the screen does not jump when it arrives. */
+@Composable
+private fun LoadingConnections() {
+    val fill = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    @Composable
+    fun block(width: Dp, height: Dp, radius: Dp = SenkoRadius.xs) =
+        Box(Modifier.size(width, height).background(fill, RoundedCornerShape(radius)))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+        SenkoSpinner()
+        Text(stringResource(R.string.filepreview_loading), style = MaterialTheme.typography.bodySmall)
+    }
+    repeat(4) {
+        Column(Modifier.fillMaxWidth().senkoCard(large = true).padding(SenkoSpace.s16),
+            verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+                block(SenkoIconSize.large, SenkoIconSize.large, SenkoRadius.sm)
+                block(112.dp, 16.dp)
+            }
+            block(240.dp, 12.dp)
+            block(144.dp, 40.dp, 20.dp)
+        }
     }
 }
 
@@ -91,58 +119,34 @@ fun IntegrationsScreen(
     var selected by remember { mutableStateOf<ServiceIntegration?>(null) }
     val api = remember(context) { SenkoApiClient.get(context) }
     val scope = rememberCoroutineScope()
-    var directory by remember { mutableStateOf(ChatDirectory()) }
+    val state by api.chatDirectory.state.collectAsState()
+    val directory = state.directory ?: ChatDirectory()
+    // The first load, before there is anything to show. Later loads keep the list on screen.
+    val loadingFirst = state.directory == null && !state.failed && api.signedIn
     val connections = directory.services
     var showPlans by remember { mutableStateOf(false) }
     var selectedFilter by remember { mutableStateOf("popular") }
     var displayLimit by remember(search, selectedFilter) { mutableIntStateOf(8) }
-    var loading by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
     var removal by remember { mutableStateOf<ChatConnection?>(null) }
 
-    fun update(service: ChatConnection? = null) {
-        if (loading) return
-        loading = true
-        failed = false
+    fun refresh() { if (api.signedIn) api.chatDirectory.refresh() }
+    fun update(service: ChatConnection) {
         scope.launch {
-            try {
-                if (service != null) {
-                    val uri = try {
-                        api.updateChatConnection(service.id, service.status == "available")
-                    } catch (error: SenkoApiException) {
-                        if (error.status != 402) throw error
-                        // A connection on another device may have used the last slot.
-                        null
-                    }
-                    if (uri != null) {
-                        directory = directory.copy(
-                            services = connections.map { if (it.id == service.id) it.copy(status = "pending") else it },
-                            used = directory.used?.plus(1),
-                        )
-                        CustomTabsIntent.Builder().build().launchUrl(context, uri)
-                        return@launch
-                    }
-                }
-                directory = api.chatConnections()
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                failed = true
-            } finally {
-                loading = false
-            }
+            val page = api.chatDirectory.update(service) ?: return@launch
+            runCatching { CustomTabsIntent.Builder().build().launchUrl(context, page) }
+                .onFailure { api.chatDirectory.reportFailure() }
         }
     }
 
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) update()
+            if (event == Lifecycle.Event.ON_RESUME) refresh()
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    if (showPlans) SenkoSubscriptionSheet(onDismiss = { showPlans = false; update() })
+    if (showPlans) SenkoSubscriptionSheet(onDismiss = { showPlans = false; refresh() })
     removal?.let { service ->
         SenkoDialog(
             title = stringResource(R.string.integrations_disconnect_title, service.name),
@@ -173,8 +177,10 @@ fun IntegrationsScreen(
                     ChatConnection.matching(connections, search, selectedFilter)
                 }
                 val displayed = matches.take(displayLimit)
-                if (connections.isNotEmpty() || failed) {
+                val showConnections = loadingFirst || connections.isNotEmpty() || (api.signedIn && state.failed)
+                if (showConnections) {
                     Text(stringResource(R.string.integrations_chat_title), style = MaterialTheme.typography.titleMedium)
+                    if (loadingFirst) LoadingConnections()
                     directory.used?.let { used ->
                         val limit = directory.limit
                         Text(if (limit == null) stringResource(R.string.integrations_unlimited)
@@ -183,7 +189,7 @@ fun IntegrationsScreen(
                         if (directory.atLimit) {
                             Text(stringResource(R.string.integrations_full), style = MaterialTheme.typography.bodySmall)
                             SenkoActionButton(stringResource(R.string.view_plans), Icons.Outlined.ExpandMore,
-                                { showPlans = true }, kind = SenkoActionKind.Secondary, enabled = !loading)
+                                { showPlans = true }, kind = SenkoActionKind.Secondary)
                         }
                     }
                     if (connections.isNotEmpty() && search.isBlank()) {
@@ -220,12 +226,18 @@ fun IntegrationsScreen(
                                 "available" -> R.string.integrations_connect_account
                                 else -> R.string.integrations_chat_repair
                             }), style = MaterialTheme.typography.labelMedium)
-                            if (service.status == "available") {
-                                if (!directory.atLimit) SenkoActionButton(stringResource(R.string.integrations_connect_named, service.name),
-                                    Icons.Outlined.Link, { update(service) }, enabled = !loading)
-                            } else {
-                                SenkoActionButton(stringResource(R.string.integrations_disconnect_named, service.name),
-                                    Icons.Outlined.LinkOff, { removal = service }, kind = SenkoActionKind.Secondary, enabled = !loading)
+                            val enabled = state.working == null
+                            val working = state.working == service.id
+                            when (service.status) {
+                                "available" -> if (!directory.atLimit) SenkoActionButton(
+                                    stringResource(R.string.integrations_connect_named, service.name),
+                                    Icons.Outlined.Link, { update(service) }, enabled = enabled, loading = working)
+                                // Nothing is linked yet, so there is nothing to confirm.
+                                "pending" -> SenkoActionButton(stringResource(R.string.common_cancel), Icons.Outlined.Close,
+                                    { update(service) }, kind = SenkoActionKind.Secondary, enabled = enabled, loading = working)
+                                else -> SenkoActionButton(stringResource(R.string.integrations_disconnect_named, service.name),
+                                    Icons.Outlined.LinkOff, { removal = service }, kind = SenkoActionKind.Secondary,
+                                    enabled = enabled, loading = working)
                             }
                         }
                     }
@@ -233,14 +245,14 @@ fun IntegrationsScreen(
                         SenkoActionButton(stringResource(R.string.integrations_more_apps), Icons.Outlined.ExpandMore,
                             { displayLimit += 8 }, kind = SenkoActionKind.Secondary)
                     }
-                    if (failed) Text(stringResource(R.string.integrations_chat_failed), color = MaterialTheme.colorScheme.error)
-                    SenkoActionButton(stringResource(R.string.integrations_chat_refresh), Icons.Outlined.Sync, { update() },
-                        kind = SenkoActionKind.Secondary, enabled = !loading, loading = loading)
+                    if (state.failed) Text(stringResource(R.string.integrations_chat_failed), color = MaterialTheme.colorScheme.error)
+                    if (!loadingFirst) SenkoActionButton(stringResource(R.string.integrations_chat_refresh), Icons.Outlined.Sync,
+                        { refresh() }, kind = SenkoActionKind.Secondary, enabled = state.working == null, loading = state.refreshing)
                 }
-                if (connections.isNotEmpty() && visible.isNotEmpty()) {
+                if (showConnections && visible.isNotEmpty()) {
                     Text(stringResource(R.string.integrations_manual), style = MaterialTheme.typography.titleMedium)
                 }
-                if (matches.isEmpty() && visible.isEmpty() && integrations.isNotEmpty()) Text(stringResource(R.string.integrations_no_matches))
+                if (matches.isEmpty() && visible.isEmpty() && integrations.isNotEmpty() && !loadingFirst) Text(stringResource(R.string.integrations_no_matches))
                 visible.forEach { integration ->
                     val key = remember(revision, integration) { integration.effectiveKey(integration.credentialKeys.mapNotNull { key -> environment.getValue(key)?.let { key to it } }.toMap()) }
                     Row(Modifier.fillMaxWidth().senkoCard(large = true)

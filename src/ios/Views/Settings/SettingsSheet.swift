@@ -173,6 +173,8 @@ struct SettingsSheet<Appearance: View, ChatPreferences: View, EraseConversations
                     OffloadPermissionSettingsView()
                 case .buildMachines:
                     BuildMachinesView()
+                case .integrations:
+                    IntegrationsView()
                 case .mcpIntegrations:
                     MCPIntegrationsView()
                 case .mcpServerDetail(let serverId):
