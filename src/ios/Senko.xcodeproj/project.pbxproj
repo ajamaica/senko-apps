@@ -3858,7 +3858,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				);
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.SenkoUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -3879,7 +3879,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.SenkoUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -3913,7 +3913,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.SenkoTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -3944,7 +3944,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.SenkoTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -3974,7 +3974,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -4003,7 +4003,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.watchkitapp;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -4218,7 +4218,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				"LIBRARY_SEARCH_PATHS[sdk=macosx*]" = ("$(SRCROOT)/../../deps/libs", "$(SRCROOT)/../../deps/senko-core/maccatalyst");
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/../shared/core/include";
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lsenko_core",
@@ -4318,7 +4318,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 				"LIBRARY_SEARCH_PATHS[sdk=macosx*]" = ("$(SRCROOT)/../../deps/libs", "$(SRCROOT)/../../deps/senko-core/maccatalyst");
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/../shared/core/include";
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-lsenko_core",
@@ -4365,7 +4365,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.OpenAction;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4393,7 +4393,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.OpenAction;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4421,7 +4421,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.AskAction;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4449,7 +4449,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.AskAction;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4477,7 +4477,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.SaveAction;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4505,7 +4505,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.SaveAction;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4532,7 +4532,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4559,7 +4559,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.ShareExtension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4586,7 +4586,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.FileProvider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4613,7 +4613,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.FileProvider;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4640,7 +4640,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.AgentWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4668,7 +4668,7 @@ C7AD00000000000000000008 = {isa = PBXTargetDependency; target = C7AC000000000000
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 2.0.11;
+				MARKETING_VERSION = 2.0.12;
 				PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.AgentWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -4691,7 +4691,7 @@ GENERATE_INFOPLIST_FILE = YES;
 INFOPLIST_FILE = SenkoClip/Info.plist;
 INFOPLIST_KEY_CFBundleDisplayName = Senko;
 IPHONEOS_DEPLOYMENT_TARGET = 27.0;
-MARKETING_VERSION = 2.0.11;
+MARKETING_VERSION = 2.0.12;
 PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.Clip;
 PRODUCT_NAME = "$(TARGET_NAME)";
 SDKROOT = iphoneos;
@@ -4714,7 +4714,7 @@ GENERATE_INFOPLIST_FILE = YES;
 INFOPLIST_FILE = SenkoClip/Info.plist;
 INFOPLIST_KEY_CFBundleDisplayName = Senko;
 IPHONEOS_DEPLOYMENT_TARGET = 27.0;
-MARKETING_VERSION = 2.0.11;
+MARKETING_VERSION = 2.0.12;
 PRODUCT_BUNDLE_IDENTIFIER = com.usesenko.app.Clip;
 PRODUCT_NAME = "$(TARGET_NAME)";
 SDKROOT = iphoneos;
