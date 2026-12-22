@@ -787,6 +787,45 @@ final class ImagesEditorHostTests: XCTestCase {
         XCTAssertEqual(editor.snapshot.document?.selectionBounds, box)
     }
 
+    // MARK: look
+
+    private func look(_ host: ImagesEditorHost) async -> EditorHostToolResult { await call(host, ImagesAsk.toolName, ["action": "look"]) }
+
+    private func measured(_ result: EditorHostToolResult) throws -> [String: Int] {
+        let answer = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(result.text.utf8)) as? [String: Any], result.text)
+        return try XCTUnwrap(answer["look"] as? [String: Int], result.text)
+    }
+
+    func testLookShowsThePhotoAndTakesNoLock() async throws {
+        let editor = try await imagesAskEditor(self, width: 96, height: 64)
+        let host = try host(editor)
+        host.beginMessage()
+        let result = await look(host)
+        XCTAssertTrue(result.success, result.text)
+        XCTAssertTrue(try XCTUnwrap(result.imagePNG).starts(with: [0xFF, 0xD8, 0xFF]))
+        XCTAssertEqual(result.imageMIME, "image/jpeg")
+        XCTAssertNotNil(try measured(result)["brightness"])
+        XCTAssertFalse(host.state.senkoEditing, "looking changes nothing")
+        await end(host)
+        XCTAssertEqual(host.state.undo, .none)
+    }
+
+    func testAnEditAnswersWithThePhotoAfterIt() async throws {
+        let editor = try await imagesAskEditor(self, width: 96, height: 64)
+        let host = try host(editor)
+        host.beginMessage()
+        let result = await edit(host, Self.fill)
+        XCTAssertTrue(result.success, result.text)
+        XCTAssertTrue(result.text.contains("\"ok\":true"), result.text)
+        XCTAssertEqual(result.imageMIME, "image/jpeg")
+        XCTAssertNotNil(result.imagePNG)
+        let look = try measured(result)
+        XCTAssertEqual([look["red"], look["green"], look["blue"]], [0x1F, 0x4E, 0x79], "the fill, not the photo before it")
+        let again = try measured(await self.look(host))
+        XCTAssertEqual(again, look)
+        await end(host)
+    }
+
     // MARK: senko_picture
 
     func testSenkoPictureAddsANamedLayerAndReturnsThePicture() async throws {

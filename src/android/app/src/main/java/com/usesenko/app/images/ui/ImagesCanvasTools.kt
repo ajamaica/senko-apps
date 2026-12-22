@@ -96,6 +96,12 @@ object ImagesCanvasZoom {
     /** The band the canvas reserves: the toolbar's while it shows, none otherwise. */
     fun bandDp(optionsShown: Boolean): Float = if (optionsShown) BAND_DP else 0f
 
+    /** What stays in view above Ask Senko's sheet, however tall it is: a small picture still shows its light and color. */
+    const val LEAST_SHOWN_DP = 64f
+
+    /** The [band] with a sheet over the bottom [covered] of a canvas [height] tall (all px): the taller, less [least]. */
+    fun band(band: Float, covered: Float, height: Float, least: Float): Float = maxOf(band, minOf(covered, height - least))
+
     /**
      * The model zoom after the Fit changes from [from] to [to] because the band came or went: fitted stays Fit (it refits);
      * any other zoom keeps the real scale it shows.

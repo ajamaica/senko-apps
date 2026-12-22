@@ -291,6 +291,8 @@ fun rememberVerticalHinge(): IntRange? {
  *   (`senko://settings/providers`) in Senko's own window. An editor that must save or close first passes its own.
  * @param onCollapsedTop the phone sheet reports where its collapsed detent's top rests (window px), so an editor can keep
  *   what must stay in reach above it (Videos' landscape transport; iOS twin: EditorChatCollapsedTopKey).
+ * @param onSheetTop the phone sheet reports where its top rests now, whatever its detent (window px; a drag doesn't move
+ *   it): Photos fits the picture above it (iOS twin: EditorChatSheetTopKey).
  * @param placement overrides [EditorChatPanelPlacement.resolve]: Code passes [EditorChatPanelPlacement.Fill] for its Senko
  *   tab and pane. Null (every other editor) resolves it from the window as before.
  * @param emptyState shown in place of the transcript while the chat has nothing to show ([EditorChatEmptySlot]); null
@@ -316,6 +318,7 @@ fun EditorChatPanel(
     initialDetent: EditorChatDetent = EditorChatDetent.HALF,
     onOpenSettings: (() -> Unit)? = null,
     onCollapsedTop: ((Float) -> Unit)? = null,
+    onSheetTop: ((Float) -> Unit)? = null,
     placement: EditorChatPanelPlacement? = null,
     emptyState: (@Composable () -> Unit)? = null,
     onMinimize: (() -> Unit)? = null,
@@ -360,7 +363,7 @@ fun EditorChatPanel(
     Box(modifier.fillMaxSize()) {
         vm?.let { chat ->
             PanelBody(chat, session, state, idPrefix, placed, initialDetent, providerRepository, memoryRepository, skillRepository, mcpRepository,
-                onOpenSettings ?: { EditorChatSettings.open(context) }, onCollapsedTop, emptyState, onMinimize, earlierInChat)
+                onOpenSettings ?: { EditorChatSettings.open(context) }, onCollapsedTop, onSheetTop, emptyState, onMinimize, earlierInChat)
         }
     }
 }
@@ -380,6 +383,7 @@ private fun PanelBody(
     mcpRepository: MCPRepository?,
     openSettings: () -> Unit,
     onCollapsedTop: ((Float) -> Unit)?,
+    onSheetTop: ((Float) -> Unit)?,
     emptyState: (@Composable () -> Unit)?,
     onMinimize: (() -> Unit)?,
     earlierInChat: Boolean,
@@ -462,7 +466,7 @@ private fun PanelBody(
         outgoingText = { text -> EditorChatSend.outgoingText(text, state.chip.value, aboutFormat) },
     ) {
         val parts = PanelParts(this, vm, ui, session, state, idPrefix, panel, providerRepository, openPreview, openSettings, onCollapsedTop,
-            emptyState, onMinimize, earlierInChat)
+            onSheetTop, emptyState, onMinimize, earlierInChat)
         CompositionLocalProvider(
             LocalComposerTags provides ComposerTags(
                 field = EditorChatPanelId.FIELD.tag(idPrefix),
@@ -539,6 +543,7 @@ private class PanelParts(
     val openPreview: (FileItem) -> Unit,
     val openSettings: () -> Unit,
     val onCollapsedTop: ((Float) -> Unit)? = null,
+    val onSheetTop: ((Float) -> Unit)? = null,
     /** The caller's empty state, in place of the transcript while the chat has nothing to show. */
     val emptyState: (@Composable () -> Unit)? = null,
     /** Minimize in the close button's place: the host hides the panel and Senko keeps working (the Browser). */
@@ -617,6 +622,9 @@ private fun BoxScope.Sheet(parts: PanelParts, keyboardPx: Float) {
         }
         val room = max(0f, container - keyboardPx - top)
         val rest = EditorChatSheetMetrics.visibleHeight(panel.detent, container, top, collapsed, keyboardPx, floor, density.density)
+        val sheetTop = containerTop + container - keyboardPx - rest
+        val reportTop = parts.onSheetTop
+        if (reportTop != null && panel.composerHeight > 0) LaunchedEffect(sheetTop) { reportTop(sheetTop) }
         // Half can reach full (large text, small screen): Expand would do nothing there, nor Collapse from full. Collapsed
         // keeps its Expand.
         val halfIsFull = EditorChatSheetMetrics.height(EditorChatDetent.HALF, container, top, collapsed, floor, density.density) >= full

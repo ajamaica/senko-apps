@@ -10,7 +10,8 @@ extension ProviderConfigStore {
             publish(next)
         }
         var models = bootstrap.models.map {
-            LLMModel(id: $0.id, displayName: $0.name, provider: "openai", modalityOverride: .textOnly,
+            LLMModel(id: $0.id, displayName: $0.name, provider: "openai",
+                modalityOverride: bootstrap.capabilities.vision == true ? [.textInput, .imageInput, .textOutput] : .textOnly,
                 contextWindow: $0.contextWindow, maxOutputTokens: $0.maxOutputTokens, supportsReasoning: false)
         }
         if let image = bootstrap.media?.image { models.append(LLMModel(id: image.id, displayName: image.name, provider: "openai", modalityOverride: [.textInput, .imageInput, .imageOutput])) }

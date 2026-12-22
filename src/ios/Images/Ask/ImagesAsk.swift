@@ -18,6 +18,9 @@ enum ImagesAsk {
     static let systemPrompt = """
         You are Senko, helping inside the Images editor. The user is looking at one image and asks about it or asks for a
         change. Answer briefly in plain text, in the user's language. Use the senko_images tool on this image only:
+        - look: the photo as it is now, with measurements: brightness, contrast and saturation (0-100), the share of pixels
+          crushed to black or blown to white (percent), the average red, green and blue (0-255), warmth (above 0 is warm, below
+          is cool) and tint (above 0 is green, below is magenta).
         - outline: the image's size, its layers top first (id, name, kind, visible, locked), the active layer and, when the
           user gave you one, the selection box. Outlines are capped; the output says when it was cut.
         - commands: the editing commands you may use and their parameters (filter narrows them, such as "layer" or
@@ -36,9 +39,13 @@ enum ImagesAsk {
         to it with image.crop and its numbers. To crop off the plain white or black paper around a
         scanned photo, use image.trim with {"basedOn":"border"}: it finds the photo's edges by itself, so don't ask the user to
         select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.
-        You can't see the picture itself, only its size, layers and the selection box. Don't describe or judge what it shows.
-        When a request depends on what is in the picture, use senko_picture mode selection if an area is selected; otherwise
-        say that you can't see it and that the user can select the area or describe it.
+        Look before you judge. When a request is about how the photo looks or what it shows, such as "make it perfect" or
+        "fix the colors", start with look and decide what the photo needs from what you see. Every edit answers with the photo
+        after it: compare it with the one before, and when it isn't clearly better or went too far, correct it before you reply, at
+        most twice. Then say what got better. Don't ask the user to check what you can see yourself.
+        When an answer says you can't see the picture, decide from the measurements, say that you did, and don't describe what
+        the photo shows. When a request then depends on what is in it, use senko_picture mode selection if an area is selected;
+        otherwise say that you can't see it and that the user can select the area or describe it.
         Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, replaces or
         removes something inside the selected area so it blends with what is around it, such as "remove the person" or "add a
         hat". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never
@@ -54,9 +61,9 @@ enum ImagesAsk {
     static var tool: AgentToolDefinition {
         AgentToolDefinition(
             name: toolName,
-            description: "Read or edit the image open in this editor. action is outline, commands or edit.", // l10n-ok: said to the model
+            description: "See, read or edit the image open in this editor. action is look, outline, commands or edit.", // l10n-ok: said to the model
             parameters: [
-                "action": AgentToolParam(type: .string, description: "outline, commands or edit", enumValues: ["outline", "commands", "edit"]),
+                "action": AgentToolParam(type: .string, description: "look, outline, commands or edit", enumValues: ["look", "outline", "commands", "edit"]),
                 "commands": AgentToolParam(type: .string, description: "edit: a JSON array of {\"id\",\"params\"} PhotoCraft commands"),
                 "filter": AgentToolParam(type: .string, description: "commands: only commands whose id or label contains this"),
             ],
@@ -99,6 +106,7 @@ enum ImagesAsk {
         static let outlineCut = "Showing layers 1-{shown} of {count}; the rest didn't fit."
         static let commandsCut = "Showing {shown} of {count} commands; use filter to narrow them."
         static let commandNames = "Names only, grouped by how their ids start (group.name): {count} commands. Use filter to get parameters."
+        static let unseen = EditorHostToolResult.unseenNote
     }
 
     /// A refused call: the tool result `{code, message}` the model reads (agent-prompts.json `refusals`).
@@ -107,7 +115,7 @@ enum ImagesAsk {
         let message: String
         var json: String { DocsCommand.json(["code": code, "message": message], compact: true) ?? message }
 
-        static let unknownTool = "Use senko_images with action outline, commands or edit, or senko_picture."
+        static let unknownTool = "Use senko_images with action look, outline, commands or edit, or senko_picture."
         static let badCommands = "commands must be a JSON array of 1-100 {\"id\",\"params\"} editing commands."
         static let notAllowed = "{id} isn't available here. Use the editing commands that commands lists."
         static let staleRetry = "The image changed since you last read it. Read it again with outline, then retry once."

@@ -47,7 +47,8 @@ extension AIChatViewModel {
 
     func applyRequestImageBudget(_ history: [AgentMessage]) -> [AgentMessage] {
         let folder = Self.senkoAttachmentsPersistentDir(for: sessionId ?? "unknown").appendingPathComponent("spillover", isDirectory: true)
-        guard let budget = RequestImageBudget.apply(to: history, limit: Self.kRequestImageMaxBytes, perImage: Self.kPerImageMaxBytes, spill: { image in
+        let managed = resolveCurrentEntry()?.providerInstanceId == SenkoManaged.instanceID
+        guard let budget = RequestImageBudget.apply(to: history, limit: managed ? SenkoBootstrap.requestImageBytes : Self.kRequestImageMaxBytes, perImage: Self.kPerImageMaxBytes, spill: { image in
             let name = RequestImageBudget.spillFileName(image.data, mimeType: image.mimeType)
             do {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -58,7 +59,8 @@ extension AIChatViewModel {
                 return Self.senkoAttachmentsLinuxDir + "/spillover/" + name
             } catch { return nil }
         }) else { return history }
-        transientNotice = String(format: AppLocalized("Older %lld image(s) elided from request to fit 25MB budget"), Int64(budget.dropped))
+        // The notice names the 25 MB limit; Senko's own model has another, and its older pictures stay readable by path.
+        if !managed { transientNotice = String(format: AppLocalized("Older %lld image(s) elided from request to fit 25MB budget"), Int64(budget.dropped)) }
         return budget.history
     }
 

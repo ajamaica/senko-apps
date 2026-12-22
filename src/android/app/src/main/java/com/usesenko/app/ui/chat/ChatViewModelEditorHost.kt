@@ -20,6 +20,7 @@ import com.usesenko.app.tools.ToolExecutionResult
 import com.usesenko.app.ui.editor.host.ChatEditorHost
 import com.usesenko.app.ui.editor.host.EditorContextNote
 import com.usesenko.app.ui.editor.host.EditorDocumentCatalog
+import com.usesenko.app.ui.editor.host.EDITOR_UNSEEN_NOTE
 import com.usesenko.app.ui.editor.host.EditorHostToolResult
 import com.usesenko.app.ui.editor.host.EditorMessageOutcome
 import com.usesenko.app.ui.editor.host.EditorToolCall
@@ -376,7 +377,7 @@ internal suspend fun ChatViewModel.runEditorTool(name: String, argsJson: String,
     openEditorMessage(host)
     val call = toolId?.let(::EditorToolCall)
     return withContext(Dispatchers.Main.immediate + (call ?: kotlin.coroutines.EmptyCoroutineContext)) { host.handle(name, argsJson) }
-        .toToolExecutionResult()
+        .toToolExecutionResult(seesPictures = currentModelHasNativeVision)
 }
 
 /** Opens the current run's message on [host] (its `beginMessage`), once per run. */
@@ -391,12 +392,16 @@ internal suspend fun ChatViewModel.openEditorMessage(host: ChatEditorHost) {
 }
 
 // What an editor returns is not an app note, the same as file_read output.
-private fun EditorHostToolResult.toToolExecutionResult() = ToolExecutionResult(
-    output = PromptTags.neutralizeReminders(text),
-    success = success,
-    imageData = imagePng,
-    imageMimeType = if (imagePng != null) "image/png" else null,
-)
+internal fun EditorHostToolResult.toToolExecutionResult(seesPictures: Boolean): ToolExecutionResult {
+    val output = PromptTags.neutralizeReminders(text)
+    if (imagePng != null && !seesPictures) return ToolExecutionResult(output = output + "\n" + EDITOR_UNSEEN_NOTE, success = success)
+    return ToolExecutionResult(
+        output = output,
+        success = success,
+        imageData = imagePng,
+        imageMimeType = if (imagePng != null) imageMime else null,
+    )
+}
 
 /** Run epilogue: ends [run]'s message on the host it was begun on, if any. Runs at most once per begin. */
 internal suspend fun ChatViewModel.finishEditorMessage(run: EditorRunState, outcome: EditorMessageOutcome) {

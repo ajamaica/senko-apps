@@ -19,6 +19,26 @@ class ImagesAskTest {
     private fun keys(o: JSONObject) = o.keys().asSequence().filter { !it.startsWith("_") }.toSet()
     private fun ints(a: JSONArray) = List(a.length()) { a.getInt(it) }
 
+    @Test fun lookMeasuresAsTheSharedCases() {
+        val cases = SlidesSharedCases.read("shared/images/look-cases.json").getJSONArray("cases")
+        for (i in 0 until cases.length()) {
+            val case = cases.getJSONObject(i)
+            val pixels = case.getJSONArray("pixels")
+            val argb = IntArray(pixels.length()) { at -> ints(pixels.getJSONArray(at)).let { (r, g, b, a) -> (a shl 24) or (r shl 16) or (g shl 8) or b } }
+            val expected = case.getJSONObject("expected")
+            assertEquals(case.getString("name"), keys(expected).associateWith { expected.getInt(it) }, ImagesLook.measure(argb))
+        }
+    }
+
+    @Test fun theCanvasKeepsThePhotoAboveASheet() {
+        val zoom = com.usesenko.app.images.ui.ImagesCanvasZoom
+        assertEquals(0f, zoom.band(0f, covered = 0f, height = 500f, least = 64f))
+        assertEquals(72f, zoom.band(72f, covered = 0f, height = 500f, least = 64f))
+        assertEquals("the sheet covers the toolbar's band too", 200f, zoom.band(72f, covered = 200f, height = 500f, least = 64f))
+        assertEquals("a tall sheet still leaves a small picture", 436f, zoom.band(0f, covered = 480f, height = 500f, least = 64f))
+        assertEquals("before the canvas is measured", 0f, zoom.band(0f, covered = 0f, height = 0f, least = 64f))
+    }
+
     @Test fun promptsMatchSharedJson() {
         val f = prompts()
         assertEquals(setOf("askSystemPrompt", "askTool", "pictureTool", "askFirstMessage", "notes", "refusals"), keys(f))
@@ -53,7 +73,7 @@ class ImagesAskTest {
         assertEquals(message.keys, keys(first))
         message.forEach { (key, mine) -> assertEquals(key, first.getString(key), mine) }
         val notes = mapOf("outlineCut" to ImagesAsk.Notes.OUTLINE_CUT, "commandsCut" to ImagesAsk.Notes.COMMANDS_CUT,
-            "commandNames" to ImagesAsk.Notes.COMMAND_NAMES)
+            "commandNames" to ImagesAsk.Notes.COMMAND_NAMES, "unseen" to ImagesAsk.Notes.UNSEEN)
         assertEquals(notes.keys, keys(f.getJSONObject("notes")))
         notes.forEach { (key, mine) -> assertEquals(key, f.getJSONObject("notes").getString(key), mine) }
         val refusals = mapOf(

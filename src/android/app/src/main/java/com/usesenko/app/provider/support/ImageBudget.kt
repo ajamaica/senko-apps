@@ -11,6 +11,8 @@ object ImageBudget {
     const val MAX_PER_IMAGE_BYTES = 5L * 1024 * 1024
     const val MAX_TOTAL_BYTES = 25L * 1024 * 1024
     const val MAX_REQUEST_BYTES = MAX_TOTAL_BYTES
+    /** One request's pictures to Senko's own model, within what its server takes. */
+    const val MAX_SENKO_REQUEST_BYTES = 8L * 1024 * 1024
     const val MAX_EDGE_PX = 2000
     const val JPEG_QUALITY = 80
 

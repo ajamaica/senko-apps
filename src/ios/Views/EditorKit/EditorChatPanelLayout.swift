@@ -108,6 +108,13 @@ struct EditorChatCollapsedTopKey: PreferenceKey {
     static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) { value = nextValue() ?? value }
 }
 
+/// Where the phone sheet's top rests now, whatever its detent, in global coordinates (a finger's drag doesn't move it); nil
+/// while no sheet shows. Photos reads it to fit the picture into what the sheet leaves.
+struct EditorChatSheetTopKey: PreferenceKey {
+    static let defaultValue: CGFloat? = nil
+    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) { value = nextValue() ?? value }
+}
+
 /// What the half or full sheet keeps when its height is short (a small phone at accessibility text sizes with the
 /// keyboard up), so the composer (field and Send) always stays above the keyboard. The transcript has no minimum and
 /// gives its height up first; then the header becomes the one-line row (mark, last reply, size, ✕); then that row goes;

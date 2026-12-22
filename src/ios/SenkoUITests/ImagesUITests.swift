@@ -1642,6 +1642,10 @@ final class ImagesUITests: XCTestCase {
         if sheet { XCTAssertEqual(grabber.value as? String, "Half height", "the panel opens at half") }
         XCTAssertFalse(askElement(app, "images.ask.chip").exists, "no selection: no chip")
         XCTAssertTrue(askElement(app, "images.ask.context").exists, "the active layer's name")
+        // The sheet at half: the photo fits into what is left of the canvas, so an edit's result is in view.
+        let photo = askElement(app, "images.canvas"), panel = askElement(app, "images.ask.panel")
+        if sheet { XCTAssertTrue(waitFor(timeout: 5) { photo.frame.height > 8 && photo.frame.maxY <= panel.frame.minY + 1 },
+                                 "photo \(photo.frame) above the panel \(panel.frame)") }
         let opened = XCTAttachment(screenshot: app.screenshot()); opened.name = "Ask Senko panel"; opened.lifetime = .keepAlways; add(opened)
         askSend(app, "Add a layer")
         if sheet { XCTAssertTrue(waitFor(timeout: 15) { grabber.value as? String == "Collapsed" }, "the panel collapses while Senko edits") }
@@ -1651,6 +1655,7 @@ final class ImagesUITests: XCTestCase {
         if sheet, grabber.value as? String == "Collapsed" { askElement(app, "images.ask.expand").tap() }
         let undo = askElement(app, "images.ask.undo")
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "Updated by Senko, with Undo")
+        if sheet { XCTAssertTrue(waitFor(timeout: 5) { photo.frame.maxY <= panel.frame.minY + 1 }, "still above it with the reply open") }
         XCTAssertTrue(askElement(app, "images.ask.updated").exists)
         XCTAssertTrue(transcriptText(app, containing: "a new layer").waitForExistence(timeout: 10), "Senko says what it did")
         let done = XCTAttachment(screenshot: app.screenshot()); done.name = "Ask Senko updated"; done.lifetime = .keepAlways; add(done)

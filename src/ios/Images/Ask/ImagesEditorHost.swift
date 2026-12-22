@@ -339,6 +339,9 @@ final class ImagesEditorHost: ChatEditorHost {
         You are inside the user's photo '{name}'. Change it only with senko_images and senko_picture; never recreate it \
         as a file or describe edits instead of making them, unless the user asks for a file. Read before you edit.
         senko_images works on this image only:
+        - look: the photo as it is now, with measurements: brightness, contrast and saturation (0-100), the share of \
+        pixels crushed to black or blown to white (percent), the average red, green and blue (0-255), warmth (above 0 is \
+        warm, below is cool) and tint (above 0 is green, below is magenta).
         - outline: the image's size, its layers top first (id, name, kind, visible, locked), the active layer and, when \
         the user gave you one, the selection box. Outlines are capped; the output says when it was cut.
         - commands: the editing commands you may use and their parameters (filter narrows them, such as "layer" or \
@@ -357,9 +360,14 @@ final class ImagesEditorHost: ChatEditorHost {
         to it with image.crop and its numbers. To crop off the plain white or black paper around a \
         scanned photo, use image.trim with {"basedOn":"border"}: it finds the photo's edges by itself, so don't ask the user to \
         select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.
-        You can't see the image itself, only its size, layers and the selection box. Don't describe or judge what it shows. \
-        When a request depends on what is in the image, use senko_picture mode selection if an area is selected; otherwise \
-        say that you can't see it and that the user can select the area or describe it.
+        Look before you judge. When a request is about how the photo looks or what it shows, such as "make it perfect" \
+        or "fix the colors", start with look and decide what the photo needs from what you see. Every edit answers with \
+        the photo after it: compare it with the one before, and when it isn't clearly better or went too far, correct it \
+        before you reply, at most twice. Then say what got better. Don't ask the user to check what you can see \
+        yourself. When an answer says you can't see the picture, decide from the measurements, say that you did, and \
+        don't describe what the photo shows. When a request then depends on what is in it, use senko_picture mode \
+        selection if an area is selected; otherwise say that you can't see it and that the user can select the area or \
+        describe it.
         Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, \
         replaces or removes something inside the selected area so it blends with what is around it, such as "remove the \
         person" or "add a hat". mode new makes a new picture or background layer. Without a selection, use mode new or \
@@ -610,6 +618,15 @@ final class ImagesEditorHost: ChatEditorHost {
         EditorHostToolResult(text: text, success: true, imagePNG: image)
     }
 
+    /// `answer` with the photo as `snapshot` holds it: its measurements under `look`, and the picture itself. A photo that
+    /// can't be drawn answers without them.
+    private func ok(_ answer: [String: ImagesJSON], showing snapshot: ImagesSnapshot) async -> EditorHostToolResult {
+        guard let look = await ImagesLook.render(snapshot) else { return ok(ImagesAsk.text(.object(answer))) }
+        var answer = answer
+        answer["look"] = .object(look.measurements)
+        return EditorHostToolResult(text: ImagesAsk.text(.object(answer)), success: true, imagePNG: look.jpeg, imageMIME: "image/jpeg")
+    }
+
     /// Reads the revision Senko's steps go out at, and shows the image as it is now (`outline`).
     private func refreshSeen() async {
         guard let current = try? await editor.coordinator.current(editor.id) else { return }
@@ -633,6 +650,11 @@ final class ImagesEditorHost: ChatEditorHost {
     private func images(_ args: [String: Any]) async -> EditorHostToolResult {
         do {
             switch args["action"] as? String ?? "" {
+            case "look":
+                await refreshSeen()
+                let snapshot = editor.snapshot
+                guard let document = snapshot.document else { throw ImagesFailure.notOpen }
+                return await ok(["width": .number(Double(document.width)), "height": .number(Double(document.height))], showing: snapshot)
             case "outline":
                 await refreshSeen()
                 guard let document = editor.snapshot.document else { throw ImagesFailure.notOpen }
@@ -688,7 +710,7 @@ final class ImagesEditorHost: ChatEditorHost {
             if !answered.isEmpty { answer["results"] = .array(answered) }
             if let active = document.activeLayer { answer["activeLayer"] = .number(Double(active)) }
             if selectionOn, let box = document.selectionBounds { answer["selection"] = .array(box.map { .number(Double($0)) }) }
-            return ok(ImagesAsk.text(.object(answer)))
+            return await ok(answer, showing: next)
         } catch where Self.isStale(error) {
             return await staleRefusal()
         } catch Hold.busy {

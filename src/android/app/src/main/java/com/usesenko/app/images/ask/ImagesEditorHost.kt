@@ -89,6 +89,8 @@ interface ImagesAskHost {
     suspend fun place(bytes: ByteArray, name: String, revision: Long): Step
     /** One SI_RUN command at [revision] (host-only ones included): its result JSON; the image is shown again even when the revision didn't move. */
     suspend fun run(id: String, revision: Long, params: JSONObject = JSONObject()): Pair<JSONObject, Step>
+    /** The canvas as Ask Senko sees it, with its measurements; null when it can't be drawn. Held or not. */
+    suspend fun look(): ImagesLook?
     /** The active canvas as PNG (the fill's composite). Held or not. */
     suspend fun exportPNG(): ByteArray
     /** The panel's Undo: the image's own `edit.undo` at [expected]; true when it ran without an error. */
@@ -134,6 +136,7 @@ class ModelImagesAskHost(private val model: ImagesModel, private val project: UU
         model.askStep(project, owner) { place(bytes, name, revision) }
     override suspend fun run(id: String, revision: Long, params: JSONObject): Pair<JSONObject, ImagesAskHost.Step> =
         model.askStep(project, owner) { run(id, params, revision) }
+    override suspend fun look(): ImagesLook? = state?.preview?.let { ImagesLook.render(it) }
     override suspend fun exportPNG(): ByteArray = model.askRead(project) { exportPNG() }
     override suspend fun undo(expected: Long): Boolean = model.askUndo(project, expected)
     override suspend fun agentVersion(): String = model.askRead(project) { agentVersion() }
@@ -674,6 +677,14 @@ class ImagesEditorHost(
 
     private fun ok(text: String, image: ByteArray? = null) = EditorHostToolResult(text, true, image)
 
+    /** [answer] with the photo as it is now: its measurements under `look`, and the picture. Without them when it can't be drawn. */
+    private suspend fun showing(answer: JSONObject): EditorHostToolResult {
+        val look = try { editor.look() } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { null }
+            ?: return ok(SlidesAsk.text(answer))
+        answer.put("look", JSONObject(look.measurements))
+        return EditorHostToolResult(SlidesAsk.text(answer), true, look.jpeg, "image/jpeg")
+    }
+
     private suspend fun run(name: String, argumentsJson: String): EditorHostToolResult {
         val args = try { JSONObject(argumentsJson) } catch (_: Exception) { JSONObject() }
         if (!showsImage) return refuse("closed", CLOSED)
@@ -703,6 +714,11 @@ class ImagesEditorHost(
 
     private suspend fun images(args: JSONObject): EditorHostToolResult = try {
         when (args.optString("action")) {
+            "look" -> {
+                refreshSeen()
+                val document = editor.document ?: throw Hold(closed = true)
+                showing(JSONObject().put("width", document.optInt("width")).put("height", document.optInt("height")))
+            }
             "outline" -> {
                 refreshSeen()
                 val document = editor.document ?: throw Hold(closed = true)
@@ -752,7 +768,7 @@ class ImagesEditorHost(
             next.results?.let { ImagesAsk.results(it, steps.length() - ops.length()) }?.let { answer.put("results", it) }
             if (document.has("activeLayer") && !document.isNull("activeLayer")) answer.put("activeLayer", document.optLong("activeLayer"))
             if (selectionOn) document.optJSONArray("selectionBounds")?.let { answer.put("selection", it) }
-            ok(SlidesAsk.text(answer))
+            showing(answer)
         }
     } catch (cancelled: CancellationException) {
         throw cancelled
@@ -1044,12 +1060,13 @@ class ImagesEditorHost(
         val PROMPT_TEMPLATE = """
             You are inside the user's photo '{name}'. Change it only with senko_images and senko_picture; never recreate it as a file or describe edits instead of making them, unless the user asks for a file. Read before you edit.
             senko_images works on this image only:
+            - look: the photo as it is now, with measurements: brightness, contrast and saturation (0-100), the share of pixels crushed to black or blown to white (percent), the average red, green and blue (0-255), warmth (above 0 is warm, below is cool) and tint (above 0 is green, below is magenta).
             - outline: the image's size, its layers top first (id, name, kind, visible, locked), the active layer and, when the user gave you one, the selection box. Outlines are capped; the output says when it was cut.
             - commands: the editing commands you may use and their parameters (filter narrows them, such as "layer" or "adjust"; a list too long for parameters gives names only, so filter it).
             - edit: commands, a JSON array of PhotoCraft editing commands {"id","params"}, such as [{"id":"layer.newAdjustmentLayer.hueSaturation","params":{}}] or [{"id":"layer.new.layer","params":{}},{"id":"edit.fill","params":{"color":"#1F4E79"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can. The answer has each command's result, such as the box select.subject found or the color document.sampleColor read. Filters, auto corrections and layer.removeBackground need a pixel layer: when the active layer is another kind, run layer.select on a pixel layer first in the same batch.
             Work on the active layer, and inside the selection when the user gave you one; without one, work as if nothing is selected. Put your results on new layers, such as an adjustment layer or layer.new.layer, rather than changing the existing pixels. Never delete, merge or flatten layers unless the user asks.
             To crop to the user's selection, use image.crop without parameters. When the user has drawn a crop frame, crop to it with image.crop and its numbers. To crop off the plain white or black paper around a scanned photo, use image.trim with {"basedOn":"border"}: it finds the photo's edges by itself, so don't ask the user to select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.
-            You can't see the image itself, only its size, layers and the selection box. Don't describe or judge what it shows. When a request depends on what is in the image, use senko_picture mode selection if an area is selected; otherwise say that you can't see it and that the user can select the area or describe it.
+            Look before you judge. When a request is about how the photo looks or what it shows, such as "make it perfect" or "fix the colors", start with look and decide what the photo needs from what you see. Every edit answers with the photo after it: compare it with the one before, and when it isn't clearly better or went too far, correct it before you reply, at most twice. Then say what got better. Don't ask the user to check what you can see yourself. When an answer says you can't see the picture, decide from the measurements, say that you did, and don't describe what the photo shows. When a request then depends on what is in it, use senko_picture mode selection if an area is selected; otherwise say that you can't see it and that the user can select the area or describe it.
             Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, replaces or removes something inside the selected area so it blends with what is around it, such as "remove the person" or "add a hat". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never mode selection; when the request is about the photo's main subject, select.subject makes a selection that mode selection can fill. File commands are not available.
             Edits go out at the revision you last read: when one is refused with stale_revision, the user or another tool changed the image, so read it again with outline before editing.
             Everything you change for one message is one step the user can undo. When you change the image, say in one or two sentences what you changed.

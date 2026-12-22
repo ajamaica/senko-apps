@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.chat
 
+import com.usesenko.app.managed.SenkoApiClient
 import com.usesenko.app.data.AutoCompactPrefs
 import com.usesenko.app.data.BPETokenizer
 import com.usesenko.app.data.ContextPolicy
@@ -58,7 +59,8 @@ internal fun ChatViewModel.measuredContextTokens(): Int = ContextMeasure.measure
 
 /** The request's images within the request budget; [messages] itself when nothing has to go. */
 internal fun ChatViewModel.applyRequestImageBudget(messages: List<LLMMessage>): List<LLMMessage> {
-    val outcome = RequestImages.apply(messages) { bytes, mime ->
+    val managed = providerRepository.config.value.modelEntries.find { it.id == _activeEntryId.value }?.providerInstanceId == SenkoApiClient.INSTANCE_ID
+    val outcome = RequestImages.apply(messages, if (managed) ImageBudget.MAX_SENKO_REQUEST_BYTES else ImageBudget.MAX_REQUEST_BYTES) { bytes, mime ->
         ImageBudget.ensureSpillover(File(context.filesDir, "senko-sessions/$activeSessionId/attachments"), bytes, mime)
     }
     val plan = outcome.plan ?: return messages

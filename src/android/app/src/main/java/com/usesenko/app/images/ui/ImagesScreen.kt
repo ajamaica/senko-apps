@@ -1282,7 +1282,12 @@ private fun ImageCanvas(state: ImagesState, model: ImagesModel, modifier: Modifi
     val covered = model.formSheetTop?.takeIf { model.commandFormOpen && !canvasBottom.isNaN() }?.let { (canvasBottom - it).coerceAtLeast(0f) } ?: 0f
     // The band is the toolbar's only while it shows (a tool with options): with none the image fits the whole canvas.
     val optionsShown = hasOptions(state, model)
-    val bandState = rememberUpdatedState(with(density) { ImagesCanvasZoom.bandDp(optionsShown).dp.toPx() } + covered)
+    // Ask Senko's sheet covers the bottom of the canvas: the image fits above it too (window px, as the panel reports).
+    var canvasWindow by remember { mutableStateOf(0f to 0f) }
+    val askCovered = model.askSheetTop?.let { (canvasWindow.first + canvasWindow.second - it).coerceAtLeast(0f) } ?: 0f
+    val bandState = rememberUpdatedState(ImagesCanvasZoom.band(
+        with(density) { ImagesCanvasZoom.bandDp(optionsShown).dp.toPx() } + covered, askCovered, canvasWindow.second,
+        with(density) { ImagesCanvasZoom.LEAST_SHOWN_DP.dp.toPx() }))
     // The band's last state as the Fit was published with it: when it comes or goes, a chosen zoom keeps its real scale.
     val bandMemory = remember { booleanArrayOf(optionsShown) }
     val tapSlop = with(density) { 48.dp.toPx() }
@@ -1398,7 +1403,10 @@ private fun ImageCanvas(state: ImagesState, model: ImagesModel, modifier: Modifi
     val transforming = state.inspector == ImagesTools.Inspector.MOVE && state.pending != null
     val cropping = state.inspector == ImagesTools.Inspector.CROP && state.crop != null
     LaunchedEffect(sampling, transforming, cropping) { if (sampling || transforming || cropping) runCatching { focus.requestFocus() } }
-    BoxWithConstraints(modifier.onGloballyPositioned { canvasBottom = it.positionOnScreen().y + it.size.height }.clipToBounds()
+    BoxWithConstraints(modifier.onGloballyPositioned {
+        canvasBottom = it.positionOnScreen().y + it.size.height
+        canvasWindow = it.positionInWindow().y to it.size.height.toFloat()
+    }.clipToBounds()
         // Any touch on the canvas ends an open layer rename (commits it), before the touch does anything else.
         .pointerInput(model) {
             awaitEachGesture {

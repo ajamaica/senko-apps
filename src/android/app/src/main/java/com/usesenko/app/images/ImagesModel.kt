@@ -188,6 +188,8 @@ class ImagesModel(internal val application: Application, private val storageRoot
     var commandFormOpen by mutableStateOf(false)
     /** The top of the open command form's sheet, in screen pixels (null: none): the canvas fits its image and toolbar above it. */
     var formSheetTop by mutableStateOf<Float?>(null)
+    /** Where Ask Senko's phone sheet rests, in window pixels (null: no sheet): the image fits above it, so its result stays in view. */
+    var askSheetTop by mutableStateOf<Float?>(null)
     private val store by lazy {
         val base = application.filesDir.canonicalFile
         val root = storageRoot?.canonicalFile ?: defaultRoot(application)
