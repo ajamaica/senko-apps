@@ -89,6 +89,43 @@ class ImagesEditorHostTest {
         assertTrue(host.promptSection.startsWith("You are inside the user's photo 'Beach'."))
     }
 
+    @Test fun lookShowsThePhotoAndTakesNoLock() = runTest {
+        val image = FakeImagesAskHost()
+        val host = host(image)
+        host.beginMessage()
+        val result = host.call(ImagesAsk.TOOL_NAME, JSONObject().put("action", "look"))
+        assertTrue(result.text, result.success)
+        assertSame(FakeImagesAskHost.LOOK, result.imagePng)
+        assertEquals("image/jpeg", result.imageMime)
+        val answer = JSONObject(result.text)
+        assertEquals(64, answer.getInt("width"))
+        assertEquals(1, answer.getJSONObject("look").getInt("revision"))
+        assertNull("looking changes nothing", image.holder)
+        host.end()
+    }
+
+    @Test fun anEditAnswersWithThePhotoAfterIt() = runTest {
+        val image = FakeImagesAskHost()
+        val host = host(image)
+        host.beginMessage()
+        val result = host.addLayer()
+        assertTrue(result.text, result.success && result.text.contains("\"ok\":true"))
+        assertEquals("image/jpeg", result.imageMime)
+        assertEquals("the photo after the edit", image.revision.toInt(), JSONObject(result.text).getJSONObject("look").getInt("revision"))
+        host.end()
+    }
+
+    @Test fun aPhotoThatCantBeDrawnStillAnswersTheEdit() = runTest {
+        val image = FakeImagesAskHost().apply { failLook = true }
+        val host = host(image)
+        host.beginMessage()
+        val result = host.addLayer()
+        assertTrue(result.text, result.success)
+        assertNull(result.imagePng)
+        assertFalse(result.text, result.text.contains("look"))
+        host.end()
+    }
+
     @Test fun contextNoteHasTheCanvasTheLayerAndTheChip() = runTest {
         val image = FakeImagesAskHost(96, 64)
         image.select(8, 8, 16, 12)
@@ -1218,12 +1255,13 @@ class ImagesEditorHostTest {
         val IOS_PROMPT_TEMPLATE = listOf(
             "You are inside the user's photo '{name}'. Change it only with senko_images and senko_picture; never recreate it as a file or describe edits instead of making them, unless the user asks for a file. Read before you edit.",
             "senko_images works on this image only:",
+            "- look: the photo as it is now, with measurements: brightness, contrast and saturation (0-100), the share of pixels crushed to black or blown to white (percent), the average red, green and blue (0-255), warmth (above 0 is warm, below is cool) and tint (above 0 is green, below is magenta).",
             "- outline: the image's size, its layers top first (id, name, kind, visible, locked), the active layer and, when the user gave you one, the selection box. Outlines are capped; the output says when it was cut.",
             "- commands: the editing commands you may use and their parameters (filter narrows them, such as \"layer\" or \"adjust\"; a list too long for parameters gives names only, so filter it).",
             "- edit: commands, a JSON array of PhotoCraft editing commands {\"id\",\"params\"}, such as [{\"id\":\"layer.newAdjustmentLayer.hueSaturation\",\"params\":{}}] or [{\"id\":\"layer.new.layer\",\"params\":{}},{\"id\":\"edit.fill\",\"params\":{\"color\":\"#1F4E79\"}}]. The batch is applied all or nothing. Put the edits for one request in one edit batch when you can. The answer has each command's result, such as the box select.subject found or the color document.sampleColor read. Filters, auto corrections and layer.removeBackground need a pixel layer: when the active layer is another kind, run layer.select on a pixel layer first in the same batch.",
             "Work on the active layer, and inside the selection when the user gave you one; without one, work as if nothing is selected. Put your results on new layers, such as an adjustment layer or layer.new.layer, rather than changing the existing pixels. Never delete, merge or flatten layers unless the user asks.",
             "To crop to the user's selection, use image.crop without parameters. When the user has drawn a crop frame, crop to it with image.crop and its numbers. To crop off the plain white or black paper around a scanned photo, use image.trim with {\"basedOn\":\"border\"}: it finds the photo's edges by itself, so don't ask the user to select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.",
-            "You can't see the image itself, only its size, layers and the selection box. Don't describe or judge what it shows. When a request depends on what is in the image, use senko_picture mode selection if an area is selected; otherwise say that you can't see it and that the user can select the area or describe it.",
+            "Look before you judge. When a request is about how the photo looks or what it shows, such as \"make it perfect\" or \"fix the colors\", start with look and decide what the photo needs from what you see. Every edit answers with the photo after it: compare it with the one before, and when it isn't clearly better or went too far, correct it before you reply, at most twice. Then say what got better. Don't ask the user to check what you can see yourself. When an answer says you can't see the picture, decide from the measurements, say that you did, and don't describe what the photo shows. When a request then depends on what is in it, use senko_picture mode selection if an area is selected; otherwise say that you can't see it and that the user can select the area or describe it.",
             "Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, replaces or removes something inside the selected area so it blends with what is around it, such as \"remove the person\" or \"add a hat\". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never mode selection; when the request is about the photo's main subject, select.subject makes a selection that mode selection can fill. File commands are not available.",
             "Edits go out at the revision you last read: when one is refused with stale_revision, the user or another tool changed the image, so read it again with outline before editing.",
             "Everything you change for one message is one step the user can undo. When you change the image, say in one or two sentences what you changed.",

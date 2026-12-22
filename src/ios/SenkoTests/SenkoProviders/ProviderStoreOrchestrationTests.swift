@@ -104,6 +104,11 @@ final class ProviderStoreOrchestrationTests: XCTestCase {
         XCTAssertFalse(store.usesSenko(sessionId: "unbound"))
         XCTAssertTrue(store.agentLoopEntries(sessionId: "s").contains { $0.baseModel.id == "senko-image" })
         XCTAssertFalse(store.agentLoopEntries(sessionId: "s").contains { $0.baseModel.id == "senko-voice" })
+        // Without the capability (an older server) Senko's model stays text only; with it, pictures go to it.
+        XCTAssertFalse(store.entry(for: "senko-managed/senko-default")!.model.capabilities.supportedModalities.contains(.imageInput))
+        let seeing = json.replacingOccurrences(of: #""web_read":false"#, with: #""web_read":false,"vision":true"#)
+        store.installManagedConfiguration(try decoder.decode(SenkoBootstrap.self, from: Data(seeing.utf8)))
+        XCTAssertEqual(store.entry(for: "senko-managed/senko-default")!.model.capabilities.supportedModalities, [.textInput, .imageInput, .textOutput])
         let reduced = json.replacingOccurrences(of: #""media":{"image":{"id":"senko-image","name":"Senko Images"},"voice":{"id":"senko-voice","name":"Senko Voice"}}"#, with: #""media":{}"#)
         store.installManagedConfiguration(try decoder.decode(SenkoBootstrap.self, from: Data(reduced.utf8)))
         XCTAssertNil(store.group(for: "senko-managed-images")); XCTAssertNil(store.voiceOutputGroupId)

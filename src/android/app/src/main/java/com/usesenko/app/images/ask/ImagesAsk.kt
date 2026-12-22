@@ -1,5 +1,6 @@
 package com.usesenko.app.images.ask
 
+import com.usesenko.app.ui.editor.host.EDITOR_UNSEEN_NOTE
 import com.usesenko.app.data.model.AgentToolDefinition
 import com.usesenko.app.data.model.AgentToolParam
 import com.usesenko.app.decks.ask.SlidesAsk
@@ -27,6 +28,9 @@ object ImagesAsk {
     val SYSTEM_PROMPT = """
         You are Senko, helping inside the Images editor. The user is looking at one image and asks about it or asks for a
         change. Answer briefly in plain text, in the user's language. Use the senko_images tool on this image only:
+        - look: the photo as it is now, with measurements: brightness, contrast and saturation (0-100), the share of pixels
+          crushed to black or blown to white (percent), the average red, green and blue (0-255), warmth (above 0 is warm, below
+          is cool) and tint (above 0 is green, below is magenta).
         - outline: the image's size, its layers top first (id, name, kind, visible, locked), the active layer and, when the
           user gave you one, the selection box. Outlines are capped; the output says when it was cut.
         - commands: the editing commands you may use and their parameters (filter narrows them, such as "layer" or
@@ -45,9 +49,13 @@ object ImagesAsk {
         to it with image.crop and its numbers. To crop off the plain white or black paper around a
         scanned photo, use image.trim with {"basedOn":"border"}: it finds the photo's edges by itself, so don't ask the user to
         select them. If it finds no border, say so and ask the user to select the photo, then crop to that selection.
-        You can't see the picture itself, only its size, layers and the selection box. Don't describe or judge what it shows.
-        When a request depends on what is in the picture, use senko_picture mode selection if an area is selected; otherwise
-        say that you can't see it and that the user can select the area or describe it.
+        Look before you judge. When a request is about how the photo looks or what it shows, such as "make it perfect" or
+        "fix the colors", start with look and decide what the photo needs from what you see. Every edit answers with the photo
+        after it: compare it with the one before, and when it isn't clearly better or went too far, correct it before you reply, at
+        most twice. Then say what got better. Don't ask the user to check what you can see yourself.
+        When an answer says you can't see the picture, decide from the measurements, say that you did, and don't describe what
+        the photo shows. When a request then depends on what is in it, use senko_picture mode selection if an area is selected;
+        otherwise say that you can't see it and that the user can select the area or describe it.
         Use senko_picture to make imagery (prompt, mode, quality); it is added as a new layer. mode selection adds, replaces or
         removes something inside the selected area so it blends with what is around it, such as "remove the person" or "add a
         hat". mode new makes a new picture or background layer. Without a selection, use mode new or an edit, never
@@ -62,9 +70,9 @@ object ImagesAsk {
 
     val TOOL = AgentToolDefinition(
         name = TOOL_NAME,
-        description = "Read or edit the image open in this editor. action is outline, commands or edit.",
+        description = "See, read or edit the image open in this editor. action is look, outline, commands or edit.",
         parameters = linkedMapOf(
-            "action" to AgentToolParam("string", "outline, commands or edit", listOf("outline", "commands", "edit")),
+            "action" to AgentToolParam("string", "look, outline, commands or edit", listOf("look", "outline", "commands", "edit")),
             "commands" to AgentToolParam("string", "edit: a JSON array of {\"id\",\"params\"} PhotoCraft commands"),
             "filter" to AgentToolParam("string", "commands: only commands whose id or label contains this"),
         ),
@@ -111,11 +119,12 @@ object ImagesAsk {
         const val OUTLINE_CUT = "Showing layers 1-{shown} of {count}; the rest didn't fit."
         const val COMMANDS_CUT = "Showing {shown} of {count} commands; use filter to narrow them."
         const val COMMAND_NAMES = "Names only, grouped by how their ids start (group.name): {count} commands. Use filter to get parameters."
+        const val UNSEEN = EDITOR_UNSEEN_NOTE
     }
 
     /** A refused call's messages: the tool result `{code, message}` the model reads (agent-prompts.json `refusals`). */
     object Refusals {
-        const val UNKNOWN_TOOL = "Use senko_images with action outline, commands or edit, or senko_picture."
+        const val UNKNOWN_TOOL = "Use senko_images with action look, outline, commands or edit, or senko_picture."
         const val BAD_COMMANDS = "commands must be a JSON array of 1-100 {\"id\",\"params\"} editing commands."
         const val NOT_ALLOWED = "{id} isn't available here. Use the editing commands that commands lists."
         const val STALE_RETRY = "The image changed since you last read it. Read it again with outline, then retry once."

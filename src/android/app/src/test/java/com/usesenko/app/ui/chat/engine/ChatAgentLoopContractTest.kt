@@ -1301,11 +1301,23 @@ class ChatAgentLoopContractTest {
         val host = Host(answers = { _, _ -> EditorHostToolResult("shot", true, imagePng = png) })
         val provider = FakeProvider { i -> if (i == 0) callTool("c1", "senko_probe", args("x" to 1)) else answer("Done.") }
         val vm = vm(provider)
+        vm.currentModel = LLMModel("v", "V", "fake", inputModalities = listOf("text", "image"))
         attach(vm, host)
         assertNull(run(vm, provider))
         val result = vm.agentHistory[2].contentParts.single() as AgentContentPart.ToolResult
         assertEquals(listOf(1, 2, 3), result.imageData!!.map { it.toInt() })
         assertEquals("image/png", result.imageMimeType)
+    }
+
+    @Test fun `T9b a model that takes no pictures is told so and gets none`() {
+        val host = Host(answers = { _, _ -> EditorHostToolResult("shot", true, imagePng = byteArrayOf(1, 2, 3)) })
+        val provider = FakeProvider { i -> if (i == 0) callTool("c1", "senko_probe", args("x" to 1)) else answer("Done.") }
+        val vm = vm(provider)
+        attach(vm, host)
+        assertNull(run(vm, provider))
+        val result = vm.agentHistory[2].contentParts.single() as AgentContentPart.ToolResult
+        assertNull(result.imageData)
+        assertEquals("shot\n" + com.usesenko.app.ui.editor.host.EDITOR_UNSEEN_NOTE, result.content)
     }
 
     @Test fun `T10 each executed call is written to the run record before it runs and completed after`() {

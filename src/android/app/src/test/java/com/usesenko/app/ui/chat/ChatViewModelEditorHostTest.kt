@@ -157,6 +157,19 @@ class ChatViewModelEditorHostTest {
         if (m.contentParts.isEmpty()) (if (m.content.contains(EditorContextNote.OPEN)) 1 else 0) else inParts
     }
 
+    @Test fun aHostPictureOnlyGoesToAModelThatTakesPictures() {
+        val picture = byteArrayOf(-1, -40, -1)
+        val result = EditorHostToolResult("shown", true, picture, "image/jpeg")
+        val seen = result.toToolExecutionResult(seesPictures = true)
+        org.junit.Assert.assertEquals("shown", seen.output)
+        org.junit.Assert.assertSame(picture, seen.imageData)
+        org.junit.Assert.assertEquals("image/jpeg", seen.imageMimeType)
+        val unseen = result.toToolExecutionResult(seesPictures = false)
+        org.junit.Assert.assertEquals("shown\n" + com.usesenko.app.ui.editor.host.EDITOR_UNSEEN_NOTE, unseen.output)
+        org.junit.Assert.assertNull(unseen.imageData)
+        org.junit.Assert.assertEquals("no picture, no note", "x", EditorHostToolResult("x", true).toToolExecutionResult(seesPictures = false).output)
+    }
+
     @Test fun withEditorToolsAppendsHostTools() {
         val vm = vm()
         val host = FakeEditorHost()

@@ -53,6 +53,8 @@ struct ImagesEditorView: View {
     private static let headerGlyphWidth: CGFloat = 30
     /// Tabletop while typing: the room the open panel keeps above the keyboard (a few rows and the field).
     private static let tabletopTypingPanel: CGFloat = 220
+    /// Where Ask Senko's phone sheet rests (global): the picture fits above it, so its result is in view while you read.
+    @State private var askSheetTop: CGFloat?
     /// A bottom inset above this is an on-screen keyboard (the home indicator and a hardware keyboard's shortcut bar
     /// stay under it).
     private static let keyboardInset: CGFloat = 100
@@ -102,7 +104,8 @@ struct ImagesEditorView: View {
                                 VStack(spacing: 0) {
                                     // Clipped to its frame: squeezed on a fold while typing, its floating toolbar must not
                                     // draw over the title row.
-                                    ImagesCanvas(model: model, addPhoto: { pickingPhoto = true }, addFile: { addingImage = true }).clipped()
+                                    ImagesCanvas(model: model, sheetTop: askCovers ? askSheetTop : nil,
+                                                 addPhoto: { pickingPhoto = true }, addFile: { addingImage = true }).clipped()
                                     // A phone with Layers open: the bar steps aside (the panel has its own +), the canvas
                                     // takes its room.
                                     if ImagesCanvasBarRules.shows(layout: layout, tool: model.selectedTool) {
@@ -272,6 +275,7 @@ struct ImagesEditorView: View {
                 .padding(.trailing, askSideWidth)
                 askPanel
             }
+            .onPreferenceChange(EditorChatSheetTopKey.self) { askSheetTop = $0 }
             .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: model.askOpen)
             .tracksSideRail($sideRail)
             // Duo's rail while the panel is open (`askOnRail`): Close on top, the panel's model and Minimize next (its
@@ -1136,6 +1140,8 @@ struct ImagesCheckerboard: View {
 
 private struct ImagesCanvas: View {
     @Bindable var model: ImagesEditorModel
+    /// Where a sheet over the canvas starts (global): the image fits above it. Nil: nothing covers the canvas.
+    var sheetTop: CGFloat?
     /// The blank slot's Add menu: the editor's photo picker and file importer.
     let addPhoto: () -> Void
     let addFile: () -> Void
@@ -1168,7 +1174,11 @@ private struct ImagesCanvas: View {
         GeometryReader { geometry in
             // The floating toolbar owns the bottom band while it shows: the image fits above it and centres in what is
             // left. With no toolbar the image fits the whole canvas.
-            let band = ImagesCanvasTools.band(optionsShown: ImagesCanvasTools.hasOptions(tool: model.selectedTool, sampling: model.sampling != nil))
+            // Ask Senko's sheet covers the bottom of the canvas: the image fits above it too.
+            let covered = sheetTop.map { max(0, geometry.frame(in: .global).maxY - $0) } ?? 0
+            let band = ImagesCanvasTools.band(
+                ImagesCanvasTools.band(optionsShown: ImagesCanvasTools.hasOptions(tool: model.selectedTool, sampling: model.sampling != nil)),
+                covered: covered, height: geometry.size.height)
             let fit = ImagesCanvasTools.fit(canvas: geometry.size, image: CGSize(width: model.snapshot.width, height: model.snapshot.height), band: band)
             let lift = ImagesCanvasTools.lift(band: band)
             let zoom = ImagesCanvasTools.clamp(model.zoom)
@@ -1207,6 +1217,7 @@ private struct ImagesCanvas: View {
                     crop:cropFrame, cropDragging:cropDrag != nil)
                 }
             }
+            .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: covered)
             .frame(width: geometry.size.width, height: geometry.size.height).clipped().contentShape(Rectangle())
             // The wide header's zoom percentage is the real scale, so it needs the fit as well as the zoom.
             .onChange(of: fit, initial: true) { _, value in model.fitScale = value }

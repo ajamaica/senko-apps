@@ -138,8 +138,12 @@ extension AIChatViewModel {
             // What an editor returns is not an app note, the same as file_read output.
             result.text = PromptTags.neutralizeReminders(response.text)
             result.success = response.success
-            result.image = response.imagePNG
-            result.mime = response.imagePNG == nil ? nil : "image/png"
+            if response.imagePNG != nil, !activeModelHasNativeVision {
+                result.text += "\n" + EditorHostToolResult.unseenNote
+            } else {
+                result.image = response.imagePNG
+                result.mime = response.imagePNG == nil ? nil : response.imageMIME
+            }
             block()?.content = result.text
         }
         // A Code conversation runs only its allowlist, decided by its stored kind and failing closed.

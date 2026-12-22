@@ -354,6 +354,7 @@ private struct EditorChatPanelBody: View {
             .padding(.bottom, keyboard)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .preference(key: EditorChatCollapsedTopKey.self, value: proxy.frame(in: .global).maxY - keyboard - collapsed)
+            .preference(key: EditorChatSheetTopKey.self, value: proxy.frame(in: .global).maxY - keyboard - rest)
         }
         .ignoresSafeArea(.container, edges: .bottom)
         .ignoresSafeArea(.keyboard)

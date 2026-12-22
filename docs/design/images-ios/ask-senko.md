@@ -24,6 +24,10 @@ keyboard. Placement is the shared one: a sheet over the tool area on phones, a s
 half-open fold, and, on the Duo outer screen, a sheet with its actions in the side rail. A window shorter than 480 pt/dp
 uses the panel's compact rule.
 
+While the sheet covers part of the canvas, the picture fits into what is left above it, at every sheet height, and grows
+back when the sheet goes. However tall the sheet is, 64 pt/dp of the canvas stay in use, so a small picture still shows
+what an edit did to its light and color. A zoom the person chose keeps its real scale.
+
 The image's chat is a document chat. It shows in the main chat list with the Photos icon and the image's name, and its
 row reopens the image with the panel at half (iOS through the store by id; Android `ImagesActivity.intent(context, id,
 ask)`).
@@ -50,14 +54,22 @@ The model gets two tools.
 
 ### `senko_images`
 
-`action` is one of three values:
+`action` is one of four values:
 
+- **`look`:** the photo as the canvas shows it, as a JPEG at most 1024 px on its long side, with measurements of the same
+  pixels: brightness, contrast, saturation, clipped black and white, the average color, warmth and tint
+  (`src/shared/images/look-cases.json` pins them for both apps). Looking takes no lock.
 - **`outline`:** the image's size; its layers, top first (id, name, kind, visible, locked); the active layer; and the
   selection box when the chip is on.
 - **`commands`:** the editing commands Senko may use, with their parameters. `filter` narrows the list, as in "layer"
   or "adjust". A list too long for parameters gives every name, grouped. Commands a batch refuses aren't listed.
 - **`edit`:** a JSON array of 1–100 PhotoCraft commands, each `{"id","params"}`. The batch applies all or nothing.
-  The answer has the canvas size and each command's result, such as the box `select.subject` found.
+  The answer has the canvas size and each command's result, such as the box `select.subject` found, and the photo after
+  the edit with its measurements, as `look` gives them. Senko compares it with the photo before and corrects its own edit,
+  at most twice, before it replies.
+
+A model that doesn't take pictures gets the measurements and a line saying that it can't see the picture, so it never
+describes one it didn't get. Senko's own model takes pictures when the server says so (`vision` in its bootstrap).
 
 To crop off the paper around a scanned photo, Senko uses `image.trim` with `{"basedOn":"border"}`. The engine finds the
 photo's edges, allowing for scanner noise, so nobody has to draw a rectangle.

@@ -231,6 +231,11 @@ class ImagesAskFlowTest {
         rule.onNodeWithTag("images.ask").assertIsDisplayed()
         openFromHeader()
         assertEquals("the panel opens at half", app.getString(R.string.editor_chat_half), detent())
+        // The photo fits into what the sheet leaves of the canvas, so an edit's result is in view.
+        rule.waitUntil("the photo fits above the sheet", 5_000) {
+            val room = bounds("images.ask.panel").top - bounds("images.canvas").top
+            document().getInt("height") * model.canvasFitScale * app.resources.displayMetrics.density <= room
+        }
         assertFalse("no selection: no chip", exists("images.ask.chip"))
         assertEquals("the context line is the active layer", layers().first { it.getLong("id") == document().getLong("activeLayer") }.optString("name"),
             model.askPanel.host?.state?.contextLine?.value)

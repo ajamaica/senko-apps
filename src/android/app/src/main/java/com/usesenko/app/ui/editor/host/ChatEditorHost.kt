@@ -56,7 +56,16 @@ class DocumentRef(val kind: String, val id: String, val name: String) {
 /** How an editor message's run ended. */
 enum class EditorMessageOutcome { COMPLETED, STOPPED, FAILED, LIMIT }
 
-data class EditorHostToolResult(val text: String, val success: Boolean, val imagePng: ByteArray? = null)
+data class EditorHostToolResult(
+    val text: String,
+    val success: Boolean,
+    val imagePng: ByteArray? = null,
+    /** What [imagePng] really holds: PNG unless the host says otherwise (Photos' look is a JPEG). */
+    val imageMime: String = "image/png",
+)
+
+/** Added to a result whose picture the chat's model can't take, so it works from the text and never guesses. */
+const val EDITOR_UNSEEN_NOTE = "You can't see this picture: the chosen model doesn't take pictures." // l10n-ok: said to the model
 
 /**
  * An open editor the chat engine drives: its tools, prompt text, per-message context note and tool execution.

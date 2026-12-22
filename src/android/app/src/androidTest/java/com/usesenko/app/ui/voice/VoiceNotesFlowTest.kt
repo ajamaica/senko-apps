@@ -51,7 +51,7 @@ class VoiceNotesFlowTest {
                                     model.notePage = NotePage.CAPTURE
                                     model.running = !model.running
                                     model.transcript = "Meet on Saturday"
-                                }, {}, {}, "English", listOf("en-US"), { it })
+                                }, {}, {}, {}, "English", listOf("en-US"), { it })
                             }
                         }
                     }

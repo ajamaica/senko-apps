@@ -113,6 +113,9 @@ struct SenkoAuthConfiguration: Decodable, Sendable {
     }
 }
 struct SenkoBootstrap: Decodable, Sendable {
+    /// Picture bytes one request to Senko's model carries, within what its server takes; older pictures become notes.
+    static let requestImageBytes = 8 * 1024 * 1024
+
     struct Model: Decodable, Sendable {
         let id: String
         let name: String
@@ -131,6 +134,8 @@ struct SenkoBootstrap: Decodable, Sendable {
         /// Absent from older backends.
         let typesafe: Bool?
         let connectedApps: Bool?
+        /// Senko's chat model takes pictures.
+        let vision: Bool?
     }
     struct Limits: Decodable, Sendable { let dailyTokens: Int; let maxOutputTokens: Int }
     let schemaVersion: Int

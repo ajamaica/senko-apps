@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 @testable import Senko
 
@@ -11,6 +12,48 @@ final class ImagesAskTests: XCTestCase {
         return []
     }
     private func ints(_ value: DeckValue) -> [Int] { value.array.map { Int($0.number) } }
+
+    func testLookMeasuresAsTheSharedCases() throws {
+        for test in try SlidesSharedCases.json("shared/images/look-cases.json")["cases"].array {
+            let bytes = test["pixels"].array.flatMap { ints($0).map { UInt8($0) } }
+            let measured = bytes.withUnsafeBytes { ImagesLook.measure($0) }
+            guard case .object(let expected) = test["expected"] else { return XCTFail(test["name"].text) }
+            XCTAssertEqual(measured, expected.mapValues { Int($0.number) }, test["name"].text)
+        }
+    }
+
+    func testLookIsASmallJPEGOnWhite() throws {
+        // 2,048 x 512: the left half red, the right half see-through.
+        var rgba = Data(count: 2048 * 512 * 4)
+        for y in 0..<512 {
+            for x in 0..<1024 { rgba.replaceSubrange((y * 2048 + x) * 4..<(y * 2048 + x) * 4 + 4, with: [200, 30, 30, 255]) }
+        }
+        let look = try XCTUnwrap(ImagesLook.render(rgba: rgba, width: 2048, height: 512))
+        XCTAssertTrue(look.jpeg.starts(with: [0xFF, 0xD8, 0xFF]))
+        XCTAssertEqual(ImagesAskRaster.size(look.jpeg).map { "\($0.0)x\($0.1)" }, "1024x256")
+        XCTAssertEqual(look.measurements["transparent"], .number(50))
+        XCTAssertEqual(look.measurements["red"], .number(200))
+        let image = try XCTUnwrap(UIImage(data: look.jpeg)?.cgImage)
+        var corner = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &corner, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        context?.draw(image, in: CGRect(x: -1000, y: -100, width: 1024, height: 256))
+        XCTAssertGreaterThan(corner[1], 245, "see-through parts are white, not black")
+        XCTAssertNil(ImagesLook.render(rgba: Data(), width: 0, height: 0))
+    }
+
+    func testTheCanvasKeepsThePhotoAboveASheet() {
+        typealias Tools = ImagesCanvasTools
+        XCTAssertEqual(Tools.band(0, covered: 0, height: 500), 0)
+        XCTAssertEqual(Tools.band(68, covered: 0, height: 500), 68)
+        XCTAssertEqual(Tools.band(68, covered: 200, height: 500), 216, "the sheet covers the toolbar's band too")
+        XCTAssertEqual(Tools.band(0, covered: 480, height: 500), 500 - Tools.leastShown, "a tall sheet still leaves a small picture")
+        let canvas = CGSize(width: 360, height: 500), image = CGSize(width: 1000, height: 2000), band = Tools.band(0, covered: 200, height: 500)
+        let fit = Tools.fit(canvas: canvas, image: image, band: band)
+        let centre = canvas.height / 2 + Tools.lift(band: band)
+        XCTAssertEqual(centre + image.height * fit / 2, 300 - 16, accuracy: 0.01, "the picture ends above the sheet")
+        XCTAssertEqual(centre - image.height * fit / 2, 16, accuracy: 0.01, "and is centred in what is left")
+    }
 
     func testPromptsMatchSharedJSON() throws {
         let f = try prompts()
@@ -42,7 +85,7 @@ final class ImagesAskTests: XCTestCase {
         XCTAssertEqual(keys(f["askFirstMessage"]), Set(message.keys))
         for (key, mine) in message { XCTAssertEqual(f["askFirstMessage"][key].text, mine, key) }
         let notes: [String: String] = ["outlineCut": ImagesAsk.Note.outlineCut, "commandsCut": ImagesAsk.Note.commandsCut,
-                                       "commandNames": ImagesAsk.Note.commandNames]
+                                       "commandNames": ImagesAsk.Note.commandNames, "unseen": ImagesAsk.Note.unseen]
         XCTAssertEqual(keys(f["notes"]), Set(notes.keys))
         for (key, mine) in notes { XCTAssertEqual(f["notes"][key].text, mine, key) }
         let refusals: [String: String] = [

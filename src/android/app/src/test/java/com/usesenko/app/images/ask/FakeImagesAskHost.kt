@@ -357,6 +357,15 @@ class FakeImagesAskHost(var width: Int = 64, var height: Int = 64) : ImagesAskHo
     }
 
     var exports = 0
+    companion object {
+        val LOOK = byteArrayOf(-1, -40, -1)
+    }
+
+    /** [look] fails, as an image that can't be drawn. */
+    var failLook = false
+    /** The picture is always [LOOK]; the measurements hold the revision it was taken at. */
+    override suspend fun look(): ImagesLook? { check(!failLook) { "can't draw" }; return ImagesLook(LOOK, mapOf("revision" to revision.toInt())) }
+
     override suspend fun exportPNG(): ByteArray { exports++; return ScriptedImagesPictureGenerator.png(width, height, 0xFFFFFFFF.toInt()) }
 
     override suspend fun undo(expected: Long): Boolean {

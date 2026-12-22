@@ -138,6 +138,7 @@ internal fun installManagedModels(repository: ProviderRepository, bootstrap: Sen
     )) else repository.updateInstance(existing.copy(isEnabled = true))
     val models = bootstrap.models.map {
         LLMModel(id = it.id, displayName = it.name, provider = "openAI",
+            inputModalities = if (bootstrap.capabilities["vision"] == true) listOf("text", "image") else null,
             contextWindow = it.contextWindow, maxOutputTokens = minOf(it.maxOutputTokens, bootstrap.limits.maxOutputTokens),
             supportsReasoning = false)
     }.toMutableList()

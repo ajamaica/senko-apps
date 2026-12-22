@@ -17,6 +17,13 @@ struct ImagesCanvasTools: View {
 
     /// The band the canvas reserves: the toolbar's while it shows, none otherwise.
     nonisolated static func band(optionsShown: Bool) -> CGFloat { optionsShown ? band : 0 }
+    /// What stays in view above a sheet, however tall it is: a small picture still shows its light and color.
+    nonisolated static let leastShown: CGFloat = 64
+    /// The band with a sheet over the canvas's bottom `covered` points: the taller of the two, less `leastShown`. A sheet
+    /// has no margin of its own as the toolbar's band does, so it gets 16 pt: `fit` and `lift` then leave 16 above and below.
+    nonisolated static func band(_ band: CGFloat, covered: CGFloat, height: CGFloat) -> CGFloat {
+        covered > 0 ? max(band, min(covered + 16, height - leastShown)) : band
+    }
     /// How far the image's centre sits above the canvas's: half the band, less the 8-pt margin it shares; 0 with none.
     nonisolated static func lift(band: CGFloat) -> CGFloat { band > 0 ? 8 - band / 2 : 0 }
     /// Points per image pixel at Fit: the image inside the canvas (16-pt margins across, 8 above and below) over `band`.

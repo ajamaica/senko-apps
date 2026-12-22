@@ -1,6 +1,7 @@
 package com.usesenko.app.images.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,6 +30,7 @@ internal fun ImagesAskPanelView(model: ImagesModel, verticalHinge: IntRange?) {
         LaunchedEffect(Unit) { model.askPanel.closed() }
         return
     }
+    DisposableEffect(model) { onDispose { model.askSheetTop = null } }
     val vm by session.vm.collectAsState()
     LaunchedEffect(vm) { vm?.let(model::prepareAskChat) }
     EditorChatPanel(
@@ -36,6 +38,7 @@ internal fun ImagesAskPanelView(model: ImagesModel, verticalHinge: IntRange?) {
         memoryRepository = runCatching { app.memoryRepository }.getOrNull(), skillRepository = app.skillRepositoryOrNull,
         mcpRepository = runCatching { app.mcpRepository }.getOrNull(),
         onClose = { model.askPanel.closed() }, verticalHinge = verticalHinge, onMinimize = { model.minimizeAsk() },
+        onSheetTop = { model.askSheetTop = it },
         onOpenSettings = {
             EditorChatSettings.open(context)
             model.close()

@@ -22,7 +22,7 @@ internal object RequestImages {
      * @param spill writes an image that has no path of its own somewhere the
      *   model can read it, and returns that path (null when it cannot).
      */
-    fun apply(messages: List<LLMMessage>, spill: (ByteArray, String) -> String?): Outcome {
+    fun apply(messages: List<LLMMessage>, maxBytes: Long = ImageBudget.MAX_REQUEST_BYTES, spill: (ByteArray, String) -> String?): Outcome {
         val images = messages.flatMap { message ->
             message.contentParts.mapNotNull { part ->
                 when (part) {
@@ -35,7 +35,7 @@ internal object RequestImages {
             }
         }
         if (images.isEmpty()) return Outcome(messages, null)
-        val plan = ImageBudget.planRequestBudget(images)
+        val plan = ImageBudget.planRequestBudget(images, maxBytes)
         if (!plan.mutated) return Outcome(messages, null)
 
         fun dropped(bytes: ByteArray) = ImageBudget.ImagePartId.of(bytes) in plan.droppedIds

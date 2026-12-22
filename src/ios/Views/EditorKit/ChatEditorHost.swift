@@ -53,6 +53,11 @@ struct EditorHostToolResult {
     var text: String
     var success: Bool
     var imagePNG: Data?
+    /// What `imagePNG` really holds: PNG unless the host says otherwise (Photos' look is a JPEG).
+    var imageMIME = "image/png"
+
+    /// Added to a result whose picture the chat's model can't take, so it works from the text and never guesses.
+    static let unseenNote = "You can't see this picture: the chosen model doesn't take pictures." // l10n-ok: said to the model
 }
 
 /// An open editor that the chat engine drives: its tools, prompt text,
