@@ -319,7 +319,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Cancel #xmark [button]
         - Save #checkmark [button]
         -  #Rename chat
-        - Rename chat [header]
+        - Rename chat [header,text]
         - Toolbar #Toolbar
         field=Optional("  Old title ")
         == blank
@@ -328,7 +328,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Cancel #xmark [button]
         - Save #checkmark [button,disabled]
         -  #Rename chat
-        - Rename chat [header]
+        - Rename chat [header,text]
         - Toolbar #Toolbar
         saved: ["save(\\"New name\\", Optional(\\"code\\"))"]
         """
@@ -349,7 +349,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
-        - Export Preview [header]
+        - Export Preview [header,text]
         - Toolbar #Toolbar
         == zip with text preview
         - 
@@ -361,7 +361,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
-        - Export Preview [header]
+        - Export Preview [header,text]
         - Toolbar #Toolbar
         == zip alone
         - 
@@ -371,7 +371,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
-        - Export Preview [header]
+        - Export Preview [header,text]
         - Toolbar #Toolbar
         == long text
         - 
@@ -384,7 +384,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
-        - Export Preview [header]
+        - Export Preview [header,text]
         - Toolbar #Toolbar
         == cut mid-character
         - 
@@ -395,7 +395,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
-        - Export Preview [header]
+        - Export Preview [header,text]
         - Toolbar #Toolbar
         == no file
         - 
@@ -404,7 +404,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
-        - Export Preview [header]
+        - Export Preview [header,text]
         - Toolbar #Toolbar
         == summary
         - Format [text]
@@ -424,7 +424,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
-        - Export Preview [header]
+        - Export Preview [header,text]
         - Toolbar #Toolbar
         == summary without dates
         - Format [text]
@@ -443,7 +443,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Share [button]
         - Save to Files [button]
         -  #Export Preview
-        - Export Preview [header]
+        - Export Preview [header,text]
         - Toolbar #Toolbar
         copied: Optional("Hello export\\nSecond line")
         - Copied [button]
@@ -477,7 +477,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Group new chats = 0 [button]
         - Sort new chats into matching groups you already created. [text]
         -  #Chat preferences
-        - Chat preferences [header]
+        - Chat preferences [header,text]
         - Toolbar #Toolbar
         auto-grouping stored: true
         == erase, sync off, idle
@@ -489,7 +489,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Erase conversations on this device [button]
         - This cannot be undone. Export a backup first if you want to keep a copy. [text]
         -  #Erase local conversations
-        - Erase local conversations [header]
+        - Erase local conversations [header,text]
         - Toolbar #Toolbar
         == erase, sync on
         - Start with a clear history [text]
@@ -501,7 +501,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Erase conversations on this device [button,disabled]
         - This cannot be undone. Export a backup first if you want to keep a copy. [text]
         -  #Erase local conversations
-        - Erase local conversations [header]
+        - Erase local conversations [header,text]
         - Toolbar #Toolbar
         == erase, a task running
         - Start with a clear history [text]
@@ -513,7 +513,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         - Erase conversations on this device [button,disabled]
         - This cannot be undone. Export a backup first if you want to keep a copy. [text]
         -  #Erase local conversations
-        - Erase local conversations [header]
+        - Erase local conversations [header,text]
         - Toolbar #Toolbar
         """
 }

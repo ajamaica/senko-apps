@@ -101,7 +101,9 @@ final class MapAttachmentRenderingTests: XCTestCase {
 
         container.presentFullScreen(ChatMapFullScreenView(model: ChatMapModel(block: block)))
 
-        let presented = try XCTUnwrap(presenter.presentedViewController as? UIHostingController<ChatMapFullScreenView>)
+        // The view is wrapped with the card's source, so only the type's name can be checked.
+        let presented = try XCTUnwrap(presenter.presentedViewController)
+        XCTAssertTrue(String(describing: type(of: presented)).contains("ChatMapFullScreenView"))
         XCTAssertEqual(presented.modalPresentationStyle, .fullScreen)
         // Must not present from the card's own (detached) hosting controller.
         XCTAssertNil(container.host?.presentedViewController)

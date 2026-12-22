@@ -258,14 +258,21 @@ final class IntentBehaviourCharacterizationTests: XCTestCase {
         intent.files = nil
         intent.waitForResult = true
         intent.sendCompletionNotification = false
-        let raw = try await intent.perform()
+        // `perform()` hands the wait to the system's background task, which only runs for an intent the system started.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let run = try IntentAgentRun(directory: folder)
+        defer {
+            run.releaseProgress()
+            try? FileManager.default.removeItem(at: folder)
+        }
+        let raw = try await intent.performTask(run: run)
         let result = try XCTUnwrap(charIntentValue(raw, as: SendPromptResult.self))
         XCTAssertEqual(result.status, "Completed")
         XCTAssertFalse(result.isNewSession)
         XCTAssertEqual(result.sessionId, sid)
         XCTAssertEqual(result.prompt, "and then?")
         XCTAssertEqual(result.responseText, "Retried answer")
-        XCTAssertEqual(result.runId, "")
+        XCTAssertEqual(result.runId, run.record.id)
         XCTAssertTrue(pendingRecords().isEmpty, "record cleared with waitForResult.done")
     }
 

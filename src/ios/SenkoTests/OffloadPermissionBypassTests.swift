@@ -77,14 +77,16 @@ final class OffloadPermissionBypassTests: XCTestCase {
         for code in [false, true] {
             let commands = OffloadPermissionManager.commands(code: code)
             let projectTools = ["senko-docs","senko-sheets","senko-slides","senko-images","senko-videos"] + (code ? ["senko-code"] : [])
-            XCTAssertEqual(commands.filter(\.checkedAtDispatch).map(\.name).sorted(), projectTools.sorted(), "code: \(code)")
+            // Website scripts run by default; their row is checked when the browser runs one.
+            let scripts = "senko-browser-script"
+            XCTAssertEqual(commands.filter(\.checkedAtDispatch).map(\.name).sorted(), (projectTools + [scripts]).sorted(), "code: \(code)")
             for project in commands where projectTools.contains(project.name) {
                 XCTAssertEqual(project.defaultLevel, .askOnce, project.name)
                 XCTAssertTrue(project.checkedAtDispatch, project.name)
             }
             for other in commands where !projectTools.contains(other.name) {
                 XCTAssertEqual(other.defaultLevel, .bypass, other.name)
-                XCTAssertFalse(other.checkedAtDispatch, other.name)
+                XCTAssertEqual(other.checkedAtDispatch, other.name == scripts, other.name)
             }
         }
         preservingLevels {

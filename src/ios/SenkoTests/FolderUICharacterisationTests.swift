@@ -307,7 +307,7 @@ final class FolderUICharacterisationTests: XCTestCase {
         - AI Suggest [button]
         - Create [button,disabled]
         - 
-        - Move 1 to Group [header]
+        - Move 1 to Group [header,text]
         - Cancel [button]
         - Toolbar
         == groups, filed
@@ -323,7 +323,7 @@ final class FolderUICharacterisationTests: XCTestCase {
         - Home, 1 chats · Newest title [button]
         - Empty, Empty group [button]
         - 
-        - Change Group for 3 [header]
+        - Change Group for 3 [header,text]
         - Cancel [button]
         - Toolbar
         chose: ["removeFromFolder", "existing(f-home)"]
@@ -340,7 +340,7 @@ final class FolderUICharacterisationTests: XCTestCase {
         - Home, 1 chats · Newest title [button]
         - Empty, Empty group [button]
         - 
-        - Change Group for 3 [header]
+        - Change Group for 3 [header,text]
         - Cancel [button]
         - Toolbar
         create while duplicate: []
@@ -357,7 +357,7 @@ final class FolderUICharacterisationTests: XCTestCase {
         - Home, 1 chats · Newest title [button]
         - Empty, Empty group [button]
         - 
-        - Change Group for 3 [header]
+        - Change Group for 3 [header,text]
         - Cancel [button]
         - Toolbar
         values=["Trips", "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"]
@@ -374,7 +374,7 @@ final class FolderUICharacterisationTests: XCTestCase {
         - Create [button,disabled]
         - Move into “<existing>”? [button]
         - 
-        - Move 1 to Group [header]
+        - Move 1 to Group [header,text]
         - Cancel [button]
         - Toolbar
         values=["", ""]
@@ -386,7 +386,7 @@ final class FolderUICharacterisationTests: XCTestCase {
         - AI Suggest [button]
         - Create [button]
         - 
-        - Move 1 to Group [header]
+        - Move 1 to Group [header,text]
         - Cancel [button]
         - Toolbar
         values=["Trips", "Travel plans"]
@@ -397,7 +397,7 @@ final class FolderUICharacterisationTests: XCTestCase {
         - AI Suggest (failed — try again) [button]
         - Create [button]
         - 
-        - Move 1 to Group [header]
+        - Move 1 to Group [header,text]
         - Cancel [button]
         - Toolbar
         values=["Trips", "Travel plans"]

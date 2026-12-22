@@ -20,7 +20,7 @@ final class CodeHiddenTests: XCTestCase {
     private let rowsToday = [
         "apple-healthkit", "apple-calendar", "apple-reminders", "apple-contacts", "apple-photos", "apple-location",
         "apple-homekit", "apple-clipboard", "senko-docs", "senko-sheets", "senko-slides", "senko-videos", "senko-images",
-        "apple-sensors", "apple-speak", "apple-speech", "apple-player", "apple-media", "apple-device", "apple-notification",
+        "senko-browser-script", "apple-sensors", "apple-speak", "apple-speech", "apple-player", "apple-media", "apple-device", "apple-notification",
         "apple-alarm", "apple-open", "apple-maps", "apple-weather", "apple-nlp", "apple-vision",
     ]
 

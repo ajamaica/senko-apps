@@ -14,7 +14,6 @@ import XCTest
 @MainActor
 final class ChatComposerContractCharacterizationTests: XCTestCase {
     private var host: ChatScreenHost!
-    private var savedPasteboard: [[String: Any]] = []
     private var savedReturnKey: Any?
     private var suites: [String] = []
     private var cleanup: [URL] = []
@@ -22,7 +21,8 @@ final class ChatComposerContractCharacterizationTests: XCTestCase {
     override func setUp() async throws {
         host = ChatScreenHost()
         try await host.waitForScene()
-        savedPasteboard = UIPasteboard.general.items
+        // Never read what another app or test left there: iOS asks first ("Allow Paste") and the test would wait for an answer.
+        UIPasteboard.general.items = []
         savedReturnKey = UserDefaults.standard.object(forKey: "returnKeyBehavior")
         UserDefaults.standard.set(0, forKey: "returnKeyBehavior")
     }
@@ -30,7 +30,7 @@ final class ChatComposerContractCharacterizationTests: XCTestCase {
     override func tearDown() async throws {
         host.tearDown()
         host = nil
-        UIPasteboard.general.items = savedPasteboard
+        UIPasteboard.general.items = []
         if let savedReturnKey { UserDefaults.standard.set(savedReturnKey, forKey: "returnKeyBehavior") }
         else { UserDefaults.standard.removeObject(forKey: "returnKeyBehavior") }
         suites.forEach { UserDefaults.standard.removePersistentDomain(forName: $0) }
@@ -281,7 +281,8 @@ final class ChatComposerContractCharacterizationTests: XCTestCase {
         let link = try XCTUnwrap(URL(string: "https://example.com/a"))
         UIPasteboard.general.items = [[UTType.url.identifier: link, UTType.utf8PlainText.identifier: link.absoluteString]]
         view.paste(nil)
-        settle(0.4) { !view.text.isEmpty }
+        // UIKit reads the pasteboard on its own time; a busy CI simulator can take more than a moment.
+        settle(5) { !view.text.isEmpty }
         XCTAssertEqual(files, [])
         XCTAssertEqual(view.text, "https://example.com/a")
     }
