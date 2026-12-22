@@ -5,6 +5,9 @@ import com.usesenko.app.agent.PromptTags
 import com.usesenko.app.logging.AppLogger
 import com.usesenko.app.sandbox.ExecutionCoordinator
 import com.usesenko.app.sandbox.GuestPaths
+import com.usesenko.app.suggestions.SuggestionFollowUpRule
+import com.usesenko.app.suggestions.SuggestionKind
+import com.usesenko.app.suggestions.SuggestionSettings
 import com.usesenko.app.tools.FileEditTool
 import com.usesenko.app.tools.FileReadTool
 import com.usesenko.app.tools.FileWriteTool
@@ -170,7 +173,8 @@ private fun ChatViewModel.memoryWriteTool(argsJson: String): ToolExecutionResult
     if (!_memoryEnabled.value) {
         return ToolExecutionResult(MEMORY_WRITES_OFF, false, toolTitle = context.getString(R.string.chat_tool_memory_disabled_title))
     }
-    val result = MemoryTools.executeMemoryWrite(argsJson, repository)
+    val written = MemoryTools.executeMemoryWrite(argsJson, repository)
+    val result = if (written.success) written.copy(output = written.output + keepFollowUp(argsJson, written.output)) else written
     val content = runCatching { JSONObject(argsJson).optString("content") }.getOrDefault("")
     _memoryToolRecords.update {
         it + MemoryToolRecord(
@@ -184,10 +188,56 @@ private fun ChatViewModel.memoryWriteTool(argsJson: String): ToolExecutionResult
     return ToolExecutionResult(result.output, result.success, toolTitle = result.toolTitle)
 }
 
+/** Follow-ups are for chats the person started, while they want suggestions and the app has no lock: a notification would show their words. */
+internal val ChatViewModel.offersFollowUps: Boolean
+    get() = _sessionSource.value == null && SuggestionKind.FOLLOW_UP in SuggestionSettings(context).enabledKinds &&
+        !com.usesenko.app.security.AppLock.isEnabled(context)
+
+private val savedLog = Regex("([0-9]{4}-[0-9]{2}-[0-9]{2}\\.md)")
+
+/** Keeps, replaces or cancels the follow-up that came with a saved note. Returns what to tell the model, if anything. */
+private fun ChatViewModel.keepFollowUp(argsJson: String, saved: String): String {
+    if (!offersFollowUps || realSessionId.isEmpty()) return ""
+    val arguments = runCatching { JSONObject(argsJson) }.getOrNull() ?: return ""
+    val given = SuggestionFollowUpRule.fields.filter { (arguments.opt(it) as? String).orEmpty().isNotBlank() }
+    if (given.isEmpty()) return ""
+    val noteFile = savedLog.find(saved)?.value ?: return ""
+    val spoken = _messages.value.filter { it.role == "user" && !it.isQueued }.map { it.content }
+    return synchronized(SuggestionSettings.lock) {
+        val settings = SuggestionSettings(context)
+        if (given == listOf(SuggestionFollowUpRule.TOPIC)) {
+            settings.followUps.remove(SuggestionFollowUpRule.normalizedTopic(arguments.getString(SuggestionFollowUpRule.TOPIC)))
+            return@synchronized "\nFollow-up cancelled."
+        }
+        val outcome = SuggestionFollowUpRule.make(
+            arguments, note = arguments.optString("content"), noteFile = noteFile, sessionId = realSessionId, spoken = spoken,
+            declined = settings.history.declinedTopics, waiting = settings.followUps.all,
+            now = System.currentTimeMillis(), zone = java.time.ZoneId.systemDefault(),
+        )
+        when (outcome) {
+            is SuggestionFollowUpRule.Outcome.Kept -> {
+                settings.followUps.save(outcome.followUp)
+                "\nFollow-up set (${outcome.followUp.topic}). ${SuggestionFollowUpRule.NO_PROMISE}"
+            }
+            is SuggestionFollowUpRule.Outcome.Refused ->
+                "\nNo follow-up was set: ${outcome.refusal.reason}. The note is saved; do not try again."
+        }
+    }
+}
+
+/** Named in `memory_get`, so a later chat can cancel one that no longer applies. */
+private fun ChatViewModel.waitingFollowUps(): String {
+    if (!offersFollowUps) return ""
+    val waiting = SuggestionSettings(context).followUps.all.filter { it.fireAt > System.currentTimeMillis() }
+    if (waiting.isEmpty()) return ""
+    return "\n\n[Follow-ups waiting; cancel one with memory_write if it no longer applies]\n" +
+        waiting.joinToString("\n") { "- ${it.topic}: ${it.text}" }
+}
+
 /** `memory_get` works with memory writes off. */
 private fun ChatViewModel.memoryGetTool(argsJson: String): ToolExecutionResult {
     val repository = memoryRepository ?: return ToolExecutionResult(MEMORY_UNAVAILABLE, false)
-    val result = MemoryTools.executeMemoryGet(argsJson, repository)
+    val result = MemoryTools.executeMemoryGet(argsJson, repository).let { it.copy(output = it.output + waitingFollowUps()) }
     val keywords = runCatching { JSONObject(argsJson).optString("keywords") }.getOrDefault("")
     val preview = ToolOutputText.memoryReadPreview(keywords, result.output) { context.getString(R.string.memory_tool_search_preview, it) }
     _memoryToolRecords.update {

@@ -80,7 +80,8 @@ object LocalModelPrompt {
         tools.filter { it.name in compactDescriptions }.map { tool ->
             tool.copy(
                 description = compactDescriptions.getValue(tool.name),
-                parameters = tool.parameters.mapValues { (_, parameter) ->
+                // Small models fill every field they are shown, so they never see the follow-up ones.
+                parameters = tool.parameters.filterKeys { it !in com.usesenko.app.suggestions.SuggestionFollowUpRule.fields }.mapValues { (_, parameter) ->
                     AgentToolParam(parameter.type, parameter.description.substringBefore('.'), parameter.enumValues)
                 },
             )

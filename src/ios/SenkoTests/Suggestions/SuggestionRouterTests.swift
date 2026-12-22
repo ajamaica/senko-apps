@@ -50,6 +50,17 @@ final class SuggestionRouterTests: XCTestCase {
         XCTAssertEqual(route(["suggestion": "try-this", "taskId": "agenda"]), .draftNewChat(prompt: task.prompt))
     }
 
+    func testFollowUpDraftsAndNeverSends() {
+        XCTAssertEqual(route(["suggestion": "follow-up", "topic": "trip", "prompt": "Make a packing list"]),
+                       .draftNewChat(prompt: "Make a packing list"))
+        XCTAssertEqual(route(["suggestion": "follow-up", "topic": "trip"]), .home)
+    }
+
+    func testNotUsefulDeclinesTheTopic() {
+        XCTAssertEqual(route(["suggestion": "follow-up", "topic": "trip", "prompt": "p"], action: SuggestionScheduler.declineActionId),
+                       .decline(topic: "trip"))
+    }
+
     func testPickUpOpensTheSession() {
         XCTAssertEqual(route(["suggestion": "pick-up", "sessionId": "s1"]), .openSession(id: "s1"))
     }

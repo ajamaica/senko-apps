@@ -3188,9 +3188,11 @@
         <item quantity="other">%d cose domani. Vuoi un riepilogo?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Chiedi spesso “%1$s”. Vuoi che Senko lo faccia per te?</string>
-    <string name="suggestion_pick_up_body">Riprendere da dove avevi lasciato?</string>
-    <string name="suggestion_try_this_body">Vuoi provare “%1$s”?</string>
     <string name="suggestion_action_stop">Interrompi questi</string>
+    <string name="suggestion_settings_follow_up">Promemoria utili</string>
+    <string name="suggestion_settings_follow_up_detail">Offre aiuto per qualcosa in arrivo di cui hai parlato a Senko.</string>
+    <string name="suggestion_action_not_useful">Non utile</string>
+    <string name="suggestion_hidden_title">Senko ha un suggerimento</string>
     <string name="suggestion_card_title">Lascia che Senko suggerisca</string>
     <string name="suggestion_card_body">Una breve notifica quando c’è qualcosa che vale la pena fare. Al massimo una al giorno.</string>
     <string name="suggestion_card_turn_on">Attiva</string>
@@ -3202,10 +3204,6 @@
     <string name="suggestion_settings_brief_detail">Uno sguardo serale al calendario di domani.</string>
     <string name="suggestion_settings_routine">Proponi routine</string>
     <string name="suggestion_settings_routine_detail">Propone una routine quando continui a chiedere la stessa cosa.</string>
-    <string name="suggestion_settings_pick_up">Riprendi una chat</string>
-    <string name="suggestion_settings_pick_up_detail">Il giorno dopo, un promemoria su una chat lasciata aperta.</string>
-    <string name="suggestion_settings_try_this">Idee da provare</string>
-    <string name="suggestion_settings_try_this_detail">Ogni tanto, qualcosa che Senko sa fare e che non hai ancora provato.</string>
     <string name="suggestion_settings_notifications_off">Le notifiche di Senko sono disattivate, quindi i suggerimenti non possono raggiungerti. Attivale nelle impostazioni di Android, in Notifiche.</string>
     <string name="document_app_sheets">Fogli</string>
     <string name="document_app_slides">Presentazioni</string>

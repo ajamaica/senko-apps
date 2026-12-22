@@ -64,7 +64,6 @@ class TaskUseLogTest {
         assertFalse(SuggestionTaskFacts.unattended("home"))
         assertEquals(TaskAccess.NONE, SuggestionTaskFacts.access("no-such-task"))
         assertFalse(SuggestionTaskFacts.unattended("no-such-task"))
-        assertEquals(listOf("agenda", "weather", "web", "research", "flappy", "translate", "rewrite"), SuggestionTaskFacts.tryThisOrder)
     }
 
     @Test fun recordThreeUsesReturnsThreeTimes() {

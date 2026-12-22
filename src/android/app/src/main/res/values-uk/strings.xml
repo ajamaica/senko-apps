@@ -3216,9 +3216,11 @@
         <item quantity="other">%d справ завтра. Хочете огляд?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Ви часто просите «%1$s». Зробити це за вас?</string>
-    <string name="suggestion_pick_up_body">Продовжити з того місця, де зупинилися?</string>
-    <string name="suggestion_try_this_body">Спробувати «%1$s»?</string>
     <string name="suggestion_action_stop">Вимкнути такі</string>
+    <string name="suggestion_settings_follow_up">Нагадування з чатів</string>
+    <string name="suggestion_settings_follow_up_detail">Пропонує допомогу з майбутньою справою, про яку ви розповіли Senko.</string>
+    <string name="suggestion_action_not_useful">Не корисно</string>
+    <string name="suggestion_hidden_title">Senko має пропозицію</string>
     <string name="suggestion_card_title">Нехай Senko підказує</string>
     <string name="suggestion_card_body">Коротке сповіщення, коли є що зробити. Не частіше одного на день.</string>
     <string name="suggestion_card_turn_on">Увімкнути</string>
@@ -3230,10 +3232,6 @@
     <string name="suggestion_settings_brief_detail">Вечірній погляд на календар на завтра.</string>
     <string name="suggestion_settings_routine">Пропонувати рутини</string>
     <string name="suggestion_settings_routine_detail">Пропонує рутину, коли ви раз по раз просите одне й те саме.</string>
-    <string name="suggestion_settings_pick_up">Повернутися до чату</string>
-    <string name="suggestion_settings_pick_up_detail">Нагадування наступного дня про незавершений чат.</string>
-    <string name="suggestion_settings_try_this">Ідеї, що спробувати</string>
-    <string name="suggestion_settings_try_this_detail">Час від часу — те, що вміє Senko і що ви ще не пробували.</string>
     <string name="suggestion_settings_notifications_off">Сповіщення Senko вимкнено, тому підказки до вас не дійдуть. Увімкніть їх у налаштуваннях Android, у розділі «Сповіщення».</string>
     <string name="document_app_sheets">Таблиці</string>
     <string name="document_app_slides">Слайди</string>

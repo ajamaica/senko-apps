@@ -12,14 +12,4 @@ enum SuggestionCandidates {
             return !routinePrompts.contains(prompt) && granted(SuggestionTaskFacts.access(for: id))
         })
     }
-
-    /// Tasks to offer in "try this", in `SuggestionTaskFacts.tryThisOrder`: present, access granted, never used,
-    /// and never offered before (a past try-this delivery's key is its task).
-    static func tryThis(known: Set<String>, everUsed: Set<String>, history: SuggestionHistory,
-                        granted: (TaskAccess) -> Bool) -> [String] {
-        let offered = Set(history.deliveries.filter { $0.kind == .tryThis }.compactMap(\.key))
-        return SuggestionTaskFacts.tryThisOrder.filter {
-            known.contains($0) && granted(SuggestionTaskFacts.access(for: $0)) && !everUsed.contains($0) && !offered.contains($0)
-        }
-    }
 }

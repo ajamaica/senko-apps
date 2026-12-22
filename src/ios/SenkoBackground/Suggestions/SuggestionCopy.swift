@@ -24,12 +24,10 @@ enum SuggestionCopy {
         case .makeRoutine:
             guard let name = taskTitle(suggestion.taskId) else { return nil }
             return (AppLocalized("Senko"), AppLocalized("You often ask for “\(name)”. Want it done for you?"))
-        case .pickUp:
-            let title = suggestion.sessionTitle?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return (title.isEmpty ? AppLocalized("Senko") : title, AppLocalized("Pick up where you left off?"))
-        case .tryThis:
-            guard let name = taskTitle(suggestion.taskId) else { return nil }
-            return (AppLocalized("Senko"), AppLocalized("Want to try “\(name)”?"))
+        case .followUp:
+            return suggestion.followUp.map { (AppLocalized("Senko"), $0.text) }
+        case .pickUp, .tryThis:
+            return nil
         }
     }
 

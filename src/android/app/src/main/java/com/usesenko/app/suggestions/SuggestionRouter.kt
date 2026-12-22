@@ -26,10 +26,13 @@ object SuggestionRouter {
         usual: Pair<Int, Int>?,
         label: (HomeTask) -> String,
         zone: ZoneId = ZoneId.systemDefault(),
+        followUpPrompt: (String) -> String? = { null },
     ): SuggestionRoute {
         val kind = SuggestionKind.fromRaw(action.kind) ?: return SuggestionRoute.Home
         return when (kind) {
             SuggestionKind.TOMORROW_BRIEF -> SuggestionRoute.SendNewChat(SuggestionCopy.briefPrompt(action.at, zone))
+            // A draft, never sent: the person reads what Senko would do first.
+            SuggestionKind.FOLLOW_UP -> action.taskId?.let(followUpPrompt)?.let { SuggestionRoute.DraftNewChat(it) } ?: SuggestionRoute.Home
             SuggestionKind.TRY_THIS -> {
                 val found = action.taskId?.let(task) ?: return SuggestionRoute.Home
                 SuggestionRoute.DraftNewChat(found.prompt)

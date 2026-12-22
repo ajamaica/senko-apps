@@ -2634,9 +2634,11 @@
         <item quantity="other">%d cosas mañana. ¿Quieres un resumen?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Pides a menudo “%1$s”. ¿Quieres que Senko lo haga por ti?</string>
-    <string name="suggestion_pick_up_body">¿Retomamos donde lo dejaste?</string>
-    <string name="suggestion_try_this_body">¿Quieres probar “%1$s”?</string>
     <string name="suggestion_action_stop">Detener estas</string>
+    <string name="suggestion_settings_follow_up">Seguimientos</string>
+    <string name="suggestion_settings_follow_up_detail">Ofrece ayuda con algo próximo que le contaste a Senko.</string>
+    <string name="suggestion_action_not_useful">No me sirve</string>
+    <string name="suggestion_hidden_title">Senko tiene una sugerencia</string>
     <string name="suggestion_card_title">Deja que Senko sugiera cosas</string>
     <string name="suggestion_card_body">Una breve notificación cuando haya algo que valga la pena hacer. Como máximo una al día.</string>
     <string name="suggestion_card_turn_on">Activar</string>
@@ -2648,10 +2650,6 @@
     <string name="suggestion_settings_brief_detail">Un vistazo por la tarde al calendario de mañana.</string>
     <string name="suggestion_settings_routine">Ofrecer rutinas</string>
     <string name="suggestion_settings_routine_detail">Sugiere una rutina cuando pides lo mismo una y otra vez.</string>
-    <string name="suggestion_settings_pick_up">Retomar un chat</string>
-    <string name="suggestion_settings_pick_up_detail">Un aviso al día siguiente sobre un chat que dejaste abierto.</string>
-    <string name="suggestion_settings_try_this">Ideas para probar</string>
-    <string name="suggestion_settings_try_this_detail">De vez en cuando, algo que Senko puede hacer y que aún no has probado.</string>
     <string name="suggestion_settings_notifications_off">Las notificaciones de Senko están desactivadas, así que las sugerencias no pueden llegar a ti. Actívalas en los ajustes de Android, en Notificaciones.</string>
     <string name="document_app_sheets">Hojas</string>
     <string name="document_app_slides">Diapositivas</string>

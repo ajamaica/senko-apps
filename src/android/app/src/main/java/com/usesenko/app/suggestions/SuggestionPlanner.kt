@@ -9,10 +9,15 @@ import java.time.ZoneId
 enum class SuggestionKind(val raw: String) {
     TOMORROW_BRIEF("tomorrow-brief"),
     MAKE_ROUTINE("make-routine"),
+    FOLLOW_UP("follow-up"),
+    // Retired: never planned again. Kept so stored history still reads and a notification already on screen still opens.
     PICK_UP("pick-up"),
     TRY_THIS("try-this");
 
     companion object {
+        /** The kinds the person can switch and the planner may plan. */
+        val active: List<SuggestionKind> = listOf(TOMORROW_BRIEF, MAKE_ROUTINE, FOLLOW_UP)
+
         fun fromRaw(raw: String?): SuggestionKind? = entries.firstOrNull { it.raw == raw }
     }
 }
@@ -24,12 +29,15 @@ data class PlannedSuggestion(
     val kind: SuggestionKind,
     /** Epoch milliseconds. */
     val fireAt: Long,
+    /** The task of a routine, or the topic of a follow-up. */
     val taskId: String? = null,
     val sessionId: String? = null,
     val sessionTitle: String? = null,
     val eventCount: Int? = null,
     val usualHour: Int? = null,
     val usualMinute: Int? = null,
+    /** A follow-up's words. */
+    val text: String? = null,
 ) {
     fun toJson(): JSONObject = JSONObject().put("kind", kind.raw).put("fireAt", fireAt)
         .apply {
@@ -39,6 +47,7 @@ data class PlannedSuggestion(
             eventCount?.let { put("eventCount", it) }
             usualHour?.let { put("usualHour", it) }
             usualMinute?.let { put("usualMinute", it) }
+            text?.let { put("text", it) }
         }
 
     companion object {
@@ -50,12 +59,11 @@ data class PlannedSuggestion(
                 taskId = o.optionalString("taskId"), sessionId = o.optionalString("sessionId"),
                 sessionTitle = o.optionalString("sessionTitle"), eventCount = o.optionalInt("eventCount"),
                 usualHour = o.optionalInt("usualHour"), usualMinute = o.optionalInt("usualMinute"),
+                text = o.optionalString("text"),
             )
         }.getOrNull()
     }
 }
-
-data class LastChat(val id: String, val title: String, val lastMessageAt: Long, val endedOpen: Boolean)
 
 data class SuggestionInputs(
     val now: Long,
@@ -65,15 +73,15 @@ data class SuggestionInputs(
     val eventCounts: Map<LocalDate, Int>?,
     val taskUses: Map<String, List<Long>>,
     val routineCandidates: Set<String>,
-    val lastChat: LastChat?,
-    val lastUse: Long,
-    val tryThisCandidates: List<String>,
+    val followUps: List<SuggestionFollowUp>,
 )
 
 data class SuggestionHistory(
     val deliveries: List<Delivery> = emptyList(),
     val misses: Map<String, Int> = emptyMap(),
     val pausedUntil: Map<String, Long> = emptyMap(),
+    /** Follow-up topics the person said were not useful. */
+    val declinedTopics: Set<String> = emptySet(),
 ) {
     data class Delivery(
         val kind: SuggestionKind,
@@ -120,14 +128,15 @@ data class SuggestionHistory(
         .put("deliveries", JSONArray(deliveries.map { it.toJson() }))
         .put("misses", JSONObject().apply { misses.forEach { (k, v) -> put(k, v) } })
         .put("pausedUntil", JSONObject().apply { pausedUntil.forEach { (k, v) -> put(k, v) } })
+        .put("declinedTopics", JSONArray(declinedTopics.sorted()))
 
     companion object {
         /** How long a delivered suggestion's link stays usable. */
         const val OPEN_FOR_MS = 48 * 3_600_000L
 
-        /** What a delivery remembers about its target: the task for routines and try-this, the chat for pick-up. */
+        /** What a delivery remembers about its target: the task for routines, the topic for follow-ups. */
         fun deliveryKey(kind: SuggestionKind, taskId: String?, sessionId: String?): String? = when (kind) {
-            SuggestionKind.MAKE_ROUTINE, SuggestionKind.TRY_THIS -> taskId
+            SuggestionKind.MAKE_ROUTINE, SuggestionKind.FOLLOW_UP, SuggestionKind.TRY_THIS -> taskId
             SuggestionKind.PICK_UP -> sessionId
             SuggestionKind.TOMORROW_BRIEF -> null
         }
@@ -140,6 +149,7 @@ data class SuggestionHistory(
                 deliveries = rows?.let { r -> (0 until r.length()).mapNotNull { r.optJSONObject(it)?.let { row -> Delivery.fromJson(row) } } }.orEmpty(),
                 misses = misses?.keys()?.asSequence()?.associateWith { misses.getInt(it) }.orEmpty(),
                 pausedUntil = paused?.keys()?.asSequence()?.associateWith { paused.getLong(it) }.orEmpty(),
+                declinedTopics = o.optJSONArray("declinedTopics")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }.orEmpty(),
             )
         }
     }
@@ -160,19 +170,22 @@ object SuggestionPlanner {
         return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2
     }
 
-    /** Marks past deliveries as hits or misses and pauses a kind after two misses in a row. */
+    /**
+     * Marks past deliveries as hits or misses and pauses a kind after two misses in a row. Only a tap is a hit:
+     * opening the app for something else says nothing about the suggestion. One has a day to be tapped.
+     */
     fun settle(history: SuggestionHistory, now: Long): SuggestionHistory {
         val deliveries = history.deliveries.toMutableList()
         val misses = history.misses.toMutableMap()
         val paused = history.pausedUntil.toMutableMap()
         val order = deliveries.indices
-            .filter { !deliveries[it].settled && deliveries[it].fireAt < now }
+            .filter { !deliveries[it].settled && deliveries[it].fireAt < now &&
+                (deliveries[it].tapped || now - deliveries[it].fireAt > 24 * HOUR_MS) }
             .sortedBy { deliveries[it].fireAt }
         for (index in order) {
             val delivery = deliveries[index]
             val raw = delivery.kind.raw
-            val hit = delivery.tapped || now - delivery.fireAt <= 24 * HOUR_MS
-            if (hit) {
+            if (delivery.tapped) {
                 misses[raw] = 0
             } else {
                 val count = (misses[raw] ?: 0) + 1
@@ -185,7 +198,7 @@ object SuggestionPlanner {
             }
             deliveries[index] = delivery.copy(settled = true)
         }
-        return SuggestionHistory(deliveries, misses, paused)
+        return history.copy(deliveries = deliveries, misses = misses, pausedUntil = paused)
     }
 
     /** [movableUntil] is the latest fire time a displaced suggestion may move to; null means it is dropped instead. */
@@ -247,75 +260,24 @@ object SuggestionPlanner {
                 horizonEnd))
         }
 
-        // pick-up: 24 h after the last message, moved into the window, valid for 3 days.
-        val chat = inputs.lastChat
-        if (chat != null && chat.endedOpen &&
-            history.deliveries.none { it.kind == SuggestionKind.PICK_UP && it.key == chat.id }) {
-            val raw = chat.lastMessageAt + 24 * HOUR_MS
-            val rawMinutes = minutes(raw)
-            var fireAt = raw
-            if (raw <= now) {
-                // Already overdue: the next moment inside the window after now.
-                val soon = now + HOUR_MS
-                fireAt = if (minutes(now) >= WINDOW_END) {
-                    time(dayIndex(now) + 1, WINDOW_START)
-                } else if (dayIndex(soon) > dayIndex(now) || minutes(soon) > WINDOW_END) {
-                    time(dayIndex(now), WINDOW_END)
-                } else if (minutes(soon) < WINDOW_START) {
-                    time(dayIndex(now), WINDOW_START)
-                } else {
-                    soon
-                }
-            } else if (rawMinutes < WINDOW_START) {
-                fireAt = time(dayIndex(raw), WINDOW_START)
-            } else if (rawMinutes > WINDOW_END) {
-                fireAt = time(dayIndex(raw) + 1, WINDOW_START)
-            }
-            val validUntil = chat.lastMessageAt + 3 * DAY_MS
-            if (fireAt <= validUntil && allowed(SuggestionKind.PICK_UP, fireAt)) {
-                candidates.add(Candidate(
-                    PlannedSuggestion(SuggestionKind.PICK_UP, fireAt, sessionId = chat.id, sessionTitle = chat.title),
-                    validUntil))
-            }
+        // follow-up: at its own time, moved into the window on the same day. Once per topic and day, at most two in any
+        // 7 days, and never moved to another day: what it says is about that day.
+        val followUpDays = history.deliveries.filter { it.kind == SuggestionKind.FOLLOW_UP }.map { dayIndex(it.fireAt) }.toMutableList()
+        for (item in inputs.followUps.sortedWith(compareBy({ it.fireAt }, { it.topic }))) {
+            val d = dayIndex(item.fireAt)
+            if (d !in 0 until HORIZON_DAYS || item.topic in history.declinedTopics) continue
+            val fireAt = time(d, minutes(item.fireAt).coerceIn(WINDOW_START, WINDOW_END))
+            if (!allowed(SuggestionKind.FOLLOW_UP, fireAt) || d in followUpDays) continue
+            val fits = (d - 6..d).all { start -> followUpDays.count { it >= start && it < start + 7 } < 2 }
+            if (!fits) continue
+            followUpDays.add(d)
+            candidates.add(Candidate(
+                PlannedSuggestion(SuggestionKind.FOLLOW_UP, fireAt, taskId = item.topic, text = item.text), null))
         }
 
-        // try-this: first idea the day after opting in (anchored to inputs.lastUse, never reset on app open),
-        // then every 5 days after the last try-this delivery (with a second slot 7 days later), at 11:00.
-        // If a higher-priority suggestion takes that day, a try-this may slide up to 3 days rather than vanishing.
-        if (inputs.tryThisCandidates.isNotEmpty()) {
-            val lastTryThis = history.deliveries.filter { it.kind == SuggestionKind.TRY_THIS }.maxOfOrNull { it.fireAt }
-            val anchorDay = localDate(lastTryThis ?: inputs.lastUse)
-            val initialOffset = if (lastTryThis == null) 1L else 5L
-            val nextGap = if (lastTryThis == null) 5L else 7L
-            val rawFirst = timeOn(anchorDay.plusDays(initialOffset), 11 * 60)
-            val firstFireAt = if (rawFirst > now) {
-                rawFirst
-            } else {
-                val todayEleven = time(0, 11 * 60)
-                if (todayEleven > now) todayEleven else time(1, 11 * 60)
-            }
-            val firstDay = localDate(firstFireAt)
-            val secondFireAt = timeOn(firstDay.plusDays(nextGap), 11 * 60)
-            for ((slot, fireAt) in listOf(firstFireAt, secondFireAt).withIndex()) {
-                if (slot >= inputs.tryThisCandidates.size) continue
-                val taskId = inputs.tryThisCandidates[slot]
-                if (!allowed(SuggestionKind.TRY_THIS, fireAt) || fireAt >= horizonEnd) continue
-                val alreadyFired = history.deliveries.any {
-                    it.kind == SuggestionKind.TRY_THIS && localDate(it.fireAt) == localDate(fireAt)
-                }
-                if (alreadyFired) continue
-                val slideLimit = minOf(
-                    Instant.ofEpochMilli(fireAt).atZone(zone).plusDays(3).toInstant().toEpochMilli(),
-                    horizonEnd,
-                )
-                candidates.add(Candidate(PlannedSuggestion(SuggestionKind.TRY_THIS, fireAt, taskId = taskId), slideLimit))
-            }
-        }
-
-        // One per day, by priority; displaced routines and pick-ups move to the next free day.
+        // One per day, by priority; a displaced routine moves to the next free day.
         val priority = mapOf(
-            SuggestionKind.TOMORROW_BRIEF to 0, SuggestionKind.MAKE_ROUTINE to 1,
-            SuggestionKind.PICK_UP to 2, SuggestionKind.TRY_THIS to 3)
+            SuggestionKind.FOLLOW_UP to 0, SuggestionKind.TOMORROW_BRIEF to 1, SuggestionKind.MAKE_ROUTINE to 2)
         val todayStart = today.atStartOfDay(zone).toInstant().toEpochMilli()
         val occupied = history.deliveries
             .filter { it.fireAt >= todayStart && it.fireAt <= now }

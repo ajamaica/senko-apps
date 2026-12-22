@@ -2637,9 +2637,11 @@
         <item quantity="other">%d lucruri mâine. Vrei un rezumat?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Ceri des „%1$s”. Vrei ca Senko să se ocupe de asta?</string>
-    <string name="suggestion_pick_up_body">Continui de unde ai rămas?</string>
-    <string name="suggestion_try_this_body">Încerci „%1$s”?</string>
     <string name="suggestion_action_stop">Oprește-le</string>
+    <string name="suggestion_settings_follow_up">Reveniri</string>
+    <string name="suggestion_settings_follow_up_detail">Oferă ajutor pentru ceva ce urmează și despre care i-ai spus lui Senko.</string>
+    <string name="suggestion_action_not_useful">Nu e util</string>
+    <string name="suggestion_hidden_title">Senko are o sugestie</string>
     <string name="suggestion_card_title">Lasă Senko să facă sugestii</string>
     <string name="suggestion_card_body">O notificare scurtă când e ceva de făcut. Cel mult una pe zi.</string>
     <string name="suggestion_card_turn_on">Activează</string>
@@ -2651,10 +2653,6 @@
     <string name="suggestion_settings_brief_detail">O privire seara asupra calendarului de mâine.</string>
     <string name="suggestion_settings_routine">Oferă rutine</string>
     <string name="suggestion_settings_routine_detail">Sugerează o rutină când ceri mereu același lucru.</string>
-    <string name="suggestion_settings_pick_up">Reia o conversație</string>
-    <string name="suggestion_settings_pick_up_detail">A doua zi, o notificare despre o conversație lăsată deschisă.</string>
-    <string name="suggestion_settings_try_this">Idei de încercat</string>
-    <string name="suggestion_settings_try_this_detail">Din când în când, ceva ce poate face Senko și n-ai încercat încă.</string>
     <string name="suggestion_settings_notifications_off">Notificările pentru Senko sunt dezactivate, deci sugestiile nu te pot ajunge. Activează-le în setările Android, la Notificări.</string>
     <string name="document_app_sheets">Foi de calcul</string>
     <string name="document_app_slides">Diapozitive</string>

@@ -3272,9 +3272,11 @@
         <item quantity="other">لديك %d أمر غدًا. هل تريد ملخصًا؟</item>
     </plurals>
     <string name="suggestion_make_routine_body">تطلب كثيرًا “%1$s”. هل تريد أن ينجزه Senko عنك؟</string>
-    <string name="suggestion_pick_up_body">هل تتابع من حيث توقفت؟</string>
-    <string name="suggestion_try_this_body">هل تريد تجربة “%1$s”؟</string>
     <string name="suggestion_action_stop">إيقاف هذه</string>
+    <string name="suggestion_settings_follow_up">المتابعات</string>
+    <string name="suggestion_settings_follow_up_detail">يعرض المساعدة في أمر قادم أخبرت Senko عنه.</string>
+    <string name="suggestion_action_not_useful">غير مفيد</string>
+    <string name="suggestion_hidden_title">لدى Senko اقتراح</string>
     <string name="suggestion_card_title">دع Senko يقترح عليك</string>
     <string name="suggestion_card_body">إشعار قصير عندما يكون هناك ما يستحق الفعل. بحد أقصى إشعار واحد يوميًا.</string>
     <string name="suggestion_card_turn_on">تشغيل</string>
@@ -3286,10 +3288,6 @@
     <string name="suggestion_settings_brief_detail">نظرة مسائية على تقويم الغد.</string>
     <string name="suggestion_settings_routine">اقتراح الروتينات</string>
     <string name="suggestion_settings_routine_detail">يقترح روتينًا عندما تطلب الشيء نفسه مرارًا.</string>
-    <string name="suggestion_settings_pick_up">استئناف محادثة</string>
-    <string name="suggestion_settings_pick_up_detail">تذكير في اليوم التالي بمحادثة تركتها مفتوحة.</string>
-    <string name="suggestion_settings_try_this">أفكار للتجربة</string>
-    <string name="suggestion_settings_try_this_detail">بين حين وآخر، شيء يستطيع Senko فعله ولم تجربه بعد.</string>
     <string name="suggestion_settings_notifications_off">الإشعارات متوقفة لتطبيق Senko، لذا لن تصلك الاقتراحات. فعّلها من إعدادات Android ضمن الإشعارات.</string>
     <string name="document_app_sheets">الجداول</string>
     <string name="document_app_slides">الشرائح</string>

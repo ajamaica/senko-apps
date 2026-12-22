@@ -2622,9 +2622,11 @@
         <item quantity="other">明天有 %d 件事。需要一份简报吗？</item>
     </plurals>
     <string name="suggestion_make_routine_body">你经常请求“%1$s”。要让 Senko 替你完成吗？</string>
-    <string name="suggestion_pick_up_body">从上次停下的地方继续吗？</string>
-    <string name="suggestion_try_this_body">要试试“%1$s”吗？</string>
     <string name="suggestion_action_stop">停止这类通知</string>
+    <string name="suggestion_settings_follow_up">后续建议</string>
+    <string name="suggestion_settings_follow_up_detail">为你告诉过 Senko 的近期事项提供帮助。</string>
+    <string name="suggestion_action_not_useful">没有帮助</string>
+    <string name="suggestion_hidden_title">Senko 有一条建议</string>
     <string name="suggestion_card_title">让 Senko 提供建议</string>
     <string name="suggestion_card_body">有值得做的事时，发送一条简短通知。每天最多一条。</string>
     <string name="suggestion_card_turn_on">开启</string>
@@ -2636,10 +2638,6 @@
     <string name="suggestion_settings_brief_detail">晚上查看明天的日历。</string>
     <string name="suggestion_settings_routine">推荐例行任务</string>
     <string name="suggestion_settings_routine_detail">当你反复提出同一个请求时，建议创建例行任务。</string>
-    <string name="suggestion_settings_pick_up">继续聊天</string>
-    <string name="suggestion_settings_pick_up_detail">第二天提醒你未结束的聊天。</string>
-    <string name="suggestion_settings_try_this">可以试试的想法</string>
-    <string name="suggestion_settings_try_this_detail">偶尔介绍一件 Senko 能做、而你还没试过的事。</string>
     <string name="suggestion_settings_notifications_off">Senko 的通知已关闭，因此建议无法送达。请在 Android 设置的“通知”中开启。</string>
     <string name="document_app_sheets">表格</string>
     <string name="document_app_slides">幻灯片</string>

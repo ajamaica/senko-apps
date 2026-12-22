@@ -1,6 +1,6 @@
 import Foundation
 
-/// What a tap on a suggestion notification, or its "Stop these" action, should do.
+/// What a tap on a suggestion notification, or its "Stop these" or "Not useful" action, should do.
 enum SuggestionRoute: Equatable {
     case sendNewChat(prompt: String)
     case draftNewChat(prompt: String)
@@ -8,6 +8,7 @@ enum SuggestionRoute: Equatable {
     case routineEditor(name: String, prompt: String)
     case home
     case stop(SuggestionKind)
+    case decline(topic: String)
 }
 
 enum SuggestionRouter {
@@ -18,7 +19,14 @@ enum SuggestionRouter {
                       timeZone: TimeZone = .current) -> SuggestionRoute? {
         guard let raw = userInfo["suggestion"] as? String, let kind = SuggestionKind(rawValue: raw) else { return nil }
         if actionId == SuggestionScheduler.stopActionId { return .stop(kind) }
+        if actionId == SuggestionScheduler.declineActionId {
+            return (userInfo["topic"] as? String).map { .decline(topic: $0) }
+        }
         switch kind {
+        case .followUp:
+            // A draft, never sent: the person reads what Senko would do first.
+            guard let prompt = userInfo["prompt"] as? String, !prompt.isEmpty else { return .home }
+            return .draftNewChat(prompt: prompt)
         case .tomorrowBrief:
             let fireAt = (userInfo["fireAt"] as? TimeInterval).map { Date(timeIntervalSince1970: $0) } ?? Date()
             return .sendNewChat(prompt: SuggestionCopy.briefPrompt(fireAt: fireAt, timeZone: timeZone))

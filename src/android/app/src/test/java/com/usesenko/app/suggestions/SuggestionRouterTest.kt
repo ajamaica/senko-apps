@@ -51,6 +51,15 @@ class SuggestionRouterTest {
         )
     }
 
+    @Test fun followUpDraftsAndNeverSends() {
+        fun follow(topic: String?) = SuggestionRouter.route(
+            DeepLinkAction.Suggestion("follow-up", topic, null, at = 1L), task = tasks::get, sessionExists = { false },
+            usual = null, label = { "" }, followUpPrompt = mapOf("trip" to "Make a packing list")::get)
+        assertEquals(SuggestionRoute.DraftNewChat("Make a packing list"), follow("trip"))
+        assertEquals(SuggestionRoute.Home, follow("gone"))
+        assertEquals(SuggestionRoute.Home, follow(null))
+    }
+
     @Test fun tryThisDraftsTheTasksPrompt() {
         assertEquals(SuggestionRoute.DraftNewChat(agenda.prompt), route("try-this", task = "agenda"))
     }

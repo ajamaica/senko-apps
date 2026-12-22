@@ -2634,9 +2634,11 @@
         <item quantity="other">%d coisas amanhã. Quer um resumo?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Você costuma pedir “%1$s”. Quer que o Senko faça isso por você?</string>
-    <string name="suggestion_pick_up_body">Continuar de onde parou?</string>
-    <string name="suggestion_try_this_body">Quer experimentar “%1$s”?</string>
     <string name="suggestion_action_stop">Parar com estas</string>
+    <string name="suggestion_settings_follow_up">Acompanhamentos</string>
+    <string name="suggestion_settings_follow_up_detail">Oferece ajuda com algo que está por vir e que você contou ao Senko.</string>
+    <string name="suggestion_action_not_useful">Não é útil</string>
+    <string name="suggestion_hidden_title">O Senko tem uma sugestão</string>
     <string name="suggestion_card_title">Deixe o Senko sugerir coisas</string>
     <string name="suggestion_card_body">Uma notificação curta quando houver algo que vale a pena fazer. No máximo uma por dia.</string>
     <string name="suggestion_card_turn_on">Ativar</string>
@@ -2648,10 +2650,6 @@
     <string name="suggestion_settings_brief_detail">Uma olhada à noite na agenda de amanhã.</string>
     <string name="suggestion_settings_routine">Oferecer rotinas</string>
     <string name="suggestion_settings_routine_detail">Sugere uma rotina quando você pede sempre a mesma coisa.</string>
-    <string name="suggestion_settings_pick_up">Retomar uma conversa</string>
-    <string name="suggestion_settings_pick_up_detail">Um lembrete no dia seguinte sobre uma conversa deixada em aberto.</string>
-    <string name="suggestion_settings_try_this">Ideias para experimentar</string>
-    <string name="suggestion_settings_try_this_detail">De vez em quando, algo que o Senko faz e que você ainda não experimentou.</string>
     <string name="suggestion_settings_notifications_off">As notificações do Senko estão desativadas, então as sugestões não chegam até você. Ative-as nas configurações do Android, em Notificações.</string>
     <string name="document_app_sheets">Planilhas</string>
     <string name="document_app_slides">Slides</string>

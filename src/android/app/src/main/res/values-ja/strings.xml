@@ -2623,9 +2623,11 @@
         <item quantity="other">明日は%d件の予定があります。まとめを作りますか？</item>
     </plurals>
     <string name="suggestion_make_routine_body">「%1$s」をよく頼んでいますね。Senkoが代わりにやりましょうか？</string>
-    <string name="suggestion_pick_up_body">前回の続きから再開しますか？</string>
-    <string name="suggestion_try_this_body">「%1$s」を試してみますか？</string>
     <string name="suggestion_action_stop">これらを停止</string>
+    <string name="suggestion_settings_follow_up">フォローアップ</string>
+    <string name="suggestion_settings_follow_up_detail">Senkoに話した今後の予定について、お手伝いを提案します。</string>
+    <string name="suggestion_action_not_useful">役に立たない</string>
+    <string name="suggestion_hidden_title">Senkoからの提案があります</string>
     <string name="suggestion_card_title">Senkoに提案を任せる</string>
     <string name="suggestion_card_body">やる価値のあることがあるときに、短い通知でお知らせします。1日に最大1回です。</string>
     <string name="suggestion_card_turn_on">オンにする</string>
@@ -2637,10 +2639,6 @@
     <string name="suggestion_settings_brief_detail">夜に、明日のカレンダーを確認します。</string>
     <string name="suggestion_settings_routine">ルーティンの提案</string>
     <string name="suggestion_settings_routine_detail">同じことを何度も頼んだときに、ルーティンを提案します。</string>
-    <string name="suggestion_settings_pick_up">チャットの再開</string>
-    <string name="suggestion_settings_pick_up_detail">開いたままのチャットについて、翌日にお知らせします。</string>
-    <string name="suggestion_settings_try_this">試してみたいこと</string>
-    <string name="suggestion_settings_try_this_detail">まだ試していない、Senkoにできることを時々ご紹介します。</string>
     <string name="suggestion_settings_notifications_off">Senkoの通知がオフになっているため、提案が届きません。Androidの設定の「通知」でオンにしてください。</string>
     <string name="document_app_sheets">スプレッドシート</string>
     <string name="document_app_slides">スライド</string>

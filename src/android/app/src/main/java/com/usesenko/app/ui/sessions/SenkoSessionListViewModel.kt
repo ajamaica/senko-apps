@@ -151,7 +151,7 @@ class SessionListViewModel(
                 pinsAfterChatDeleted(context, dir, moves)
             }
         }
-        // A pick-up suggestion may point at a deleted chat; replans on the suggestions' background thread.
+        // A follow-up goes with the chat it came from; replans on the suggestions' background thread.
         SuggestionOptInActions.replanAsync(context)
     }
 

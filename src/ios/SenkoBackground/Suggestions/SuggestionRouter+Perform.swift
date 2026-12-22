@@ -18,11 +18,17 @@ extension SuggestionRouter {
             await SuggestionScheduler.cancel(kind)
             return true
         }
+        if case .decline(let topic) = route {
+            SuggestionSettings().decline(topic: topic)
+            SuggestionFollowUpStore().remove(topic: topic)
+            await SuggestionScheduler.replan()
+            return true
+        }
         perform(route, userInfo: userInfo)
         return true
     }
 
-    /// Every route except `.stop` first marks the matching delivery as tapped.
+    /// Every route except `.stop` and `.decline` first marks the matching delivery as tapped.
     @MainActor
     static func perform(_ route: SuggestionRoute, userInfo: [AnyHashable: Any] = [:]) {
         if case .stop(let kind) = route {
@@ -30,6 +36,7 @@ extension SuggestionRouter {
             Task { await SuggestionScheduler.cancel(kind) }
             return
         }
+        if case .decline = route { return }
         markTapped(userInfo)
         switch route {
         case .sendNewChat(let prompt):
@@ -46,7 +53,7 @@ extension SuggestionRouter {
             deferToRoot(.routineEditor(name: name, prompt: prompt))
         case .home:
             deferToRoot(.home)
-        case .stop:
+        case .stop, .decline:
             break
         }
     }
@@ -56,13 +63,12 @@ extension SuggestionRouter {
         guard let raw = userInfo["suggestion"] as? String, let kind = SuggestionKind(rawValue: raw),
               let fireAt = userInfo["fireAt"] as? TimeInterval else { return }
         let taskId = userInfo["taskId"] as? String
-        let key = SuggestionHistory.key(kind: kind, taskId: taskId, sessionId: userInfo["sessionId"] as? String)
+        let key = SuggestionHistory.key(kind: kind, taskId: taskId, sessionId: userInfo["sessionId"] as? String,
+                                        topic: userInfo["topic"] as? String)
         let settings = SuggestionSettings()
         var history = settings.history
         history.markTapped(kind: kind, fireAt: Date(timeIntervalSince1970: fireAt), key: key)
         settings.history = history
-        // Trying a task counts as using it, so "try this" moves on to another one.
-        if kind == .tryThis, let taskId { TaskUseLog().record(taskId) }
     }
 
     /// Buffered, so a tap that launches the app still acts once the root view is up; the post wakes a root that is.

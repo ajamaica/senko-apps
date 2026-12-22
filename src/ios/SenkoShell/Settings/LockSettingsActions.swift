@@ -11,7 +11,7 @@ import Combine
         self.store = store;self.authenticate = authenticate
     }
     func setAppLock(_ enabled: Bool) async -> Bool {
-        if !enabled { appRequest = UUID();store.appLockEnabled = false;return false }
+        if !enabled { appRequest = UUID();store.appLockEnabled = false;replanSuggestions();return false }
         guard !authenticating,!AppLockAuthentication.inFlight else { return store.appLockEnabled }
         authenticating = true;AppLockAuthentication.inFlight = true
         defer { authenticating = false;AppLockAuthentication.inFlight = false }
@@ -19,7 +19,13 @@ import Combine
         guard await authenticate(AppLocalized("Unlock Senko")),appRequest == request else { return store.appLockEnabled }
         store.noteAppUnlock()
         store.appLockEnabled = true
+        replanSuggestions()
         return true
+    }
+    /// Follow-up suggestions quote chats, so none waits while the app is locked.
+    private func replanSuggestions() {
+        guard store === SessionLockStore.shared else { return }
+        Task { await SuggestionScheduler.replan() }
     }
     func setChatLock(_ enabled: Bool) async -> Bool {
         if !enabled { chatRequest = UUID();store.globalEnabled = false;return false }

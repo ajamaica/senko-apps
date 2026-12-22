@@ -20,8 +20,6 @@ final class TaskUseLogTests: XCTestCase {
         XCTAssertTrue(SuggestionTaskFacts.unattended("custom-abc"))
         XCTAssertEqual(SuggestionTaskFacts.access(for: "no-such-task"), .none)
         XCTAssertFalse(SuggestionTaskFacts.unattended("no-such-task"))
-        XCTAssertEqual(SuggestionTaskFacts.tryThisOrder,
-                       ["agenda", "weather", "web", "research", "flappy", "translate", "rewrite"])
     }
 
     func testRecordThreeUsesReturnsThreeDates() {

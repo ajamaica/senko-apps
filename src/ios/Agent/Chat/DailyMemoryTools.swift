@@ -20,7 +20,8 @@ extension AIChatViewModel {
             let day = (name as NSString).deletingPathExtension
             Task { await ChatStore.shared.markDirty(recordType: "MemoryDailyV2", recordId: day) }
             NotificationCenter.default.post(name: .memoryFilesDidChange, object: nil)
-            return FileToolResult(output: "Memory saved to \(name) (\(content.count) chars)", success: true)
+            let followUp = keepFollowUp(from: json, note: content, noteFile: name, now: now)
+            return FileToolResult(output: "Memory saved to \(name) (\(content.count) chars)" + followUp, success: true)
         } catch let error as POSIXError where error.code == .EILSEQ {
             return FileToolResult(output: "Error: \(name) is not valid UTF-8 text, so the memory was not saved and the file was left as it is. Tell the user that this daily log needs to be fixed or removed in Settings > Memory.", success: false)
         } catch let error as POSIXError where error.code == .EFBIG {
@@ -49,7 +50,48 @@ extension AIChatViewModel {
         let words = MemoryText.keywords(args?.string("keywords"))
         let output = names.isEmpty ? "No memory files found." :
             (words.isEmpty ? MemoryText.listing(files) : MemoryText.search(Array(files), keywords: words))
-        return FileToolResult(output: note + output, success: true)
+        return FileToolResult(output: note + output + waitingFollowUps(now: Date()), success: true)
+    }
+
+    /// Follow-ups are for chats the person started, while they want suggestions. Never for a locked chat, or with the
+    /// app locked: a notification would show its words.
+    var offersFollowUps: Bool {
+        let lock = SessionLockStore.shared
+        return sessionSource == nil && SuggestionSettings().enabledKinds.contains(.followUp)
+            && !lock.appLockEnabled && !lock.isLocked(sessionId ?? "")
+    }
+
+    /// Keeps, replaces or cancels the follow-up that came with a saved note. Returns what to tell the model, if anything.
+    private func keepFollowUp(from json: String, note: String, noteFile: String, now: Date) -> String {
+        guard offersFollowUps, let sessionId, let arguments = ToolArguments(json: json) else { return "" }
+        let given = SuggestionFollowUpRule.fields.filter {
+            !(arguments.string($0) ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+        guard !given.isEmpty else { return "" }
+        let store = SuggestionFollowUpStore()
+        if given == [SuggestionFollowUpRule.topicField] {
+            store.remove(topic: SuggestionFollowUpRule.normalizedTopic(arguments.string(SuggestionFollowUpRule.topicField) ?? ""))
+            return "\nFollow-up cancelled."
+        }
+        let spoken = messages.filter { $0.role == .user && !$0.isQueued }.map(\.content)
+        switch SuggestionFollowUpRule.make(
+            arguments: arguments.values, note: note, noteFile: noteFile, sessionId: sessionId, spoken: spoken,
+            declined: SuggestionSettings().history.declinedTopics ?? [], waiting: store.all, now: now, calendar: .current) {
+        case .success(let followUp):
+            store.save(followUp)
+            return "\nFollow-up set (\(followUp.topic)). \(SuggestionFollowUpRule.noPromise)"
+        case .failure(let reason):
+            return "\nNo follow-up was set: \(reason.rawValue). The note is saved; do not try again."
+        }
+    }
+
+    /// Named in `memory_get`, so a later chat can cancel one that no longer applies.
+    private func waitingFollowUps(now: Date) -> String {
+        guard offersFollowUps else { return "" }
+        let waiting = SuggestionFollowUpStore().all.filter { $0.fireAt > now }
+        guard !waiting.isEmpty else { return "" }
+        return "\n\n[Follow-ups waiting; cancel one with memory_write if it no longer applies]\n"
+            + waiting.map { "- \($0.topic): \($0.text)" }.joined(separator: "\n")
     }
 
     /// `limit`: at most this many characters of the file, for a small window.

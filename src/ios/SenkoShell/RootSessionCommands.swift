@@ -58,7 +58,7 @@ import SwiftUI
         detach([session.id])
         Task {
             await Self.delete(session.id, keeping: kept)
-            // A pick-up suggestion may point at the deleted chat.
+            // A follow-up goes with the chat it came from.
             await SuggestionScheduler.replan()
         }
     }
@@ -94,7 +94,7 @@ import SwiftUI
             }
             if let folder { _ = await ChatStore.shared.dissolveFolder(folder) }
             navigation.refreshSessionList()
-            // A pick-up suggestion may point at a deleted chat.
+            // A follow-up goes with the chat it came from.
             await SuggestionScheduler.replan()
         }
     }

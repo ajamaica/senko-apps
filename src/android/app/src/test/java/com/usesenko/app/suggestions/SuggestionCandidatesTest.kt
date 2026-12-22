@@ -44,40 +44,4 @@ class SuggestionCandidatesTest {
             routines(mapOf("agenda" to use, "weather" to use, "device" to use), granted = { it != TaskAccess.CALENDAR }),
         )
     }
-
-    private fun tryThis(
-        known: Set<String> = prompts.keys, everUsed: Set<String> = emptySet(),
-        history: SuggestionHistory = SuggestionHistory(), granted: (TaskAccess) -> Boolean = all,
-    ) = SuggestionCandidates.tryThis(known, everUsed, history, granted)
-
-    @Test fun tryThisFollowsTheOrderAndSkipsMissingTasks() {
-        assertEquals(listOf("agenda", "weather", "web", "research", "flappy", "translate", "rewrite"), tryThis())
-        assertEquals(listOf("web", "rewrite"), tryThis(known = setOf("rewrite", "web")))
-    }
-
-    @Test fun tryThisSkipsTasksWithoutAccessAndUsedTasks() {
-        assertEquals(
-            listOf("research", "flappy", "translate", "rewrite"),
-            tryThis(everUsed = setOf("agenda", "web"), granted = { it != TaskAccess.LOCATION }),
-        )
-    }
-
-    @Test fun tryThisSkipsTasksOfferedBefore() {
-        val history = SuggestionHistory(
-            deliveries = listOf(
-                SuggestionHistory.Delivery(SuggestionKind.TRY_THIS, 1_799_000_000_000L, key = "agenda"),
-                SuggestionHistory.Delivery(SuggestionKind.MAKE_ROUTINE, 1_799_100_000_000L, key = "weather"),
-                SuggestionHistory.Delivery(SuggestionKind.TRY_THIS, 1_799_200_000_000L, key = null),
-            ),
-        )
-        assertEquals("weather", tryThis(history = history).first())
-        assertFalse("agenda" in tryThis(history = history))
-    }
-
-    @Test fun tryThisDeliveryIsKeyedByItsTask() {
-        assertEquals("web", SuggestionHistory.deliveryKey(SuggestionKind.TRY_THIS, "web", null))
-        assertEquals("agenda", SuggestionHistory.deliveryKey(SuggestionKind.MAKE_ROUTINE, "agenda", null))
-        assertEquals("s1", SuggestionHistory.deliveryKey(SuggestionKind.PICK_UP, null, "s1"))
-        assertNull(SuggestionHistory.deliveryKey(SuggestionKind.TOMORROW_BRIEF, "x", "y"))
-    }
 }

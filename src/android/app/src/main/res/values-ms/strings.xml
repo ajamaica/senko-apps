@@ -2624,9 +2624,11 @@
         <item quantity="other">Ada %d acara esok. Mahu ringkasan?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Anda sering meminta “%1$s”. Mahu Senko lakukannya untuk anda?</string>
-    <string name="suggestion_pick_up_body">Sambung dari tempat anda berhenti?</string>
-    <string name="suggestion_try_this_body">Cuba “%1$s”?</string>
     <string name="suggestion_action_stop">Hentikan ini</string>
+    <string name="suggestion_settings_follow_up">Susulan</string>
+    <string name="suggestion_settings_follow_up_detail">Menawarkan bantuan untuk perkara akan datang yang anda beritahu Senko.</string>
+    <string name="suggestion_action_not_useful">Tidak berguna</string>
+    <string name="suggestion_hidden_title">Senko ada cadangan</string>
     <string name="suggestion_card_title">Biarkan Senko mencadangkan</string>
     <string name="suggestion_card_body">Pemberitahuan ringkas apabila ada sesuatu yang berbaloi dilakukan. Paling banyak satu sehari.</string>
     <string name="suggestion_card_turn_on">Hidupkan</string>
@@ -2638,10 +2640,6 @@
     <string name="suggestion_settings_brief_detail">Imbasan kalendar esok pada waktu petang.</string>
     <string name="suggestion_settings_routine">Tawarkan rutin</string>
     <string name="suggestion_settings_routine_detail">Mencadangkan rutin apabila anda terus meminta perkara yang sama.</string>
-    <string name="suggestion_settings_pick_up">Sambung sembang</string>
-    <string name="suggestion_settings_pick_up_detail">Peringatan keesokan harinya tentang sembang yang anda biarkan terbuka.</string>
-    <string name="suggestion_settings_try_this">Idea untuk dicuba</string>
-    <string name="suggestion_settings_try_this_detail">Sekali-sekala, sesuatu yang boleh dilakukan Senko dan belum anda cuba.</string>
     <string name="suggestion_settings_notifications_off">Pemberitahuan untuk Senko dimatikan, jadi cadangan tidak dapat sampai kepada anda. Hidupkannya dalam tetapan Android, di bawah Pemberitahuan.</string>
     <string name="document_app_sheets">Hamparan</string>
     <string name="document_app_slides">Slaid</string>

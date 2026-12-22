@@ -6,7 +6,6 @@ struct SuggestionSettings {
     private static let enabledKey = "suggestionsEnabled"
     private static let historyKey = "suggestionHistoryV1"
     private static let plannedKey = "suggestionPlannedV1"
-    private static let tryThisAnchorKey = "suggestionTryThisAnchorV1"
 
     private let defaults: UserDefaults
 
@@ -16,35 +15,7 @@ struct SuggestionSettings {
 
     var enabled: Bool {
         get { defaults.bool(forKey: Self.enabledKey) }
-        nonmutating set {
-            defaults.set(newValue, forKey: Self.enabledKey)
-            if newValue, tryThisAnchor == nil {
-                tryThisAnchor = Date()
-            }
-        }
-    }
-
-    /// Stable timestamp used to schedule the first "try this" idea so opening the app never pushes it out forever.
-    var tryThisAnchor: Date? {
-        get {
-            guard defaults.object(forKey: Self.tryThisAnchorKey) != nil else { return nil }
-            return Date(timeIntervalSince1970: defaults.double(forKey: Self.tryThisAnchorKey))
-        }
-        nonmutating set {
-            if let newValue {
-                defaults.set(newValue.timeIntervalSince1970, forKey: Self.tryThisAnchorKey)
-            } else {
-                defaults.removeObject(forKey: Self.tryThisAnchorKey)
-            }
-        }
-    }
-
-    /// Returns the stored anchor or persists `now` once so later replans keep the same baseline.
-    @discardableResult
-    func ensureTryThisAnchor(now: Date = .now) -> Date {
-        if let existing = tryThisAnchor { return existing }
-        tryThisAnchor = now
-        return now
+        nonmutating set { defaults.set(newValue, forKey: Self.enabledKey) }
     }
 
     /// Clears any miss streak and 30-day pause when the person explicitly turns suggestions (or one kind) back on.
@@ -79,6 +50,13 @@ struct SuggestionSettings {
     var enabledKinds: Set<SuggestionKind> {
         guard enabled else { return [] }
         return Set(SuggestionKind.allCases.filter { isOn($0) })
+    }
+
+    /// Remembers that the person did not want a follow-up about `topic`, so it is never offered again.
+    func decline(topic: String) {
+        var current = history
+        current.declinedTopics = (current.declinedTopics ?? []).union([topic])
+        history = current
     }
 
     var history: SuggestionHistory {

@@ -2631,9 +2631,11 @@
         <item quantity="other">%d Termine morgen. Soll ich einen Überblick geben?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Du fragst oft nach „%1$s“. Soll Senko das für dich übernehmen?</string>
-    <string name="suggestion_pick_up_body">Dort weitermachen, wo du aufgehört hast?</string>
-    <string name="suggestion_try_this_body">„%1$s“ ausprobieren?</string>
     <string name="suggestion_action_stop">Diese stoppen</string>
+    <string name="suggestion_settings_follow_up">Nachfassen</string>
+    <string name="suggestion_settings_follow_up_detail">Bietet Hilfe bei etwas an, das laut dir bald ansteht.</string>
+    <string name="suggestion_action_not_useful">Nicht hilfreich</string>
+    <string name="suggestion_hidden_title">Senko hat einen Vorschlag</string>
     <string name="suggestion_card_title">Senko darf Vorschläge machen</string>
     <string name="suggestion_card_body">Eine kurze Mitteilung, wenn es etwas Lohnendes zu tun gibt. Höchstens eine pro Tag.</string>
     <string name="suggestion_card_turn_on">Einschalten</string>
@@ -2645,10 +2647,6 @@
     <string name="suggestion_settings_brief_detail">Abends ein Blick auf den Kalender für morgen.</string>
     <string name="suggestion_settings_routine">Routinen vorschlagen</string>
     <string name="suggestion_settings_routine_detail">Schlägt eine Routine vor, wenn du immer wieder dasselbe verlangst.</string>
-    <string name="suggestion_settings_pick_up">Chat fortsetzen</string>
-    <string name="suggestion_settings_pick_up_detail">Am nächsten Tag ein Hinweis auf einen offen gebliebenen Chat.</string>
-    <string name="suggestion_settings_try_this">Ideen zum Ausprobieren</string>
-    <string name="suggestion_settings_try_this_detail">Ab und zu etwas, das Senko kann und du noch nicht ausprobiert hast.</string>
     <string name="suggestion_settings_notifications_off">Benachrichtigungen sind für Senko ausgeschaltet, deshalb erreichen dich keine Vorschläge. Schalte sie in den Android-Einstellungen unter Benachrichtigungen ein.</string>
     <string name="document_app_sheets">Tabellen</string>
     <string name="document_app_slides">Folien</string>

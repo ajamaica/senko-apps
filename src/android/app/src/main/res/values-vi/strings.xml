@@ -3132,9 +3132,11 @@
         <item quantity="other">Ngày mai có %d việc. Bạn muốn xem tóm tắt không?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Bạn hay nhờ “%1$s”. Để Senko làm giúp bạn nhé?</string>
-    <string name="suggestion_pick_up_body">Tiếp tục từ chỗ bạn đã dừng?</string>
-    <string name="suggestion_try_this_body">Thử “%1$s” nhé?</string>
     <string name="suggestion_action_stop">Dừng các gợi ý này</string>
+    <string name="suggestion_settings_follow_up">Theo dõi tiếp</string>
+    <string name="suggestion_settings_follow_up_detail">Đề nghị giúp bạn với việc sắp tới mà bạn đã kể cho Senko.</string>
+    <string name="suggestion_action_not_useful">Không hữu ích</string>
+    <string name="suggestion_hidden_title">Senko có một gợi ý</string>
     <string name="suggestion_card_title">Để Senko đưa ra gợi ý</string>
     <string name="suggestion_card_body">Một thông báo ngắn khi có việc đáng làm. Tối đa một thông báo mỗi ngày.</string>
     <string name="suggestion_card_turn_on">Bật</string>
@@ -3146,10 +3148,6 @@
     <string name="suggestion_settings_brief_detail">Xem nhanh lịch ngày mai vào buổi tối.</string>
     <string name="suggestion_settings_routine">Đề xuất quy trình</string>
     <string name="suggestion_settings_routine_detail">Đề xuất một quy trình khi bạn cứ nhờ cùng một việc.</string>
-    <string name="suggestion_settings_pick_up">Tiếp tục một cuộc trò chuyện</string>
-    <string name="suggestion_settings_pick_up_detail">Nhắc vào hôm sau về cuộc trò chuyện bạn để dở.</string>
-    <string name="suggestion_settings_try_this">Ý tưởng để thử</string>
-    <string name="suggestion_settings_try_this_detail">Thỉnh thoảng giới thiệu điều Senko làm được mà bạn chưa thử.</string>
     <string name="suggestion_settings_notifications_off">Thông báo của Senko đang tắt nên gợi ý không thể đến với bạn. Hãy bật trong cài đặt Android, mục Thông báo.</string>
     <string name="document_app_sheets">Bảng tính</string>
     <string name="document_app_slides">Trang chiếu</string>

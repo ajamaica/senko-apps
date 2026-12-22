@@ -3895,9 +3895,11 @@
         <item quantity="other">%d things on tomorrow. Want a brief?</item>
     </plurals>
     <string name="suggestion_make_routine_body">You often ask for \u201C%1$s\u201D. Want it done for you?</string>
-    <string name="suggestion_pick_up_body">Pick up where you left off?</string>
-    <string name="suggestion_try_this_body">Want to try \u201C%1$s\u201D?</string>
     <string name="suggestion_action_stop">Stop these</string>
+    <string name="suggestion_settings_follow_up">Follow-ups</string>
+    <string name="suggestion_settings_follow_up_detail">Offers help with something you told Senko is coming up.</string>
+    <string name="suggestion_action_not_useful">Not useful</string>
+    <string name="suggestion_hidden_title">Senko has a suggestion</string>
     <string name="suggestion_card_title">Let Senko suggest things</string>
     <string name="suggestion_card_body">A short notification when there\'s something worth doing. At most one a day.</string>
     <string name="suggestion_card_turn_on">Turn on</string>
@@ -3909,10 +3911,6 @@
     <string name="suggestion_settings_brief_detail">An evening look at tomorrow\'s calendar.</string>
     <string name="suggestion_settings_routine">Offer routines</string>
     <string name="suggestion_settings_routine_detail">Suggests a routine when you keep asking for the same thing.</string>
-    <string name="suggestion_settings_pick_up">Pick up a chat</string>
-    <string name="suggestion_settings_pick_up_detail">A nudge the next day about a chat you left open.</string>
-    <string name="suggestion_settings_try_this">Ideas to try</string>
-    <string name="suggestion_settings_try_this_detail">Now and then, something Senko can do that you haven\'t tried.</string>
     <string name="suggestion_settings_notifications_off">Notifications are off for Senko, so suggestions can\'t reach you. Turn them on in Android settings, under Notifications.</string>
     <string name="suggestion_settings_calendar_access">Calendar access</string>
     <string name="suggestion_settings_calendar_access_detail">Needed for Tomorrow\'s brief.</string>

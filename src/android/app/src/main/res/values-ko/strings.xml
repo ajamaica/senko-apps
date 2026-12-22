@@ -2622,9 +2622,11 @@
         <item quantity="other">내일 일정이 %d개 있어요. 요약해 드릴까요?</item>
     </plurals>
     <string name="suggestion_make_routine_body">“%1$s” 요청을 자주 하시네요. Senko가 대신 해 드릴까요?</string>
-    <string name="suggestion_pick_up_body">하던 대화를 이어갈까요?</string>
-    <string name="suggestion_try_this_body">“%1$s”을(를) 써 볼까요?</string>
     <string name="suggestion_action_stop">이 알림 그만 받기</string>
+    <string name="suggestion_settings_follow_up">후속 제안</string>
+    <string name="suggestion_settings_follow_up_detail">Senko에게 말한 다가오는 일을 도와드릴지 제안합니다.</string>
+    <string name="suggestion_action_not_useful">도움 안 됨</string>
+    <string name="suggestion_hidden_title">Senko의 제안이 있습니다</string>
     <string name="suggestion_card_title">Senko가 제안하도록 허용</string>
     <string name="suggestion_card_body">할 만한 일이 있을 때 짧은 알림을 보내요. 하루에 최대 한 번입니다.</string>
     <string name="suggestion_card_turn_on">켜기</string>
@@ -2636,10 +2638,6 @@
     <string name="suggestion_settings_brief_detail">저녁에 내일 캘린더를 살펴봐요.</string>
     <string name="suggestion_settings_routine">루틴 제안</string>
     <string name="suggestion_settings_routine_detail">같은 요청을 계속할 때 루틴을 제안해요.</string>
-    <string name="suggestion_settings_pick_up">대화 이어가기</string>
-    <string name="suggestion_settings_pick_up_detail">열어 둔 대화를 다음 날 알려 드려요.</string>
-    <string name="suggestion_settings_try_this">써 볼 만한 아이디어</string>
-    <string name="suggestion_settings_try_this_detail">아직 써 보지 않은 Senko의 기능을 가끔 소개해요.</string>
     <string name="suggestion_settings_notifications_off">Senko 알림이 꺼져 있어서 추천을 받을 수 없어요. Android 설정의 알림에서 켜 주세요.</string>
     <string name="document_app_sheets">스프레드시트</string>
     <string name="document_app_slides">슬라이드</string>

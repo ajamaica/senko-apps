@@ -2650,9 +2650,11 @@
         <item quantity="other">%d дел завтра. Хотите сводку?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Вы часто просите «%1$s». Сделать это за вас?</string>
-    <string name="suggestion_pick_up_body">Продолжить с того места, где остановились?</string>
-    <string name="suggestion_try_this_body">Попробовать «%1$s»?</string>
     <string name="suggestion_action_stop">Отключить такие</string>
+    <string name="suggestion_settings_follow_up">Напоминания из чатов</string>
+    <string name="suggestion_settings_follow_up_detail">Предлагает помощь с предстоящим делом, о котором вы рассказали Senko.</string>
+    <string name="suggestion_action_not_useful">Не полезно</string>
+    <string name="suggestion_hidden_title">У Senko есть предложение</string>
     <string name="suggestion_card_title">Пусть Senko подсказывает</string>
     <string name="suggestion_card_body">Короткое уведомление, когда есть что сделать. Не чаще одного в день.</string>
     <string name="suggestion_card_turn_on">Включить</string>
@@ -2664,10 +2666,6 @@
     <string name="suggestion_settings_brief_detail">Вечерний взгляд на календарь на завтра.</string>
     <string name="suggestion_settings_routine">Предлагать рутины</string>
     <string name="suggestion_settings_routine_detail">Предлагает рутину, когда вы снова и снова просите одно и то же.</string>
-    <string name="suggestion_settings_pick_up">Вернуться к чату</string>
-    <string name="suggestion_settings_pick_up_detail">Напоминание на следующий день о незавершённом чате.</string>
-    <string name="suggestion_settings_try_this">Идеи, что попробовать</string>
-    <string name="suggestion_settings_try_this_detail">Время от времени — то, что умеет Senko и что вы ещё не пробовали.</string>
     <string name="suggestion_settings_notifications_off">Уведомления Senko отключены, поэтому подсказки до вас не дойдут. Включите их в настройках Android, в разделе «Уведомления».</string>
     <string name="document_app_sheets">Таблицы</string>
     <string name="document_app_slides">Слайды</string>
