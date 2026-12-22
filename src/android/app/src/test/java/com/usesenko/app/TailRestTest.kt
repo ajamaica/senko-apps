@@ -166,15 +166,15 @@ class TailRestTest {
         val names = OffloadPermissionManager.toolRegistry.map { it.toolName }
         val publicNames = listOf(
             "calendar", "location", "clipboard", "contacts", "photos", "images", "documents", "slides", "sheets",
-            "videos", "sensors", "nfc", "speak", "media_player", "speech_recognition", "alarm", "weather",
-            "notification", "device_info", "shizuku_cli",
+            "videos", "browser_script", "sensors", "nfc", "speak", "media_player", "speech_recognition", "alarm",
+            "weather", "notification", "device_info", "shizuku_cli",
         )
         // Code ships in every build; the other tools keep the same privacy prefix around it.
         val includesCode = com.usesenko.app.code.core.CodeFeature.isEnabled
         assertEquals(includesCode, "code" in names)
         assertEquals(includesCode, "machines" in names)
         assertEquals(publicNames, names.filterNot { it == "code" || it == "machines" })
-        assertEquals(if (includesCode) 22 else 20, names.size)
+        assertEquals(if (includesCode) 23 else 21, names.size)
         if (includesCode) {
             val code = OffloadPermissionManager.toolRegistry[6]
             assertEquals("code", code.toolName)
