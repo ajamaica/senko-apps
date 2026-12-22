@@ -83,7 +83,7 @@ private fun IntegrationIcon(id: String) {
 /** The section's shape while the first list loads, so the rest of the screen does not jump when it arrives. */
 @Composable
 private fun LoadingConnections() {
-    val fill = MaterialTheme.colorScheme.outlineVariant
+    val fill = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
     @Composable
     fun block(width: Dp, height: Dp, radius: Dp = SenkoRadius.xs) =
         Box(Modifier.size(width, height).background(fill, RoundedCornerShape(radius)))

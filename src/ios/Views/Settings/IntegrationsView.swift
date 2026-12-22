@@ -302,7 +302,7 @@ struct IntegrationsView: View {
                 RoundedRectangle(cornerRadius: SenkoRadius.xs).frame(maxWidth: 240).frame(height: 12)
                 Capsule().frame(width: 144, height: 36)
             }
-            .foregroundStyle(SenkoColor.line)
+            .foregroundStyle(SenkoColor.line).opacity(0.6)
             .padding(.vertical, SenkoSpace.s8)
             .accessibilityHidden(true)
         }
