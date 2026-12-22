@@ -300,7 +300,7 @@ def bitrise_env_vars(
         )
         if not fast_key or not host_key:
             raise RuntimeError("Could not compute Android senko-core cache keys (missing src/shared/core?)")
-        combined_debug = hashlib.sha256(f"{fast_key}\n{host_key}".encode("utf-8")).hexdigest()[:20]
+        combined_debug = hashlib.sha256(f"{fast_key}\n{host_key}".encode()).hexdigest()[:20]
         out["SENKO_CACHE_ANDROID_CORE_FAST_SUBDIR"] = fast_key
         out["SENKO_CACHE_ANDROID_HOST_SKILL_SUBDIR"] = host_key
         out["SENKO_CACHE_ANDROID_CORE_DEBUG_KEY"] = f"android-core-debug-{SCHEMA_VERSION}-{combined_debug}"

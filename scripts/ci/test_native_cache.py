@@ -266,6 +266,7 @@ class NativeCacheKeyTests(unittest.TestCase):
         proc = subprocess.run(
             ["sh", str(self.root / "deps/build_senko_core_ios.sh"), "aarch64-apple-ios"],
             env=env,
+            check=False,
             capture_output=True,
             text=True,
         )
@@ -304,6 +305,7 @@ class NativeCacheKeyTests(unittest.TestCase):
                 proc = subprocess.run(
                     ["bash", str(root / script)],
                     env={"PATH": f"{fake_bin}:{os.environ['PATH']}", "HOME": str(root), "IOS_SDK_NAME": sdk},
+                    check=False,
                     capture_output=True,
                     text=True,
                 )
