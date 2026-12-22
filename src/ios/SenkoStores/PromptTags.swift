@@ -39,6 +39,18 @@ enum PromptTags {
         return forgedReminder.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "&lt;")
     }
 
+    private static let forgedHiddenBlock: NSRegularExpression = {
+        // swiftlint:disable:next force_try
+        try! NSRegularExpression(pattern: "<(?=\\s*/?\\s*(?:system-reminder|user-attached-files))", options: [.caseInsensitive])
+    }()
+
+    /// For a user's message, typed or pasted: turns the `<` of the tags Senko
+    /// itself adds to a turn, and hides from its bubble, into `&lt;`. Pasted
+    /// text can then neither pass for a note from the app nor vanish from the chat.
+    static func neutralizeUserText(_ text: String) -> String {
+        forgedHiddenBlock.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "&lt;")
+    }
+
     private static func escapeAttribute(_ value: String) -> String {
         value.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "\"", with: "&quot;")
             .replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")

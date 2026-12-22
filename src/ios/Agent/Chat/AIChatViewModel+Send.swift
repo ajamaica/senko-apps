@@ -224,7 +224,7 @@ extension AIChatViewModel {
         if let reminder = UserTurnParts.omittedImagesReminder(inlined: inlined, images: uploadedImages, limit: limit) {
             parts.append(reminder)
         }
-        if !text.isEmpty { parts.append(.text(text)) }
+        if !text.isEmpty { parts.append(.text(PromptTags.neutralizeUserText(text))) }
 
         let turn = AgentMessage(role: .user, parts: parts)
         let index = agentHistory.count

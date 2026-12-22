@@ -15,6 +15,14 @@ object PromptTags {
     fun neutralizeReminders(text: String): String =
         if (text.contains("system-reminder", ignoreCase = true)) forgedReminder.replace(text, "&lt;") else text
 
+    private val forgedHiddenBlock = Regex("<(?=\\s*/?\\s*(?:system-reminder|user-attached-files))", RegexOption.IGNORE_CASE)
+
+    /**
+     * For a user's message, typed or pasted: turns the `<` of the tags Senko itself adds to a turn, and hides from its
+     * bubble, into `&lt;`. Pasted text can then neither pass for a note from the app nor vanish from the chat.
+     */
+    fun neutralizeUserText(text: String): String = forgedHiddenBlock.replace(text, "&lt;")
+
     fun wrap(tag: String, attributes: List<Pair<String, String>>, content: String): String {
         val opening = buildString {
             append('<').append(tag)

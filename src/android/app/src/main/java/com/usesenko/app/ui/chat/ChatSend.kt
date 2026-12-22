@@ -3,6 +3,7 @@ package com.usesenko.app.ui.chat
 import android.util.Log
 import androidx.lifecycle.viewModelScope
 import com.usesenko.app.R
+import com.usesenko.app.agent.PromptTags
 import com.usesenko.app.auth.ClaudeOAuthManager
 import com.usesenko.app.auth.OAuthManager
 import com.usesenko.app.data.model.FallbackStrategy
@@ -134,7 +135,8 @@ private suspend fun ChatViewModel.storeUserTurn(
     val sid = ensureSession()
     turn.composer.editingId?.let { truncateBeforeEdit(it) }
     val prepared = prepareUserAttachments(turn.composer.attachments, sid)
-    val pasted = buildPastedParts(trimmed, sid, turn.composer.pastedTexts)
+    val safe = PromptTags.neutralizeUserText(trimmed)
+    val pasted = buildPastedParts(safe, sid, turn.composer.pastedTexts)
     if (pasted != null && freshSend) {
         _pastedTexts.update { buffer -> buffer.filterNot { it.id in pasted.consumedIds } }
     }
@@ -148,7 +150,7 @@ private suspend fun ChatViewModel.storeUserTurn(
         sid,
         "user",
         buildUserPartsJson(
-            TurnSourceNote.persisted(note, trimmed),
+            TurnSourceNote.persisted(note, safe),
             prepared.mediaRefPartsJson,
             prepared.attachedFilesXml,
             bodyPartsJson = body,
@@ -169,7 +171,7 @@ private suspend fun ChatViewModel.storeUserTurn(
         )
     }
 
-    val modelBody = TurnSourceNote.model(note, pasted?.modelText ?: trimmed)
+    val modelBody = TurnSourceNote.model(note, pasted?.modelText ?: safe)
     agentHistory += LLMMessage(
         role = LLMMessage.Role.USER,
         content = modelBody,
