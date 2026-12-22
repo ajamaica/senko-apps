@@ -333,7 +333,7 @@ final class SharedFormatsCharacterizationTests: XCTestCase {
             ("senko://settings/mounted_folders", .mountedFolders),
             ("senko://settings/shared-folders", .sharedFolders), ("senko://settings/shared_folders", .sharedFolders),
             ("senko://settings/logs", .logs), ("senko://settings/background", .background),
-            ("senko://settings/environments", .environments),
+            ("senko://settings/environments", .environments), ("senko://settings/integrations", .integrations),
             ("senko://settings/Providers", .home), ("senko://settings/nonsense", .home),
         ]
         for (url, expected) in table {

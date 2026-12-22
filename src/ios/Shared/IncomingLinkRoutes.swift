@@ -59,6 +59,7 @@ extension Notification.Name {
         case "appearance": target = .appearance
         case "about": target = .about
         case "permissions": target = .permissions
+        case "integrations": target = .integrations
         case "build-machines", "build_machines": target = CodeFeature.isEnabled ? .buildMachines : .home
         case "mount-external", "mount_external", "mounts", "mounted-folders", "mounted_folders": target = .mountedFolders
         case "shared-folders", "shared_folders": target = .sharedFolders
