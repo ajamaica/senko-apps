@@ -21,7 +21,8 @@ final class SenkoManagedTests: XCTestCase {
         omnisend pagerduty pinterest pinterest_ads pipedrive prisma productboard pushbullet reddit_ads resend
         roam sentry servicem8 shippo slackbot splitwise square stack_exchange ticketmaster ticktick
         tiktok_ads timely twitch typeform wakatime webex wrike yandex ynab zeplin zoho_bugtracker
-        zoho_projects
+        zoho_projects basecamp confluence jira quickbooks salesforce supabase trello zendesk zoho zoho_desk
+        zoho_sign
         """.split(whereSeparator: \.isWhitespace).map(String.init)
         for id in Set(services.map(\.id)).union(chatServices) {
             XCTAssertNotNil(UIImage(named: "integration_\(id)"), "Missing icon for \(id)")
@@ -68,6 +69,53 @@ final class SenkoManagedTests: XCTestCase {
         XCTAssertEqual(matches("box"), ["box", "gmail"])
         XCTAssertEqual(matches("email"), ["gmail"])
         XCTAssertTrue(matches("nonexistent").isEmpty)
+    }
+
+    private func gmail(_ status: String) -> ChatDirectory {
+        ChatDirectory(services: [ChatConnection(id: "gmail", status: status, name: "Gmail", summary: "Inbox")], used: 0, limit: 1)
+    }
+
+    func testDirectoryIsKeptWhileItRefreshes() async {
+        var answers: [Result<ChatDirectory, Error>] = [.success(gmail("connected")), .failure(SenkoAccountError.http(500))]
+        let store = ChatDirectoryStore(load: { try answers.removeFirst().get() })
+        XCTAssertNil(store.directory, "Nothing has loaded, so the screen shows its loader")
+        await store.refresh()
+        XCTAssertEqual(store.directory, gmail("connected"))
+        await store.refresh()
+        XCTAssertEqual(store.directory, gmail("connected"), "A failed refresh keeps the list")
+        XCTAssertTrue(store.failed)
+        XCTAssertFalse(store.refreshing)
+        store.reset()
+        XCTAssertNil(store.directory, "Another account never sees this one's apps")
+        XCTAssertFalse(store.failed)
+    }
+
+    func testAnswerForAPreviousAccountIsDropped() async {
+        var release: CheckedContinuation<Void, Never>?
+        let old = gmail("connected")
+        let store = ChatDirectoryStore(load: { await withCheckedContinuation { release = $0 }; return old })
+        let request = Task { await store.refresh() }
+        while release == nil { await Task.yield() }
+        store.reset()
+        release?.resume()
+        await request.value
+        XCTAssertNil(store.directory)
+    }
+
+    func testConnectShowsPendingAndCancelReturnsToAvailable() async throws {
+        let link = try XCTUnwrap(URL(string: "https://connect.composio.dev/link/test"))
+        let available = gmail("available")
+        let store = ChatDirectoryStore(load: { available }, connect: { _ in link }, disconnect: { _ in })
+        await store.refresh()
+        let opened = await store.update(available.services[0])
+        XCTAssertEqual(opened, link)
+        XCTAssertEqual(store.directory?.services[0].status, "pending")
+        XCTAssertEqual(store.directory?.used, 1)
+        XCTAssertNil(store.working)
+        let pending = try XCTUnwrap(store.directory?.services[0])
+        let closed = await store.update(pending)
+        XCTAssertNil(closed)
+        XCTAssertEqual(store.directory, available)
     }
 
     func testChatSignInLinksOnlyOpenComposio() throws {

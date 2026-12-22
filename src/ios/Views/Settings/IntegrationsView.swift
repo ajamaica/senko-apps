@@ -20,7 +20,7 @@ private struct IntegrationIcon: View {
     }
 }
 
-struct ChatConnection: Decodable, Identifiable {
+struct ChatConnection: Decodable, Identifiable, Equatable {
     let id: String
     var status: String
     let name: String
@@ -76,7 +76,7 @@ struct ChatConnection: Decodable, Identifiable {
     }
 }
 
-struct ChatDirectory: Decodable {
+struct ChatDirectory: Decodable, Equatable {
     var services: [ChatConnection] = []
     var used: Int?
     var limit: Int?
@@ -103,15 +103,137 @@ struct ChatConnectLink: Decodable {
 }
 private struct ChatDisconnectResult: Decodable { let removed: Bool }
 
+/// The signed-in account's apps, kept in memory so the screen opens with the last list while a new one loads.
+@MainActor
+final class ChatDirectoryStore: ObservableObject {
+    static let shared = ChatDirectoryStore()
+
+    /// Nil until the first answer arrives.
+    @Published private(set) var directory: ChatDirectory?
+    @Published private(set) var refreshing = false
+    /// The app whose button was tapped, until the request finishes.
+    @Published private(set) var working: String?
+    @Published private(set) var failed = false
+    private var refreshTask: Task<Void, Never>?
+    /// Changes when an older answer must no longer be shown.
+    private var epoch = 0
+
+    private let load: () async throws -> ChatDirectory
+    private let connect: (String) async throws -> URL
+    private let disconnect: (String) async throws -> Void
+
+    init(load: @escaping () async throws -> ChatDirectory = ChatDirectoryStore.fetch,
+         connect: @escaping (String) async throws -> URL = ChatDirectoryStore.requestLink,
+         disconnect: @escaping (String) async throws -> Void = ChatDirectoryStore.requestRemoval) {
+        self.load = load
+        self.connect = connect
+        self.disconnect = disconnect
+    }
+
+    /// The account changed or ended.
+    func reset() {
+        supersede()
+        directory = nil
+        working = nil
+        failed = false
+    }
+
+    func reportFailure() { failed = true }
+
+    /// Finishes even if the screen closes, so the next visit has the list.
+    func refresh() async {
+        guard working == nil else { return }
+        if let refreshTask { return await refreshTask.value }
+        refreshing = true
+        failed = false
+        let started = epoch
+        let task = Task {
+            let answer: ChatDirectory?
+            do { answer = try await load() } catch { answer = nil }
+            guard started == epoch else { return }
+            if let answer { directory = answer } else { failed = true }
+            refreshing = false
+            refreshTask = nil
+        }
+        refreshTask = task
+        await task.value
+    }
+
+    /// Starts a sign-in and returns its page, or removes a connection and returns nil.
+    func update(_ service: ChatConnection) async -> URL? {
+        guard working == nil else { return nil }
+        supersede()
+        working = service.id
+        failed = false
+        let started = epoch
+        do {
+            var link: URL?
+            if service.status == "available" {
+                do {
+                    link = try await connect(service.id)
+                } catch SenkoAccountError.http(402) {
+                    // Capacity can change on another device while this screen is open.
+                }
+            } else {
+                try await disconnect(service.id)
+            }
+            guard started == epoch else { return nil }
+            if link != nil {
+                if let index = directory?.services.firstIndex(where: { $0.id == service.id }) {
+                    directory?.services[index].status = "pending"
+                    directory?.used = directory?.used.map { $0 + 1 }
+                }
+            } else {
+                let answer = try await load()
+                guard started == epoch else { return nil }
+                directory = answer
+            }
+            working = nil
+            return link
+        } catch {
+            guard started == epoch else { return nil }
+            failed = true
+            working = nil
+            return nil
+        }
+    }
+
+    private func supersede() {
+        epoch += 1
+        refreshTask = nil
+        refreshing = false
+    }
+
+    static func fetch() async throws -> ChatDirectory {
+        do {
+            var current: ChatDirectory = try await SenkoAPIClient.get("v1/integrations")
+            current.services = current.services.filter(\.isValid)
+            return current
+        } catch SenkoAccountError.http(404) {
+            return ChatDirectory()
+        }
+    }
+
+    static func requestLink(_ id: String) async throws -> URL {
+        let link: ChatConnectLink = try await SenkoAPIClient.post("v1/integrations/\(id)/connect")
+        return link.url
+    }
+
+    static func requestRemoval(_ id: String) async throws {
+        let result: ChatDisconnectResult = try await SenkoAPIClient.post("v1/integrations/\(id)/disconnect")
+        guard result.removed else { throw SenkoAccountError.invalidResponse }
+    }
+}
+
 struct IntegrationsView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     @ObservedObject private var session = SenkoSessionStore.shared
-    @State private var directory = ChatDirectory()
+    @ObservedObject private var store = ChatDirectoryStore.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private var directory: ChatDirectory { store.directory ?? ChatDirectory() }
     @State private var showPlans = false
     private var connections: [ChatConnection] { directory.services }
-    @State private var loadingConnections = false
-    @State private var connectionFailed = false
     @State private var pendingRemoval: ChatConnection?
 
     @State private var selectedFilter = "popular"
@@ -145,55 +267,75 @@ struct IntegrationsView: View {
         }.emberSelected()
     }
 
-    private func updateConnections(_ service: ChatConnection? = nil) async {
-        guard session.isSignedIn else { directory = ChatDirectory(); return }
-        guard !loadingConnections else { return }
-        loadingConnections = true
-        defer { loadingConnections = false }
-        connectionFailed = false
-        do {
-            if let service {
-                let path = "v1/integrations/\(service.id)"
-                if service.status == "available" {
-                    let link: ChatConnectLink
-                    do {
-                        link = try await SenkoAPIClient.post(path + "/connect")
-                    } catch SenkoAccountError.http(402) {
-                        // Capacity can change on another device while this screen is open.
-                        try await refreshDirectory()
-                        return
-                    }
-                    try Task.checkCancellation()
-                    if let index = connections.firstIndex(where: { $0.id == service.id }) {
-                        directory.services[index].status = "pending"
-                        directory.used = directory.used.map { $0 + 1 }
-                    }
-                    openURL(link.url) { accepted in
-                        if !accepted { connectionFailed = true }
-                    }
-                    return
-                }
-                let result: ChatDisconnectResult = try await SenkoAPIClient.post(path + "/disconnect")
-                guard result.removed else { throw SenkoAccountError.invalidResponse }
-            }
-            try await refreshDirectory()
-        } catch SenkoAccountError.http(404) where service == nil {
-            directory = ChatDirectory()
-        } catch {
-            if !Task.isCancelled { connectionFailed = true }
+    private func refresh() async {
+        if session.isSignedIn { await store.refresh() }
+    }
+
+    private func update(_ service: ChatConnection) async {
+        guard let link = await store.update(service) else { return }
+        openURL(link) { accepted in
+            if !accepted { store.reportFailure() }
         }
     }
 
-    private func refreshDirectory() async throws {
-        var current: ChatDirectory = try await SenkoAPIClient.get("v1/integrations")
-        try Task.checkCancellation()
-        current.services = current.services.filter(\.isValid)
-        directory = current
+    /// The first load, before there is anything to show. Later loads keep the list on screen.
+    private var loadingFirst: Bool {
+        store.directory == nil && !store.failed && (session.isSignedIn || session.isPreparing)
+    }
+
+    private var showsConnectedServices: Bool {
+        loadingFirst || !connections.isEmpty || (session.isSignedIn && store.failed)
+    }
+
+    @ViewBuilder private var loadingRows: some View {
+        HStack(spacing: SenkoSpace.s8) {
+            SenkoSpinner().accessibilityHidden(true)
+            Text("Loading…").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+        }.accessibilityElement(children: .combine)
+        ForEach(0..<4, id: \.self) { _ in
+            VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+                HStack(spacing: SenkoSpace.s8) {
+                    RoundedRectangle(cornerRadius: SenkoRadius.sm)
+                        .frame(width: SenkoIconSize.large, height: SenkoIconSize.large)
+                    RoundedRectangle(cornerRadius: SenkoRadius.xs).frame(width: 112, height: 16)
+                }
+                RoundedRectangle(cornerRadius: SenkoRadius.xs).frame(maxWidth: 240).frame(height: 12)
+                Capsule().frame(width: 144, height: 36)
+            }
+            .foregroundStyle(SenkoColor.line)
+            .padding(.vertical, SenkoSpace.s8)
+            .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private func connectionButton(_ service: ChatConnection) -> some View {
+        Group {
+            switch service.status {
+            case "available":
+                if !directory.atLimit {
+                    Button { Task { await update(service) } } label: {
+                        Label("Connect \(service.name)", systemImage: "link")
+                    }.buttonStyle(.senko(.primary, size: .compact))
+                }
+            case "pending":
+                // Nothing is linked yet, so there is nothing to confirm.
+                Button { Task { await update(service) } } label: {
+                    Label("Cancel", systemImage: "xmark")
+                }.buttonStyle(.senko(.secondary, size: .compact))
+            default:
+                Button { pendingRemoval = service } label: {
+                    Label("Disconnect \(service.name)", systemImage: "link")
+                }.buttonStyle(.senko(.secondary, size: .compact))
+            }
+        }
+        .senkoLoading(store.working == service.id)
+        .disabled(store.working != nil)
     }
 
     @ViewBuilder private var connectedServices: some View {
-        if !connections.isEmpty || connectionFailed {
+        if showsConnectedServices {
             Section {
+                if loadingFirst { loadingRows }
                 if let used = directory.used {
                     if let limit = directory.limit {
                         Text("\(used) of \(limit) connections used").senkoType(.body, emphasis: true)
@@ -227,17 +369,7 @@ struct IntegrationsView: View {
                         if service.status != "available" || !directory.atLimit {
                             Text(service.stateText).senkoType(.caption, emphasis: true)
                         }
-                        if service.status == "available" {
-                            if !directory.atLimit {
-                                Button { Task { await updateConnections(service) } } label: {
-                                    Label("Connect \(service.name)", systemImage: "link")
-                                }.buttonStyle(.senko(.primary, size: .compact))
-                            }
-                        } else {
-                            Button { pendingRemoval = service } label: {
-                                Label("Disconnect \(service.name)", systemImage: "link")
-                            }.buttonStyle(.senko(.secondary, size: .compact))
-                        }
+                        connectionButton(service)
                     }.padding(.vertical, SenkoSpace.s8)
                 }
                 if matchedConnections.count > displayLimit {
@@ -245,16 +377,19 @@ struct IntegrationsView: View {
                         Label("Show more apps", systemImage: "chevron.down")
                     }.buttonStyle(.senko(.secondary, size: .compact))
                 }
-                if connectionFailed {
+                if store.failed {
                     Text("Couldn’t update connections. Check again.").senkoType(.caption)
                 }
-                Button { Task { await updateConnections() } } label: {
-                    Label("Check connections", systemImage: "arrow.clockwise")
-                }.buttonStyle(.senko(.secondary, size: .compact))
-                if loadingConnections { SenkoSpinner() }
+                if !loadingFirst {
+                    Button { Task { await refresh() } } label: {
+                        Label("Check connections", systemImage: "arrow.clockwise")
+                    }.buttonStyle(.senko(.secondary, size: .compact))
+                        .senkoLoading(store.refreshing)
+                        .disabled(store.working != nil)
+                }
             } header: {
                 Text("Sign in for Senko chats")
-            }.listRowBackground(SenkoColor.surface).disabled(loadingConnections)
+            }.listRowBackground(SenkoColor.surface)
         }
     }
 
@@ -295,9 +430,9 @@ struct IntegrationsView: View {
                     }
                 }
                 if integrations.isEmpty { Text("Integrations couldn’t load. Please reopen Senko.") }
-                else if visibleIntegrations.isEmpty && visibleConnections.isEmpty { Text("No matching integrations") }
+                else if visibleIntegrations.isEmpty && visibleConnections.isEmpty && !loadingFirst { Text("No matching integrations") }
             } header: {
-                if !connections.isEmpty && !visibleIntegrations.isEmpty { Text("Manual setup") }
+                if showsConnectedServices && !visibleIntegrations.isEmpty { Text("Manual setup") }
             } footer: {
                 if !visibleIntegrations.isEmpty {
                     Text("Connect your own accounts so Senko can work with the services you use.")
@@ -305,17 +440,18 @@ struct IntegrationsView: View {
             }.listRowBackground(SenkoColor.surface)
         }
         .senkoSettingsChrome(editorRole: close == nil)
-        .sheet(isPresented: $showPlans, onDismiss: { Task { await updateConnections() } }) { SenkoSubscriptionSheet() }
+        .sheet(isPresented: $showPlans, onDismiss: { Task { await refresh() } }) { SenkoSubscriptionSheet() }
         .onChange(of: search) { _, _ in displayLimit = 8 }
-        .task(id: session.isSignedIn) { await updateConnections() }
+        .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: store.directory)
+        .task(id: session.isSignedIn) { await refresh() }
         .onChange(of: phase) { _, newPhase in
-            if newPhase == .active { Task { await updateConnections() } }
+            if newPhase == .active { Task { await refresh() } }
         }
         .confirmationDialog("Disconnect this account?", isPresented: Binding(
             get: { pendingRemoval != nil }, set: { if !$0 { pendingRemoval = nil } }
         ), presenting: pendingRemoval) { service in
             Button("Disconnect \(service.name)", role: .destructive) {
-                Task { await updateConnections(service) }
+                Task { await update(service) }
             }
         } message: { _ in
             Text("This removes the Composio connection and requests revocation. Manually saved tokens stay in place.")
