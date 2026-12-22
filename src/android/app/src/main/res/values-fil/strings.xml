@@ -2627,9 +2627,11 @@
         <item quantity="other">%d bagay bukas. Gusto mo ba ng buod?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Madalas mong hilingin ang “%1$s”. Gusto mo bang gawin ito ni Senko para sa iyo?</string>
-    <string name="suggestion_pick_up_body">Ituloy kung saan ka huminto?</string>
-    <string name="suggestion_try_this_body">Subukan ang “%1$s”?</string>
     <string name="suggestion_action_stop">Itigil ang mga ito</string>
+    <string name="suggestion_settings_follow_up">Mga follow-up</string>
+    <string name="suggestion_settings_follow_up_detail">Nag-aalok ng tulong sa paparating na bagay na sinabi mo kay Senko.</string>
+    <string name="suggestion_action_not_useful">Hindi nakakatulong</string>
+    <string name="suggestion_hidden_title">May mungkahi si Senko</string>
     <string name="suggestion_card_title">Hayaan si Senko na magmungkahi</string>
     <string name="suggestion_card_body">Maikling notification kapag may sulit gawin. Isa lang kada araw, pinakamarami.</string>
     <string name="suggestion_card_turn_on">I-on</string>
@@ -2641,10 +2643,6 @@
     <string name="suggestion_settings_brief_detail">Silip sa kalendaryo ng bukas tuwing gabi.</string>
     <string name="suggestion_settings_routine">Mag-alok ng mga routine</string>
     <string name="suggestion_settings_routine_detail">Nagmumungkahi ng routine kapag paulit-ulit mong hinihiling ang parehong bagay.</string>
-    <string name="suggestion_settings_pick_up">Ituloy ang isang chat</string>
-    <string name="suggestion_settings_pick_up_detail">Paalala kinabukasan tungkol sa chat na naiwan mong bukas.</string>
-    <string name="suggestion_settings_try_this">Mga ideyang subukan</string>
-    <string name="suggestion_settings_try_this_detail">Paminsan-minsan, isang bagay na kaya ni Senko na hindi mo pa nasusubukan.</string>
     <string name="suggestion_settings_notifications_off">Naka-off ang mga notification para sa Senko, kaya hindi ka maaabot ng mga mungkahi. I-on ang mga ito sa mga setting ng Android, sa ilalim ng Mga Notification.</string>
     <string name="document_app_sheets">Sheets</string>
     <string name="document_app_slides">Mga Slide</string>

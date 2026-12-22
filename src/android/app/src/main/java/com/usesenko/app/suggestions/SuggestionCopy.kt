@@ -33,14 +33,8 @@ object SuggestionCopy {
                 val name = taskTitle(context, s.taskId) ?: return null
                 senko to context.getString(R.string.suggestion_make_routine_body, name)
             }
-            SuggestionKind.PICK_UP -> {
-                val title = s.sessionTitle?.trim().orEmpty()
-                title.ifEmpty { senko } to context.getString(R.string.suggestion_pick_up_body)
-            }
-            SuggestionKind.TRY_THIS -> {
-                val name = taskTitle(context, s.taskId) ?: return null
-                senko to context.getString(R.string.suggestion_try_this_body, name)
-            }
+            SuggestionKind.FOLLOW_UP -> s.text?.let { senko to it }
+            SuggestionKind.PICK_UP, SuggestionKind.TRY_THIS -> null
         }
     }
 

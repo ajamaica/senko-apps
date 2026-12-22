@@ -2630,9 +2630,11 @@
         <item quantity="other">Yarın %d şey var. Özet ister misin?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Sık sık “%1$s” istiyorsun. Senko senin için yapsın mı?</string>
-    <string name="suggestion_pick_up_body">Kaldığın yerden devam edelim mi?</string>
-    <string name="suggestion_try_this_body">“%1$s” denemek ister misin?</string>
     <string name="suggestion_action_stop">Bunları durdur</string>
+    <string name="suggestion_settings_follow_up">Takipler</string>
+    <string name="suggestion_settings_follow_up_detail">Senko’ya söylediğin yaklaşan bir konuda yardım önerir.</string>
+    <string name="suggestion_action_not_useful">Yararlı değil</string>
+    <string name="suggestion_hidden_title">Senko’nun bir önerisi var</string>
     <string name="suggestion_card_title">Senko öneride bulunsun</string>
     <string name="suggestion_card_body">Yapmaya değer bir şey olduğunda kısa bir bildirim. Günde en fazla bir.</string>
     <string name="suggestion_card_turn_on">Aç</string>
@@ -2644,10 +2646,6 @@
     <string name="suggestion_settings_brief_detail">Akşamları yarının takvimine kısa bir bakış.</string>
     <string name="suggestion_settings_routine">Rutin öner</string>
     <string name="suggestion_settings_routine_detail">Sürekli aynı şeyi istediğinde bir rutin önerir.</string>
-    <string name="suggestion_settings_pick_up">Bir sohbete devam et</string>
-    <string name="suggestion_settings_pick_up_detail">Açık bıraktığın bir sohbet için ertesi gün bir hatırlatma.</string>
-    <string name="suggestion_settings_try_this">Denenecek fikirler</string>
-    <string name="suggestion_settings_try_this_detail">Ara sıra, Senko\'nun yapabildiği ve henüz denemediğin bir şey.</string>
     <string name="suggestion_settings_notifications_off">Senko için bildirimler kapalı, bu yüzden öneriler size ulaşamaz. Android ayarlarında Bildirimler bölümünden açın.</string>
     <string name="document_app_sheets">Tablolar</string>
     <string name="document_app_slides">Slaytlar</string>

@@ -13,30 +13,7 @@ class SuggestionSettings(private val prefs: SharedPreferences) {
 
     var enabled: Boolean
         get() = prefs.getBoolean(ENABLED_KEY, false)
-        set(value) {
-            val editor = prefs.edit().putBoolean(ENABLED_KEY, value)
-            if (value && !prefs.contains(TRY_THIS_ANCHOR_KEY)) {
-                editor.putLong(TRY_THIS_ANCHOR_KEY, System.currentTimeMillis())
-            }
-            editor.apply()
-        }
-
-    /** Stable epoch ms used to schedule the first "try this" idea so opening the app never pushes it out forever. */
-    var tryThisAnchor: Long?
-        get() = if (prefs.contains(TRY_THIS_ANCHOR_KEY)) prefs.getLong(TRY_THIS_ANCHOR_KEY, 0L) else null
-        set(value) {
-            val editor = prefs.edit()
-            if (value != null) editor.putLong(TRY_THIS_ANCHOR_KEY, value) else editor.remove(TRY_THIS_ANCHOR_KEY)
-            editor.apply()
-        }
-
-    /** Returns the stored anchor or persists [now] once so later replans keep the same baseline. */
-    fun ensureTryThisAnchor(now: Long = System.currentTimeMillis()): Long {
-        val existing = tryThisAnchor
-        if (existing != null) return existing
-        tryThisAnchor = now
-        return now
-    }
+        set(value) { prefs.edit().putBoolean(ENABLED_KEY, value).apply() }
 
     /** Clears any miss streak and 30-day pause when the person explicitly turns suggestions (or one kind) back on. */
     fun clearPause(kind: SuggestionKind? = null) {
@@ -62,7 +39,15 @@ class SuggestionSettings(private val prefs: SharedPreferences) {
 
     /** Empty when the master switch is off. */
     val enabledKinds: Set<SuggestionKind>
-        get() = if (!enabled) emptySet() else SuggestionKind.entries.filter(::isOn).toSet()
+        get() = if (!enabled) emptySet() else SuggestionKind.active.filter(::isOn).toSet()
+
+    val followUps = SuggestionFollowUpStore(prefs)
+
+    /** Remembers that the person did not want a follow-up about [topic], so it is never offered again. */
+    fun decline(topic: String) {
+        history = history.let { it.copy(declinedTopics = it.declinedTopics + topic) }
+        followUps.remove(topic)
+    }
 
     var history: SuggestionHistory
         get() = runCatching { prefs.getString(HISTORY_KEY, null)?.let { SuggestionHistory.fromJson(org.json.JSONObject(it)) } }
@@ -82,7 +67,6 @@ class SuggestionSettings(private val prefs: SharedPreferences) {
         private const val ENABLED_KEY = "enabled"
         private const val HISTORY_KEY = "history_v1"
         private const val PLANNED_KEY = "planned_v1"
-        private const val TRY_THIS_ANCHOR_KEY = "try_this_anchor_v1"
         private fun kindKey(kind: SuggestionKind) = "kind_off_${kind.raw}"
 
         /** Serializes read-modify-write of history and planned between the app and the alarm receiver. */

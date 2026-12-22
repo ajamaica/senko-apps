@@ -3161,9 +3161,11 @@
         <item quantity="other">कल %d काम हैं। क्या सार चाहिए?</item>
     </plurals>
     <string name="suggestion_make_routine_body">आप अक्सर “%1$s” माँगते हैं। क्या Senko इसे आपके लिए कर दे?</string>
-    <string name="suggestion_pick_up_body">जहाँ छोड़ा था, वहीं से शुरू करें?</string>
-    <string name="suggestion_try_this_body">“%1$s” आज़माएँ?</string>
     <string name="suggestion_action_stop">इन्हें रोकें</string>
+    <string name="suggestion_settings_follow_up">फ़ॉलो-अप</string>
+    <string name="suggestion_settings_follow_up_detail">आपने Senko को जो आने वाली बात बताई है, उसमें मदद की पेशकश करता है।</string>
+    <string name="suggestion_action_not_useful">काम का नहीं</string>
+    <string name="suggestion_hidden_title">Senko के पास एक सुझाव है</string>
     <string name="suggestion_card_title">Senko को सुझाव देने दें</string>
     <string name="suggestion_card_body">कुछ करने लायक होने पर एक छोटी सूचना। दिन में अधिकतम एक।</string>
     <string name="suggestion_card_turn_on">चालू करें</string>
@@ -3175,10 +3177,6 @@
     <string name="suggestion_settings_brief_detail">शाम को कल के कैलेंडर पर एक नज़र।</string>
     <string name="suggestion_settings_routine">रूटीन सुझाएँ</string>
     <string name="suggestion_settings_routine_detail">जब आप बार-बार एक ही चीज़ माँगते हैं, तब रूटीन सुझाता है।</string>
-    <string name="suggestion_settings_pick_up">चैट फिर शुरू करें</string>
-    <string name="suggestion_settings_pick_up_detail">खुली छोड़ी गई चैट के बारे में अगले दिन एक याद दिलावा।</string>
-    <string name="suggestion_settings_try_this">आज़माने के आइडिया</string>
-    <string name="suggestion_settings_try_this_detail">कभी-कभी कोई ऐसी चीज़ जो Senko कर सकता है और आपने अभी तक आज़माई नहीं।</string>
     <string name="suggestion_settings_notifications_off">Senko के लिए सूचनाएँ बंद हैं, इसलिए सुझाव आप तक नहीं पहुँच सकते। उन्हें Android सेटिंग में सूचनाएँ के अंतर्गत चालू करें।</string>
     <string name="document_app_sheets">शीट</string>
     <string name="document_app_slides">स्लाइड</string>

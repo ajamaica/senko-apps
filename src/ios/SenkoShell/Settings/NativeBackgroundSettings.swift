@@ -75,9 +75,7 @@ struct EnhancedBackgroundSettingsView: View {
                 .accessibilityIdentifier("background.suggestions")
                 suggestionToggle(.tomorrowBrief, "Tomorrow's brief", "An evening look at tomorrow's calendar.", "calendar")
                 suggestionToggle(.makeRoutine, "Offer routines", "Suggests a routine when you keep asking for the same thing.", "arrow.triangle.2.circlepath")
-                // direction: absolute (a speech bubble, its tail is not a reading direction)
-                suggestionToggle(.pickUp, "Pick up a chat", "A nudge the next day about a chat you left open.", "bubble.left")
-                suggestionToggle(.tryThis, "Ideas to try", "Now and then, something Senko can do that you haven't tried.", "lightbulb")
+                suggestionToggle(.followUp, "Follow-ups", "Offers help with something you told Senko is coming up.", "calendar.badge.clock")
                 if suggestionsEnabled, model.notificationStatusLoaded, model.notificationAccess.status == .denied {
                     Button {
                         Task { await model.manageNotifications() }

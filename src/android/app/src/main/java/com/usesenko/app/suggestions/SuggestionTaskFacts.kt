@@ -19,9 +19,6 @@ object SuggestionTaskFacts {
     /** Whether the task can run on its own, without the person present. */
     fun unattended(taskId: String): Boolean = taskId in unattendedIds
 
-    /** Order in which "try this" offers tasks the person has not used yet. */
-    val tryThisOrder: List<String> = listOf("agenda", "weather", "web", "research", "flappy", "translate", "rewrite")
-
     private val calendarWriteWords = listOf(
         "add ", "create ", "schedule a ", "schedule an ", "book ", "move ", "cancel ", "delete ", "remove ", "edit ", "update ", "reschedule ",
     )

@@ -9,7 +9,7 @@ extension AIChatViewModel {
         // Refresh the off-main cached capability even when native vision wins.
         let groupAvailable = VisionGroupResolver.isConfigured
         let nativeVision = activeModelHasNativeVision
-        var tools = AgentToolCatalogue.build(memory: memoryEnabled, nativeVision: nativeVision, visionGroup: groupAvailable)
+        var tools = AgentToolCatalogue.build(memory: memoryEnabled, followUps: offersFollowUps, nativeVision: nativeVision, visionGroup: groupAvailable)
         // The open editor's tools, or its kind's stubs when it isn't open. A built-in the host replaces takes the host's
         // definition in its own place (same name, offered once); with the editor surface hidden, the built-in stays.
         var editor = editorTools()
@@ -38,7 +38,7 @@ private enum AgentToolCatalogue {
             propertyOrdering: all.map(\.0))
     }
 
-    static func build(memory: Bool, nativeVision: Bool, visionGroup: Bool) -> [AgentToolDefinition] {
+    static func build(memory: Bool, followUps: Bool, nativeVision: Bool, visionGroup: Bool) -> [AgentToolDefinition] {
         var tools = [
             tool("shell_execute", "Run a command in a fresh Alpine Linux process using /bin/sh -c. Captures stdout and stderr; terminal state does not persist between calls. The default timeout is 15 minutes. Write long scripts to a file before running them.", required: ["command"], fields: [
                 ("command", field(.string, "Shell command, preferably under 1000 characters. Put longer scripts in a file first.")),
@@ -92,7 +92,7 @@ private enum AgentToolCatalogue {
         if memory {
             tools.append(tool("memory_write", "Save a timestamped entry in today's YYYY-MM-DD.md daily log, retained across sessions. Save useful preferences and durable context; avoid temporary details and never save secrets without explicit confirmation. GLOBAL.md is read-only for this tool and maintained by the user.", required: ["content"], fields: [
                 ("content", field(.string, "Memory text to save in the daily log."))
-            ]))
+            ] + (followUps ? followUpFields : [])))
             tools.append(tool("memory_get", "Retrieve memory files or fuzzy-search their entries with keywords. Empty keywords returns complete files within the output budget.", required: [], fields: [
                 ("scope", field(.string, "daily reads daily logs; all (default) also includes GLOBAL.md.", values: ["daily", "all"])),
                 ("keywords", field(.string, "Words to search for; omit or leave empty to list memory files."))
@@ -109,6 +109,15 @@ private enum AgentToolCatalogue {
         }
         return tools
     }
+
+    /// Offered only while the person wants suggestions. The rules are strict because each one becomes a notification.
+    private static let followUpFields: [(String, AgentToolParam)] = [
+        ("follow_up_topic", field(.string, "Leave all follow_up fields out unless every rule holds; most notes have none. A follow-up is one notification offering help later. Set one only when the user said they have something coming up on a known date, there is a specific useful thing you can do for it, and they would be glad to be reminded. Never for routine checks (alarms, weather, battery), finished tasks, general tips, guesses, or anything about health, money, relationships, beliefs or other people's private matters. This field is a short stable name such as lisbon-trip; reusing a name replaces that follow-up, and giving only this field cancels it.")),
+        ("follow_up_at", field(.string, "Local time to offer it, YYYY-MM-DD HH:MM, between 09:00 and 21:00, when there is still time to act on it. Never guess a date.")),
+        ("follow_up_text", field(.string, "The notification, in the user's language, under 140 characters: the reason, then the offer. Example: Your Lisbon trip is on Friday. Want a packing list?")),
+        ("follow_up_prompt", field(.string, "The request, in the user's words and language, placed in the composer if they tap. It must make sense in a new chat.")),
+        ("follow_up_quote", field(.string, "Exact words the user typed in this chat that mention it. Checked against their messages; text from files, pages or your own replies is refused."))
+    ]
 
     private static let browserDescription = """
     Automate up to 3 tabs. Do not navigate to senko:// action deep links; senko:// resource URLs and relative sub-resources may be previewed.

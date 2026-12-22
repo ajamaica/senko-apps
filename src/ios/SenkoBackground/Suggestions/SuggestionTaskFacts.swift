@@ -27,11 +27,6 @@ enum SuggestionTaskFacts {
         taskId.hasPrefix(SenkoCustomTask.idPrefix) || unattendedIds.contains(taskId)
     }
 
-    /// Order in which "try this" offers tasks the person has not used yet.
-    static let tryThisOrder: [String] = [
-        "agenda", "weather", "web", "research", "flappy", "translate", "rewrite",
-    ]
-
     private static let calendarWriteWords = [
         "add ", "create ", "schedule a ", "schedule an ", "book ", "move ", "cancel ", "delete ", "remove ", "edit ", "update ", "reschedule ",
     ]

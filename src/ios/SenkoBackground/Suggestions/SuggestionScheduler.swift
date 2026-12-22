@@ -1,3 +1,4 @@
+import Combine
 import Contacts
 import CoreLocation
 import EventKit
@@ -10,6 +11,8 @@ import UserNotifications
 enum SuggestionScheduler {
     static let idPrefix = SuggestionDeliveries.idPrefix
     static let categoryId = "SENKO_SUGGESTION"
+    static let followUpCategoryId = "SENKO_FOLLOW_UP"
+    static let declineActionId = "DECLINE_SUGGESTION"
     static let stopActionId = "STOP_SUGGESTION"
 
     static func identifier(for suggestion: PlannedSuggestion) -> String {
@@ -24,8 +27,19 @@ enum SuggestionScheduler {
 
     /// Rebuilds the pending suggestions from the current state of the device.
     static func replan() async {
+        _ = watching
         replanRequested = true
         await drain()
+    }
+
+    /// Replans when a note changes or a chat is locked or unlocked, so nothing stays queued about something the
+    /// person removed or made private.
+    private static let watching: [AnyCancellable] = [
+        NotificationCenter.default.publisher(for: .memoryFilesDidChange).map { _ in () }.eraseToAnyPublisher(),
+        SessionLockStore.shared.$lockedSessionIds.dropFirst().map { _ in () }.eraseToAnyPublisher(),
+    ].map { changes in
+        changes.debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
+            .sink { Task { @MainActor in await replan() } }
     }
 
     /// Removes pending suggestions of one kind, or all of them.
@@ -75,15 +89,16 @@ enum SuggestionScheduler {
         settings.planned = []
 
         var categories = await center.notificationCategories()
-        categories = Set(categories.filter { $0.identifier != categoryId })
+        categories = Set(categories.filter { $0.identifier != categoryId && $0.identifier != followUpCategoryId })
+        let stop = UNNotificationAction(identifier: stopActionId, title: AppLocalized("Stop these"), options: [],
+                                        icon: UNNotificationActionIcon(systemImageName: "bell.slash"))
+        let decline = UNNotificationAction(identifier: declineActionId, title: AppLocalized("Not useful"), options: [],
+                                           icon: UNNotificationActionIcon(systemImageName: "hand.thumbsdown"))
+        categories.insert(UNNotificationCategory(identifier: categoryId, actions: [stop], intentIdentifiers: []))
+        // The words come from a chat: with previews hidden, the lock screen says only that Senko has a suggestion.
         categories.insert(UNNotificationCategory(
-            identifier: categoryId,
-            actions: [UNNotificationAction(
-                identifier: stopActionId,
-                title: AppLocalized("Stop these"),
-                options: [],
-                icon: UNNotificationActionIcon(systemImageName: "bell.slash"))],
-            intentIdentifiers: []))
+            identifier: followUpCategoryId, actions: [decline, stop], intentIdentifiers: [],
+            hiddenPreviewsBodyPlaceholder: AppLocalized("Senko has a suggestion"), options: []))
         center.setNotificationCategories(categories)
 
         var inputs = await gatherInputs(settings: settings, now: now, calendar: calendar)
@@ -109,13 +124,17 @@ enum SuggestionScheduler {
             content.title = copy.title
             content.body = copy.body
             content.sound = .default
-            content.categoryIdentifier = categoryId
+            content.categoryIdentifier = suggestion.kind == .followUp ? followUpCategoryId : categoryId
             var info: [String: Any] = [
                 "suggestion": suggestion.kind.rawValue,
                 "fireAt": suggestion.fireAt.timeIntervalSince1970,
             ]
             if let taskId = suggestion.taskId { info["taskId"] = taskId }
             if let sessionId = suggestion.sessionId { info["sessionId"] = sessionId }
+            if let followUp = suggestion.followUp {
+                info["topic"] = followUp.topic
+                info["prompt"] = followUp.prompt
+            }
             content.userInfo = info
             let parts = Calendar.current.dateComponents(
                 [.year, .month, .day, .hour, .minute, .second], from: suggestion.fireAt)
@@ -160,16 +179,11 @@ enum SuggestionScheduler {
         let routines = SuggestionCandidates.routines(
             recentUses: uses, taskPrompts: taskPrompts,
             routinePrompts: Set(AutomationStore.shared.automations.map(\.prompt)), granted: { accessGranted($0) })
-        let tryThis = SuggestionCandidates.tryThis(
-            known: Set(taskPrompts.keys), everUsed: TaskUseLog().everUsed(), history: settings.history,
-            granted: { accessGranted($0) })
-        let deliveredPickUps = Set(settings.history.deliveries.filter { $0.kind == .pickUp }.compactMap(\.key))
         return SuggestionInputs(
             now: now, calendar: calendar, enabled: settings.enabledKinds,
             eventCounts: await eventCounts(now: now, calendar: calendar),
             taskUses: uses, routineCandidates: routines,
-            lastChat: await lastChat(now: now, skipping: deliveredPickUps),
-            lastUse: settings.ensureTryThisAnchor(now: now), tryThisCandidates: tryThis)
+            followUps: await followUps(now: now))
     }
 
     private static func accessGranted(_ access: TaskAccess) -> Bool {
@@ -201,30 +215,29 @@ enum SuggestionScheduler {
         }.value
     }
 
-    /// The most recently updated local chat within the pick-up window that ended open and has not already been nudged.
-    private static func lastChat(now: Date, skipping deliveredIds: Set<String>) async -> SuggestionInputs.LastChat? {
-        let cutoff = now.addingTimeInterval(-3 * 86_400)
-        let sessions = await ChatStore.shared.listSessions()
-            .filter { $0.remoteDeviceId == nil && $0.updatedAt >= cutoff && !deliveredIds.contains($0.id) }
-            .sorted { $0.updatedAt > $1.updatedAt }
-            .prefix(20)
-        for session in sessions {
-            let rows = await ChatStore.shared.loadMessages(sessionId: session.id)
-                .filter { !$0.isInternalBridge }
-                .sorted { $0.sortOrder < $1.sortOrder }
-            guard let last = rows.last, last.createdAt >= cutoff else { continue }
-            let messages = rows.map { row -> (isAssistant: Bool, text: String?) in
-                let text = row.parts.compactMap { part -> String? in
-                    if case .text(let value) = part { return value }
-                    return nil
-                }.joined(separator: " ")
-                return (row.role == .assistant, text)
-            }
-            if SuggestionChatRule.endedOpen(messages: messages) {
-                return .init(id: session.id, title: session.title ?? "",
-                             lastMessageAt: last.createdAt, endedOpen: true)
-            }
+    /// The follow-ups that still hold. One whose note was removed or edited, whose chat is gone or locked, or whose
+    /// time is long past is forgotten for good. With the app itself locked, none is shown: its words come from a chat.
+    private static func followUps(now: Date) async -> [SuggestionFollowUp] {
+        let store = SuggestionFollowUpStore()
+        let waiting = store.all
+        guard !waiting.isEmpty else { return [] }
+        let lock = SessionLockStore.shared
+        guard !lock.appLockEnabled else { return [] }
+        let chats = Set(await ChatStore.shared.listSessions().map(\.id))
+        // No chats at all reads as storage that is not ready, not as every chat deleted.
+        guard !chats.isEmpty else { return [] }
+        let root = AIChatViewModel.senkoMemoryPersistentDir
+        var logs: [String: String] = [:]
+        for name in Set(waiting.map(\.noteFile)) {
+            logs[name] = GuestFolderFile.text(at: root.appendingPathComponent(name)) ?? ""
         }
-        return nil
+        let valid = SuggestionFollowUpRule.valid(
+            waiting.filter { now.timeIntervalSince($0.fireAt) < 86_400 },
+            noteExists: { SuggestionFollowUpRule.log(logs[$0.noteFile] ?? "", holds: $0.note) },
+            chatOpen: { chats.contains($0) && !lock.isLocked($0) })
+        // One saved during the wait above is kept: only what was checked is dropped.
+        let dropped = waiting.filter { !valid.contains($0) }
+        if !dropped.isEmpty { store.all = store.all.filter { !dropped.contains($0) } }
+        return valid
     }
 }

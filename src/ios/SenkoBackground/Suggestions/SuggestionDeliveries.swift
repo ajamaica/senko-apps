@@ -21,7 +21,8 @@ enum SuggestionDeliveries {
             guard !result.contains(kind: suggestion.kind, fireAt: suggestion.fireAt) else { continue }
             result.deliveries.append(.init(
                 kind: suggestion.kind, fireAt: suggestion.fireAt,
-                key: SuggestionHistory.key(kind: suggestion.kind, taskId: suggestion.taskId, sessionId: suggestion.sessionId)))
+                key: SuggestionHistory.key(kind: suggestion.kind, taskId: suggestion.taskId, sessionId: suggestion.sessionId,
+                                           topic: suggestion.followUp?.topic)))
         }
         return result
     }

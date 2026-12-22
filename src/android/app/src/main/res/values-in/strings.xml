@@ -2629,9 +2629,11 @@
         <item quantity="other">Ada %d agenda besok. Mau ringkasannya?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Anda sering meminta “%1$s”. Mau Senko yang mengerjakannya?</string>
-    <string name="suggestion_pick_up_body">Lanjutkan dari terakhir kali?</string>
-    <string name="suggestion_try_this_body">Coba “%1$s”?</string>
     <string name="suggestion_action_stop">Hentikan ini</string>
+    <string name="suggestion_settings_follow_up">Tindak lanjut</string>
+    <string name="suggestion_settings_follow_up_detail">Menawarkan bantuan untuk hal mendatang yang Anda ceritakan kepada Senko.</string>
+    <string name="suggestion_action_not_useful">Tidak berguna</string>
+    <string name="suggestion_hidden_title">Senko punya saran</string>
     <string name="suggestion_card_title">Biarkan Senko memberi saran</string>
     <string name="suggestion_card_body">Notifikasi singkat saat ada hal yang layak dikerjakan. Paling banyak satu per hari.</string>
     <string name="suggestion_card_turn_on">Aktifkan</string>
@@ -2643,10 +2645,6 @@
     <string name="suggestion_settings_brief_detail">Sekilas kalender besok di malam hari.</string>
     <string name="suggestion_settings_routine">Tawarkan rutinitas</string>
     <string name="suggestion_settings_routine_detail">Menyarankan rutinitas saat Anda terus meminta hal yang sama.</string>
-    <string name="suggestion_settings_pick_up">Lanjutkan obrolan</string>
-    <string name="suggestion_settings_pick_up_detail">Pengingat keesokan harinya tentang obrolan yang belum selesai.</string>
-    <string name="suggestion_settings_try_this">Ide untuk dicoba</string>
-    <string name="suggestion_settings_try_this_detail">Sesekali, sesuatu yang bisa dilakukan Senko dan belum Anda coba.</string>
     <string name="suggestion_settings_notifications_off">Notifikasi untuk Senko dimatikan, jadi saran tidak bisa sampai kepada Anda. Aktifkan di pengaturan Android, di bagian Notifikasi.</string>
     <string name="document_app_sheets">Spreadsheet</string>
     <string name="document_app_slides">Slide</string>

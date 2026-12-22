@@ -3160,9 +3160,11 @@
         <item quantity="other">%d dingen morgen. Wil je een overzicht?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Je vraagt vaak om “%1$s”. Zal Senko het voor je doen?</string>
-    <string name="suggestion_pick_up_body">Verdergaan waar je gebleven was?</string>
-    <string name="suggestion_try_this_body">“%1$s” proberen?</string>
     <string name="suggestion_action_stop">Stop deze</string>
+    <string name="suggestion_settings_follow_up">Opvolging</string>
+    <string name="suggestion_settings_follow_up_detail">Biedt hulp bij iets wat eraan komt en waarover je Senko hebt verteld.</string>
+    <string name="suggestion_action_not_useful">Niet nuttig</string>
+    <string name="suggestion_hidden_title">Senko heeft een suggestie</string>
     <string name="suggestion_card_title">Laat Senko suggesties doen</string>
     <string name="suggestion_card_body">Een korte melding als er iets de moeite waard is. Hooguit één per dag.</string>
     <string name="suggestion_card_turn_on">Zet aan</string>
@@ -3174,10 +3176,6 @@
     <string name="suggestion_settings_brief_detail">’s Avonds een blik op de agenda van morgen.</string>
     <string name="suggestion_settings_routine">Routines voorstellen</string>
     <string name="suggestion_settings_routine_detail">Stelt een routine voor als je steeds om hetzelfde vraagt.</string>
-    <string name="suggestion_settings_pick_up">Een chat hervatten</string>
-    <string name="suggestion_settings_pick_up_detail">De volgende dag een seintje over een chat die je open liet.</string>
-    <string name="suggestion_settings_try_this">Ideeën om te proberen</string>
-    <string name="suggestion_settings_try_this_detail">Af en toe iets wat Senko kan en wat je nog niet hebt geprobeerd.</string>
     <string name="suggestion_settings_notifications_off">Meldingen staan uit voor Senko, dus suggesties kunnen je niet bereiken. Zet ze aan in de Android-instellingen, onder Meldingen.</string>
     <string name="document_app_sheets">Spreadsheets</string>
     <string name="document_app_slides">Presentaties</string>

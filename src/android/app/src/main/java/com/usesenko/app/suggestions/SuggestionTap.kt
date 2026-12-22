@@ -29,6 +29,7 @@ object SuggestionTap {
             sessionExists = { id -> id == session },
             usual = usual(app, action),
             label = { app.getString(it.title) },
+            followUpPrompt = { topic -> SuggestionSettings(app).followUps.all.firstOrNull { it.topic == topic }?.prompt },
         )
     }
 
@@ -40,10 +41,6 @@ object SuggestionTap {
             if (!history.isOpenDelivery(kind, action.at, System.currentTimeMillis())) return@synchronized false
             settings.history = history.markTapped(
                 kind, fireAt = action.at, key = SuggestionHistory.deliveryKey(kind, action.taskId, action.sessionId))
-            // Trying a task counts as using it, so "try this" moves on to another one.
-            if (kind == SuggestionKind.TRY_THIS && action.taskId != null) {
-                TaskUseLog(app.getSharedPreferences(SuggestionSettings.FILE, Context.MODE_PRIVATE)).record(action.taskId)
-            }
             true
         }
     }

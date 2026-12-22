@@ -29,7 +29,7 @@ final class SuggestionSchedulerTests: XCTestCase {
     func testTaskSuggestionCarriesTaskId() throws {
         let fireAt = Date(timeIntervalSinceNow: 86_400)
         let request = try XCTUnwrap(SuggestionScheduler.requests(
-            for: [PlannedSuggestion(kind: .tryThis, fireAt: fireAt, taskId: "weather")]).first)
+            for: [PlannedSuggestion(kind: .makeRoutine, fireAt: fireAt, taskId: "weather")]).first)
         XCTAssertEqual(request.content.userInfo["taskId"] as? String, "weather")
     }
 
@@ -47,9 +47,9 @@ final class SuggestionSchedulerTests: XCTestCase {
     func testEnabledKindsOmitsKindTurnedOff() {
         let settings = SuggestionSettings(defaults: makeDefaults())
         settings.enabled = true
-        settings.set(.tryThis, on: false)
-        XCTAssertEqual(settings.enabledKinds, [.tomorrowBrief, .makeRoutine, .pickUp])
-        XCTAssertFalse(settings.isOn(.tryThis))
+        settings.set(.followUp, on: false)
+        XCTAssertEqual(settings.enabledKinds, [.tomorrowBrief, .makeRoutine])
+        XCTAssertFalse(settings.isOn(.followUp))
     }
 
     func testHistoryRoundTrips() {
@@ -62,54 +62,39 @@ final class SuggestionSchedulerTests: XCTestCase {
         XCTAssertEqual(settings.history, history)
     }
 
-    private typealias Row = (isAssistant: Bool, text: String?)
-
-    func testQuestionEndedOpen() {
-        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(false, "hi"), (true, "Shall I go on?")] as [Row]))
-        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "Is it ready؟")] as [Row]))
+    /// A retired kind in stored history still reads, so routines offered before are not offered again.
+    func testHistoryFromBeforeFollowUpsStillReads() throws {
+        let old = Data(#"{"deliveries":[{"kind":"try-this","fireAt":0,"tapped":false,"settled":true},{"kind":"make-routine","fireAt":0,"key":"agenda","tapped":false,"settled":true}],"misses":{},"pausedUntil":{}}"#.utf8)
+        let history = try JSONDecoder().decode(SuggestionHistory.self, from: old)
+        XCTAssertEqual(history.deliveries.map(\.kind), [.tryThis, .makeRoutine])
+        XCTAssertNil(history.declinedTopics)
     }
 
-    func testToolOnlyAssistantRowAfterQuestionStillOpen() {
-        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "Which one?"), (true, nil)] as [Row]))
-    }
-
-    func testUserReplyAfterQuestionIsNotOpen() {
-        XCTAssertFalse(SuggestionChatRule.endedOpen(messages: [(true, "Which one?"), (false, "The first")] as [Row]))
-    }
-
-    func testStatementIsNotOpen() {
-        XCTAssertFalse(SuggestionChatRule.endedOpen(messages: [(true, "Done.")] as [Row]))
-    }
-
-    func testFormattedQuestionEmojiFollowUpAndChoicesCardEndedOpen() {
-        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "**Should I add this to your calendar?**")] as [Row]))
-        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "Want me to go ahead? 😊")] as [Row]))
-        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "Want me to draft that email? Just let me know.")] as [Row]))
-        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "Should I add a reminder? (I can keep it brief.)")] as [Row]))
-        XCTAssertTrue(SuggestionChatRule.endedOpen(messages: [(true, "Pick a flight:\n```choices\n{\"prompt\":\"Which?\",\"options\":[{\"label\":\"8:05 AM\"}]}\n```")] as [Row]))
-        XCTAssertFalse(SuggestionChatRule.endedOpen(messages: [(true, "What is recursion? It is a function calling itself. It requires a base case to stop.")] as [Row]))
-    }
-
-    func testTryThisAnchorPersistsAndClearPauseResetsMisses() {
+    func testClearPauseAndDecline() {
         let settings = SuggestionSettings(defaults: makeDefaults())
-        let first = Date(timeIntervalSince1970: 1_800_000_000)
-        let later = first.addingTimeInterval(3 * 86_400)
-        XCTAssertEqual(settings.ensureTryThisAnchor(now: first), first)
-        XCTAssertEqual(settings.ensureTryThisAnchor(now: later), first)
-
         var history = SuggestionHistory()
-        history.misses["try-this"] = 1
-        history.pausedUntil["try-this"] = later
-        history.pausedUntil["pick-up"] = later
+        history.misses["follow-up"] = 1
+        history.pausedUntil["make-routine"] = Date(timeIntervalSince1970: 1_800_000_000)
         settings.history = history
-
-        settings.clearPause(for: .tryThis)
-        XCTAssertNil(settings.history.misses["try-this"])
-        XCTAssertNil(settings.history.pausedUntil["try-this"])
-        XCTAssertEqual(settings.history.pausedUntil["pick-up"], later)
-
+        settings.decline(topic: "trip")
+        settings.clearPause(for: .followUp)
+        XCTAssertNil(settings.history.misses["follow-up"])
+        XCTAssertNotNil(settings.history.pausedUntil["make-routine"])
         settings.clearPause()
-        XCTAssertNil(settings.history.pausedUntil["pick-up"])
+        XCTAssertTrue(settings.history.pausedUntil.isEmpty)
+        XCTAssertEqual(settings.history.declinedTopics, ["trip"])
+    }
+
+    func testFollowUpRequestCarriesItsWordsTopicAndPrompt() throws {
+        let item = SuggestionFollowUp(topic: "trip", fireAt: Date(timeIntervalSinceNow: 86_400), text: "Your trip is Friday. Want a packing list?",
+                                      prompt: "Make a packing list", note: "n", noteFile: "f", sessionId: "c1")
+        let request = try XCTUnwrap(SuggestionScheduler.requests(
+            for: [PlannedSuggestion(kind: .followUp, fireAt: item.fireAt, followUp: item)]).first)
+        XCTAssertEqual(request.content.body, item.text)
+        XCTAssertEqual(request.content.categoryIdentifier, SuggestionScheduler.followUpCategoryId)
+        XCTAssertEqual(request.content.userInfo["topic"] as? String, "trip")
+        XCTAssertEqual(request.content.userInfo["prompt"] as? String, "Make a packing list")
+        XCTAssertNil(request.content.userInfo["sessionId"])
     }
 
     func testNextPlannedReturnsEarliestFutureSuggestion() {

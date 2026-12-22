@@ -2648,9 +2648,11 @@
         <item quantity="other">Jutro masz %d sprawy. Chcesz podsumowanie?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Często prosisz o „%1$s”. Czy Senko ma to zrobić za Ciebie?</string>
-    <string name="suggestion_pick_up_body">Wrócić do miejsca, w którym skończyłeś?</string>
-    <string name="suggestion_try_this_body">Wypróbować „%1$s”?</string>
     <string name="suggestion_action_stop">Wyłącz takie</string>
+    <string name="suggestion_settings_follow_up">Przypomnienia z rozmów</string>
+    <string name="suggestion_settings_follow_up_detail">Proponuje pomoc w nadchodzącej sprawie, o której wspomniano w rozmowie z Senko.</string>
+    <string name="suggestion_action_not_useful">Nieprzydatne</string>
+    <string name="suggestion_hidden_title">Senko ma propozycję</string>
     <string name="suggestion_card_title">Pozwól Senko proponować</string>
     <string name="suggestion_card_body">Krótkie powiadomienie, gdy jest coś wartego zrobienia. Najwyżej jedno dziennie.</string>
     <string name="suggestion_card_turn_on">Włącz</string>
@@ -2662,10 +2664,6 @@
     <string name="suggestion_settings_brief_detail">Wieczorne spojrzenie na jutrzejszy kalendarz.</string>
     <string name="suggestion_settings_routine">Proponuj rutyny</string>
     <string name="suggestion_settings_routine_detail">Proponuje rutynę, gdy ciągle prosisz o to samo.</string>
-    <string name="suggestion_settings_pick_up">Wróć do czatu</string>
-    <string name="suggestion_settings_pick_up_detail">Następnego dnia przypomnienie o czacie, który zostawiłeś otwarty.</string>
-    <string name="suggestion_settings_try_this">Pomysły do wypróbowania</string>
-    <string name="suggestion_settings_try_this_detail">Od czasu do czasu coś, co Senko potrafi, a czego jeszcze nie próbowałeś.</string>
     <string name="suggestion_settings_notifications_off">Powiadomienia Senko są wyłączone, więc sugestie do Ciebie nie dotrą. Włącz je w ustawieniach Androida, w sekcji Powiadomienia.</string>
     <string name="document_app_sheets">Arkusze</string>
     <string name="document_app_slides">Slajdy</string>

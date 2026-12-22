@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import com.usesenko.app.SenkoApp
 import com.usesenko.app.logging.AppLogger
 import com.usesenko.app.scheduled.ScheduledTaskStore
+import com.usesenko.app.security.AppLock
 import com.usesenko.app.ui.sessions.homeTasks
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -51,7 +52,7 @@ object SuggestionScheduler {
             settings.history = history
             // Copy resolves only while the named task still exists (in-memory list, no I/O).
             val planned = SuggestionPlanner.plan(gathered.copy(enabled = enabled), history)
-                .filter { it.taskId == null || homeTasks.any { task -> task.id == it.taskId } }
+                .filter { it.kind != SuggestionKind.MAKE_ROUTINE || homeTasks.any { task -> task.id == it.taskId } }
             settings.planned = planned.filter { arm(app, it) }
         }
     }
@@ -128,7 +129,6 @@ object SuggestionScheduler {
     /** Everything the planner reads from the device. [SuggestionInputs.enabled] is a placeholder; the caller sets it under the lock. */
     private fun gatherInputs(context: Context, now: Long): SuggestionInputs {
         val zone = ZoneId.systemDefault()
-        val settings = SuggestionSettings(context)
         val log = TaskUseLog(context.getSharedPreferences(SuggestionSettings.FILE, Context.MODE_PRIVATE))
         val uses = log.uses(now - 14 * DAY_MS)
         // First task wins an id clash, as in a lookup by id.
@@ -136,17 +136,11 @@ object SuggestionScheduler {
         val scheduledPrompts = runCatching { ScheduledTaskStore(context).all().map { it.prompt }.toSet() }.getOrDefault(emptySet())
         val hasAccess = { access: TaskAccess -> accessGranted(context, access) }
         val routines = SuggestionCandidates.routines(uses, taskPrompts, scheduledPrompts, hasAccess)
-        // An unlocked read: the history is only used to skip tasks already offered and past pick-ups.
-        val history = settings.history
-        val tryThis = SuggestionCandidates.tryThis(taskPrompts.keys, log.everUsed(), history, hasAccess)
-        val deliveredPickUps = history.deliveries.filter { it.kind == SuggestionKind.PICK_UP }.mapNotNull { it.key }.toSet()
-        val anchor = synchronized(SuggestionSettings.lock) { settings.ensureTryThisAnchor(now) }
         return SuggestionInputs(
             now = now, zone = zone, enabled = emptySet(),
             eventCounts = eventCounts(context, now, zone),
             taskUses = uses, routineCandidates = routines,
-            lastChat = lastChat(context, now, deliveredPickUps),
-            lastUse = anchor, tryThisCandidates = tryThis,
+            followUps = followUps(context, now),
         )
     }
 
@@ -184,28 +178,42 @@ object SuggestionScheduler {
         return SuggestionEventCounts.perDay(instances, today, SuggestionPlanner.HORIZON_DAYS, zone)
     }
 
-    /** The most recently updated chat within the pick-up window that ended open and has not already been nudged. */
-    private fun lastChat(context: Context, now: Long, deliveredIds: Set<String>): LastChat? {
-        val repository = (context.applicationContext as? SenkoApp)?.chatRepositoryOrNull ?: return null
-        val cutoff = now - 3 * DAY_MS
-        return runCatching {
-            runBlocking {
-                val recent = repository.dao.listSessions()
-                    .filter { it.updatedAt >= cutoff && it.id !in deliveredIds }
-                    .sortedByDescending { it.updatedAt }
-                    .take(20)
-                for (session in recent) {
-                    val rows = repository.loadMessages(session.id).sortedBy { it.sortOrder }
-                    val last = rows.lastOrNull() ?: continue
-                    if (last.createdAt < cutoff) continue
-                    val messages = rows.map { SuggestionChatRule.Row(it.role == "assistant", textOf(it.partsJson)) }
-                    if (SuggestionChatRule.endedOpen(messages)) {
-                        return@runBlocking LastChat(session.id, session.title.orEmpty(), last.createdAt, true)
-                    }
-                }
-                null
-            }
-        }.onFailure { AppLogger.warning(TAG, "Last chat read failed: ${it.message}") }.getOrNull()
+    /** The daily log [name], or "" when it is gone or the store is not ready. */
+    private fun noteLog(context: Context, name: String): String =
+        runCatching { (context.applicationContext as? SenkoApp)?.memoryRepository?.readFile(name) }.getOrNull().orEmpty()
+
+    /**
+     * The follow-ups that still hold. One whose note was removed or edited, whose chat is gone, or whose time is long
+     * past is forgotten for good. With the app lock on, none is shown: its words come from a chat.
+     */
+    private fun followUps(context: Context, now: Long): List<SuggestionFollowUp> {
+        val store = SuggestionSettings(context).followUps
+        val waiting = store.all
+        if (waiting.isEmpty() || AppLock.isEnabled(context)) return emptyList()
+        val repository = (context.applicationContext as? SenkoApp)?.chatRepositoryOrNull ?: return emptyList()
+        val chats = runCatching { runBlocking { repository.dao.listSessions().map { it.id }.toSet() } }
+            .onFailure { AppLogger.warning(TAG, "Chat list read failed: ${it.message}") }.getOrNull()
+        // No chats at all reads as storage that is not ready, not as every chat deleted.
+        if (chats.isNullOrEmpty()) return emptyList()
+        val valid = SuggestionFollowUpRule.valid(
+            waiting.filter { now - it.fireAt < 2 * DAY_MS },
+            noteExists = { SuggestionFollowUpRule.logHolds(noteLog(context, it.noteFile), it.note) },
+            chatExists = { it in chats },
+        )
+        // One saved meanwhile is kept: only what was checked is dropped.
+        val dropped = waiting.toSet() - valid.toSet()
+        if (dropped.isNotEmpty()) synchronized(SuggestionSettings.lock) { store.all = store.all.filter { it !in dropped } }
+        return valid
+    }
+
+    /** The last look before a notification is shown: a follow-up whose note went away since planning stays silent. */
+    fun stillHolds(context: Context, s: PlannedSuggestion): Boolean {
+        if (s.kind != SuggestionKind.FOLLOW_UP) return true
+        if (AppLock.isEnabled(context)) return false
+        val settings = SuggestionSettings(context)
+        if (s.taskId in settings.history.declinedTopics) return false
+        val kept = settings.followUps.all.firstOrNull { it.topic == s.taskId && it.text == s.text } ?: return false
+        return SuggestionFollowUpRule.logHolds(noteLog(context, kept.noteFile), kept.note)
     }
 
     private fun textOf(partsJson: String): String? = runCatching {

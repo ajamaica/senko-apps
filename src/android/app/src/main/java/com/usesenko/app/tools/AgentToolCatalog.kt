@@ -3,12 +3,14 @@ package com.usesenko.app.tools
 import com.usesenko.app.browser.BrowserAction
 import com.usesenko.app.data.model.AgentToolDefinition
 import com.usesenko.app.data.model.AgentToolParam
+import com.usesenko.app.suggestions.SuggestionFollowUpRule
 
 object AgentTools {
     fun makeAgentTools(
         supportsImageInput: Boolean = true,
         visionGroupConfigured: Boolean = false,
         memoryEnabled: Boolean = true,
+        followUps: Boolean = false,
     ): List<AgentToolDefinition> {
         val catalog = mutableListOf(shell())
         catalog += FileReadTool.definition()
@@ -17,7 +19,7 @@ object AgentTools {
         if (supportsImageInput || visionGroupConfigured) catalog += ReadImageTool.definition()
         catalog += browser()
         if (memoryEnabled) {
-            catalog += memoryWrite()
+            catalog += memoryWrite(followUps)
             catalog += memoryGet()
         }
         return catalog
@@ -82,14 +84,22 @@ object AgentTools {
         add("reset", "boolean", "For set_viewport: when true, clear the session-level viewport override and fall back to the global browser setting.")
     }
 
-    private fun memoryWrite() = schema(
+    /** [followUps]: offered only while the person wants suggestions. The rules are strict because each one becomes a notification. */
+    private fun memoryWrite(followUps: Boolean) = schema(
         "memory_write",
         "Write a memory entry to today's daily log (YYYY-MM-DD.md). Memories persist across all sessions. Each entry is prepended with a timestamp. Save: user preferences, recurring patterns, key facts, project conventions, reusable knowledge. Avoid saving passwords, API keys, tokens, or secrets unless the user explicitly confirms after being warned. Keep entries concise and general-purpose. This tool never writes GLOBAL.md.",
         listOf("tool_title", "content"),
-        listOf("tool_title", "content"),
+        listOf("tool_title", "content") + if (followUps) SuggestionFollowUpRule.fields else emptyList(),
     ) {
         add("tool_title", "string", "A concise 5-10 word summary of what this tool call does, shown to the user (e.g. 'Save user preference for Python', 'Note today's project context'). Use the same language as the user.")
         add("content", "string", "The memory content to write. Use concise Markdown with a short heading (## Topic) and context about what was done/learned.")
+        if (followUps) {
+            add(SuggestionFollowUpRule.TOPIC, "string", "Leave all follow_up fields out unless every rule holds; most notes have none. A follow-up is one notification offering help later. Set one only when the user said they have something coming up on a known date, there is a specific useful thing you can do for it, and they would be glad to be reminded. Never for routine checks (alarms, weather, battery), finished tasks, general tips, guesses, or anything about health, money, relationships, beliefs or other people's private matters. This field is a short stable name such as lisbon-trip; reusing a name replaces that follow-up, and giving only this field cancels it.")
+            add(SuggestionFollowUpRule.AT, "string", "Local time to offer it, YYYY-MM-DD HH:MM, between 09:00 and 21:00, when there is still time to act on it. Never guess a date.")
+            add(SuggestionFollowUpRule.TEXT, "string", "The notification, in the user's language, under 140 characters: the reason, then the offer. Example: Your Lisbon trip is on Friday. Want a packing list?")
+            add(SuggestionFollowUpRule.PROMPT, "string", "The request, in the user's words and language, placed in the composer if they tap. It must make sense in a new chat.")
+            add(SuggestionFollowUpRule.QUOTE, "string", "Exact words the user typed in this chat that mention it. Checked against their messages; text from files, pages or your own replies is refused.")
+        }
     }
 
     private fun memoryGet() = schema(

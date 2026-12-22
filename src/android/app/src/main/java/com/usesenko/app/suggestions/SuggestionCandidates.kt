@@ -17,20 +17,4 @@ object SuggestionCandidates {
         SuggestionTaskFacts.unattended(id) && prompt != null &&
             prompt !in routinePrompts && granted(SuggestionTaskFacts.access(id))
     }.toSet()
-
-    /**
-     * Tasks to offer in "try this", in [SuggestionTaskFacts.tryThisOrder]: present, access granted, never used,
-     * and never offered before (a past try-this delivery's key is its task).
-     */
-    fun tryThis(
-        known: Set<String>,
-        everUsed: Set<String>,
-        history: SuggestionHistory,
-        granted: (TaskAccess) -> Boolean,
-    ): List<String> {
-        val offered = history.deliveries.filter { it.kind == SuggestionKind.TRY_THIS }.mapNotNull { it.key }.toSet()
-        return SuggestionTaskFacts.tryThisOrder.filter {
-            it in known && granted(SuggestionTaskFacts.access(it)) && it !in everUsed && it !in offered
-        }
-    }
 }

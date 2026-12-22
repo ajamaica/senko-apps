@@ -188,8 +188,8 @@ final class NotificationLocalizationTests: XCTestCase {
         let english: [String: String] = [
             "tomorrow body": "3 things on tomorrow. Want a brief?",
             "routine body": "You often ask for “x”. Want it done for you?",
-            "pick-up body": "Pick up where you left off?",
-            "try body": "Want to try “x”?",
+            "not useful": "Not useful",
+            "hidden": "Senko has a suggestion",
             "stop": "Stop these",
             "tag": "Proactive",
         ]
@@ -199,8 +199,8 @@ final class NotificationLocalizationTests: XCTestCase {
             let actual: [String: String] = [
                 "tomorrow body": AppLocalized("\(count) things on tomorrow. Want a brief?"),
                 "routine body": AppLocalized("You often ask for “\(name)”. Want it done for you?"),
-                "pick-up body": AppLocalized("Pick up where you left off?"),
-                "try body": AppLocalized("Want to try “\(name)”?"),
+                "not useful": AppLocalized("Not useful"),
+                "hidden": AppLocalized("Senko has a suggestion"),
                 "stop": AppLocalized("Stop these"),
                 "tag": AppLocalized("Proactive"),
             ]

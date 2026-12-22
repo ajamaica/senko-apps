@@ -2624,9 +2624,11 @@
         <item quantity="other">พรุ่งนี้มี %d เรื่อง ต้องการสรุปไหม</item>
     </plurals>
     <string name="suggestion_make_routine_body">คุณมักขอ “%1$s” ให้ Senko ทำให้ไหม</string>
-    <string name="suggestion_pick_up_body">ทำต่อจากที่ค้างไว้ไหม</string>
-    <string name="suggestion_try_this_body">ลองใช้ “%1$s” ไหม</string>
     <string name="suggestion_action_stop">หยุดการแจ้งเตือนแบบนี้</string>
+    <string name="suggestion_settings_follow_up">การติดตาม</string>
+    <string name="suggestion_settings_follow_up_detail">เสนอความช่วยเหลือเรื่องที่กำลังจะมาถึงซึ่งคุณบอก Senko ไว้</string>
+    <string name="suggestion_action_not_useful">ไม่มีประโยชน์</string>
+    <string name="suggestion_hidden_title">Senko มีคำแนะนำ</string>
     <string name="suggestion_card_title">ให้ Senko แนะนำ</string>
     <string name="suggestion_card_body">การแจ้งเตือนสั้น ๆ เมื่อมีสิ่งที่ควรทำ อย่างมากวันละหนึ่งครั้ง</string>
     <string name="suggestion_card_turn_on">เปิด</string>
@@ -2638,10 +2640,6 @@
     <string name="suggestion_settings_brief_detail">ดูปฏิทินของพรุ่งนี้ในช่วงเย็น</string>
     <string name="suggestion_settings_routine">เสนอกิจวัตร</string>
     <string name="suggestion_settings_routine_detail">เสนอกิจวัตรเมื่อคุณขอสิ่งเดิมซ้ำ ๆ</string>
-    <string name="suggestion_settings_pick_up">กลับไปที่แชท</string>
-    <string name="suggestion_settings_pick_up_detail">เตือนในวันถัดไปเกี่ยวกับแชทที่คุณทิ้งไว้</string>
-    <string name="suggestion_settings_try_this">ไอเดียให้ลอง</string>
-    <string name="suggestion_settings_try_this_detail">บางครั้งจะแนะนำสิ่งที่ Senko ทำได้ซึ่งคุณยังไม่เคยลอง</string>
     <string name="suggestion_settings_notifications_off">การแจ้งเตือนของ Senko ปิดอยู่ จึงไม่สามารถส่งคำแนะนำถึงคุณได้ เปิดได้ในการตั้งค่า Android ที่ การแจ้งเตือน</string>
     <string name="document_app_sheets">สเปรดชีต</string>
     <string name="document_app_slides">สไลด์</string>

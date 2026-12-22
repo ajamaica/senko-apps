@@ -54,7 +54,7 @@ enum AppleAI {
             // shell's `delay` to hundreds of seconds, and Senko waited that long
             // before running a weather command, so on-device models are shown
             // only the fields they need.
-            let unneeded: Set<String> = ["delay", "timeout", "direction", "max_length", "create_dirs"]
+            let unneeded = Set(["delay", "timeout", "direction", "max_length", "create_dirs"] + SuggestionFollowUpRule.fields)
             let parameters = tool.parameters.filter { !unneeded.contains($0.key) }.mapValues { parameter in
                 AgentToolParam(type: parameter.type, description: String(parameter.description.split(separator: ".").first ?? ""), enumValues: parameter.enumValues)
             }

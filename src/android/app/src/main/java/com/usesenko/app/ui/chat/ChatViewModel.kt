@@ -685,6 +685,7 @@ class ChatViewModel(
             supportsImageInput = currentModelHasNativeVision,
             visionGroupConfigured = VisionGroupResolver.isConfigured(providerRepository, context),
             memoryEnabled = _memoryEnabled.value,
+            followUps = offersFollowUps,
         ),
         run,
     )

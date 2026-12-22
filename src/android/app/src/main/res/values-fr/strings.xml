@@ -2634,9 +2634,11 @@
         <item quantity="other">%d choses demain. Voulez-vous un résumé ?</item>
     </plurals>
     <string name="suggestion_make_routine_body">Vous demandez souvent « %1$s ». Voulez-vous que Senko s’en charge ?</string>
-    <string name="suggestion_pick_up_body">Reprendre là où vous en étiez ?</string>
-    <string name="suggestion_try_this_body">Essayer « %1$s » ?</string>
     <string name="suggestion_action_stop">Arrêter ces suggestions</string>
+    <string name="suggestion_settings_follow_up">Suivis</string>
+    <string name="suggestion_settings_follow_up_detail">Propose de l’aide pour un événement à venir dont vous avez parlé à Senko.</string>
+    <string name="suggestion_action_not_useful">Pas utile</string>
+    <string name="suggestion_hidden_title">Senko a une suggestion</string>
     <string name="suggestion_card_title">Laisser Senko faire des suggestions</string>
     <string name="suggestion_card_body">Une courte notification quand il y a quelque chose à faire. Une par jour au maximum.</string>
     <string name="suggestion_card_turn_on">Activer</string>
@@ -2648,10 +2650,6 @@
     <string name="suggestion_settings_brief_detail">Un aperçu, le soir, de votre agenda de demain.</string>
     <string name="suggestion_settings_routine">Proposer des routines</string>
     <string name="suggestion_settings_routine_detail">Propose une routine quand vous demandez toujours la même chose.</string>
-    <string name="suggestion_settings_pick_up">Reprendre une discussion</string>
-    <string name="suggestion_settings_pick_up_detail">Un rappel le lendemain pour une discussion restée ouverte.</string>
-    <string name="suggestion_settings_try_this">Idées à essayer</string>
-    <string name="suggestion_settings_try_this_detail">De temps en temps, quelque chose que Senko sait faire et que vous n’avez pas encore essayé.</string>
     <string name="suggestion_settings_notifications_off">Les notifications sont désactivées pour Senko, les suggestions ne peuvent donc pas vous parvenir. Activez-les dans les réglages Android, sous Notifications.</string>
     <string name="document_app_sheets">Feuilles</string>
     <string name="document_app_slides">Diapositives</string>

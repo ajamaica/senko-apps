@@ -16,8 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.BatteryFull
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Layers
@@ -186,7 +185,7 @@ private fun SuggestionsGroup(notificationsAllowed: Boolean) {
     val settings = remember(context) { SuggestionSettings(context) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var masterOn by remember { mutableStateOf(settings.enabled) }
-    val kindStates = remember { SuggestionKind.entries.associateWith { mutableStateOf(settings.isOn(it)) } }
+    val kindStates = remember { SuggestionKind.active.associateWith { mutableStateOf(settings.isOn(it)) } }
     fun readCalendarGranted(): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
     var calendarGranted by remember { mutableStateOf(readCalendarGranted()) }
@@ -265,14 +264,12 @@ private fun SuggestionsGroup(notificationsAllowed: Boolean) {
         val kinds = listOf(
             Triple(SuggestionKind.TOMORROW_BRIEF, R.string.suggestion_settings_brief, R.string.suggestion_settings_brief_detail),
             Triple(SuggestionKind.MAKE_ROUTINE, R.string.suggestion_settings_routine, R.string.suggestion_settings_routine_detail),
-            Triple(SuggestionKind.PICK_UP, R.string.suggestion_settings_pick_up, R.string.suggestion_settings_pick_up_detail),
-            Triple(SuggestionKind.TRY_THIS, R.string.suggestion_settings_try_this, R.string.suggestion_settings_try_this_detail),
+            Triple(SuggestionKind.FOLLOW_UP, R.string.suggestion_settings_follow_up, R.string.suggestion_settings_follow_up_detail),
         )
         val icons = mapOf(
             SuggestionKind.TOMORROW_BRIEF to Icons.Outlined.CalendarMonth,
             SuggestionKind.MAKE_ROUTINE to Icons.Outlined.Repeat,
-            SuggestionKind.PICK_UP to Icons.Outlined.ChatBubbleOutline,
-            SuggestionKind.TRY_THIS to Icons.Outlined.Lightbulb,
+            SuggestionKind.FOLLOW_UP to Icons.Outlined.EventAvailable,
         )
         kinds.forEach { (kind, title, detail) ->
             var on by kindStates.getValue(kind)

@@ -46,17 +46,17 @@ class SuggestionSettingsTest {
         assertFalse(settings.enabled)
         assertTrue(settings.enabledKinds.isEmpty())
         // Each kind is on by default, so the master switch alone decides.
-        assertTrue(settings.isOn(SuggestionKind.PICK_UP))
+        assertTrue(settings.isOn(SuggestionKind.FOLLOW_UP))
     }
 
     @Test fun enabledKindsOmitsAKindTurnedOff() {
         settings.enabled = true
-        assertEquals(SuggestionKind.entries.toSet(), settings.enabledKinds)
-        settings.set(SuggestionKind.TRY_THIS, on = false)
-        assertFalse(settings.isOn(SuggestionKind.TRY_THIS))
-        assertEquals(SuggestionKind.entries.toSet() - SuggestionKind.TRY_THIS, settings.enabledKinds)
-        settings.set(SuggestionKind.TRY_THIS, on = true)
-        assertTrue(SuggestionKind.TRY_THIS in settings.enabledKinds)
+        assertEquals(SuggestionKind.active.toSet(), settings.enabledKinds)
+        settings.set(SuggestionKind.FOLLOW_UP, on = false)
+        assertFalse(settings.isOn(SuggestionKind.FOLLOW_UP))
+        assertEquals(SuggestionKind.active.toSet() - SuggestionKind.FOLLOW_UP, settings.enabledKinds)
+        settings.set(SuggestionKind.FOLLOW_UP, on = true)
+        assertTrue(SuggestionKind.FOLLOW_UP in settings.enabledKinds)
         settings.enabled = false
         assertTrue(settings.enabledKinds.isEmpty())
     }
@@ -135,23 +135,31 @@ class SuggestionSettingsTest {
         )
     }
 
-    @Test fun tryThisAnchorPersistsAndClearPauseResetsMisses() {
-        val first = 1_800_000_000_000L
-        val later = first + 3 * 86_400_000L
-        assertEquals(first, settings.ensureTryThisAnchor(first))
-        assertEquals(first, settings.ensureTryThisAnchor(later))
-
+    @Test fun clearPauseResetsMissesAndKeepsWhatWasDeclined() {
+        val later = 1_800_000_000_000L
         settings.history = SuggestionHistory(
-            misses = mapOf("try-this" to 1),
-            pausedUntil = mapOf("try-this" to later, "pick-up" to later),
+            misses = mapOf("follow-up" to 1),
+            pausedUntil = mapOf("follow-up" to later, "make-routine" to later),
         )
-        settings.clearPause(SuggestionKind.TRY_THIS)
-        assertFalse("try-this" in settings.history.misses)
-        assertFalse("try-this" in settings.history.pausedUntil)
-        assertEquals(later, settings.history.pausedUntil["pick-up"])
+        settings.decline("trip")
+        settings.clearPause(SuggestionKind.FOLLOW_UP)
+        assertFalse("follow-up" in settings.history.misses)
+        assertFalse("follow-up" in settings.history.pausedUntil)
+        assertEquals(later, settings.history.pausedUntil["make-routine"])
 
         settings.clearPause()
         assertTrue(settings.history.pausedUntil.isEmpty())
+        assertEquals(setOf("trip"), settings.history.declinedTopics)
+    }
+
+    @Test fun followUpsAreReplacedByTopicAndDeclineRemovesThem() {
+        val trip = SuggestionFollowUp("trip", 1L, "t", "p", "n", "f", "c")
+        settings.followUps.save(trip)
+        settings.followUps.save(trip.copy(fireAt = 2L))
+        settings.followUps.save(trip.copy(topic = "exam"))
+        assertEquals(listOf("trip" to 2L, "exam" to 1L), settings.followUps.all.map { it.topic to it.fireAt })
+        settings.decline("trip")
+        assertEquals(listOf("exam"), settings.followUps.all.map { it.topic })
     }
 
     @Test fun nextPlannedReturnsEarliestFutureSuggestion() {
