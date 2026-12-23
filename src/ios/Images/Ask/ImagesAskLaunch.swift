@@ -7,8 +7,8 @@ import Foundation
 enum ImagesEditorDocuments {
     static let kind = "photos"
 
-    /// The image a document chat asked for with the panel (the latest tap wins). The Images library of the window that
-    /// claims the request takes it as it opens the image (ImagesLibraryView.consumeInbox), so no other window's editor
+    /// The image a document chat asked for with the panel (the latest tap wins). The window that claims the request takes
+    /// it as it opens the image (ImagesEditorModel.open(_:current:coordinator:)), so no other window's editor
     /// sees it and a later manual open never pops the panel.
     private static var pendingAsk: ImagesProjectID?
 
@@ -30,7 +30,7 @@ enum ImagesEditorDocuments {
         return true
     }
 
-    /// The library opening image `id` from its inbox takes the panel request a document chat left for it: true once.
+    /// The screen opening image `id` from its inbox takes the panel request a document chat left for it: true once.
     /// Any other image's request is dropped (it was for a tap this open replaced).
     static func takeAskRequest(for id: ImagesProjectID) -> Bool {
         defer { pendingAsk = nil }

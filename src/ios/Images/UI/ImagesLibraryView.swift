@@ -337,23 +337,7 @@ struct ImagesLibraryView: View {
         guard let url = inbox else { return }
         inbox = nil
         run {
-            let id = try await coordinator.projectID(for:url)
-            // A document chat's tap (ImagesEditorDocuments) wants the panel: taken here, by this window's library only.
-            let ask = ImagesEditorDocuments.takeAskRequest(for: id)
-            // Siri's "crop" and "straighten" open the image on a tool (SenkoPhotoSiri).
-            let tool = SenkoPhotoSiri.takeTool(for: id)
-            if let editor, editor.id == id {
-                if ask { editor.openAsk(withSelection: false) }
-                if let tool { editor.openTool(tool) }
-                return
-            }
-            guard editor == nil else { throw ImagesFailure.busy }
-            let owner = UUID()
-            let snapshot = try await coordinator.open(id, owner:owner)
-            let model = ImagesEditorModel(snapshot:snapshot, owner:owner, coordinator:coordinator)
-            model.askOnAppear = ask
-            if let tool { model.openTool(tool) }
-            editor = model
+            editor = try await ImagesEditorModel.open(url, current: editor, coordinator: coordinator)
         }
     }
     private func export(_ id: ImagesProjectID) {

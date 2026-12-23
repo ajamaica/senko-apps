@@ -781,18 +781,19 @@ class ImagesModel(internal val application: Application, private val storageRoot
     fun openID(id: UUID, ask: Boolean = false) {
         askWhenOpened = if (ask) id else null
         val current = mutable.value.project
-        if (current?.id == id) return
+        if (current?.id == id) { openingID = false; return }
+        openingID = true
         if (current != null) {
             close {
                 // Only once the image really closed: a close dropped while other work runs (the chat's senko-images
                 // mid-edit on it) leaves it open, and trying again would loop. The request is cleared instead.
                 if (mutable.value.project == null) openID(id, ask)
-                else if (askWhenOpened == id) askWhenOpened = null
+                else { openingID = false; if (askWhenOpened == id) askWhenOpened = null }
             }
             return
         }
         // Queued, never dropped: the model's first listing (or the closing image's save) may still be running.
-        queue({ askScope.launch { if (mutable.value.project?.id != id && askWhenOpened == id) askWhenOpened = null } }) {
+        queue({ askScope.launch { openingID = false; if (mutable.value.project?.id != id && askWhenOpened == id) askWhenOpened = null } }) {
             // Something else opened an image meanwhile: that one stays.
             if (session != null) return@queue
             // The catalog checked the file first; a race with a delete reads as the store's own missing-file error.
@@ -1555,6 +1556,9 @@ class ImagesModel(internal val application: Application, private val storageRoot
     var askPicturesOverride: com.usesenko.app.images.ask.ImagesPictureGenerator? = null
     /** A chat-list row opened this image with the panel (ImagesActivity's ask extra): it opens once the image has. */
     var askWhenOpened by mutableStateOf<UUID?>(null)
+    /** [openID] is under way, from its call until the image is open or couldn't open (another image may close first). */
+    var openingID by mutableStateOf(false)
+        private set
     /** Ask's temporary selection channel left on a canvas whose contents couldn't close (see [askLeaveChannel]). */
     private class AskLeftChannel(val project: UUID, val canvas: Long, val channel: String)
     @Volatile private var askLeftChannel: AskLeftChannel? = null

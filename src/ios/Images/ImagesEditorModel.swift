@@ -176,7 +176,7 @@ final class ImagesEditorModel: Identifiable {
     /// The panel's chat is running a message (EditorAskWatch): the Ask button's ring while the panel is minimized.
     private(set) var askWorking = false
     @ObservationIgnored private var askWatch: EditorAskWatch?
-    /// A document chat's tap opened this image: the editor opens the panel as it appears (ImagesLibraryView.consumeInbox).
+    /// A document chat's tap opened this image: the editor opens the panel as it appears (`open(_:current:coordinator:)`).
     @ObservationIgnored var askOnAppear = false
     /// An Ask Senko host holds the image, from Senko's first change in a message until the message ends: `busy` stays
     /// set, so no stroke, key or menu command starts, and the autosave waits; the host's steps go through `askStep`. The
