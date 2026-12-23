@@ -6,9 +6,28 @@ import XCTest
 final class SessionNavigationTests: XCTestCase {
     /// A layout flip in the background (the Duo's switcher snapshots) waits for the return.
     func testLayoutChangesApplyOnlyWhileActive() {
-        XCTAssertTrue(LayoutChangeGate.applies(in: .active))
-        XCTAssertFalse(LayoutChangeGate.applies(in: .inactive))
-        XCTAssertFalse(LayoutChangeGate.applies(in: .background))
+        XCTAssertTrue(LayoutChangeGate.applies(in: .active, chatTerminalOpen: false))
+        XCTAssertFalse(LayoutChangeGate.applies(in: .inactive, chatTerminalOpen: false))
+        XCTAssertFalse(LayoutChangeGate.applies(in: .background, chatTerminalOpen: false))
+    }
+
+    /// Unfolding the Duo rebuilds the chat, which closed a terminal opened from it and ended its shell: the layout
+    /// waits while any such terminal is open in the window.
+    @MainActor
+    func testLayoutWaitsForAChatsTerminal() {
+        let window = SenkoWindowContext(), first = UUID(), second = UUID()
+        func applies() -> Bool { LayoutChangeGate.applies(in: .active, chatTerminalOpen: !window.openChatTerminals.isEmpty) }
+        XCTAssertTrue(applies())
+        window.chatTerminal(first, isOpen: true)
+        window.chatTerminal(first, isOpen: true)
+        window.chatTerminal(second, isOpen: true)
+        XCTAssertFalse(applies())
+        window.chatTerminal(first, isOpen: false)
+        XCTAssertFalse(applies(), "another one is still open")
+        window.chatTerminal(second, isOpen: false)
+        XCTAssertTrue(applies())
+        window.chatTerminal(second, isOpen: false)
+        XCTAssertTrue(applies(), "closing twice changes nothing")
     }
 
     @MainActor
