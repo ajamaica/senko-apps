@@ -121,8 +121,12 @@ enum BackgroundNavigation {
 /// split flip that follows would rebuild the chat on screen twice (a draft
 /// mid-turn lost its view model that way). The return to active applies the
 /// layout the window has then. [T-ios-draft-rebuild]
+///
+/// Nor while a chat's terminal is open: rebuilding the chat closed it and
+/// ended its shell when the Duo was unfolded. It covers the whole window, so
+/// the layout under it can wait until it closes.
 enum LayoutChangeGate {
-    static func applies(in phase: ScenePhase) -> Bool { phase == .active }
+    static func applies(in phase: ScenePhase, chatTerminalOpen: Bool) -> Bool { phase == .active && !chatTerminalOpen }
 
     /// A deferred foreground callback holds an older copy of the view's
     /// environment. Read its owning window when the callback runs, after any

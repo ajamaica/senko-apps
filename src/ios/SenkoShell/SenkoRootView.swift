@@ -154,7 +154,13 @@ struct ContentView: View {
             }
             // Only while active: in the background the window is laid out at the other display's size for a
             // moment (iPhone Duo), and switching layouts rebuilds the chat on screen. The return applies it.
-            .onChange(of: useSplit) { wide in if LayoutChangeGate.applies(in: scenePhase) { changeLayout(wide) } }
+            .onChange(of: useSplit) { wide in
+                if LayoutChangeGate.applies(in: scenePhase, chatTerminalOpen: !windowContext.openChatTerminals.isEmpty) { changeLayout(wide) }
+            }
+            // The change a chat's terminal held back is made once it has closed.
+            .onReceive(windowContext.$openChatTerminals.map(\.isEmpty).removeDuplicates().dropFirst()) { closed in
+                if closed { applyHeldLayout() }
+            }
             .onChange(of: appLanguage) { _ in ViewModelCache.shared.suspendAllForTreeRemount() }
             .onChange(of: scenePhase) { phaseChanged($0) }
     }
@@ -476,6 +482,15 @@ struct ContentView: View {
         else if let id { navigation.switchToSession(id) }
         else { navigation.commitNavigationPath(NavigationPath(), animated: false) }
     }
+    /// Left to the return when the app is in the background: `phaseChanged` applies the layout then.
+    private func applyHeldLayout() {
+        Task { @MainActor in
+            await Task.yield()
+            guard windowContext.openChatTerminals.isEmpty, UIApplication.shared.applicationState == .active else { return }
+            changeLayout(LayoutChangeGate.splitOnReturn(window: windowContext.window,
+                                                       chatOnly: windowRoute?.chatOnly == true))
+        }
+    }
     private func phaseChanged(_ phase: ScenePhase) {
         if phase != .active {
             if heldSplitColumns == nil { heldSplitColumns = (splitColumns, isWideLayout) }
@@ -490,8 +505,10 @@ struct ContentView: View {
             guard UIApplication.shared.applicationState == .active else { return }
             // `useSplit` also reads the captured environment: a late return task
             // must not undo a newer fold/unfold layout with the old display size.
-            changeLayout(LayoutChangeGate.splitOnReturn(window: windowContext.window,
-                                                       chatOnly: windowRoute?.chatOnly == true))
+            if windowContext.openChatTerminals.isEmpty {
+                changeLayout(LayoutChangeGate.splitOnReturn(window: windowContext.window,
+                                                           chatOnly: windowRoute?.chatOnly == true))
+            }
             if let columns = SplitColumnsHold.restore(held: held?.columns, heldWide: held?.wide ?? false,
                                                       current: splitColumns, wide: isWideLayout) {
                 AppLogger(category: "Layout").info("[Layout] restored split columns \(String(describing: splitColumns)) → \(String(describing: columns)) on return")
@@ -717,6 +734,17 @@ struct ContentView: View {
                                            }, onMergeInto: mergeFolders))
     }
 
+    /// An open chat sees the same request and takes it, for a terminal in its own folder. Both opening one left a
+    /// second terminal waiting behind the chat's, shown when that one closed.
+    private func openLinkedTerminal() {
+        Task { @MainActor in
+            await Task.yield()
+            guard deepLink.showTerminal else { return }
+            deepLink.showTerminal = false
+            showTerminal = true
+        }
+    }
+
     private func receiveDeepLinks() {
         guard windowContext.isTarget(origin: nil) else { return }
         if deepLink.pendingSettingsTarget != nil || deepLink.showEnvironmentVariables || deepLink.showPermissions {
@@ -724,7 +752,7 @@ struct ContentView: View {
         }
         if deepLink.pendingRootfsManagement { deepLink.pendingRootfsManagement = false;activeToolSheet = .rootfsManagement }
         if deepLink.showAlarmList { deepLink.showAlarmList = false;showAlarmList = true }
-        if deepLink.showTerminal { deepLink.showTerminal = false;showTerminal = true }
+        if deepLink.showTerminal { openLinkedTerminal() }
         if didInitialLoad, let id = deepLink.pendingSessionId {
             deepLink.pendingSessionId = nil
             if !commands.isSessionHighlighted(id) { navigation.switchToSession(id) }

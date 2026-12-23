@@ -66,7 +66,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
             let atBottom = isAtBottom
             scrollView.contentInset.bottom = max(0, bottomObstruction)
             scrollView.verticalScrollIndicatorInsets.bottom = max(0, bottomObstruction)
-            if atBottom { scrollToBottom() }
+            if atBottom, !isInBackground { scrollToBottom() }
         }
     }
 
@@ -87,8 +87,19 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     private var lastReportedSize: (cols: Int, rows: Int)?
     private var resizeTimer: Timer?
 
-    init(emulator: TerminalEmulator) {
+    /// The app is in the background. Nothing here is visible then, and iOS lays the window out at other sizes for the
+    /// app switcher (on iPhone Duo at the other display's) and ends an app whose main thread is late with that. So
+    /// the screen holds still: no renders, no scrolling, no new grid size. The emulator keeps taking output.
+    private var isInBackground: Bool
+    /// The output was being followed when the app left, so it is followed again on the return, whatever size the
+    /// window comes back with. Cleared once the app is active.
+    private var followsOnReturn = false
+    private var appObservers = Set<AnyCancellable>()
+
+    init(emulator: TerminalEmulator, notifications: NotificationCenter = .default,
+         isInBackground: Bool = UIApplication.shared.applicationState == .background) {
         self.emulator = emulator
+        self.isInBackground = isInBackground
         super.init(frame: .zero)
         backgroundColor = TerminalPalette.defaultBackground
 
@@ -120,6 +131,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
             gesture.delegate = self
             scrollView.addGestureRecognizer(gesture)
         }
+        observeApp(notifications)
         bind()
     }
 
@@ -130,6 +142,37 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         versionObserver = emulator.$version.sink { [weak self] _ in
             MainActor.assumeIsolated { self?.scheduleRender() }
         }
+        scheduleRender()
+    }
+
+    // MARK: Background
+
+    private func observeApp(_ notifications: NotificationCenter) {
+        func on(_ name: Notification.Name, _ action: @escaping @MainActor (TerminalCanvasHostView) -> Void) {
+            notifications.publisher(for: name)
+                .sink { [weak self] _ in MainActor.assumeIsolated { if let self { action(self) } } }
+                .store(in: &appObservers)
+        }
+        on(UIApplication.didEnterBackgroundNotification) { $0.appLeft() }
+        on(UIApplication.willEnterForegroundNotification) { $0.appReturned() }
+        on(UIApplication.didBecomeActiveNotification) { $0.appReturned(); $0.followsOnReturn = false }
+    }
+
+    private func appLeft() {
+        guard !isInBackground else { return }
+        followsOnReturn = hasRendered && isAtBottom
+        isInBackground = true
+        // A size measured on the way out may already be a switcher snapshot's.
+        resizeTimer?.invalidate()
+        resizeTimer = nil
+    }
+
+    /// Draws what arrived meanwhile, at the size the window has now.
+    private func appReturned() {
+        guard isInBackground else { return }
+        isInBackground = false
+        lastLayoutSize = .zero
+        setNeedsLayout()
         scheduleRender()
     }
 
@@ -150,7 +193,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     /// Coalesces every version change into one render, run by the main run
     /// loop (so it also runs inside nested run loops).
     private func scheduleRender() {
-        guard !renderScheduled else { return }
+        guard !renderScheduled, !isInBackground else { return }
         renderScheduled = true
         let wait = renderInterval - (CACurrentMediaTime() - lastRenderEnd)
         if wait > 0.002 {
@@ -176,11 +219,11 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     var isFrozenBySelection: Bool { textView.selectedRange.length > 0 }
 
     func renderNow() {
-        guard !isRendering, !isFrozenBySelection else { return }
+        guard !isRendering, !isFrozenBySelection, !isInBackground else { return }
         isRendering = true
         defer { isRendering = false }
         let started = CACurrentMediaTime()
-        let follow = !hasRendered || isAtBottom
+        let follow = !hasRendered || followsOnReturn || isAtBottom
         if containerCols != emulator.cols {
             // One spare cell so rounding never wraps a full row.
             containerCols = emulator.cols
@@ -321,7 +364,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
             emulator.scrollOffset = back
             cursorView.isHidden = !emulator.cursorVisible || emulator.scrollOffset >= 1
         }
-        if hasRendered, !isRendering { keepWindowOnViewport() }
+        if hasRendered, !isRendering, !isInBackground { keepWindowOnViewport() }
     }
 
     func textViewDidChangeSelection(_ textView: UITextView) {
@@ -331,9 +374,9 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     // MARK: Size reporting
 
     override func layoutSubviews() {
-        let atBottom = hasRendered && isAtBottom
+        let atBottom = hasRendered && (followsOnReturn || isAtBottom)
         super.layoutSubviews()
-        guard bounds.size != lastLayoutSize else { return }
+        guard !isInBackground, bounds.size != lastLayoutSize else { return }
         lastLayoutSize = bounds.size
         if hasRendered { syncDocumentGeometry() }
         if atBottom { scrollToBottom() }
@@ -362,7 +405,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     }
 
     private func reportSize() {
-        guard bounds.width > 0, bounds.height > 0 else { return }
+        guard !isInBackground, bounds.width > 0, bounds.height > 0 else { return }
         let size = metrics.gridSize(fitting: CGSize(width: bounds.width - 2 * Self.padding,
                                                     height: bounds.height - Self.padding))
         if let last = lastReportedSize, last == size { return }
