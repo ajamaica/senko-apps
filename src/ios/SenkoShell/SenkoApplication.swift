@@ -69,18 +69,19 @@ import UIKit
         .defaultSize(width: 1180, height: 780)
         .commands { SenkoWindowCommands() }
 
-        #if targetEnvironment(macCatalyst)
+        // Every app window on macOS; on iPad the ones a screen's window button opens (`opensInWindow`).
         WindowGroup(for: SenkoAppWindowRoute.self) { $route in
             if let route {
                 SenkoAppWindowRoot(route: route)
                     .tracksWindowSize()
+                    #if targetEnvironment(macCatalyst)
                     .textFieldStyle(.plain)
+                    #endif
                     .id(language)
                     .environment(\.locale, language.isEmpty ? .current : Locale(identifier: language))
                     .appDirection(Self.direction(for: language))
             }
         }
         .defaultSize(width: 1060, height: 760)
-        #endif
     }
 }

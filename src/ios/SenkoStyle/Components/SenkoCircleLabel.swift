@@ -6,6 +6,7 @@ struct SenkoCircleLabel: View {
     let symbol: String
     let ember: Bool
     @Environment(\.isInSideRail) private var inSideRail
+    @Environment(\.isInJoinedControl) private var joined
     #if targetEnvironment(macCatalyst)
     @State private var hovered = false
     private static let macDiameter: CGFloat = 32
@@ -13,41 +14,12 @@ struct SenkoCircleLabel: View {
     private static let macHitArea: CGFloat = 36
     #endif
 
-    var window = false
-    init(symbol: String, ember: Bool = false, window: Bool = false) { self.symbol = symbol; self.ember = ember; self.window = window }
-
-    /// Prototype, visual only: every ✕ drawn as Close + "own window" in one control. Not wired: both halves close.
-    private var pairsWithWindow: Bool {
-        #if targetEnvironment(macCatalyst)
-        false
-        #else
-        (symbol == "xmark" || window) && (inSideRail || UIDevice.current.userInterfaceIdiom == .pad)
-        #endif
-    }
-    private static let windowSymbol = "macwindow.on.rectangle"
+    init(symbol: String, ember: Bool = false) { self.symbol = symbol; self.ember = ember }
 
     var body: some View {
-        if pairsWithWindow, inSideRail {
-            VStack(spacing: 0) {
-                railGlyph(symbol)
-                Rectangle().fill(SenkoColor.line).frame(width: SenkoIconSize.rail, height: SenkoBorder.hairline)
-                railGlyph(Self.windowSymbol)
-            }
-            .glassEffect(.regular, in: Capsule())
-            .contentShape(Capsule())
-        } else if pairsWithWindow {
-            HStack(spacing: 0) {
-                barGlyph(symbol)
-                Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.hairline, height: SenkoControl.Circle.glyph)
-                barGlyph(Self.windowSymbol)
-            }
-            // Exactly one circle tall, and never squeezed by the bar.
-            .frame(height: SenkoControl.Circle.diameter)
-            .background(SenkoColor.surface, in: Capsule())
-            .overlay(Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.hairline))
-            .fixedSize()
-            .frame(minHeight: SenkoControl.hitArea)
-            .contentShape(Rectangle())
+        if joined {
+            // One half of a joined control (`SenkoJoinedGlyph`): the control draws the shared surface.
+            SenkoJoinedGlyph(symbol: symbol)
         } else if inSideRail {
             Image(systemName: symbol).sideRailCircle()
         } else {
@@ -73,16 +45,28 @@ struct SenkoCircleLabel: View {
     }
 }
 
-private extension SenkoCircleLabel {
-    func railGlyph(_ name: String) -> some View {
-        Image(systemName: name).font(.system(size: SenkoIconSize.rail, weight: .medium))
-            .foregroundStyle(SenkoColor.ink)
-            .frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
-    }
-    func barGlyph(_ name: String) -> some View {
-        Image(systemName: name).font(.system(size: SenkoControl.Circle.glyph, weight: .regular))
+extension EnvironmentValues {
+    /// True for the buttons of a joined control: two circle buttons sharing one capsule, one circle tall.
+    @Entry var isInJoinedControl = false
+}
+
+/// A glyph of a joined control: a hit area wide, one circle tall, on the control's shared surface.
+struct SenkoJoinedGlyph: View {
+    let symbol: String
+    var body: some View {
+        Image(systemName: symbol).font(.system(size: SenkoControl.Circle.glyph, weight: .regular))
             .foregroundStyle(SenkoColor.ink)
             .frame(width: SenkoControl.hitArea, height: SenkoControl.Circle.diameter)
+            .contentShape(Rectangle())
+    }
+}
+
+/// A bar button's own label, or Close's glyph when the button is half of a joined control.
+struct SenkoJoinedClose<Plain: View>: View {
+    @ViewBuilder var plain: Plain
+    @Environment(\.isInJoinedControl) private var joined
+    var body: some View {
+        if joined { SenkoJoinedGlyph(symbol: "xmark") } else { plain }
     }
 }
 

@@ -52,7 +52,7 @@ private struct SideRailActions<Actions: View>: ViewModifier {
                         .environment(\.layoutDirection, direction)
                         .environment(\.isInSideRail, true)
                         .frame(width: width)
-                        .offset(x: slot.midX - width / 2 - frame.minX, y: slot.minY + topInset + (topInset > 0 ? SenkoControl.hitArea : 0) - frame.minY)
+                        .offset(x: slot.midX - width / 2 - frame.minX, y: slot.minY + topInset - frame.minY)
                         .opacity(isLeaving ? 0 : 1)
                         .allowsHitTesting(!isLeaving)
                 }

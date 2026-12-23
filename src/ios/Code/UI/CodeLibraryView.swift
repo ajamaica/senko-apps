@@ -67,7 +67,7 @@ struct CodeLibraryView: View {
                 .toolbar {
                     // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                     ToolbarItem(placement: .topBarLeading) {
-                        if !sideRail && !isStandaloneWindow { closeButton }
+                        if !sideRail && !isStandaloneWindow { closeButton.opensInWindow(.production) }
                     }.sharedBackgroundVisibility(.hidden)
                     ToolbarItem(placement: .topBarTrailing) {
                         if !sideRail { addMenu }

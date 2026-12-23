@@ -239,12 +239,18 @@ struct ImagesEditorView: View {
                         if !askOnRail {
                             // On the Duo the system moves this plain item into the rail in its own circle: ink there,
                             // not the editor's ember tint, like every other screen's rail ✕ (as the Docs editor's).
-                            ToolbarItemGroup(placement: .topBarLeading) {
+                            ToolbarItem(placement: .topBarLeading) {
                                 if sideRail {
                                     closeButton(Image(systemName: "xmark").foregroundStyle(SenkoColor.ink)).tint(SenkoColor.ink)
-                                    Button {} label: { Image(systemName: "macwindow.on.rectangle").foregroundStyle(SenkoColor.ink) }.tint(SenkoColor.ink)
                                 } else {
-                                    closeButton(SenkoCircleLabel(symbol: "xmark")).buttonStyle(.plain)
+                                    closeButton(SenkoJoinedClose { Image(systemName: "xmark") })
+                                        .opensInWindow(ownsSurface: false, leave: {
+                                            guard await model.close() else { return false }
+                                            onClose()
+                                            return true
+                                        }, route: {
+                                            .images(projectURL: await model.coordinator.projectURL(model.id))
+                                        })
                                 }
                             }
                         }

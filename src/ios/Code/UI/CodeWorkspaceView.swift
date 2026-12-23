@@ -427,6 +427,19 @@ struct CodeWorkspaceView: View {
             }
         } label: { SenkoCircleLabel(symbol: "xmark") }
             .accessibilityLabel(Text("Close project")).accessibilityIdentifier(CodeChrome.Action.close.accessibilityID)
+            .opensInWindow(leave: {
+                guard !closing else { return false }
+                closing = true
+                guard await model.requestClose() else { closing = false; return false }
+                leave()
+                // The project is one window's at a time: the new one opens it once this one has let go.
+                let id = model.project.id
+                for _ in 0..<250 where CodeLiveWorkspaces.isLive(id) { try? await Task.sleep(for: .milliseconds(20)) }
+                return !CodeLiveWorkspaces.isLive(id)
+            }, route: {
+                guard let root = await model.coordinator.root(model.project.id) else { return nil }
+                return .code(projectURL: root)
+            })
     }
 }
 

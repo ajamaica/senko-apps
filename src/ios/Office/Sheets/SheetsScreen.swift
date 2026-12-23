@@ -447,11 +447,22 @@ struct SheetsEditorView: View {
                     if wide {
                         ToolbarItem(placement: .topBarLeading) {
                             // iPhone Duo's rail: the same ink ✕ as every other screen's close there.
+                            let done = doneButton(SenkoJoinedClose {
+                                Image(systemName: hasSideRail ? "xmark" : "checkmark")
+                                    .foregroundStyle(hasSideRail ? AnyShapeStyle(SenkoColor.ink) : AnyShapeStyle(.tint))
+                                    .frame(minWidth: 44, minHeight: 44)
+                            })
+                                .tint(hasSideRail ? SenkoColor.ink : SenkoColor.ember)
                             if hasSideRail {
-                                doneButton(Image(systemName: "xmark").foregroundStyle(SenkoColor.ink)
-                                    .frame(minWidth: 44, minHeight: 44)).tint(SenkoColor.ink)
+                                done
                             } else {
-                                doneButton(SenkoCircleLabel(symbol: "checkmark", window: true)).buttonStyle(.plain)
+                                // Joined with the window button it is ✕, as every app's: the pair reads as a window's
+                                // controls. Saved and closed before the window opens the sheet.
+                                done.opensInWindow(.officeDocument(url: model.url), ownsSurface: false) {
+                                    guard !model.closing, await model.close() else { return false }
+                                    finish()
+                                    return true
+                                }
                             }
                         }
                     } else {
@@ -697,7 +708,7 @@ struct SheetsEditorView: View {
     /// slot; Format, Undo and More (with Redo and Share) go under the panel's two.
     private var railDone: some View {
         // The same ✕ circle as every rail close (`sideRailCircle`).
-        doneButton(SenkoCircleLabel(symbol: "xmark"))
+        doneButton(Image(systemName: "xmark").sideRailCircle())
             .buttonStyle(.plain)
     }
 
