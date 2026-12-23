@@ -478,13 +478,6 @@ final class SenkoWindowContext: ObservableObject {
     var sessionIds: Set<String> = []
     /// The registry this window is tracked by. Replaced in tests.
     var registry = SenkoWindowRegistry.shared
-    /// Terminals on screen here that a chat or a link opened. Their shell ends with their screen, and the screen
-    /// with the chat under it, so the window keeps its layout while one is open (see `LayoutChangeGate`).
-    @Published private(set) var openChatTerminals: Set<UUID> = []
-
-    func chatTerminal(_ id: UUID, isOpen: Bool) {
-        if isOpen { openChatTerminals.insert(id) } else { openChatTerminals.remove(id) }
-    }
 
     /// Replaces the chat this window shows and republishes the list of visible chats.
     func showChat(_ id: String?) {

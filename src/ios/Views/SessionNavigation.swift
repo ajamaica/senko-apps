@@ -122,11 +122,33 @@ enum BackgroundNavigation {
 /// mid-turn lost its view model that way). The return to active applies the
 /// layout the window has then. [T-ios-draft-rebuild]
 ///
-/// Nor while a chat's terminal is open: rebuilding the chat closed it and
-/// ended its shell when the Duo was unfolded. It covers the whole window, so
-/// the layout under it can wait until it closes.
+/// Nor while a screen, sheet or alert is open over the window: Home and the
+/// chat are rebuilt, which closed whatever they had opened (a terminal and its
+/// shell, a photo just taken, a recording) when the Duo was unfolded. The
+/// layout under it waits until it closes.
 enum LayoutChangeGate {
-    static func applies(in phase: ScenePhase, chatTerminalOpen: Bool) -> Bool { phase == .active && !chatTerminalOpen }
+    static func applies(in phase: ScenePhase, covered: Bool) -> Bool { phase == .active && !covered }
+
+    /// Whether anything is presented over the window's own content.
+    @MainActor
+    static func isCovered(_ window: UIWindow?) -> Bool {
+        func presents(_ controller: UIViewController) -> Bool {
+            controller.presentedViewController != nil || controller.children.contains(where: presents)
+        }
+        return window?.rootViewController.map(presents) ?? false
+    }
+
+    /// Returns once nothing covers the window. Closing one screen can open the next (the attachment menu, then the
+    /// camera) or hand its result over, so it must stay uncovered for two checks. False when cancelled.
+    @MainActor
+    static func uncovered(every interval: Duration = .milliseconds(250), isCovered: () -> Bool) async -> Bool {
+        var clear = 0
+        while clear < 2 {
+            do { try await Task.sleep(for: interval) } catch { return false }
+            clear = isCovered() ? 0 : clear + 1
+        }
+        return true
+    }
 
     /// A deferred foreground callback holds an older copy of the view's
     /// environment. Read its owning window when the callback runs, after any

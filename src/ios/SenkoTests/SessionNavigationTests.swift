@@ -6,28 +6,55 @@ import XCTest
 final class SessionNavigationTests: XCTestCase {
     /// A layout flip in the background (the Duo's switcher snapshots) waits for the return.
     func testLayoutChangesApplyOnlyWhileActive() {
-        XCTAssertTrue(LayoutChangeGate.applies(in: .active, chatTerminalOpen: false))
-        XCTAssertFalse(LayoutChangeGate.applies(in: .inactive, chatTerminalOpen: false))
-        XCTAssertFalse(LayoutChangeGate.applies(in: .background, chatTerminalOpen: false))
+        XCTAssertTrue(LayoutChangeGate.applies(in: .active, covered: false))
+        XCTAssertFalse(LayoutChangeGate.applies(in: .inactive, covered: false))
+        XCTAssertFalse(LayoutChangeGate.applies(in: .background, covered: false))
+        XCTAssertFalse(LayoutChangeGate.applies(in: .active, covered: true))
     }
 
-    /// Unfolding the Duo rebuilds the chat, which closed a terminal opened from it and ended its shell: the layout
-    /// waits while any such terminal is open in the window.
+    /// Unfolding the Duo rebuilds Home and the chat, which closed any screen they had opened: the layout waits while
+    /// one is open, also when a controller inside the window's root opened it.
     @MainActor
-    func testLayoutWaitsForAChatsTerminal() {
-        let window = SenkoWindowContext(), first = UUID(), second = UUID()
-        func applies() -> Bool { LayoutChangeGate.applies(in: .active, chatTerminalOpen: !window.openChatTerminals.isEmpty) }
-        XCTAssertTrue(applies())
-        window.chatTerminal(first, isOpen: true)
-        window.chatTerminal(first, isOpen: true)
-        window.chatTerminal(second, isOpen: true)
-        XCTAssertFalse(applies())
-        window.chatTerminal(first, isOpen: false)
-        XCTAssertFalse(applies(), "another one is still open")
-        window.chatTerminal(second, isOpen: false)
-        XCTAssertTrue(applies())
-        window.chatTerminal(second, isOpen: false)
-        XCTAssertTrue(applies(), "closing twice changes nothing")
+    func testWindowIsCoveredWhileSomethingIsPresented() async throws {
+        let host = ChatScreenHost()
+        try await host.waitForScene()
+        defer { host.tearDown() }
+        let window = host.host(Color.clear, width: 390, height: 600)
+        let root = try XCTUnwrap(window.rootViewController)
+        XCTAssertFalse(LayoutChangeGate.isCovered(nil))
+        XCTAssertFalse(LayoutChangeGate.isCovered(window))
+        let child = UIViewController()
+        child.definesPresentationContext = true
+        root.addChild(child)
+        root.view.addSubview(child.view)
+        child.didMove(toParent: root)
+        for (presenter, style) in [(root, UIModalPresentationStyle.fullScreen), (child, .overCurrentContext)] {
+            let screen = UIViewController()
+            screen.modalPresentationStyle = style
+            presenter.present(screen, animated: false)
+            host.settle(window, 0.1)
+            XCTAssertTrue(LayoutChangeGate.isCovered(window))
+            screen.dismiss(animated: false)
+            host.settle(window, 0.1)
+            XCTAssertFalse(LayoutChangeGate.isCovered(window))
+        }
+    }
+
+    /// The attachment menu closes before the camera it opens: the short gap between them doesn't count.
+    @MainActor
+    func testWaitsThroughTheGapBetweenTwoScreens() async {
+        var checks = [true, false, true, true, false, false]
+        let done = await LayoutChangeGate.uncovered(every: .milliseconds(1)) { checks.removeFirst() }
+        XCTAssertTrue(done)
+        XCTAssertTrue(checks.isEmpty)
+    }
+
+    @MainActor
+    func testCancelledWaitAppliesNothing() async {
+        let wait = Task { @MainActor in await LayoutChangeGate.uncovered(every: .milliseconds(5)) { true } }
+        wait.cancel()
+        let done = await wait.value
+        XCTAssertFalse(done)
     }
 
     @MainActor
