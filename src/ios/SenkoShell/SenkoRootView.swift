@@ -47,6 +47,8 @@ struct ContentView: View {
     /// re-opened the last chat on top of itself.
     @State private var startedInitialLoad = false
     /// Column visibility and layout when the scene last left `.active`; see `SplitColumnsHold`.
+    /// Waits for the screen over the window to close (`holdLayout`).
+    @State private var heldLayout: Task<Void, Never>?
     @State private var heldSplitColumns: (columns: NavigationSplitViewVisibility, wide: Bool)?
     @State private var consumedQuickActionTrigger = 0
     @State private var previousSelectedSessionId: String?
@@ -155,11 +157,9 @@ struct ContentView: View {
             // Only while active: in the background the window is laid out at the other display's size for a
             // moment (iPhone Duo), and switching layouts rebuilds the chat on screen. The return applies it.
             .onChange(of: useSplit) { wide in
-                if LayoutChangeGate.applies(in: scenePhase, chatTerminalOpen: !windowContext.openChatTerminals.isEmpty) { changeLayout(wide) }
-            }
-            // The change a chat's terminal held back is made once it has closed.
-            .onReceive(windowContext.$openChatTerminals.map(\.isEmpty).removeDuplicates().dropFirst()) { closed in
-                if closed { applyHeldLayout() }
+                let covered = LayoutChangeGate.isCovered(windowContext.window)
+                if LayoutChangeGate.applies(in: scenePhase, covered: covered) { changeLayout(wide) }
+                else if covered { holdLayout() }
             }
             .onChange(of: appLanguage) { _ in ViewModelCache.shared.suspendAllForTreeRemount() }
             .onChange(of: scenePhase) { phaseChanged($0) }
@@ -475,6 +475,7 @@ struct ContentView: View {
         guard wide != isWideLayout else { return }
         AppLogger(category: "Layout").info("[Layout] split=\(wide) window=\(Int(windowSize.width))x\(Int(windowSize.height)) phase=\(String(describing: scenePhase))")
         let id = visibleSession
+        if DraftSessionID.isDraft(id) { ViewModelCache.shared.keepDraftThroughRebuild(id) }
         navigation.isWideLayout = wide
         // Unfolding the Duo (or widening a window) always opens both panes; a
         // hide left over from an earlier wide stint or the resize mustn't stick.
@@ -482,13 +483,15 @@ struct ContentView: View {
         else if let id { navigation.switchToSession(id) }
         else { navigation.commitNavigationPath(NavigationPath(), animated: false) }
     }
-    /// Left to the return when the app is in the background: `phaseChanged` applies the layout then.
-    private func applyHeldLayout() {
-        Task { @MainActor in
-            await Task.yield()
-            guard windowContext.openChatTerminals.isEmpty, UIApplication.shared.applicationState == .active else { return }
-            changeLayout(LayoutChangeGate.splitOnReturn(window: windowContext.window,
-                                                       chatOnly: windowRoute?.chatOnly == true))
+    /// Applies the window's layout once the screen open over it has closed. Left to the return when the app is in the
+    /// background then: `phaseChanged` applies the layout.
+    private func holdLayout() {
+        heldLayout?.cancel()
+        heldLayout = Task { @MainActor in
+            let window = windowContext
+            guard await LayoutChangeGate.uncovered(isCovered: { LayoutChangeGate.isCovered(window.window) }),
+                  UIApplication.shared.applicationState == .active else { return }
+            changeLayout(LayoutChangeGate.splitOnReturn(window: window.window, chatOnly: windowRoute?.chatOnly == true))
         }
     }
     private func phaseChanged(_ phase: ScenePhase) {
@@ -505,7 +508,9 @@ struct ContentView: View {
             guard UIApplication.shared.applicationState == .active else { return }
             // `useSplit` also reads the captured environment: a late return task
             // must not undo a newer fold/unfold layout with the old display size.
-            if windowContext.openChatTerminals.isEmpty {
+            if LayoutChangeGate.isCovered(windowContext.window) {
+                holdLayout()
+            } else {
                 changeLayout(LayoutChangeGate.splitOnReturn(window: windowContext.window,
                                                            chatOnly: windowRoute?.chatOnly == true))
             }

@@ -63,4 +63,24 @@ final class ViewModelCacheDraftReuseTests: XCTestCase {
         XCTAssertTrue(other.isNew)
         XCTAssertNil(other.vm.sessionId)
     }
+
+    /// Unfolding the Duo rebuilds a new chat's screen: what was typed must still be there.
+    func testRebuiltDraftViewKeepsWhatWasTyped() {
+        let draft = DraftSessionID.make()
+        var first: CachedViewModel? = CachedViewModel(sessionId: nil, draftId: draft)
+        first?.vm.inputText = "half a question"
+        cache.keepDraftThroughRebuild(draft)
+        first = nil
+        let rebuilt = CachedViewModel(sessionId: nil, draftId: draft)
+        XCTAssertFalse(rebuilt.isNew)
+        XCTAssertEqual(rebuilt.vm.inputText, "half a question")
+    }
+
+    func testLeavingANewChatDropsIt() {
+        let draft = DraftSessionID.make()
+        autoreleasepool { CachedViewModel(sessionId: nil, draftId: draft).vm.inputText = "gone" }
+        let deadline = Date().addingTimeInterval(2)
+        while cache.get(forDraft: draft) != nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+        XCTAssertNil(cache.get(forDraft: draft))
+    }
 }

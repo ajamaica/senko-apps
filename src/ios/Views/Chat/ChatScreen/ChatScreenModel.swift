@@ -27,7 +27,7 @@ final class CachedViewModel: ObservableObject {
                 DispatchQueue.main.async { [weak self] in self?.objectWillChange.send() }
                 return
             }
-            let draft = ViewModelCache.shared.createDraft()
+            let draft = draftId.map(ViewModelCache.shared.createDraft(id:)) ?? ViewModelCache.shared.createDraft()
             vm = draft
             isNew = true
             cacheLogger.info("🔑DRAFT CachedViewModel.init DRAFT vm=\(draft.vmInstanceId)")

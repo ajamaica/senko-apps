@@ -263,6 +263,9 @@ final class ViewModelCache {
     private var draftAliases: [String: String] = [:]
     /// Draft view models of documents that have no chat yet, until their first send.
     private var documentDrafts: [String: AIChatViewModel] = [:]
+    private struct UnsentDraft { weak var model: AIChatViewModel? }
+    /// New chats on screen that were never sent, by draft id. Weak: leaving one drops it.
+    private var unsentDrafts: [String: UnsentDraft] = [:]
     /// Document key to the session its cached view model holds. Filled when a draft
     /// is cached, so a lookup whose store read started before the first send still finds it.
     private var documentSessions: [String: String] = [:]
@@ -339,7 +342,7 @@ final class ViewModelCache {
     }
 
     func get(forDraft draftId: String) -> AIChatViewModel? {
-        guard let sessionId = draftAliases[draftId] else { return nil }
+        guard let sessionId = draftAliases[draftId] else { return unsentDrafts[draftId]?.model }
         guard let model = models[sessionId] else {
             draftAliases.removeValue(forKey: draftId)
             return nil
@@ -361,6 +364,24 @@ final class ViewModelCache {
 
     func createDraft() -> AIChatViewModel { AIChatViewModel() }
 
+    /// A new chat's model, found again by its draft id for as long as something holds it.
+    func createDraft(id: String) -> AIChatViewModel {
+        let model = createDraft()
+        unsentDrafts = unsentDrafts.filter { $0.value.model != nil }
+        unsentDrafts[id] = UnsentDraft(model: model)
+        return model
+    }
+
+    /// Holds a new chat's model while its screen is rebuilt for another layout, so what was typed and attached stays.
+    /// The rebuilt screen holds it from then on.
+    func keepDraftThroughRebuild(_ id: String?) {
+        guard let id, let model = unsentDrafts[id]?.model else { return }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            withExtendedLifetime(model) {}
+        }
+    }
+
     func cacheDraft(_ vm: AIChatViewModel, sessionId: String) {
         models[sessionId] = vm
         if let ref = vm.documentRef {
@@ -370,7 +391,10 @@ final class ViewModelCache {
         }
         // Recorded here, not read from `vm.draftId` at lookup time: a view that
         // opens the chat by its real id resets `vm.draftId` to nil.
-        if let draftId = vm.draftId { draftAliases[draftId] = sessionId }
+        if let draftId = vm.draftId {
+            draftAliases[draftId] = sessionId
+            unsentDrafts.removeValue(forKey: draftId)
+        }
         touch(sessionId)
         evict(to: 6)
     }

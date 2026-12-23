@@ -15,9 +15,6 @@ struct LinuxTerminalView: View {
 
     @StateObject private var model: LinuxTerminalViewModel
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.senkoWindow) private var window
-    /// This screen in its window's `openChatTerminals`. A kept terminal isn't listed: it outlives its screen.
-    @State private var chatTerminalID = UUID()
     /// Height of the screen area (keyboard ignored) and of the part above the
     /// key bar that stays visible; the difference is what the keyboard covers.
     @State private var canvasHeight: CGFloat = 0
@@ -45,9 +42,6 @@ struct LinuxTerminalView: View {
             sessionId: nil, initCommand: nil, runtime: session.screenRuntime, emulator: session.emulator,
             answersEmulator: false))
     }
-
-    /// The shell ends when this screen goes (it isn't a kept terminal's).
-    private var ownsShell: Bool { title == nil }
 
     private var shownTitle: Text { title.map { Text(verbatim: $0) } ?? Text("Terminal") }
 
@@ -87,12 +81,10 @@ struct LinuxTerminalView: View {
             }
             .onAppear {
                 SenkoOpenURLBroker.shared.terminalVisible = true
-                if ownsShell { window?.chatTerminal(chatTerminalID, isOpen: true) }
                 model.startIfNeeded()
             }
             .onDisappear {
                 SenkoOpenURLBroker.shared.terminalVisible = false
-                window?.chatTerminal(chatTerminalID, isOpen: false)
                 model.cancelStartup()
                 onClose?()
             }
