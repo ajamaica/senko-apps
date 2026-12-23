@@ -72,6 +72,7 @@ import CoreSpotlight
         }
             .background(SenkoWindowReader(context: windowContext).frame(width: 0, height: 0))
             .environment(\.senkoWindow, windowContext)
+            .environment(\.opensSeparateWindows, LaunchWindowState.supportsMultipleWindows)
             .overlay(alignment: .top) { BackgroundInterruptionNotice() }
             .overlay(alignment: .top) { AudioPiPCapsule() }
             .sheet(item: Binding(get: { owned("confirmation", confirmation.pending) }, set: { _ in })) { _ in
@@ -148,10 +149,16 @@ import CoreSpotlight
             gallery
         } else if let file = DocsPrototypeScreen.launchRequest, !presentation.docsPrototypeClosed {
             DocsPrototypeScreen(file: file) { presentation.docsPrototypeClosed = true }
-        } else { ContentView(windowRoute: $windowRoute, windowContext: windowContext) }
+        } else { ContentView(windowRoute: shownRoute, windowContext: windowContext) }
         #else
-        ContentView(windowRoute: $windowRoute, windowContext: windowContext)
+        ContentView(windowRoute: shownRoute, windowContext: windowContext)
         #endif
+    }
+
+    /// What ContentView reads and writes: the saved route, made plain where a second window can't show.
+    private var shownRoute: Binding<SenkoWindowRoute?> {
+        Binding(get: { LaunchWindowPolicy.shown(windowRoute, supportsMultipleWindows: LaunchWindowState.supportsMultipleWindows) },
+                set: { windowRoute = $0 })
     }
 
     private func resolveLaunch() async {

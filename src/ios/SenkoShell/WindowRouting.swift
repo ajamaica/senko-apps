@@ -147,6 +147,10 @@ extension EnvironmentValues {
     /// True when an app screen (Files, Browser, Office, Production, Terminal, Voice, etc.)
     /// is hosted in its own standalone macOS window rather than an iOS full-screen cover.
     @Entry var senkoIsStandaloneWindow = false
+    /// Whether this device shows Senko in more than one window (iPad and Mac). SwiftUI's own
+    /// `supportsMultipleWindows` is also true on iPhone Duo, which shows one window: a second one
+    /// there replaces the app with a chat that has no way back to Home.
+    @Entry var opensSeparateWindows = false
     /// Closes the current standalone macOS app window when invoked.
     @Entry var senkoCloseWindow: (@MainActor () -> Void)? = nil
 }
