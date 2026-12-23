@@ -5,12 +5,17 @@ extension EnvironmentValues {
 }
 
 /// Presentation belongs to the window, so Home reconstruction on iPad rotation
-/// does not discard the editor. Cards and agent `open` use this same entry point.
+/// does not discard the editor. Home opens the library; an image asked for by itself (a chat-list row,
+/// a card, the agent's `open`) opens straight in its editor, or in the library when that is already up.
 struct ImagesPresenter: ViewModifier {
+    private enum Screen: String, Identifiable {
+        case library, project
+        var id: String { rawValue }
+    }
     @ObservedObject private var links = DeepLinkCoordinator.shared
     @Environment(\.senkoWindow) private var window
     @Environment(\.openWindow) private var openWindow
-    @State private var showing = false
+    @State private var screen: Screen?
     @State private var inbox: URL?
     /// While App Lock is on, an agent's or card's open waits, and shows once after unlock (R5b).
     @State private var gate = OfficePresentationGate()
@@ -20,7 +25,7 @@ struct ImagesPresenter: ViewModifier {
                 #if targetEnvironment(macCatalyst)
                 gate.run("images") { openWindow(value: SenkoAppWindowRoute.images(projectURL: nil)) }
                 #else
-                gate.run("images") { showing = true }
+                gate.run("images") { if screen == nil { screen = .library } }
                 #endif
             }
             .onReceive(links.$pendingImageProject) { url in
@@ -30,14 +35,17 @@ struct ImagesPresenter: ViewModifier {
                     openWindow(value: SenkoAppWindowRoute.images(projectURL: url))
                     #else
                     inbox = url
-                    showing = true
+                    if screen == nil { screen = .project }
                     #endif
                 }
             }
             .releasesHeldPresentations(gate)
             .background {
-                Color.clear.fullScreenCover(isPresented:$showing, onDismiss:{ links.pendingImageProject = nil }) {
-                    ImagesLibraryView(inbox:$inbox)
+                Color.clear.fullScreenCover(item: $screen, onDismiss: { links.pendingImageProject = nil }) { screen in
+                    switch screen {
+                    case .library: ImagesLibraryView(inbox: $inbox)
+                    case .project: ImagesProjectScreen(inbox: $inbox) { self.screen = nil }
+                    }
                 }
             }
     }

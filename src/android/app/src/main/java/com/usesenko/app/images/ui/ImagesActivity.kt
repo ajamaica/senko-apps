@@ -14,8 +14,21 @@ import com.usesenko.app.images.ImagesFold
 import com.usesenko.app.images.ImagesLayout
 import com.usesenko.app.ui.theme.SenkoTheme
 
-/** A real Activity window keeps picker, keyboard and folding coordinates in one window. */
+/**
+ * A real Activity window keeps picker, keyboard and folding coordinates in one window. It shows one image asked for by
+ * itself (a chat-list row, a card, the agent's `open`): closing the image finishes it, back to where it was asked for.
+ * The library is Home's (ProductionScreen).
+ */
 class ImagesActivity : ComponentActivity() {
+    /** Opened for an image; without one (tests) the activity shows the library. */
+    private var singleImage = false
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_SINGLE, singleImage)
+        ImagesModel.get(application).state.value.project?.let { outState.putString(EXTRA_PROJECT, it.id.toString()) }
+    }
+
     /** The hardware keyboard's helper (Meta+/): the editor's shortcuts (ImagesKeys), while an image is open. */
     override fun onProvideKeyboardShortcuts(data: MutableList<android.view.KeyboardShortcutGroup>, menu: android.view.Menu?, deviceId: Int) {
         super.onProvideKeyboardShortcuts(data, menu, deviceId)
@@ -28,7 +41,15 @@ class ImagesActivity : ComponentActivity() {
         val model = ImagesModel.get(application)
         fakeAsk(model)
         val project = intent.getStringExtra(EXTRA_PROJECT)?.let { runCatching { java.util.UUID.fromString(it) }.getOrNull() }
-        if (project != null && savedInstanceState == null) model.openID(project, ask = intent.getBooleanExtra(EXTRA_ASK, false))
+        if (savedInstanceState == null) {
+            singleImage = project != null || model.state.value.project != null
+            if (project != null) model.openID(project, ask = intent.getBooleanExtra(EXTRA_ASK, false))
+        } else {
+            singleImage = savedInstanceState.getBoolean(STATE_SINGLE)
+            // After the process was killed the shared model is empty: the image opens again.
+            val shown = savedInstanceState.getString(EXTRA_PROJECT)?.let { java.util.UUID.fromString(it) } ?: project
+            if (singleImage && shown != null && model.state.value.project == null && !model.openingID) model.openID(shown)
+        }
         setContent {
             val folds = rememberImagesFolds()
             // The hinges the panes avoid: separating or occluding folds (as before). A half-open one lying across the
@@ -36,7 +57,7 @@ class ImagesActivity : ComponentActivity() {
             val hinges = remember(folds) { folds.filter { it.separating }.map { it.fold.bounds } }
             // Settings › Appearance, as Slides and Sheets (not only the system's theme).
             SenkoTheme(darkTheme = com.usesenko.app.ui.theme.senkoAppDarkTheme()) {
-                ImagesScreen(model, hinges, folds.map { it.fold }) { finish() }
+                ImagesScreen(model, hinges, folds.map { it.fold }, singleImage = singleImage) { finish() }
                 com.usesenko.app.ui.chat.OffloadPermissionHost()
             }
         }
@@ -60,6 +81,7 @@ class ImagesActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_PROJECT = "project"
         private const val EXTRA_ASK = "ask"
+        private const val STATE_SINGLE = "singleImage"
         const val EXTRA_FAKE_ASK = "imagesAskFake"
 
         /**

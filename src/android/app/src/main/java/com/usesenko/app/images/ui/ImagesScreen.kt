@@ -134,9 +134,17 @@ import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.components.SenkoMenuTrailing
 import com.usesenko.app.ui.components.SenkoMenuTone
 
+/** Images: the library and, over it, the open image. With [singleImage] (ImagesActivity) only the image: closing it is [onClose]. */
 @Composable
-fun ImagesScreen(model: ImagesModel, hinges: List<ImagesLayout.Rect>, folds: List<ImagesFold> = emptyList(), switcher: (@Composable () -> Unit)? = null, onClose: () -> Unit) {
+fun ImagesScreen(model: ImagesModel, hinges: List<ImagesLayout.Rect>, folds: List<ImagesFold> = emptyList(), switcher: (@Composable () -> Unit)? = null,
+    singleImage: Boolean = false, onClose: () -> Unit) {
     val state by model.state.collectAsState()
+    // The image closed (or was deleted): there is no library to go back to. Not while one opens, nor over an error, which
+    // stays until it is dismissed. The model's own state is read: the collected one can be a frame behind [openingID].
+    LaunchedEffect(singleImage, state.project == null, state.error == null, model.openingID) {
+        val now = model.state.value
+        if (singleImage && now.project == null && now.error == null && !model.openingID) onClose()
+    }
     val context = LocalContext.current
     var addingLayer by remember { mutableStateOf(false) }
     var creatingImage by rememberSaveable { mutableStateOf(false) }
@@ -257,13 +265,13 @@ fun ImagesScreen(model: ImagesModel, hinges: List<ImagesLayout.Rect>, folds: Lis
                     if (state.project == null) {
                         // Office's bar: the X on the left, one + menu on the right, then the large title.
                         SenkoNavigationBar(
-                            title = { Text(stringResource(R.string.home_images_title)) },
+                            title = { if (!singleImage) Text(stringResource(R.string.home_images_title)) },
                             insetTop = false,
                             navigationIcon = { com.usesenko.app.ui.components.SenkoCloseButton(onClose, Modifier.testTag("images.close"), enabled = !state.busy) },
                         ) {
                             // One + menu, like Office: new first, then the imports.
                             var addMenu by remember { mutableStateOf(false) }
-                            Box {
+                            if (!singleImage) Box {
                                 com.usesenko.app.ui.components.SenkoCircleButton(Icons.Outlined.Add, stringResource(R.string.images_new_or_import), { addMenu = true }, Modifier.testTag("images.library.add"), enabled = !state.busy)
                                 SenkoMenu(addMenu, { addMenu = false }) {
                                     SenkoMenuItem(
@@ -297,7 +305,7 @@ fun ImagesScreen(model: ImagesModel, hinges: List<ImagesLayout.Rect>, folds: Lis
                                 SenkoActionSize.Compact, modifier = Modifier.testTag("images.error.dismiss"))
                         }
                     }
-                    if (state.project == null) Library(state, model, creatingImage, { creatingImage = it }) { photos -> chooseImage(false, photos) }
+                    if (state.project == null) { if (!singleImage) Library(state, model, creatingImage, { creatingImage = it }) { photos -> chooseImage(false, photos) } }
                     else {
                         // The layout is a pure function of the pane (ImagesEditorLayout); the soft keyboard's share of the
                         // height is added back, so typing never flips wide to compact.

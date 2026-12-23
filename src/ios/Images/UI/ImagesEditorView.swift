@@ -312,7 +312,7 @@ struct ImagesEditorView: View {
         .task { await model.observe() }
         .onAppear {
             askTeardown.model = model
-            // A document chat tapped in the chat list opened the image here with Ask Senko's panel (ImagesLibraryView).
+            // A document chat tapped in the chat list opened the image here with Ask Senko's panel (ImagesProjectScreen).
             if model.askOnAppear {
                 model.askOnAppear = false
                 model.openAsk(withSelection: false)

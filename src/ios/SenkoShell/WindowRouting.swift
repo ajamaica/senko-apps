@@ -367,8 +367,11 @@ struct SenkoAppWindowRoot: View {
                 openWindow(value: SenkoAppWindowRoute.terminal(keptId: terminalId, sessionId: nil, initCommand: nil))
             }
 
-        case .images:
-            ImagesLibraryView(inbox: $imagesInbox)
+        case .images(let url):
+            Group {
+                if url == nil { ImagesLibraryView(inbox: $imagesInbox) }
+                else { ImagesProjectScreen(inbox: $imagesInbox) { dismissWindow() } }
+            }
                 .onDisappear { DeepLinkCoordinator.shared.pendingImageProject = nil }
 
         case .videos:
