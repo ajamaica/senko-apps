@@ -15,7 +15,8 @@ final class StyleGalleryTests: XCTestCase {
         XCTAssertEqual(Set(StyleGalleryView.typeRoles), Set(types.keys))
         // The expected order is the spec; the gallery renders one section per case of this same list.
         XCTAssertEqual(StyleGalleryView.componentNames, [
-            "SenkoActionButton", "SenkoCircleButton", "SenkoCloseButton", "SenkoIconButton", "SenkoChip",
+            "SenkoActionButton", "SenkoCircleButton", "SenkoCloseButton", "SenkoJoinedControl", "SenkoIconButton",
+            "SenkoChip",
             "SenkoModeControl", "SenkoSegmented", "SenkoMenu", "SenkoSliderRow", "SenkoField", "SenkoSearchField",
             "SenkoSheetScaffold", "SenkoAdjustRuler", "senkoQuickEditBar", "SenkoDialog", "SenkoEmptyState", "SenkoSectionEmpty", "SenkoSectionHeader",
             "SenkoSpinner", "SenkoProgressBar", "SenkoBanner", "SenkoPassingNote", "SenkoBadge", "senkoCard",

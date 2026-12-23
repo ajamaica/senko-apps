@@ -52,26 +52,8 @@ private struct OpensInWindow: ViewModifier {
                 content
             }
         } else if Self.deviceOpensWindows, !inSideRail {
-            let pair = HStack(spacing: 0) {
-                content.buttonStyle(.plain).environment(\.isInJoinedControl, true)
-                Rectangle().fill(SenkoColor.line)
-                    .frame(width: SenkoBorder.hairline, height: SenkoControl.Circle.glyph)
-                    .accessibilityHidden(true)
-                Button { open() } label: { SenkoJoinedGlyph(symbol: "macwindow.on.rectangle") }
-                    .buttonStyle(.plain)
-                    .disabled(leaving)
-                    .accessibilityLabel("Open in new window")
-                    .accessibilityIdentifier("window.open")
-            }
-                .frame(height: SenkoControl.Circle.diameter)
-                .fixedSize()
-            if ownsSurface {
-                pair.background(SenkoColor.surface, in: Capsule())
-                    .overlay(Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.hairline))
-                    .frame(minHeight: SenkoControl.hitArea)
-            } else {
-                pair
-            }
+            SenkoJoinedControl("macwindow.on.rectangle", label: "Open in new window", identifier: "window.open",
+                               ownsSurface: ownsSurface, action: open) { content }
         } else {
             content
         }

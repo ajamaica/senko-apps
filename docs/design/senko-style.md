@@ -343,6 +343,23 @@ over; the Project 3 clean-up moved their call sites onto it.
   a sheet or workspace; a pushed page uses the system Back. **Replaces:** hand-drawn circles and Android
   `FilledIconButton`, `FilledTonalButton` and floating action buttons.
 
+### SenkoJoinedControl (iOS)
+- **Use for:** a bar's Close joined with one more action on the same screen, as a desktop window's controls sit
+  together. Today: Close with "Open in new window" on iPad, on every app and editor screen (`opensInWindow`).
+- **Look:** one capsule, `surface` fill, `line` hairline, 40 tall inside a 48 touch area. Each half is 48 wide with an
+  18 ink glyph; an 18 tall `line` hairline divides them. Close comes first in reading order.
+- **iOS:** `SenkoJoinedControl(symbol, label:, identifier:, ownsSurface:, action:) { first }`. `first` is the screen's
+  own button, unchanged: a `SenkoCircleLabel` label draws as a bare glyph inside the control. A button with another
+  label (a Done check, a text Done) wraps it in `SenkoJoinedClose { label }`, which shows a cross while joined and
+  the label everywhere else, so the pair always reads Close then action.
+- **Surface:** `ownsSurface: false` draws no capsule, for a plain bar item the system puts on its own glass (the
+  editors' bars); the control is then 40 tall.
+- **States:** the second action dims while disabled. The control does not grow with Dynamic Type, as the circle
+  buttons do not.
+- **Not for:** two unrelated actions (use two `SenkoCircleButton`s), more than two halves (use a toolbar), or iPhone
+  Duo's side rail, where each action keeps its own rail circle. **Replaces:** a second circle beside Close.
+- **Android:** none; Android shows one window.
+
 ### SenkoIconButton
 - **Use for:** a bare icon in a tool bar or panel header.
 - **Look:** 18 `ink` glyph in a 48 touch area, 40% when disabled. Selected draws the filled glyph, still

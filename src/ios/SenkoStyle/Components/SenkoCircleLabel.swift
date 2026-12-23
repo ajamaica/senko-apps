@@ -18,7 +18,7 @@ struct SenkoCircleLabel: View {
 
     var body: some View {
         if joined {
-            // One half of a joined control (`SenkoJoinedGlyph`): the control draws the shared surface.
+            // One half of a `SenkoJoinedControl`: the control draws the shared surface.
             SenkoJoinedGlyph(symbol: symbol)
         } else if inSideRail {
             Image(systemName: symbol).sideRailCircle()
@@ -42,31 +42,6 @@ struct SenkoCircleLabel: View {
                 .contentShape(Rectangle())
             #endif
         }
-    }
-}
-
-extension EnvironmentValues {
-    /// True for the buttons of a joined control: two circle buttons sharing one capsule, one circle tall.
-    @Entry var isInJoinedControl = false
-}
-
-/// A glyph of a joined control: a hit area wide, one circle tall, on the control's shared surface.
-struct SenkoJoinedGlyph: View {
-    let symbol: String
-    var body: some View {
-        Image(systemName: symbol).font(.system(size: SenkoControl.Circle.glyph, weight: .regular))
-            .foregroundStyle(SenkoColor.ink)
-            .frame(width: SenkoControl.hitArea, height: SenkoControl.Circle.diameter)
-            .contentShape(Rectangle())
-    }
-}
-
-/// A bar button's own label, or Close's glyph when the button is half of a joined control.
-struct SenkoJoinedClose<Plain: View>: View {
-    @ViewBuilder var plain: Plain
-    @Environment(\.isInJoinedControl) private var joined
-    var body: some View {
-        if joined { SenkoJoinedGlyph(symbol: "xmark") } else { plain }
     }
 }
 
