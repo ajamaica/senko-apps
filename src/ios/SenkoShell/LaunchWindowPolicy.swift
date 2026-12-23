@@ -56,6 +56,13 @@ struct LaunchWindowPolicy {
         decision == .dismiss && !keptWindowExists ? .adopt : decision
     }
 
+    /// The route a window shows. Where one window is all there is, a chat-only route (saved while the
+    /// phone still offered "Open in new window") becomes a plain main window, so Home stays reachable.
+    static func shown(_ route: SenkoWindowRoute?, supportsMultipleWindows: Bool) -> SenkoWindowRoute? {
+        guard let route, !supportsMultipleWindows, route.chatOnly == true else { return route }
+        return adopted(route)
+    }
+
     /// The restored window as a plain main window: Launch Session chooses what shows.
     static func adopted(_ route: SenkoWindowRoute) -> SenkoWindowRoute {
         SenkoWindowRoute(id: route.id, sessionId: nil, chatOnly: nil)

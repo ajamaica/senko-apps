@@ -149,6 +149,10 @@ extension EnvironmentValues {
     /// close it, so the screen shows no Close. (An iPad app window keeps the screen's Close: a full-screen window
     /// there has no controls of its own.)
     @Entry var senkoIsStandaloneWindow = false
+    /// Whether this device shows Senko in more than one window (iPad and Mac). SwiftUI's own
+    /// `supportsMultipleWindows` is also true on iPhone Duo, which shows one window: a second one
+    /// there replaces the app with a chat that has no way back to Home.
+    @Entry var opensSeparateWindows = false
     /// Closes the current standalone app window when invoked.
     @Entry var senkoCloseWindow: (@MainActor () -> Void)? = nil
 }

@@ -12,6 +12,22 @@ final class LaunchWindowPolicyTests: XCTestCase {
         XCTAssertFalse(policy.mainClaimed)
     }
 
+    func testChatOnlyRouteShowsAsMainWindowWhereOneWindowIsAllThereIs() {
+        let saved = stale(sessionId: "a")
+        let shown = LaunchWindowPolicy.shown(saved, supportsMultipleWindows: false)
+        XCTAssertEqual(shown?.id, saved.id)
+        XCTAssertNil(shown?.chatOnly)
+        XCTAssertNil(shown?.sessionId)
+    }
+
+    func testRoutesShowUnchangedOtherwise() {
+        let chatOnly = stale()
+        XCTAssertEqual(LaunchWindowPolicy.shown(chatOnly, supportsMultipleWindows: true), chatOnly)
+        let plain = SenkoWindowRoute(sessionId: "a")
+        XCTAssertEqual(LaunchWindowPolicy.shown(plain, supportsMultipleWindows: false), plain)
+        XCTAssertNil(LaunchWindowPolicy.shown(nil, supportsMultipleWindows: false))
+    }
+
     func testNilRouteKeepsAndClaimsMain() {
         var policy = LaunchWindowPolicy()
         XCTAssertEqual(policy.decide(route: nil, supportsMultipleWindows: true), .keep)
