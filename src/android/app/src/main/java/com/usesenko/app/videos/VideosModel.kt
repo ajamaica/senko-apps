@@ -1360,6 +1360,9 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
     var askProviderOverride: com.usesenko.app.provider.LLMProvider? = null
     /** A chat-list row opened this project with the panel (VideosActivity's ask extra): it opens once the project has. */
     var askWhenOpened by mutableStateOf<UUID?>(null)
+    /** [openID]'s project is on its way (another one closing first counts): VideosActivity waits for it before it leaves. */
+    var openingID by mutableStateOf(false)
+        private set
     /** [close] is stopping Ask: no panel opens and no Ask host takes the editor meanwhile. Main thread. */
     var askClosing = false
         private set
@@ -1602,20 +1605,21 @@ class VideosModel(application: Application) : AndroidViewModel(application) {
      */
     fun openID(id: UUID, ask: Boolean = false) {
         askWhenOpened = if (ask) id else null
-        if (open && projectID == id) return
+        if (open && projectID == id) { openingID = false; return }
+        openingID = true
         if (open) {
             close {
                 // Only once the project really closed: a close dropped while other work runs (the chat's senko-videos on it)
                 // leaves it open, and trying again would loop. The request is cleared instead.
-                if (!open) openID(id, ask) else if (askWhenOpened == id) askWhenOpened = null
+                if (!open) openID(id, ask) else { openingID = false; if (askWhenOpened == id) askWhenOpened = null }
             }
             return
         }
         // The catalog checked the project first; one deleted since opens nothing (and the request goes).
         val folder = File(directory(), id.toString())
         val job = if (File(folder, "project.fcproj").isFile) open(VideoProject(folder, "", folder.lastModified(), 0.0, File(folder, "thumbnail.png"))) else null
-        if (job == null) { if (askWhenOpened == id) askWhenOpened = null; return }
-        job.invokeOnCompletion { askScope.launch { if (projectID != id && askWhenOpened == id) askWhenOpened = null } }
+        if (job == null) { openingID = false; if (askWhenOpened == id) askWhenOpened = null; return }
+        job.invokeOnCompletion { askScope.launch { openingID = false; if (projectID != id && askWhenOpened == id) askWhenOpened = null } }
     }
 
     /** Tests only: History's step limit lowered to [limit] and trimmed to it now (the adapter's `historyLimitTest`). */

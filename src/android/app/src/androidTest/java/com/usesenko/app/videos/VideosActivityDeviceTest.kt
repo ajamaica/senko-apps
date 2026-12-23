@@ -271,6 +271,64 @@ class VideosActivityDeviceTest {
         }
     }
 
+    private fun exists(tag: String) = compose.onAllNodes(androidx.compose.ui.test.hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun modelOf(scenario: ActivityScenario<VideosActivity>): VideosModel {
+        var model: VideosModel? = null
+        scenario.onActivity { model = ViewModelProvider(it)[VideosModel::class.java] }
+        return model!!
+    }
+
+    /** Waits for project [root]'s editor; the project list never shows on the way. */
+    private fun waitForProject(videos: VideosModel, root: File) = compose.waitUntil(30_000) {
+        org.junit.Assert.assertFalse("the project list never shows", exists("videos.add"))
+        videos.open && videos.projectID?.toString() == root.name && !videos.busy && exists("videos.editor.done")
+    }
+
+    private fun waitUntilFinished(scenario: ActivityScenario<VideosActivity>) {
+        // Through the rule: it owns the recomposition clock, so a plain sleep would never let the screen react.
+        runCatching { compose.waitUntil(15_000) { scenario.state == androidx.lifecycle.Lifecycle.State.DESTROYED } }
+        assertEquals("closing leaves the activity", androidx.lifecycle.Lifecycle.State.DESTROYED, scenario.state)
+    }
+
+    private fun projectIntent(root: File) = VideosActivity.intent(instrumentation.targetContext, java.util.UUID.fromString(root.name))
+
+    /** A project asked for by itself (a chat-list row) has no list around it: closing it goes back, after a rotation too.
+     *  iOS twin: VideosPresenterTests. */
+    @Test fun closingAProjectOpenedFromAChatRowLeavesTheActivity() {
+        val root = videoFixture(app, "Row fixture", 12)
+        try {
+            for (recreated in listOf(false, true)) ActivityScenario.launch<VideosActivity>(projectIntent(root)).use { scenario ->
+                waitForProject(modelOf(scenario), root)
+                if (recreated) { scenario.recreate(); waitForProject(modelOf(scenario), root) }
+                compose.onNodeWithTag("videos.editor.done", useUnmergedTree = true).performClick()
+                waitUntilFinished(scenario)
+            }
+        } finally { root.deleteRecursively() }
+    }
+
+    /** The other project closes first, which must not read as this one closing. */
+    @Test fun anotherProjectAskedForReplacesTheOpenOne() {
+        val first = videoFixture(app, "First fixture", 12)
+        val second = videoFixture(app, "Second fixture", 12)
+        try {
+            ActivityScenario.launch<VideosActivity>(projectIntent(first)).use { scenario ->
+                val videos = modelOf(scenario)
+                waitForProject(videos, first)
+                main { videos.openID(java.util.UUID.fromString(second.name)) }
+                waitForProject(videos, second)
+                assertEquals(androidx.lifecycle.Lifecycle.State.RESUMED, scenario.state)
+                compose.onNodeWithTag("videos.editor.done", useUnmergedTree = true).performClick()
+                waitUntilFinished(scenario)
+            }
+        } finally { first.deleteRecursively(); second.deleteRecursively() }
+    }
+
+    /** A project deleted since it was asked for leaves no empty screen behind. */
+    @Test fun aMissingProjectLeavesTheActivity() {
+        ActivityScenario.launch<VideosActivity>(VideosActivity.intent(instrumentation.targetContext, java.util.UUID.randomUUID())).use { waitUntilFinished(it) }
+    }
+
     /**
      * History's sheet (⋯ › History) clears the navigation bar (V4 final review M3): with five steps (the tour's "5 edits")
      * on a 360 dp phone, the current (last) row's foot is at or above the navigation bar's top.

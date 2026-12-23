@@ -374,12 +374,18 @@ struct SenkoAppWindowRoot: View {
             }
                 .onDisappear { DeepLinkCoordinator.shared.pendingImageProject = nil }
 
-        case .videos:
-            VideosScreen(inbox: $videosInbox, sharedMedia: $videosSharedMedia)
+        case .videos(let id, let media):
+            Group {
+                if id == nil, media == nil { VideosScreen(inbox: $videosInbox, sharedMedia: $videosSharedMedia) }
+                else { VideosScreen(inbox: $videosInbox, sharedMedia: $videosSharedMedia) { dismissWindow() } }
+            }
                 .onDisappear { DeepLinkCoordinator.shared.pendingVideoProject = nil }
 
-        case .code:
-            CodeLibraryView(inbox: $codeInbox)
+        case .code(let url):
+            Group {
+                if url == nil { CodeLibraryView(inbox: $codeInbox) }
+                else { CodeProjectScreen(inbox: $codeInbox) { dismissWindow() } }
+            }
                 .onDisappear { DeepLinkCoordinator.shared.pendingCodeProject = nil }
 
         case .camera(let requestId):

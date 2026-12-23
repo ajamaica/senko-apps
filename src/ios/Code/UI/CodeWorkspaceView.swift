@@ -4,11 +4,13 @@ import SwiftUI
 /// the phone tabs (`CodePhoneTabs`) or the wide panes (`CodeWidePanes`), as `CodeLayout` decides from the window. On the
 /// folded iPhone Duo, ✕, Go to file and ⋯ go to the side rail (`CodeChrome`). Everything shown (tabs, cursors, the phone
 /// tab, pane widths) lives in `CodeWorkspaceModel`, so a fold, an unfold or the Duo's brief background layout loses
-/// nothing; layout switches wait for the foreground. The library opened the project and holds it while this shows; the
+/// nothing; layout switches wait for the foreground. The library (or `CodeProjectScreen`) opened the project and holds it while this shows; the
 /// workspace model takes its own hold, flushes autosave and closes its buffers before ✕ dismisses; the library closes it
 /// when its cover goes any other way (`CodeOpenWorkspace`), never this view on disappearing.
 struct CodeWorkspaceView: View {
     let project: CodeRecent
+    /// Leaves the workspace once its project has closed; nil dismisses it (the library's cover).
+    private let onClose: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -35,7 +37,8 @@ struct CodeWorkspaceView: View {
 
     /// A workspace over `model`. Its owner closes the model when the workspace goes for good (the library's
     /// `CodeOpenWorkspace`; tests close their own).
-    init(model: CodeWorkspaceModel) {
+    init(model: CodeWorkspaceModel, onClose: (() -> Void)? = nil) {
+        self.onClose = onClose
         project = model.project
         _model = State(initialValue: model)
         _commands = State(initialValue: CodeCommands(model: model))
@@ -294,11 +297,13 @@ struct CodeWorkspaceView: View {
         Binding(get: { model.unsaved != nil }, set: { shown in if !shown { model.unsavedDismissed() } })
     }
 
+    private func leave() { if let onClose { onClose() } else { dismiss() } }
+
     /// Unsaved changes answered: a project close that went ahead dismisses the workspace.
     private func answer(_ choice: CodeUnsavedChoice) {
         let request = model.unsaved
         Task {
-            if await model.resolveUnsaved(choice), request == .project { dismiss() }
+            if await model.resolveUnsaved(choice), request == .project { leave() }
         }
     }
 
@@ -418,7 +423,7 @@ struct CodeWorkspaceView: View {
             guard !closing else { return }
             closing = true
             Task {
-                if await model.requestClose() { dismiss() } else { closing = false }
+                if await model.requestClose() { leave() } else { closing = false }
             }
         } label: { SenkoCircleLabel(symbol: "xmark") }
             .accessibilityLabel(Text("Close project")).accessibilityIdentifier(CodeChrome.Action.close.accessibilityID)

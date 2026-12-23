@@ -22,11 +22,13 @@ class VideosActivity : ComponentActivity() {
         fakeAsk()
         val project = intent.getStringExtra(EXTRA_PROJECT)?.let { runCatching { java.util.UUID.fromString(it) }.getOrNull() }
         if (project != null && savedInstanceState == null) videos.openID(project, ask = intent.getBooleanExtra(EXTRA_ASK, false))
+        // The process was ended in the background: the new model has nothing open. The project comes back, without the panel.
+        else if (project != null && !videos.open && !videos.openingID && videos.error == null) videos.openID(project)
         setContent {
             // The window's folds (androidx.window, the Photos editor's): a half-open one across the editor is its crease.
             val folds = rememberImagesFolds()
             // Settings › Appearance, as Slides and Sheets (not only the system's theme).
-            SenkoTheme(darkTheme = com.usesenko.app.ui.theme.senkoAppDarkTheme()) { VideosScreen(onClose = { finish() }, model = videos, folds = folds.map { it.fold }); com.usesenko.app.ui.chat.OffloadPermissionHost() }
+            SenkoTheme(darkTheme = com.usesenko.app.ui.theme.senkoAppDarkTheme()) { VideosScreen(onClose = { finish() }, model = videos, folds = folds.map { it.fold }, singleProject = project != null); com.usesenko.app.ui.chat.OffloadPermissionHost() }
         }
     }
     override fun onStop() {

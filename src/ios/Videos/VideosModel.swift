@@ -227,7 +227,11 @@ import SwiftUI
     @ObservationIgnored var askStopBound: Duration = .seconds(10)
     /// A document chat's request this editor's window claimed (`openFromChat`): the project to open, then its panel.
     /// Cleared once its project's id is read (the panel opens), when another project opens, or when it can't open.
-    @ObservationIgnored private(set) var chatRequest: UUID?
+    private(set) var chatRequest: UUID?
+    /// Shared videos (`createFromShared`) still becoming a project.
+    private var sharedRequests = 0
+    /// A project asked for from outside the library is on its way: the chat's, or a shared video's.
+    var opening: Bool { chatRequest != nil || sharedRequests > 0 }
     /// Done is waiting for Ask Senko to stop and let go (a second tap doesn't start another wait).
     @ObservationIgnored private var closingAsk = false
     /// An Ask Senko host holds the editor, from Senko's first change in a message until the message ends: `busy` stays
@@ -810,7 +814,8 @@ import SwiftUI
         return fonts
     }
     @ObservationIgnored private var fontCache: (generation: Int, fonts: [VideoJSON])?
-    private func transfer(_ label: String, edits: Bool = false, action: @escaping @MainActor (VideoTransfer) async throws -> Void) {
+    @discardableResult
+    private func transfer(_ label: String, edits: Bool = false, action: @escaping @MainActor (VideoTransfer) async throws -> Void) -> Task<Void, Never>? {
         perform(edits: edits) {
             let transfer = try VideoTransfer()
             self.activeTransfer = transfer; self.transferLabel = label; self.cancellingTransfer = false
@@ -881,11 +886,13 @@ import SwiftUI
     /// list loading as Videos comes up, an export under way, a recording) keeps the video until it is free, however
     /// long that takes; the wait ends with the editor.
     func createFromShared(_ url: URL) {
+        sharedRequests += 1
         Task { [weak self] in
             while let model = self, model.busy || model.recordingSince != nil { try? await Task.sleep(for: .milliseconds(50)) }
             guard let self else { return ShareOpenRouter.discard(url) }
+            defer { sharedRequests -= 1 }
             resetPreview(); resetTimelineView()
-            transfer(AppLocalized("Importing media"), edits: true) { transfer in
+            await transfer(AppLocalized("Importing media"), edits: true) { transfer in
                 // The engine imports a copy; the shared one goes whether or not that worked.
                 defer { ShareOpenRouter.discard(url) }
                 let preset = await Self.preset(forVideoAt: url)
@@ -894,7 +901,7 @@ import SwiftUI
                 self.snapshot = try await self.worker.importMedia(url, transfer: transfer)
                 try await self.placeImported()
                 try await self.update()
-            }
+            }?.value
         }
     }
     /// The New Video format nearest the clip's picture, as it is shown (a phone's upright clip is stored on its side).

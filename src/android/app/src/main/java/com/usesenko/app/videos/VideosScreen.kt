@@ -80,11 +80,16 @@ import com.usesenko.app.ui.direction.KeepLtr
 import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.components.SenkoMenuTone
 
+/** Videos: the project list or, in its place, the open project. With [singleProject] (VideosActivity) only the project: closing it is [onClose]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VideosScreen(onClose: () -> Unit, model: VideosModel = viewModel(), switcher: (@Composable () -> Unit)? = null,
-                 folds: List<com.usesenko.app.images.ImagesFold> = emptyList()) {
+                 folds: List<com.usesenko.app.images.ImagesFold> = emptyList(), singleProject: Boolean = false) {
     val context = LocalContext.current
+    // A project asked for by itself has no list to go back to. One that didn't open leaves too, once its error is dismissed.
+    LaunchedEffect(singleProject, model.open, model.openingID, model.error == null) {
+        if (singleProject && !model.open && !model.openingID && model.error == null) onClose()
+    }
     var creating by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var preset by rememberSaveable { mutableStateOf("landscape") }
@@ -235,7 +240,9 @@ fun VideosScreen(onClose: () -> Unit, model: VideosModel = viewModel(), switcher
         // The library shows the notices at the bottom; the editor shows them under its title row.
         if (!model.open) Column(Modifier.navigationBarsPadding()) { VideosBanners(model) }
     }) { padding ->
-        if (!model.open) Column(Modifier.padding(padding).fillMaxSize()) {
+        if (!model.open && singleProject) Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (model.openingID) com.usesenko.app.ui.components.SenkoSpinner()
+        } else if (!model.open) Column(Modifier.padding(padding).fillMaxSize()) {
             val idle = !model.busy && model.recordingSince == null
             // Compact library header; mode control stays directly below.
             SenkoNavigationBar(

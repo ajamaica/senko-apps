@@ -9,12 +9,17 @@ extension EnvironmentValues {
 
 /// Lives at the window root so changing the Home layout cannot close an editor. A document chat's video project
 /// (`DeepLinkCoordinator.requestVideoProject`) goes to one window, the one that claims it: its Videos shows and gets the
-/// project in its inbox; no other window's editor sees it.
+/// project in its inbox; no other window's editor sees it. Home opens the project list; a project asked for by itself (a
+/// document chat's, a shared video's) opens straight in its editor, or in the list when that is already up.
 struct VideosPresenter: ViewModifier {
+    private enum Screen: String, Identifiable {
+        case library, project
+        var id: String { rawValue }
+    }
     @ObservedObject private var links = DeepLinkCoordinator.shared
     @Environment(\.senkoWindow) private var window
     @Environment(\.openWindow) private var openWindow
-    @State private var showing = false
+    @State private var screen: Screen?
     @State private var inbox: UUID?
     /// A video shared with "Open in Senko" that this window took.
     @State private var sharedMedia: URL?
@@ -25,7 +30,7 @@ struct VideosPresenter: ViewModifier {
             #if targetEnvironment(macCatalyst)
             gate.run("videos") { openWindow(value: SenkoAppWindowRoute.videos(projectId: nil, sharedMediaURL: nil)) }
             #else
-            gate.run("videos") { showing = true }
+            gate.run("videos") { if screen == nil { screen = .library } }
             #endif
         }
             .onReceive(links.$pendingVideoProject) { id in
@@ -35,7 +40,7 @@ struct VideosPresenter: ViewModifier {
                     openWindow(value: SenkoAppWindowRoute.videos(projectId: id, sharedMediaURL: nil))
                     #else
                     inbox = id
-                    showing = true
+                    if screen == nil { screen = .project }
                     #endif
                 }
             }
@@ -48,13 +53,16 @@ struct VideosPresenter: ViewModifier {
                     openWindow(value: SenkoAppWindowRoute.videos(projectId: nil, sharedMediaURL: url))
                     #else
                     sharedMedia = url
-                    showing = true
+                    if screen == nil { screen = .project }
                     #endif
                 }
             }
             .background {
-                Color.clear.fullScreenCover(isPresented: $showing, onDismiss: { links.pendingVideoProject = nil; inbox = nil; sharedMedia = nil }) {
-                    VideosScreen(inbox: $inbox, sharedMedia: $sharedMedia)
+                Color.clear.fullScreenCover(item: $screen, onDismiss: { links.pendingVideoProject = nil; inbox = nil; sharedMedia = nil }) { screen in
+                    switch screen {
+                    case .library: VideosScreen(inbox: $inbox, sharedMedia: $sharedMedia)
+                    case .project: VideosScreen(inbox: $inbox, sharedMedia: $sharedMedia) { self.screen = nil }
+                    }
                 }
             }
             .releasesHeldPresentations(gate)
@@ -72,9 +80,13 @@ struct VideosScreen: View {
     @Binding private var sharedMedia: URL?
     /// Tests: the Duo side rail as given instead of the window's, for Ask's placement.
     private let sideRailOverride: Bool?
+    /// Only the project asked for (`inbox`, `sharedMedia`), with no project list around it: called once it has closed, or
+    /// couldn't open. Nil shows the list.
+    private let onProjectClosed: (() -> Void)?
     init(switcher: AnyView? = nil, inbox: Binding<UUID?> = .constant(nil), sharedMedia: Binding<URL?> = .constant(nil),
-         model: VideosModel? = nil, sideRailOverride: Bool? = nil) {
+         model: VideosModel? = nil, sideRailOverride: Bool? = nil, onProjectClosed: (() -> Void)? = nil) {
         self.switcher = switcher
+        self.onProjectClosed = onProjectClosed
         self.sideRailOverride = sideRailOverride
         _inbox = inbox
         _sharedMedia = sharedMedia
@@ -87,6 +99,8 @@ struct VideosScreen: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: VideosModel
+    /// The model has been given a project to open.
+    @State private var asked = false
     /// Lets go of Ask Senko's host when the screen goes away without Done (it holds the editor strongly).
     @State private var askTeardown = VideosAskTeardown()
     @State private var creating = false
@@ -143,7 +157,7 @@ struct VideosScreen: View {
     var body: some View {
         ZStack {
             NavigationStack {
-                Group { if model.open { editor } else { library } }
+                Group { if model.open { editor } else if onProjectClosed != nil { opening } else { library } }
                     .navigationBarTitleDisplayMode(.inline)
                     .background(SenkoColor.paper)
             }
@@ -225,13 +239,16 @@ struct VideosScreen: View {
         .onChange(of: inbox, initial: true) { _, id in
             guard let id else { return }
             inbox = nil
+            asked = true
             model.openFromChat(id)
         }
         .onChange(of: sharedMedia, initial: true) { _, url in
             guard let url else { return }
             sharedMedia = nil
+            asked = true
             model.createFromShared(url)
         }
+        .onChange(of: projectGone) { _, gone in if gone { onProjectClosed?() } }
         .onDisappear { model.discardRecording(); model.pausePlayback() }
         .accessibilityIdentifier("videos.screen")
         #if DEBUG
@@ -252,6 +269,16 @@ struct VideosScreen: View {
             }
         }
         #endif
+    }
+    /// The project asked for by itself is closed, or didn't open (and its error was read), and no other is on its way.
+    private var projectGone: Bool {
+        onProjectClosed != nil && asked && !model.open && !model.opening && model.error == nil && inbox == nil && sharedMedia == nil
+    }
+    /// The project asked for by itself on its way (nothing once it has closed: the screen is leaving).
+    private var opening: some View {
+        Color.clear
+            .overlay { if model.opening, model.error == nil { SenkoSpinner() } }
+            .safeAreaInset(edge: .bottom, spacing: 0) { banners.padding(.top, 8).background(SenkoColor.paper) }
     }
     /// The project list: Office's inline title, an X that closes Videos, and one + menu (new first, then the import).
     private var libraryChrome: some View {
