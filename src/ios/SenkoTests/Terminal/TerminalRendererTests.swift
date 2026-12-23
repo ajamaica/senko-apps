@@ -523,6 +523,58 @@ final class TerminalRendererTests: XCTestCase {
         XCTAssertEqual(reports, 1, "coming back reports the size it missed")
     }
 
+    /// iOS lays a backgrounded window out at other sizes for the app switcher, and ends an app that is slow then.
+    func testHoldsStillInTheBackgroundAndCatchesUpOnReturn() async throws {
+        let host = ChatScreenHost()
+        try await host.waitForScene()
+        defer { host.tearDown() }
+        let window = host.host(Color.clear, width: 390, height: 600)
+        let app = NotificationCenter()
+        let emulator = TerminalEmulator(cols: 20, rows: 10)
+        let canvas = TerminalCanvasHostView(emulator: emulator, notifications: app, isInBackground: false)
+        var reports: [Int] = []
+        canvas.onResize = { cols, _ in reports.append(cols) }
+        canvas.frame = CGRect(x: 0, y: 0, width: 300, height: 300)
+        window.addSubview(canvas)
+        for i in 0..<200 { feed(emulator, "row \(i)\r\n") }
+        let settled = TerminalCanvasHostView.resizeDebounce + 0.2
+        host.settle(window, settled)
+        XCTAssertTrue(canvas.isAtBottom)
+        XCTAssertEqual(reports.count, 1)
+        let renders = canvas.renderCount, offset = canvas.scrollView.contentOffset, height = canvas.scrollView.contentSize.height
+
+        app.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        for size in [CGSize(width: 380, height: 200), CGSize(width: 250, height: 500)] {
+            canvas.frame.size = size
+            for i in 0..<50 { feed(emulator, "hidden \(i)\r\n") }
+            host.settle(window, settled)
+        }
+        XCTAssertEqual(canvas.renderCount, renders, "nothing is drawn")
+        // UIKit itself moves a scroll view back when a taller frame would show past its end.
+        XCTAssertLessThanOrEqual(canvas.scrollView.contentOffset.y, offset.y, "the output isn't followed")
+        XCTAssertEqual(canvas.scrollView.contentSize.height, height)
+        XCTAssertEqual(reports.count, 1, "the shell isn't resized to a switcher snapshot")
+
+        // Back at another size than it left with: the output is followed again.
+        app.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        canvas.frame.size = CGSize(width: 350, height: 260)
+        host.settle(window, settled)
+        app.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertGreaterThan(canvas.renderCount, renders)
+        XCTAssertTrue(canvas.isAtBottom)
+        XCTAssertTrue(canvas.textView.textStorage.string.contains("hidden 49"))
+        XCTAssertEqual(reports.count, 2)
+
+        // Scrolled back when the app left: it stays there.
+        canvas.scrollView.setContentOffset(CGPoint(x: 0, y: 100), animated: false)
+        host.settle(window, 0.1)
+        app.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        feed(emulator, "more\r\n")
+        app.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+        host.settle(window, 0.3)
+        XCTAssertEqual(canvas.scrollView.contentOffset.y, 100)
+    }
+
     func testCopyPutsPlainRenderedText() async throws {
         let host = ChatScreenHost()
         try await host.waitForScene()
