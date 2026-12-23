@@ -447,10 +447,12 @@ struct SheetsEditorView: View {
                     if wide {
                         ToolbarItem(placement: .topBarLeading) {
                             // iPhone Duo's rail: the same ink ✕ as every other screen's close there.
-                            doneButton(Image(systemName: hasSideRail ? "xmark" : "checkmark")
-                                .foregroundStyle(hasSideRail ? AnyShapeStyle(SenkoColor.ink) : AnyShapeStyle(.tint))
-                                .frame(minWidth: 44, minHeight: 44))
-                                .tint(hasSideRail ? SenkoColor.ink : SenkoColor.ember)
+                            if hasSideRail {
+                                doneButton(Image(systemName: "xmark").foregroundStyle(SenkoColor.ink)
+                                    .frame(minWidth: 44, minHeight: 44)).tint(SenkoColor.ink)
+                            } else {
+                                doneButton(SenkoCircleLabel(symbol: "checkmark", window: true)).buttonStyle(.plain)
+                            }
                         }
                     } else {
                         // Phones: ✕ in its circle, as Docs (the editors' shared shell).
@@ -695,7 +697,7 @@ struct SheetsEditorView: View {
     /// slot; Format, Undo and More (with Redo and Share) go under the panel's two.
     private var railDone: some View {
         // The same ✕ circle as every rail close (`sideRailCircle`).
-        doneButton(Image(systemName: "xmark").sideRailCircle())
+        doneButton(SenkoCircleLabel(symbol: "xmark"))
             .buttonStyle(.plain)
     }
 

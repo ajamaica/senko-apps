@@ -298,7 +298,7 @@ struct DeckScreen: View {
                             // Phones: ✕ in its circle, as Docs and Sheets (the editors' shared shell).
                             doneButton(SenkoCircleLabel(symbol: "xmark")).buttonStyle(.plain)
                         } else {
-                            doneButton(Image(systemName: "checkmark"))
+                            doneButton(SenkoCircleLabel(symbol: "checkmark", window: true)).buttonStyle(.plain)
                         }
                     }
                     .sharedBackgroundVisibility(!chrome.wide && !hasSideRail ? .hidden : .automatic)
@@ -574,7 +574,7 @@ struct DeckScreen: View {
     /// the first slot; Undo, +, Aa and ⋯ go under the panel's two.
     private var railDone: some View {
         // The same ✕ circle as every rail close (`sideRailCircle`).
-        doneButton(Image(systemName: "xmark").sideRailCircle())
+        doneButton(SenkoCircleLabel(symbol: "xmark"))
             .buttonStyle(.plain)
     }
 

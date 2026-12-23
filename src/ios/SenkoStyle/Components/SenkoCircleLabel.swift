@@ -13,10 +13,42 @@ struct SenkoCircleLabel: View {
     private static let macHitArea: CGFloat = 36
     #endif
 
-    init(symbol: String, ember: Bool = false) { self.symbol = symbol; self.ember = ember }
+    var window = false
+    init(symbol: String, ember: Bool = false, window: Bool = false) { self.symbol = symbol; self.ember = ember; self.window = window }
+
+    /// Prototype, visual only: every ✕ drawn as Close + "own window" in one control. Not wired: both halves close.
+    private var pairsWithWindow: Bool {
+        #if targetEnvironment(macCatalyst)
+        false
+        #else
+        (symbol == "xmark" || window) && (inSideRail || UIDevice.current.userInterfaceIdiom == .pad)
+        #endif
+    }
+    private static let windowSymbol = "macwindow.on.rectangle"
 
     var body: some View {
-        if inSideRail {
+        if pairsWithWindow, inSideRail {
+            VStack(spacing: 0) {
+                railGlyph(symbol)
+                Rectangle().fill(SenkoColor.line).frame(width: SenkoIconSize.rail, height: SenkoBorder.hairline)
+                railGlyph(Self.windowSymbol)
+            }
+            .glassEffect(.regular, in: Capsule())
+            .contentShape(Capsule())
+        } else if pairsWithWindow {
+            HStack(spacing: 0) {
+                barGlyph(symbol)
+                Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.hairline, height: SenkoControl.Circle.glyph)
+                barGlyph(Self.windowSymbol)
+            }
+            // Exactly one circle tall, and never squeezed by the bar.
+            .frame(height: SenkoControl.Circle.diameter)
+            .background(SenkoColor.surface, in: Capsule())
+            .overlay(Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.hairline))
+            .fixedSize()
+            .frame(minHeight: SenkoControl.hitArea)
+            .contentShape(Rectangle())
+        } else if inSideRail {
             Image(systemName: symbol).sideRailCircle()
         } else {
             #if targetEnvironment(macCatalyst)
@@ -38,6 +70,19 @@ struct SenkoCircleLabel: View {
                 .contentShape(Rectangle())
             #endif
         }
+    }
+}
+
+private extension SenkoCircleLabel {
+    func railGlyph(_ name: String) -> some View {
+        Image(systemName: name).font(.system(size: SenkoIconSize.rail, weight: .medium))
+            .foregroundStyle(SenkoColor.ink)
+            .frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+    }
+    func barGlyph(_ name: String) -> some View {
+        Image(systemName: name).font(.system(size: SenkoControl.Circle.glyph, weight: .regular))
+            .foregroundStyle(SenkoColor.ink)
+            .frame(width: SenkoControl.hitArea, height: SenkoControl.Circle.diameter)
     }
 }
 

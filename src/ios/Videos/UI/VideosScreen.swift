@@ -631,9 +631,10 @@ struct VideosScreen: View {
         if !askOnRail {
             // On the Duo the system moves this plain item into the rail in its own circle: ink there, not the editor's
             // ember tint, like every other screen's rail ✕ (as the Docs editor's).
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItemGroup(placement: .topBarLeading) {
                 if sideRail {
                     closeButton(.sideRail).tint(SenkoColor.ink)
+                    Button {} label: { Image(systemName: "macwindow.on.rectangle").foregroundStyle(SenkoColor.ink) }.tint(SenkoColor.ink)
                 } else {
                     closeButton(.bar)
                 }
@@ -789,7 +790,7 @@ struct VideosScreen: View {
     private func closeButton(_ look: CloseLook) -> some View {
         Button { model.close() } label: {
             switch look {
-            case .bar: Image(systemName: "xmark")
+            case .bar: SenkoCircleLabel(symbol: "xmark")
             case .sideRail: Image(systemName: "xmark").foregroundStyle(SenkoColor.ink)
             case .circle: SenkoCircleLabel(symbol: "xmark")
             }
