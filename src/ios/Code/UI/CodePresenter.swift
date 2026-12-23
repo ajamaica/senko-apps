@@ -6,7 +6,7 @@ extension EnvironmentValues {
 }
 
 /// Code's window-level presenter, like `ImagesPresenter`: `\.showCode` and `DeepLinkCoordinator.pendingCodeProject`
-/// open the library in a full-screen cover, the latter on that project. With `CodeFeature` off it adds nothing, so no
+/// open a full-screen cover: the library, and that project's workspace straight away (in the library when that is already up). With `CodeFeature` off it adds nothing, so no
 /// deep link is handled and no folder is made.
 struct CodePresenter: ViewModifier {
     func body(content: Content) -> some View {
@@ -19,10 +19,14 @@ struct CodePresenter: ViewModifier {
 }
 
 private struct ActiveCodePresenter: ViewModifier {
+    private enum Screen: String, Identifiable {
+        case library, project
+        var id: String { rawValue }
+    }
     @ObservedObject private var links = DeepLinkCoordinator.shared
     @Environment(\.senkoWindow) private var window
     @Environment(\.openWindow) private var openWindow
-    @State private var showing = false
+    @State private var screen: Screen?
     @State private var inbox: URL?
     /// While App Lock is on, an agent's or card's open waits, and shows once after unlock.
     @State private var gate = OfficePresentationGate()
@@ -33,7 +37,7 @@ private struct ActiveCodePresenter: ViewModifier {
                 #if targetEnvironment(macCatalyst)
                 gate.run("code") { openWindow(value: SenkoAppWindowRoute.code(projectURL: nil)) }
                 #else
-                gate.run("code") { showing = true }
+                gate.run("code") { if screen == nil { screen = .library } }
                 #endif
             }
             .onReceive(links.$pendingCodeProject) { url in
@@ -43,7 +47,7 @@ private struct ActiveCodePresenter: ViewModifier {
                     openWindow(value: SenkoAppWindowRoute.code(projectURL: url))
                     #else
                     inbox = url
-                    showing = true
+                    if screen == nil { screen = .project }
                     #endif
                 }
             }
@@ -52,8 +56,11 @@ private struct ActiveCodePresenter: ViewModifier {
             .task { CodeGateFixture.startIfAsked() }
             #endif
             .background {
-                Color.clear.fullScreenCover(isPresented: $showing, onDismiss: { links.pendingCodeProject = nil }) {
-                    CodeLibraryView(inbox: $inbox)
+                Color.clear.fullScreenCover(item: $screen, onDismiss: { links.pendingCodeProject = nil }) { screen in
+                    switch screen {
+                    case .library: CodeLibraryView(inbox: $inbox)
+                    case .project: CodeProjectScreen(inbox: $inbox) { self.screen = nil }
+                    }
                 }
             }
     }
