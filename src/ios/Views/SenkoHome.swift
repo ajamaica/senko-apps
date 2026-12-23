@@ -123,7 +123,7 @@ private func homeIcon(_ name: String, size: CGFloat) -> some View {
 struct SenkoHome: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+    @Environment(\.opensSeparateWindows) private var supportsMultipleWindows
     /// This window's Documents screen (Home › Office; final review 1).
     @Environment(\.showOfficeDocuments) private var showOfficeDocuments
     @Environment(\.showProduction) private var showProduction

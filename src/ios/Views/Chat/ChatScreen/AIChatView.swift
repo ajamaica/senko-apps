@@ -24,7 +24,7 @@ struct AIChatView: View {
 
     @Environment(\.senkoWindowActions) private var windowActions
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+    @Environment(\.opensSeparateWindows) private var supportsMultipleWindows
     @EnvironmentObject var shareCoordinator: ShareCoordinator
     @StateObject private var cached: CachedViewModel
 

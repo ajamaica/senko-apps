@@ -16,7 +16,7 @@ struct ContentView: View {
     @StateObject private var browserPool = BrowserTabPool()
     @Binding var windowRoute: SenkoWindowRoute?
     let windowContext: SenkoWindowContext
-    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
+    @Environment(\.opensSeparateWindows) private var supportsMultipleWindows
     @Environment(\.openWindow) private var openWindow
     @Environment(\.windowSize) private var windowSize
     @Environment(\.scenePhase) private var scenePhase
