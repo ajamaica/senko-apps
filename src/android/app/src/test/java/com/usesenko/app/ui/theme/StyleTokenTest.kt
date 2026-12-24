@@ -82,6 +82,63 @@ class StyleTokenTest {
         }
     }
 
+    @Test
+    fun themeColoursEqualThemeFile() {
+        val file = JSONObject(
+            checkNotNull(javaClass.getResourceAsStream("/themes.json")) { "themes.json is not on the test classpath" }
+                .bufferedReader().use { it.readText() },
+        ).getJSONObject("themes")
+        assertEquals(file.keys().asSequence().toSet(), ThemeColorHex.keys)
+        for (key in file.keys()) {
+            val entry = file.getJSONObject(key)
+            val theme = SenkoAppTheme.fromId(entry.getInt("id"))
+            assertEquals(key, theme.key)
+            assertEquals(entry.getString("name"), theme.label)
+            val colors = entry.getJSONObject("color")
+            val ours = ThemeColorHex.getValue(key)
+            assertEquals("$key roles", colors.keys().asSequence().toSet(), ours.keys)
+            for (name in colors.keys()) {
+                val side = colors.getJSONObject(name)
+                assertEquals("$key $name light", hex(side.getString("light")), ours.getValue(name).first)
+                assertEquals("$key $name dark", hex(side.getString("dark")), ours.getValue(name).second)
+            }
+            // The derived objects carry the same roles the Senko theme maps them to.
+            val roles = tokens.getJSONObject("androidRole")
+            for (dark in listOf(false, true)) {
+                val derived = themeColors(theme, dark)
+                fun want(name: String) = ours.getValue(name).let { if (dark) it.second else it.first }
+                for (name in colors.keys()) {
+                    if (roles.has(name)) assertEquals("$key $name role", want(name), rgb(role(derived.scheme, roles.getString(name))))
+                }
+                assertEquals(want("paper"), rgb(derived.scheme.surface))
+                assertEquals(want("raised"), rgb(derived.scheme.surfaceContainerHighest))
+                assertEquals(want("line"), rgb(derived.scheme.outline))
+                assertEquals(want("sage"), rgb(derived.palette.sage))
+                assertEquals(want("promo"), rgb(derived.palette.promo))
+                assertEquals(want("lilac"), rgb(derived.identity.lilac))
+                assertEquals(want("paper"), rgb(derived.chat.background))
+                assertEquals(want("raised"), rgb(derived.chat.userBubble))
+                assertEquals(want("ember"), rgb(derived.chat.sendButton))
+                assertEquals(ours.getValue("paper").second, rgb(derived.chat.codeBlockBg))
+                assertEquals(dark, derived.chat.isDark)
+                // Colours a theme does not name stay the Style 1.0 values.
+                assertEquals((if (dark) NightScheme else DayScheme).error, derived.scheme.error)
+                assertEquals((if (dark) SenkoPaletteNight else SenkoPaletteDay).success, derived.palette.success)
+            }
+        }
+    }
+
+    @Test
+    fun senkoThemeIsTheStyleColoursThemselves() {
+        assertSame(DayScheme, themeColors(SenkoAppTheme.Senko, dark = false).scheme)
+        assertSame(NightScheme, themeColors(SenkoAppTheme.Senko, dark = true).scheme)
+        assertSame(LightChatPalette, themeColors(SenkoAppTheme.Senko, dark = false).chat)
+        assertSame(DarkChatPalette, themeColors(SenkoAppTheme.Senko, dark = true).chat)
+        assertSame(SenkoPaletteDay, themeColors(SenkoAppTheme.Senko, dark = false).palette)
+        assertSame(SenkoPaletteNight, themeColors(SenkoAppTheme.Senko, dark = true).palette)
+        assertEquals(SenkoAppTheme.Senko, SenkoAppTheme.fromId(99))
+    }
+
     private fun SenkoPalette.colorNamed(name: String): Color = when (name) {
         "success" -> success
         "warning" -> warning

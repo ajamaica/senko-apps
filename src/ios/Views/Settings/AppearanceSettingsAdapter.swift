@@ -12,6 +12,7 @@ struct AppearanceSettingsAdapter {
     let suspendForRemount: () -> Void
     let applyLanguage: (String?) -> Void
     var cancelMascotRefresh: () -> Void = {}
+    var applyColorTheme: (SenkoAppTheme) -> Void = { _ in }
 
     static func live(suspendForRemount: @escaping () -> Void) -> Self {
         Self(defaults: .standard, fonts: .shared,
@@ -25,6 +26,7 @@ struct AppearanceSettingsAdapter {
              enqueueCompletion: { work in DispatchQueue.main.async { work() } },
              suspendForRemount: suspendForRemount,
              applyLanguage: { Bundle.setLanguage($0) },
-             cancelMascotRefresh: { SenkoMascotStore.shared.cancelRefresh() })
+             cancelMascotRefresh: { SenkoMascotStore.shared.cancelRefresh() },
+             applyColorTheme: { SenkoAppTheme.current = $0 })
     }
 }

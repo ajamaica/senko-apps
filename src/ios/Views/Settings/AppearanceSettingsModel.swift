@@ -11,6 +11,9 @@ final class AppearanceSettingsModel: ObservableObject {
     init(adapter: AppearanceSettingsAdapter) { self.adapter = adapter }
     var fonts: FontSettings { adapter.fonts }
     var themeMode: Int { adapter.defaults.integer(forKey: "appearanceMode") }
+    var colorTheme: SenkoAppTheme {
+        SenkoAppTheme(rawValue: adapter.defaults.integer(forKey: SenkoAppTheme.defaultsKey)) ?? .senko
+    }
     var language: String { adapter.defaults.string(forKey: "appLanguage") ?? "" }
     var supportsAlternateIcons: Bool { adapter.supportsAlternateIcons() }
     var selectedIconID: Int {
@@ -23,6 +26,15 @@ final class AppearanceSettingsModel: ObservableObject {
         }
     }
     func selectTheme(_ mode: Int) { adapter.defaults.set(mode, forKey: "appearanceMode") }
+    /// The windows rebuild their views to take the new colours, as they do for a language, so the same marker
+    /// brings the person back to this page.
+    func selectColorTheme(_ theme: SenkoAppTheme) {
+        guard theme != colorTheme else { return }
+        adapter.defaults.set("appearance", forKey: "pendingSettingsReopen")
+        adapter.suspendForRemount()
+        adapter.applyColorTheme(theme)
+        adapter.defaults.set(theme.rawValue, forKey: SenkoAppTheme.defaultsKey)
+    }
     func selectIcon(id: Int, name: String?) {
         guard selectedIconID != id, !isChangingIcon else { return }
         isChangingIcon = true

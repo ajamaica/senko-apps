@@ -8,6 +8,7 @@ import org.junit.Test
 class AppearanceSettingsModelTest {
     private class Store : AppearanceSettingsStore {
         var savedTheme = 0
+        var savedColorTheme = 0
         var savedLanguage = ""
         var savedIcon = Variant.Auto
         var savedFonts = listOf(0, 0, 0)
@@ -15,12 +16,14 @@ class AppearanceSettingsModelTest {
         var savedShowMascot = true
         val events = mutableListOf<String>()
         override fun readTheme() = savedTheme
+        override fun readColorTheme() = savedColorTheme
         override fun readLanguage() = savedLanguage
         override fun readIcon() = savedIcon
         override fun readFonts() = savedFonts.toList()
         override fun readShowMascot() = savedShowMascot
         override fun writeShowMascot(value: Boolean) { savedShowMascot = value; events += "mascot:$value" }
         override fun writeTheme(value: Int) { savedTheme = value; events += "theme:$value" }
+        override fun writeColorTheme(value: Int) { savedColorTheme = value; events += "colorTheme:$value" }
         override fun writeLanguage(value: String) { savedLanguage = value; events += "language:$value" }
         override fun applyLanguage(value: String) { events += "apply:$value" }
         override fun applyIcon(value: Variant): Boolean {
@@ -73,6 +76,16 @@ class AppearanceSettingsModelTest {
         m.selectTheme(2)
         assertEquals(listOf("theme:2", "callback:2", "theme:2"), s.events)
         assertEquals(2, AppearanceSettingsModel(s).themeMode)
+    }
+    @Test fun colorThemeDefaultsToSenkoAndPersistsForReentry() {
+        val s = Store()
+        val m = AppearanceSettingsModel(s)
+        assertEquals(0, m.colorTheme)
+        m.selectColorTheme(2)
+        assertEquals(2, m.colorTheme)
+        assertEquals(listOf("colorTheme:2"), s.events)
+        assertEquals(2, AppearanceSettingsModel(s).colorTheme)
+        assertEquals(0, m.themeMode)
     }
     @Test fun externalWritesKeepMountedStateStaleButReentryReadsCurrentValues() {
         val s = Store()

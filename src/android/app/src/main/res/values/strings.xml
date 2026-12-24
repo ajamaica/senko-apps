@@ -716,6 +716,9 @@
     <string name="appearance_app_icon_light">Light</string>
     <string name="appearance_app_icon_dark">Dark</string>
     <string name="appearance_app_icon_senko" translatable="false">Senko</string>
+    <string name="appearance_color_theme_senko" translatable="false">Senko</string>
+    <string name="appearance_color_theme_blossom" translatable="false">Blossom</string>
+    <string name="appearance_color_theme_terminal" translatable="false">Terminal</string>
     <string name="env_var_title">Environment variables</string>
     <string name="env_var_add">Add</string>
     <string name="env_var_privacy_header">Privacy</string>
