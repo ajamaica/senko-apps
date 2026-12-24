@@ -7,7 +7,8 @@
     android:layout_height="match_parent"
     android:orientation="horizontal"
     android:gravity="center_vertical"
-    android:paddingHorizontal="8dp"
+    android:paddingStart="10dp"
+    android:paddingEnd="4dp"
     android:background="@drawable/widget_background">
     <LinearLayout
         android:layout_width="0dp"
@@ -17,8 +18,8 @@
         android:paddingHorizontal="6dp"
         android:contentDescription="@string/widget_new_chat">
         <ImageView
-            android:layout_width="24dp"
-            android:layout_height="24dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
             android:src="@drawable/senko_mark"
             android:tint="@color/widget_accent"
             android:importantForAccessibility="no"/>
@@ -26,7 +27,7 @@
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="7dp"
             android:text="@string/widget_name"
             android:fontFamily="sans-serif-medium"
             android:textSize="16sp"
@@ -38,7 +39,7 @@
         android:id="@+id/widget_new"
         android:layout_width="48dp"
         android:layout_height="match_parent"
-        android:padding="12dp"
+        android:padding="13dp"
         android:scaleType="fitCenter"
         android:src="@drawable/widget_compose"
         android:tint="@color/widget_accent"
@@ -47,7 +48,7 @@
         android:id="@+id/widget_voice"
         android:layout_width="48dp"
         android:layout_height="match_parent"
-        android:padding="12dp"
+        android:padding="13dp"
         android:scaleType="centerInside"
         android:src="@drawable/ic_shortcut_voice_chat"
         android:tint="@color/widget_accent"

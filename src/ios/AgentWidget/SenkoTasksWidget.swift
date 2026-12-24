@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-private struct SenkoTasksEntry: TimelineEntry {
+struct SenkoTasksEntry: TimelineEntry {
     let date: Date
     let tasks: [SenkoHomeTask]
     var session: SenkoWidgetSessionItem? = nil
@@ -30,7 +30,7 @@ private struct SenkoTasksProvider: AppIntentTimelineProvider {
 struct SenkoTasksWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: SenkoWidgetStore.kind, intent: SenkoWidgetConfigurationIntent.self, provider: SenkoTasksProvider()) { entry in
-            SenkoTasksWidgetView(entry: entry)
+            SenkoWidgetFamilyReader { SenkoTasksWidgetView(entry: entry, family: $0) }
         }
         .configurationDisplayName("Senko")
         .description("Start a chat, speak a request, follow a conversation, or open your Home shortcuts.")
@@ -38,59 +38,72 @@ struct SenkoTasksWidget: Widget {
     }
 }
 
-private struct SenkoTasksWidgetView: View {
+struct SenkoTasksWidgetView: View {
     let entry: SenkoTasksEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
     @Environment(\.colorScheme) private var scheme
-    private let ember = Color(red: 0.70, green: 0.25, blue: 0.10)
-    private var paper: Color { scheme == .dark ? Color(red: 0.13, green: 0.12, blue: 0.10) : Color(red: 0.97, green: 0.95, blue: 0.91) }
+    private var palette: SenkoWidgetPalette { .init(scheme) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: family == .systemLarge ? 20 : 12) {
-            HStack(spacing: 8) {
-                Image("SenkoMark").resizable().scaledToFit().frame(width: 26, height: 26).widgetAccentable()
-                Text("senko").font(.system(.title3, design: .rounded, weight: .bold))
-                Spacer(minLength: 0)
-            }.accessibilityElement(children: .combine).accessibilityLabel("Senko")
-            if family == .systemSmall {
-                Spacer(minLength: 0)
-                if let session = entry.session {
-                    sessionCard(session)
-                } else {
-                    action("New chat", icon: "square.and.pencil", route: .newChat)
-                    action("Speak", icon: "mic", route: .voiceChat)
-                }
-            } else {
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(spacing: 8) {
-                        action("New chat", icon: "square.and.pencil", route: .newChat)
+        VStack(alignment: .leading, spacing: 0) {
+            SenkoWidgetHeader(title: "senko", wordmark: true)
+                .accessibilityElement(children: .combine).accessibilityLabel("Senko")
+            switch family {
+            case .systemSmall:
+                Spacer(minLength: 8)
+                VStack(spacing: 6) {
+                    if let session = entry.session {
+                        sessionCard(session)
+                    } else {
+                        action("New chat", icon: "square.and.pencil", route: .newChat, primary: true)
                         action("Speak", icon: "mic", route: .voiceChat)
-                    }.frame(maxWidth: .infinity)
-                    if family == .systemMedium {
-                        VStack(alignment: .leading, spacing: 6) {
-                            if let session = entry.session { sessionCard(session) }
-                            taskList(limit: entry.session == nil ? 4 : 2)
-                        }.frame(maxWidth: .infinity)
                     }
                 }
-                if family == .systemLarge {
-                    if let session = entry.session { sessionCard(session) }
-                    taskList(limit: 4)
+            case .systemMedium:
+                HStack(alignment: .top, spacing: 14) {
+                    VStack(spacing: 6) {
+                        Spacer(minLength: 0)
+                        action("New chat", icon: "square.and.pencil", route: .newChat, primary: true)
+                        action("Speak", icon: "mic", route: .voiceChat)
+                    }.frame(maxWidth: .infinity)
+                    SenkoWidgetRule(color: palette.rule, vertical: true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let session = entry.session { sessionCard(session) }
+                        taskList(limit: entry.session == nil ? 4 : 2)
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
+                .padding(.top, 10)
+            default:
+                HStack(spacing: 8) {
+                    action("New chat", icon: "square.and.pencil", route: .newChat, primary: true)
+                    action("Speak", icon: "mic", route: .voiceChat)
+                }
+                .padding(.top, 14)
+                if let session = entry.session { sessionCard(session).padding(.top, 8) }
+                SenkoWidgetRule(color: palette.rule).padding(.top, 14)
+                taskList(limit: entry.session == nil ? 5 : 4)
+                Spacer(minLength: 0)
             }
         }
-        .foregroundStyle(.primary)
-        .containerBackground(paper, for: .widget)
+        .foregroundStyle(palette.ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .containerBackground(palette.paper, for: .widget)
         .widgetURL(URL(string: entry.session.map { "senko://sessions/\($0.id)" } ?? "senko://action/new_chat"))
     }
 
-    private func action(_ title: String, icon: String, route: SenkoWidgetRoute) -> some View {
+    /// One action leads: New chat is filled, Speak is tinted.
+    private func action(_ title: LocalizedStringKey, icon: String, route: SenkoWidgetRoute, primary: Bool = false) -> some View {
         Button(intent: OpenSenkoWidgetIntent(route)) {
-            Label(title, systemImage: icon)
-                .font(.system(.subheadline, weight: .semibold))
-                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-                .padding(.horizontal, 10)
-                .background(ember.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            HStack(spacing: 8) {
+                Image(systemName: icon).font(.system(.footnote, weight: .semibold)).frame(width: 18)
+                    .foregroundStyle(primary ? palette.onEmber : palette.ember)
+                Text(title).font(.system(.subheadline, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(primary ? palette.onEmber : palette.ink)
+            .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+            .padding(.horizontal, 12)
+            .background(primary ? palette.ember : palette.wash,
+                        in: RoundedRectangle(cornerRadius: SenkoWidgetMetrics.corner, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(route == .voiceChat ? "Start a voice chat" : title)
@@ -109,7 +122,7 @@ private struct SenkoTasksWidgetView: View {
                         .writingDirection(strategy: .contentBased)
                         .multilineTextAlignment(strategy: .writingDirectionBased)
                     Text(entry.running ? "Working…" : "Continue")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.system(.caption, weight: .medium)).foregroundStyle(entry.running ? palette.ember : palette.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -120,31 +133,37 @@ private struct SenkoTasksWidgetView: View {
                 Button(intent: StopSenkoWidgetTaskIntent(sessionID: session.id)) {
                     Image(systemName: "stop.fill")
                         .font(.caption)
+                        .foregroundStyle(palette.onEmber)
                         .frame(width: 30, height: 30)
-                        .background(ember.opacity(0.18), in: Circle())
+                        .background(palette.ember, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Stop task in \(session.title)")
             }
         }
-        .padding(.horizontal, 10).padding(.vertical, 6)
-        .background(ember.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(palette.wash, in: RoundedRectangle(cornerRadius: SenkoWidgetMetrics.corner, style: .continuous))
     }
 
     private func taskList(limit: Int) -> some View {
-        VStack(alignment: .leading, spacing: family == .systemLarge ? 10 : 3) {
+        let large = family == .systemLarge
+        return VStack(alignment: .leading, spacing: 0) {
             if entry.tasks.isEmpty {
                 Text("Pin tasks in Senko Home")
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .frame(maxHeight: .infinity)
+                    .font(.footnote).foregroundStyle(palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, large ? 12 : 4)
             }
-            ForEach(entry.tasks.prefix(limit)) { task in
+            ForEach(Array(entry.tasks.prefix(limit).enumerated()), id: \.element.id) { index, task in
+                if large, index > 0 { SenkoWidgetRule(color: palette.rule) }
                 Button(intent: OpenSenkoWidgetIntent(.task(task.id))) {
-                    Label(task.title, systemImage: task.icon)
-                        .font(.system(family == .systemLarge ? .body : .caption, weight: .medium))
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, minHeight: family == .systemLarge ? 38 : 23, alignment: .leading)
-                        .contentShape(Rectangle())
+                    HStack(spacing: large ? 12 : 8) {
+                        Image(systemName: task.icon).font(.system(large ? .subheadline : .caption, weight: .medium))
+                            .foregroundStyle(palette.ember).frame(width: large ? 22 : 16)
+                        Text(task.title).font(.system(large ? .subheadline : .footnote, weight: .medium)).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: large ? 40 : 24, maxHeight: large ? 44 : 28, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Draft: \(task.title)")
@@ -209,7 +228,7 @@ private struct SenkoLockScreenView: View {
     }
 }
 
-private struct SenkoArtifactsEntry: TimelineEntry {
+struct SenkoArtifactsEntry: TimelineEntry {
     let date: Date
     let items: [SenkoArtifactWidgetItem]
 }
@@ -229,7 +248,7 @@ private struct SenkoArtifactsProvider: TimelineProvider {
 struct SenkoArtifactsWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: SenkoArtifactWidgetStore.kind, provider: SenkoArtifactsProvider()) { entry in
-            SenkoArtifactsWidgetView(entry: entry)
+            SenkoWidgetFamilyReader { SenkoArtifactsWidgetView(entry: entry, family: $0) }
         }
         .configurationDisplayName("Artifacts")
         .description("Open your pinned Senko creations.")
@@ -237,21 +256,23 @@ struct SenkoArtifactsWidget: Widget {
     }
 }
 
-private struct SenkoArtifactsWidgetView: View {
+struct SenkoArtifactsWidgetView: View {
     let entry: SenkoArtifactsEntry
-    @Environment(\.widgetFamily) private var family
+    let family: WidgetFamily
     @Environment(\.colorScheme) private var scheme
-    private var ember: Color { scheme == .dark ? Color(red: 1, green: 0.67, blue: 0.49) : Color(red: 0.70, green: 0.25, blue: 0.10) }
+    private var palette: SenkoWidgetPalette { .init(scheme) }
     private var count: Int { family == .systemSmall ? 1 : family == .systemMedium ? 2 : 4 }
     private var items: [SenkoArtifactWidgetItem] { Array(entry.items.prefix(count)) }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Image("SenkoMark").resizable().scaledToFit().frame(width: 26, height: 26).widgetAccentable()
-                Text("Artifacts").font(.system(.headline, design: .rounded)).lineLimit(1).minimumScaleFactor(0.8)
-            }
+            SenkoWidgetHeader(title: "Artifacts")
             if items.isEmpty {
-                Text("Pin creations in Senko to see them here.").font(.subheadline).foregroundStyle(.secondary).frame(maxHeight: .infinity)
+                VStack(alignment: .leading, spacing: 6) {
+                    Spacer(minLength: 0)
+                    Image(systemName: "pin").font(.title3).foregroundStyle(palette.ember).widgetAccentable().accessibilityHidden(true)
+                    Text("Pin creations in Senko to see them here.").font(.footnote).foregroundStyle(palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } else {
                 VStack(spacing: 10) {
                     HStack(spacing: 10) {
@@ -268,24 +289,30 @@ private struct SenkoArtifactsWidgetView: View {
                 }
             }
         }
-        .containerBackground(scheme == .dark ? Color(red: 0.13, green: 0.12, blue: 0.10) : Color(red: 0.97, green: 0.95, blue: 0.91), for: .widget)
+        .foregroundStyle(palette.ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .containerBackground(palette.paper, for: .widget)
         .widgetURL(family == .systemSmall ? items.first?.link ?? URL(string: "senko://artifacts") : URL(string: "senko://artifacts"))
     }
     private func tile(_ item: SenkoArtifactWidgetItem) -> some View {
         Link(destination: item.link) {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 6) {
                 GeometryReader { proxy in
                     if let file = SenkoArtifactWidgetStore.previewFile(item.id), let image = UIImage(contentsOfFile: file.path) {
                         Image(uiImage: image).resizable().scaledToFill()
                             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top).clipped()
                     } else {
                         ZStack {
-                            ember.opacity(0.10)
-                            Image(systemName: "chevron.left.forwardslash.chevron.right").font(.title2).foregroundStyle(ember)
+                            palette.wash
+                            Image(systemName: "chevron.left.forwardslash.chevron.right").font(.title3).foregroundStyle(palette.ember)
                         }
                     }
-                }.clipShape(RoundedRectangle(cornerRadius: 12))
-                Text(item.title).font(.system(.caption, weight: .medium)).lineLimit(1)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: SenkoWidgetMetrics.corner, style: .continuous))
+                // A light preview would otherwise run into the paper.
+                .overlay(RoundedRectangle(cornerRadius: SenkoWidgetMetrics.corner, style: .continuous)
+                    .strokeBorder(palette.rule, lineWidth: SenkoWidgetMetrics.hairline))
+                Text(item.title).font(.system(.caption, weight: .medium)).foregroundStyle(palette.ink).lineLimit(1)
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.accessibilityLabel("Open \(item.title)")
     }

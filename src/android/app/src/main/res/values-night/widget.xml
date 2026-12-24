@@ -1,9 +1,10 @@
 <?xml version="1.0" ?>
 <resources>
-    <color name="widget_paper">#24211B</color>
-    <color name="widget_ink">#F7F2E8</color>
-    <color name="widget_tile">#332D26</color>
-    <color name="widget_accent">#FFAC7B</color>
-    <color name="widget_secondary">#BEB3A5</color>
-    <color name="widget_on_accent">#302217</color>
+    <color name="widget_paper">#201E1A</color>
+    <color name="widget_ink">#F2EADF</color>
+    <color name="widget_accent">#FFAB7D</color>
+    <color name="widget_secondary">#C0B5A6</color>
+    <color name="widget_on_accent">#201E1A</color>
+    <color name="widget_wash">#29FFAB7D</color>
+    <color name="widget_rule">#3F3A32</color>
 </resources>
