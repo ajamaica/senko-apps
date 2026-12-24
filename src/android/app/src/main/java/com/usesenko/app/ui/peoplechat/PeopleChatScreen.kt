@@ -68,6 +68,7 @@ import com.usesenko.app.peoplechat.PeopleChatMessage
 import com.usesenko.app.peoplechat.PeopleChatOutgoing
 import com.usesenko.app.peoplechat.PeopleChatStore
 import com.usesenko.app.ui.chat.ComposerFieldDecoration
+import com.usesenko.app.ui.chat.ComposerMetrics
 import com.usesenko.app.ui.chat.ComposerSendButton
 import com.usesenko.app.ui.chat.ComposerSendState
 import com.usesenko.app.ui.chat.composerSurface
@@ -250,14 +251,14 @@ private fun PeopleChatComposer(draft: String, onChange: (String) -> Unit, onSend
     val interactions = remember { MutableInteractionSource() }
     val scale = rememberChatInputFontScale()
     val placeholder = stringResource(R.string.people_chat_message_everyone)
-    Row(
-        Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth().padding(horizontal = SenkoSpace.s12).padding(bottom = SenkoSpace.s8)
-            .composerSurface().padding(SenkoSpace.s6),
-        verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s4),
+    // The chat's own composer: the words above, the send circle on its own row below them.
+    Column(
+        Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth().padding(horizontal = SenkoSpace.s12).padding(top = SenkoSpace.s8, bottom = SenkoSpace.s8)
+            .composerSurface().padding(top = ComposerMetrics.topInset),
     ) {
         BasicTextField(
             value = draft, onValueChange = onChange,
-            modifier = Modifier.weight(1f).heightIn(min = SenkoSpace.s24).align(Alignment.CenterVertically).testTag("people-chat.field"),
+            modifier = Modifier.fillMaxWidth().heightIn(min = SenkoSpace.s24).testTag("people-chat.field"),
             // Each paragraph of the draft reads in its own direction (an English message in an Arabic UI).
             textStyle = composerTextStyle(scale).withContentDirection(),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), maxLines = 6, interactionSource = interactions,
@@ -268,10 +269,15 @@ private fun PeopleChatComposer(draft: String, onChange: (String) -> Unit, onSend
                 )
             },
         )
-        ComposerSendButton(
-            if (canSend) ComposerSendState.SEND else ComposerSendState.SEND_DISABLED, onSend = onSend, onStop = {},
-            modifier = Modifier.testTag("people-chat.send"),
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = ComposerMetrics.gutter, vertical = ComposerMetrics.rowVerticalPadding),
+            horizontalArrangement = Arrangement.End,
+        ) {
+            ComposerSendButton(
+                if (canSend) ComposerSendState.SEND else ComposerSendState.SEND_DISABLED, onSend = onSend, onStop = {},
+                modifier = Modifier.testTag("people-chat.send"),
+            )
+        }
     }
 }
 
