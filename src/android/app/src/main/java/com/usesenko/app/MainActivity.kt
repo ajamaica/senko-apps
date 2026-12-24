@@ -54,6 +54,17 @@ class MainActivity : ComponentActivity() {
     internal var launchAction: DeepLinkAction = DeepLinkAction.Unknown
         private set
 
+    /** What this launch is, for the launch animation: it plays only on a plain cold start that shows Home. */
+    private fun bootLaunch(coldStart: Boolean) = com.usesenko.app.ui.sessions.BootAnimation.Launch(
+        coldStart = coldStart,
+        landsOnHome = launchAction == DeepLinkAction.Unknown,
+        showsOnboarding = !getSharedPreferences("permission_welcome", 0).getBoolean("completed_v2", false),
+        locked = AppLock.locked.value,
+        reduceMotion = com.usesenko.app.ui.theme.reduceMotionEnabled(this),
+        underTest = android.app.ActivityManager.isRunningInTestHarness() || android.app.ActivityManager.isUserAMonkey()
+            || runCatching { Class.forName("androidx.test.platform.app.InstrumentationRegistry") }.isSuccess,
+    )
+
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(com.usesenko.app.i18n.LocaleWrap.wrap(newBase))
     }
@@ -123,6 +134,17 @@ class MainActivity : ComponentActivity() {
             restoredChatSessionId = restoredChatSessionId,
         )
 
+        val bootLaunch = bootLaunch(coldStart = savedInstanceState == null)
+        // From Android 12 the system launch screen fades out over the app. The launch animation starts from the same
+        // picture, so take the launch screen away in one step instead, and start once it has gone.
+        val launchScreenGone = androidx.compose.runtime.mutableStateOf(android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+            && com.usesenko.app.ui.sessions.BootAnimation.shouldPlay(bootLaunch)) {
+            splashScreen.setOnExitAnimationListener { view ->
+                view.remove()
+                launchScreenGone.value = true
+            }
+        }
         setContent {
             val appearance = rememberAppearance(this) {
                 applyKeepScreenAwakeFlag(SessionActivityTracker.activeSessions.value.isNotEmpty())
@@ -133,6 +155,8 @@ class MainActivity : ComponentActivity() {
                 darkTheme = appearance.isDark(systemDark = isSystemInDarkTheme()),
                 fontScale = appearance.fontScale,
                 launchAction = launchAction,
+                bootLaunch = bootLaunch,
+                launchScreenGone = launchScreenGone.value,
                 onNavController = { navController = it },
                 onChatChanged = ::mirrorCurrentChat,
             )

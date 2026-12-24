@@ -209,18 +209,23 @@ struct SenkoHome: View {
         Group {
             if sidebar {
                 historySheet
+                    .bootReveal(.rest)
+                    // The list paints the sidebar's paper; keep it while the list itself fades in at launch.
+                    .background(SenkoColor.paper.ignoresSafeArea())
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .topBarLeading) {
                             HStack(spacing: SenkoSpace.s8) {
                                 SenkoMark.image(size: .large).foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                                    .bootMarkTarget()
                                 Text("senko").font(.custom("Manrope-Bold", fixedSize: 24)) // style: exception (Brand marks and mascot: the senko wordmark keeps its fixed drawn size)
+                                    .bootReveal(.header)
                             }
                             .fixedSize()
                             .foregroundStyle(SenkoColor.ink)
                         }.sharedBackgroundVisibility(.hidden)
                         ToolbarItem(placement: .topBarTrailing) {
-                            SenkoIconButton("gearshape", label: "Settings", action: onSettings)
+                            SenkoIconButton("gearshape", label: "Settings", action: onSettings).bootReveal(.header)
                         }.sharedBackgroundVisibility(.hidden)
                     }
             } else if !welcomeDone && !welcomeDismissed {
@@ -263,10 +268,12 @@ struct SenkoHome: View {
                 HStack(spacing: SenkoSpace.s8) {
                     SenkoMark.image(size: .large)
                         .foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                        .bootMarkTarget()
                     Text("senko").font(.custom("Manrope-Bold", fixedSize: 27)).tracking(-1.4) // style: exception (Brand marks and mascot: the senko wordmark keeps its fixed drawn size)
+                        .bootReveal(.header)
                     Spacer()
                     if !sideRail {
-                        SenkoCircleButton("gearshape", label: "Settings", action: onSettings)
+                        SenkoCircleButton("gearshape", label: "Settings", action: onSettings).bootReveal(.header)
                     }
                 }
                 .padding(.horizontal, SenkoSpace.s20)
@@ -278,7 +285,7 @@ struct SenkoHome: View {
             GeometryReader { viewport in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    requestEntry
+                    requestEntry.bootReveal(.requestEntry)
                     if let error = access.preparationError, !ready {
                         Text(error).senkoType(.body).foregroundStyle(SenkoColor.error)
                             .padding(.top, SenkoSpace.s12)
@@ -286,14 +293,17 @@ struct SenkoHome: View {
                             .buttonStyle(.senko(.secondary, size: .compact))
                             .padding(.top, SenkoSpace.s4)
                     }
-                    inputShortcuts.senkoCard(large: true).padding(.vertical, SenkoSpace.s16)
-                    if !artifacts.items.isEmpty { SenkoHomeArtifacts() }
-                    SenkoHomePublishedApps()
-                    SenkoTaskShortcuts(pins: $taskPins, ready: ready, explore: { exploringTasks = true }, start: onStart)
-                    Spacer(minLength: SenkoSpace.s24)
-                    SuggestionOptInCard(sessionCount: historySessions.count)
-                    SenkoSubscriptionCard(compact: true)
-                    SenkoHomeReminders(ready: ready, onStart: onStart)
+                    inputShortcuts.senkoCard(large: true).bootReveal(.tiles).padding(.vertical, SenkoSpace.s16)
+                    Group {
+                        if !artifacts.items.isEmpty { SenkoHomeArtifacts() }
+                        SenkoHomePublishedApps()
+                        SenkoTaskShortcuts(pins: $taskPins, ready: ready, explore: { exploringTasks = true }, start: onStart)
+                        Spacer(minLength: SenkoSpace.s24)
+                        SuggestionOptInCard(sessionCount: historySessions.count)
+                        SenkoSubscriptionCard(compact: true)
+                        SenkoHomeReminders(ready: ready, onStart: onStart)
+                    }
+                    .bootReveal(.rest)
                 }
                 // Keep the last visible action clear of the History handle.
                 #if targetEnvironment(macCatalyst)
@@ -319,6 +329,7 @@ struct SenkoHome: View {
             }) {
                 historySheet
             }
+            .bootReveal(.rest)
             }
         }
         // On the Duo's outer display the open drawer runs under the side rail, and New chat and Close move there.
@@ -345,6 +356,7 @@ struct SenkoHome: View {
             ToolbarItem(placement: .primaryAction) {
                 if sideRail && showsHistoryDrawer && !history {
                     Button(action: onSettings) { homeIcon("HomeSettings", size: 23) }.accessibilityLabel("Settings")
+                        .bootReveal(.header)
                 }
             }
         }
@@ -519,7 +531,10 @@ struct SenkoHome: View {
         .buttonStyle(SenkoEntryButtonStyle())
         .accessibilityHint(Text(detail))
         .accessibilityIdentifier(sidebar ? "sidebar." + id : id)
+        .bootReveal(.tiles, index: Self.toolOrder.firstIndex(of: id) ?? 0)
     }
+    /// The tiles' reading order; in the launch animation each arrives a beat after the one before.
+    private static let toolOrder = ["home.camera", "home.browser", "home.files", "home.voice", "home.office", "home.production"]
 
     // The drawer belongs to the navigation root. Keep its place and filters
     // while a chat is pushed or an action sheet is presented above it.

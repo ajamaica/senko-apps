@@ -39,6 +39,7 @@ struct ContentView: View {
     /// back its History drawer once the user collapses the sidebar.
     @State private var splitColumns: NavigationSplitViewVisibility = .all
     @State private var didInitialLoad = false
+    @StateObject private var bootAnimation: BootAnimationState
     #if targetEnvironment(macCatalyst)
     @State private var appliedDetachedWindowSize = false
     #endif
@@ -88,6 +89,29 @@ struct ContentView: View {
         #endif
         _windowRoute = windowRoute
         self.windowContext = windowContext ?? SenkoWindowContext()
+        let mainWindow = windowRoute.wrappedValue == nil
+        _bootAnimation = StateObject(wrappedValue: BootAnimationState(launch: Self.bootLaunch(mainWindow: mainWindow)))
+    }
+
+    /// What is known before the first frame; whether the launch stays on Home comes later (`loadInitialContent`).
+    @MainActor private static func bootLaunch(mainWindow: Bool) -> BootAnimation.Launch {
+        let defaults = UserDefaults.standard
+        let arguments = defaults.volatileDomain(forName: UserDefaults.argumentDomain)
+        let environment = ProcessInfo.processInfo.environment
+        #if targetEnvironment(macCatalyst)
+        let mac = true
+        #else
+        let mac = false
+        #endif
+        return BootAnimation.Launch(
+            showsIntroduction: !defaults.bool(forKey: "permissionWelcomeCompletedV2"),
+            locked: SessionLockStore.shared.isLockDueNow,
+            mainWindow: mainWindow,
+            mac: mac,
+            reduceMotion: UIAccessibility.isReduceMotionEnabled,
+            // Tests launch with defaults on the command line (`-launchScreen 3`) or under XCTest.
+            uiTest: !arguments.isEmpty || environment["XCTestConfigurationFilePath"] != nil
+                || environment.keys.contains { $0.hasPrefix("UITEST_") })
     }
 
     private var sessions: [ChatSession] {
@@ -133,6 +157,9 @@ struct ContentView: View {
                     .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
                     .disabled(visibleSession != nil && !isWideLayout)
             }
+            .bootAnimationHost(bootAnimation)
+            .onChange(of: visibleSession) { bootAnimation.navigationChanged(leftHome: $1 != nil) }
+            .onChange(of: activeToolSheet != nil) { bootAnimation.navigationChanged(leftHome: $1) }
             .modifier(OfficeDocumentPresenter())
             .modifier(VideosPresenter())
             .modifier(ImagesPresenter())
@@ -473,6 +500,7 @@ struct ContentView: View {
     }
     private func changeLayout(_ wide: Bool) {
         guard wide != isWideLayout else { return }
+        bootAnimation.finish()
         AppLogger(category: "Layout").info("[Layout] split=\(wide) window=\(Int(windowSize.width))x\(Int(windowSize.height)) phase=\(String(describing: scenePhase))")
         let id = visibleSession
         if DraftSessionID.isDraft(id) { ViewModelCache.shared.keepDraftThroughRebuild(id) }
@@ -881,6 +909,7 @@ private func loadInitialContent() async {
             latest: sessions.first.map { ($0.id, $0.updatedAt) },
             isWideLayout: isWideLayout)
         let destination = LaunchDestination.resolve(signals) { NotificationNavigationStore.shared.takePending() }
+        if case .stay = destination { bootAnimation.resolve(landsOnHome: true) } else { bootAnimation.resolve(landsOnHome: false) }
         shareLog.info("[Share] .task: launch destination=\(String(describing: destination)) launchScreen=\(launchScreen) sessions=\(sessions.count) quickActionPending=\(signals.quickActionPending) shareHandled=\(signals.shareAlreadyHandled) pendingShare=\(signals.hasPendingShare) bufferVersion=\(shareCoordinator.bufferVersion) workflowActive=\(workflowActive)")
         func openQuietly(_ id: String) {
             var tx = Transaction()
