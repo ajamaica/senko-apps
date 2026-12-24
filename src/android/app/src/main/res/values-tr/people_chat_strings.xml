@@ -76,4 +76,6 @@
     <string name="people_chat_error_not_allowed">Bunu yalnızca sohbeti başlatan kişi yapabilir.</string>
     <string name="people_chat_error_gone">Bu grup sohbeti artık yok.</string>
     <string name="people_chat_error_unreachable">Senko\'ya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="people_chat_online_count">%1$d çevrimiçi</string>
+    <string name="people_chat_online">Çevrimiçi</string>
 </resources>

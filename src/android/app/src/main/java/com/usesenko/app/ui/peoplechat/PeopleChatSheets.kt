@@ -479,7 +479,7 @@ internal fun PeopleChatPeopleSheet(chatId: String, store: PeopleChatStore, onDis
 private fun PeopleChatMemberRow(member: PeopleChatMember, chat: PeopleChat, remove: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = SenkoControl.hitArea + SenkoSpace.s12), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s12)) {
-        PeopleCatPicture(member.cat, PeopleCatSize.row)
+        PeopleCatPicture(member.cat, PeopleCatSize.row, online = member.online && !member.you)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s2)) {
             Text(member.name, style = SenkoType.emphasis(SenkoType.body), color = MaterialTheme.colorScheme.onSurface)
             val started = member.id == chat.createdBy
@@ -490,6 +490,8 @@ private fun PeopleChatMemberRow(member: PeopleChatMember, chat: PeopleChat, remo
                 else -> null
             }
             if (role != null) Text(stringResource(role), style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (member.online && !member.you) Text(stringResource(R.string.people_chat_online), style = SenkoType.caption,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (chat.isMine && !member.you) SenkoIconButton(
             Icons.Outlined.PersonRemove, stringResource(R.string.people_chat_remove_title, member.name), remove, tone = SenkoIconTone.Error,

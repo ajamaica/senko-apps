@@ -73,4 +73,6 @@
     <string name="people_chat_error_not_allowed">Hanya orang yang memulai obrolan yang bisa melakukannya.</string>
     <string name="people_chat_error_gone">Obrolan grup ini sudah tidak ada.</string>
     <string name="people_chat_error_unreachable">Tidak dapat menghubungi Senko. Periksa koneksi Anda lalu coba lagi.</string>
+    <string name="people_chat_online_count">%1$d online</string>
+    <string name="people_chat_online">Online</string>
 </resources>

@@ -2,6 +2,7 @@ package com.usesenko.app.ui.peoplechat
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -55,7 +56,7 @@ internal class PeopleCatFur(val coat: Color, val face: Color) {
  * ("sage-ginger"); the app draws it, so no image is ever uploaded. Decorative: the name beside it is what is read.
  */
 @Composable
-internal fun PeopleCatPicture(cat: String, size: Dp, modifier: Modifier = Modifier) {
+internal fun PeopleCatPicture(cat: String, size: Dp, modifier: Modifier = Modifier, online: Boolean = false) {
     val (tintName, furName) = PeopleCat.parts(cat)
     val palette = LocalSenkoPalette.current
     val tint = when (tintName) {
@@ -65,6 +66,7 @@ internal fun PeopleCatPicture(cat: String, size: Dp, modifier: Modifier = Modifi
         else -> palette.sage
     }
     val fur = PeopleCatFur.of(furName)
+    val ring = MaterialTheme.colorScheme.background
     Canvas(modifier.size(size)) {
         val side = this.size.minDimension
         fun point(x: Float, y: Float) = Offset(x * side, y * side)
@@ -107,5 +109,12 @@ internal fun PeopleCatPicture(cat: String, size: Dp, modifier: Modifier = Modifi
             quadraticTo(0.49f * side, 0.75f * side, 0.5f * side, 0.69f * side)
             quadraticTo(0.51f * side, 0.75f * side, 0.56f * side, 0.735f * side)
         }, fur.face, style = Stroke((side * 0.022f).coerceAtLeast(1.5f), cap = StrokeCap.Round))
+        // The dot that says this person has the app open, on the picture's lower corner.
+        if (online) {
+            val dot = (side * 0.15f).coerceAtLeast(SenkoSpace.s4.toPx())
+            val centre = Offset(side - dot, side - dot)
+            drawCircle(ring, dot + SenkoSpace.s2.toPx(), centre)
+            drawCircle(palette.success, dot, centre)
+        }
     }
 }

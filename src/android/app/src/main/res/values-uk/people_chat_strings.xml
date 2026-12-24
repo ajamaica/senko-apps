@@ -82,4 +82,6 @@
     <string name="people_chat_error_not_allowed">Це може зробити лише той, хто почав чат.</string>
     <string name="people_chat_error_gone">Цього групового чату більше немає.</string>
     <string name="people_chat_error_unreachable">Не вдалося зв’язатися із Senko. Перевірте з’єднання та повторіть спробу.</string>
+    <string name="people_chat_online_count">%1$d у мережі</string>
+    <string name="people_chat_online">У мережі</string>
 </resources>

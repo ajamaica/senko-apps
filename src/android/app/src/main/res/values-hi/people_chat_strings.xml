@@ -76,4 +76,6 @@
     <string name="people_chat_error_not_allowed">यह सिर्फ़ वही कर सकता है जिसने चैट शुरू की थी।</string>
     <string name="people_chat_error_gone">यह ग्रुप चैट अब मौजूद नहीं है।</string>
     <string name="people_chat_error_unreachable">Senko से संपर्क नहीं हो सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+    <string name="people_chat_online_count">%1$d ऑनलाइन</string>
+    <string name="people_chat_online">ऑनलाइन</string>
 </resources>

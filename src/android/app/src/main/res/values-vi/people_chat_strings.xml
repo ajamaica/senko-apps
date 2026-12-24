@@ -73,4 +73,6 @@
     <string name="people_chat_error_not_allowed">Chỉ người tạo nhóm mới làm được việc đó.</string>
     <string name="people_chat_error_gone">Nhóm trò chuyện này không còn nữa.</string>
     <string name="people_chat_error_unreachable">Không thể kết nối với Senko. Hãy kiểm tra kết nối rồi thử lại.</string>
+    <string name="people_chat_online_count">%1$d đang trực tuyến</string>
+    <string name="people_chat_online">Đang trực tuyến</string>
 </resources>

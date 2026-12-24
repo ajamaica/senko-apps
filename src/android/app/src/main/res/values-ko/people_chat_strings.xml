@@ -73,4 +73,6 @@
     <string name="people_chat_error_not_allowed">채팅을 시작한 사람만 할 수 있습니다.</string>
     <string name="people_chat_error_gone">이 그룹 채팅은 더 이상 없습니다.</string>
     <string name="people_chat_error_unreachable">Senko에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.</string>
+    <string name="people_chat_online_count">%1$d명 접속 중</string>
+    <string name="people_chat_online">접속 중</string>
 </resources>

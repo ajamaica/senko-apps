@@ -73,4 +73,6 @@
     <string name="people_chat_error_not_allowed">この操作はチャットの作成者だけが行えます。</string>
     <string name="people_chat_error_gone">このグループチャットはもうありません。</string>
     <string name="people_chat_error_unreachable">Senkoに接続できませんでした。接続を確認してもう一度お試しください。</string>
+    <string name="people_chat_online_count">%1$d人がオンライン</string>
+    <string name="people_chat_online">オンライン</string>
 </resources>

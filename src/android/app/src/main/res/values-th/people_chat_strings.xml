@@ -73,4 +73,6 @@
     <string name="people_chat_error_not_allowed">เฉพาะคนที่เริ่มแชตเท่านั้นที่ทำได้</string>
     <string name="people_chat_error_gone">แชตกลุ่มนี้ไม่มีอยู่แล้ว</string>
     <string name="people_chat_error_unreachable">ติดต่อ Senko ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="people_chat_online_count">%1$d คนออนไลน์</string>
+    <string name="people_chat_online">ออนไลน์</string>
 </resources>
