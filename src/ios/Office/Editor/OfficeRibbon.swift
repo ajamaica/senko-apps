@@ -6,14 +6,21 @@ import SwiftUI
 /// groups from the end first, then the first group's items (OfficeRibbonFit).
 struct OfficeRibbon: View {
     enum Tab: Hashable, CaseIterable {
-        case home, insert, styles, table
+        case home, insert, styles, layout, review, view, table
+        /// The tools of what the caret is in or has selected: a chart, a diagram, a form field, a header or footer, WordArt.
+        case context
 
-        var title: String {
+        /// `context`: the contextual tab's own title (OfficeEditorModel.contextTitle).
+        func title(context: String?) -> String {
             switch self {
             case .home: AppLocalized("Home (Format tab)")
             case .insert: AppLocalized("Insert")
             case .styles: AppLocalized("Styles")
+            case .layout: AppLocalized("Layout")
+            case .review: AppLocalized("Review")
+            case .view: AppLocalized("View")
             case .table: AppLocalized("Table")
+            case .context: context ?? ""
             }
         }
 
@@ -22,7 +29,11 @@ struct OfficeRibbon: View {
             case .home: "home"
             case .insert: "insert"
             case .styles: "styles"
+            case .layout: "layout"
+            case .review: "review"
+            case .view: "view"
             case .table: "table"
+            case .context: "context"
             }
         }
 
@@ -32,6 +43,7 @@ struct OfficeRibbon: View {
             case .home: self = .home
             case .insert: self = .insert
             case .styles: self = .styles
+            case .more: self = .review
             }
         }
     }
@@ -47,10 +59,17 @@ struct OfficeRibbon: View {
     private var controls: OfficeFormatControls { OfficeFormatControls(model: model) }
 
     /// Home, Insert and Styles, and Table while a cell is focused (plan ruling 6).
-    private var tabs: [Tab] { [.home, .insert, .styles] + (model.tableTabAvailable ? [.table] : []) }
+    private var tabs: [Tab] {
+        [.home, .insert, .styles, .layout, .review, .view] + (model.tableTabAvailable ? [.table] : [])
+            + (model.contextTitle != nil ? [.context] : [])
+    }
 
-    /// The tab shown: Table only while it exists.
-    private var shownTab: Tab { tab == .table && !model.tableTabAvailable ? .home : tab }
+    /// The tab shown: Table and the contextual tab only while they exist.
+    private var shownTab: Tab {
+        if tab == .table, !model.tableTabAvailable { return .home }
+        if tab == .context, model.contextTitle == nil { return .home }
+        return tab
+    }
 
     var body: some View {
         let groups = OfficeFormatControls.groups(shownTab, model: model)
@@ -83,16 +102,27 @@ struct OfficeRibbon: View {
         .accessibilityIdentifier("office.ribbon")
         // SPEC "Wide layout…" 5: leaving the cell with Table selected selects Home.
         .onChange(of: model.tableTabAvailable) { _, inside in if !inside, tab == .table { tab = .home } }
+        // The contextual tab comes forward when its subject is picked (a chart tapped, a header opened), and Home
+        // takes over when it goes.
+        .onChange(of: model.contextTitle) { _, title in
+            if title != nil { tab = .context } else if tab == .context { tab = .home }
+        }
     }
 
     /// Word's ribbon tabs: plain text, the selected one in the accent color over a 2.5 pt underline,
     /// the others secondary. A tab bar to VoiceOver ("Insert, tab, 2 of 3"), each tab selected or not.
     private var tabStrip: some View {
         OfficeRibbonTabRow {
-            OfficeRibbonTabStrip(tabs: tabs.map { .init(id: "office.ribbon.tab.\($0.id)", title: $0.title) },
-                                 selected: "office.ribbon.tab.\(shownTab.id)", sizesToTitles: true) { id in
-                if let picked = tabs.first(where: { "office.ribbon.tab.\($0.id)" == id }) { tab = picked }
+            // The tabs scroll when the window is too narrow for them all (a long language, the contextual tab); the
+            // strip brings the chosen one into view.
+            ScrollView(.horizontal, showsIndicators: false) {
+                OfficeRibbonTabStrip(tabs: tabs.map { .init(id: "office.ribbon.tab.\($0.id)", title: $0.title(context: model.contextTitle)) },
+                                     selected: "office.ribbon.tab.\(shownTab.id)", sizesToTitles: true) { id in
+                    if let picked = tabs.first(where: { "office.ribbon.tab.\($0.id)" == id }) { tab = picked }
+                }
+                .frame(height: OfficeRibbonTabRow<EmptyView, EmptyView>.height)
             }
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .frame(height: OfficeRibbonTabRow<EmptyView, EmptyView>.height)
         } trailing: {
             // The id the top bar's Ask Senko had (the UI tests key on it): the page view's bar has none of its own now.
@@ -447,6 +477,18 @@ struct OfficeRibbonTabStrip: UIViewRepresentable {
         private var buttons: [UIButton] = []
         private var underlines: [UIView] = []
         private var select: (String) -> Void = { _ in }
+        private var chosen = ""
+
+        private func revealChosen() {
+            guard let index = shown.firstIndex(where: { $0.id == chosen }), buttons.indices.contains(index) else { return }
+            var ancestor = superview
+            while let view = ancestor, !(view is UIScrollView) { ancestor = view.superview }
+            guard let scroll = ancestor as? UIScrollView else { return }
+            layoutIfNeeded()
+            let button = buttons[index]
+            scroll.scrollRectToVisible(button.convert(button.bounds, to: scroll).insetBy(dx: -12, dy: 0), animated: window != nil)
+        }
+
         /// See OfficeRibbonTabStrip.sizesToTitles; a change rebuilds the buttons on the next update.
         var sizesToTitles = false {
             didSet { if sizesToTitles != oldValue { shown = [] } }
@@ -530,6 +572,11 @@ struct OfficeRibbonTabStrip: UIViewRepresentable {
                 buttons[index].configuration?.baseForegroundColor = on ? UIColor(SenkoColor.ember) : UIColor(SenkoColor.secondary)
                 buttons[index].accessibilityTraits = on ? [.button, .selected] : .button
                 underlines[index].isHidden = !on
+            }
+            // In a scrolling row (Docs), the chosen tab comes into view.
+            if selected != chosen {
+                chosen = selected
+                DispatchQueue.main.async { [weak self] in self?.revealChosen() }
             }
         }
     }

@@ -28,6 +28,16 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.SpaceBar
+import androidx.compose.material.icons.outlined.Star
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import com.usesenko.app.ui.components.SenkoMenu
+import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.R
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
@@ -58,10 +68,12 @@ private val Secondary: Color @Composable @ReadOnlyComposable get() = OfficeChrom
 /** The replace row's least width for its field and both answers on one row. */
 private val REPLACE_ONE_ROW = 480.dp
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun OfficeFindBar(model: OfficeEditorModel, focusRequest: Int = 0, onDone: () -> Unit) {
     var replacement by rememberSaveable { mutableStateOf("") }
     var replacing by rememberSaveable { mutableStateOf(false) }
+    var choosing by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val query = model.findQuery
     val total = model.findTotal
@@ -91,6 +103,20 @@ fun OfficeFindBar(model: OfficeEditorModel, focusRequest: Int = 0, onDone: () ->
             SenkoIconButton(if (replacing) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                 stringResource(if (replacing) R.string.office_find_hide_replace else R.string.office_find_show_replace),
                 { replacing = !replacing }, selected = null, modifier = Modifier.testTag("office.find.toggleReplace"))
+            // Match Case, Whole Words and Wildcards: WordCraft's own search options.
+            Box {
+                val options = model.findOptions
+                SenkoIconButton(Icons.Outlined.FilterList, stringResource(R.string.office_find_options), { choosing = true },
+                    selected = if (options.isDefault) null else true, modifier = Modifier.testTag("office.find.options"))
+                SenkoMenu(choosing, { choosing = false }, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
+                    SenkoMenuItem(stringResource(R.string.office_find_match_case), { model.changeFindOptions(options.copy(matchCase = !options.matchCase)) },
+                        Modifier.testTag("office.find.matchCase"), icon = Icons.Outlined.TextFields, selected = options.matchCase)
+                    SenkoMenuItem(stringResource(R.string.office_find_whole_words), { model.changeFindOptions(options.copy(wholeWord = !options.wholeWord)) },
+                        Modifier.testTag("office.find.wholeWord"), icon = Icons.Outlined.SpaceBar, selected = options.wholeWord)
+                    SenkoMenuItem(stringResource(R.string.office_find_wildcards), { model.changeFindOptions(options.copy(wildcards = !options.wildcards)) },
+                        Modifier.testTag("office.find.wildcards"), icon = Icons.Outlined.Star, selected = options.wildcards)
+                }
+            }
         },
         below = if (!replacing) null else ({
             @Composable

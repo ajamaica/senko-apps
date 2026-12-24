@@ -412,6 +412,9 @@ struct DocsTextIndex {
     /// The body paragraphs' texts, in order (tables left out): Document Info's counts on WordCraft.
     var paragraphTexts: [String] { blocks.compactMap(\.text) }
 
+    /// The body has a table (a double tap may be on a column border).
+    var hasTable: Bool { blocks.contains { $0.text == nil } }
+
     init(blocks json: [[String: Any]]) {
         var blocks: [Block] = []
         var start = 0

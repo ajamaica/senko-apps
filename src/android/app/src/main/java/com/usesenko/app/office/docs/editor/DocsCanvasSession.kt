@@ -118,6 +118,12 @@ class DocsCanvasSession(private val scope: CoroutineScope = CoroutineScope(Super
         private set
     var canRedo = false
         private set
+    /**
+     * What the contextual tools go by (the inspection's `editor` object): the story the caret is in, the view, the
+     * content control, chart or diagram at the selection.
+     */
+    var context = DocsEditorContext()
+        private set
     /** The page is drawn dark (WordCraft's Switch Modes, `view.darkMode`). */
     var dark = false
         private set
@@ -200,6 +206,11 @@ class DocsCanvasSession(private val scope: CoroutineScope = CoroutineScope(Super
         // A tap on a picture selects it (its U+FFFC), so Replace, Alt Text and Delete reach it (review I-9).
         val obj = answer.optJSONObject("object")
         val at = DocsPos.from(obj?.optJSONObject("pos"))
+        // A chart or a diagram is selected the same way, for its contextual tools.
+        if (obj != null && (obj.optString("kind") == "chart" || obj.optString("kind") == "diagram") && at != null) {
+            run("select.range", JSONObject().put("anchor", at.json()).put("focus", DocsPos(at.path, at.off + 3, at.story).json()))
+            return@enqueue
+        }
         if (obj != null && obj.optString("kind") == "picture" && at != null) {
             val end = DocsPos(at.path, at.off + 3, at.story)
             run("select.range", JSONObject().put("anchor", at.json()).put("focus", end.json()), refreshing = false)
@@ -211,6 +222,37 @@ class DocsCanvasSession(private val scope: CoroutineScope = CoroutineScope(Super
         }
         val pos = DocsPos.from(answer.optJSONObject("pos")) ?: return@enqueue
         run("caret.set", JSONObject().put("pos", pos.json()))
+        // A tap on a form field fills it in (a check box flips, a list or a date asks).
+        context.control?.let { onControlTap?.invoke(it) }
+    }
+
+    /** A tap put the caret in (or right beside) a content control. */
+    var onControlTap: ((DocsEditorContext.Control) -> Unit)? = null
+
+    /**
+     * A tool's commands, one after another, as one step of the queue; then every page is read and drawn again (a view
+     * change resizes the pages; an insert can move anything). A command WordCraft refuses ("already fits on one page")
+     * ends the tool: [failed] gets its message, and the document shows what ran before it.
+     */
+    fun runTool(steps: List<DocsToolStep>, edits: Boolean, failed: (String) -> Unit = {}) {
+        if (askLocked && edits) return
+        enqueue {
+            var message: String? = null
+            try {
+                // An insert with a chart or a diagram selected goes after it, not over it.
+                val first = steps.firstOrNull()?.id.orEmpty()
+                if ((context.chart != null || context.diagram != null) && (first.startsWith("insert.") || first.startsWith("developer."))) {
+                    val end = if (focus.off >= anchor.off) focus else anchor
+                    run("select.range", JSONObject().put("anchor", end.json()).put("focus", end.json()), refreshing = false)
+                }
+                for (step in steps) run(step.id, step.params, refreshing = false)
+            } catch (e: DocsEngine.BridgeException) {
+                message = e.message ?: e.code
+            }
+            refresh(invalidate = 0 to 0f, pagesChanged = true)
+            onUpdate?.invoke(DocsCanvasUpdate(reveal = true))
+            message?.let(failed)
+        }
     }
 
     /** A picture the user selected by tapping it (review I-9): where it is, its alt text and its frame (page points). */
@@ -241,6 +283,19 @@ class DocsCanvasSession(private val scope: CoroutineScope = CoroutineScope(Super
     }
 
     fun selectWord(page: Int, x: Float, y: Float) = enqueue {
+        // On a table's column border it fits the column to its contents, as Word's double click does.
+        if (!askLocked && textIndex.hasTable) {
+            val fitted = try {
+                run("table.fitColumn", JSONObject().put("page", page).put("x", x.toDouble()).put("y", y.toDouble()).put("reach", BORDER_REACH), refreshing = false)
+                true
+            } catch (e: DocsEngine.BridgeException) {
+                false
+            }
+            if (fitted) {
+                refresh(invalidate = 0 to 0f)
+                return@enqueue
+            }
+        }
         val pos = hit(page, x, y) ?: return@enqueue
         run("caret.set", JSONObject().put("pos", pos.json()), refreshing = false)
         run("select.word", JSONObject())
@@ -329,13 +384,15 @@ class DocsCanvasSession(private val scope: CoroutineScope = CoroutineScope(Super
 
     /** The text WordCraft last searched for (`edit.find`); later steps use `edit.findNext`/`findPrevious`. */
     private var findText: String? = null
+    private var findOptions = DocsFindOptions()
 
     /** Selects the next (or previous) match of [text] and reveals it; [done] gets (match number from 1, count). */
-    fun find(text: String, forward: Boolean, done: (Int, Int) -> Unit) = enqueue {
+    fun find(text: String, forward: Boolean, options: DocsFindOptions = DocsFindOptions(), done: (Int, Int) -> Unit) = enqueue {
         var result: JSONObject?
-        if (text != findText) {
+        if (text != findText || options != findOptions) {
             findText = text
-            result = run("edit.find", JSONObject().put("text", text), refreshing = forward)
+            findOptions = options
+            result = run("edit.find", options.params(JSONObject().put("text", text)), refreshing = forward)
             if (!forward) result = run("edit.findPrevious", JSONObject())
         } else {
             result = run(if (forward) "edit.findNext" else "edit.findPrevious", JSONObject())
@@ -347,30 +404,31 @@ class DocsCanvasSession(private val scope: CoroutineScope = CoroutineScope(Super
     }
 
     /** Replaces the selected match (when it is one) and goes to the next; [done] gets the matches left. */
-    fun replace(text: String, with: String, done: (Int) -> Unit) {
-        if (!askLocked) enqueue { replaceNow(text, with, done) }
+    fun replace(text: String, with: String, options: DocsFindOptions = DocsFindOptions(), done: (Int) -> Unit) {
+        if (!askLocked) enqueue { replaceNow(text, with, options, done) }
     }
 
-    private suspend fun replaceNow(text: String, with: String, done: (Int) -> Unit) {
-        if (text != findText) {
+    private suspend fun replaceNow(text: String, with: String, options: DocsFindOptions, done: (Int) -> Unit) {
+        if (text != findText || options != findOptions) {
             findText = text
-            run("edit.find", JSONObject().put("text", text), refreshing = false)
+            findOptions = options
+            run("edit.find", options.params(JSONObject().put("text", text)), refreshing = false)
         }
         var remaining = 0
-        editing { remaining = run("edit.replace", JSONObject().put("text", text).put("with", with), refreshing = false)?.optInt("remaining") ?: 0 }
+        editing { remaining = run("edit.replace", options.params(JSONObject().put("text", text).put("with", with)), refreshing = false)?.optInt("remaining") ?: 0 }
         onUpdate?.invoke(DocsCanvasUpdate(reveal = true))
         done(remaining)
     }
 
     /** Replaces every match as one undo step; [done] gets how many. */
-    fun replaceAll(text: String, with: String, done: (Int) -> Unit) {
+    fun replaceAll(text: String, with: String, options: DocsFindOptions = DocsFindOptions(), done: (Int) -> Unit) {
         if (askLocked) return
-        enqueue { replaceAllNow(text, with, done) }
+        enqueue { replaceAllNow(text, with, options, done) }
     }
 
-    private suspend fun replaceAllNow(text: String, with: String, done: (Int) -> Unit) {
+    private suspend fun replaceAllNow(text: String, with: String, options: DocsFindOptions, done: (Int) -> Unit) {
         var replaced = 0
-        editing { replaced = run("edit.replaceAll", JSONObject().put("text", text).put("with", with), refreshing = false)?.optInt("replaced") ?: 0 }
+        editing { replaced = run("edit.replaceAll", options.params(JSONObject().put("text", text).put("with", with)), refreshing = false)?.optInt("replaced") ?: 0 }
         findText = null
         done(replaced)
     }
@@ -699,6 +757,7 @@ class DocsCanvasSession(private val scope: CoroutineScope = CoroutineScope(Super
         textIndex = index
         canUndo = document.optBoolean("canUndo")
         canRedo = document.optBoolean("canRedo")
+        context = DocsEditorContext.from(inspected.optJSONObject("editor"))
         inspected.optJSONObject("selection")?.let { s ->
             val a = DocsPos.from(s.optJSONObject("anchor"))
             val f = DocsPos.from(s.optJSONObject("focus"))
@@ -836,5 +895,7 @@ class DocsCanvasSession(private val scope: CoroutineScope = CoroutineScope(Super
         private const val TAG = "DocsCanvas"
         /** Most paragraphs TalkBack gets nodes for. */
         const val MAX_ACCESSIBLE_PARAGRAPHS = 400
+        /** How near a table border (page points) a double tap must be to fit its column. */
+        const val BORDER_REACH = 6.0
     }
 }

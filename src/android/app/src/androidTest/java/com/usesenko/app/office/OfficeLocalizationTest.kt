@@ -176,16 +176,16 @@ class OfficeLocalizationTest {
         assertEquals("the editor is in $language", done, node("office.editor.done")?.let(::label))
         val problems = mutableListOf<String>()
 
-        // The format sheet's three tabs.
+        // The format sheet's four tabs.
         click("office.editor.format")
         waitFor { node("office.format.sheet") } ?: throw AssertionError("no format sheet")
-        for (tab in listOf("home", "insert", "styles")) {
+        for (tab in listOf("home", "insert", "styles", "more")) {
             click("office.format.tab.$tab")
             problems += fits("office.format.tab.$tab")
             screenshot("t6-android-$language-format-$tab")
         }
-        // TalkBack hears a group of three tabs, "Tab, 2 of 3" (fix round 1, M6).
-        assertEquals(3, node("office.format.tab")?.collectionInfo?.columnCount)
+        // TalkBack hears a group of four tabs, "Tab, 2 of 4" (fix round 1, M6).
+        assertEquals(4, node("office.format.tab")?.collectionInfo?.columnCount)
         assertEquals(1, node("office.format.tab.insert")?.collectionItemInfo?.columnIndex)
         instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         idle(500)
@@ -241,7 +241,7 @@ class OfficeLocalizationTest {
 
     /**
      * Review Focus 4: at 668 dp (a Letter page at the minimum zoom 0.75, plan ruling 2), in English and the
-     * 16 languages, every tab's controls are in the row or More, none cut, and the four tabs readable.
+     * 16 languages, every tab's controls are in the row or More, none cut, and the tabs readable.
      * iOS mirror: OfficeLocalizedLayoutTests.testTheRibbonFitsInEveryLanguageAtTheNarrowestPageWidth.
      */
     @Test fun ribbonFitsInEveryLanguageAtTheNarrowestPageWidth() {
@@ -534,12 +534,13 @@ class OfficeLocalizationTest {
         FormatItem.Files -> "office.insert.files"
         FormatItem.PageBreak -> "office.insert.pagebreak"
         is FormatItem.Style -> "office.format.style.${item.id ?: "Normal"}"
+        is FormatItem.Tool -> "office.tool.${item.id}"
         is FormatItem.Table -> "office.ribbon.table." + TABLE_COMMANDS.first { it.command == item.command }.tag.removePrefix("office.table.")
     }
 
     /**
      * Problems with the ribbon in [language] (Review Focus 4), hosted test-side [width] dp wide over an open
-     * document with the caret in a table, so all four tabs show. On each tab: an item or tab outside the ribbon,
+     * document with the caret in a table, so every tab but the contextual one shows. On each tab: an item or tab outside the ribbon,
      * a cut, ellipsized or wrapped-out text (the Phase 5 clip check: the drawn layout, not TalkBack's
      * text), and an item in neither the row nor More (or in both).
      */
@@ -565,7 +566,8 @@ class OfficeLocalizationTest {
         // Condition waits with a timeout, not fixed ones (fix round 1, F8).
         waitFor { main { placedNodes("office.ribbon.tab.table").singleOrNull() } } ?: throw AssertionError("$language: no ribbon with its Table tab")
         val problems = mutableListOf<String>()
-        for (shown in RibbonTab.entries) {
+        // Every tab but the contextual one, which shows only with its subject (a chart, a header).
+        for (shown in RibbonTab.entries.filter { it != RibbonTab.CONTEXT }) {
             val name = "$language ${shown.name.lowercase()}"
             OfficeRibbonProbe.last = null
             main { tab.value = shown }
@@ -578,11 +580,12 @@ class OfficeLocalizationTest {
             val ribbon = main { placedNodes("office.ribbon").single().boundsInRoot }
             fun inside(bounds: androidx.compose.ui.geometry.Rect, outer: androidx.compose.ui.geometry.Rect) =
                 bounds.left >= outer.left - 1 && bounds.top >= outer.top - 1 && bounds.right <= outer.right + 1 && bounds.bottom <= outer.bottom + 1
-            // The tabs: all four, inside the ribbon (their texts are in the clip check below).
-            val tabs = listOf("home", "insert", "styles", "table").map { "office.ribbon.tab.$it" }
+            // The tabs: all seven (their texts are in the clip check below). They scroll: the chosen one is inside the ribbon.
+            val tabs = listOf("home", "insert", "styles", "layout", "review", "view", "table").map { "office.ribbon.tab.$it" }
             for (t in tabs) {
                 val node = main { placedNodes(t).singleOrNull() } ?: run { problems += "$name: no $t"; null } ?: continue
-                val bounds = main { node.boundsInRoot }
+                if (t != tabTag) continue
+                val bounds = waitFor { main { node.boundsInRoot }.takeIf { inside(it, ribbon) } } ?: main { node.boundsInRoot }
                 if (!inside(bounds, ribbon)) problems += "$name $t: $bounds outside the ribbon $ribbon"
             }
             // The row: inside the ribbon.
