@@ -160,8 +160,20 @@ struct SenkoHome: View {
     @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .subheadline) private var compactHistoryHandleHeight = 57.0
     @ScaledMetric(relativeTo: .subheadline) private var duoHistoryHandleHeight = 76.0
-    /// Matches SenkoHistoryDrawer's handle: taller on Duo, where it sits on the home-indicator edge.
-    private var historyHandleHeight: CGFloat { sideRail ? duoHistoryHandleHeight : compactHistoryHandleHeight }
+    @ScaledMetric(relativeTo: .footnote) private var historyPreviewHeight = SenkoHistoryLip.previewHeight
+    /// Matches SenkoHistoryDrawer's handle: taller on Duo, and taller again when it names the latest chat.
+    private var historyHandleHeight: CGFloat {
+        let named = compactHistoryHandleHeight + (historyPreview == nil ? 0 : historyPreviewHeight)
+        return sideRail ? max(duoHistoryHandleHeight, named) : named
+    }
+    /// The latest chat, shown on the collapsed History handle: its title, or its last message while untitled.
+    private var historyPreview: String? {
+        guard let latest = sessions.max(by: { $0.updatedAt < $1.updatedAt }) else { return nil }
+        return [latest.title, latest.lastMessage].lazy.compactMap { text in
+            text?.split(whereSeparator: \.isNewline).lazy
+                .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+        }.first
+    }
     @AppStorage("permissionWelcomeCompletedV2") private var welcomeDone = false
     @State private var welcomeDismissed = false
     @FocusState private var historySearchFocused: Bool
@@ -301,7 +313,7 @@ struct SenkoHome: View {
         .accessibilityHidden(history && showsHistoryDrawer)
         .overlay {
             if showsHistoryDrawer {
-            SenkoHistoryDrawer(isExpanded: $history, fullBleed: sideRail, onCollapsed: {
+            SenkoHistoryDrawer(isExpanded: $history, fullBleed: sideRail, preview: historyPreview, onCollapsed: {
                 selecting = false
                 selectedIds.removeAll()
             }) {
@@ -997,12 +1009,20 @@ private struct MacSidebarRowSurface: ViewModifier {
     }
 }
 
+/// The collapsed History handle (the lip at the foot of Home).
+enum SenkoHistoryLip {
+    /// The extra height of the handle when it names the latest chat.
+    static let previewHeight: CGFloat = 20
+}
+
 /// One persistent surface: its offset follows the drag continuously, then settles at an edge.
 struct SenkoHistoryDrawer<Content: View>: View {
     @Binding var isExpanded: Bool
     /// Extends under the right and bottom safe areas (iPhone Duo's side rail and home indicator), like a system
     /// sheet, while the handle and content stay inside them.
     var fullBleed = false
+    /// The latest chat's title, shown under "History" on the collapsed handle.
+    var preview: String? = nil
     let onCollapsed: () -> Void
     @ViewBuilder let content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1010,7 +1030,12 @@ struct SenkoHistoryDrawer<Content: View>: View {
     @ScaledMetric(relativeTo: .subheadline) private var compactHandleHeight = 57.0
     /// iPhone Duo: the handle sits on the home-indicator edge, so give it a bigger target.
     @ScaledMetric(relativeTo: .subheadline) private var duoHandleHeight = 76.0
-    private var handleHeight: CGFloat { fullBleed ? duoHandleHeight : compactHandleHeight }
+    @ScaledMetric(relativeTo: .footnote) private var previewHeight = SenkoHistoryLip.previewHeight
+    private var handleHeight: CGFloat {
+        // The Duo's taller handle already has room for the latest chat's line.
+        let named = compactHandleHeight + (preview == nil ? 0 : previewHeight)
+        return fullBleed ? max(duoHandleHeight, named) : named
+    }
     // Tight corners fit the Duo's outer display when the drawer extends beneath its rail.
     private var cornerRadius: CGFloat { fullBleed ? 8 : 24 }
     /// Phones (iPhone and Duo's outer display): the drawer is laid out on the whole screen, so its corners follow the
@@ -1045,11 +1070,19 @@ struct SenkoHistoryDrawer<Content: View>: View {
                         VStack(spacing: 8) {
                             Capsule().fill(SenkoColor.secondary.opacity(0.4))
                                 .frame(width: 38, height: 4)
-                            HStack(spacing: 7) {
-                                homeIcon("HomeHistory", size: fullBleed ? 24 : 20).accessibilityHidden(true)
-                                Text("History")
+                            VStack(spacing: SenkoSpace.s2) {
+                                HStack(spacing: 7) {
+                                    homeIcon("HomeHistory", size: fullBleed ? 24 : 20).accessibilityHidden(true)
+                                    Text("History")
+                                }
+                                .font(fullBleed ? SenkoType.headline.font(plain: true) : SenkoType.body.font())
+                                if let preview {
+                                    Text(verbatim: preview).font(SenkoType.footnote.font())
+                                        .lineLimit(1).truncationMode(.tail)
+                                        .padding(.horizontal, SenkoSpace.s24)
+                                }
                             }
-                            .font(fullBleed ? SenkoType.headline.font(plain: true) : SenkoType.body.font()).opacity(1 - openness)
+                            .opacity(1 - openness)
                             .environment(\.layoutDirection, direction)
                         }
                         .foregroundStyle(SenkoColor.secondary)
@@ -1059,15 +1092,17 @@ struct SenkoHistoryDrawer<Content: View>: View {
                         .padding(.leading, insets.leading).padding(.trailing, insets.trailing)
                     }
                     .buttonStyle(.plain)
-                    .highPriorityGesture(DragGesture(minimumDistance: 3, coordinateSpace: .global)
-                        .onChanged { value in dragOffset = value.translation.height }
-                        .onEnded { value in
-                            let projected = (1 - progress) * travel + value.predictedEndTranslation.height
-                            let expand = projected < travel * 0.5
-                            if expand != isExpanded { isExpanded = expand }
-                            else { settle() }
-                        })
+                    .gesture(HistoryHandleGesture(onChanged: { translation in
+                        dragOffset = translation
+                    }, onEnded: { translation, velocity, cancelled in
+                        // A drag the system took over (go Home, switch apps) leaves the drawer where it was.
+                        let projected = (1 - progress) * travel + translation + velocity * 0.2
+                        let expand = cancelled ? isExpanded : projected < travel * 0.5
+                        if expand != isExpanded { isExpanded = expand }
+                        else { settle() }
+                    }))
                     .accessibilityLabel(isExpanded ? "Close history" : "Open history")
+                    .accessibilityValue(isExpanded ? "" : preview ?? "")
                     .zIndex(1)
                     content()
                         .environment(\.layoutDirection, direction)
@@ -1085,6 +1120,8 @@ struct SenkoHistoryDrawer<Content: View>: View {
                         .frame(height: height - (handleHeight - (handleHeight - 44) * openness))
                         .contentShape(Rectangle())
                         .clipped()
+                        // Collapsed, the list lies below the handle: touches there are not the drawer's.
+                        .allowsHitTesting(openness > 0.01)
                         .accessibilityHidden(openness < 0.95)
                         .gesture(HistoryPullGesture(enabled: isExpanded, onChanged: { translation in
                             dragOffset = max(0, translation)
@@ -1155,9 +1192,6 @@ struct SenkoHistoryDrawer<Content: View>: View {
         // The rail is hardware on the physical right in both directions, and `insets.trailing` is its width: in a
         // left-to-right island, `.trailing` above names that edge. The handle and content get the reading direction back.
         .keepsLeftToRight()
-        // On Duo the collapsed handle touches the home-indicator edge: a swipe up on it should open History,
-        // not the app switcher. The system gesture still works with a second swipe.
-        .defersSystemGestures(on: fullBleed && !isExpanded ? .bottom : [])
         .onAppear { progress = isExpanded ? 1 : 0 }
         .onChange(of: isExpanded) { _, _ in settle() }
     }
@@ -1208,6 +1242,42 @@ private struct DrawerOutline: Shape {
         path.addArc(tangent1End: CGPoint(x: rect.maxX, y: rect.minY), tangent2End: CGPoint(x: rect.maxX, y: rect.minY + r), radius: r)
         path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
         return path
+    }
+}
+
+/// The handle's drag. It begins only on a mostly vertical movement, so a sideways swipe along the bottom of the
+/// screen (switching apps) never moves the drawer, and it reports a drag the system cancels.
+private struct HistoryHandleGesture: UIGestureRecognizerRepresentable {
+    let onChanged: (CGFloat) -> Void
+    let onEnded: (CGFloat, CGFloat, Bool) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        // Window coordinates remain stable as the drawer follows the finger.
+        let translation = pan.translation(in: pan.view?.window).y
+        switch pan.state {
+        case .began, .changed:
+            onChanged(translation)
+        case .ended, .cancelled, .failed:
+            onEnded(translation, pan.velocity(in: pan.view?.window).y, pan.state != .ended)
+        default: break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            let velocity = pan.velocity(in: pan.view?.window)
+            return abs(velocity.y) > abs(velocity.x)
+        }
     }
 }
 
