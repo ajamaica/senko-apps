@@ -221,6 +221,83 @@ final class WebhookEditorModelTests: XCTestCase {
         XCTAssertEqual(store.automations.map(\.id), [adopted?.id])
     }
 
+    func testAFirstSaveSwitchedOffTellsTheServer() async {
+        let server = ScriptedWebhookServer([.reply(201, remote(url: "https://api.example/hooks/a")),
+                                            .reply(200, remote(enabled: false))])
+        var draft = SenkoAutomation(name: "Deploys", prompt: "p")
+        draft.enabled = false
+
+        let result = await model(server).save(draft, wantsWebhook: true)
+
+        XCTAssertEqual(server.sent, ["POST /v1/webhooks", "PATCH /v1/webhooks/hook-1"])
+        XCTAssertEqual(server.body(1), ["name": "Deploys", "enabled": false])
+        XCTAssertEqual(result?.webhook?.needsSync, false)
+    }
+
+    func testAPlaceThatArrivesLateDoesNotRemoveTheWebhook() async {
+        var draft = saved()
+        draft.place = .init(name: "Office", latitude: 1, longitude: 2)
+        let server = ScriptedWebhookServer([])
+
+        let result = await model(server).save(draft, wantsWebhook: true)
+
+        XCTAssertEqual(server.sent, [])
+        XCTAssertNil(result?.place)
+        XCTAssertEqual(stored(draft)?.webhook?.url, "https://api.example/hooks/old")
+    }
+
+    func testRemovingAnOrphanDeletesItOnTheServer() async throws {
+        let server = ScriptedWebhookServer([
+            .reply(200, ["subscriber": true, "webhooks": [remote("hook-2", name: "Pager")]]),
+            .error(URLError(.notConnectedToInternet)),
+            .reply(204, nil),
+        ])
+        let model = model(server)
+        let found = await model.orphans()
+        let orphan = try XCTUnwrap(found.first)
+
+        let refused = await model.remove(orphan)
+        XCTAssertFalse(refused)
+        XCTAssertEqual(model.message, offline)
+
+        let removed = await model.remove(orphan)
+        XCTAssertTrue(removed)
+        XCTAssertEqual(server.sent.last, "DELETE /v1/webhooks/hook-2")
+        XCTAssertNil(model.message)
+    }
+
+    func testRegeneratingAWebhookDeletedElsewhereCreatesANewOne() async {
+        var automation = saved()
+        automation.enabled = false
+        store.save(automation)
+        let server = ScriptedWebhookServer([
+            .failure(404, "webhook_not_found"),
+            .reply(201, remote("hook-9", url: "https://api.example/hooks/new")),
+            .reply(200, remote("hook-9", enabled: false)),
+        ])
+        let model = model(server)
+
+        let result = await model.regenerate(automation)
+
+        XCTAssertEqual(server.sent, ["POST /v1/webhooks/hook-1/regenerate", "POST /v1/webhooks",
+                                     "PATCH /v1/webhooks/hook-9"])
+        XCTAssertEqual(server.body(2), ["name": "Deploys", "enabled": false])
+        XCTAssertEqual(result?.webhook, .init(id: "hook-9", url: "https://api.example/hooks/new"))
+        XCTAssertEqual(stored(automation)?.webhook, result?.webhook)
+        XCTAssertNil(model.message)
+    }
+
+    func testAServerErrorIsNotBlamedOnTheConnection() async {
+        let automation = saved()
+        let server = ScriptedWebhookServer([.reply(500, nil)])
+        let model = model(server)
+
+        let result = await model.regenerate(automation)
+
+        XCTAssertNil(result)
+        XCTAssertEqual(model.message, "That did not work. Try again.")
+    }
+
     func testTheNewestEventsAreLoaded() async {
         let automation = saved()
         let event: [String: Any] = ["id": "e1", "received_at": "2026-12-24T10:00:00Z",

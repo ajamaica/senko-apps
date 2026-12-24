@@ -45,7 +45,8 @@ struct AutomationsView: View {
         .navigationDestination(isPresented: Binding(get: { adopted != nil }, set: { if !$0 { adopted = nil } })) {
             if let adopted { AutomationEditorView(automation: adopted) }
         }
-        .task { if SenkoPurchases.shared.account == nil { await SenkoPurchases.shared.load() } }
+        // Every appearance: the account may have changed since the last one.
+        .task { await SenkoPurchases.shared.load() }
         .task(id: subscribed) { orphans = await webhooks.orphans() }
     }
 
@@ -117,6 +118,7 @@ struct AutomationEditorView: View {
 
             Section {
                 Toggle("Run at a place", isOn: Binding(get: { showsPlace }, set: { setPlace($0) }))
+                    .disabled(webhooks.working)
                 if showsPlace { placeRows }
             } footer: {
                 Text("Leave this off to run from a Shortcuts trigger, like a time of day or a notification.")
@@ -170,7 +172,7 @@ struct AutomationEditorView: View {
         } message: { _ in
             Text("The current URL will stop working. Services that use it must be updated.")
         }
-        .task { if SenkoPurchases.shared.account == nil { await SenkoPurchases.shared.load() } }
+        .task { await SenkoPurchases.shared.load() }
         .task(id: subscribed) {
             await webhooks.syncPending()
             await webhooks.loadEvents(for: draft)
@@ -252,7 +254,11 @@ struct AutomationEditorView: View {
         }.allowsHitTesting(false).accessibilityLabel(place.name)
     }
 
+    /// A lookup can finish after the place switch was turned off again; its answer is then dropped.
+    private var awaitsPlace: Bool { showsPlace && !wantsWebhook }
+
     private func set(name: String, at coordinate: CLLocationCoordinate2D) {
+        guard awaitsPlace else { return }
         let radius = draft.place?.radius ?? 200
         draft.place = .init(name: name, latitude: coordinate.latitude, longitude: coordinate.longitude, radius: radius, event: event)
         placeError = nil
@@ -267,7 +273,7 @@ struct AutomationEditorView: View {
             defer { locating = false }
             if let item = try? await request.mapItems.first {
                 set(name: item.name ?? query, at: item.location.coordinate)
-            } else {
+            } else if awaitsPlace {
                 placeError = String(localized: "Couldn't find that place.")
             }
         }
@@ -287,6 +293,7 @@ struct AutomationEditorView: View {
                     if update.authorizationDenied { break }
                 }
             } catch {}
+            guard awaitsPlace else { return }
             placeError = String(localized: "Couldn't get your location. Check Location access in Settings.")
         }
     }

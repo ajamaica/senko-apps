@@ -43,8 +43,10 @@ import UserNotifications
         let stored = store.automation(id: draft.id)
         var next = draft
         next.webhook = stored?.webhook
+        // The webhook switch wins: a place found after it was turned on must not remove the URL.
+        if wantsWebhook { next.place = nil }
 
-        guard wantsWebhook, next.place == nil else {
+        guard wantsWebhook else {
             if let webhook = next.webhook {
                 guard await removeFromServer(webhook.id) else { return nil }
                 next.webhook = nil
@@ -66,11 +68,7 @@ import UserNotifications
             return nil
         }
         do {
-            let remote = try await backend.create(name: Self.serverName(next.name))
-            guard let url = remote.url else { throw WebhookError.server(201) }
-            next.webhook = .init(id: remote.id, url: url)
-            // The server creates it switched on.
-            next.webhook?.needsSync = !next.enabled
+            next.webhook = try await newWebhook(for: next)
             store.save(next)
         } catch {
             report(error)
@@ -85,11 +83,21 @@ import UserNotifications
         guard isSubscriber(), let webhook = store.automation(id: automation.id)?.webhook, begin() else { return nil }
         defer { working = false }
         do {
-            guard let url = try await backend.regenerate(webhook.id).url else { throw WebhookError.server(200) }
+            var replacement = webhook
+            do {
+                guard let url = try await backend.regenerate(webhook.id).url else { throw WebhookError.server(200) }
+                replacement.url = url
+            } catch WebhookError.notFound {
+                // Deleted from another device: the same automation gets a new one.
+                guard let current = store.automation(id: automation.id) else { return nil }
+                replacement = try await newWebhook(for: current)
+                events = []
+            }
             guard var current = store.automation(id: automation.id), current.webhook?.id == webhook.id else { return nil }
-            current.webhook?.url = url
+            current.webhook = replacement
             store.save(current)
-            return current
+            await sync(current.id)
+            return store.automation(id: current.id)
         } catch {
             report(error)
             return nil
@@ -166,6 +174,13 @@ import UserNotifications
         return true
     }
 
+    /// The server creates it switched on, so one for an automation that is off still needs the change sent.
+    private func newWebhook(for automation: SenkoAutomation) async throws -> SenkoAutomation.Webhook {
+        let remote = try await backend.create(name: Self.serverName(automation.name))
+        guard let url = remote.url else { throw WebhookError.server(201) }
+        return .init(id: remote.id, url: url, needsSync: !automation.enabled)
+    }
+
     private func sync(_ id: String) async {
         guard isSubscriber(), let sent = store.automation(id: id), let webhook = sent.webhook,
               webhook.needsSync else { return }
@@ -202,7 +217,8 @@ import UserNotifications
         switch error {
         case .subscriptionRequired: AppLocalized("Webhooks need a Senko subscription.")
         case .limitReached: AppLocalized("You can have up to 10 webhooks.")
-        default: AppLocalized("Connect to the internet to change a webhook.")
+        case .offline, .signedOut: AppLocalized("Connect to the internet to change a webhook.")
+        case .notFound, .eventGone, .server: AppLocalized("That did not work. Try again.")
         }
     }
 

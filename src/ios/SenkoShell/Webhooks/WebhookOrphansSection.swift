@@ -37,8 +37,10 @@ struct WebhookOrphansSection: View {
         .confirmationDialog("Delete \(orphan.name)?", isPresented: Binding(
             get: { doomed?.id == orphan.id }, set: { if !$0 { doomed = nil } }
         ), titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
+            Button(role: .destructive) {
                 Task { if await model.remove(orphan) { orphans.removeAll { $0.id == orphan.id } } }
+            } label: {
+                Label("Delete", systemImage: "trash")
             }
         }
     }

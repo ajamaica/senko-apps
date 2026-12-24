@@ -33,6 +33,7 @@ struct WebhookSection: View {
         Section {
             // On one row: a modifier on the Section would be repeated on every row.
             Toggle("Run from a webhook", isOn: $isOn)
+                .disabled(model.working)
                 .task { await readNotificationStatus() }
                 .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await readNotificationStatus() } } }
                 .onChange(of: webhook?.id) { Task { await readNotificationStatus() } }
@@ -44,7 +45,7 @@ struct WebhookSection: View {
                 } else {
                     note(AppLocalized("Save to get this automation's URL."))
                 }
-                if notificationsOff { notificationRows }
+                if notificationsOff, subscribed { notificationRows }
             }
             if let message = model.message {
                 Label(message, systemImage: "exclamationmark.circle")
@@ -99,9 +100,11 @@ struct WebhookSection: View {
         }
         .disabled(model.working)
         .confirmationDialog("Regenerate this URL?", isPresented: $confirmRegenerate, titleVisibility: .visible) {
-            Button("Regenerate URL", role: .destructive) {
+            Button(role: .destructive) {
                 guard let automation else { return }
                 Task { _ = await model.regenerate(automation) }
+            } label: {
+                Label("Regenerate URL", systemImage: "arrow.triangle.2.circlepath")
             }
         } message: {
             Text("The current URL will stop working. Services that use it must be updated.")
