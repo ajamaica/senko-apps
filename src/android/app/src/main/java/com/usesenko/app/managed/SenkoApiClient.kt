@@ -319,9 +319,7 @@ class SenkoApiClient private constructor(context: Context) {
         val request = Request.Builder().url(baseUrl + call.path).header("Authorization", "Bearer $token")
             .method(call.method, body ?: if (call.method == "POST") ByteArray(0).toRequestBody(null) else null).build()
         // A deploy uploads up to 27 MB and then waits for the publisher, so it gets its own limits.
-        val client = http.newBuilder().retryOnConnectionFailure(false)
-            .writeTimeout(call.timeoutSeconds, TimeUnit.SECONDS).readTimeout(call.timeoutSeconds, TimeUnit.SECONDS)
-            .callTimeout(call.timeoutSeconds, TimeUnit.SECONDS).build()
+        val client = publishClient(http, call.method, call.timeoutSeconds)
         return suspendCancellableCoroutine { continuation ->
             val running = client.newCall(request)
             continuation.invokeOnCancellation { running.cancel() }
@@ -668,6 +666,8 @@ class SenkoApiClient private constructor(context: Context) {
                 val tokens = tokenRequest(config.tokenEndpoint!!, FormBody.Builder().add("grant_type", "authorization_code")
                     .add("code", code).add("client_id", config.clientIds.getValue("android"))
                     .add("redirect_uri", REDIRECT_URI).add("code_verifier", verifier).build())
+                // The session being replaced takes its pushes with it.
+                if (session != null) forgetPushDevice()
                 saveTokens(tokens, config.tokenEndpoint, config.clientIds.getValue("android"))
                 // A signed-in account takes the place of whatever session was there before.
                 com.usesenko.app.publish.PublishedAppsHomeStore.sessionEnded(appContext)
@@ -692,6 +692,12 @@ class SenkoApiClient private constructor(context: Context) {
             .encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
     }
 }
+/** A read is safe to send again over a dead pooled connection; a write might run twice. */
+internal fun publishClient(http: OkHttpClient, method: String, timeoutSeconds: Long): OkHttpClient =
+    http.newBuilder().retryOnConnectionFailure(method == "GET")
+        .writeTimeout(timeoutSeconds, TimeUnit.SECONDS).readTimeout(timeoutSeconds, TimeUnit.SECONDS)
+        .callTimeout(timeoutSeconds, TimeUnit.SECONDS).build()
+
 internal object SenkoAuthCallback { var pending: CompletableDeferred<Uri>? = null }
 
 

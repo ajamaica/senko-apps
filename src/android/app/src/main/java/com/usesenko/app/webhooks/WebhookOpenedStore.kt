@@ -20,16 +20,17 @@ class WebhookOpenedStore(private val prefs: SharedPreferences) {
         get() = prefs.getString(PUSH_ACCOUNT, null)
         set(value) { prefs.edit().putString(PUSH_ACCOUNT, value).apply() }
 
-    fun delivered(eventId: String, atMs: Long) = synchronized(lock) {
+    fun delivered(eventId: String, webhookId: String, atMs: Long) = synchronized(lock) {
         val rows = rows(DELIVERED).filter { atMs - it.optLong(AT) <= CLAIM_WINDOW_MS && it.optString(EVENT) != eventId }
         // Written before returning: the process can die right after a push.
-        save(DELIVERED, rows + JSONObject().put(EVENT, eventId).put(AT, atMs), now = true)
+        save(DELIVERED, rows + JSONObject().put(EVENT, eventId).put(HOOK, webhookId).put(AT, atMs), now = true)
     }
 
-    /** True only the first time, and only shortly after the event's push arrived. */
-    fun claim(eventId: String, nowMs: Long): Boolean = synchronized(lock) {
+    /** True only the first time, shortly after the event's push arrived, and for the webhook the push named. */
+    fun claim(eventId: String, webhookId: String, nowMs: Long): Boolean = synchronized(lock) {
         val rows = rows(DELIVERED)
-        val row = rows.firstOrNull { it.optString(EVENT) == eventId } ?: return@synchronized false
+        val row = rows.firstOrNull { it.optString(EVENT) == eventId && it.optString(HOOK) == webhookId }
+            ?: return@synchronized false
         // The replay guard, so it is on disk before anything runs.
         save(DELIVERED, rows.filterNot { it === row }, now = true)
         nowMs - row.optLong(AT) <= CLAIM_WINDOW_MS
@@ -42,6 +43,8 @@ class WebhookOpenedStore(private val prefs: SharedPreferences) {
     fun opened(eventId: String, sessionId: String) = synchronized(lock) {
         val rows = rows(OPENED).filterNot { it.optString(EVENT) == eventId }
         save(OPENED, (rows + JSONObject().put(EVENT, eventId).put(SESSION, sessionId)).takeLast(MAX_OPENED))
+        // It has run, so its link has nothing left to claim.
+        save(DELIVERED, rows(DELIVERED).filterNot { it.optString(EVENT) == eventId })
     }
 
     private fun rows(key: String): List<JSONObject> = runCatching {
@@ -62,6 +65,7 @@ class WebhookOpenedStore(private val prefs: SharedPreferences) {
         private const val DELIVERED = "delivered_json"
         private const val OPENED = "opened_json"
         private const val EVENT = "event"
+        private const val HOOK = "hook"
         private const val AT = "at"
         private const val SESSION = "session"
         private const val CLAIM_WINDOW_MS = 48 * 60 * 60 * 1000L

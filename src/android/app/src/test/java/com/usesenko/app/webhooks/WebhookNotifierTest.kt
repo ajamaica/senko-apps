@@ -39,4 +39,10 @@ class WebhookNotifierTest {
         assertEquals("My task", WebhookNotifier.title("My task", "Deploys"))
         assertEquals("Deploys", WebhookNotifier.title("  ", "Deploys"))
     }
+
+    @Test fun aPushForASignedOutOrForgottenDeviceIsDropped() {
+        assertEquals(true, WebhookNotifier.accepts("account", "token"))
+        assertEquals(false, WebhookNotifier.accepts(null, "token"))
+        assertEquals(false, WebhookNotifier.accepts("account", null))
+    }
 }

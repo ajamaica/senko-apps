@@ -30,6 +30,12 @@ object WebhookNotifier {
         return Push(webhookId, eventId, data["title"].orEmpty())
     }
 
+    /**
+     * False once signed out, or once this device's registration was dropped: the push is then for an account that
+     * is no longer here.
+     */
+    internal fun accepts(account: String?, pushToken: String?): Boolean = account != null && pushToken != null
+
     fun link(push: Push): Uri = Uri.parse(linkText(push))
 
     internal fun linkText(push: Push) = "senko://action/webhook?hook=${push.webhookId}&event=${push.eventId}"
@@ -41,7 +47,7 @@ object WebhookNotifier {
 
     fun post(context: Context, push: Push) {
         // Recorded first, so the link can be claimed even if the process dies before notifying.
-        WebhookOpenedStore(context).delivered(push.eventId, System.currentTimeMillis())
+        WebhookOpenedStore(context).delivered(push.eventId, push.webhookId, System.currentTimeMillis())
         try {
             val manager = NotificationManagerCompat.from(context)
             if (!manager.areNotificationsEnabled()) return

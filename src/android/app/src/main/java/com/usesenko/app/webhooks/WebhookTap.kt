@@ -5,6 +5,7 @@ import android.net.Uri
 import com.usesenko.app.SenkoApp
 import com.usesenko.app.deeplink.DeepLinkCoordinator
 import com.usesenko.app.logging.AppLogger
+import com.usesenko.app.managed.SenkoApiClient
 import com.usesenko.app.suggestions.SessionSource
 import com.usesenko.app.ui.chat.InputAttachment
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +65,7 @@ object WebhookTap {
                 tasks = WebhookTaskStore(app),
                 opened = WebhookOpenedStore(app),
                 now = System::currentTimeMillis,
+                signedIn = { SenkoApiClient.get(app).accountKey != null },
                 sessionExists = { sessionExists(app, it) },
                 fetch = backend::event,
                 draft = { task, id, body -> draft(app, task, id, body) },
@@ -76,6 +78,7 @@ object WebhookTap {
         val tasks: WebhookTaskStore,
         val opened: WebhookOpenedStore,
         val now: () -> Long,
+        val signedIn: () -> Boolean,
         val sessionExists: suspend (String) -> Boolean,
         val fetch: suspend (webhookId: String, eventId: String) -> WebhookResult<WebhookEvent>,
         /** The route of a chat that sends the event; null when the event could not be written to a file. */
@@ -87,7 +90,9 @@ object WebhookTap {
         try {
             // Looked up before the claim: an opened event goes back to its chat, unless that chat is gone.
             val session = ports.opened.sessionId(eventId)?.takeIf { ports.sessionExists(it) }
-            val claimed = session == null && !trusted && ports.opened.claim(eventId, ports.now())
+            // Before the claim, so the same link still works after signing in.
+            if (session == null && !ports.signedIn()) return WebhookRoute.Notice(WebhookNotices.Kind.SIGNED_OUT)
+            val claimed = session == null && !trusted && ports.opened.claim(eventId, webhookId, ports.now())
             val task = ports.tasks.byWebhook(webhookId)
             return when (step(task, session, claimed, trusted)) {
                 Step.OPEN_EXISTING -> WebhookRoute.Session(checkNotNull(session))

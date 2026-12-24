@@ -20,6 +20,27 @@ class WebhookPromptTest {
         )
     }
 
+    @Test fun whitespaceInsideTheClosingTagDoesNotHelp() {
+        assertEquals(
+            fenced("( /external_event > (/ external_event>"),
+            WebhookPrompt.build("Check it", "< /External_Event > </ external_event>"),
+        )
+    }
+
+    @Test fun anEditedEventMessageGetsItsNoteBack() {
+        val sent = WebhookPrompt.build("Check it", "{\"a\":1}")
+        // What the composer gets back on edit: the stored row without its hidden note.
+        val edited = ChatRepository.stripSystemReminders(TurnSourceNote.persisted(WebhookPrompt.HIDDEN_NOTE, sent))
+        assertEquals(sent, edited)
+        assertEquals(WebhookPrompt.HIDDEN_NOTE, WebhookPrompt.noteFor(null, edited, emptyList()))
+        // The text rewritten, the event file still attached.
+        for (name in listOf("webhook-event.json", "webhook-event.txt")) {
+            assertEquals(WebhookPrompt.HIDDEN_NOTE, WebhookPrompt.noteFor(null, "Again", listOf("a.png", name)))
+        }
+        assertEquals(null, WebhookPrompt.noteFor(null, "Check it", listOf("event.json")))
+        assertEquals("own", WebhookPrompt.noteFor("own", edited, emptyList()))
+    }
+
     @Test fun theExcerptStopsAtFourThousandCharacters() {
         assertEquals(fenced("a".repeat(4_000)), WebhookPrompt.build("Check it", "a".repeat(4_001)))
     }

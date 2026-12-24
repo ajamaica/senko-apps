@@ -62,14 +62,14 @@ class WebhookTaskStoreTest {
     @Test fun anEventIsClaimedOnceWithinTwoDaysOfDelivery() {
         val store = WebhookOpenedStore(MemoryPreferences())
         val now = 1_000 * hour
-        assertFalse(store.claim("never", now))
+        assertFalse(store.claim("never", "hook", now))
 
-        store.delivered("fresh", now - hour)
-        assertTrue(store.claim("fresh", now))
-        assertFalse(store.claim("fresh", now))
+        store.delivered("fresh", "hook", now - hour)
+        assertTrue(store.claim("fresh", "hook", now))
+        assertFalse(store.claim("fresh", "hook", now))
 
-        store.delivered("stale", now - 49 * hour)
-        assertFalse(store.claim("stale", now))
+        store.delivered("stale", "hook", now - 49 * hour)
+        assertFalse(store.claim("stale", "hook", now))
     }
 
     @Test fun openedEventsAreCappedAtFiveHundred() {

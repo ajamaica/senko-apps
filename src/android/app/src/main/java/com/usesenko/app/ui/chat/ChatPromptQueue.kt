@@ -10,6 +10,7 @@ import com.usesenko.app.data.model.LLMMessage
 import com.usesenko.app.provider.LLMProvider
 import com.usesenko.app.ui.chat.ChatViewModel.Companion.TAG
 import com.usesenko.app.ui.chat.engine.send.UserTurnParts
+import com.usesenko.app.webhooks.WebhookPrompt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -75,7 +76,10 @@ private class QueuedTurn(
 private fun ChatViewModel.queuedTurn(batch: List<QueuedPrompt>, sid: String): QueuedTurn {
     val prepared = prepareUserAttachments(batch.flatMap { it.attachments }, sid)
     val safe = batch.map { PromptTags.neutralizeUserText(it.text) }
-    val texts = batch.zip(safe) { prompt, text -> TurnSourceNote.model(prompt.sourceNote, text) }
+    val texts = batch.zip(safe) { prompt, text ->
+        val note = WebhookPrompt.noteFor(prompt.sourceNote, prompt.text, prompt.attachments.map { it.fileName })
+        TurnSourceNote.model(note, text)
+    }
     val parts = UserTurnParts.build(
         texts,
         prepared.imageParts,

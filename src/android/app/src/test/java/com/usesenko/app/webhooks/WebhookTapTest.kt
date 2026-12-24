@@ -24,6 +24,7 @@ class WebhookTapTest {
     private var fetches = 0
     private var reply: suspend () -> WebhookResult<WebhookEvent> = { WebhookResult.Ok(event("{}")) }
     private var chats = setOf<String>()
+    private var signedIn = true
     private var draftRoute: String? = "chat/__new__draft"
 
     private fun event(body: String) = WebhookEvent(eventId, 1L, "application/json", body.length, false, body)
@@ -32,6 +33,7 @@ class WebhookTapTest {
         tasks = tasks,
         opened = opened,
         now = { 1_000L },
+        signedIn = { signedIn },
         sessionExists = { it in chats },
         fetch = { _, _ -> fetches++; reply() },
         draft = { task, id, body -> drafted += Triple(task.id, id, body); draftRoute },
@@ -68,7 +70,7 @@ class WebhookTapTest {
         assertEquals(WebhookTap.Step.NEEDS_PROMPT, WebhookTap.step(blank.copy(enabled = false), null, claimed = false, trusted = true))
         tasks.upsert(blank)
         assertEquals(WebhookRoute.Notice(WebhookNotices.Kind.NEEDS_PROMPT), tap(trusted = true))
-        opened.delivered(eventId, 1_000L)
+        opened.delivered(eventId, hook, 1_000L)
         assertEquals(WebhookRoute.Notice(WebhookNotices.Kind.NEEDS_PROMPT), tap())
         assertEquals(0, fetches)
     }
@@ -108,7 +110,7 @@ class WebhookTapTest {
 
     @Test fun aDeliveredLinkRunsOnce() {
         tasks.upsert(task)
-        opened.delivered(eventId, 1_000L)
+        opened.delivered(eventId, hook, 1_000L)
         assertEquals(WebhookRoute.Draft("chat/__new__draft"), tap())
         assertEquals(listOf(Triple(task.id, eventId, "{}")), drafted)
         assertEquals(WebhookRoute.Ignore, tap())
@@ -117,10 +119,27 @@ class WebhookTapTest {
 
     @Test fun anOpenedEventLeavesTheClaimAloneAndNeedsNoTask() {
         chats = setOf("s")
-        opened.delivered(eventId, 1_000L)
         opened.opened(eventId, "s")
+        opened.delivered(eventId, hook, 1_000L)
         assertEquals(WebhookRoute.Session("s"), tap())
-        assertEquals(true, opened.claim(eventId, 1_000L))
+        assertEquals(true, opened.claim(eventId, hook, 1_000L))
+        assertEquals(WebhookRoute.Session("s"), tap())
+    }
+
+    @Test fun aSignedOutTapAsksToSignInAndKeepsTheClaim() {
+        tasks.upsert(task)
+        opened.delivered(eventId, hook, 1_000L)
+        signedIn = false
+        assertEquals(WebhookRoute.Notice(WebhookNotices.Kind.SIGNED_OUT), tap())
+        assertEquals(0, fetches)
+        signedIn = true
+        assertEquals(WebhookRoute.Draft("chat/__new__draft"), tap())
+    }
+
+    @Test fun anOpenedChatOpensSignedOut() {
+        chats = setOf("s")
+        opened.opened(eventId, "s")
+        signedIn = false
         assertEquals(WebhookRoute.Session("s"), tap())
     }
 

@@ -17,6 +17,7 @@ import com.usesenko.app.ui.chat.ChatViewModel.Companion.TAG
 import com.usesenko.app.ui.chat.ChatViewModel.PreSendContextAction
 import com.usesenko.app.ui.chat.blocks.RichBlockNotes
 import com.usesenko.app.ui.chat.engine.send.UserTurnParts
+import com.usesenko.app.webhooks.WebhookPrompt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -133,7 +134,6 @@ private suspend fun ChatViewModel.storeUserTurn(
     freshSend: Boolean,
 ): String {
     val sid = ensureSession()
-    recordWebhookTurn(turn.sourceNote, sid)
     turn.composer.editingId?.let { truncateBeforeEdit(it) }
     val prepared = prepareUserAttachments(turn.composer.attachments, sid)
     val safe = PromptTags.neutralizeUserText(trimmed)
@@ -141,7 +141,7 @@ private suspend fun ChatViewModel.storeUserTurn(
     if (pasted != null && freshSend) {
         _pastedTexts.update { buffer -> buffer.filterNot { it.id in pasted.consumedIds } }
     }
-    val note = turn.sourceNote
+    val note = WebhookPrompt.noteFor(turn.sourceNote, trimmed, turn.composer.attachments.map { it.fileName })
 
     val body = pasted?.let { paste ->
         val noteParts = if (note.isNullOrEmpty()) emptyList() else listOf("{\"type\":\"text\",\"value\":" + escapeJson(note) + "}")
@@ -157,6 +157,8 @@ private suspend fun ChatViewModel.storeUserTurn(
             bodyPartsJson = body,
         ),
     )
+    // The turn's own note, not the derived one: only the draft made from the event records it.
+    recordWebhookTurn(turn.sourceNote, sid)
 
     val shown = if (pasted == null) trimmed else {
         UserTurnParts.withoutPasteMarkers(trimmed, pasted.consumedIds, PastedText::placeholderFor)
