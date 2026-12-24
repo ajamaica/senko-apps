@@ -90,4 +90,8 @@
     <string name="people_chat_error_unreachable">تعذّر الوصول إلى Senko. تحقق من الاتصال وأعد المحاولة.</string>
     <string name="people_chat_online_count">%1$d متصل</string>
     <string name="people_chat_online">متصل</string>
+    <string name="people_chat_your_profile">ملفك الشخصي</string>
+    <string name="people_chat_edit_profile">تعديل ملفك الشخصي</string>
+    <string name="people_chat_new_link_note">الرابط الجديد يوقف هذا الرابط.</string>
+    <string name="people_chat_name_change_help">يمكن لأي شخص في المحادثة تغييره.</string>
 </resources>

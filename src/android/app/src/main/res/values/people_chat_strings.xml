@@ -88,4 +88,8 @@
     <string name="people_chat_error_unreachable">Couldn\'t reach Senko. Check your connection and try again.</string>
     <string name="people_chat_online_count">%1$d online</string>
     <string name="people_chat_online">Online</string>
+    <string name="people_chat_your_profile">Your profile</string>
+    <string name="people_chat_edit_profile">Edit your profile</string>
+    <string name="people_chat_new_link_note">A new link turns this one off.</string>
+    <string name="people_chat_name_change_help">Anyone in the chat can change it.</string>
 </resources>

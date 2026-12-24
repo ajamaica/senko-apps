@@ -78,4 +78,8 @@
     <string name="people_chat_error_unreachable">Kan Senko niet bereiken. Controleer je verbinding en probeer het opnieuw.</string>
     <string name="people_chat_online_count">%1$d online</string>
     <string name="people_chat_online">Online</string>
+    <string name="people_chat_your_profile">Je profiel</string>
+    <string name="people_chat_edit_profile">Je profiel bewerken</string>
+    <string name="people_chat_new_link_note">Een nieuwe link schakelt deze uit.</string>
+    <string name="people_chat_name_change_help">Iedereen in de chat kan dit wijzigen.</string>
 </resources>

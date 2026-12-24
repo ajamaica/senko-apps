@@ -78,4 +78,8 @@
     <string name="people_chat_error_unreachable">Hindi maabot ang Senko. Suriin ang iyong koneksyon at subukan muli.</string>
     <string name="people_chat_online_count">%1$d online</string>
     <string name="people_chat_online">Online</string>
+    <string name="people_chat_your_profile">Ang profile mo</string>
+    <string name="people_chat_edit_profile">I-edit ang profile mo</string>
+    <string name="people_chat_new_link_note">Pinapatay ng bagong link ang link na ito.</string>
+    <string name="people_chat_name_change_help">Mababago ito ng sinuman sa chat.</string>
 </resources>

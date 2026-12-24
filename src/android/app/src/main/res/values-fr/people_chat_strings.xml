@@ -78,4 +78,8 @@
     <string name="people_chat_error_unreachable">Impossible de joindre Senko. Vérifiez votre connexion et réessayez.</string>
     <string name="people_chat_online_count">%1$d en ligne</string>
     <string name="people_chat_online">En ligne</string>
+    <string name="people_chat_your_profile">Votre profil</string>
+    <string name="people_chat_edit_profile">Modifier votre profil</string>
+    <string name="people_chat_new_link_note">Un nouveau lien désactive celui-ci.</string>
+    <string name="people_chat_name_change_help">Tout le monde dans la discussion peut le modifier.</string>
 </resources>

@@ -78,4 +78,8 @@
     <string name="people_chat_error_unreachable">Senko\'ya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="people_chat_online_count">%1$d çevrimiçi</string>
     <string name="people_chat_online">Çevrimiçi</string>
+    <string name="people_chat_your_profile">Profilin</string>
+    <string name="people_chat_edit_profile">Profilini düzenle</string>
+    <string name="people_chat_new_link_note">Yeni bağlantı bunu kapatır.</string>
+    <string name="people_chat_name_change_help">Sohbetteki herkes değiştirebilir.</string>
 </resources>

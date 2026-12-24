@@ -84,4 +84,8 @@
     <string name="people_chat_error_unreachable">Не вдалося зв’язатися із Senko. Перевірте з’єднання та повторіть спробу.</string>
     <string name="people_chat_online_count">%1$d у мережі</string>
     <string name="people_chat_online">У мережі</string>
+    <string name="people_chat_your_profile">Ваш профіль</string>
+    <string name="people_chat_edit_profile">Змінити профіль</string>
+    <string name="people_chat_new_link_note">Нове посилання вимикає це.</string>
+    <string name="people_chat_name_change_help">Змінити може будь-хто в чаті.</string>
 </resources>

@@ -84,4 +84,8 @@
     <string name="people_chat_error_unreachable">Nie udało się połączyć z Senko. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="people_chat_online_count">%1$d online</string>
     <string name="people_chat_online">Online</string>
+    <string name="people_chat_your_profile">Twój profil</string>
+    <string name="people_chat_edit_profile">Edytuj swój profil</string>
+    <string name="people_chat_new_link_note">Nowy link wyłącza ten.</string>
+    <string name="people_chat_name_change_help">Każdy na czacie może to zmienić.</string>
 </resources>

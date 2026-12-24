@@ -75,4 +75,8 @@
     <string name="people_chat_error_unreachable">无法连接 Senko。请检查网络连接后重试。</string>
     <string name="people_chat_online_count">%1$d 人在线</string>
     <string name="people_chat_online">在线</string>
+    <string name="people_chat_your_profile">你的资料</string>
+    <string name="people_chat_edit_profile">编辑你的资料</string>
+    <string name="people_chat_new_link_note">新链接会让这个链接失效。</string>
+    <string name="people_chat_name_change_help">聊天中的任何人都可以更改。</string>
 </resources>
