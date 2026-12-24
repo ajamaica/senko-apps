@@ -79,14 +79,15 @@ extension SenkoAutomation.Webhook {
 }
 
 /// The message sent to the model. Event text comes from other apps and senders,
-/// so it stays fenced and can't close its own tag. Model-facing English, not localized.
+/// so it stays fenced, can't close its own tag and can't pass for a hidden app note.
+/// Model-facing English, not localized.
 enum AutomationPrompt {
     static let maxEventLength = 4_000
 
     static func build(instructions: String, event: String?, source: String) -> String {
         let text = (event ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return instructions }
-        let safe = text.prefix(maxEventLength)
+        let safe = WaitPlanner.neutralize(String(text.prefix(maxEventLength)))
             .replacingOccurrences(of: "<external_event", with: "(external_event", options: .caseInsensitive)
             .replacingOccurrences(of: "</external_event", with: "(/external_event", options: .caseInsensitive)
         return "\(instructions)\n\n<external_event source=\"\(source)\">\n\(safe)\n</external_event>"
