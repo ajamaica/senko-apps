@@ -74,7 +74,7 @@ struct PeopleChatScreen: View {
         .task(id: chatID) {
             await store.show(chatID)
             #if DEBUG
-            if PeopleChatLaunch.requestedScreen == "people", !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingPeople = true }
+            if ["people", "profile"].contains(PeopleChatLaunch.requestedScreen), !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingPeople = true }
             if PeopleChatLaunch.requestedScreen == "invite", !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingInvite = true }
             #endif
         }

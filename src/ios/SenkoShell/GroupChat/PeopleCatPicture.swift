@@ -8,6 +8,8 @@ struct PeopleCatPicture: View {
         case message
         /// A row in a list of people.
         case row
+        /// One of the cats standing for "a group" over a sheet's words.
+        case group
         /// The person's own picture on the join and profile screens.
         case hero
 
@@ -15,6 +17,7 @@ struct PeopleCatPicture: View {
             switch self {
             case .message: SenkoIconSize.display
             case .row: SenkoControl.hitArea - SenkoSpace.s4
+            case .group: SenkoIconSize.hero + SenkoSpace.s16
             case .hero: SenkoIconSize.hero * 2
             }
         }
@@ -60,7 +63,8 @@ struct PeopleCatPicture: View {
             let side = min(canvas.width, canvas.height)
             func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * side, y: y * side) }
             context.fill(Path(ellipseIn: CGRect(x: 0, y: 0, width: side, height: side)), with: .color(Self.tint(parts.tint)))
-            let outline = GraphicsContext.Shading.color(Self.dark.opacity(SenkoOpacity.toneFill))
+            // A black cat is outlined in its face colour, so it still reads on a dark tint.
+            let outline = GraphicsContext.Shading.color(parts.fur == "black" ? fur.face.opacity(SenkoOpacity.disabled) : Self.dark.opacity(SenkoOpacity.toneFill))
             let line = max(side * 0.012, 0.5)
             // The ears first, then the head over where they join it.
             for mirror in [false, true] {

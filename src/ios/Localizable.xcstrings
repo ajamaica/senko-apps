@@ -80438,6 +80438,50 @@
         }
       }
     },
+    "Your profile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your profile"
+          }
+        }
+      }
+    },
+    "Edit your profile" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit your profile"
+          }
+        }
+      }
+    },
+    "A new link turns this one off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A new link turns this one off."
+          }
+        }
+      }
+    },
+    "Anyone in the chat can change it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anyone in the chat can change it."
+          }
+        }
+      }
+    },
     "Started the chat" : {
       "extractionState" : "manual",
       "localizations" : {

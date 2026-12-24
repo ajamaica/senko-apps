@@ -59,9 +59,9 @@ struct PeopleChatNewSheet: View {
 
     var body: some View {
         SenkoSheetScaffold(title: "New group chat", closeID: "People chat new close", close: { store.route = nil }) {
-            Text("Chat with up to 8 people. Everyone gets a cat name and picture just for this chat, and anyone can ask Senko.")
-                .senkoType(.body).foregroundStyle(SenkoColor.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            PeopleChatSheetIntro(cats: ["sage-ginger", "lilac-grey", "peach-cream"]) {
+                Text("Chat with up to 8 people. Everyone gets a cat name and picture just for this chat, and anyone can ask Senko.")
+            }
             if joining {
                 SenkoField("Invitation link", focused: focus == .link,
                            error: link.isEmpty || PeopleChatInviteCode.find(in: link) != nil ? nil : "This is not a Senko invitation link.") {
@@ -223,41 +223,54 @@ struct PeopleChatInviteSheet: View {
 
     var body: some View {
         SenkoSheetScaffold(title: "Invite people", closeID: "People chat invite close", close: { dismiss() }) {
-            if let invite, let url = URL(string: invite.url) {
-                Text("Anyone with this link can join for the next \(PeopleChatLinkLife.text(seconds: store.inviteSecondsLeft(chatID))). Up to 8 people fit in a chat.")
-                    .senkoType(.body).foregroundStyle(SenkoColor.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            if let invite, URL(string: invite.url) != nil {
+                PeopleChatSheetIntro(symbol: "link") {
+                    Text("Anyone with this link can join for the next \(PeopleChatLinkLife.text(seconds: store.inviteSecondsLeft(chatID))). Up to 8 people fit in a chat.")
+                }
                 Text(verbatim: invite.url).senkoType(.footnote).foregroundStyle(SenkoColor.ink)
                     .lineLimit(1).truncationMode(.middle)
                     .padding(SenkoSpace.s14).frame(maxWidth: .infinity, alignment: .leading)
                     .senkoCard()
                     .accessibilityIdentifier("People chat invite link")
-                ShareLink(item: url, message: Text("Join my group chat in Senko. The link works for 24 hours.")) {
-                    Label("Share link", systemImage: "square.and.arrow.up")
+                // Replacing the link is the rare choice, so it sits apart from Share and Copy and says what it costs.
+                VStack(spacing: SenkoSpace.s4) {
+                    Button(action: make) { Label("Make a new link", systemImage: "link.badge.plus") }
+                        .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false)).senkoLoading(working)
+                        .accessibilityIdentifier("People chat make link")
+                    Text("A new link turns this one off.").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 }
-                .buttonStyle(.senko(.primary))
-                Button {
-                    UIPasteboard.general.url = url
-                    SenkoPassingNote.show(AppLocalized("Link copied"), systemImage: "doc.on.doc")
-                } label: { Label("Copy link", systemImage: "doc.on.doc") }
-                    .buttonStyle(.senko(.secondary))
+                .frame(maxWidth: .infinity)
             } else if let earlier {
-                Text(earlier > 0
-                     ? "A link made earlier still works for \(PeopleChatLinkLife.text(seconds: earlier)). Links can't be shown again, and a new link stops the earlier one."
-                     : "Make a link and send it to the people you want here. It works for 24 hours.")
-                    .senkoType(.body).foregroundStyle(SenkoColor.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                PeopleChatSheetIntro(symbol: "link") {
+                    Text(earlier > 0
+                         ? "A link made earlier still works for \(PeopleChatLinkLife.text(seconds: earlier)). Links can't be shown again, and a new link stops the earlier one."
+                         : "Make a link and send it to the people you want here. It works for 24 hours.")
+                }
             } else {
                 SenkoSpinner().frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea * 2)
             }
-            if let error { Text(verbatim: error).senkoType(.caption).foregroundStyle(SenkoColor.error) }
-        } footer: {
-            Button(action: make) {
-                Label(invite == nil ? "Make a link" : "Make a new link", systemImage: "link.badge.plus")
+            if let error {
+                Text(verbatim: error).senkoType(.caption).foregroundStyle(SenkoColor.error).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.senko(invite == nil ? .primary : .secondary)).senkoLoading(working)
-            .disabled(invite == nil && earlier == nil)
-            .accessibilityIdentifier("People chat make link")
+        } footer: {
+            VStack(spacing: SenkoSpace.s8) {
+                if let invite, let url = URL(string: invite.url) {
+                    ShareLink(item: url, message: Text("Join my group chat in Senko. The link works for 24 hours.")) {
+                        Label("Share link", systemImage: "square.and.arrow.up")
+                    }
+                    .buttonStyle(.senko(.primary))
+                    Button {
+                        UIPasteboard.general.url = url
+                        SenkoPassingNote.show(AppLocalized("Link copied"), systemImage: "doc.on.doc")
+                    } label: { Label("Copy link", systemImage: "doc.on.doc") }
+                        .buttonStyle(.senko(.secondary))
+                } else {
+                    Button(action: make) { Label("Make a link", systemImage: "link.badge.plus") }
+                        .buttonStyle(.senko(.primary)).senkoLoading(working)
+                        .disabled(earlier == nil)
+                        .accessibilityIdentifier("People chat make link")
+                }
+            }
         }
         .task {
             guard invite == nil else { return }
@@ -280,46 +293,38 @@ struct PeopleChatInviteSheet: View {
     }
 }
 
-// MARK: - People
+// MARK: - Chat details
 
-/// Who is in the chat, the chat's name, the person's own cat, and Leave.
+/// The chat's own things: its name, who is in it, and Leave. The person's own cat has its own sheet.
 struct PeopleChatPeopleSheet: View {
     let chatID: String
     @ObservedObject var store: PeopleChatStore
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
-    @State private var name = ""
-    @State private var cat = ""
     @State private var error: String?
-    @State private var profileError: String?
     @State private var saving = false
     @State private var confirmLeave = false
+    @State private var editingProfile = false
     @State private var removing: PeopleChatMember?
     @FocusState private var titleFocused: Bool
 
     private var chat: PeopleChat? { store.chat(chatID) }
-    private var changed: Bool {
-        guard let chat else { return false }
-        let newTitle = title.trimmingCharacters(in: .whitespaces)
-        // A chat's name can be changed, not removed.
-        return (!newTitle.isEmpty && newTitle != (chat.title ?? "")) || name != chat.me?.name || cat != chat.me?.cat
-    }
+    private var newTitle: String { title.trimmingCharacters(in: .whitespaces) }
+    // A chat's name can be changed, not removed.
+    private var changed: Bool { chat != nil && !newTitle.isEmpty && newTitle != (chat?.title ?? "") }
 
     var body: some View {
         SenkoSheetScaffold(title: "Group chat", closeID: "People chat people close", close: { dismiss() }) {
-            SenkoField("Name", focused: titleFocused) {
+            SenkoField("Name", focused: titleFocused, help: "Anyone in the chat can change it.") {
                 TextField("", text: $title).focused($titleFocused).senkoType(.body)
+                    .submitLabel(.done).onSubmit { if changed { save() } }
                     .accessibilityIdentifier("People chat rename field")
-            }
-            PeopleChatCatEditor(name: $name, cat: $cat, error: profileError) {
-                guard let suggestion = try? await store.suggestion(chatID) else { return }
-                name = suggestion.name
-                cat = suggestion.cat
             }
             if let error { Text(verbatim: error).senkoType(.caption).foregroundStyle(SenkoColor.error) }
             if let chat {
                 Text("\(chat.members.count) of 8 people").senkoType(.caption, emphasis: true)
                     .foregroundStyle(SenkoColor.secondary).accessibilityAddTraits(.isHeader)
+                    .padding(.top, SenkoSpace.s8)
                 VStack(spacing: SenkoSpace.s0) {
                     ForEach(chat.members) { member in
                         row(member, in: chat)
@@ -334,7 +339,6 @@ struct PeopleChatPeopleSheet: View {
                 if changed {
                     Button(action: save) { Label("Save", systemImage: "checkmark") }
                         .buttonStyle(.senko(.primary)).senkoLoading(saving)
-                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("People chat save")
                 }
                 Button { confirmLeave = true } label: { Label("Leave chat", systemImage: "rectangle.portrait.and.arrow.forward") }
@@ -343,7 +347,8 @@ struct PeopleChatPeopleSheet: View {
             }
         }
         // Filled once the chat is known (it may still be loading when the sheet opens).
-        .task(id: chat == nil) { fill() }
+        .task(id: chat == nil) { title = chat?.title ?? "" }
+        .sheet(isPresented: $editingProfile) { PeopleChatProfileSheet(chatID: chatID, store: store) }
         .confirmationDialog("Leave this group chat?", isPresented: $confirmLeave, titleVisibility: .visible) {
             Button("Leave chat", role: .destructive) {
                 Task {
@@ -364,6 +369,9 @@ struct PeopleChatPeopleSheet: View {
         } message: {
             Text("The invitation link stops working too, so they can't come back with it.")
         }
+        #if DEBUG
+        .task { if PeopleChatLaunch.requestedScreen == "profile" { editingProfile = true } }
+        #endif
     }
 
     private func row(_ member: PeopleChatMember, in chat: PeopleChat) -> some View {
@@ -380,7 +388,10 @@ struct PeopleChatPeopleSheet: View {
                 }
             }
             Spacer(minLength: SenkoSpace.s0)
-            if chat.isMine, !member.isYou {
+            if member.isYou {
+                SenkoIconButton("pencil", spoken: Text("Edit your profile")) { editingProfile = true }
+                    .accessibilityIdentifier("People chat edit profile")
+            } else if chat.isMine {
                 SenkoIconButton("person.badge.minus", spoken: Text("Remove \(member.name)"), tone: .error) { removing = member }
             }
         }
@@ -388,30 +399,92 @@ struct PeopleChatPeopleSheet: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func fill() {
-        guard let chat else { return }
-        title = chat.title ?? ""
-        name = chat.me?.name ?? ""
-        cat = chat.me?.cat ?? ""
+    private func save() {
+        saving = true
+        error = nil
+        Task {
+            do { try await store.rename(chatID, title: newTitle); title = newTitle } catch { self.error = error.peopleChatMessage }
+            saving = false
+        }
+    }
+}
+
+// MARK: - Profile
+
+/// The person's own cat in this chat: its picture and name.
+struct PeopleChatProfileSheet: View {
+    let chatID: String
+    @ObservedObject var store: PeopleChatStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var cat = ""
+    @State private var error: String?
+    @State private var saving = false
+
+    private var me: PeopleChatMember? { store.chat(chatID)?.me }
+    private var changed: Bool { me != nil && (name != me?.name || cat != me?.cat) }
+
+    var body: some View {
+        SenkoSheetScaffold(title: "Your profile", closeID: "People chat profile close", close: { dismiss() }) {
+            PeopleChatCatEditor(name: $name, cat: $cat, error: error) {
+                guard let suggestion = try? await store.suggestion(chatID) else { return }
+                name = suggestion.name
+                cat = suggestion.cat
+            }
+        } footer: {
+            Button(action: save) { Label("Save", systemImage: "checkmark") }
+                .buttonStyle(.senko(.primary)).senkoLoading(saving)
+                .disabled(!changed || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityIdentifier("People chat profile save")
+        }
+        .task(id: me == nil) {
+            name = me?.name ?? ""
+            cat = me?.cat ?? ""
+        }
     }
 
     private func save() {
-        guard let chat else { return }
         saving = true
         error = nil
-        profileError = nil
         Task {
-            let newTitle = title.trimmingCharacters(in: .whitespaces)
-            if newTitle != (chat.title ?? ""), !newTitle.isEmpty {
-                do { try await store.rename(chatID, title: newTitle) } catch { self.error = error.peopleChatMessage }
-            }
-            if name != chat.me?.name || cat != chat.me?.cat {
-                do {
-                    try await store.setProfile(chatID, name: name == chat.me?.name ? nil : name, cat: cat == chat.me?.cat ? nil : cat)
-                } catch { profileError = error.peopleChatMessage }
-            }
+            do {
+                try await store.setProfile(chatID, name: name == me?.name ? nil : name, cat: cat == me?.cat ? nil : cat)
+                dismiss()
+            } catch { self.error = error.peopleChatMessage }
             saving = false
-            if self.error == nil, profileError == nil { fill() }
         }
+    }
+}
+
+// MARK: - Shared
+
+/// What opens a group chat sheet: a few cats or a symbol, centred over a short explanation.
+struct PeopleChatSheetIntro<Words: View>: View {
+    var cats: [String] = []
+    var symbol: String?
+    @ViewBuilder let words: () -> Words
+
+    var body: some View {
+        VStack(spacing: SenkoSpace.s16) {
+            if let symbol {
+                Image(systemName: symbol).senkoIcon(SenkoIconSize.display).foregroundStyle(SenkoColor.ember)
+                    .frame(width: PeopleCatPicture.Size.group.points, height: PeopleCatPicture.Size.group.points)
+                    .background(Circle().fill(SenkoColor.ember.opacity(SenkoOpacity.toneFill)))
+                    .accessibilityHidden(true)
+            } else {
+                HStack(spacing: -SenkoSpace.s12) {
+                    ForEach(Array(cats.enumerated()), id: \.offset) { index, cat in
+                        PeopleCatPicture(cat: cat, size: .group)
+                            // Each cat keeps a ring of paper, so the overlap reads as three and not one shape.
+                            .padding(SenkoSpace.s2).background(Circle().fill(SenkoColor.paper))
+                            .zIndex(Double(cats.count - index))
+                    }
+                }
+            }
+            words().senkoType(.body).foregroundStyle(SenkoColor.secondary)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, SenkoSpace.s8).padding(.bottom, SenkoSpace.s8)
     }
 }
