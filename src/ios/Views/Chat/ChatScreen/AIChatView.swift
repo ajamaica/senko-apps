@@ -106,6 +106,8 @@ struct AIChatView: View {
     /// The first on-screen height is applied at once; later ones are debounced.
     @State private var didSeedInputBarHeight = false
     @State private var floatingBarHeight: CGFloat = 0
+    /// Where the title ends, in window coordinates: the empty chat hint keeps below it.
+    @State private var titleBottom: CGFloat = 0
 
     // Screen
     @State private var sheets = ChatPresentation()
@@ -270,6 +272,7 @@ struct AIChatView: View {
                 ChatPrincipalTitle(cap: ChatLayoutRules.titleWidthCap(windowWidth: windowSize.width)) {
                     ChatTitleButton(key: navTitleKey, largeText: dynamicTypeSize.isAccessibilitySize, sessionId: vm.sessionId,
                                     onSetSpeed: vm.setSpeechSpeed, onTap: { sheets.modelPicker = true })
+                        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY.rounded() } action: { titleBottom = $0 }
                 }
             }, trailing: {
                 optionsButton
@@ -366,34 +369,11 @@ struct AIChatView: View {
         }
     }
 
-    /// A new chat's quiet invitation, in place of an empty transcript. It never covers loading
-    /// or a running turn, and the composer stays the only control.
+    /// A new chat's quiet invitation. It never covers loading or a running turn.
     private var emptyChatHint: some View {
-        let shown = vm.messages.isEmpty && !vm.isLoadingSession && !vm.isProcessing
-            && (sessionId == nil || vm.hasCompletedInitialLoad)
-        return GeometryReader { proxy in
-            // Only where it fits between the bar and the composer: on a short window with the
-            // keyboard up (iPhone Duo's outer display) it would run into the title.
-            if shown && proxy.size.height > 460 {
-                VStack(spacing: 10) {
-                    SenkoMark.image(size: .display)
-                        .foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
-                    Text("What should Senko do?")
-                        .senkoType(.title).foregroundStyle(SenkoColor.ink)
-                    Text(verbatim: ChatLayoutRules.keepingLastWordTogether(AppLocalized("Ask in your own words, or add a photo or file with +.")))
-                        .senkoType(.body).foregroundStyle(SenkoColor.secondary)
-                        .multilineTextAlignment(.center)
-                        // Narrow enough to break into two even lines instead of one line and a stray word.
-                        .frame(maxWidth: 260)
-                }
-                .padding(.horizontal, 32).frame(maxWidth: 420)
-                .frame(width: proxy.size.width, height: proxy.size.height).padding(.bottom, 160)
-                // Lifts away as the first message arrives.
-                .transition(.opacity.combined(with: .offset(y: -16)))
-            }
-        }
-        .animation(SenkoMotion.animation(.emphasized, reduceMotion: reduceComputerMotion), value: shown)
-        .allowsHitTesting(false)
+        ChatEmptyHint(shown: vm.messages.isEmpty && !vm.isLoadingSession && !vm.isProcessing
+                          && (sessionId == nil || vm.hasCompletedInitialLoad),
+                      titleBottom: titleBottom, coveredBottom: inputBarHeight + floatingBarHeight)
     }
 
     /// The loading dots while entering a session; reloads with content on

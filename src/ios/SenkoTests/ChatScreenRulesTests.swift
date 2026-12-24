@@ -349,4 +349,23 @@ final class ChatScreenRulesTests: XCTestCase {
         XCTAssertEqual(ChatLayoutRules.keepingLastWordTogether("add a photo or file"), "add a photo or file")
         XCTAssertEqual(ChatLayoutRules.keepingLastWordTogether("Senko"), "Senko")
     }
+
+    func testEmptyHintTakesTheLargestShapeThatFits() {
+        func fitting(_ room: CGFloat) -> ChatEmptyHintShape? {
+            ChatEmptyHintShape.fitting(room: room, mark: 32, title: 28, line: 44, spacing: 10)
+        }
+        XCTAssertEqual(fitting(400), .full)
+        XCTAssertEqual(fitting(124), .full)
+        // The keyboard leaves a smaller shape rather than nothing.
+        XCTAssertEqual(fitting(123), .markAndTitle)
+        XCTAssertEqual(fitting(70), .markAndTitle)
+        XCTAssertEqual(fitting(69), .title)
+        XCTAssertEqual(fitting(28), .title)
+        XCTAssertNil(fitting(27))
+    }
+
+    func testEmptyHintWaitsForItsTextToBeMeasured() {
+        XCTAssertNil(ChatEmptyHintShape.fitting(room: 400, mark: 32, title: 0, line: 0, spacing: 10))
+        XCTAssertEqual(ChatEmptyHintShape.fitting(room: 400, mark: 32, title: 28, line: 0, spacing: 10), .markAndTitle)
+    }
 }
