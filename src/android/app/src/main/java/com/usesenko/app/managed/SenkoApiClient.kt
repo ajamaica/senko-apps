@@ -297,7 +297,7 @@ class SenkoApiClient private constructor(context: Context) {
         }
     }
     /**
-     * One `/v1/apps` call for `senko-publish`. Unlike [execute] it hands back the status and body of
+     * One `/v1/apps` call for `senko-publish`, or one webhook call. Unlike [execute] it hands back the status and body of
      * a refusal, because the agent is shown the backend's own message. Null when there is no reply
      * to show: no account on this device, offline, or timed out.
      */
@@ -517,7 +517,24 @@ class SenkoApiClient private constructor(context: Context) {
         com.usesenko.app.peoplechat.PeopleChatStore.sessionEnded()
         chatDirectory.reset()
     }
-    suspend fun signOut() = mutex.withLock {
+    /** Stops webhook pushes to this device. Signing out goes on whether or not the server heard it. */
+    private suspend fun forgetPushDevice() {
+        val opened = com.usesenko.app.webhooks.WebhookOpenedStore(appContext)
+        val token = opened.pushToken ?: return
+        try {
+            com.usesenko.app.webhooks.WebhookBackend.live(appContext).removeDevice(token)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+        opened.pushToken = null
+    }
+    suspend fun signOut() {
+        // Before the lock below: sending this takes it for the access token.
+        forgetPushDevice()
+        endSession()
+    }
+    private suspend fun endSession() = mutex.withLock {
         val current = session
         if (current?.mode == "guest") {
             try {
