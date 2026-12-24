@@ -27,7 +27,7 @@ class DocsConformanceTest {
         val file = JSONObject(bytes("senko-core-abi-cases.json").toString(Charsets.UTF_8))
         val request = file.getString("request")
         val cases = file.getJSONArray("cases")
-        assertEquals(82, cases.length())
+        assertEquals(120, cases.length())
         val failures = mutableListOf<String>()
         for (i in 0 until cases.length()) {
             val case = cases.getJSONObject(i)

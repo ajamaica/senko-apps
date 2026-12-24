@@ -9,6 +9,7 @@
 //! Each glyph is an SVG-style path in its own coordinates (absolute M/L/C/Q/Z, one decimal) plus the box it
 //! fits in. `fill` is what the tile tints, `stroke` what it outlines. Two presets whose engine outline is the
 //! same as a neighbour's get a mark of their own here: the Arrow line gets its head, the Text Box its lines.
+//! The Uneven Sides trapezoid is drawn with uneven sides, not the even ones it is inserted with.
 
 use deckcraft_geom::preset::{self, Category, FillMode};
 use deckcraft_geom::{BezPath, PathEl};
@@ -106,7 +107,10 @@ fn extend(bbox: &mut Option<[f64; 4]>, path: &BezPath) {
 
 fn glyph(info: &'static preset::PresetInfo) -> Glyph {
     let (w, h) = if square(info.name, info.category) { (100.0, 100.0) } else { (140.0, 100.0) };
-    let g = preset::build(info.name, w, h, &[]).unwrap_or_else(|| panic!("no geometry for {}", info.name));
+    // The engine's Uneven Sides trapezoid starts with even sides, the Trapezoid's own outline: the glyph
+    // leans one side further so the tile shows what the shape is for.
+    let adj: &[f64] = if info.name == "nonIsoscelesTrapezoid" { &[40000.0, 10000.0] } else { &[] };
+    let g = preset::build(info.name, w, h, adj).unwrap_or_else(|| panic!("no geometry for {}", info.name));
     let mut fill = BezPath::new();
     let mut stroke = BezPath::new();
     let mut even_odd = false;

@@ -8,14 +8,14 @@ struct SenkoCoreLicenses: Sendable {
     /// One crate, font or data file, as the file lists it.
     struct Entry: Identifiable, Hashable, Sendable {
         let id: Int
-        /// Its first line: "gridcraft-calc 0.5.0 (MIT OR Apache-2.0)".
+        /// Its first line: "gridcraft-calc 0.20.0 (MIT OR Apache-2.0)".
         let title: String
         /// Its other lines (authors, source, notes), without the license-text references.
         let details: [String]
         /// The ids of its license texts, in the file's order.
         let textIDs: [String]
 
-        /// "gridcraft-calc 0.5.0", and "MIT OR Apache-2.0" from the title's last parentheses.
+        /// "gridcraft-calc 0.20.0", and "MIT OR Apache-2.0" from the title's last parentheses.
         var name: String { split.name }
         var license: String? { split.license }
 
