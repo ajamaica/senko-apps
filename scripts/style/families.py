@@ -16,14 +16,13 @@ FAMILIES = [
     "empty-loading-error", "toasts-banners", "motion-haptics",
 ]
 
-# Targets that Senko Style 1.0 leaves out (spec: "Watch, widgets, extensions and website are out of 1.0"). Hits under
+# Targets that Senko Style 1.0 leaves out (widgets and extensions; the Watch app joined the style after 1.0). Hits under
 # these prefixes are listed in sweep.json tagged "not-in-1.0" and excluded from the totals.
-#   iOS: the Watch app and its UI tests; the widget / Live Activity extension (AgentWidget); the share extension and
+#   iOS: the Watch app's UI tests (a test target); the widget / Live Activity extension (AgentWidget); the share extension and
 #        the share action extensions (ShareExtension, ShareActions).
 #   Android: the home-screen widget providers (com.usesenko.app.widget).
 # The App Clip (SenkoClip) is a small app surface rather than one of the named targets, so it stays in scope.
 NOT_IN_1_0 = (
-    "src/ios/SenkoWatch/",
     "src/ios/SenkoWatchUITests/",
     "src/ios/AgentWidget/",
     "src/ios/ShareExtension/",

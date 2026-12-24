@@ -5,6 +5,11 @@ import UIKit
 /// the two in step.
 enum SenkoColor {
     static func dynamic(_ light: UInt32, _ dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) -> Color {
+        #if os(watchOS)
+        // The Watch is always dark.
+        Color(red: Double((dark >> 16) & 255) / 255, green: Double((dark >> 8) & 255) / 255,
+              blue: Double(dark & 255) / 255, opacity: darkAlpha)
+        #else
         Color(UIColor { traits in
             let isDark = traits.userInterfaceStyle == .dark
             let hex = isDark ? dark : light
@@ -12,6 +17,14 @@ enum SenkoColor {
                            green: CGFloat((hex >> 8) & 255) / 255,
                            blue: CGFloat(hex & 255) / 255, alpha: isDark ? darkAlpha : lightAlpha)
         })
+        #endif
+    }
+
+    /// A token's value in one appearance, from `hex` and `alpha` below.
+    static func resolved(_ name: String, dark: Bool) -> (rgb: UInt32, alpha: CGFloat) {
+        guard let rgb = hex[name] else { preconditionFailure("SenkoColor has no token \(name)") }
+        let alphas = alpha[name] ?? (1, 1)
+        return dark ? (rgb.dark, alphas.dark) : (rgb.light, alphas.light)
     }
 
     /// A colour token, built from `hex` and `alpha` below so each value is written once.

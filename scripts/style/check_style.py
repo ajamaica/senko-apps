@@ -10,7 +10,7 @@ exceptions per rule. `--report-padding` also prints `padding` findings, which ar
 that finds no source files exits 2.
 
 Scope: non-test `.swift` under src/ios and `.kt` under src/android/app/src/main, except the style files listed in
-scripts/style/style-files.txt (globs) and the surfaces not in 1.0 (OUT_OF_SCOPE: Watch, widgets and Live Activities,
+scripts/style/style-files.txt (globs) and the surfaces not in 1.0 (OUT_OF_SCOPE: widgets and Live Activities,
 share extensions, Android widget providers). Test targets (`src/ios/<Target>Tests/`; Android outside src/main) are
 exempt. Comment lines and trailing comments are skipped; string contents are ignored except for a `#RRGGBB` literal
 passed to a colour call.
@@ -83,7 +83,7 @@ EXCUSED = "scripts/style/excused-paths.txt"
 STYLE_FILES = "scripts/style/style-files.txt"
 SKIP_DIRS = {".git", "build", ".build", "Pods", "DerivedData", "node_modules", ".gradle", ".cxx", "target"}
 ANDROID_MAIN = "src/android/app/src/main/"
-# Surfaces the spec leaves out of 1.0: the sweep's list (Watch, widgets and Live Activities, share extensions, the
+# Surfaces the spec leaves out of 1.0: the sweep's list (widgets and Live Activities, share extensions, the
 # Android widget providers). The App Clip stays in scope, as in the sweep.
 OUT_OF_SCOPE = NOT_IN_1_0
 RULES = ("colour", "font", "radius", "border", "declare", "raw-control", "icon-size", "shrink", "bad-marker")

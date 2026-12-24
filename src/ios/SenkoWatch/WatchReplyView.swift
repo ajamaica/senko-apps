@@ -7,7 +7,7 @@ struct WatchReplyView: View {
     var send: ((String) -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 WatchBlockView(block: block, send: send)
             }
@@ -24,43 +24,41 @@ private struct WatchBlockView: View {
     var body: some View {
         switch block.kind {
         case .text:
-            Text(styled(size: 16, style: .body))
-                .foregroundStyle(WatchStyle.ink)
+            Text(styled(.body))
+                .foregroundStyle(SenkoColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
         case .heading:
-            Text(styled(size: 17, style: .headline, heavy: true))
-                .foregroundStyle(WatchStyle.ink)
+            Text(styled(.headline, heavy: true))
+                .foregroundStyle(SenkoColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 2)
+                .padding(.top, SenkoSpace.s2)
                 .accessibilityAddTraits(.isHeader)
         case .item:
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: SenkoSpace.s6) {
                 marker
-                Text(styled(size: 16, style: .body))
-                    .foregroundStyle(WatchStyle.ink)
+                Text(styled(.body))
+                    .foregroundStyle(SenkoColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
+                Spacer(minLength: SenkoSpace.s0)
             }
-            .padding(.leading, CGFloat(block.indent ?? 0) * 10)
+            .padding(.leading, CGFloat(block.indent ?? 0) * SenkoSpace.s10)
             .accessibilityElement(children: .combine)
         case .quote:
-            Text(styled(size: 15, style: .callout))
-                .foregroundStyle(WatchStyle.mutedInk)
+            Text(styled(.body))
+                .foregroundStyle(SenkoColor.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 8)
+                .padding(.leading, SenkoSpace.s8)
                 .overlay(alignment: .leading) {
-                    Capsule().fill(WatchStyle.raised).frame(width: 3)
+                    Capsule().fill(SenkoColor.raised).frame(width: SenkoBorder.strong)
                 }
         case .code:
             Text(verbatim: block.code ?? "")
-                .font(.system(size: 13, design: .monospaced))
-                .foregroundStyle(WatchStyle.ink)
+                .senkoMono(.footnote)
+                .foregroundStyle(SenkoColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(8)
-                .background(WatchStyle.surface, in: RoundedRectangle(cornerRadius: 10))
+                .senkoWatchCard(radius: SenkoRadius.sm, padding: SenkoSpace.s8)
         case .rule:
-            Rectangle().fill(WatchStyle.raised).frame(height: 1).padding(.vertical, 2)
+            Rectangle().fill(SenkoColor.raised).frame(height: SenkoBorder.regular).padding(.vertical, SenkoSpace.s2)
                 .accessibilityHidden(true)
         case .card:
             if let card = block.card { WatchCardView(card: card, send: send) }
@@ -70,31 +68,31 @@ private struct WatchBlockView: View {
     @ViewBuilder private var marker: some View {
         if let done = block.done {
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                .font(.footnote)
-                .foregroundStyle(done ? WatchStyle.ember : WatchStyle.mutedInk)
+                .senkoType(.footnote)
+                .foregroundStyle(done ? SenkoColor.ember : SenkoColor.secondary)
                 .accessibilityLabel(done ? "Done" : "Not done")
         } else {
             Text(verbatim: block.marker ?? "•")
-                .font(WatchStyle.font(16, relativeTo: .body))
-                .foregroundStyle(WatchStyle.mutedInk)
+                .senkoType(.body)
+                .foregroundStyle(SenkoColor.secondary)
         }
     }
 
-    private func styled(size: CGFloat, style: Font.TextStyle, heavy: Bool = false) -> AttributedString {
+    private func styled(_ role: SenkoType, heavy: Bool = false) -> AttributedString {
         var out = AttributedString()
         for span in block.spans ?? [] {
             let bits = span.style ?? 0
             var part = AttributedString(span.text)
             if bits & SenkoWatchProtocol.Span.code != 0 {
-                part.font = .system(size: size - 2, design: .monospaced)
+                part.font = .system(role.textStyle, design: .monospaced)
             } else {
                 let bold = heavy || bits & SenkoWatchProtocol.Span.bold != 0
-                let font = WatchStyle.font(size, bold ? .bold : .regular, relativeTo: style)
+                let font = role.font(emphasis: bold)
                 part.font = bits & SenkoWatchProtocol.Span.italic != 0 ? font.italic() : font
             }
             if bits & SenkoWatchProtocol.Span.strike != 0 { part.strikethroughStyle = .single }
             // A link cannot be opened from here; the colour says there is one in the chat.
-            if bits & SenkoWatchProtocol.Span.link != 0 { part.foregroundColor = WatchStyle.ember }
+            if bits & SenkoWatchProtocol.Span.link != 0 { part.foregroundColor = SenkoColor.ember }
             out += part
         }
         return out
@@ -106,34 +104,34 @@ private struct WatchCardView: View {
     let send: ((String) -> Void)?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: SenkoSpace.s6) {
             if !card.label.isEmpty {
-                HStack(spacing: 5) {
+                HStack(spacing: SenkoSpace.s6) {
                     Image(systemName: card.icon).accessibilityHidden(true)
                     Text(card.label)
-                    Spacer(minLength: 0)
+                    Spacer(minLength: SenkoSpace.s0)
                 }
-                .font(WatchStyle.font(12, .medium, relativeTo: .caption2))
-                .foregroundStyle(WatchStyle.ember)
+                .senkoType(.caption, emphasis: true)
+                .foregroundStyle(SenkoColor.ember)
             }
             if let title = card.title {
                 Text(title)
-                    .font(WatchStyle.font(15, .medium, relativeTo: .headline))
-                    .foregroundStyle(WatchStyle.ink)
+                    .senkoType(.body, emphasis: true)
+                    .foregroundStyle(SenkoColor.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let value = card.value {
                 Text(value)
-                    .font(WatchStyle.font(22, .medium, relativeTo: .title3))
-                    .foregroundStyle(WatchStyle.ink)
-                    .minimumScaleFactor(0.7)
+                    .senkoType(.title)
+                    .foregroundStyle(SenkoColor.ink)
+                    .senkoFit(.strong)
                     .lineLimit(2)
             }
             if let target = card.target { WatchCountdown(target: target) }
             if let detail = card.detail {
                 Text(detail)
-                    .font(WatchStyle.font(13, relativeTo: .footnote))
-                    .foregroundStyle(WatchStyle.mutedInk)
+                    .senkoType(.footnote)
+                    .foregroundStyle(SenkoColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ForEach(Array((card.rows ?? []).enumerated()), id: \.offset) { _, row in
@@ -141,14 +139,12 @@ private struct WatchCardView: View {
             }
             if let note = card.note {
                 Text(note)
-                    .font(WatchStyle.font(12, relativeTo: .caption2))
-                    .foregroundStyle(WatchStyle.mutedInk)
+                    .senkoType(.caption)
+                    .foregroundStyle(SenkoColor.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
-        .background(WatchStyle.surface, in: RoundedRectangle(cornerRadius: WatchStyle.corner))
+        .senkoWatchCard()
         .accessibilityElement(children: .contain)
     }
 }
@@ -166,9 +162,9 @@ private struct WatchCountdown: View {
                     Text("Time’s up")
                 }
             }
-            .font(WatchStyle.font(22, .medium, relativeTo: .title3))
-            .foregroundStyle(WatchStyle.ink)
-            .minimumScaleFactor(0.7)
+            .senkoType(.title)
+            .foregroundStyle(SenkoColor.ink)
+            .senkoFit(.strong)
             .lineLimit(1)
         }
     }
@@ -181,56 +177,56 @@ private struct WatchCardRow: View {
     var body: some View {
         if let prompt = row.send {
             Button { send?(prompt) } label: {
-                HStack(spacing: 6) {
+                HStack(spacing: SenkoSpace.s6) {
                     Text(row.label)
-                        .font(WatchStyle.font(14, .medium, relativeTo: .callout))
+                        .senkoType(.footnote, emphasis: true)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+                    Spacer(minLength: SenkoSpace.s0)
                     Image(systemName: "arrow.up.circle.fill").accessibilityHidden(true)
                 }
-                .foregroundStyle(WatchStyle.ink)
-                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                .padding(.horizontal, 10)
-                .background(WatchStyle.raised, in: RoundedRectangle(cornerRadius: 12))
-                .contentShape(RoundedRectangle(cornerRadius: 12))
+                .foregroundStyle(SenkoColor.ink)
+                .frame(maxWidth: .infinity, minHeight: SenkoControl.Action.compactHeight, alignment: .leading)
+                .padding(.horizontal, SenkoSpace.s10)
+                .background(SenkoColor.raised, in: RoundedRectangle(cornerRadius: SenkoRadius.md))
+                .contentShape(RoundedRectangle(cornerRadius: SenkoRadius.md))
             }
             .buttonStyle(.plain)
             .disabled(send == nil)
-            .opacity(send == nil ? 0.55 : 1)
+            .opacity(send == nil ? SenkoOpacity.disabled : 1)
             .accessibilityHint("Review before sending to your iPhone.")
         } else if let done = row.done {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: SenkoSpace.s6) {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.footnote)
-                    .foregroundStyle(done ? WatchStyle.ember : WatchStyle.mutedInk)
+                    .senkoType(.footnote)
+                    .foregroundStyle(done ? SenkoColor.ember : SenkoColor.secondary)
                     .accessibilityLabel(done ? "Done" : "Not done")
                 label(muted: done)
-                Spacer(minLength: 0)
+                Spacer(minLength: SenkoSpace.s0)
             }
             .accessibilityElement(children: .combine)
         } else if let zone = row.zone.flatMap(TimeZone.init(identifier:)) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: SenkoSpace.s6) {
                 label(muted: true)
-                Spacer(minLength: 4)
+                Spacer(minLength: SenkoSpace.s4)
                 TimelineView(.everyMinute) { context in
                     Text(context.date, format: Date.FormatStyle(time: .shortened, timeZone: zone))
-                        .font(WatchStyle.font(15, .medium, relativeTo: .callout))
-                        .foregroundStyle(WatchStyle.ink)
+                        .senkoType(.body, emphasis: true)
+                        .foregroundStyle(SenkoColor.ink)
                 }
             }
             .accessibilityElement(children: .combine)
         } else if let value = row.value {
             // Side by side only when both are short; an address or an event title needs the width.
             if row.label.count + value.count <= 20 {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: SenkoSpace.s6) {
                     label(muted: true)
-                    Spacer(minLength: 4)
+                    Spacer(minLength: SenkoSpace.s4)
                     self.value(value)
                 }
                 .accessibilityElement(children: .combine)
             } else {
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: SenkoSpace.s2) {
                     label(muted: false)
                     self.value(value, muted: true)
                 }
@@ -243,16 +239,16 @@ private struct WatchCardRow: View {
 
     private func label(muted: Bool) -> some View {
         Text(row.label)
-            .font(WatchStyle.font(14, relativeTo: .callout))
-            .foregroundStyle(muted ? WatchStyle.mutedInk : WatchStyle.ink)
+            .senkoType(.footnote)
+            .foregroundStyle(muted ? SenkoColor.secondary : SenkoColor.ink)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private func value(_ text: String, muted: Bool = false) -> some View {
         Text(text)
-            .font(WatchStyle.font(muted ? 13 : 14, muted ? .regular : .medium, relativeTo: .callout))
-            .foregroundStyle(muted ? WatchStyle.mutedInk : WatchStyle.ink)
+            .senkoType(.footnote, emphasis: !muted)
+            .foregroundStyle(muted ? SenkoColor.secondary : SenkoColor.ink)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
     }

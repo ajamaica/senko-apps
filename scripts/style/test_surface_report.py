@@ -40,7 +40,7 @@ class SurfaceReport(unittest.TestCase):
 
     def surfaces(self, paths):
         data = {"surfaces": [{"id": k, "name": k.title(), "in_scope": True, "paths": v} for k, v in paths.items()]}
-        data["surfaces"].append({"id": "watch", "name": "Watch", "in_scope": False, "paths": {"ios": ["src/ios/SenkoWatch/"]}})
+        data["surfaces"].append({"id": "widgets", "name": "Widgets", "in_scope": False, "paths": {"ios": ["src/ios/AgentWidget/"]}})
         self.write("scripts/style/surfaces.json", json.dumps(data))
 
     def run_report(self, *args):
@@ -100,7 +100,7 @@ class SurfaceReport(unittest.TestCase):
         self.assertIn("nowhere", result.stderr)
 
     def test_out_of_scope_surface_skipped(self):
-        result = self.run_report("watch")
+        result = self.run_report("widgets")
         self.assertEqual(result.returncode, 0)
         self.assertIn("not in Style 1.0", result.stdout)
 

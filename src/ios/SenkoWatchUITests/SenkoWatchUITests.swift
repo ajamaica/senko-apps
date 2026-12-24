@@ -45,4 +45,16 @@ final class SenkoWatchUITests: XCTestCase {
         add(screenshot)
         // Deliberately do not send: opening a quick task must be side-effect free.
     }
+
+    func testPrimaryActionIsAStyleSizedTarget() {
+        let app = XCUIApplication()
+        app.launch()
+        let ask = app.buttons["Ask Senko"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(ask.frame.height, 48)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Watch home on Senko Style"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
 }

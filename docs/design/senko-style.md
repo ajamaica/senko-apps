@@ -46,6 +46,7 @@ is marked with a named exception class.
 | Tokens | `src/ios/SenkoStyle/Tokens/` (`SenkoColor`, `SenkoType`, `SenkoSpace`, `SenkoRadius`, `SenkoBorder`, `SenkoIconSize`, `SenkoControl`, `SenkoElevation`) | `ui/theme/SenkoTokens.kt` (same objects), `ui/theme/SenkoPalette.kt` (colours Material has no role for, read through `LocalSenkoPalette`), `ui/theme/SenkoTheme.kt` (the Material schemes) |
 | Motion | `SenkoMotion` in `src/ios/SenkoShell/Motion/SenkoMotion.swift` | `SenkoMotion` in `ui/theme/SenkoMotion.kt` |
 | Components | `src/ios/SenkoStyle/Components/` | `ui/components/` |
+| Watch components | `src/ios/SenkoStyle/Watch/` (compiled only for watchOS) | none |
 | Gallery (debug only) | `src/ios/SenkoStyle/Gallery/StyleGalleryView.swift` | `src/android/app/src/debug/java/com/usesenko/app/ui/style/` |
 | Token tests | `src/ios/SenkoTests/Style/StyleTokenTests.swift` | `src/android/app/src/test/java/com/usesenko/app/ui/theme/StyleTokenTest.kt` |
 
@@ -1025,6 +1026,32 @@ over; the Project 3 clean-up moved their call sites onto it.
   actions moved to the rail: Done, Pin as widget, Refresh, More). Names unchanged from before 1.0. Android has none.
 - **Replaces:** hand-computed rail columns and per-screen close buttons.
 
+### Watch (watchOS)
+The Watch app (`src/ios/SenkoWatch/`) uses the same tokens. The Watch is always dark, so every colour token
+resolves to its dark value there (`SenkoColor.dynamic`'s watchOS path), and the type roles are used unchanged.
+Token files and the phone components that need no UIKit (`SenkoMark.image(size:)`, `SenkoSpinner`) compile into the
+Watch target; a UIKit-only helper is left out with `#if !os(watchOS)`, never a second value. The Watch registers
+Manrope itself (`SenkoType.registerFonts()`). Components that exist only on the Watch live in
+`src/ios/SenkoStyle/Watch/`, inside `#if os(watchOS)` because the phone target compiles the whole Style folder.
+Android has none.
+- **`SenkoWatchButtonStyle(.primary)`:** the one filled action on a screen. `ember` capsule, `onEmber` label in
+  `body` emphasis, full width, at least `SenkoControl.Action.height` (48) tall, `space.12` at the sides; the label
+  wraps at large text. Pressed: the fill at `opacity.pressed`. Disabled: `opacity.disabled`.
+- **`SenkoWatchButtonStyle(.secondary)`:** a quiet action beside the primary one. `surface` capsule (`raised`
+  while pressed), `ink` label, at least `SenkoControl.Action.compactHeight` (40) tall.
+- **`SenkoWatchRowStyle()`:** a full-width row that is a button. `surface` (`raised` while pressed), `radius.lg`,
+  at least `SenkoControl.settingsRowHeight` (48) tall, padding `space.12` / `space.8`.
+- **`SenkoWatchTaskLabel(title:icon:)`:** a row's content: an `ember` symbol in an `icon.large` (24) column,
+  `space.10`, then a `body` title in `ink` that wraps.
+- **`SenkoWatchNote(text:icon:tone:)`:** a status line the wearer reads but does not act on, in `footnote`.
+  `.quiet` is `secondary`; `.alert` (a failure) is `ember`.
+- **`SenkoWatchScreen { … }`:** a screen's content in one scrolling column on `paper`: `space.10` between
+  items, `space.4` at the sides, `space.12` below.
+- **`senkoWatchCard(radius:padding:raised:)`:** a full-width surface for a group inside a reply (a card, a code
+  block): `surface`, or `raised` on top of another surface; `radius.lg` and `space.10` unless given.
+- **Not for:** the phone or iPad; use the components above this entry.
+- **Replaces:** `WatchStyle` and the private button, row, label and note types in `SenkoWatchApp.swift`.
+
 ## System chrome that counts as the component
 These are the platform's own versions of a component. They are not violations and nothing is drawn.
 
@@ -1123,6 +1150,9 @@ lands in one PR:
 6. **This document:** the token table or a component entry with use cases, variants and states, measurements,
    both symbols, what it is not for, and what it replaces.
 
+A Watch-only component goes in `src/ios/SenkoStyle/Watch/` inside `#if os(watchOS)`, with an entry under Watch
+above and a `#Preview` in place of a gallery state: the gallery is a phone screen.
+
 An existing control with the approved look moves into the style folder and leaves a `typealias` or one-line
 forwarder; a changed look is a new component beside the old one. Text buttons carry an icon; user-facing
 strings go in every shipped locale.
@@ -1141,7 +1171,8 @@ python3 scripts/style/check_style.py --summary  # plus counts per rule and platf
 Every run ends with the exception totals per class (`exceptions by class: …`).
 
 **Scope.** Non-test `.swift` under `src/ios` and `.kt` under `src/android/app/src/main`, except the style files
-and the surfaces not in 1.0 (Watch, widgets and Live Activities, share extensions, Android widget providers).
+and the surfaces not in 1.0 (widgets and Live Activities, share extensions, Android widget providers). The Watch app
+(`src/ios/SenkoWatch/`) is checked like the phone app.
 Test targets are `src/ios/<Target>Tests/` and the Android source sets other than `main`. A scan that finds no
 source files exits 2.
 
