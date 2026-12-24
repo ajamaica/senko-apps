@@ -29,9 +29,19 @@ class WebhookTaskStore(private val prefs: SharedPreferences) {
 
     fun delete(id: String) = synchronized(lock) { save(all().filterNot { it.id == id }) }
 
-    fun recordRun(id: String, sessionId: String) = synchronized(lock) {
+    /** Reads and writes under one lock, so a change made meanwhile is not lost. */
+    fun update(id: String, transform: (WebhookTask) -> WebhookTask): WebhookTask? = synchronized(lock) {
+        val tasks = all()
+        val previous = tasks.firstOrNull { it.id == id } ?: return@synchronized null
+        val replacement = transform(previous)
+        require(replacement.id == id)
+        save(tasks.map { if (it.id == id) replacement else it })
+        replacement
+    }
+
+    fun recordRun(id: String, sessionId: String) {
         val run = ScheduledRun(firedAt = System.currentTimeMillis(), sessionId = sessionId, preview = null, ok = true)
-        save(all().map { if (it.id == id) it.copy(runs = (listOf(run) + it.runs).take(WebhookTask.MAX_RUNS)) else it })
+        update(id) { it.copy(runs = (listOf(run) + it.runs).take(WebhookTask.MAX_RUNS)) }
     }
 
     fun observe(): Flow<List<WebhookTask>> = callbackFlow {

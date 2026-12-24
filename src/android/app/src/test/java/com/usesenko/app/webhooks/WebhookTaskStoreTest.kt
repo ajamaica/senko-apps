@@ -45,6 +45,20 @@ class WebhookTaskStoreTest {
         assertEquals("session-5", runs.last().sessionId)
     }
 
+    @Test fun updateChangesOneTaskAndReturnsIt() {
+        val store = WebhookTaskStore(MemoryPreferences())
+        store.upsert(task("t1"))
+        store.upsert(task("t2"))
+
+        val updated = store.update("t1") { it.copy(name = "Builds") }
+
+        assertEquals(task("t1").copy(name = "Builds"), updated)
+        assertEquals(updated, store.get("t1"))
+        assertEquals(task("t2"), store.get("t2"))
+        assertNull(store.update("gone") { it.copy(name = "Never") })
+        assertEquals(2, store.all().size)
+    }
+
     @Test fun anEventIsClaimedOnceWithinTwoDaysOfDelivery() {
         val store = WebhookOpenedStore(MemoryPreferences())
         val now = 1_000 * hour

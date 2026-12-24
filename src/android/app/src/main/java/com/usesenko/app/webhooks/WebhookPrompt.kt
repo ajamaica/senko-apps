@@ -15,7 +15,10 @@ object WebhookPrompt {
     fun build(instructions: String, body: String): String {
         val text = body.trim()
         if (text.isEmpty()) return instructions
-        val safe = text.take(MAX_EVENT).replace(fenceTag, "($1")
+        var cut = text.take(MAX_EVENT)
+        // A cut through the middle of a surrogate pair would leave half a character.
+        if (cut.last().isHighSurrogate()) cut = cut.dropLast(1)
+        val safe = cut.replace(fenceTag) { "(" + it.groupValues[1].lowercase() }
         return "$instructions\n\n<external_event source=\"webhook\">\n$safe\n</external_event>"
     }
 
