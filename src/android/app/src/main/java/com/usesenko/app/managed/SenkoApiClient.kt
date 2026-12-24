@@ -10,6 +10,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.channels.trySendBlocking
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -329,6 +332,68 @@ class SenkoApiClient private constructor(context: Context) {
         }
     }
     /**
+     * One group chat call (`/v1/chats…`). A refusal comes back with its status and body, because the person is shown
+     * what the server said. Null when there is no reply: no Senko session on this device, offline, or timed out.
+     */
+    internal suspend fun peopleChatCall(method: String, path: String, body: org.json.JSONObject?): com.usesenko.app.peoplechat.PeopleChatReply? {
+        if (!configured) return null
+        val token = try { validAccessToken() } catch (e: CancellationException) { throw e } catch (_: Exception) { return null }
+        // OkHttp wants a body for these methods even when the server reads none.
+        val sent = (body?.toString() ?: if (method in setOf("POST", "PUT", "PATCH")) "{}" else null)?.toRequestBody("application/json".toMediaType())
+        val request = Request.Builder().url(baseUrl + path).header("Authorization", "Bearer $token").method(method, sent).build()
+        return suspendCancellableCoroutine { continuation ->
+            val running = http.newCall(request)
+            continuation.invokeOnCancellation { running.cancel() }
+            running.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                    if (continuation.isActive) continuation.resume(null)
+                }
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    val reply = try {
+                        response.use { com.usesenko.app.peoplechat.PeopleChatReply(it.code, it.body?.string().orEmpty()) }
+                    } catch (_: java.io.IOException) { null }
+                    if (continuation.isActive) continuation.resume(reply)
+                }
+            })
+        }
+    }
+    /** The group chats' live stream stays open for as long as it is collected: no limit on the whole call. */
+    private val peopleChatStream by lazy { http.newBuilder().readTimeout(60, TimeUnit.SECONDS).callTimeout(0, TimeUnit.SECONDS).build() }
+    /**
+     * The lines of the group chats' live stream (`/v1/chats/stream`), until the server closes it or the collector
+     * stops. Fails with [com.usesenko.app.peoplechat.PeopleChatException]: the server's refusal, or `unavailable`.
+     */
+    internal fun peopleChatLines(path: String): kotlinx.coroutines.flow.Flow<String> = kotlinx.coroutines.flow.callbackFlow {
+        val unavailable = com.usesenko.app.peoplechat.PeopleChatException.unavailable()
+        if (!configured) throw unavailable
+        val token = try { validAccessToken() } catch (e: CancellationException) { throw e } catch (_: Exception) { throw unavailable }
+        val running = peopleChatStream.newCall(
+            Request.Builder().url(baseUrl + path).header("Authorization", "Bearer $token").header("Accept", "text/event-stream").build(),
+        )
+        val reader = launch(Dispatchers.IO) {
+            try {
+                running.execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw com.usesenko.app.peoplechat.PeopleChatBackend.refusal(
+                            com.usesenko.app.peoplechat.PeopleChatReply(response.code, response.body?.string().orEmpty()),
+                        )
+                    }
+                    val source = response.body?.source() ?: return@use
+                    while (true) {
+                        val line = source.readUtf8Line() ?: break
+                        if (trySendBlocking(line).isFailure) break
+                    }
+                }
+                close()
+            } catch (refusal: com.usesenko.app.peoplechat.PeopleChatException) {
+                close(refusal)
+            } catch (_: java.io.IOException) {
+                close(unavailable)
+            }
+        }
+        awaitClose { running.cancel(); reader.cancel() }
+    }
+    /**
      * TypeSafe SDK settings for a sandbox command in a Senko chat. The key is a
      * backend-minted, TypeSafe-only token: the session bearer never enters the shell.
      * Failures return no variables so ordinary commands are never blocked.
@@ -449,6 +514,7 @@ class SenkoApiClient private constructor(context: Context) {
         capabilityPreferences.edit().remove("connected_apps").remove("web_tools").apply()
         // What Home kept of the account's published apps goes with the account.
         com.usesenko.app.publish.PublishedAppsHomeStore.sessionEnded(appContext)
+        com.usesenko.app.peoplechat.PeopleChatStore.sessionEnded()
         chatDirectory.reset()
     }
     suspend fun signOut() = mutex.withLock {
@@ -560,6 +626,7 @@ class SenkoApiClient private constructor(context: Context) {
                 saveTokens(tokens, config.tokenEndpoint, config.clientIds.getValue("android"))
                 // A signed-in account takes the place of whatever session was there before.
                 com.usesenko.app.publish.PublishedAppsHomeStore.sessionEnded(appContext)
+                com.usesenko.app.peoplechat.PeopleChatStore.sessionEnded()
                 chatDirectory.reset()
             }
         } finally { if (SenkoAuthCallback.pending === callback) SenkoAuthCallback.pending = null }

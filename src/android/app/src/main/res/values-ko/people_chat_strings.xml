@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_chat_new">새 그룹 채팅</string>
+    <string name="people_chat_title_fallback">그룹 채팅</string>
+    <string name="people_chat_intro">최대 8명과 채팅하세요. 모두 이 채팅에서만 쓰는 고양이 이름과 사진을 받고, 누구나 Senko에게 물어볼 수 있습니다.</string>
+    <string name="people_chat_invitation_link">초대 링크</string>
+    <string name="people_chat_not_a_link">Senko 초대 링크가 아닙니다.</string>
+    <string name="people_chat_name">이름</string>
+    <string name="people_chat_name_help">선택 사항입니다. 채팅에 있는 누구나 바꿀 수 있습니다.</string>
+    <string name="people_chat_continue">계속</string>
+    <string name="people_chat_start_new_instead">대신 새 채팅 시작</string>
+    <string name="people_chat_start">그룹 채팅 시작</string>
+    <string name="people_chat_join_with_link">링크로 참여</string>
+    <string name="people_chat_join_title">그룹 채팅 참여</string>
+    <string name="people_chat_server_note">모두가 읽을 수 있도록 서버에 메시지가 보관됩니다. 종단 간 암호화는 적용되지 않습니다.</string>
+    <string name="people_chat_join">채팅 참여</string>
+    <plurals name="people_chat_people_count">
+        <item quantity="other">%1$d명</item>
+    </plurals>
+    <plurals name="people_chat_hours">
+        <item quantity="other">%1$d시간</item>
+    </plurals>
+    <plurals name="people_chat_minutes">
+        <item quantity="other">%1$d분</item>
+    </plurals>
+    <string name="people_chat_link_works_for">링크 유효 시간: %1$s 남음</string>
+    <string name="people_chat_invited_by">%1$s 님의 초대</string>
+    <string name="people_chat_your_name">이 채팅에서 쓸 내 이름</string>
+    <string name="people_chat_your_name_help">이 채팅에서만 쓰입니다. 다른 사람에게 내 계정은 보이지 않습니다.</string>
+    <string name="people_chat_another_cat">다른 고양이</string>
+    <string name="people_chat_invite_people">사람 초대</string>
+    <string name="people_chat_invite_body">이 링크가 있으면 누구나 앞으로 %1$s 동안 참여할 수 있습니다. 채팅 하나에 최대 8명까지 들어올 수 있습니다.</string>
+    <string name="people_chat_share_link">링크 공유</string>
+    <string name="people_chat_share_message">Senko에서 내 그룹 채팅에 참여하세요. 링크는 24시간 동안 유효합니다.</string>
+    <string name="people_chat_copy_link">링크 복사</string>
+    <string name="people_chat_link_copied">링크를 복사했습니다</string>
+    <string name="people_chat_earlier_link">이전에 만든 링크가 아직 %1$s 동안 유효합니다. 링크는 다시 표시할 수 없으며, 새 링크를 만들면 이전 링크는 작동하지 않습니다.</string>
+    <string name="people_chat_make_link_body">링크를 만들어 초대하고 싶은 사람에게 보내세요. 24시간 동안 유효합니다.</string>
+    <string name="people_chat_make_link">링크 만들기</string>
+    <string name="people_chat_make_new_link">새 링크 만들기</string>
+    <string name="people_chat_people_of">8명 중 %1$d명</string>
+    <string name="people_chat_save">저장</string>
+    <string name="people_chat_leave">채팅 나가기</string>
+    <string name="people_chat_leave_title">이 그룹 채팅에서 나갈까요?</string>
+    <string name="people_chat_leave_body">이 채팅의 메시지를 더 이상 받지 않습니다. 마지막으로 남은 사람이라면 채팅과 메시지가 삭제됩니다.</string>
+    <string name="people_chat_remove_title">%1$s 님을 내보낼까요?</string>
+    <string name="people_chat_remove">내보내기</string>
+    <string name="people_chat_remove_body">초대 링크도 작동하지 않게 되므로 그 링크로 다시 들어올 수 없습니다.</string>
+    <string name="people_chat_you">나</string>
+    <string name="people_chat_you_started">나 · 채팅을 시작함</string>
+    <string name="people_chat_started">채팅을 시작함</string>
+    <string name="people_chat_people_in_chat">이 채팅의 참여자</string>
+    <string name="people_chat_empty_body">24시간 동안 유효한 링크를 공유하세요. 최대 8명이 여기서 채팅할 수 있고, 각자 이 채팅에서만 쓰는 고양이 이름과 사진을 받습니다.</string>
+    <string name="people_chat_earlier_messages">이전 메시지</string>
+    <string name="people_chat_senko_working">Senko가 %1$s 님의 요청을 처리 중…</string>
+    <string name="people_chat_typing">%1$s 님이 입력 중…</string>
+    <string name="people_chat_several_typing">여러 명이 입력 중…</string>
+    <string name="people_chat_message_everyone">모두에게 메시지 보내기…</string>
+    <string name="people_chat_someone_left">나간 사람</string>
+    <string name="people_chat_asked_by">%1$s 님이 질문함</string>
+    <string name="people_chat_not_sent">전송되지 않음</string>
+    <string name="people_chat_try_again">다시 시도</string>
+    <string name="people_chat_delete">삭제</string>
+    <string name="people_chat_you_said">나: %1$s</string>
+    <string name="people_chat_unread">읽지 않은 그룹 채팅 메시지</string>
+    <string name="people_chat_error_invite_invalid">이 초대는 더 이상 유효하지 않습니다. 새 링크를 요청하세요.</string>
+    <string name="people_chat_error_chat_full">이 그룹 채팅은 가득 찼습니다. 그룹 채팅에는 8명까지 들어올 수 있습니다.</string>
+    <string name="people_chat_error_chat_limit">그룹 채팅 50개에 참여 중입니다. 다른 채팅에 참여하려면 하나에서 나가세요.</string>
+    <string name="people_chat_error_name_taken">이 채팅에서 이미 사용 중인 이름입니다.</string>
+    <string name="people_chat_error_invalid_name">이름은 1~40자로 입력하세요.</string>
+    <string name="people_chat_error_invalid_title">제목은 한 줄로 1~60자로 입력하세요.</string>
+    <string name="people_chat_error_slow_down">너무 빠릅니다. 잠시 후 다시 시도하세요.</string>
+    <string name="people_chat_error_not_allowed">채팅을 시작한 사람만 할 수 있습니다.</string>
+    <string name="people_chat_error_gone">이 그룹 채팅은 더 이상 없습니다.</string>
+    <string name="people_chat_error_unreachable">Senko에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.</string>
+</resources>

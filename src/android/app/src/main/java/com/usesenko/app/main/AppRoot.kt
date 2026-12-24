@@ -122,5 +122,6 @@ internal fun AppRoot(
         // After the host, so both draw over any screen.
         ConfigConfirmDialogHost()
         OffloadPermissionHost()
+        com.usesenko.app.ui.peoplechat.PeopleChatHost()
     }
 }
