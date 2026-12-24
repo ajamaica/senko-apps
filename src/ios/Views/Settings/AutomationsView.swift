@@ -15,7 +15,7 @@ struct AutomationsView: View {
             Section {
                 ForEach(store.automations) { automation in
                     NavigationLink { AutomationEditorView(automation: automation) } label: {
-                        SenkoSettingsRowLabel(verbatim: automation.name, detail: summary(automation),
+                        SenkoSettingsRowLabel(verbatim: automation.name, detail: Self.summary(automation),
                                               symbol: symbol(automation))
                     }
                 }
@@ -55,7 +55,8 @@ struct AutomationsView: View {
         return automation.place == nil ? "bolt" : "mappin.and.ellipse"
     }
 
-    private func summary(_ automation: SenkoAutomation) -> String {
+    static func summary(_ automation: SenkoAutomation) -> String {
+        guard automation.hasPrompt else { return AppLocalized("Needs a prompt") }
         guard automation.enabled else { return String(localized: "Off") }
         if automation.webhook != nil { return AppLocalized("From a webhook") }
         guard let place = automation.place else { return String(localized: "From Shortcuts") }

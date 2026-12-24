@@ -175,7 +175,8 @@ extension AIChatViewModel {
         let now = Date()
 
         // A reminder as the only text would stop an attachment-only turn counting as a bubble.
-        var parts: [AgentContentPart] = sourceNote.flatMap { text.isEmpty ? nil : [.text($0)] } ?? []
+        let note = sourceNote ?? WebhookRouter.note(for: text, fileNames: files.map(\.fileName))
+        var parts: [AgentContentPart] = note.flatMap { text.isEmpty ? nil : [.text($0)] } ?? []
         var metas: [AttachmentMeta] = []
         let limit = Self.kImageContextKeepCount
         var inlined = 0

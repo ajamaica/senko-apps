@@ -17,7 +17,8 @@ struct AutomationEntity: AppEntity {
 
         @MainActor
         func suggestedEntities() async throws -> [AutomationEntity] {
-            AutomationStore.shared.automations.map(AutomationEntity.init)
+            // One taken over from another device has no prompt yet, so there is nothing to run.
+            AutomationStore.shared.automations.filter(\.hasPrompt).map(AutomationEntity.init)
         }
     }
 
@@ -48,11 +49,12 @@ struct RunAutomationIntent: AppIntent {
     }
 
     enum RunError: LocalizedError {
-        case missing, turnedOff
+        case missing, turnedOff, needsPrompt
         var errorDescription: String? {
             switch self {
             case .missing: AppLocalized("This automation no longer exists. Choose another one in Shortcuts.")
             case .turnedOff: AppLocalized("This automation is turned off in Senko.")
+            case .needsPrompt: AppLocalized("This webhook has no prompt on this iPhone.")
             }
         }
     }
@@ -61,6 +63,8 @@ struct RunAutomationIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<SendPromptResult> & ProvidesDialog & ShowsSnippetView {
         guard let saved = AutomationStore.shared.automation(id: automation.id) else { throw RunError.missing }
         guard saved.enabled else { throw RunError.turnedOff }
+        // Without a prompt the event details would be the only instruction.
+        guard saved.hasPrompt else { throw RunError.needsPrompt }
         let id = saved.id
         var task = AutomationRunner.intent(for: saved, event: eventDetails, source: "shortcut")
         task.waitForResult = true
@@ -97,6 +101,7 @@ enum AutomationRunner {
     /// Starts a run with no intent around it: a place wake, or Run Now. A finished
     /// run posts the same notification a shortcut does.
     static func start(_ automation: SenkoAutomation, event: String?, source: String) {
+        guard automation.hasPrompt else { return }
         let store = AutomationStore.shared
         let runId = store.begin(automation.id)
         var configured = intent(for: automation, event: event, source: source)

@@ -165,6 +165,10 @@ final class WebhookRouterTests: XCTestCase {
         XCTAssertFalse(vm.isProcessing)
         let rows = await ChatStore.shared.loadMessages(sessionId: id)
         XCTAssertTrue(rows.isEmpty)
+        // A generated title would carry words from the payload to notifications, widgets and search.
+        let title = await ChatStore.shared.getSession(id)?.title
+        XCTAssertEqual(title, "Deploys")
+        XCTAssertEqual(vm.titleGenAttempts, 3)
         XCTAssertEqual(automations.automations[0].runs.map(\.sessionId), [id])
 
         _ = NotificationNavigationStore.shared.takePending()
@@ -233,6 +237,65 @@ final class WebhookRouterTests: XCTestCase {
         XCTAssertTrue(sent.contains("webhook-event.json"), sent)
         XCTAssertEqual(automations.automations[0].runs.map(\.sessionId), [id])
         XCTAssertEqual(automations.automations[0].runs.map(\.ok), [true])
+    }
+
+    private func eventText(_ body: String) -> String {
+        AutomationPrompt.build(instructions: "Summarise it", event: body, source: "webhook")
+    }
+
+    func testTheNoteIsKnownFromTheTextOrTheFile() {
+        let note = WebhookRouter.sourceNote
+        XCTAssertEqual(WebhookRouter.note(for: eventText("{}"), fileNames: []), note)
+        XCTAssertEqual(WebhookRouter.note(for: "look", fileNames: ["a1b2_webhook-event.json"]), note)
+        XCTAssertEqual(WebhookRouter.note(for: "look", fileNames: ["webhook-event.txt"]), note)
+        XCTAssertNil(WebhookRouter.note(for: "look", fileNames: ["event.json"]))
+        XCTAssertNil(WebhookRouter.note(for: AutomationPrompt.build(instructions: "x", event: "y", source: "location"),
+                                        fileNames: []))
+    }
+
+    func testAQueuedEventKeepsItsNote() {
+        let prompts = [QueuedPrompt(text: eventText("{}"), attachments: [])]
+        let parts = QueuedTurn.parts(prompts) { _ in [] }
+        let texts = parts.compactMap { if case .text(let text) = $0 { return text } else { return nil } }
+        XCTAssertEqual(texts.first, WebhookRouter.sourceNote)
+    }
+
+    /// "Edit and resend" puts the text back in the composer without the note, as does "Move to…".
+    func testAResentEventKeepsItsNote() async throws {
+        let harness = AgentLoopHarness()
+        self.harness = harness
+        await harness.start()
+        harness.vm.kernelStatus = .booted
+        harness.vm.titleGenAttempts = 3
+        harness.provider.script(.reply(AgentScript.text("One.") + [AgentScript.endTurn]),
+                                .reply(AgentScript.text("Two.") + [AgentScript.endTurn]))
+        let vm = harness.vm!
+        vm.inputText = eventText("{}")
+        vm.pendingTurnSourceNote = WebhookRouter.sourceNote
+        vm.send()
+        _ = await harness.waitUntil(timeout: 30) { !vm.isProcessing }
+        vm.editMessage(try XCTUnwrap(vm.messages.first { $0.role == .user }).id)
+        vm.send()
+        _ = await harness.waitUntil(timeout: 30) { !vm.isProcessing }
+        if let id = vm.sessionId { sessions.insert(id) }
+
+        XCTAssertEqual(harness.provider.requests.count, 2)
+        let sent: [String] = harness.provider.requests.last?.messages.last { $0.role == .user }?.parts
+            .compactMap { if case .text(let text) = $0 { return text } else { return nil } } ?? []
+        XCTAssertEqual(sent.filter { $0 == WebhookRouter.sourceNote }.count, 1, "\(sent)")
+    }
+
+    func testACutPayloadIsSaidToBeCut() async throws {
+        automations.save(automation())
+        let cut: [String: Any] = ["id": "event-1", "received_at": "2026-12-24T10:00:00Z", "content_type": "text/plain",
+                                  "size": 300_000, "truncated": true, "body": "first part"]
+        let started = await startLocked(ScriptedWebhookServer([.reply(200, cut)]))
+        let id = try XCTUnwrap(started)
+        let vm = try XCTUnwrap(ViewModelCache.shared.get(for: id))
+        let note = try XCTUnwrap(vm.pendingTurnSourceNote)
+        XCTAssertTrue(note.hasPrefix(WebhookRouter.sourceNote))
+        XCTAssertTrue(note.contains("cut at 256 KB"), note)
+        XCTAssertEqual(RawMessage.stripSystemReminders(note).trimmingCharacters(in: .whitespacesAndNewlines), "")
     }
 
     func testTheSourceNoteWording() {
