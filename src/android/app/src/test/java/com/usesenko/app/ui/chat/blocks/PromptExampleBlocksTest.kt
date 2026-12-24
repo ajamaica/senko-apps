@@ -124,12 +124,25 @@ class PromptExampleBlocksTest {
         assertNotNull(b.days[0].items[1].mapsUrl)
     }
 
-    @Test fun promptEmbedsTheExamplesAndDoesNotAdvertiseIosOnlyCards() {
-        val src = srcFile("android/app/src/main/java/com/usesenko/app/ui/chat/engine/context/SystemPromptText.kt").readText()
-        for (name in listOf("choices", "chart", "checklist", "track", "countdown", "contact", "table", "recipe", "clock", "artifact", "receipt", "score", "stock", "trip")) {
-            assertTrue("$name example missing from prompt", src.contains("```$name ${example(name)}```"))
-        }
+    private val promptSource = "android/app/src/main/java/com/usesenko/app/ui/chat/engine/context/SystemPromptText.kt"
+    private val cardNames = listOf("choices", "chart", "checklist", "track", "countdown", "contact", "table", "recipe", "clock", "artifact", "receipt", "score", "stock", "trip")
+
+    private fun shape(name: String) = example(name).trim()
+
+    /** The prompt names every card and when to write it; `senko-cards` holds each shape, with the shared example. */
+    @Test fun promptNamesEveryCardAndSenkoCardsHoldsTheExamples() {
+        val src = srcFile(promptSource).readText()
         val line = src.lines().first { it.startsWith("Rich blocks (interactive cards)") }
+        assertEquals(cardNames, com.usesenko.app.sandbox.offload.CardReference.names)
+        for (name in cardNames) {
+            val card = com.usesenko.app.sandbox.offload.CardReference.cards.first { it.name == name }
+            assertEquals(name, shape(name), card.example)
+            assertTrue("$name is missing from the prompt's card list", line.contains("$name ("))
+            assertTrue(name, com.usesenko.app.sandbox.offload.CardReference.help.contains("  $name"))
+        }
+        assertTrue(line.contains("`senko-cards <name>...` prints a card's exact JSON shape"))
+        // The two cards written most often keep their shape in the prompt.
+        for (name in listOf("choices", "artifact")) assertTrue(name, line.contains("```$name ${shape(name)}```"))
         assertFalse(line.contains("apple-"))
         assertFalse(line.contains("homekit"))
         assertFalse(line.contains("reminders"))
@@ -137,28 +150,51 @@ class PromptExampleBlocksTest {
         assertFalse(src.contains("android-a11y-cli"))
     }
 
+    @Test fun senkoCardsPrintsACardAsARealFencedBlock() {
+        val reference = com.usesenko.app.sandbox.offload.CardReference
+        val text = reference.textFor(listOf("track", "clock"))!!
+        assertTrue(text.contains("```track\n${shape("track")}\n```\n"))
+        assertTrue(text.contains("`checked_at` = the time you performed the lookup (now); `source_url` = the page you actually read"))
+        assertTrue(text.contains("```clock\n"))
+        assertFalse(text.contains("```chart"))
+        val all = reference.textFor(listOf("all"))!!
+        for (name in cardNames) assertTrue(name, all.contains("```$name\n"))
+        assertEquals(null, reference.textFor(listOf("chart", "poster")))
+        assertEquals(listOf("poster"), reference.unknown(listOf("chart", "poster")))
+        val handler = com.usesenko.app.sandbox.offload.CardsOffloadHandler()
+        fun run(vararg args: String) = handler.handle(com.usesenko.app.sandbox.NativeOffloadRequest(1, listOf("senko-cards") + args, emptyMap(), "/"))
+        assertEquals(0, run().exitCode)
+        assertTrue(run().output.startsWith("senko-cards - "))
+        assertEquals(text + "\n", run("track", "clock").output)
+        assertEquals(2, run("poster").exitCode)
+    }
+
+    /** The iOS twin prints the same reference: its card data is this one's, character for character. */
+    @Test fun senkoCardsIsTheSameOnIos() {
+        val ios = srcFile("ios/NativeOffloads/CardsTool.swift").readText()
+        for (card in com.usesenko.app.sandbox.offload.CardReference.cards) {
+            assertTrue(card.name, ios.contains("example: #\"${card.example}\"#"))
+            assertTrue(card.name, ios.contains("when: \"${card.`when`}\""))
+            assertTrue(card.name, ios.contains("rules: \"${card.rules.replace("\\", "\\\\").replace("\"", "\\\"")}\""))
+        }
+    }
+
     @Test fun promptTeachesWeatherReportAndLabelCaveat() {
-        val src = srcFile("android/app/src/main/java/com/usesenko/app/ui/chat/engine/context/SystemPromptText.kt").readText()
+        val src = srcFile(promptSource).readText()
         assertFalse("legacy positional form still advertised", src.contains("android-weather <latitude> <longitude>"))
-        assertTrue(src.lines().any { it.startsWith("- android-weather") && it.contains("report [--lat L --lon N]") })
+        assertTrue(src.lines().any { it.startsWith("- android-weather") })
         val line = src.lines().first { it.startsWith("Rich blocks (interactive cards)") }
+        assertTrue(line.contains("`android-weather report --block --lat L --lon N --label NAME`"))
         assertTrue(line.contains("`--label` only names the place at those coordinates"))
     }
 
-    @Test fun promptExplainsTrackProvenanceFields() {
-        val src = srcFile("android/app/src/main/java/com/usesenko/app/ui/chat/engine/context/SystemPromptText.kt").readText()
-        val line = src.lines().first { it.startsWith("Rich blocks (interactive cards)") }
-        assertTrue(line.contains("`checked_at` = the time you performed the lookup (now); `source_url` = the page you actually read"))
-    }
     /** The senko-docs line is the iOS one (AgentPrompt), as this file's `- tool — …` bullet. */
     @Test fun promptTeachesSenkoDocs() {
-        val src = srcFile("android/app/src/main/java/com/usesenko/app/ui/chat/engine/context/SystemPromptText.kt").readText()
-        val line = "- senko-docs — Word documents in /var/senko/shared/Documents. list, create <name> [--template blank|letter|resume|report] " +
-            "[--from-markdown <file>], read <name> (Markdown with <!-- b:ID --> block ids), outline, edit <name> --ops <file> " +
-            "(JSON ops insert_after/replace/delete/set_style/set_run_props/set_para_props/set_list/set_table_props/insert_image by block id; re-read when it says the document changed), " +
-            "append <name> --markdown <file>, export --to pdf|md, open. Write Markdown or ops to a file with file_write first; " +
-            "stdin is not supported. Markdown: # ## ### headings, **bold**, *italic*, ~~strike~~, `code`, - / * / 1. lists (nested by indent, 2 or 4 spaces), - [ ] / - [x] checklists, | tables | with alignment, --- is a page break (use set_para_props border_bottom for a horizontal rule). " +
-            "For a document longer than a few pages, outline it (ids with a short preview per block) and read --blocks <ids> for only the blocks you change; a long read stops after 12,000 characters and gives `next`: continue with read --from <next>. edit returns `changed`, the new ids of the blocks it touched; ids are positional, so outline again before editing other blocks after an insert or delete. " +
+        val src = srcFile(promptSource).readText()
+        val line = "- senko-docs — Word documents in /var/senko/shared/Documents. Run senko-docs --help. list, create (from a template or a Markdown file), " +
+            "read, outline, edit (ops by block id), append, export to pdf or md, open. Write Markdown or ops to a file with file_write first; " +
+            "stdin is not supported. For a document longer than a few pages, outline it and read only the blocks you change; " +
+            "ids are positional, so outline again before editing other blocks after an insert or delete. " +
             "After create, edit or append, paste the `card` field from the output into your reply exactly as given."
         assertTrue("the senko-docs line is missing from the system prompt", src.lines().contains(line))
         val ios = srcFile("ios/Agent/Chat/AgentPrompt.swift").readText()

@@ -597,14 +597,16 @@ final class PublishToolTests: XCTestCase {
     func testCommandIsRegisteredAndThePromptStatesItsRules() {
         let prompt = AgentPrompt.base(identity: "", modelCount: 1)
         XCTAssertTrue(prompt.contains("senko-publish deploy <folder>"))
-        XCTAssertTrue(prompt.contains("may contain the word `import` only as the single line `import { DurableObject } from \"cloudflare:workers\";`"))
-        XCTAssertTrue(prompt.contains("server code cannot call other sites"))
-        for rule in ["20 MB", "1,000 files", "dot-files and links are skipped", "--app <id>", "--delete-class <Name>",
-                     "do not try again unless they ask", "tell the user the app is ready to publish",
-                     "at most 1 MB", "cannot be named `ASSETS`", "not workspace itself and not a whole mount",
-                     "`deploy --app <id>` and `senko-publish delete <app>` show the user a sheet that only they can answer",
-                     "still only while the user is there with Senko open"] {
+        for rule in ["do not try again unless they ask", "tell the user the app is ready to publish", "never publish unasked",
+                     "show the user a sheet that only they can answer", "Run `senko-publish --help` before the first deploy"] {
             XCTAssertTrue(prompt.contains(rule), rule)
+        }
+        // What the prompt leaves to the help.
+        for rule in ["only as that single first line", "Server code cannot call other sites", "20 MB", "1,000 files",
+                     "dot-files and", "--app ID", "--delete-class NAME", "at most 1 MB", "ASSETS",
+                     "not workspace itself and not a whole mount", "import { DurableObject } from \"cloudflare:workers\";",
+                     "senko-publish errors <app>"] {
+            XCTAssertTrue(PublishTool.help.contains(rule), rule)
         }
         let web = prompt.range(of: "Web apps and games are used on this phone")
         let publishing = prompt.range(of: "Publishing: `senko-publish")

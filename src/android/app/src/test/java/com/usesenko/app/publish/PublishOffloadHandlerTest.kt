@@ -351,6 +351,11 @@ class PublishOffloadHandlerTest {
         val help = PublishCommand.run(listOf("--help"), none)
         assertEquals(0, help.exit)
         assertTrue(help.help!!.contains("senko-publish deploy <folder>"))
+        // What the system prompt leaves to the help.
+        for (rule in listOf("20 MB", "1,000 files", "at most 1 MB", "ASSETS", "only as that single first line", "Server code cannot call other sites",
+            "import { DurableObject } from \"cloudflare:workers\";", "senko-publish errors <app>", "--delete-class NAME", "not workspace itself")) {
+            assertTrue(rule, help.help!!.contains(rule))
+        }
         for (argv in listOf(
             listOf("deploy", folder, "--name"), listOf("deploy", folder, "--force"), listOf("deploy", folder, "extra"),
             listOf("list", "extra"), listOf("status"), listOf("delete", "a", "b"), listOf("list", "--name", "x"),
