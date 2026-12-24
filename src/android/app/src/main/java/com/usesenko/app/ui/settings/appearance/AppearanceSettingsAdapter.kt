@@ -9,12 +9,15 @@ import com.usesenko.app.R
 import com.usesenko.app.data.repository.AppIconRepository
 import com.usesenko.app.managed.SenkoMascot
 import com.usesenko.app.notification.NotificationChannels
+import com.usesenko.app.ui.settings.KEY_COLOR_THEME
 import com.usesenko.app.ui.settings.KEY_FONT_APP_BASE
 import com.usesenko.app.ui.settings.KEY_FONT_CHAT_INPUT
 import com.usesenko.app.ui.settings.KEY_FONT_MESSAGE
 import com.usesenko.app.ui.settings.KEY_LANGUAGE
 import com.usesenko.app.ui.settings.KEY_THEME_MODE
 import com.usesenko.app.ui.settings.getAppearancePrefs
+import com.usesenko.app.ui.theme.SenkoAppTheme
+import com.usesenko.app.ui.theme.SenkoAppThemeState
 
 /** [showNote] shows a passing note on the Appearance page (the icon could not be changed). */
 internal class AppearanceSettingsAdapter(
@@ -24,12 +27,17 @@ internal class AppearanceSettingsAdapter(
     private val prefs = getAppearancePrefs(context)
     private val fontKeys = listOf(KEY_FONT_CHAT_INPUT, KEY_FONT_MESSAGE, KEY_FONT_APP_BASE)
     override fun readTheme() = prefs.getInt(KEY_THEME_MODE, 0)
+    override fun readColorTheme() = prefs.getInt(KEY_COLOR_THEME, 0)
     override fun readLanguage() = prefs.getString(KEY_LANGUAGE, "") ?: ""
     override fun readIcon() = AppIconRepository.current(context)
     override fun readFonts() = fontKeys.map { prefs.getInt(it, 0) }
     override fun readShowMascot() = SenkoMascot.get(context).enabled
     override fun writeShowMascot(value: Boolean) = SenkoMascot.get(context).updateEnabled(value)
     override fun writeTheme(value: Int) { prefs.edit().putInt(KEY_THEME_MODE, value).apply() }
+    override fun writeColorTheme(value: Int) {
+        prefs.edit().putInt(KEY_COLOR_THEME, value).apply()
+        SenkoAppThemeState.set(context, SenkoAppTheme.fromId(value))
+    }
     override fun writeLanguage(value: String) { prefs.edit().putString(KEY_LANGUAGE, value).apply() }
     override fun applyIcon(value: AppIconRepository.Variant) = AppIconRepository.apply(context, value)
     override fun showIconError() {

@@ -5,6 +5,20 @@ import XCTest
 
 /// The hand-written Style 1.0 constants against `src/shared/style/tokens.json`.
 final class StyleTokenTests: XCTestCase {
+    private var themeBefore = SenkoAppTheme.senko
+
+    // The token values checked here are the Senko theme's, whatever theme this device has stored.
+    override func setUp() {
+        super.setUp()
+        themeBefore = SenkoAppTheme.current
+        SenkoAppTheme.current = .senko
+    }
+
+    override func tearDown() {
+        SenkoAppTheme.current = themeBefore
+        super.tearDown()
+    }
+
     private func tokens() throws -> DeckValue { try SlidesSharedCases.json("shared/style/tokens.json") }
 
     private func hex(_ text: String) -> UInt32 { UInt32(text.dropFirst(), radix: 16) ?? 0 }
@@ -196,6 +210,54 @@ final class StyleTokenTests: XCTestCase {
         #endif
         XCTAssertEqual(SenkoType.body.textStyle, .body)
         XCTAssertEqual(SenkoType.micro.textStyle, .caption2)
+    }
+
+    func testThemeColoursEqualThemeFile() throws {
+        guard case .object(let themes) = try SlidesSharedCases.json("style/themes.json")["themes"] else {
+            return XCTFail("no themes group")
+        }
+        let named = SenkoAppTheme.allCases.filter { $0.key != nil }
+        XCTAssertEqual(Set(themes.keys), Set(named.compactMap(\.key)))
+        for theme in named {
+            let entry = try XCTUnwrap(themes[theme.key ?? ""])
+            XCTAssertEqual(Int(entry["id"].number), theme.rawValue)
+            XCTAssertEqual(entry["name"].text, theme.name)
+            guard case .object(let colours) = entry["color"] else { return XCTFail("no colours for \(theme.name)") }
+            let ours = try XCTUnwrap(SenkoColor.themeHex[theme])
+            XCTAssertEqual(Set(colours.keys), Set(ours.keys), theme.name)
+            // A theme replaces existing tokens; it adds none.
+            XCTAssertTrue(Set(ours.keys).isSubset(of: Set(SenkoColor.hex.keys)))
+            for (key, value) in colours {
+                XCTAssertEqual(ours[key]?.light, hex(value["light"].text), "\(theme.name) \(key) light")
+                XCTAssertEqual(ours[key]?.dark, hex(value["dark"].text), "\(theme.name) \(key) dark")
+            }
+        }
+    }
+
+    func testResolvedFollowsTheThemeAndKeepsUnthemedTokens() {
+        XCTAssertNil(SenkoColor.themeHex[.senko])
+        XCTAssertEqual(SenkoColor.resolved("paper", dark: false, theme: .senko).rgb, 0xF7F3E9)
+        XCTAssertEqual(SenkoColor.resolved("paper", dark: false, theme: .blossom).rgb, 0xFFF5F7)
+        XCTAssertEqual(SenkoColor.resolved("ember", dark: true, theme: .terminal).rgb, 0x4ADE80)
+        XCTAssertEqual(SenkoColor.resolved("error", dark: false, theme: .terminal).rgb, 0xB3261E)
+        XCTAssertEqual(SenkoColor.resolved("shadow", dark: true, theme: .blossom).alpha, 0.25)
+    }
+
+    func testTokensDrawInTheChosenThemeAndPreviewsInTheirOwn() {
+        func rgb(_ color: Color, _ style: UIUserInterfaceStyle) -> UInt32 {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).getRed(&r, green: &g, blue: &b, alpha: &a)
+            return UInt32((r * 255).rounded()) << 16 | UInt32((g * 255).rounded()) << 8 | UInt32((b * 255).rounded())
+        }
+        let before = SenkoAppTheme.current
+        defer { SenkoAppTheme.current = before }
+        SenkoAppTheme.current = .terminal
+        XCTAssertEqual(rgb(SenkoColor.paper, .dark), 0x0D1110)
+        XCTAssertEqual(rgb(SenkoColor.ember, .light), 0x0B6B34)
+        XCTAssertEqual(rgb(SenkoColor.preview("paper", in: .blossom), .light), 0xFFF5F7)
+        SenkoAppTheme.current = .senko
+        XCTAssertEqual(rgb(SenkoColor.paper, .dark), 0x201E1A)
+        XCTAssertEqual(rgb(SenkoColor.preview("ember", in: .terminal), .dark), 0x4ADE80)
     }
 
     func testResolvedGivesEachAppearanceItsTokenValue() {

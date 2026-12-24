@@ -77,6 +77,28 @@ final class AppearanceSettingsModelTests: XCTestCase {
         XCTAssertEqual(d.integer(forKey: "appearanceMode"), 1)
         XCTAssertEqual(make(d).themeMode, 1)
     }
+    func testColourThemeIsStoredAppliedAndReopensAppearance() {
+        let d = store()
+        var events: [String] = []
+        let model = AppearanceSettingsModel(adapter: AppearanceSettingsAdapter(
+            defaults: d,
+            fonts: FontSettings(defaults: d, notificationCenter: NotificationCenter(), systemCategory: .large),
+            alternateIconName: { nil }, supportsAlternateIcons: { true },
+            requestIcon: { _, done in done(nil) }, enqueueCompletion: { $0() },
+            suspendForRemount: { events.append("suspend") }, applyLanguage: { _ in },
+            applyColorTheme: { events.append("apply:\($0.rawValue):stored:\(d.integer(forKey: SenkoAppTheme.defaultsKey))") }))
+        XCTAssertEqual(model.colorTheme, .senko)
+        model.selectColorTheme(.senko)
+        XCTAssertEqual(events, [])
+        model.selectColorTheme(.terminal)
+        // Colours switch before the stored value changes, because that change is what rebuilds the views.
+        XCTAssertEqual(events, ["suspend", "apply:2:stored:0"])
+        XCTAssertEqual(d.integer(forKey: SenkoAppTheme.defaultsKey), 2)
+        XCTAssertEqual(d.string(forKey: "pendingSettingsReopen"), "appearance")
+        XCTAssertEqual(model.colorTheme, .terminal)
+        d.set(99, forKey: SenkoAppTheme.defaultsKey)
+        XCTAssertEqual(model.colorTheme, .senko)
+    }
     func testActualIconAndLegacyMappingsOverrideStoredNumber() {
         let d = store()
         d.set(5, forKey: "appIconMode")

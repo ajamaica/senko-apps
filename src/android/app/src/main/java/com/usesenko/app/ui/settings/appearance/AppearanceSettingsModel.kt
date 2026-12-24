@@ -8,11 +8,13 @@ import com.usesenko.app.data.repository.AppIconRepository.Variant
 
 internal interface AppearanceSettingsStore {
     fun readTheme(): Int
+    fun readColorTheme(): Int
     fun readLanguage(): String
     fun readIcon(): Variant
     fun readFonts(): List<Int>
     fun readShowMascot(): Boolean
     fun writeTheme(value: Int)
+    fun writeColorTheme(value: Int)
     fun writeLanguage(value: String)
     fun applyLanguage(value: String)
     fun applyIcon(value: Variant): Boolean
@@ -24,6 +26,8 @@ internal interface AppearanceSettingsStore {
 
 internal class AppearanceSettingsModel(private val store: AppearanceSettingsStore) {
     var themeMode by mutableIntStateOf(store.readTheme())
+        private set
+    var colorTheme by mutableIntStateOf(store.readColorTheme())
         private set
     var icon by mutableStateOf(store.readIcon())
         private set
@@ -41,6 +45,10 @@ internal class AppearanceSettingsModel(private val store: AppearanceSettingsStor
         themeMode = value
         store.writeTheme(value)
         onThemeChanged(value)
+    }
+    fun selectColorTheme(value: Int) {
+        colorTheme = value
+        store.writeColorTheme(value)
     }
     fun selectIcon(value: Variant) {
         if (value == icon) return

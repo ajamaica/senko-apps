@@ -5,17 +5,22 @@ import android.content.SharedPreferences
 import android.graphics.Bitmap
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -26,17 +31,18 @@ import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.Pets
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,30 +68,36 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
 import com.usesenko.app.R
+import com.usesenko.app.data.repository.AppIconRepository
+import com.usesenko.app.ui.components.SenkoActionButton
+import com.usesenko.app.ui.components.SenkoActionKind
+import com.usesenko.app.ui.components.SenkoDialog
+import com.usesenko.app.ui.components.SenkoDialogAction
+import com.usesenko.app.ui.components.SenkoSliderRow
+import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
 import com.usesenko.app.ui.settings.appearance.AppearanceSettingsAdapter
 import com.usesenko.app.ui.settings.appearance.AppearanceSettingsModel
-import com.usesenko.app.data.repository.AppIconRepository
 import com.usesenko.app.ui.settings.kit.ChoiceRow
 import com.usesenko.app.ui.settings.kit.NavigationRow
 import com.usesenko.app.ui.settings.kit.SettingsBlock
 import com.usesenko.app.ui.settings.kit.SettingsGroup
 import com.usesenko.app.ui.settings.kit.SettingsPage
 import com.usesenko.app.ui.settings.kit.SwitchRow
-import kotlin.math.roundToInt
-import com.usesenko.app.ui.components.SenkoDialog
-import com.usesenko.app.ui.components.SenkoDialogAction
-import com.usesenko.app.ui.components.SenkoActionButton
-import com.usesenko.app.ui.components.SenkoActionKind
-import com.usesenko.app.ui.components.SenkoSliderRow
-import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
-import com.usesenko.app.ui.theme.SenkoRadius
+import com.usesenko.app.ui.theme.ChatColors
+import com.usesenko.app.ui.theme.SenkoAppTheme
 import com.usesenko.app.ui.theme.SenkoBorder
-import androidx.compose.material.icons.outlined.ErrorOutline
+import com.usesenko.app.ui.theme.SenkoRadius
+import com.usesenko.app.ui.theme.SenkoSpace
+import com.usesenko.app.ui.theme.themeColors
+import kotlin.math.roundToInt
 
 const val PREF_APPEARANCE = "appearance_prefs"
 
 /** Int: 0 system, 1 light, 2 dark. */
 const val KEY_THEME_MODE = "theme_mode"
+
+/** Int: 0 Senko, 1 Blossom, 2 Terminal (`SenkoAppTheme.id`). */
+const val KEY_COLOR_THEME = "color_theme"
 const val KEY_SHOW_MASCOT = "show_home_mascot"
 
 /** Int: 0 auto, 1 last session, 2 new chat, 3 home (default). */
@@ -203,6 +215,7 @@ fun AppearanceScreen(
             ThemePicker(selected = model.themeMode) { mode ->
                 model.selectTheme(mode, onThemeChanged)
             }
+            ColorThemePicker(selected = model.colorTheme, onSelect = model::selectColorTheme)
         }
 
         // Alias identifiers are kept so existing launcher selections survive updates.
@@ -272,6 +285,75 @@ private fun ThemePicker(selected: Int, onSelect: (Int) -> Unit) {
         modifier = Modifier.selectableGroup(),
     )
 }
+
+/**
+ * Senko / Blossom / Terminal. Each tile is drawn in its own theme's colours, in the appearance on screen, so the
+ * choice can be seen before it is made.
+ */
+@Composable
+private fun ColorThemePicker(selected: Int, onSelect: (Int) -> Unit) {
+    val dark = ChatColors.isDark
+    val picked = SenkoAppTheme.fromId(selected)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = SenkoSpace.s12).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s12, Alignment.CenterHorizontally),
+    ) {
+        for (theme in SenkoAppTheme.entries) {
+            val isSelected = theme == picked
+            val colors = themeColors(theme, dark).scheme
+            val shape = RoundedCornerShape(SenkoRadius.lg)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(shape)
+                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { if (!isSelected) onSelect(theme.id) }),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(SenkoSpace.s6),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(colors.background)
+                        .border(
+                            width = if (isSelected) SenkoBorder.strong else SenkoBorder.hairline,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            shape = shape,
+                        )
+                        .padding(SenkoSpace.s12),
+                ) {
+                    val card = RoundedCornerShape(SenkoRadius.sm)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(card)
+                            .background(colors.surfaceContainer)
+                            .border(SenkoBorder.regular, colors.outlineVariant, card)
+                            .padding(SenkoSpace.s8),
+                        horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s6),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(SenkoSpace.s14).clip(CircleShape).background(colors.primary))
+                        Box(Modifier.weight(1f).height(SenkoSpace.s6).clip(CircleShape).background(colors.onSurface))
+                    }
+                }
+                Text(
+                    stringResource(theme.labelRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+private val SenkoAppTheme.labelRes: Int
+    @StringRes get() = when (this) {
+        SenkoAppTheme.Senko -> R.string.appearance_color_theme_senko
+        SenkoAppTheme.Blossom -> R.string.appearance_color_theme_blossom
+        SenkoAppTheme.Terminal -> R.string.appearance_color_theme_terminal
+    }
 
 private data class IconOption(val variant: AppIconRepository.Variant, @StringRes val label: Int, val mipmap: Int)
 

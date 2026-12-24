@@ -1,0 +1,43 @@
+{
+  "note": "Colour themes a person picks in Settings > Appearance. A theme replaces these colour roles; every role it does not name keeps its value from src/shared/style/tokens.json. The Senko theme (id 0) is tokens.json unchanged. iOS: SenkoColor.themeHex. Android: ThemeTones in ui/theme/SenkoAppTheme.kt. The token tests on both platforms read this file.",
+  "themes": {
+    "blossom": {
+      "id": 1,
+      "name": "Blossom",
+      "color": {
+        "paper": { "light": "#FFF5F7", "dark": "#24161D" },
+        "surface": { "light": "#FFFFFF", "dark": "#2E1D26" },
+        "raised": { "light": "#FBE3EA", "dark": "#3D2832" },
+        "ink": { "light": "#3A1F2B", "dark": "#FBE9EF" },
+        "secondary": { "light": "#7D5567", "dark": "#D3AEBD" },
+        "ember": { "light": "#C2185B", "dark": "#FF9EC0" },
+        "onEmber": { "light": "#FFF7FA", "dark": "#4A0F29" },
+        "line": { "light": "#F3CFDA", "dark": "#573A47" },
+        "sage": { "light": "#E3EBDD", "dark": "#2F3A30" },
+        "lilac": { "light": "#EBDDF5", "dark": "#372A42" },
+        "peach": { "light": "#FFE0D2", "dark": "#44302A" },
+        "sand": { "light": "#F7E6EA", "dark": "#3A2A31" },
+        "promo": { "light": "#FCE9EE", "dark": "#2E1D26" }
+      }
+    },
+    "terminal": {
+      "id": 2,
+      "name": "Terminal",
+      "color": {
+        "paper": { "light": "#F3F5F2", "dark": "#0D1110" },
+        "surface": { "light": "#FFFFFF", "dark": "#141A18" },
+        "raised": { "light": "#E4E9E4", "dark": "#1D2623" },
+        "ink": { "light": "#16201B", "dark": "#DCE8E1" },
+        "secondary": { "light": "#55645C", "dark": "#8FA39A" },
+        "ember": { "light": "#0B6B34", "dark": "#4ADE80" },
+        "onEmber": { "light": "#FFFFFF", "dark": "#05230F" },
+        "line": { "light": "#CDD6CF", "dark": "#2A3632" },
+        "sage": { "light": "#DCE8DC", "dark": "#1C2A22" },
+        "lilac": { "light": "#E1E4EC", "dark": "#22262E" },
+        "peach": { "light": "#E9E4D6", "dark": "#2A281E" },
+        "sand": { "light": "#E7EAE5", "dark": "#1F2422" },
+        "promo": { "light": "#E4E9E4", "dark": "#141A18" }
+      }
+    }
+  }
+}
