@@ -3380,4 +3380,8 @@
     <string name="voice_summary">Riepilogo</string>
     <string name="voice_more_for">Altro per %1$s</string>
     <string name="voice_delete_note_confirm_title">Eliminare «%1$s»?</string>
+
+    <string name="webhook_new_event">Nuovo evento</string>
+    <string name="webhook_channel_name">Eventi webhook</string>
+    <string name="webhook_channel_description">Un servizio ha inviato dati a uno dei tuoi webhook.</string>
 </resources>

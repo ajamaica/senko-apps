@@ -3351,4 +3351,8 @@
     <string name="voice_summary">सारांश</string>
     <string name="voice_more_for">%1$s के लिए और</string>
     <string name="voice_delete_note_confirm_title">“%1$s” हटाएँ?</string>
+
+    <string name="webhook_new_event">नया इवेंट</string>
+    <string name="webhook_channel_name">Webhook इवेंट</string>
+    <string name="webhook_channel_description">किसी सेवा ने आपके एक webhook पर डेटा भेजा है।</string>
 </resources>

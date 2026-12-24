@@ -3350,4 +3350,8 @@
     <string name="voice_summary">Samenvatting</string>
     <string name="voice_more_for">Meer voor %1$s</string>
     <string name="voice_delete_note_confirm_title">“%1$s” verwijderen?</string>
+
+    <string name="webhook_new_event">Nieuwe gebeurtenis</string>
+    <string name="webhook_channel_name">Webhookgebeurtenissen</string>
+    <string name="webhook_channel_description">Een dienst heeft iets naar een van je webhooks gestuurd.</string>
 </resources>

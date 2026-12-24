@@ -3410,4 +3410,8 @@
     <string name="voice_summary">Підсумок</string>
     <string name="voice_more_for">Більше для %1$s</string>
     <string name="voice_delete_note_confirm_title">Видалити «%1$s»?</string>
+
+    <string name="webhook_new_event">Нова подія</string>
+    <string name="webhook_channel_name">Події вебхуків</string>
+    <string name="webhook_channel_description">Сервіс надіслав дані на один із ваших вебхуків.</string>
 </resources>

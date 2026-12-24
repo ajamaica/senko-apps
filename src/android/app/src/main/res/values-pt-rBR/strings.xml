@@ -2826,4 +2826,8 @@
     <string name="voice_summary">Resumo</string>
     <string name="voice_more_for">Mais para %1$s</string>
     <string name="voice_delete_note_confirm_title">Apagar “%1$s”?</string>
+
+    <string name="webhook_new_event">Novo evento</string>
+    <string name="webhook_channel_name">Eventos de webhook</string>
+    <string name="webhook_channel_description">Um serviço enviou dados para um dos seus webhooks.</string>
 </resources>

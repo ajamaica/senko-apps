@@ -2812,4 +2812,8 @@
     <string name="voice_summary">สรุป</string>
     <string name="voice_more_for">เพิ่มเติมสำหรับ %1$s</string>
     <string name="voice_delete_note_confirm_title">ลบ “%1$s” ไหม</string>
+
+    <string name="webhook_new_event">เหตุการณ์ใหม่</string>
+    <string name="webhook_channel_name">เหตุการณ์จาก Webhook</string>
+    <string name="webhook_channel_description">มีบริการส่งข้อมูลมายัง webhook รายการหนึ่งของคุณ</string>
 </resources>

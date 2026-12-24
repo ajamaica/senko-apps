@@ -3470,4 +3470,8 @@
     <string name="voice_summary">الملخص</string>
     <string name="voice_more_for">المزيد لـ %1$s</string>
     <string name="voice_delete_note_confirm_title">حذف «%1$s»؟</string>
+
+    <string name="webhook_new_event">حدث جديد</string>
+    <string name="webhook_channel_name">أحداث Webhook</string>
+    <string name="webhook_channel_description">أرسلت خدمة إلى أحد روابط webhook لديك.</string>
 </resources>

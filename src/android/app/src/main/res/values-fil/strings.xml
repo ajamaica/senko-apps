@@ -2817,4 +2817,8 @@
     <string name="voice_summary">Buod</string>
     <string name="voice_more_for">Higit pa para sa %1$s</string>
     <string name="voice_delete_note_confirm_title">Burahin ang “%1$s”?</string>
+
+    <string name="webhook_new_event">Bagong event</string>
+    <string name="webhook_channel_name">Mga event ng webhook</string>
+    <string name="webhook_channel_description">May serbisyong nag-post sa isa sa mga webhook mo.</string>
 </resources>

@@ -761,6 +761,10 @@
         </receiver>
         <!-- Event pushes for webhooks. Firebase is initialised by PushSetup, only in builds that
              carry its values, so the library's own start-up provider is taken out. -->
+        <!-- No token is asked of Google until there is a webhook task: PushSetup.sync asks. -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
         <service
             android:name=".webhooks.push.SenkoMessagingService"
             android:exported="false">

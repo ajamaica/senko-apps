@@ -2812,4 +2812,8 @@
     <string name="voice_summary">Ringkasan</string>
     <string name="voice_more_for">Lagi untuk %1$s</string>
     <string name="voice_delete_note_confirm_title">Padam “%1$s”?</string>
+
+    <string name="webhook_new_event">Peristiwa baharu</string>
+    <string name="webhook_channel_name">Peristiwa webhook</string>
+    <string name="webhook_channel_description">Satu perkhidmatan telah menghantar data ke salah satu webhook anda.</string>
 </resources>

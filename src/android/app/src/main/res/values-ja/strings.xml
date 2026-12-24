@@ -2811,4 +2811,8 @@
     <string name="voice_summary">概要</string>
     <string name="voice_more_for">%1$s のその他の操作</string>
     <string name="voice_delete_note_confirm_title">“%1$s”を削除しますか？</string>
+
+    <string name="webhook_new_event">新しいイベント</string>
+    <string name="webhook_channel_name">Webhookイベント</string>
+    <string name="webhook_channel_description">サービスがWebhookの1つにデータを送信しました。</string>
 </resources>

@@ -3320,4 +3320,8 @@
     <string name="voice_summary">Tóm tắt</string>
     <string name="voice_more_for">Thêm cho %1$s</string>
     <string name="voice_delete_note_confirm_title">Xóa “%1$s”?</string>
+
+    <string name="webhook_new_event">Sự kiện mới</string>
+    <string name="webhook_channel_name">Sự kiện webhook</string>
+    <string name="webhook_channel_description">Một dịch vụ đã gửi dữ liệu đến một webhook của bạn.</string>
 </resources>

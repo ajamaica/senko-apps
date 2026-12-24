@@ -2810,4 +2810,8 @@
     <string name="voice_summary">概要</string>
     <string name="voice_more_for">%1$s 的更多操作</string>
     <string name="voice_delete_note_confirm_title">删除“%1$s”？</string>
+
+    <string name="webhook_new_event">新事件</string>
+    <string name="webhook_channel_name">Webhook 事件</string>
+    <string name="webhook_channel_description">有服务向你的某个 Webhook 发送了数据。</string>
 </resources>

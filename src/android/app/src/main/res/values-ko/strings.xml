@@ -2810,4 +2810,8 @@
     <string name="voice_summary">요약</string>
     <string name="voice_more_for">%1$s 추가 동작</string>
     <string name="voice_delete_note_confirm_title">“%1$s” 항목을 삭제할까요?</string>
+
+    <string name="webhook_new_event">새 이벤트</string>
+    <string name="webhook_channel_name">Webhook 이벤트</string>
+    <string name="webhook_channel_description">서비스가 내 webhook 중 하나에 데이터를 보냈습니다.</string>
 </resources>

@@ -2820,4 +2820,8 @@
     <string name="voice_summary">Özet</string>
     <string name="voice_more_for">%1$s için diğer</string>
     <string name="voice_delete_note_confirm_title">“%1$s” silinsin mi?</string>
+
+    <string name="webhook_new_event">Yeni olay</string>
+    <string name="webhook_channel_name">Webhook olayları</string>
+    <string name="webhook_channel_description">Bir hizmet webhook\'larınızdan birine veri gönderdi.</string>
 </resources>

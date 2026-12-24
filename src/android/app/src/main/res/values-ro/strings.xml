@@ -2829,4 +2829,8 @@
     <string name="voice_summary">Rezumat</string>
     <string name="voice_more_for">Mai multe pentru %1$s</string>
     <string name="voice_delete_note_confirm_title">Ștergi „%1$s”?</string>
+
+    <string name="webhook_new_event">Eveniment nou</string>
+    <string name="webhook_channel_name">Evenimente webhook</string>
+    <string name="webhook_channel_description">Un serviciu a trimis date către unul dintre webhook-urile tale.</string>
 </resources>

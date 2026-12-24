@@ -2817,4 +2817,8 @@
     <string name="voice_summary">Ringkasan</string>
     <string name="voice_more_for">Lainnya untuk %1$s</string>
     <string name="voice_delete_note_confirm_title">Hapus “%1$s”?</string>
+
+    <string name="webhook_new_event">Peristiwa baru</string>
+    <string name="webhook_channel_name">Peristiwa webhook</string>
+    <string name="webhook_channel_description">Sebuah layanan mengirim data ke salah satu webhook Anda.</string>
 </resources>
