@@ -16,6 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
 import com.usesenko.app.SenkoApp
+import com.usesenko.app.ui.sessions.BootAnimation
+import com.usesenko.app.ui.sessions.BootAnimationHost
 import com.usesenko.app.deeplink.DeepLinkAction
 import com.usesenko.app.ui.chat.OffloadPermissionHost
 import com.usesenko.app.ui.components.InAppBrowserHost
@@ -73,6 +75,8 @@ internal fun AppRoot(
     darkTheme: Boolean,
     fontScale: Float,
     launchAction: DeepLinkAction,
+    bootLaunch: BootAnimation.Launch,
+    launchScreenGone: Boolean,
     onNavController: (NavHostController) -> Unit,
     onChatChanged: (String?) -> Unit,
 ) {
@@ -101,6 +105,7 @@ internal fun AppRoot(
             }
             onDispose { mirror.cancel() }
         }
+        BootAnimationHost(bootLaunch, onScreen = launchScreenGone) {
         InAppBrowserHost(activity) {
             AppNavigation(
                 chatRepository = app.chatRepository,
@@ -112,6 +117,7 @@ internal fun AppRoot(
                 navController = navController,
                 initialDeepLink = launchAction,
             )
+        }
         }
         // After the host, so both draw over any screen.
         ConfigConfirmDialogHost()
