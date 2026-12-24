@@ -284,9 +284,21 @@ fun SessionListScreen(
     val historyLine = HISTORY_LINE_HEIGHT.em
     val historyMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
     val historyLineStyle = SenkoType.body.copy(lineHeight = historyLine)
-    val historyGripHeight = maxOf(57.dp, with(androidx.compose.ui.platform.LocalDensity.current) {
-        historyMeasurer.measure("H", historyLineStyle).size.height.toDp()
-    } + SenkoSpace.s24)
+    // The latest chat, shown under "History" on the collapsed grip, which grows by that line.
+    // An untitled chat is named by its last message.
+    val historyPreview = remember(sessions) {
+        sessions.maxByOrNull { it.updatedAt }?.let { latest ->
+            listOf(latest.title, latest.lastMessage).firstNotNullOfOrNull { text ->
+                text?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+            }
+        }
+    }
+    val historyPreviewStyle = SenkoType.footnote
+    val historyGripHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
+        maxOf(57.dp, historyMeasurer.measure("H", historyLineStyle).size.height.toDp() + SenkoSpace.s24) +
+            if (historyPreview == null) 0.dp
+            else historyMeasurer.measure("H", historyPreviewStyle).size.height.toDp() + SenkoSpace.s2
+    }
     val publishedNotes = rememberSenkoPassingNoteState()
     // Clip the collapsed sheet’s list before it can peek through the navigation bar.
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).clipToBounds()) {
@@ -297,7 +309,7 @@ fun SessionListScreen(
             sheetMaxWidth = 680.dp,
             sheetShape = RoundedCornerShape(topStart = SenkoRadius.xl, topEnd = SenkoRadius.xl),
             sheetContainerColor = MaterialTheme.colorScheme.background,
-            sheetDragHandle = { if (showsHistoryDrawer) HistoryGrip(history, historyGripHeight, historyLine) { if (history) dismissHistory() else showHistory() } },
+            sheetDragHandle = { if (showsHistoryDrawer) HistoryGrip(history, historyGripHeight, historyLine, historyPreview) { if (history) dismissHistory() else showHistory() } },
             sheetContent = {
                 if (showsHistoryDrawer) SenkoHistory(viewModel, chatRepository,
                     onOpen = { id -> dismissHistory { onSessionClick(id) } },
@@ -444,7 +456,8 @@ private const val HISTORY_LINE_HEIGHT = 1.4f
 
 /** The native persistent sheet owns dragging; this is its grip, not a swipe-trigger button. */
 @Composable
-private fun HistoryGrip(expanded: Boolean, collapsedHeight: androidx.compose.ui.unit.Dp, lineHeight: androidx.compose.ui.unit.TextUnit, onToggle: () -> Unit) {
+private fun HistoryGrip(expanded: Boolean, collapsedHeight: androidx.compose.ui.unit.Dp, lineHeight: androidx.compose.ui.unit.TextUnit,
+                        preview: String?, onToggle: () -> Unit) {
     val historyDescription = stringResource(if (expanded) R.string.close_history else R.string.open_history)
     val outline = MaterialTheme.colorScheme.outlineVariant
     Column(
@@ -471,10 +484,15 @@ private fun HistoryGrip(expanded: Boolean, collapsedHeight: androidx.compose.ui.
     ) {
         Surface(Modifier.size(width = 38.dp, height = 4.dp), shape = CircleShape,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)) {}
-        if (!expanded) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Icon(painterResource(R.drawable.home_history), null, Modifier.size(SenkoIconSize.control), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(stringResource(R.string.history), style = SenkoType.body.copy(lineHeight = lineHeight),
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!expanded) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s2)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(painterResource(R.drawable.home_history), null, Modifier.size(SenkoIconSize.control), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.history), style = SenkoType.body.copy(lineHeight = lineHeight),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (preview != null) Text(preview, Modifier.padding(horizontal = SenkoSpace.s24), style = SenkoType.footnote,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
     }
 }
