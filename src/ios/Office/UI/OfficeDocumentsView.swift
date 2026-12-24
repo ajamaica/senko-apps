@@ -135,7 +135,7 @@ struct OfficeDocumentsView: View {
                 .toolbar {
                     // Close and New move to the Duo's side rail on its outer display (see `sideRailActions`).
                     ToolbarItem(placement: .topBarLeading) {
-                        if !sideRail && !isStandaloneWindow { closeButton }
+                        if !sideRail && !isStandaloneWindow { closeButton.opensInWindow(.office) }
                     }.sharedBackgroundVisibility(.hidden)
                     ToolbarItem(placement: .topBarTrailing) {
                         if !sideRail { addMenu }

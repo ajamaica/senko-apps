@@ -176,7 +176,10 @@ struct FileBrowserView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         // Close and options move to the Duo's side rail on its outer display (see `sideRailActions`).
         ToolbarItem(placement: .topBarLeading) {
-            if !sideRail && !isStandaloneWindow { closeButton }
+            if !sideRail && !isStandaloneWindow {
+                closeButton.opensInWindow(.files(rootPath: model.rootPath.absoluteString, initialPath: model.currentPath.absoluteString,
+                                                 rootLabel: model.rootLabel))
+            }
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .topBarTrailing) {

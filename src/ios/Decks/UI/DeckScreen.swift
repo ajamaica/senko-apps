@@ -298,7 +298,18 @@ struct DeckScreen: View {
                             // Phones: ✕ in its circle, as Docs and Sheets (the editors' shared shell).
                             doneButton(SenkoCircleLabel(symbol: "xmark")).buttonStyle(.plain)
                         } else {
-                            doneButton(Image(systemName: "checkmark"))
+                            // Joined with the window button it is ✕, as every app's. Saved and closed (as Done) before
+                            // the window opens the deck.
+                            doneButton(SenkoJoinedClose { Image(systemName: "checkmark") })
+                                .opensInWindow(ownsSurface: false, leave: {
+                                    guard model.canClose else { return false }
+                                    closing = true
+                                    if model.snapshot != nil { await model.back() }
+                                    if let closeWindow { closeWindow() } else { dismiss() }
+                                    return true
+                                }, route: {
+                                    model.snapshot.map { .deck(projectId: $0.projectID, opensAsk: false) }
+                                })
                         }
                     }
                     .sharedBackgroundVisibility(!chrome.wide && !hasSideRail ? .hidden : .automatic)

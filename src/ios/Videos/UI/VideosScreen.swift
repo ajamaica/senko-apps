@@ -289,7 +289,7 @@ struct VideosScreen: View {
             .toolbar {
                 // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                 ToolbarItem(placement: .cancellationAction) {
-                    if !sideRail && !isStandaloneWindow { libraryClose }
+                    if !sideRail && !isStandaloneWindow { libraryClose.opensInWindow(.production) }
                 }.sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarTrailing) {
                     if !sideRail { libraryAdd }
@@ -635,7 +635,14 @@ struct VideosScreen: View {
                 if sideRail {
                     closeButton(.sideRail).tint(SenkoColor.ink)
                 } else {
-                    closeButton(.bar)
+                    closeButton(.bar).opensInWindow(ownsSurface: false, leave: {
+                        // As Close; the window opens the project once this editor has let go of it.
+                        model.close()
+                        for _ in 0..<500 where model.open { try? await Task.sleep(for: .milliseconds(20)) }
+                        return !model.open
+                    }, route: {
+                        model.projectID.map { .videos(projectId: $0, sharedMediaURL: nil) }
+                    })
                 }
             }
         }
@@ -789,7 +796,7 @@ struct VideosScreen: View {
     private func closeButton(_ look: CloseLook) -> some View {
         Button { model.close() } label: {
             switch look {
-            case .bar: Image(systemName: "xmark")
+            case .bar: SenkoJoinedClose { Image(systemName: "xmark") }
             case .sideRail: Image(systemName: "xmark").foregroundStyle(SenkoColor.ink)
             case .circle: SenkoCircleLabel(symbol: "xmark")
             }

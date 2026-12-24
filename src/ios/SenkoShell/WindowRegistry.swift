@@ -55,6 +55,11 @@ final class SenkoWindowRegistry {
     }
 
     /// Hands every window's chat, oldest window first, to the code that decides what is on screen.
+    /// A window showing the app itself (chats and Home), for an app window to hand the screen to as it closes.
+    var workspaceSession: UISceneSession? {
+        contexts.first { $0.participates && $0.window?.windowScene != nil }?.window?.windowScene?.session
+    }
+
     func publishVisibleChats() {
         var ids: [String] = []
         for context in contexts {

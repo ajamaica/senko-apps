@@ -36,7 +36,8 @@ struct BrowserSheetView: View {
         Group {
             if let manager = pool.activeManager {
                 BrowserScreen(pool: pool, manager: manager, ask: ask, canAsk: askTarget != nil, isAgentBusy: isAgentBusy,
-                              showsCloseButton: showsCloseButton, onTakeover: onTakeover, onShowChats: onShowChats)
+                              showsCloseButton: showsCloseButton, onTakeover: onTakeover, onShowChats: onShowChats,
+                              askTarget: askTarget)
             } else {
                 SenkoSpinner()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -72,9 +73,12 @@ private struct BrowserScreen: View {
     let showsCloseButton: Bool
     var onTakeover: (() -> Void)?
     var onShowChats: (() -> Void)?
+    /// Goes with the browser to a window of its own (`opensInWindow`).
+    var askTarget: BrowserAskModel.Target?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.senkoIsStandaloneWindow) private var isStandaloneWindow
+    @Environment(\.senkoCloseWindow) private var closeWindow
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.windowSize) private var windowSize
     /// The collapsed panel sheet's top (global), so the page and toolbar end above it.
@@ -227,7 +231,15 @@ private struct BrowserScreen: View {
         HStack(spacing: 8) {
             // In the Duo's side rail, Close and Ask Senko sit beside the clock instead.
             let inRail = browserOnRail
-            if showsCloseButton && !inRail && !isStandaloneWindow { closeButton }
+            if showsCloseButton && !inRail && !isStandaloneWindow {
+                closeButton.opensInWindow {
+                    // This browser's own tabs go with it: the window finds them by a key of its own.
+                    let key = UUID().uuidString
+                    MacAppWindowBridge.shared.registerChatBrowser(sessionId: key, pool: pool, askTarget: askTarget,
+                                                                  onTakeover: onTakeover ?? {})
+                    return .chatBrowser(sessionId: key)
+                }
+            }
             addressPill
             if canAsk, !inRail { askButton }
             if !showsCloseButton, !inRail, !isStandaloneWindow {
@@ -511,7 +523,7 @@ private struct BrowserScreen: View {
         case .askSenko: openAsk()
         case .chats:
             onShowChats?()
-            dismiss()
+            if let closeWindow { closeWindow() } else { dismiss() }
         case .settings: showSettings = true
         case .toggleBookmark:
             BrowserBookmarkStore.shared.toggle(url: manager.currentURL, title: manager.pageTitle)

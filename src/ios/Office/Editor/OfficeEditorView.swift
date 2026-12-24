@@ -248,6 +248,12 @@ struct OfficeEditorView: View {
                     ToolbarItem(placement: .topBarLeading) {
                         Button(action: done) { SenkoCircleLabel(symbol: "xmark") }.buttonStyle(.plain)
                             .accessibilityLabel("Close").accessibilityIdentifier("office.editor.done")
+                            .opensInWindow(.officeDocument(url: model.session.url)) {
+                                // As Done: everything is saved and the editor closed before the window opens it.
+                                model.endEditing()
+                                await model.wordcraft?.idle()
+                                return await finishDone()
+                            }
                     }.sharedBackgroundVisibility(.hidden)
                 }
                 if !askOnRail && !folded {

@@ -8,6 +8,8 @@ import UIKit
 /// Callers present it inside a `NavigationStack`.
 struct LinuxTerminalView: View {
     let showCloseButton: Bool
+    /// The window this terminal can move to from its bar (iPad); nil for one that has no window of its own.
+    private var windowRoute: SenkoAppWindowRoute?
     /// The name of a kept terminal, shown in place of "Terminal".
     private let title: String?
     /// Runs when the screen goes away (a kept terminal saves its output).
@@ -168,7 +170,13 @@ struct LinuxTerminalView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            if showCloseButton && !sideRail { closeButton }
+            if showCloseButton && !sideRail {
+                if let windowRoute {
+                    closeButton.opensInWindow(windowRoute).environment(\.colorScheme, .dark)
+                } else {
+                    closeButton
+                }
+            }
         }
         .sharedBackgroundVisibility(.hidden)
         ToolbarItem(placement: .principal) {
@@ -203,6 +211,12 @@ struct LinuxTerminalView: View {
         Button { model.activeSheet = nil } label: { SenkoCircleLabel(symbol: "xmark") }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("Close"))
+    }
+
+    func window(_ route: SenkoAppWindowRoute?) -> Self {
+        var copy = self
+        copy.windowRoute = route
+        return copy
     }
 
     private var closeButton: some View {

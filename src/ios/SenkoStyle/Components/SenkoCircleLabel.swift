@@ -6,6 +6,7 @@ struct SenkoCircleLabel: View {
     let symbol: String
     let ember: Bool
     @Environment(\.isInSideRail) private var inSideRail
+    @Environment(\.isInJoinedControl) private var joined
     #if targetEnvironment(macCatalyst)
     @State private var hovered = false
     private static let macDiameter: CGFloat = 32
@@ -16,7 +17,10 @@ struct SenkoCircleLabel: View {
     init(symbol: String, ember: Bool = false) { self.symbol = symbol; self.ember = ember }
 
     var body: some View {
-        if inSideRail {
+        if joined {
+            // One half of a `SenkoJoinedControl`: the control draws the shared surface.
+            SenkoJoinedGlyph(symbol: symbol)
+        } else if inSideRail {
             Image(systemName: symbol).sideRailCircle()
         } else {
             #if targetEnvironment(macCatalyst)

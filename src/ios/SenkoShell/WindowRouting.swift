@@ -145,18 +145,20 @@ extension View {
 
 extension EnvironmentValues {
     /// True when an app screen (Files, Browser, Office, Production, Terminal, Voice, etc.)
-    /// is hosted in its own standalone macOS window rather than an iOS full-screen cover.
+    /// is hosted in its own standalone macOS window rather than a full-screen cover. The window's own controls
+    /// close it, so the screen shows no Close. (An iPad app window keeps the screen's Close: a full-screen window
+    /// there has no controls of its own.)
     @Entry var senkoIsStandaloneWindow = false
     /// Whether this device shows Senko in more than one window (iPad and Mac). SwiftUI's own
     /// `supportsMultipleWindows` is also true on iPhone Duo, which shows one window: a second one
     /// there replaces the app with a chat that has no way back to Home.
     @Entry var opensSeparateWindows = false
-    /// Closes the current standalone macOS app window when invoked.
+    /// Closes the current standalone app window when invoked.
     @Entry var senkoCloseWindow: (@MainActor () -> Void)? = nil
 }
 
-#if targetEnvironment(macCatalyst)
-/// Identifies each standalone macOS window for Senko's built-in apps and editors.
+/// Identifies each standalone window for Senko's built-in apps and editors: every one on macOS, and on iPad the ones
+/// opened from a screen's window button (`opensInWindow`).
 enum SenkoAppWindowRoute: Codable, Hashable {
     case browser
     case chatBrowser(sessionId: String)
@@ -219,6 +221,15 @@ enum SenkoAppWindowRoute: Codable, Hashable {
     }
 }
 
+extension SenkoAppWindowRoute {
+    /// A Files route's folder: a file path, or a whole URL for a folder inside the runtime (its own scheme, which a
+    /// path alone would lose).
+    static func filesLocation(_ text: String) -> URL {
+        if text.contains("://"), let url = URL(string: text) { return url }
+        return URL(fileURLWithPath: text)
+    }
+}
+
 /// Bridges non-Codable runtime objects (browser pools, camera callbacks) between
 /// the main Senko workspace window and standalone macOS app windows.
 @MainActor
@@ -270,7 +281,7 @@ final class MacAppWindowBridge {
     }
 }
 
-/// Root container for every standalone macOS app window (`SenkoAppWindowRoute`).
+/// Root container for every standalone app window (`SenkoAppWindowRoute`).
 @MainActor
 struct SenkoAppWindowRoot: View {
     let route: SenkoAppWindowRoute
@@ -282,18 +293,52 @@ struct SenkoAppWindowRoot: View {
     @State private var videosSharedMedia: URL?
     @State private var codeInbox: URL?
     @State private var seededInboxes = false
+    #if !targetEnvironment(macCatalyst)
+    @State private var windowBox = VoiceWindowBox()
+    #endif
 
     var body: some View {
         content
+            #if targetEnvironment(macCatalyst)
             .background(
                 MacAppWindowSceneBridge(title: route.windowTitle, defaultSize: route.defaultSize, minSize: route.minSize)
                     .frame(width: 0, height: 0)
             )
             .environment(\.senkoIsStandaloneWindow, true)
-            .environment(\.senkoCloseWindow, { dismissWindow() })
+            #else
+            .background(VoiceWindowReader(box: windowBox).frame(width: 0, height: 0))
+            #endif
+            .environment(\.senkoCloseWindow, { close() })
             .tint(SenkoColor.ember)
             .appFontScale()
             .onAppear { seedInboxesIfNeeded() }
+    }
+
+    /// A screen's Close in its own window. On iPad a window showing the app itself takes the screen first (a new one
+    /// when none is left): a window closed while it holds the screen leaves the Home Screen behind, as if Senko had
+    /// closed. The window is then closed for good, not kept in the background where it would come back later.
+    private func close() {
+        #if targetEnvironment(macCatalyst)
+        dismissWindow()
+        #else
+        guard let own = windowBox.window?.windowScene?.session else { return dismissWindow() }
+        UIApplication.shared.requestSceneSessionActivation(SenkoWindowRegistry.shared.workspaceSession, userActivity: nil,
+                                                           options: nil, errorHandler: nil)
+        // Once the other window has the screen.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            UIApplication.shared.requestSceneSessionDestruction(own, options: nil, errorHandler: nil)
+        }
+        #endif
+    }
+
+    /// An iPad window keeps the screen's Close; a macOS one closes with its own controls.
+    private static var screensShowClose: Bool {
+        #if targetEnvironment(macCatalyst)
+        false
+        #else
+        true
+        #endif
     }
 
     private func seedInboxesIfNeeded() {
@@ -313,23 +358,23 @@ struct SenkoAppWindowRoot: View {
         case .browser:
             let pool = MacAppWindowBridge.shared.homeBrowserPool
             BrowserSheetView(pool: pool, isAgentBusy: pool.isAgentBrowsing,
-                             showsCloseButton: false, askTarget: .home,
+                             showsCloseButton: Self.screensShowClose, askTarget: .home,
                              onShowChats: { MacAppWindowBridge.shared.onShowChatsFromBrowser?() })
 
         case .chatBrowser(let sessionId):
             if let ctx = MacAppWindowBridge.shared.chatBrowser(for: sessionId) {
                 BrowserSheetView(pool: ctx.pool, isAgentBusy: ctx.pool.isAgentBrowsing,
-                                 showsCloseButton: false, askTarget: ctx.askTarget,
+                                 showsCloseButton: Self.screensShowClose, askTarget: ctx.askTarget,
                                  onTakeover: ctx.onTakeover)
             } else {
                 let pool = MacAppWindowBridge.shared.homeBrowserPool
                 BrowserSheetView(pool: pool, isAgentBusy: pool.isAgentBrowsing,
-                                 showsCloseButton: false, askTarget: .home)
+                                 showsCloseButton: Self.screensShowClose, askTarget: .home)
             }
 
         case .files(let rootPath, let initialPath, let rootLabel, _):
-            let root = rootPath.map { URL(fileURLWithPath: $0) } ?? RuntimeBrowserFiles.root
-            let initial = initialPath.map { URL(fileURLWithPath: $0) } ?? root.appendingPathComponent("var/senko")
+            let root = rootPath.map(SenkoAppWindowRoute.filesLocation) ?? RuntimeBrowserFiles.root
+            let initial = initialPath.map(SenkoAppWindowRoute.filesLocation) ?? root.appendingPathComponent("var/senko")
             NavigationStack {
                 FileBrowserView(rootPath: root, initialPath: initial, rootLabel: rootLabel ?? "/")
             }
@@ -338,9 +383,11 @@ struct SenkoAppWindowRoot: View {
             NavigationStack {
                 if let keptId, let session = TerminalSessions.shared.session(for: keptId) {
                     LinuxTerminalView(session: session, title: TerminalSessions.shared.title(of: keptId) ?? "",
-                                      showCloseButton: false) { TerminalSessions.shared.saveOutput() }
+                                      showCloseButton: Self.screensShowClose) { TerminalSessions.shared.saveOutput() }
+                        .window(route)
                 } else {
-                    LinuxTerminalView(sessionId: sessionId, showCloseButton: false, initCommand: initCommand)
+                    LinuxTerminalView(sessionId: sessionId, showCloseButton: Self.screensShowClose, initCommand: initCommand)
+                        .window(route)
                         .onAppear {
                             if let sessionId { MacAppWindowBridge.shared.runTerminalMount(for: sessionId) }
                         }
@@ -355,7 +402,7 @@ struct SenkoAppWindowRoot: View {
             OfficeDocumentsView(inbox: $officeInbox) { DeepLinkCoordinator.shared.pendingOfficeDocument = nil }
 
         case .officeDocument(let url):
-            OfficeFileScreen(url: url) { dismissWindow() }
+            OfficeFileScreen(url: url) { close() }
                 .siriOnScreen(SenkoSiriOnScreen.officeEntity(for: url), title: url.deletingPathExtension().lastPathComponent)
                 .onDisappear {
                     if DeepLinkCoordinator.shared.pendingOfficeDocument == url {
@@ -374,34 +421,35 @@ struct SenkoAppWindowRoot: View {
         case .images(let url):
             Group {
                 if url == nil { ImagesLibraryView(inbox: $imagesInbox) }
-                else { ImagesProjectScreen(inbox: $imagesInbox) { dismissWindow() } }
+                else { ImagesProjectScreen(inbox: $imagesInbox) { close() } }
             }
                 .onDisappear { DeepLinkCoordinator.shared.pendingImageProject = nil }
 
         case .videos(let id, let media):
             Group {
                 if id == nil, media == nil { VideosScreen(inbox: $videosInbox, sharedMedia: $videosSharedMedia) }
-                else { VideosScreen(inbox: $videosInbox, sharedMedia: $videosSharedMedia) { dismissWindow() } }
+                else { VideosScreen(inbox: $videosInbox, sharedMedia: $videosSharedMedia) { close() } }
             }
                 .onDisappear { DeepLinkCoordinator.shared.pendingVideoProject = nil }
 
         case .code(let url):
             Group {
                 if url == nil { CodeLibraryView(inbox: $codeInbox) }
-                else { CodeProjectScreen(inbox: $codeInbox) { dismissWindow() } }
+                else { CodeProjectScreen(inbox: $codeInbox) { close() } }
             }
                 .onDisappear { DeepLinkCoordinator.shared.pendingCodeProject = nil }
 
         case .camera(let requestId):
             SenkoCameraTaskView { prompt, attachment in
                 MacAppWindowBridge.shared.deliverCameraTask(requestId: requestId, prompt: prompt, attachment: attachment)
-                dismissWindow()
+                close()
             }
             .onDisappear { MacAppWindowBridge.shared.cancelCameraTask(requestId: requestId) }
         }
     }
 }
 
+#if targetEnvironment(macCatalyst)
 private struct MacAppWindowSceneBridge: UIViewRepresentable {
     let title: String
     let defaultSize: CGSize

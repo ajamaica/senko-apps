@@ -133,7 +133,7 @@ struct ImagesLibraryView: View {
                 // An X like Voice, Camera and Files: every screen Home opens closes the same way.
                 // Both move to iPhone Duo's side rail while it shows (see `sideRailActions`).
                 ToolbarItem(placement: .topBarLeading) {
-                    if !sideRail && !isStandaloneWindow { closeButton }
+                    if !sideRail && !isStandaloneWindow { closeButton.opensInWindow(.production) }
                 }.sharedBackgroundVisibility(.hidden)
                 // One + menu, like Office: new first, then the imports.
                 ToolbarItem(placement: .topBarTrailing) {

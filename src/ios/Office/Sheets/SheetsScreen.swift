@@ -447,10 +447,23 @@ struct SheetsEditorView: View {
                     if wide {
                         ToolbarItem(placement: .topBarLeading) {
                             // iPhone Duo's rail: the same ink ✕ as every other screen's close there.
-                            doneButton(Image(systemName: hasSideRail ? "xmark" : "checkmark")
-                                .foregroundStyle(hasSideRail ? AnyShapeStyle(SenkoColor.ink) : AnyShapeStyle(.tint))
-                                .frame(minWidth: 44, minHeight: 44))
+                            let done = doneButton(SenkoJoinedClose {
+                                Image(systemName: hasSideRail ? "xmark" : "checkmark")
+                                    .foregroundStyle(hasSideRail ? AnyShapeStyle(SenkoColor.ink) : AnyShapeStyle(.tint))
+                                    .frame(minWidth: 44, minHeight: 44)
+                            })
                                 .tint(hasSideRail ? SenkoColor.ink : SenkoColor.ember)
+                            if hasSideRail {
+                                done
+                            } else {
+                                // Joined with the window button it is ✕, as every app's: the pair reads as a window's
+                                // controls. Saved and closed before the window opens the sheet.
+                                done.opensInWindow(.officeDocument(url: model.url), ownsSurface: false) {
+                                    guard !model.closing, await model.close() else { return false }
+                                    finish()
+                                    return true
+                                }
+                            }
                         }
                     } else {
                         // Phones: ✕ in its circle, as Docs (the editors' shared shell).

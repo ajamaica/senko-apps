@@ -112,7 +112,7 @@ struct SenkoVoiceView: View {
 
     private var topBar: some View {
         HStack(spacing: SenkoSpace.s8) {
-            if !sideRail && !isStandaloneWindow { closeButton }
+            if !sideRail && !isStandaloneWindow { closeButton.opensInWindow(.voice) }
             Text(tab.title).senkoType(.headline).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)

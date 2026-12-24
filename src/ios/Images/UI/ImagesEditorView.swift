@@ -243,7 +243,14 @@ struct ImagesEditorView: View {
                                 if sideRail {
                                     closeButton(Image(systemName: "xmark").foregroundStyle(SenkoColor.ink)).tint(SenkoColor.ink)
                                 } else {
-                                    closeButton(Image(systemName: "xmark"))
+                                    closeButton(SenkoJoinedClose { Image(systemName: "xmark") })
+                                        .opensInWindow(ownsSurface: false, leave: {
+                                            guard await model.close() else { return false }
+                                            onClose()
+                                            return true
+                                        }, route: {
+                                            .images(projectURL: await model.coordinator.projectURL(model.id))
+                                        })
                                 }
                             }
                         }

@@ -631,6 +631,7 @@ struct ContentView: View {
                     if let session = TerminalSessions.shared.session(for: open.id) {
                         LinuxTerminalView(session: session, title: TerminalSessions.shared.title(of: open.id) ?? "",
                                           showCloseButton: true) { TerminalSessions.shared.saveOutput() }
+                            .window(.terminal(keptId: open.id, sessionId: nil, initCommand: nil))
                     }
                 }
             }

@@ -17,6 +17,7 @@ struct StyleGalleryView: View {
         case SenkoActionButton
         case SenkoCircleButton
         case SenkoCloseButton
+        case SenkoJoinedControl
         case SenkoIconButton
         case SenkoChip
         case SenkoModeControl
@@ -607,6 +608,23 @@ struct StyleGalleryView: View {
             }
         case .SenkoCloseButton:
             section("SenkoCloseButton", "SenkoCloseButton") { SenkoCloseButton {} }
+        case .SenkoJoinedControl:
+            section("SenkoJoinedControl", "SenkoJoinedControl",
+                    caption: "Close joined with a second action, one circle tall.") {
+                wrapping {
+                    state("own surface") {
+                        SenkoJoinedControl("macwindow.on.rectangle", label: key("Open in new window"), action: {}) {
+                            Button {} label: { SenkoCircleLabel(symbol: "xmark") }.accessibilityLabel(key("Close"))
+                        }
+                    }
+                    state("a Done that joins as Close") {
+                        SenkoJoinedControl("macwindow.on.rectangle", label: key("Open in new window"), action: {}) {
+                            Button {} label: { SenkoJoinedClose { Image(systemName: "checkmark") } }
+                                .accessibilityLabel(key("Done"))
+                        }
+                    }
+                }
+            }
         case .SenkoIconButton:
             section("SenkoIconButton", "SenkoIconButton") {
                 wrapping {

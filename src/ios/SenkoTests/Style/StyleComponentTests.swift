@@ -187,6 +187,30 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertEqual(close.height, 48, accuracy: 0.5)
     }
 
+    /// Two halves a hit area wide and a hairline, one circle tall inside the 48 target; the same at the largest text
+    /// and right to left, and a circle tall when the bar draws the surface.
+    func testJoinedControlMetrics() {
+        func control(ownsSurface: Bool = true) -> some View {
+            SenkoJoinedControl("macwindow.on.rectangle", label: "Open in new window", ownsSurface: ownsSurface, action: {}) {
+                Button {} label: { SenkoCircleLabel(symbol: "xmark") }
+            }
+        }
+        let width = SenkoControl.hitArea * 2 + SenkoBorder.hairline
+        let size = fit(control())
+        XCTAssertEqual(size.width, width, accuracy: 0.5)
+        XCTAssertEqual(size.height, SenkoControl.hitArea, accuracy: 0.5)
+        XCTAssertEqual(fit(control(), size: .accessibility5), size)
+        XCTAssertEqual(fit(control().environment(\.layoutDirection, .rightToLeft)), size)
+        let bare = fit(control(ownsSurface: false))
+        XCTAssertEqual(bare.width, width, accuracy: 0.5)
+        XCTAssertEqual(bare.height, SenkoControl.Circle.diameter, accuracy: 0.5)
+        // A Done joins as Close: the same size as a Close.
+        let done = SenkoJoinedControl("macwindow.on.rectangle", label: "Open in new window", action: {}) {
+            Button {} label: { SenkoJoinedClose { Image(systemName: "checkmark") } }
+        }
+        XCTAssertEqual(fit(done), size)
+    }
+
     /// The filled form (Videos' Play) keeps the 48 target with its 40 disc; the progress ring draws differently from the
     /// plain disc, and a disabled filled disc differs from an enabled one.
     @MainActor func testFilledCircleButton() throws {
