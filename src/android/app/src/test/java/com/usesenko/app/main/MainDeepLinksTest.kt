@@ -34,6 +34,14 @@ class MainDeepLinksTest {
 
     private val suggestion = DeepLinkAction.Suggestion("tomorrow-brief", null, null, 1L)
 
+    @Test fun `a group chat invitation opens the join sheet over the screen that is up`() {
+        val joined = mutableListOf<String>()
+        MainDeepLinks.follow(DeepLinkAction.JoinGroupChat("g_code"), open = { r, stack -> opened += r to stack }, showAlarms = { alarms++ },
+            joinGroupChat = { joined += it })
+        assertEquals(listOf("g_code"), joined)
+        assertTrue(opened.isEmpty())
+    }
+
     @Test fun `a fresh launch link wins over a restored chat`() {
         assertEquals(
             DeepLinkAction.NewChat,

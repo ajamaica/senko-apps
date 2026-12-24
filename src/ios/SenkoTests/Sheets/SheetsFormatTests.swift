@@ -188,9 +188,10 @@ final class SheetsFormatTests: XCTestCase {
 
     func testTheRibbonIsBoundToTheCommandTable() throws {
         let table = try String(contentsOf: Self.shared.appendingPathComponent("editing-commands.md"), encoding: .utf8)
-        XCTAssertEqual(SheetRibbon.tabs.map(\.tab), [.home, .cells, .data])
+        XCTAssertEqual(SheetRibbon.tabs.map(\.tab), [.home, .cells, .data, .analyze])
         XCTAssertEqual(SheetRibbon.tabs.map { $0.groups.map(\.group) },
-                       [[.clipboard, .font, .alignment, .number], [.rows, .columns, .sheets, .size], [.sortFilter, .fill, .clear, .insert]])
+                       [[.clipboard, .font, .alignment, .number], [.rows, .columns, .sheets, .size], [.sortFilter, .fill, .clear, .insert],
+                        [.analysis, .audit, .structure, .solve]])
         let tools = SheetRibbon.tabs.flatMap { $0.groups.flatMap(\.tools) }
         XCTAssertEqual(tools.count, Set(tools).count, "every tool once")
         XCTAssertEqual(Set(tools), Set(SheetRibbon.Tool.allCases))
@@ -228,6 +229,7 @@ final class SheetsFormatTests: XCTestCase {
         XCTAssertEqual(row(.home), 831)
         XCTAssertEqual(row(.cells), 795)
         XCTAssertEqual(row(.data), 771)
+        XCTAssertEqual(row(.analyze), 795)
         for tab in SheetRibbon.Tab.allCases {
             for width in [1376.0, 1032, 960, 884] {
                 let fit = OfficeRibbonFit.fit(SheetRibbon.widths(tab), available: width - SheetRibbon.rowPadding)

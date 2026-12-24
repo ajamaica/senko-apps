@@ -178,6 +178,8 @@ final class SheetsDocumentModel {
     var pivotSourceRequest: SheetsPivotSourceRequest?
     /// Export as PDF or Print: the options sheet is up.
     var pdfRequest: SheetsPdfRequest?
+    /// The Analyze tools' sheets, prompts and modes (SheetsToolsModel.swift).
+    var tools = SheetsToolsState()
     /// A refused Custom code's `reason` (editing-commands.md "Checked codes").
     var customReason: String?
     /// Charts: their display lists, pictures and the renders in flight.
@@ -283,6 +285,8 @@ final class SheetsDocumentModel {
         }
         grid.onFill = { [weak self] target, copy in self?.fill(to: target, copy: copy) }
         grid.onEndFill = { [weak self] in self?.endFill() }
+        grid.onMove = { [weak self] source, cell in self?.move(source, to: cell) }
+        grid.onEndMove = { [weak self] in self?.endMoving() }
         grid.menuEntries = { [weak self] in self?.menuEntries() ?? [] }
         grid.onAction = { [weak self] action in self?.perform(action) }
         grid.canPerform = { [weak self] action in self?.isEnabled(action) ?? false }
@@ -1223,6 +1227,26 @@ final class SheetsDocumentModel {
         commands = state
         canUndo = state.isEnabled("edit.undo")
         canRedo = state.isEnabled("edit.redo")
+    }
+
+    /// Lane step: one read (or view-state command) on the shown sheet, which is made GridCraft's active sheet
+    /// first. Nothing joins the undo history, and U-3 isn't asked.
+    func readOnShownSheet(_ id: String, _ params: [String: Any]) async -> (result: Any?, error: SheetsEngine.BridgeError?) {
+        guard !closed else { return (nil, SheetsEngine.BridgeError(status: 0, code: "", message: "")) }
+        do {
+            let active = try await engine.run(Self.command("selection.set", ["range": selection.a1, "active": selection.a1, "sheet": sheet]),
+                                              revision: revision)
+            revision = active.revision
+            engineActive = sheet
+            let output = try await engine.run(Self.command(id, params), revision: revision)
+            revision = output.revision
+            return (((try? JSONSerialization.jsonObject(with: output.bytes)) as? [String: Any])?["result"], nil)
+        } catch let error as SheetsEngine.BridgeError {
+            if error.code == "stale", let current = try? await engine.commands().revision { revision = current }
+            return (nil, error)
+        } catch {
+            return (nil, SheetsEngine.BridgeError(status: 0, code: "", message: error.localizedDescription))
+        }
     }
 
     static func command(_ id: String, _ params: [String: Any]) -> Data {

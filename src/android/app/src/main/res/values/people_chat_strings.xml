@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Group chat with other people: Home's icon, History rows, the chat, and its sheets. -->
+    <string name="people_chat_new">New group chat</string>
+    <string name="people_chat_title_fallback">Group chat</string>
+    <string name="people_chat_intro">Chat with up to 8 people. Everyone gets a cat name and picture just for this chat, and anyone can ask Senko.</string>
+    <string name="people_chat_invitation_link">Invitation link</string>
+    <string name="people_chat_not_a_link">This is not a Senko invitation link.</string>
+    <string name="people_chat_name">Name</string>
+    <string name="people_chat_name_help">Optional. Anyone in the chat can change it.</string>
+    <string name="people_chat_continue">Continue</string>
+    <string name="people_chat_start_new_instead">Start a new chat instead</string>
+    <string name="people_chat_start">Start group chat</string>
+    <string name="people_chat_join_with_link">Join with a link</string>
+    <string name="people_chat_join_title">Join group chat</string>
+    <string name="people_chat_server_note">The server keeps the messages so everyone can read them. They are not end-to-end encrypted.</string>
+    <string name="people_chat_join">Join chat</string>
+    <plurals name="people_chat_people_count">
+        <item quantity="one">%1$d person</item>
+        <item quantity="other">%1$d people</item>
+    </plurals>
+    <plurals name="people_chat_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <plurals name="people_chat_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <!-- %1$s is a length of time such as "23 hours". -->
+    <string name="people_chat_link_works_for">Link works for %1$s</string>
+    <!-- %1$s is a person's name in the chat. -->
+    <string name="people_chat_invited_by">Invited by %1$s</string>
+    <string name="people_chat_your_name">Your name in this chat</string>
+    <string name="people_chat_your_name_help">Only for this chat. Other people never see your account.</string>
+    <string name="people_chat_another_cat">Another cat</string>
+    <string name="people_chat_invite_people">Invite people</string>
+    <!-- %1$s is a length of time such as "23 hours". -->
+    <string name="people_chat_invite_body">Anyone with this link can join for the next %1$s. Up to 8 people fit in a chat.</string>
+    <string name="people_chat_share_link">Share link</string>
+    <string name="people_chat_share_message">Join my group chat in Senko. The link works for 24 hours.</string>
+    <string name="people_chat_copy_link">Copy link</string>
+    <string name="people_chat_link_copied">Link copied</string>
+    <!-- %1$s is a length of time such as "23 hours". -->
+    <string name="people_chat_earlier_link">A link made earlier still works for %1$s. Links can\'t be shown again, and a new link stops the earlier one.</string>
+    <string name="people_chat_make_link_body">Make a link and send it to the people you want here. It works for 24 hours.</string>
+    <string name="people_chat_make_link">Make a link</string>
+    <string name="people_chat_make_new_link">Make a new link</string>
+    <!-- %1$d is how many people are in the chat now. -->
+    <string name="people_chat_people_of">%1$d of 8 people</string>
+    <string name="people_chat_save">Save</string>
+    <string name="people_chat_leave">Leave chat</string>
+    <string name="people_chat_leave_title">Leave this group chat?</string>
+    <string name="people_chat_leave_body">You stop getting its messages. If you are the last person here, the chat and its messages are deleted.</string>
+    <!-- %1$s is a person's name in the chat. -->
+    <string name="people_chat_remove_title">Remove %1$s?</string>
+    <string name="people_chat_remove">Remove</string>
+    <string name="people_chat_remove_body">The invitation link stops working too, so they can\'t come back with it.</string>
+    <string name="people_chat_you">You</string>
+    <string name="people_chat_you_started">You · started the chat</string>
+    <string name="people_chat_started">Started the chat</string>
+    <string name="people_chat_people_in_chat">People in this chat</string>
+    <string name="people_chat_empty_body">Share a link that works for 24 hours. Up to 8 people can chat here, each with a cat name and picture just for this chat.</string>
+    <string name="people_chat_earlier_messages">Earlier messages</string>
+    <!-- %1$s is a person's name in the chat. -->
+    <string name="people_chat_senko_working">Senko is working for %1$s…</string>
+    <string name="people_chat_typing">%1$s is typing…</string>
+    <string name="people_chat_several_typing">Several people are typing…</string>
+    <string name="people_chat_message_everyone">Message everyone…</string>
+    <string name="people_chat_someone_left">Someone who left</string>
+    <!-- After the word "Senko": who asked Senko for this answer. %1$s is a person's name in the chat. -->
+    <string name="people_chat_asked_by">asked by %1$s</string>
+    <string name="people_chat_not_sent">Not sent</string>
+    <string name="people_chat_try_again">Try again</string>
+    <string name="people_chat_delete">Delete</string>
+    <!-- The person's own last message in a list. %1$s is the message. -->
+    <string name="people_chat_you_said">You: %1$s</string>
+    <string name="people_chat_unread">Unread group chat messages</string>
+    <string name="people_chat_error_invite_invalid">This invitation no longer works. Ask for a new link.</string>
+    <string name="people_chat_error_chat_full">This group chat is full. A group chat holds 8 people.</string>
+    <string name="people_chat_error_chat_limit">You are in 50 group chats. Leave one to join another.</string>
+    <string name="people_chat_error_name_taken">Someone in this chat already has that name.</string>
+    <string name="people_chat_error_invalid_name">Use a name of 1 to 40 characters.</string>
+    <string name="people_chat_error_invalid_title">Use a title of 1 to 60 characters on one line.</string>
+    <string name="people_chat_error_slow_down">That was fast. Wait a moment and try again.</string>
+    <string name="people_chat_error_not_allowed">Only the person who started the chat can do that.</string>
+    <string name="people_chat_error_gone">This group chat is no longer here.</string>
+    <string name="people_chat_error_unreachable">Couldn\'t reach Senko. Check your connection and try again.</string>
+</resources>

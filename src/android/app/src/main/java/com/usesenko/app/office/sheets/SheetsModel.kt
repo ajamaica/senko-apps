@@ -1301,6 +1301,7 @@ class SheetsModel(
         when {
             editing -> cancelEdit()
             filling -> endFill()
+            moving -> endMoving()
             copiedRange != null -> endMarker()
             else -> return false
         }
@@ -2116,6 +2117,411 @@ class SheetsModel(
         val pivot = activePivot ?: return
         pivotPanelOpen = false
         ask { send(SheetsCommand("pivot.delete", SheetPivots.named(pivot.name)), failed = pivotFailed("pivot.delete", SheetPivots.named(pivot.name))) }
+    }
+
+    // The Analyze tools (GridCraft v0.20.0): Quick Analysis totals, text to numbers, tracing, Pick from List, outlines,
+    // a chart's data range, moving cells, Solver and a PivotTable's Show Details. iOS mirror: SheetsToolsModel.swift.
+
+    /** A passing note with a number or a cell in it ("Cells changed to numbers: 3"). */
+    data class ToolNote(@StringRes val text: Int, val arg: Any? = null)
+
+    var toolNote by mutableStateOf<ToolNote?>(null)
+
+    /** One tool command, kept so "Replace the data?" can send it again. */
+    class ToolCommand(val id: String, val params: JSONObject, val sheets: Boolean = false, val after: ((JSONObject?) -> Unit)? = null)
+
+    /** A tool command refused as `would_overwrite`, waiting for "Replace the data?". */
+    var toolReplace by mutableStateOf<ToolCommand?>(null)
+        private set
+
+    /** A tool's refusal to show (by reason, never by GridCraft's words): the reason, and the message for `OTHER`. */
+    data class ToolRefusal(val refusal: SheetTools.Refusal, val message: String)
+
+    var toolRefusal by mutableStateOf<ToolRefusal?>(null)
+
+    private fun toolFailed(cmd: ToolCommand): (SheetsEngine.BridgeException) -> Unit = { e ->
+        val refusal = if (e.code == "engine") SheetTools.refusal(e.reason) else SheetTools.Refusal.OTHER
+        if (refusal == SheetTools.Refusal.REPLACE) toolReplace = cmd
+        else toolRefusal = ToolRefusal(refusal, if (e.code == "engine") e.message.orEmpty() else "")
+    }
+
+    /** One tool command (one undo step, after U-3); `would_overwrite` asks, then sends it with `overwrite`. */
+    private fun toolCommand(cmd: ToolCommand) {
+        ask {
+            if (cmd.sheets) {
+                sheetChange(command(cmd.id, cmd.params), failed = toolFailed(cmd)) { result, list ->
+                    cmd.after?.invoke(result)
+                    shownAfterTool?.let { name -> list.indexOfFirst { it.name == name } }?.takeIf { it >= 0 }.also { shownAfterTool = null }
+                }
+            } else {
+                send(SheetsCommand(cmd.id, cmd.params), failed = toolFailed(cmd), after = cmd.after)
+            }
+        }
+    }
+
+    /** The sheet a sheet-making tool (Show Details, a Solver report) asks to show next, by name. */
+    private var shownAfterTool: String? = null
+
+    private fun toolCommand(id: String, params: JSONObject, after: ((JSONObject?) -> Unit)? = null) = toolCommand(ToolCommand(id, params, after = after))
+
+    /** "Replace the data?": Replace sends the waiting command again with `overwrite: true`; Cancel drops it. */
+    fun confirmToolReplace(replace: Boolean) {
+        val cmd = toolReplace ?: return
+        toolReplace = null
+        if (replace) toolCommand(ToolCommand(cmd.id, SheetTools.replacing(cmd.params), cmd.sheets, cmd.after))
+    }
+
+    /** Quick Analysis › Totals: the dialog is open for [totalsRange]. */
+    var totalsOpen by mutableStateOf(false)
+    var totalsRange by mutableStateOf("")
+        private set
+
+    /** Totals…: U-3 first, then the dialog (the selection, or the sheet's data around one cell). */
+    fun openTotals() {
+        if (!editable) return
+        menuOpen = false
+        if (editing) commit(Move.NONE)
+        ask {
+            totalsRange = if (selection.isSingleCell) currentRegionA1() else dataA1()
+            totalsOpen = true
+        }
+    }
+
+    /** The totals are written beside the block and then selected. */
+    fun addTotal(function: SheetTools.Total, direction: SheetTools.Direction) {
+        totalsOpen = false
+        toolCommand("analysis.addTotal", SheetTools.total(totalsRange, function, direction)) { result ->
+            SheetTools.range(result?.optString("output"))?.let { selection = SheetSelection(it, it.row, it.col) }
+        }
+    }
+
+    /** Text to Numbers: the selection's cells whose text is a number become numbers. */
+    fun convertToNumbers() {
+        if (!editable) return
+        toolCommand("formulas.convertToNumber", JSONObject().put("range", commandA1())) { result ->
+            val converted = result?.optInt("converted") ?: 0
+            toolNote = if (converted == 0) ToolNote(R.string.sheets_tools_no_text_numbers) else ToolNote(R.string.sheets_tools_converted, converted)
+        }
+    }
+
+    /** The arrows on the grid, and the revision they were read at (an edit clears them). */
+    var trace by mutableStateOf<SheetTools.Trace?>(null)
+        private set
+    private var traceRevision = 0L
+
+    /** The arrows to draw: only on the sheet and at the revision they were read. */
+    val traceArrows: List<SheetTools.Arrow> get() = trace?.takeIf { it.sheet == sheet && traceRevision == revision }?.arrows.orEmpty()
+
+    /** Trace Precedents, Trace Dependents or Trace Error on the active cell: arrows on the grid. A read (no U-3). */
+    fun trace(kind: SheetTools.Arrow.Kind) {
+        if (!isOpen) return
+        menuOpen = false
+        if (editing) commit(Move.NONE)
+        val r = row
+        val c = col
+        val s = sheet
+        val name = sheetName ?: return
+        val id = when (kind) {
+            SheetTools.Arrow.Kind.PRECEDENT -> "formulas.tracePrecedents"
+            SheetTools.Arrow.Kind.DEPENDENT -> "formulas.traceDependents"
+            SheetTools.Arrow.Kind.ERROR -> "formulas.traceError"
+        }
+        read {
+            val answer = toolRead(id, JSONObject().put("cell", cellName(r, c))) ?: return@read
+            if (sheet != s) return@read
+            val found = when (kind) {
+                SheetTools.Arrow.Kind.PRECEDENT -> SheetTools.precedents(answer.opt("result"), r, c, s, name)
+                SheetTools.Arrow.Kind.DEPENDENT -> SheetTools.dependents(answer.opt("result"), r, c, s, name)
+                SheetTools.Arrow.Kind.ERROR -> SheetTools.errorTrace(answer.optJSONObject("result"), r, c, s, name)
+            }
+            if (found.isEmpty) {
+                toolNote = ToolNote(when (kind) {
+                    SheetTools.Arrow.Kind.PRECEDENT -> R.string.sheets_tools_no_precedents
+                    SheetTools.Arrow.Kind.DEPENDENT -> R.string.sheets_tools_no_dependents
+                    SheetTools.Arrow.Kind.ERROR -> if (found.error == null) R.string.sheets_tools_no_error else R.string.sheets_tools_error_here
+                })
+                return@read
+            }
+            trace = found
+            traceRevision = revision
+            if (found.elsewhere > 0) toolNote = ToolNote(R.string.sheets_tools_other_sheets, found.elsewhere)
+            else if (kind == SheetTools.Arrow.Kind.ERROR && found.source != null) {
+                toolNote = ToolNote(R.string.sheets_tools_error_starts, cellName(found.source.first, found.source.second))
+            }
+        }
+    }
+
+    /** Remove Arrows. */
+    fun removeArrows() {
+        trace = null
+        read { toolRead("formulas.removeArrows", JSONObject(), quiet = true) }
+    }
+
+    /**
+     * One read (or view-state command) on the shown sheet, in the lane; nothing joins the undo history. A refusal shows
+     * by its reason unless [quiet]. Null when it failed.
+     */
+    private suspend fun toolRead(id: String, params: JSONObject, quiet: Boolean = false): JSONObject? = try {
+        engine { s ->
+            val out = s.run(command(id, params), revision)
+            val answer = out.json()
+            revision = runCatching { answer.getLong("revision") }.getOrDefault(out.revision)
+            answer
+        }
+    } catch (e: SheetsEngine.BridgeException) {
+        if (!quiet) toolRefusal = ToolRefusal(if (e.code == "engine") SheetTools.refusal(e.reason) else SheetTools.Refusal.OTHER,
+            if (e.code == "engine") e.message.orEmpty() else "")
+        null
+    } catch (e: org.json.JSONException) {
+        null
+    }
+
+    /** Go to Precedents or Go to Dependents: the cells on this sheet are selected (the first block of them). */
+    fun goToTraced(kind: SheetTools.Arrow.Kind) {
+        if (!isOpen) return
+        menuOpen = false
+        if (editing) commit(Move.NONE)
+        val cell = selection.active
+        val s = sheet
+        val id = if (kind == SheetTools.Arrow.Kind.DEPENDENT) "formulas.selectDependents" else "formulas.selectPrecedents"
+        read {
+            val answer = toolRead(id, JSONObject().put("cell", cell)) ?: return@read
+            if (sheet != s) return@read
+            val areas = SheetTools.areas(answer.optJSONObject("result"))
+            val first = areas.firstOrNull() ?: return@read
+            selection = SheetSelection(first, first.row, first.col).expanded(cells.merges)
+            settle()
+            if (areas.size > 1) toolNote = ToolNote(R.string.sheets_tools_first_of, areas.size)
+        }
+    }
+
+    /** Pick from List: the active cell's list validation entries ([PickList]); null: closed. */
+    data class PickList(val row: Int, val col: Int, val sheet: Int, val items: List<String>, val truncated: Boolean)
+
+    var pickList by mutableStateOf<PickList?>(null)
+
+    /** Pick from List…: the read asks nothing; the pick is the edit. */
+    fun openPickList() {
+        if (!editable) return
+        menuOpen = false
+        if (editing) commit(Move.NONE)
+        val r = row
+        val c = col
+        val s = sheet
+        read {
+            val answer = toolRead("data.validationList", JSONObject().put("cell", cellName(r, c))) ?: return@read
+            if (sheet != s) return@read
+            val (items, truncated) = SheetTools.listItems(answer.optJSONObject("result"))
+            pickList = PickList(r, c, s, items, truncated)
+        }
+    }
+
+    /** The search field changed: the engine's search (a word that starts with the text; case and accents ignored). */
+    fun searchPickList(text: String) {
+        val open = pickList ?: return
+        val params = JSONObject().put("cell", cellName(open.row, open.col))
+        text.trim().takeIf { it.isNotEmpty() }?.let { params.put("search", it) }
+        read {
+            val answer = toolRead("data.validationList", params, quiet = true) ?: return@read
+            val now = pickList ?: return@read
+            if (now.row != open.row || now.col != open.col || now.sheet != open.sheet || sheet != open.sheet) return@read
+            val (items, truncated) = SheetTools.listItems(answer.optJSONObject("result"))
+            pickList = now.copy(items = items, truncated = truncated)
+        }
+    }
+
+    /** The picked entry goes into the cell (`cell.set`). */
+    fun pick(item: String) {
+        val open = pickList ?: return
+        pickList = null
+        ask { send(SheetsCommand("cell.set", JSONObject().put("sheet", open.sheet).put("cell", cellName(open.row, open.col)).put("input", item))) }
+    }
+
+    /** Outline…: its sheet is open. */
+    var outlineOpen by mutableStateOf(false)
+
+    fun group(axis: SheetTools.Axis) = toolCommand("data.group", SheetTools.lines(selection, axis))
+
+    fun ungroup(axis: SheetTools.Axis) = toolCommand("data.ungroup", SheetTools.lines(selection, axis))
+
+    /** Collapses or expands the selection's groups. */
+    fun setDetail(axis: SheetTools.Axis, shown: Boolean) =
+        toolCommand(if (shown) "data.showDetail" else "data.hideDetail", SheetTools.lines(selection, axis))
+
+    /** A level button: 1 shows only the top summaries; the deepest level plus one shows everything. */
+    fun showLevel(axis: SheetTools.Axis, level: Int) = toolCommand("data.showLevels", JSONObject().put(axis.id, level))
+
+    fun setSummary(below: Boolean? = null, right: Boolean? = null) {
+        val params = JSONObject()
+        below?.let { params.put("summaryBelow", it) }
+        right?.let { params.put("summaryRight", it) }
+        if (params.length() > 0) toolCommand("data.outlineSettings", params)
+    }
+
+    /** A chart's Data Range dialog is open. */
+    var chartRangeOpen by mutableStateOf(false)
+
+    fun openChartRange() {
+        if (selectedChart == null || !editable) return
+        menuOpen = false
+        ask { chartRangeOpen = true }
+    }
+
+    /** The block every series' values come from (`chart.setValuesRange`). */
+    fun setChartRange(range: String) {
+        chartRangeOpen = false
+        val chart = selectedChart ?: return
+        toolCommand("chart.setValuesRange", JSONObject().put("chart", chart).put("range", range.trim()))
+    }
+
+    /** Move Cells…: its dialog is open. */
+    var moveOpen by mutableStateOf(false)
+
+    /** Move mode: a drag on the selection moves its cells, until one move or a tap elsewhere. */
+    var moving by mutableStateOf(false)
+        private set
+
+    /** The selection as the block Move Cells moves (whole rows and columns cut to the data). */
+    val moveSource: SheetRange get() = selection.commandRange(layout?.used)
+
+    fun openMove() {
+        if (!editable) return
+        menuOpen = false
+        if (editing) commit(Move.NONE)
+        ask { moveOpen = true }
+    }
+
+    fun startMoving() {
+        if (!editable) return
+        moveOpen = false
+        endFill()
+        moving = true
+    }
+
+    fun endMoving() {
+        moving = false
+        fillPreview = null
+    }
+
+    /** The block let go at ([row], [col]) (its new top-left), or Move with a typed destination: `range.move`. */
+    fun moveCells(source: SheetRange, row: Int, col: Int) {
+        moveOpen = false
+        endMoving()
+        if (!editable || (row == source.row && col == source.col)) return
+        toolCommand("range.move", SheetTools.move(source, row, col)) { result ->
+            SheetTools.range(result?.optString("pasted"))?.let { selection = SheetSelection(it, it.row, it.col) }
+        }
+    }
+
+    /** Solver: the form's model, how the last solve ended, a refusal to show in the form, and a note under Save and Load. */
+    data class Solver(
+        val model: SheetTools.SolverModel,
+        val outcome: SheetTools.SolverOutcome? = null,
+        val problem: String? = null,
+        val failed: Boolean = false,
+        val busy: Boolean = false,
+        val note: ToolNote? = null,
+        /** Bumped when the engine gave a model (the open, Load Model, Reset): the form takes it in. */
+        val loaded: Int = 0,
+    )
+
+    var solver by mutableStateOf<Solver?>(null)
+        private set
+
+    /** Solver…: U-3 first, then the form with the sheet's model (or the active cell as the objective). */
+    fun openSolver() {
+        if (!editable) return
+        menuOpen = false
+        if (editing) commit(Move.NONE)
+        val active = selection.active
+        ask {
+            read {
+                val answer = toolRead("data.solver", JSONObject(), quiet = true)
+                val model = SheetTools.SolverModel.parse(answer?.optJSONObject("result")?.opt("model")) ?: SheetTools.SolverModel(objective = active)
+                solver = Solver(model)
+            }
+        }
+    }
+
+    fun closeSolver() {
+        solver = null
+    }
+
+    /** A Solver command from the form: its refusals show in the form. */
+    private fun solverCommand(id: String, params: JSONObject, sheets: Boolean = false, after: (JSONObject?) -> Unit) {
+        val open = solver ?: return
+        if (!editable) return
+        solver = open.copy(busy = true, problem = null, failed = false, note = null)
+        val cmd = ToolCommand(id, params, sheets, after)
+        val failed: (SheetsEngine.BridgeException) -> Unit = { e ->
+            if (e.code == "engine" && SheetTools.refusal(e.reason) == SheetTools.Refusal.REPLACE) {
+                solver = solver?.copy(busy = false)
+                toolReplace = cmd
+            } else {
+                solver = solver?.copy(busy = false, failed = true, problem = e.message?.takeIf { e.code == "engine" && it.isNotBlank() })
+            }
+        }
+        val done: (JSONObject?) -> Unit = { result ->
+            solver = solver?.copy(busy = false)
+            after(result)
+        }
+        if (sheets) {
+            sheetChange(command(id, params), failed = failed) { result, list ->
+                done(result)
+                shownAfterTool?.let { name -> list.indexOfFirst { it.name == name } }?.takeIf { it >= 0 }.also { shownAfterTool = null }
+            }
+        } else {
+            send(SheetsCommand(id, params), failed = failed, after = done)
+        }
+    }
+
+    /** Solve: the solution's values go into the variable cells (one undo step) and the model is kept on the sheet. */
+    fun solve(model: SheetTools.SolverModel) {
+        solver = solver?.copy(model = model, outcome = null)
+        solverCommand("data.solver", model.params) { result -> solver = solver?.copy(outcome = SheetTools.SolverOutcome.parse(result)) }
+    }
+
+    /** Save Model: the sheet's model down a column from [cell]. */
+    fun saveSolverModel(cell: String) = solverCommand("data.solverSaveModel", JSONObject().put("to", cell.trim())) { result ->
+        result?.optString("range")?.takeIf { it.isNotEmpty() }?.let { solver = solver?.copy(note = ToolNote(R.string.sheets_solver_saved, SheetTools.local(it))) }
+    }
+
+    /** Load Model: the model saved at [cell] becomes the sheet's and fills the form. */
+    fun loadSolverModel(cell: String) = solverCommand("data.solverLoadModel", JSONObject().put("from", cell.trim())) { result ->
+        SheetTools.SolverModel.parse(result?.opt("model"))?.let { model ->
+            solver = solver?.let { it.copy(model = model, outcome = null, note = ToolNote(R.string.sheets_solver_loaded), loaded = it.loaded + 1) }
+        }
+    }
+
+    /** Reset: the sheet's model goes; the form empties. */
+    fun resetSolver() = solverCommand("data.solverReset", JSONObject()) {
+        solver = solver?.let { it.copy(model = SheetTools.SolverModel(), outcome = null, loaded = it.loaded + 1) }
+    }
+
+    /** Answer Report: a new sheet with the last solve's report, shown once the form has gone. */
+    fun solverReport() = solverCommand("data.solverReport", JSONObject().put("reports", org.json.JSONArray().put("answer")), sheets = true) { result ->
+        result?.optJSONArray("sheets")?.optString(0)?.takeIf { it.isNotEmpty() }?.let { name ->
+            shownAfterTool = name
+            solver = null
+        }
+    }
+
+    /** Whether the active cell is in a PivotTable's report (Show Details needs a value cell of one). */
+    val canShowPivotDetails: Boolean get() = activePivot != null && editable && commands.enabled("pivot.showDetails")
+
+    /** Show Details: the source records behind the active value cell, on a new sheet, which then shows. */
+    fun showPivotDetails() {
+        if (activePivot == null) return
+        pivotPanelOpen = false
+        toolCommand(ToolCommand("pivot.showDetails", SheetPivots.showDetails(selection.active), sheets = true) { result ->
+            shownAfterTool = result?.optString("sheet")?.takeIf { it.isNotEmpty() }
+        })
+    }
+
+    /** The panel's Allow Show Details. */
+    fun setPivotShowDetails(on: Boolean) {
+        val pivot = activePivot ?: return
+        pivotCommand("pivot.options", SheetPivots.options(pivot.name, on))
     }
 
     // Export as PDF and Print, with options (R5 wave 2)

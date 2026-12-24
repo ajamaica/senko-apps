@@ -59,8 +59,11 @@ final class OfficeEditorModel {
         session.onSaved = { [weak self] bytes in self?.session.externalEdit(bytes) }
         // A failed WordCraft save shows as the session's failure (review I-1), never as "Saved".
         session.onSaveFailed = { [weak self] message in self?.session.externalSaveFailed(message) }
+        session.onControlTap = { [weak self] control in self?.tapped(control) }
         session.onState = { [weak self, weak session] in
             guard let self, let session else { return }
+            let input = DocsTools.Input(context: session.context, hasSelection: !session.isCollapsed, inTable: session.inTable)
+            if toolInput != input { toolInput = input }
             var next = SelectionFormat()
             next.traits = Set([session.bold ? Trait.bold : nil, session.italic ? .italic : nil, session.underline ? .underline : nil,
                                session.strike ? .strike : nil].compactMap { $0 })
@@ -266,6 +269,69 @@ final class OfficeEditorModel {
         if !formatIsPanel { showingFormat = false }
     }
 
+    // MARK: Tools (Review, Layout, View, the contextual tab, and the extra ones of Home and Insert)
+
+    /// What the tools are built from, as of WordCraft's last read.
+    private(set) var toolInput = DocsTools.Input()
+    /// A tool's form to show; the view takes it (after the format sheet stepped aside).
+    var formRequest: DocsToolForm?
+
+    func tools(_ group: DocsToolGroup) -> [DocsEditorTool] { DocsTools.tools(group, toolInput) }
+
+    /// The contextual tab's title (Chart, Diagram, Form Field, Header & Footer, WordArt); nil when there is none.
+    var contextTitle: String? { DocsTools.contextTitle(toolInput.context) }
+
+    /// Whether `tool` can run now: one that changes the document waits while Ask Senko holds it.
+    func canRun(_ tool: DocsEditorTool) -> Bool { wordcraft?.isOpen == true && !closed && (!tool.edits || acceptsInput) }
+
+    /// A tool's button: its commands run, or its form opens. (A menu's entries come here one by one.)
+    func run(_ tool: DocsEditorTool) {
+        guard canRun(tool) else { return }
+        switch tool.action {
+        case .run(let steps): run(steps, edits: tool.edits)
+        case .form(let form): formRequest = form
+        case .menu: break
+        }
+    }
+
+    /// A form's Done: false (the form stays) when what was typed can't be used.
+    func submit(_ form: DocsToolForm, values: [String: String]) -> Bool {
+        guard let steps = form.steps(values) else { return false }
+        run(steps, edits: true)
+        return true
+    }
+
+    private func run(_ steps: [DocsToolStep], edits: Bool) {
+        guard let wordcraft, !edits || acceptsInput else { return }
+        wordcraft.runTool(steps, edits: edits) { [weak self] message in self?.errorMessage = message }
+        if edits { countStep() }
+        keyboardBar.refresh()
+    }
+
+    /// A tap on a form field fills it in: a check box flips, a drop-down list offers its entries and a date asks for
+    /// the day. The others (text, a combo box) take typing.
+    private func tapped(_ control: DocsEditorContext.Control) {
+        guard acceptsInput else { return }
+        switch control.type {
+        case "checkBox":
+            if let tool = DocsTools.controlTools(control).first { run(tool) }
+        case "dropDown":
+            guard !control.items.isEmpty else { return }
+            let at: [String: Any] = control.at.map { ["at": $0.json] } ?? [:]
+            let choices = control.items.enumerated().map { DocsToolChoice(value: String($0.offset), title: $0.element) }
+            formRequest = DocsToolForm(id: "field.choose", title: control.title.isEmpty ? AppLocalized("Choose") : control.title, fields: [
+                .init(key: "index", label: AppLocalized("Choices"), kind: .choice(choices),
+                      value: control.items.firstIndex(of: control.text).map(String.init) ?? ""),
+            ], steps: { values in
+                Int(values["index"] ?? "").map { [DocsToolStep(id: "developer.chooseItem", params: at.merging(["index": $0]) { $1 })] }
+            })
+        case "date":
+            run(DocsTools.dateForm(control))
+        default:
+            break
+        }
+    }
+
     // MARK: Find and replace
 
     /// The find bar (spec §6 top bar): WordCraft's own search selects each match.
@@ -274,6 +340,10 @@ final class OfficeEditorModel {
         didSet { if findQuery != oldValue { findStatus = "" } }
     }
     private(set) var findStatus = ""
+    /// Match Case, Whole Words and Wildcards (WordCraft's own search options); a change starts the search over.
+    var findOptions = DocsFindOptions() {
+        didSet { if findOptions != oldValue { findStatus = "" } }
+    }
 
     func findNext() { find(forward: true) }
     func findPrevious() { find(forward: false) }
@@ -282,7 +352,7 @@ final class OfficeEditorModel {
     private func find(forward: Bool) {
         guard let wordcraft, !findQuery.isEmpty else { return }
         let query = findQuery
-        wordcraft.find(query, forward: forward) { [weak self] index, count in
+        wordcraft.find(query, options: findOptions, forward: forward) { [weak self] index, count in
             guard let self, self.findQuery == query else { return }
             self.findStatus = count == 0 ? AppLocalized("\(count) matches") : AppLocalized("\(index) of \(count)")
         }
@@ -298,7 +368,7 @@ final class OfficeEditorModel {
     func replaceCurrent(with replacement: String) {
         guard let wordcraft, acceptsInput, !findQuery.isEmpty else { return }
         let query = findQuery
-        wordcraft.replace(query, with: replacement) { [weak self] remaining in
+        wordcraft.replace(query, with: replacement, options: findOptions) { [weak self] remaining in
             guard let self, self.findQuery == query else { return }
             self.findStatus = AppLocalized("\(remaining) matches")
         }
@@ -309,7 +379,7 @@ final class OfficeEditorModel {
     /// thread); the status shows what is left.
     func replaceAll(with replacement: String) {
         guard let wordcraft, acceptsInput, !findQuery.isEmpty else { return }
-        wordcraft.replaceAll(findQuery, with: replacement) { [weak self] _ in
+        wordcraft.replaceAll(findQuery, with: replacement, options: findOptions) { [weak self] _ in
             let none = 0
             self?.findStatus = AppLocalized("\(none) matches")
         }

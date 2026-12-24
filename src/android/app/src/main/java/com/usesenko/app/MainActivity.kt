@@ -74,6 +74,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Debug builds only: the Code perf gate (`-e codeGateFixture senko`).
         com.usesenko.app.code.ui.CodeGateFixture.startIfAsked(this, intent)
+        // Debug builds only: the group chat screens on made-up chats (`-e peopleChat chat`).
+        com.usesenko.app.peoplechat.PeopleChatLaunch.startIfAsked(intent)
 
         // Registers a launcher, which must happen before STARTED on every path below.
         val crashZipSaver = CrashZipSaver(this)

@@ -26,7 +26,7 @@ internal val SLIDE_SHAPE_GLYPHS: Map<String, SlideShapeGlyph> = mapOf(
     "rtTriangle" to SlideShapeGlyph(floatArrayOf(0f, 0f, 100f, 100f), "M 0 0 L 0 100 L 100 100 Z", "M 0 0 L 0 100 L 100 100 Z", false),
     "parallelogram" to SlideShapeGlyph(floatArrayOf(0f, 0f, 140f, 100f), "M 0 100 L 25 0 L 140 0 L 115 100 Z", "M 0 100 L 25 0 L 140 0 L 115 100 Z", false),
     "trapezoid" to SlideShapeGlyph(floatArrayOf(0f, 0f, 140f, 100f), "M 0 100 L 25 0 L 115 0 L 140 100 Z", "M 0 100 L 25 0 L 115 0 L 140 100 Z", false),
-    "nonIsoscelesTrapezoid" to SlideShapeGlyph(floatArrayOf(0f, 0f, 140f, 100f), "M 0 100 L 25 0 L 115 0 L 140 100 Z", "M 0 100 L 25 0 L 115 0 L 140 100 Z", false),
+    "nonIsoscelesTrapezoid" to SlideShapeGlyph(floatArrayOf(0f, 0f, 140f, 100f), "M 0 100 L 40 0 L 130 0 L 140 100 Z", "M 0 100 L 40 0 L 130 0 L 140 100 Z", false),
     "diamond" to SlideShapeGlyph(floatArrayOf(0f, 0f, 100f, 100f), "M 50 0 L 100 50 L 50 100 L 0 50 Z", "M 50 0 L 100 50 L 50 100 L 0 50 Z", false),
     "pentagon" to SlideShapeGlyph(floatArrayOf(0f, 0f, 100f, 100f), "M 50 0 L 100 38.2 L 80.9 100 L 19.1 100 L 0 38.2 Z", "M 50 0 L 100 38.2 L 80.9 100 L 19.1 100 L 0 38.2 Z", false),
     "hexagon" to SlideShapeGlyph(floatArrayOf(0f, 0f, 100f, 100f), "M 0 50 L 25 0 L 75 0 L 100 50 L 75 100 L 25 100 Z", "M 0 50 L 25 0 L 75 0 L 100 50 L 75 100 L 25 100 Z", false),

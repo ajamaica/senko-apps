@@ -55,6 +55,9 @@ class FakeSheetsSession : SheetsSession {
     var pivotList = JSONArray()
     var pivotFieldList = JSONArray()
     val refuseNext = HashMap<String, String>()
+
+    /** What an Analyze tool's command answers, by id (a JSONObject or JSONArray). */
+    val toolAnswers = HashMap<String, Any>()
     var chartIds = 0L
 
     /** Whether showing another sheet counts as a change of the workbook (the revision goes up); the real engine's rule is by content. */
@@ -332,6 +335,36 @@ class FakeSheetsSession : SheetsSession {
                 this.revision++
                 if (p.has("on")) JSONObject().put("on", p.getBoolean("on")) else JSONObject.NULL
             }
+            // The Analyze tools (GridCraft v0.20.0): reads answer [toolAnswers] and leave the revision; the rest change the workbook.
+            "formulas.tracePrecedents", "formulas.traceDependents", "formulas.traceError", "formulas.selectPrecedents",
+            "formulas.selectDependents", "formulas.removeArrows", "data.validationList",
+            -> {
+                refuseNext.remove(id)?.let { throw SheetsEngine.BridgeException(SheetsEngine.ENGINE, "engine", "refused: $it", it) }
+                toolAnswers[id]?.let { JSONObject(JSONObject().put("v", it).toString()).get("v") } ?: JSONObject.NULL
+            }
+            "analysis.addTotal", "formulas.convertToNumber", "range.move", "data.group", "data.ungroup", "data.hideDetail", "data.showDetail",
+            "data.showLevels", "data.outlineSettings", "data.solver", "data.solverSaveModel", "data.solverLoadModel", "data.solverReset",
+            "data.solverReport", "chart.setValuesRange", "pivot.showDetails", "pivot.options",
+            -> {
+                refuseNext[id]?.let { reason ->
+                    if (!p.optBoolean("overwrite", false) || reason != "would_overwrite") {
+                        refuseNext.remove(id)
+                        throw SheetsEngine.BridgeException(SheetsEngine.ENGINE, "engine", "refused: $reason", reason)
+                    }
+                    refuseNext.remove(id)
+                }
+                val answer = toolAnswers[id]?.let { JSONObject(JSONObject().put("v", it).toString()).get("v") } ?: JSONObject()
+                // `data.solver {}` only reads the sheet's model.
+                if (id != "data.solver" || p.length() > 0) {
+                    snapshot()
+                    (answer as? JSONObject)?.let { a ->
+                        val made = a.optJSONArray("sheets")?.optString(0)?.takeIf { it.isNotEmpty() } ?: a.optString("sheet").takeIf { id == "pivot.showDetails" && it.isNotEmpty() }
+                        made?.let { name -> tabs = tabs.toMutableList().apply { add(active, info(name)) } }
+                    }
+                    this.revision++
+                }
+                answer
+            }
             else -> error("unexpected $id")
         }
         val answer = JSONObject().put("result", result).put("revision", this.revision)
@@ -561,6 +594,12 @@ class FakeSheetsSession : SheetsSession {
             "home.alignBottom", "home.wrapText", "home.mergeCells", "home.unmergeCells", "home.numberFormat", "home.rowHeight",
             "home.columnWidth", "home.autofitRowHeight", "home.autofitColumnWidth",
             "insert.chart", "insert.pivotTable", "chart.set", "chart.delete", "chart.move",
+        ) + listOf(
+            "analysis.addTotal", "formulas.convertToNumber", "formulas.tracePrecedents", "formulas.traceDependents", "formulas.traceError",
+            "formulas.selectPrecedents", "formulas.selectDependents", "formulas.removeArrows", "data.validationList", "range.move",
+            "data.group", "data.ungroup", "data.hideDetail", "data.showDetail", "data.showLevels", "data.outlineSettings", "data.solver",
+            "data.solverSaveModel", "data.solverLoadModel", "data.solverReset", "data.solverReport", "chart.setValuesRange",
+            "pivot.showDetails", "pivot.options",
         )
 
         /** The codes GridCraft's named formats set (editing-commands.md, Number formats). */

@@ -107,6 +107,13 @@ internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, 
             else -> s.folderId == group
         }
     }.sortedByDescending { it.pinnedAt ?: 0L }
+    // Group chats sit among the person's own chats by date. They have no pin, group or selection, so they step
+    // aside while one of those narrows the list.
+    val peopleChatStore = remember { com.usesenko.app.peoplechat.PeopleChatStore.get(context) }
+    val peopleChatState by peopleChatStore.state.collectAsState()
+    val groupChats = if (pinned || group != null || selecting || !peopleChatState.available) emptyList()
+        else peopleChatState.chats.filter { com.usesenko.app.ui.peoplechat.PeopleChatText.matches(it, query) }
+    val entries = com.usesenko.app.ui.peoplechat.PeopleChatHistoryEntry.merged(visible, groupChats, { it.id }, { it.pinnedAt != null }, { it.updatedAt })
     fun export(ids: Set<String>, format: String = "json") {
         if (exporting || ids.isEmpty()) return
         exporting = true
@@ -162,7 +169,7 @@ internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, 
             }
             item {
                 Row(Modifier.heightIn(min = SenkoSpace.s32), verticalAlignment = Alignment.CenterVertically) {
-                    val count = context.resources.getQuantityString(R.plurals.history_conversation_count, visible.size, visible.size)
+                    val count = context.resources.getQuantityString(R.plurals.history_conversation_count, entries.size, entries.size)
                     Text(if (selecting) context.getString(R.string.sessionlist_n_selected, selected.size)
                         else (filterNames + count).joinToString(" · "),
                         Modifier.weight(1f), style = SenkoType.micro,
@@ -205,7 +212,15 @@ internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, 
                     }
                 }
             }
-            items(visible, key = { it.id }) { session ->
+            items(entries, key = { it.key }) { entry ->
+                if (entry is com.usesenko.app.ui.peoplechat.PeopleChatHistoryEntry.Group) {
+                    com.usesenko.app.ui.peoplechat.PeopleChatHistoryRow(entry.chat) {
+                        peopleChatStore.present(com.usesenko.app.peoplechat.PeopleChatRoute.Chat(entry.chat.id))
+                    }
+                    HorizontalDivider(thickness = SenkoBorder.hairline, color = MaterialTheme.colorScheme.outlineVariant)
+                    return@items
+                }
+                val session = (entry as com.usesenko.app.ui.peoplechat.PeopleChatHistoryEntry.Own).session
                 HistorySwipeRow(
                     enabled = !selecting,
                     pinned = session.pinnedAt != null,
@@ -251,7 +266,7 @@ internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, 
                 }
                 HorizontalDivider(thickness = SenkoBorder.hairline, color = MaterialTheme.colorScheme.outlineVariant)
             }
-            if (visible.isEmpty() && loaded && !searching) item {
+            if (entries.isEmpty() && loaded && !searching) item {
                 val filtered = query.isNotBlank() || hasFilters
                 val actionTitle = when {
                     hasFilters -> R.string.history_clear_filters

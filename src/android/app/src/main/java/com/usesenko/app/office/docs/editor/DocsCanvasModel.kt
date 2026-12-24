@@ -583,6 +583,8 @@ class DocsTextIndex(blocks: org.json.JSONArray?) {
     /** The whole text. */
     val text: String
     val length: Int get() = text.length
+    /** The body has a table (a double tap may be on a column border). */
+    val hasTable: Boolean get() = blocks.any { it.text == null }
 
     init {
         val list = mutableListOf<Block>()

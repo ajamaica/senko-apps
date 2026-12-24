@@ -92,6 +92,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usesenko.app.R
 import com.usesenko.app.office.docs.editor.DocsListKind
+import com.usesenko.app.office.docs.editor.DocsToolGroup
+import com.usesenko.app.office.docs.editor.DocsTools
 import com.usesenko.app.office.core.OfficeCommand
 import com.usesenko.app.ui.direction.numberedListGlyph
 import com.usesenko.app.ui.editor.panel.AskSenkoWorkingRing
@@ -175,7 +177,11 @@ internal sealed interface FormatItem {
     data class Style(val id: String?) : FormatItem
     /** One of the cell toolbar's seven commands (the ribbon's Table tab). */
     data class Table(val command: OfficeEditorModel.TableCommand) : FormatItem
+    /** A tool of DocsTools, by its id. */
+    data class Tool(val id: String) : FormatItem
 }
+
+private fun toolItems(group: DocsToolGroup, model: OfficeEditorModel): List<FormatItem> = model.tools(group).map { FormatItem.Tool(it.id) }
 
 /**
  * A tab's controls in groups, in the sheet's order (SPEC "Wide layout…" 5): Home is font and size |
@@ -192,11 +198,19 @@ internal fun formatGroups(tab: RibbonTab, model: OfficeEditorModel, camera: Bool
     )
     RibbonTab.INSERT -> listOf(listOfNotNull(
         FormatItem.InsertTable, FormatItem.Photo, FormatItem.Camera.takeIf { camera }, FormatItem.Files, FormatItem.PageBreak,
-    ))
+    ), toolItems(DocsToolGroup.INSERT, model))
     RibbonTab.STYLES -> listOf(model.availableStyles.map { FormatItem.Style(it.first) })
     RibbonTab.TABLE -> TABLE_COMMANDS.map { it.command }.let { commands ->
-        listOf(commands.take(4).map(FormatItem::Table), commands.drop(4).map(FormatItem::Table))
+        listOf(commands.take(4).map(FormatItem::Table), commands.drop(4).map(FormatItem::Table), toolItems(DocsToolGroup.TABLE, model))
+            .filter { it.isNotEmpty() }
     }
+    // The text tools too (effects, underline color, emphasis mark): Home's row is full with the sheet's controls.
+    // One group on each of these tabs: what doesn't fit goes to More tool by tool, not a whole group at once.
+    RibbonTab.LAYOUT -> listOf(toolItems(DocsToolGroup.LAYOUT, model) + toolItems(DocsToolGroup.HOME, model))
+    RibbonTab.REVIEW -> listOf(toolItems(DocsToolGroup.REVIEW, model))
+    // The two view switches, then the tools of the view that is on.
+    RibbonTab.VIEW -> listOf(toolItems(DocsToolGroup.VIEW, model))
+    RibbonTab.CONTEXT -> listOf(toolItems(DocsToolGroup.CONTEXT, model))
 }
 
 /** Whether this device has a camera, for Insert › Camera. */
@@ -284,6 +298,7 @@ internal fun FormatItemContent(item: FormatItem, model: OfficeEditorModel, ribbo
         FormatItem.PageBreak -> InsertButton(Icons.Outlined.InsertPageBreak, R.string.office_insert_page_break, "office.insert.pagebreak",
             ribbon = ribbon) { model.insertPageBreak() }
         is FormatItem.Style -> StyleItem(model, item.id, ribbon)
+        is FormatItem.Tool -> DocsTools.tool(item.id, model.toolInput)?.let { OfficeToolCell(it, model, ribbon, modifier) }
         is FormatItem.Table -> TABLE_COMMANDS.first { it.command == item.command }.let { entry ->
             // Read so the buttons follow the caret into and out of a table.
             model.tableTabAvailable

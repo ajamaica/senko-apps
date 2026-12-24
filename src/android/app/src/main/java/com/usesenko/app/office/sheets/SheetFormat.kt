@@ -367,16 +367,16 @@ object SheetMerge {
 
 /**
  * The wide ribbon (R3 Part 2, "Wide windows: the ribbon"; tabs by the user's decision of 2026-10-13): Docs-style tabs,
- * Home, Cells and Data, each a row of groups. Every control is bound to the command ids of editing-commands.md it runs,
+ * Home, Cells, Data and Analyze, each a row of groups. Every control is bound to the command ids of editing-commands.md it runs,
  * and is enabled when one of them is enabled in `SS_COMMANDS` (a menu's items each follow their own) and, unless it
  * only reads (Copy), the file is editable. Each control has a fixed [Tool.width] (dp) the screen draws it at, so
  * [OfficeRibbonFit] decides here what the screen shows: every tab fits in one row at 960 dp and on the open Fold
  * (884 dp), and collapses into More below that.
  */
 object SheetRibbon {
-    enum class Tab(val tag: String) { HOME("home"), CELLS("cells"), DATA("data") }
+    enum class Tab(val tag: String) { HOME("home"), CELLS("cells"), DATA("data"), ANALYZE("analyze") }
 
-    enum class Group { CLIPBOARD, FONT, ALIGNMENT, NUMBER, ROWS, COLUMNS, SHEETS, SIZE, SORT_FILTER, FILL, CLEAR, INSERT }
+    enum class Group { CLIPBOARD, FONT, ALIGNMENT, NUMBER, ROWS, COLUMNS, SHEETS, SIZE, SORT_FILTER, FILL, CLEAR, INSERT, ANALYSIS, AUDIT, STRUCTURE, SOLVE }
 
     /**
      * The widths: Docs' 44 dp button, a 48 dp icon menu, Docs' 56 dp swatch button, a 72 dp labelled button. The font
@@ -436,6 +436,20 @@ object SheetRibbon {
         CLEAR_ALL("clearall", listOf("edit.clearAll"), LABELLED),
         /** R5 wave 2: Insert ▾, a menu with Chart… and PivotTable… (one menu, so the Data tab still fits the Fold). */
         INSERT("insert", listOf("insert.chart", "insert.pivotTable"), MENU),
+
+        // Analyze (GridCraft v0.20.0)
+        TOTALS("totals", listOf("analysis.addTotal"), LABELLED),
+        TO_NUMBERS("tonumbers", listOf("formulas.convertToNumber"), LABELLED),
+        /** Precedents ▾: Trace Precedents (arrows) and Go to Precedents (selects them). Reads, so open files too. */
+        PRECEDENTS("precedents", listOf("formulas.tracePrecedents", "formulas.selectPrecedents"), MENU, changes = false),
+        DEPENDENTS("dependents", listOf("formulas.traceDependents", "formulas.selectDependents"), MENU, changes = false),
+        TRACE_ERROR("traceerror", listOf("formulas.traceError"), LABELLED, changes = false),
+        REMOVE_ARROWS("removearrows", listOf("formulas.removeArrows"), LABELLED, changes = false),
+        /** Outline…: group, ungroup, show and hide detail, the level buttons and where the summary lines are. */
+        OUTLINE("outline", listOf("data.group", "data.ungroup", "data.hideDetail", "data.showDetail", "data.showLevels", "data.outlineSettings"), LABELLED),
+        PICK_LIST("picklist", listOf("data.validationList"), LABELLED),
+        MOVE_CELLS("movecells", listOf("range.move"), LABELLED),
+        SOLVER("solver", listOf("data.solver"), LABELLED),
     }
 
     /** History isn't in the ribbon: Undo and Redo are in the top bar at every width. */
@@ -457,6 +471,12 @@ object SheetRibbon {
             Group.FILL to listOf(Tool.FILL_DOWN, Tool.FILL_RIGHT, Tool.FILL_SERIES),
             Group.CLEAR to listOf(Tool.CLEAR_CONTENTS, Tool.CLEAR_FORMATS, Tool.CLEAR_ALL),
             Group.INSERT to listOf(Tool.INSERT),
+        ),
+        Tab.ANALYZE to listOf(
+            Group.ANALYSIS to listOf(Tool.TOTALS, Tool.TO_NUMBERS),
+            Group.AUDIT to listOf(Tool.PRECEDENTS, Tool.DEPENDENTS, Tool.TRACE_ERROR, Tool.REMOVE_ARROWS),
+            Group.STRUCTURE to listOf(Tool.OUTLINE, Tool.PICK_LIST),
+            Group.SOLVE to listOf(Tool.MOVE_CELLS, Tool.SOLVER),
         ),
     )
 

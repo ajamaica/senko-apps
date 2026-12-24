@@ -15,7 +15,7 @@ final class SheetsConformanceTests: XCTestCase {
         let file = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let view = Data(try XCTUnwrap(file["viewport"] as? String).utf8)
         let cases = try XCTUnwrap(file["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 197)
+        XCTAssertEqual(cases.count, 202)
         for item in cases {
             let name = item["name"] as? String ?? "?"
             let expected = try XCTUnwrap(item["expect"] as? NSDictionary, name)
@@ -141,11 +141,11 @@ final class SheetsConformanceTests: XCTestCase {
     }
 
     /// Runs a case's steps from revision 1, as the Rust generator does: `edit` for a step that is
-    /// a JSON array, a layout for the step `layout` or `charts`, `agent`, `prepareEdit`,
+    /// a JSON array, a layout for the step `layout`, `charts` or `outline`, `agent`, `prepareEdit`,
     /// `commitEdit`, `setLocale` or `chartRender` for a step `agent {…}`, `prepare […]`, `commit`,
     /// `locale {…}`, `chart {…}` or `chart-summary {…}`, else `run`. Each answer is
     /// `{status, body}`, `{status, truncated, capped, items}`, `{status, rowHeights}`,
-    /// `{status, charts}`, `{status, xlsx}`, `{status}` or `{status, error, reason?}`.
+    /// `{status, charts}`, `{status, outline}`, `{status, xlsx}`, `{status}` or `{status, error, reason?}`.
     private func steps(_ engine: SheetsEngine, _ item: [String: Any]) async throws -> [NSDictionary] {
         var revision: UInt64 = 1
         var out: [NSDictionary] = []
@@ -185,10 +185,11 @@ final class SheetsConformanceTests: XCTestCase {
                 }
                 continue
             }
-            if step == "layout" || step == "charts" {
+            if step == "layout" || step == "charts" || step == "outline" {
                 let shown = try await engine.layoutJSON().json()
                 let layout = try XCTUnwrap(shown as? [String: Any])
-                let key = step == "layout" ? "rowHeights" : "charts"
+                // `outline` is null for a sheet without grouped rows or columns (the layout has no such key).
+                let key = step == "layout" ? "rowHeights" : step
                 out.append(["status": 0, key: layout[key] ?? NSNull()])
                 continue
             }

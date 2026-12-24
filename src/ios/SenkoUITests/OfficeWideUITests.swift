@@ -251,11 +251,11 @@ final class OfficeWideUITests: XCTestCase {
         let prefix = language == "en" ? "" : "\(language)-"
         try audit(app, "\(prefix)page-view")
         // The tab row holds exactly the tabs, the chosen one selected (fix round 1 M6). XCUITest types only
-        // UITabBar as TabBar; the tab-bar trait behind "tab, 1 of 3" is checked by OfficeRibbonTests.
+        // UITabBar as TabBar; the tab-bar trait behind "tab, 1 of 6" is checked by OfficeRibbonTests.
         let strip = any(app, "office.ribbon.tabs")
         XCTAssertTrue(strip.waitForExistence(timeout: 5))
         let tabButtons = strip.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'office.ribbon.tab.'"))
-        XCTAssertEqual(tabButtons.count, 3)
+        XCTAssertEqual(tabButtons.count, 6)
         XCTAssertTrue(tab(app, "home").isSelected)
         XCTAssertFalse(tab(app, "insert").isSelected)
 

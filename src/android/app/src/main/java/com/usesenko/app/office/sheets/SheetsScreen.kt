@@ -484,6 +484,7 @@ fun SheetsScreen(
                             if (!wide && !model.pivotPanelOpen && model.activePivot != null) PivotFieldsPill(model)
                             if (!wide && model.formatOpen) SheetFormatSheet(model) { scroll.sheetTop = it }
                             if (model.filling) FillHint(model)
+                            if (model.moving) MoveHint(model)
                             SheetTabs(model)
                             // Phones (the editors' shared shell): the ribbon's tabs at the bottom, hidden under Ask Senko.
                             if (!wide && model.readOnly == null && !askShown) {
@@ -516,6 +517,15 @@ fun SheetsScreen(
                         model.toast = null
                     }
                 }
+                // An Analyze tool's note ("Cells changed to numbers: 3") passes the same way.
+                model.toolNote?.let { note ->
+                    val text = if (note.arg != null) stringResource(note.text, note.arg) else stringResource(note.text)
+                    LaunchedEffect(note) {
+                        notes.show(text, Icons.Outlined.Info, SenkoMotion.TOAST_LONG.toLong())
+                        delay(TOAST_MS)
+                        model.toolNote = null
+                    }
+                }
                 SenkoPassingNoteHost(notes, Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 64.dp).testTag("sheets.toast"))
                 if (model.exporting) ExportingNote(Modifier.align(Alignment.Center))
                 // The note is for other chats' edits (the panel's own carry its Undo); with the panel open it sits at the
@@ -542,6 +552,7 @@ fun SheetsScreen(
     ChartTypeDialog(model)
     ChartTitleDialog(model)
     PivotDialogs(model)
+    SheetsToolsDialogs(model)
     pdfDialog?.let { print ->
         PdfOptionsDialog(model, print, onDismiss = { pdfDialog = null }) { options ->
             pdfDialog = null

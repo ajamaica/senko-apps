@@ -266,7 +266,7 @@ class SheetFormatTest {
 
     /** The ribbon's tabs and groups as the spec gives them, every control bound to command ids of editing-commands.md. */
     @Test fun theRibbonIsBoundToTheCommandTable() {
-        assertEquals(listOf(SheetRibbon.Tab.HOME, SheetRibbon.Tab.CELLS, SheetRibbon.Tab.DATA), SheetRibbon.TABS.keys.toList())
+        assertEquals(listOf(SheetRibbon.Tab.HOME, SheetRibbon.Tab.CELLS, SheetRibbon.Tab.DATA, SheetRibbon.Tab.ANALYZE), SheetRibbon.TABS.keys.toList())
         fun groups(tab: SheetRibbon.Tab) = SheetRibbon.TABS.getValue(tab).map { it.first.name }
         assertEquals(listOf("CLIPBOARD", "FONT", "ALIGNMENT", "NUMBER"), groups(SheetRibbon.Tab.HOME))
         assertEquals(listOf("ROWS", "COLUMNS", "SHEETS", "SIZE"), groups(SheetRibbon.Tab.CELLS))

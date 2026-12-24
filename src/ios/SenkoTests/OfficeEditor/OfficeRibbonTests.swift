@@ -144,14 +144,14 @@ final class OfficeRibbonTests: XCTestCase {
         let mid = try XCTUnwrap(rows["office.format.bold"])
         for (id, y) in rows { XCTAssertEqual(y, mid, accuracy: 1, "\(id) is in the row") }
         XCTAssertFalse(found.contains("office.ribbon.more"), "everything fits at 1194")
-        // Fix round 1 M6: a tab bar to VoiceOver ("Home, tab, 1 of 3"): the row has the tab-bar trait and
-        // exactly the three tabs as its elements, in order, the chosen one selected.
+        // Fix round 1 M6: a tab bar to VoiceOver ("Home, tab, 1 of 6"): the row has the tab-bar trait and
+        // exactly its tabs as its elements, in order, the chosen one selected.
         let strip = try XCTUnwrap(element("office.ribbon.tabs", in: window))
         XCTAssertTrue(strip.accessibilityTraits.contains(.tabBar))
         let tabs = try XCTUnwrap(strip.accessibilityElements as? [NSObject])
-        XCTAssertEqual(tabs.compactMap(Self.identifier), ["home", "insert", "styles"].map { "office.ribbon.tab.\($0)" })
-        XCTAssertEqual(tabs.map { $0.accessibilityTraits.contains(.selected) }, [true, false, false])
-        XCTAssertEqual(tabs.map(\.accessibilityLabel), ["Home", "Insert", "Styles"])
+        XCTAssertEqual(tabs.compactMap(Self.identifier), ["home", "insert", "styles", "layout", "review", "view"].map { "office.ribbon.tab.\($0)" })
+        XCTAssertEqual(tabs.map { $0.accessibilityTraits.contains(.selected) }, [true, false, false, false, false, false])
+        XCTAssertEqual(tabs.map(\.accessibilityLabel), ["Home", "Insert", "Styles", "Layout", "Review", "View"])
         // Toggles report their state (SPEC "Wide layout…" 9).
         XCTAssertEqual(element("office.format.bold", in: window)?.accessibilityValue, "Off")
     }

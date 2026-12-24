@@ -185,7 +185,7 @@ class OfficeRibbonTest {
             assertEquals("tab $index's place", index, tab.collectionItemInfo?.columnIndex)
             assertTrue("${tags[index]} is a 48 dp target", widthDp(tab) >= 47.5 && boundsDp(tab).height() >= 47.5)
         }
-        assertEquals("a group of three tabs", 3, node("office.ribbon.tab")?.collectionInfo?.columnCount)
+        assertEquals("a group of six tabs", 6, node("office.ribbon.tab")?.collectionInfo?.columnCount)
         val bounds = nodes.map { android.graphics.Rect().also(it::getBoundsInScreen) }
         assertTrue("left-aligned from the page's edge", bounds[0].left <= 16 * density)
         val shot = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -214,8 +214,9 @@ class OfficeRibbonTest {
         assertNull("no Table tab outside a table", node("office.ribbon.tab.table"))
         val cell = DocsPos(listOf(1, 0, 0, 0), 0)
         runBlocking(Dispatchers.Main) { model.wordcraft!!.select(cell, cell); model.wordcraft!!.idle() }
-        click("office.ribbon.tab.table")
-        assertTrue(node("office.ribbon.tab.table")!!.isSelected)
+        // Through its semantics: after six tabs, Table is past a phone screen's edge in this 1194 dp host.
+        press("office.ribbon.tab.table")
+        assertEquals(true, placed("office.ribbon.tab.table")?.let { onMain { it.config.getOrNull(SemanticsProperties.Selected) } })
         for (tag in listOf("rowAbove", "rowBelow", "columnLeft", "columnRight", "deleteRow", "deleteColumn", "deleteTable")) {
             assertNotNull("office.ribbon.table.$tag", placed("office.ribbon.table.$tag"))
         }
@@ -225,7 +226,7 @@ class OfficeRibbonTest {
         // The caret leaves the table: so does the tab, and Home is selected.
         runBlocking(Dispatchers.Main) { model.selectInBlock(0, 0, 0) }
         idle(300)
-        assertNull(node("office.ribbon.tab.table"))
+        assertNull(placed("office.ribbon.tab.table"))
         assertTrue(waitFor { node("office.ribbon.tab.home")?.takeIf { it.isSelected } } != null)
     }
 

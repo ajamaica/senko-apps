@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_chat_new">Obrolan grup baru</string>
+    <string name="people_chat_title_fallback">Obrolan grup</string>
+    <string name="people_chat_intro">Mengobrol dengan hingga 8 orang. Setiap orang mendapat nama dan gambar kucing khusus untuk obrolan ini, dan siapa pun bisa bertanya ke Senko.</string>
+    <string name="people_chat_invitation_link">Tautan undangan</string>
+    <string name="people_chat_not_a_link">Ini bukan tautan undangan Senko.</string>
+    <string name="people_chat_name">Nama</string>
+    <string name="people_chat_name_help">Opsional. Siapa pun di obrolan bisa mengubahnya.</string>
+    <string name="people_chat_continue">Lanjutkan</string>
+    <string name="people_chat_start_new_instead">Mulai obrolan baru saja</string>
+    <string name="people_chat_start">Mulai obrolan grup</string>
+    <string name="people_chat_join_with_link">Gabung dengan tautan</string>
+    <string name="people_chat_join_title">Gabung ke obrolan grup</string>
+    <string name="people_chat_server_note">Server menyimpan pesan agar semua orang bisa membacanya. Pesan tidak dienkripsi secara end-to-end.</string>
+    <string name="people_chat_join">Gabung ke obrolan</string>
+    <plurals name="people_chat_people_count">
+        <item quantity="other">%1$d orang</item>
+    </plurals>
+    <plurals name="people_chat_hours">
+        <item quantity="other">%1$d jam</item>
+    </plurals>
+    <plurals name="people_chat_minutes">
+        <item quantity="other">%1$d menit</item>
+    </plurals>
+    <string name="people_chat_link_works_for">Tautan berlaku %1$s lagi</string>
+    <string name="people_chat_invited_by">Diundang oleh %1$s</string>
+    <string name="people_chat_your_name">Nama Anda di obrolan ini</string>
+    <string name="people_chat_your_name_help">Hanya untuk obrolan ini. Orang lain tidak pernah melihat akun Anda.</string>
+    <string name="people_chat_another_cat">Kucing lain</string>
+    <string name="people_chat_invite_people">Undang orang</string>
+    <string name="people_chat_invite_body">Siapa pun yang memiliki tautan ini bisa bergabung selama %1$s ke depan. Satu obrolan memuat hingga 8 orang.</string>
+    <string name="people_chat_share_link">Bagikan tautan</string>
+    <string name="people_chat_share_message">Gabung ke obrolan grup saya di Senko. Tautan berlaku selama 24 jam.</string>
+    <string name="people_chat_copy_link">Salin tautan</string>
+    <string name="people_chat_link_copied">Tautan disalin</string>
+    <string name="people_chat_earlier_link">Tautan yang dibuat sebelumnya masih berlaku %1$s lagi. Tautan tidak bisa ditampilkan lagi, dan tautan baru menghentikan tautan sebelumnya.</string>
+    <string name="people_chat_make_link_body">Buat tautan dan kirimkan ke orang yang Anda inginkan di sini. Tautan berlaku selama 24 jam.</string>
+    <string name="people_chat_make_link">Buat tautan</string>
+    <string name="people_chat_make_new_link">Buat tautan baru</string>
+    <string name="people_chat_people_of">%1$d dari 8 orang</string>
+    <string name="people_chat_save">Simpan</string>
+    <string name="people_chat_leave">Keluar dari obrolan</string>
+    <string name="people_chat_leave_title">Keluar dari obrolan grup ini?</string>
+    <string name="people_chat_leave_body">Anda tidak lagi menerima pesannya. Jika Anda orang terakhir di sini, obrolan dan pesannya akan dihapus.</string>
+    <string name="people_chat_remove_title">Keluarkan %1$s?</string>
+    <string name="people_chat_remove">Keluarkan</string>
+    <string name="people_chat_remove_body">Tautan undangan juga berhenti berfungsi, jadi orang itu tidak bisa kembali dengan tautan tersebut.</string>
+    <string name="people_chat_you">Anda</string>
+    <string name="people_chat_you_started">Anda · memulai obrolan</string>
+    <string name="people_chat_started">Memulai obrolan</string>
+    <string name="people_chat_people_in_chat">Orang di obrolan ini</string>
+    <string name="people_chat_empty_body">Bagikan tautan yang berlaku selama 24 jam. Hingga 8 orang bisa mengobrol di sini, masing-masing dengan nama dan gambar kucing khusus untuk obrolan ini.</string>
+    <string name="people_chat_earlier_messages">Pesan sebelumnya</string>
+    <string name="people_chat_senko_working">Senko sedang bekerja untuk %1$s…</string>
+    <string name="people_chat_typing">%1$s sedang mengetik…</string>
+    <string name="people_chat_several_typing">Beberapa orang sedang mengetik…</string>
+    <string name="people_chat_message_everyone">Kirim pesan ke semua…</string>
+    <string name="people_chat_someone_left">Seseorang yang sudah keluar</string>
+    <string name="people_chat_asked_by">ditanya oleh %1$s</string>
+    <string name="people_chat_not_sent">Tidak terkirim</string>
+    <string name="people_chat_try_again">Coba lagi</string>
+    <string name="people_chat_delete">Hapus</string>
+    <string name="people_chat_you_said">Anda: %1$s</string>
+    <string name="people_chat_unread">Pesan obrolan grup yang belum dibaca</string>
+    <string name="people_chat_error_invite_invalid">Undangan ini sudah tidak berlaku. Minta tautan baru.</string>
+    <string name="people_chat_error_chat_full">Obrolan grup ini penuh. Satu obrolan grup memuat 8 orang.</string>
+    <string name="people_chat_error_chat_limit">Anda berada di 50 obrolan grup. Keluar dari salah satunya untuk bergabung ke yang lain.</string>
+    <string name="people_chat_error_name_taken">Seseorang di obrolan ini sudah memakai nama itu.</string>
+    <string name="people_chat_error_invalid_name">Gunakan nama 1 sampai 40 karakter.</string>
+    <string name="people_chat_error_invalid_title">Gunakan judul 1 sampai 60 karakter dalam satu baris.</string>
+    <string name="people_chat_error_slow_down">Terlalu cepat. Tunggu sebentar lalu coba lagi.</string>
+    <string name="people_chat_error_not_allowed">Hanya orang yang memulai obrolan yang bisa melakukannya.</string>
+    <string name="people_chat_error_gone">Obrolan grup ini sudah tidak ada.</string>
+    <string name="people_chat_error_unreachable">Tidak dapat menghubungi Senko. Periksa koneksi Anda lalu coba lagi.</string>
+</resources>

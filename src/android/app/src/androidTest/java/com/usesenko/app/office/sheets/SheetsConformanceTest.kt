@@ -28,7 +28,7 @@ class SheetsConformanceTest {
         val file = JSONObject(bytes("senko-core-abi-cases.json").toString(Charsets.UTF_8))
         val view = file.getString("viewport")
         val cases = file.getJSONArray("cases")
-        assertEquals(197, cases.length())
+        assertEquals(202, cases.length())
         val failures = mutableListOf<String>()
         for (i in 0 until cases.length()) {
             val case = cases.getJSONObject(i)
@@ -123,11 +123,11 @@ class SheetsConformanceTest {
     }
 
     /** Runs a case's steps from revision 1, as the Rust generator does: `edit` for a step that is a
-     *  JSON array, a layout for the step `layout` or `charts`, `agent`, `prepareEdit`,
+     *  JSON array, a layout for the step `layout`, `charts` or `outline`, `agent`, `prepareEdit`,
      *  `commitEdit`, `setLocale` or `chartRender` for a step `agent {…}`, `prepare […]`,
      *  `commit`, `locale {…}`, `chart {…}` or `chart-summary {…}`, else `run`. Each answer is
      *  `{status, body}`, `{status, truncated, capped, items}`, `{status, rowHeights}`,
-     *  `{status, charts}`, `{status, xlsx}`, `{status}` or `{status, error, reason?}`. */
+     *  `{status, charts}`, `{status, outline}`, `{status, xlsx}`, `{status}` or `{status, error, reason?}`. */
     private suspend fun steps(engine: SheetsEngine, case: JSONObject): JSONArray {
         var revision = 1L
         val out = JSONArray()
@@ -171,9 +171,10 @@ class SheetsConformanceTest {
                 }
                 continue
             }
-            if (step == "layout" || step == "charts") {
-                val key = if (step == "layout") "rowHeights" else "charts"
-                out.put(JSONObject().put("status", 0).put(key, engine.layoutJson().json().get(key)))
+            if (step == "layout" || step == "charts" || step == "outline") {
+                // `outline` is null for a sheet without grouped rows or columns (the layout has no such key).
+                val key = if (step == "layout") "rowHeights" else step
+                out.put(JSONObject().put("status", 0).put(key, engine.layoutJson().json().opt(key) ?: JSONObject.NULL))
                 continue
             }
             try {

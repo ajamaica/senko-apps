@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.background
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -58,17 +60,23 @@ import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.office.core.OfficeRibbonFit
 
 /** The ribbon's tabs (SPEC "Wide layout, ribbon, shortcuts and pointer" 5); [TABLE] only while a cell is focused. iOS mirror: OfficeRibbon.Tab. */
-internal enum class RibbonTab { HOME, INSERT, STYLES, TABLE }
+internal enum class RibbonTab { HOME, INSERT, STYLES, LAYOUT, REVIEW, VIEW, TABLE,
+    /** The tools of what the caret is in or has selected: a chart, a diagram, a form field, a header or footer, WordArt. */
+    CONTEXT }
 
 private val Rule: Color @Composable @ReadOnlyComposable get() = OfficeChrome.rule
 
-/** The ribbon's tab labels and tags, in order. */
-private val RIBBON_TABS = listOf(
-    R.string.office_format_home to "office.ribbon.tab.home",
-    R.string.office_format_insert to "office.ribbon.tab.insert",
-    R.string.office_format_styles to "office.ribbon.tab.styles",
-    R.string.office_table to "office.ribbon.tab.table",
-)
+/** A ribbon tab's label and tag; [context]: the contextual tab's own title. */
+private fun ribbonTab(tab: RibbonTab, context: Int): Pair<Int, String> = when (tab) {
+    RibbonTab.HOME -> R.string.office_format_home to "office.ribbon.tab.home"
+    RibbonTab.INSERT -> R.string.office_format_insert to "office.ribbon.tab.insert"
+    RibbonTab.STYLES -> R.string.office_format_styles to "office.ribbon.tab.styles"
+    RibbonTab.LAYOUT -> R.string.office_tool_layout to "office.ribbon.tab.layout"
+    RibbonTab.REVIEW -> R.string.office_tool_review to "office.ribbon.tab.review"
+    RibbonTab.VIEW -> R.string.office_tool_view to "office.ribbon.tab.view"
+    RibbonTab.TABLE -> R.string.office_table to "office.ribbon.tab.table"
+    RibbonTab.CONTEXT -> context to "office.ribbon.tab.context"
+}
 
 /**
  * The page view's ribbon (SPEC "Wide layout…" 5; plan rulings 6–8): the format sheet's tabs (plus
@@ -83,12 +91,31 @@ internal fun OfficeRibbon(model: OfficeEditorModel, tab: RibbonTab, onTab: (Ribb
     background: Color = OfficeChrome.bar,
 ) {
     val inCell = model.tableTabAvailable
-    LaunchedEffect(inCell, tab) { if (!inCell && tab == RibbonTab.TABLE) onTab(RibbonTab.HOME) }
-    val shown = if (!inCell && tab == RibbonTab.TABLE) RibbonTab.HOME else tab
-    val tabs = if (inCell) RIBBON_TABS else RIBBON_TABS.take(3)
+    val context = model.contextTitle
+    val gone = (!inCell && tab == RibbonTab.TABLE) || (context == 0 && tab == RibbonTab.CONTEXT)
+    LaunchedEffect(gone) { if (gone) onTab(RibbonTab.HOME) }
+    // The contextual tab comes forward when its subject is picked (a chart tapped, a header opened).
+    LaunchedEffect(context) { if (context != 0) onTab(RibbonTab.CONTEXT) }
+    val shown = if (gone) RibbonTab.HOME else tab
+    val tabs = listOfNotNull(RibbonTab.HOME, RibbonTab.INSERT, RibbonTab.STYLES, RibbonTab.LAYOUT, RibbonTab.REVIEW, RibbonTab.VIEW,
+        RibbonTab.TABLE.takeIf { inCell }, RibbonTab.CONTEXT.takeIf { context != 0 })
     val camera = rememberHasCamera()
     Column(modifier.fillMaxWidth().background(background).testTag("office.ribbon")) {
-        OfficeRibbonTabs(shown.ordinal, { onTab(RibbonTab.entries[it]) }, tabs)
+        // The tabs scroll when the window is too narrow for them all (a long language, the contextual tab). The chosen
+        // one comes into view (the first at the start, the last at the end, the others between), and so does a tab
+        // that has just appeared at the end (Table, the contextual tab).
+        val tabScroll = rememberScrollState()
+        val chosen = tabs.indexOf(shown)
+        var count by remember { mutableStateOf(tabs.size) }
+        LaunchedEffect(chosen, tabs.size, tabScroll.maxValue) {
+            val grew = tabs.size > count
+            count = tabs.size
+            if (tabScroll.maxValue <= 0 || tabs.size < 2) return@LaunchedEffect
+            tabScroll.animateScrollTo(if (grew) tabScroll.maxValue else tabScroll.maxValue * chosen.coerceAtLeast(0) / (tabs.size - 1))
+        }
+        Box(Modifier.horizontalScroll(tabScroll)) {
+            OfficeRibbonTabs(tabs.indexOf(shown), { onTab(tabs[it]) }, tabs.map { ribbonTab(it, context) })
+        }
         RibbonRow(model, formatGroups(shown, model, camera), Modifier.fillMaxWidth().height(RIBBON_ROW_HEIGHT))
         HorizontalDivider(color = Rule)
     }

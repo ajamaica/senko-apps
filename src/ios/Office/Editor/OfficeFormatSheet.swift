@@ -22,6 +22,8 @@ struct OfficeFormatSheet: View {
         case home = "Home"
         case insert = "Insert"
         case styles = "Styles"
+        /// Review, Layout, View and the contextual tools.
+        case more = "More"
         var id: String { rawValue }
 
         /// The tab's name in the user's language. Home is Word's ribbon tab ("Start" in German),
@@ -31,6 +33,7 @@ struct OfficeFormatSheet: View {
             case .home: AppLocalized("Home (Format tab)")
             case .insert: AppLocalized("Insert")
             case .styles: AppLocalized("Styles")
+            case .more: AppLocalized("More")
             }
         }
     }
@@ -50,6 +53,7 @@ struct OfficeFormatSheet: View {
                 case .home: homeTab
                 case .insert: insertTab
                 case .styles: stylesTab
+                case .more: OfficeToolSections(model: model)
                 }
             }
         }
@@ -72,11 +76,7 @@ struct OfficeFormatSheet: View {
     }
 
     private var tabPicker: some View {
-        Picker("Tab", selection: $tab) {
-            ForEach(Tab.allCases) { Text($0.title).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .accessibilityIdentifier("office.format.tab")
+        OfficeFormatTabPicker(tab: $tab)
     }
 
     @ViewBuilder private var headerButtons: some View {
@@ -120,6 +120,7 @@ struct OfficeFormatSheet: View {
                 item(.outdent)
                 item(.indent)
             }
+            OfficeToolGrid(model: model, tools: model.tools(.home))
         }
         .padding(.bottom, 24)
     }
@@ -128,6 +129,17 @@ struct OfficeFormatSheet: View {
 
     private var insertTab: some View {
         VStack(alignment: .leading, spacing: 12) {
+            // The Table tab's commands show here while the caret is in a table (the ribbon has them as its Table tab):
+            // first, since they are what the caret's place calls for and the list below is long.
+            if model.tableTabAvailable {
+                Text("Table").senkoType(.headline).foregroundStyle(SenkoColor.ink)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                    ForEach(OfficeEditorModel.TableCommand.allCases, id: \.self) { item(.table($0)) }
+                    ForEach(model.tools(.table)) { OfficeToolCell(model: model, tool: $0, style: .sheet) }
+                }
+                .accessibilityIdentifier("office.insert.table")
+                Text("Insert").senkoType(.headline).foregroundStyle(SenkoColor.ink)
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
                 ForEach(OfficeFormatControls.groups(.insert, model: model)[0], id: \.self, content: item)
             }
@@ -137,14 +149,7 @@ struct OfficeFormatSheet: View {
                     model.insertTable(rows: tableRows, columns: tableColumns)
                 }
             }
-            // The Table tab's commands show here while the caret is in a table (the ribbon has them as its Table tab).
-            if model.tableTabAvailable {
-                Text("Table").senkoType(.headline).foregroundStyle(SenkoColor.ink)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
-                    ForEach(OfficeEditorModel.TableCommand.allCases, id: \.self) { item(.table($0)) }
-                }
-                .accessibilityIdentifier("office.insert.table")
-            }
+            OfficeToolGrid(model: model, tools: model.tools(.insert))
         }
         .padding(.bottom, 24)
     }
@@ -156,5 +161,46 @@ struct OfficeFormatSheet: View {
             ForEach(OfficeFormatControls.groups(.styles, model: model)[0], id: \.self, content: item)
         }
         .padding(.bottom, 24)
+    }
+}
+
+/// The sheet's tabs as a segmented control whose segments are as wide as their names: with four tabs, equal
+/// segments would cut a long name ("Formatvorlagen") at phone width.
+private struct OfficeFormatTabPicker: UIViewRepresentable {
+    @Binding var tab: OfficeFormatSheet.Tab
+
+    func makeCoordinator() -> Coordinator { Coordinator(tab: $tab) }
+
+    func makeUIView(context: Context) -> UISegmentedControl {
+        let control = UISegmentedControl(items: OfficeFormatSheet.Tab.allCases.map(\.title))
+        control.apportionsSegmentWidthsByContent = true
+        control.accessibilityIdentifier = "office.format.tab"
+        control.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .valueChanged)
+        return control
+    }
+
+    func updateUIView(_ control: UISegmentedControl, context: Context) {
+        context.coordinator.tab = $tab
+        for (index, tab) in OfficeFormatSheet.Tab.allCases.enumerated() where control.titleForSegment(at: index) != tab.title {
+            control.setTitle(tab.title, forSegmentAt: index)
+        }
+        control.selectedSegmentIndex = OfficeFormatSheet.Tab.allCases.firstIndex(of: tab) ?? 0
+    }
+
+    /// Its own width beside the header's buttons; the whole row when it has one to itself.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UISegmentedControl, context: Context) -> CGSize? {
+        let own = uiView.intrinsicContentSize
+        return CGSize(width: proposal.width.map { $0.isFinite ? max($0, 1) : own.width } ?? own.width, height: own.height)
+    }
+
+    final class Coordinator: NSObject {
+        var tab: Binding<OfficeFormatSheet.Tab>
+
+        init(tab: Binding<OfficeFormatSheet.Tab>) { self.tab = tab }
+
+        @objc func changed(_ control: UISegmentedControl) {
+            let tabs = OfficeFormatSheet.Tab.allCases
+            if tabs.indices.contains(control.selectedSegmentIndex) { tab.wrappedValue = tabs[control.selectedSegmentIndex] }
+        }
     }
 }

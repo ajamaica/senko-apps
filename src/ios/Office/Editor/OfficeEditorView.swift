@@ -136,6 +136,8 @@ struct OfficeEditorView: View {
     @State private var keyboardTop = OfficeKeyboardTop()
     /// The format tab, shared by the sheet and the panel; Home again once Format closes (final review M2).
     @State private var formatTab = OfficeFormatSheet.Tab.home
+    /// A tool's form on screen (OfficeEditorModel.formRequest).
+    @State private var toolForm: DocsToolForm?
     /// The page view's ribbon tab; a crossing from the phone layout with Format open takes Format's.
     @State private var ribbonTab = OfficeRibbon.Tab.home
     @State private var hardwareKeyboard = OfficeHardwareKeyboard()
@@ -337,6 +339,16 @@ struct OfficeEditorView: View {
             guard let request else { return }
             model.pictureRequest = nil
             afterLeavingFormat { present(request) }
+        }
+        // A tool's form (a chart's data, a form field's choices): its sheet, once the format sheet stepped aside.
+        .onChange(of: model.formRequest?.id) { _, _ in
+            guard let form = model.formRequest else { return }
+            model.formRequest = nil
+            afterLeavingFormat { toolForm = form }
+        }
+        .sheet(item: $toolForm, onDismiss: { afterFormat.otherSheetDismissed() }) { form in
+            OfficeToolFormSheet(form: form) { model.submit(form, values: $0) }
+                .presentationDetents([.medium, .large])
         }
         .photosPicker(isPresented: $choosingPhoto, selection: $photo, matching: .images, preferredItemEncoding: .current)
         .onChange(of: photo) { _, item in
@@ -656,6 +668,7 @@ struct OfficeEditorView: View {
             .init(title: "Format", symbol: "textformat", id: "office.editor.format", selected: open && formatTab == .home) { format(.home) },
             .init(title: "Insert", symbol: "plus", id: "office.tool.insert", selected: open && formatTab == .insert) { format(.insert) },
             .init(title: "Styles", symbol: "list.bullet.indent", id: "office.tool.styles", selected: open && formatTab == .styles) { format(.styles) },
+            .init(title: "More", symbol: "ellipsis.circle", id: "office.tool.more", selected: open && formatTab == .more) { format(.more) },
             .init(title: "Find", symbol: "magnifyingglass", id: "office.editor.find", selected: model.showingFind) { model.perform(.find) },
         ]
     }
@@ -1012,6 +1025,20 @@ struct OfficeFindBar: View {
                          findFocused = true
                      },
                      onPrevious: { model.findPrevious() }, onNext: { model.findNext() }) {
+            Menu {
+                Toggle(isOn: $model.findOptions.matchCase) { Label("Match Case", systemImage: "textformat") }
+                    .accessibilityIdentifier("office.find.matchCase")
+                Toggle(isOn: $model.findOptions.wholeWord) { Label("Whole Words", systemImage: "text.word.spacing") }
+                    .accessibilityIdentifier("office.find.wholeWord")
+                Toggle(isOn: $model.findOptions.wildcards) { Label("Wildcards", systemImage: "asterisk") }
+                    .accessibilityIdentifier("office.find.wildcards")
+            } label: {
+                SenkoCircleLabel(symbol: model.findOptions.isDefault ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Find Options")
+            .accessibilityIdentifier("office.find.options")
             SenkoIconButton("arrow.left.arrow.right", label: "Replace") { replacing.toggle() }
                 .accessibilityValue(replacing ? AppLocalized("On") : AppLocalized("Off"))
                 .accessibilityIdentifier("office.find.toggleReplace")
