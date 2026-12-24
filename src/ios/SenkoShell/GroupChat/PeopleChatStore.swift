@@ -161,6 +161,8 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         setAvailable(true)
         chats = Self.ordered(list)
         let ids = Set(list.map(\.id))
+        // A chat that is gone while its screen is up (removed, or deleted, while the app was away) closes.
+        if case .chat(let id) = route, !ids.contains(id) { route = nil }
         for id in messages.keys where !ids.contains(id) { forget(id) }
     }
 
