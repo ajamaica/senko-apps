@@ -75,4 +75,8 @@
     <string name="people_chat_error_unreachable">Tidak dapat menghubungi Senko. Semak sambungan anda dan cuba lagi.</string>
     <string name="people_chat_online_count">%1$d dalam talian</string>
     <string name="people_chat_online">Dalam talian</string>
+    <string name="people_chat_your_profile">Profil anda</string>
+    <string name="people_chat_edit_profile">Edit profil anda</string>
+    <string name="people_chat_new_link_note">Pautan baharu mematikan pautan ini.</string>
+    <string name="people_chat_name_change_help">Sesiapa dalam sembang boleh menukarnya.</string>
 </resources>

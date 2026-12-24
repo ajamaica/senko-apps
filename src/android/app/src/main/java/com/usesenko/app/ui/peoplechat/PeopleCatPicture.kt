@@ -26,6 +26,8 @@ internal object PeopleCatSize {
     val message: Dp = SenkoIconSize.display
     /** A row in a list of people. */
     val row: Dp = SenkoControl.hitArea - SenkoSpace.s4
+    /** One of the cats standing for "a group" over a sheet's words. */
+    val group: Dp = SenkoIconSize.hero + SenkoSpace.s16
     /** The person's own picture on the join and profile screens. */
     val hero: Dp = SenkoIconSize.hero * 2
 }
@@ -71,7 +73,8 @@ internal fun PeopleCatPicture(cat: String, size: Dp, modifier: Modifier = Modifi
         val side = this.size.minDimension
         fun point(x: Float, y: Float) = Offset(x * side, y * side)
         drawCircle(tint, side / 2, Offset(side / 2, side / 2))
-        val outline = PeopleCatFur.dark.copy(alpha = SenkoOpacity.toneFill)
+        // A black cat is outlined in its face colour, so it still reads on a dark tint.
+        val outline = if (furName == "black") fur.face.copy(alpha = SenkoOpacity.disabled) else PeopleCatFur.dark.copy(alpha = SenkoOpacity.toneFill)
         val line = (side * 0.012f).coerceAtLeast(1f)
         // The ears first, then the head over where they join it.
         for (mirror in listOf(false, true)) {

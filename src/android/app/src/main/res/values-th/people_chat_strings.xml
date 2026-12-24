@@ -75,4 +75,8 @@
     <string name="people_chat_error_unreachable">ติดต่อ Senko ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
     <string name="people_chat_online_count">%1$d คนออนไลน์</string>
     <string name="people_chat_online">ออนไลน์</string>
+    <string name="people_chat_your_profile">โปรไฟล์ของคุณ</string>
+    <string name="people_chat_edit_profile">แก้ไขโปรไฟล์ของคุณ</string>
+    <string name="people_chat_new_link_note">ลิงก์ใหม่จะปิดลิงก์นี้</string>
+    <string name="people_chat_name_change_help">ทุกคนในแชตเปลี่ยนได้</string>
 </resources>

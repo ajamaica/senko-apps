@@ -81,7 +81,7 @@ internal fun PeopleChatHost() {
             "join" -> store.openInvite(PeopleChatFixture.INVITE_CODE)
             "chat" -> store.present(PeopleChatRoute.Chat(PeopleChatFixture.TRIP_ID))
         }
-        if (PeopleChatLaunch.screen in setOf("people", "invite")) store.present(PeopleChatRoute.Chat(PeopleChatFixture.TRIP_ID))
+        if (PeopleChatLaunch.screen in setOf("people", "invite", "profile")) store.present(PeopleChatRoute.Chat(PeopleChatFixture.TRIP_ID))
     }
     when (val route = state.route) {
         PeopleChatRoute.New -> PeopleChatNewSheet(store)

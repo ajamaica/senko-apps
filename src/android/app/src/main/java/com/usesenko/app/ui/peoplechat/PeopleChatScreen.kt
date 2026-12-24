@@ -108,11 +108,13 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
     var draft by rememberSaveable(chatId) { mutableStateOf("") }
     var showingInvite by rememberSaveable { mutableStateOf(false) }
     var showingPeople by rememberSaveable { mutableStateOf(false) }
+    var startOnProfile by remember { mutableStateOf(false) }
     val resources = LocalContext.current.resources
 
     LaunchedEffect(chatId) {
-        when (PeopleChatLaunch.takeScreen("people", "invite")) {
+        when (PeopleChatLaunch.takeScreen("people", "invite", "profile")) {
             "people" -> showingPeople = true
+            "profile" -> { startOnProfile = true; showingPeople = true }
             "invite" -> showingInvite = true
         }
         store.show(chatId)
@@ -176,7 +178,7 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
         )
     }
     if (showingInvite) PeopleChatInviteSheet(chatId, store) { showingInvite = false }
-    if (showingPeople) PeopleChatPeopleSheet(chatId, store) { showingPeople = false }
+    if (showingPeople) PeopleChatPeopleSheet(chatId, store, startOnProfile) { showingPeople = false; startOnProfile = false }
 }
 
 @Composable

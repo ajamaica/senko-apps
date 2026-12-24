@@ -75,4 +75,8 @@
     <string name="people_chat_error_unreachable">Senko에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하세요.</string>
     <string name="people_chat_online_count">%1$d명 접속 중</string>
     <string name="people_chat_online">접속 중</string>
+    <string name="people_chat_your_profile">내 프로필</string>
+    <string name="people_chat_edit_profile">내 프로필 편집</string>
+    <string name="people_chat_new_link_note">새 링크를 만들면 이 링크는 꺼집니다.</string>
+    <string name="people_chat_name_change_help">채팅의 누구나 바꿀 수 있습니다.</string>
 </resources>

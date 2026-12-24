@@ -84,4 +84,8 @@
     <string name="people_chat_error_unreachable">Не удалось связаться с Senko. Проверьте соединение и повторите попытку.</string>
     <string name="people_chat_online_count">%1$d в сети</string>
     <string name="people_chat_online">В сети</string>
+    <string name="people_chat_your_profile">Ваш профиль</string>
+    <string name="people_chat_edit_profile">Изменить профиль</string>
+    <string name="people_chat_new_link_note">Новая ссылка отключает эту.</string>
+    <string name="people_chat_name_change_help">Изменить может любой участник чата.</string>
 </resources>
