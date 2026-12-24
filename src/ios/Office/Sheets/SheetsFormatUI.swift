@@ -85,6 +85,16 @@ enum SheetsFormatSymbols {
         case .clearFormats: "eraser.line.dashed"
         case .clearAll: "xmark.square"
         case .insert: "chart.bar"
+        case .totals: "sum"
+        case .toNumbers: "textformat.123"
+        case .precedents: "arrow.down.backward" // direction: absolute (an arrow into the cell, sheet grid stays left-to-right)
+        case .dependents: "arrow.up.forward" // direction: absolute (an arrow out of the cell, sheet grid stays left-to-right)
+        case .traceError: "exclamationmark.triangle"
+        case .removeArrows: "eraser.line.dashed"
+        case .outline: "rectangle.3.group"
+        case .pickList: "list.bullet.rectangle"
+        case .moveCells: "arrow.up.and.down.and.arrow.left.and.right"
+        case .solver: "function"
         }
     }
 
@@ -164,6 +174,16 @@ enum SheetsFormatWords {
         case .clearFormats: (AppLocalized("Clear Formats"), AppLocalized("Formats"))
         case .clearAll: (AppLocalized("Clear All"), AppLocalized("All"))
         case .insert: (AppLocalized("Insert"), AppLocalized("Insert"))
+        case .totals: (AppLocalized("Totals…"), AppLocalized("Totals…"))
+        case .toNumbers: (AppLocalized("Text to Numbers"), AppLocalized("To Numbers"))
+        case .precedents: (AppLocalized("Precedents"), AppLocalized("Precedents"))
+        case .dependents: (AppLocalized("Dependents"), AppLocalized("Dependents"))
+        case .traceError: (AppLocalized("Trace Error"), AppLocalized("Trace Error"))
+        case .removeArrows: (AppLocalized("Remove Arrows"), AppLocalized("Remove Arrows"))
+        case .outline: (AppLocalized("Outline…"), AppLocalized("Outline…"))
+        case .pickList: (AppLocalized("Pick from List…"), AppLocalized("Pick List…"))
+        case .moveCells: (AppLocalized("Move Cells…"), AppLocalized("Move Cells…"))
+        case .solver: (AppLocalized("Solver…"), AppLocalized("Solver…"))
         }
     }
 
@@ -835,6 +855,11 @@ struct SheetsToolsSheet: View {
             case .insert: [[.insertRows, .insertColumns], [.insertSheet], [.insert]]
             }
         }
+
+        /// Data also holds the Analyze tab's tools, under their own heading.
+        var more: (title: String, groups: [[SheetRibbon.Tool]])? {
+            self == .data ? (SheetRibbon.Tab.analyze.title, SheetRibbon.groups(.analyze)) : nil
+        }
     }
 
     @Bindable var model: SheetsDocumentModel
@@ -849,15 +874,11 @@ struct SheetsToolsSheet: View {
             VStack(alignment: .leading, spacing: SenkoSpace.s16) {
                 Text(kind.title).senkoType(.headline).foregroundStyle(SenkoColor.ink)
                     .accessibilityAddTraits(.isHeader)
-                ForEach(Array(kind.groups.enumerated()), id: \.offset) { _, tools in
-                    OfficeFlowLayout(spacing: SenkoSpace.s8) {
-                        ForEach(tools, id: \.self) { tool in
-                            SheetsRibbonTool(model: model, tool: tool, onSize: { sizing = $0 }, onCustom: {
-                                model.resetCustom()
-                                customOpen = true
-                            }, onDeleteSheet: onDeleteSheet)
-                        }
-                    }
+                groups(kind.groups)
+                if let more = kind.more {
+                    Text(more.title).senkoType(.headline).foregroundStyle(SenkoColor.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    groups(more.groups)
                 }
             }
             .padding(SenkoSpace.s20)
@@ -871,6 +892,24 @@ struct SheetsToolsSheet: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sheets.tools." + kind.rawValue)
         .modifier(SheetsToolSheets(model: model, sizing: $sizing, customOpen: $customOpen, editCopy: editCopy))
+        // The Analyze tools' sheets and prompts show over this sheet while it is up.
+        .modifier(SheetsToolsPresentations(model: model, level: 1, editCopy: editCopy))
+        .modifier(SheetsPromptHost(model: model, editCopy: editCopy))
+        .onAppear { model.tools.hostedBySheet = true }
+        .onDisappear { model.tools.hostedBySheet = false }
+    }
+
+    private func groups(_ groups: [[SheetRibbon.Tool]]) -> some View {
+        ForEach(Array(groups.enumerated()), id: \.offset) { _, tools in
+            OfficeFlowLayout(spacing: SenkoSpace.s8) {
+                ForEach(tools, id: \.self) { tool in
+                    SheetsRibbonTool(model: model, tool: tool, onSize: { sizing = $0 }, onCustom: {
+                        model.resetCustom()
+                        customOpen = true
+                    }, onDeleteSheet: onDeleteSheet)
+                }
+            }
+        }
     }
 }
 
@@ -1011,7 +1050,58 @@ struct SheetsRibbonTool: View {
                     .disabled(!model.commands.isEnabled("insert.pivotTable"))
                     .accessibilityIdentifier(tool.id + ".pivot")
             }
+        case .totals: labelled(enabled) { model.requestTotals() }
+        case .toNumbers: labelled(enabled) { model.convertToNumbers() }
+        case .precedents, .dependents:
+            // Reads: allowed while Ask Senko holds the sheet.
+            let kind: SheetTools.Arrow.Kind = tool == .precedents ? .precedent : .dependent
+            labelledMenu(model.isOpen && SheetRibbon.enabled(tool, model.commands)) {
+                Button { model.trace(kind) } label: {
+                    Label(tool == .precedents ? AppLocalized("Trace Precedents") : AppLocalized("Trace Dependents"), systemImage: "arrow.triangle.branch")
+                }
+                .disabled(!model.commands.isEnabled(tool.commands[0]))
+                .accessibilityIdentifier(tool.id + ".trace")
+                Button { model.goTo(kind) } label: {
+                    Label(tool == .precedents ? AppLocalized("Go to Precedents") : AppLocalized("Go to Dependents"), systemImage: "scope")
+                }
+                .disabled(!model.commands.isEnabled(tool.commands[1]))
+                .accessibilityIdentifier(tool.id + ".goTo")
+            }
+        case .traceError: labelled(model.isOpen && SheetRibbon.enabled(tool, model.commands)) { model.trace(.error) }
+        case .removeArrows: labelled(model.isOpen && model.tools.trace != nil) { model.removeArrows() }
+        case .outline: labelled(enabled) { model.tools.outlineOpen = true }
+        case .pickList: labelled(enabled) { model.requestPickList() }
+        case .moveCells: labelled(enabled) { model.requestMove() }
+        case .solver: labelled(enabled) { model.requestSolver() }
         }
+    }
+
+    /// A labelled control that opens a menu (Precedents ▾, Dependents ▾): the labelled button's look.
+    private func labelledMenu<Content: View>(_ enabled: Bool, @ViewBuilder _ content: () -> Content) -> some View {
+        let words = SheetsFormatWords.tool(tool)
+        return Menu { content() } label: {
+            VStack(spacing: 3) {
+                HStack(spacing: 1) {
+                    Image(systemName: SheetsFormatSymbols.tool(tool)).senkoIcon(SenkoIconSize.control, weight: .medium).foregroundStyle(palette.accent)
+                    Image(systemName: "chevron.down").senkoIcon(SenkoIconSize.small, weight: .semibold).foregroundStyle(palette.secondary)
+                }
+                .frame(height: 20)
+                Text(words.short)
+                    .senkoType(.micro)
+                    .foregroundStyle(palette.ink)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .senkoFit(.slight)
+                Spacer(minLength: 0)
+            }
+            .padding(.top, 4)
+            .frame(width: CGFloat(SheetRibbon.labelled), height: 52)
+            .contentShape(Rectangle())
+            .opacity(enabled ? 1 : SenkoOpacity.disabled)
+        }
+        .disabled(!enabled)
+        .accessibilityLabel(words.name)
+        .accessibilityIdentifier(tool.id)
     }
 
     /// A control that opens a menu: its icon and ▾, 48 points wide; its name is what VoiceOver reads.

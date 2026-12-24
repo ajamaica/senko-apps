@@ -741,17 +741,16 @@ final class SheetsEditingTests: XCTestCase {
         await reopened.close()
     }
 
-    /// A duplicate GridCraft refuses (a 31-character name) shows the engine's message.
-    func testADuplicateOfALongNameShowsTheEngineMessage() async throws {
+    /// A duplicate of a 31-character name keeps to the limit: the engine shortens the name before " (2)".
+    func testADuplicateOfALongNameShortensTheCopyName() async throws {
         let (model, _) = try await blankModel()
         let long = String(repeating: "N", count: 31)
         let renamed = await model.renameSheet(0, to: long)
         XCTAssertNil(renamed)
         model.duplicateSheet(0)
         await model.lane.idle()
-        XCTAssertEqual(model.sheets.count, 1)
-        XCTAssertNotNil(model.errorMessage)
-        XCTAssertFalse(model.errorMessage?.isEmpty ?? true)
+        XCTAssertEqual(model.sheets.map(\.name), [long, String(repeating: "N", count: 27) + " (2)"])
+        XCTAssertNil(model.errorMessage)
         await model.close()
     }
 }

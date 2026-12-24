@@ -20,8 +20,18 @@ import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.office.editor.MENU_MIN_WIDTH
+import androidx.compose.material.icons.outlined.Functions
+import androidx.compose.material.icons.outlined.Pin
+import androidx.compose.material.icons.automirrored.outlined.CallMerge
+import androidx.compose.material.icons.automirrored.outlined.CallSplit
+import androidx.compose.material.icons.outlined.MyLocation
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.LayersClear
+import androidx.compose.material.icons.outlined.AccountTree
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.OpenWith
+import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CallMerge
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -620,11 +630,12 @@ private class MenuEntry(
     }
 }
 
-/** The ribbon's tabs: Home, Cells and Data. */
+/** The ribbon's tabs: Home, Cells, Data and Analyze. */
 private val RIBBON_TABS = listOf(
     R.string.sheets_tab_home to "sheets.ribbon.tab.home",
     R.string.sheets_tab_cells to "sheets.ribbon.tab.cells",
     R.string.sheets_tab_data to "sheets.ribbon.tab.data",
+    R.string.sheets_tab_analyze to "sheets.ribbon.tab.analyze",
 )
 
 /**
@@ -680,6 +691,10 @@ internal fun SheetsRibbon(model: SheetsModel, tab: SheetRibbon.Tab, onTab: (Shee
 internal enum class SheetsToolsKind(val tag: String, val title: Int) {
     CELLS("cells", R.string.sheets_tab_cells), DATA("data", R.string.sheets_tab_data), INSERT("insert", R.string.sheets_short_insert);
 
+    /** Data also holds the Analyze tab's groups, under their own heading (the bottom bar has no room for a fifth button). */
+    val more: List<List<SheetRibbon.Tool>> get() =
+        if (this == DATA) SheetRibbon.TABS.getValue(SheetRibbon.Tab.ANALYZE).map { it.second } else emptyList()
+
     /** The ribbon tab's groups; Insert gathers the inserts from Cells and Data. */
     val groups: List<List<SheetRibbon.Tool>> get() = when (this) {
         CELLS -> SheetRibbon.TABS.getValue(SheetRibbon.Tab.CELLS).map { it.second }
@@ -708,20 +723,27 @@ internal fun SheetsToolsSheet(model: SheetsModel, kind: SheetsToolsKind, onTop: 
         dragHandle = { SheetHandle(onTop) },
     ) {
         CompositionLocalProvider(LocalOfficeFormatPalette provides palette, LocalContentColor provides palette.ink) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 24.dp),
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(stringResource(kind.title), style = SenkoType.emphasis(SenkoType.headline), color = palette.ink,
                     modifier = Modifier.semantics { heading() })
-                kind.groups.forEach { tools ->
+                @Composable
+                fun groups(list: List<List<SheetRibbon.Tool>>) = list.forEach { tools ->
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         tools.forEach { tool ->
                             // The ribbon row's height: its tools fill their row's height, which a sheet leaves unbounded.
                             Box(Modifier.height(rowHeight), contentAlignment = Alignment.Center) {
                                 RibbonTool(model, tool, onSize = { sizing = it }, onCustom = { model.resetCustom(); custom = true },
-                                    onDeleteSheet = { model.ask { deleting = true } })
+                                    onDeleteSheet = { model.ask { deleting = true } }, onDone = onDismiss)
                             }
                         }
                     }
+                }
+                groups(kind.groups)
+                if (kind.more.isNotEmpty()) {
+                    Text(stringResource(R.string.sheets_tab_analyze), style = SenkoType.emphasis(SenkoType.headline), color = palette.ink,
+                        modifier = Modifier.semantics { heading() }.testTag("sheets.tools.analyze"))
+                    groups(kind.more)
                 }
             }
         }
@@ -740,6 +762,8 @@ private fun Labelled(icon: ImageVector, @StringRes label: Int, @StringRes descri
 @Composable
 private fun RibbonTool(
     model: SheetsModel, tool: SheetRibbon.Tool, onSize: (SizeKind) -> Unit, onCustom: () -> Unit, onDeleteSheet: () -> Unit,
+    /** Phones: an Analyze tool that opens a dialog or draws on the grid closes the tools sheet first. */
+    onDone: () -> Unit = {},
 ) {
     val format = model.format
     val enabled = model.can(tool)
@@ -850,6 +874,47 @@ private fun RibbonTool(
             model.clearFormats()
         }
         SheetRibbon.Tool.CLEAR_ALL -> Labelled(Icons.Outlined.DeleteSweep, R.string.sheets_short_all, R.string.sheets_clear_all, tag, enabled) { model.clearAll() }
+        SheetRibbon.Tool.TOTALS -> Labelled(Icons.Outlined.Functions, R.string.sheets_totals_title, R.string.sheets_tools_totals, tag, enabled) {
+            onDone(); model.openTotals()
+        }
+        SheetRibbon.Tool.TO_NUMBERS -> Labelled(Icons.Outlined.Pin, R.string.sheets_short_to_numbers, R.string.sheets_tools_to_numbers, tag, enabled) {
+            onDone(); model.convertToNumbers()
+        }
+        SheetRibbon.Tool.PRECEDENTS -> RibbonMenu(Icons.AutoMirrored.Outlined.CallMerge, R.string.sheets_tools_precedents, tag, enabled, listOf(
+            MenuEntry(R.string.sheets_tools_trace_precedents, "trace", model.commands.enabled("formulas.tracePrecedents"), Icons.AutoMirrored.Outlined.CallMerge) {
+                onDone(); model.trace(SheetTools.Arrow.Kind.PRECEDENT)
+            },
+            MenuEntry(R.string.sheets_tools_goto_precedents, "goto", model.commands.enabled("formulas.selectPrecedents"), Icons.Outlined.MyLocation) {
+                onDone(); model.goToTraced(SheetTools.Arrow.Kind.PRECEDENT)
+            },
+        ))
+        SheetRibbon.Tool.DEPENDENTS -> RibbonMenu(Icons.AutoMirrored.Outlined.CallSplit, R.string.sheets_tools_dependents, tag, enabled, listOf(
+            MenuEntry(R.string.sheets_tools_trace_dependents, "trace", model.commands.enabled("formulas.traceDependents"), Icons.AutoMirrored.Outlined.CallSplit) {
+                onDone(); model.trace(SheetTools.Arrow.Kind.DEPENDENT)
+            },
+            MenuEntry(R.string.sheets_tools_goto_dependents, "goto", model.commands.enabled("formulas.selectDependents"), Icons.Outlined.MyLocation) {
+                onDone(); model.goToTraced(SheetTools.Arrow.Kind.DEPENDENT)
+            },
+        ))
+        SheetRibbon.Tool.TRACE_ERROR -> Labelled(Icons.Outlined.ErrorOutline, R.string.sheets_tools_trace_error, R.string.sheets_tools_trace_error, tag, enabled) {
+            onDone(); model.trace(SheetTools.Arrow.Kind.ERROR)
+        }
+        SheetRibbon.Tool.REMOVE_ARROWS -> Labelled(Icons.Outlined.LayersClear, R.string.sheets_tools_remove_arrows, R.string.sheets_tools_remove_arrows, tag,
+            enabled && model.trace != null) {
+            onDone(); model.removeArrows()
+        }
+        SheetRibbon.Tool.OUTLINE -> Labelled(Icons.Outlined.AccountTree, R.string.sheets_outline_title, R.string.sheets_tools_outline, tag, enabled) {
+            onDone(); model.ask { model.outlineOpen = true }
+        }
+        SheetRibbon.Tool.PICK_LIST -> Labelled(Icons.Outlined.Checklist, R.string.sheets_short_pick_list, R.string.sheets_tools_pick_list, tag, enabled) {
+            onDone(); model.openPickList()
+        }
+        SheetRibbon.Tool.MOVE_CELLS -> Labelled(Icons.Outlined.OpenWith, R.string.sheets_move_title, R.string.sheets_tools_move, tag, enabled) {
+            onDone(); model.openMove()
+        }
+        SheetRibbon.Tool.SOLVER -> Labelled(Icons.Outlined.Calculate, R.string.sheets_solver_title, R.string.sheets_tools_solver, tag, enabled) {
+            onDone(); model.openSolver()
+        }
     }
 }
 

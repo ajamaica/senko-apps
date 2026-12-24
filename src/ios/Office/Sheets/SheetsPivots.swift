@@ -77,6 +77,8 @@ enum SheetPivots {
         var columns: [String]
         var values: [Value]
         var filters: [String]
+        /// Show Details (a double tap on a value in Excel) is allowed (`pivot.options`).
+        var enableShowDetails = true
 
         /// The fields in `area`, in order (values by their caption).
         func fields(_ area: Area) -> [String] {
@@ -127,7 +129,7 @@ enum SheetPivots {
         }
         return Pivot(id: SheetChart.int(o["id"]) ?? 0, name: name, sheet: o["sheet"] as? String ?? "", range: range,
                      source: o["source"] as? String ?? "", rows: names("rows"), columns: names("columns"), values: values,
-                     filters: names("filters"))
+                     filters: names("filters"), enableShowDetails: o["enableShowDetails"] as? Bool ?? true)
     }
 
     /// `pivot.fields`' result: the source fields, in the source's order.
@@ -172,6 +174,14 @@ enum SheetPivots {
     }
 
     static func named(_ pivot: String) -> [String: Any] { ["pivot": pivot] }
+
+    /// Show Details: the source records behind a value cell, on a new sheet.
+    static func showDetails(cell: SheetCell) -> [String: Any] { ["cell": cell.a1] }
+
+    /// Whether Show Details is allowed on this PivotTable.
+    static func options(_ pivot: String, enableShowDetails: Bool) -> [String: Any] {
+        ["pivot": pivot, "enableShowDetails": enableShowDetails]
+    }
 
     static func changeSource(_ pivot: String, source: String) -> [String: Any] { ["pivot": pivot, "source": source] }
 

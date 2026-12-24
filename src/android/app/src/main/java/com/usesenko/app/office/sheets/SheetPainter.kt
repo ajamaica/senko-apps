@@ -1,5 +1,6 @@
 package com.usesenko.app.office.sheets
 
+import kotlin.math.hypot
 import android.graphics.Canvas
 import androidx.core.graphics.withSave
 import android.graphics.DashPathEffect
@@ -92,6 +93,8 @@ class SheetPainter(private val density: Float) {
         val antsPhase: Float = 0f,
         /** R5 wave 2: the sheet's charts, drawn above the cells at their anchors. */
         val charts: List<ChartDraw> = emptyList(),
+        /** The auditing arrows (Trace Precedents, Dependents and Error), drawn above the cells. */
+        val trace: List<SheetTools.Arrow> = emptyList(),
     )
 
     /**
@@ -218,6 +221,7 @@ class SheetPainter(private val density: Float) {
         }
         // R5 wave 2: the charts, above the cells, each clipped to this pane like the cells (so they freeze and scroll).
         for (c in f.charts) chart(canvas, f, c, left, top, right, bottom)
+        for (arrow in f.trace) arrow(canvas, f, arrow, rows, cols)
         // The copy marker: marching ants until the paste or a new edit.
         f.copied?.takeIf { intersects(it, rows, cols) }?.let { copied ->
             val rect = g.rect(copied)
@@ -232,6 +236,56 @@ class SheetPainter(private val density: Float) {
         }
         canvas.restore()
     }
+
+    /**
+     * One auditing arrow in one pane: a dot in the first cell of the cells a formula reads (a block of them is
+     * outlined), a line to the middle of the cell that reads them, and a head there. Excel's colours: blue; red from an
+     * error's source.
+     */
+    private fun arrow(canvas: Canvas, f: Frame, arrow: SheetTools.Arrow, rows: IntRange, cols: IntRange) {
+        val g = f.geometry
+        val to = SheetRange(arrow.toRow, arrow.toCol, 1, 1)
+        if (!intersects(arrow.from, rows, cols) && !intersects(to, rows, cols)) return
+        // style: exception (Document and canvas content: Excel's tracer arrows are blue, and red from an error, on any theme)
+        val color = if (arrow.kind == SheetTools.Arrow.Kind.ERROR) 0xFFD9362B.toInt() else 0xFF2F6FDE.toInt()
+        val start = g.rect(arrow.from.row, arrow.from.col)
+        val end = g.rect(arrow.toRow, arrow.toCol)
+        val x0 = (start[0] + start[2]) / 2f
+        val y0 = (start[1] + start[3]) / 2f
+        val x1 = (end[0] + end[2]) / 2f
+        val y1 = (end[1] + end[3]) / 2f
+        line.pathEffect = null
+        line.color = color
+        line.strokeWidth = 1.5f * density
+        val smooth = line.isAntiAlias
+        line.isAntiAlias = true
+        if (arrow.from.rows > 1 || arrow.from.cols > 1) {
+            val block = g.rect(arrow.from)
+            canvas.drawRect(block[0] + density, block[1] + density, block[2] - density, block[3] - density, line)
+        }
+        canvas.drawLine(x0, y0, x1, y1, line)
+        fill.color = color
+        val wasSmooth = fill.isAntiAlias
+        fill.isAntiAlias = true
+        canvas.drawCircle(x0, y0, 3f * density, fill)
+        val length = hypot(x1 - x0, y1 - y0)
+        if (length > 1f) {
+            val ux = (x1 - x0) / length
+            val uy = (y1 - y0) / length
+            val head = 8f * density
+            val half = 3.5f * density
+            arrowHead.rewind()
+            arrowHead.moveTo(x1, y1)
+            arrowHead.lineTo(x1 - ux * head - uy * half, y1 - uy * head + ux * half)
+            arrowHead.lineTo(x1 - ux * head + uy * half, y1 - uy * head - ux * half)
+            arrowHead.close()
+            canvas.drawPath(arrowHead, fill)
+        }
+        fill.isAntiAlias = wasSmooth
+        line.isAntiAlias = smooth
+    }
+
+    private val arrowHead = android.graphics.Path()
 
     /**
      * One chart in one pane ([left], [top], [right], [bottom] its clip). A chart that doesn't meet the pane is skipped

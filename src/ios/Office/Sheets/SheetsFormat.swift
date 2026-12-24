@@ -488,17 +488,23 @@ enum SheetMerge {
 enum SheetRibbon {
     enum Tab: String, CaseIterable, Hashable {
         case home, cells, data
+        /// GridCraft v0.20.0's tools: Quick Analysis totals, auditing, outlines, Pick from List, Move Cells and Solver.
+        case analyze
 
         var title: String {
             switch self {
             case .home: AppLocalized("Home (Format tab)")
             case .cells: AppLocalized("Cells")
             case .data: AppLocalized("Data")
+            case .analyze: AppLocalized("Analyze")
             }
         }
     }
 
-    enum Group: Hashable { case clipboard, font, alignment, number, rows, columns, sheets, size, sortFilter, fill, clear, insert }
+    enum Group: Hashable {
+        case clipboard, font, alignment, number, rows, columns, sheets, size, sortFilter, fill, clear, insert
+        case analysis, audit, structure, solve
+    }
 
     /// Docs' 44 pt button, a 48 pt icon menu, Docs' 56 pt swatch button, a 72 pt labelled button.
     /// The font and size fields are at least `fontField` and `sizeField` wide and grow with their
@@ -525,6 +531,15 @@ enum SheetRibbon {
         case clearContents = "clearcontents", clearFormats = "clearformats", clearAll = "clearall"
         /// R5 wave 2: Insert ▾, a menu with Chart… and PivotTable… (one menu, as Android's).
         case insert
+        // Analyze
+        /// Totals… (Quick Analysis) and Text to Numbers.
+        case totals, toNumbers = "tonumbers"
+        /// Precedents ▾ and Dependents ▾: Trace (arrows on the grid) and Go To (select them).
+        case precedents, dependents
+        case traceError = "traceerror", removeArrows = "removearrows"
+        /// Outline… (group, ungroup, levels) and Pick from List (a list validation's entries, with search).
+        case outline, pickList = "picklist"
+        case moveCells = "movecells", solver
 
         /// The command ids the control runs.
         var commands: [String] {
@@ -567,6 +582,16 @@ enum SheetRibbon {
             case .clearFormats: ["edit.clearFormats"]
             case .clearAll: ["edit.clearAll"]
             case .insert: ["insert.chart", "insert.pivotTable"]
+            case .totals: ["analysis.addTotal"]
+            case .toNumbers: ["formulas.convertToNumber"]
+            case .precedents: ["formulas.tracePrecedents", "formulas.selectPrecedents"]
+            case .dependents: ["formulas.traceDependents", "formulas.selectDependents"]
+            case .traceError: ["formulas.traceError"]
+            case .removeArrows: ["formulas.removeArrows"]
+            case .outline: ["data.group", "data.ungroup", "data.hideDetail", "data.showDetail", "data.showLevels", "data.outlineSettings"]
+            case .pickList: ["data.validationList"]
+            case .moveCells: ["range.move"]
+            case .solver: ["data.solver", "data.solverSaveModel", "data.solverLoadModel", "data.solverReset", "data.solverReport"]
             }
         }
 
@@ -605,6 +630,12 @@ enum SheetRibbon {
             (.fill, [.fillDown, .fillRight, .fillSeries]),
             (.clear, [.clearContents, .clearFormats, .clearAll]),
             (.insert, [.insert]),
+        ]),
+        (.analyze, [
+            (.analysis, [.totals, .toNumbers]),
+            (.audit, [.precedents, .dependents, .traceError, .removeArrows]),
+            (.structure, [.outline, .pickList]),
+            (.solve, [.moveCells, .solver]),
         ]),
     ]
 

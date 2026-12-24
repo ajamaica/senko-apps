@@ -499,6 +499,18 @@ private fun SheetsGridContent(
         }
         val (r, c) = hit(down.position) ?: return
         if (model.filling) model.endFill()
+        if (model.moving) {
+            val source = model.moveSource
+            if (!SheetTools.holds(source, r, c)) {
+                model.endMoving()
+            } else {
+                drag { edgeScroll(it); val (dr, dc) = under(it); model.fillPreview = SheetTools.moveTarget(source, r, c, dr, dc) }
+                val target = model.fillPreview
+                model.fillPreview = null
+                if (target != null) model.moveCells(source, target.row, target.col) else model.endMoving()
+                return
+            }
+        }
         if (first.keyboardModifiers.isShiftPressed) {
             model.extendTo(r, c)
             val anchor = model.selection
@@ -609,7 +621,10 @@ private fun SheetsGridContent(
                     // selects it.
                     val chartDown = chartAt(down.position)
                     val movingChart = chartDown?.takeIf { it.id != null && it.id == model.selectedChart && model.editable }
-                    val handle = if (chartDown != null) null else handleAt(down.position)
+                    // Move mode: a drag that starts on the selection moves its cells.
+                    val moveSource = if (model.moving && chartDown == null) model.moveSource else null
+                    val moveGrab = moveSource?.let { source -> hit(down.position)?.takeIf { (r, c) -> SheetTools.holds(source, r, c) } }
+                    val handle = if (chartDown != null || moveGrab != null) null else handleAt(down.position)
                     val header = logical(down.position).let { geometry().headerAt(it.x, it.y) }
                     // The selection's corner that stays put while a handle moves.
                     val sel = model.selection
@@ -641,7 +656,7 @@ private fun SheetsGridContent(
                         focus.requestFocus()
                     }
                     while (true) {
-                        val event = if (!moving && !longPressed && header == null && handle == null) {
+                        val event = if (!moving && !longPressed && header == null && handle == null && moveGrab == null) {
                             withTimeoutOrNull(maxOf(1L, longPressAt - now)) { awaitPointerEvent() }
                         } else {
                             awaitPointerEvent()
@@ -680,6 +695,14 @@ private fun SheetsGridContent(
                             primary.consume()
                             val d = primary.position - down.position
                             chartDrag = if (model.layout?.rightToLeft == true) Offset(-d.x, d.y) else d
+                            continue
+                        }
+                        if (moving && pressed == 1 && primary != null && moveSource != null && moveGrab != null) {
+                            dragging = true
+                            primary.consume()
+                            edgeScroll(primary.position)
+                            val (r, c) = under(primary.position)
+                            model.fillPreview = SheetTools.moveTarget(moveSource, moveGrab.first, moveGrab.second, r, c)
                             continue
                         }
                         if (moving && pressed == 1 && primary != null && (handle != null || (header != null && header != SheetGeometry.Header.Corner))) {
@@ -728,6 +751,11 @@ private fun SheetsGridContent(
                                 }
                             }
                         }
+                        dragging && moveSource != null && moveGrab != null -> {
+                            val target = model.fillPreview
+                            model.fillPreview = null
+                            if (target != null) model.moveCells(moveSource, target.row, target.col) else model.endMoving()
+                        }
                         dragging -> {
                             if (handle == 1 && model.filling) {
                                 model.fillPreview?.let(model::fill)
@@ -765,6 +793,7 @@ private fun SheetsGridContent(
                             focus.requestFocus()
                             // A tap elsewhere ends fill mode.
                             if (model.filling) model.endFill()
+                            if (model.moving) model.endMoving()
                             val now2 = down.uptimeMillis
                             val (time, r, c) = lastTap
                             val target = model.cells.mergeAt(cell.first, cell.second)?.let { it.row to it.col } ?: cell
@@ -816,6 +845,7 @@ private fun SheetsGridContent(
                 guide = guide,
                 filling = model.filling,
                 fillPreview = model.fillPreview,
+                trace = model.traceArrows,
                 copied = model.copied,
                 antsPhase = antsPhase?.value ?: 0f,
                 charts = model.charts.map { c ->

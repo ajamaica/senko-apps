@@ -17,6 +17,11 @@ import com.usesenko.app.office.editor.MENU_MIN_WIDTH
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.outlined.Functions
+import androidx.compose.material.icons.outlined.GridOn
+import androidx.compose.material.icons.automirrored.outlined.ListAlt
+import com.usesenko.app.ui.components.SenkoChip
+import com.usesenko.app.ui.components.SenkoChipRole
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -105,6 +110,9 @@ internal fun ChartMenuItems(model: SheetsModel, onDone: () -> Unit = {}) {
     }
     item(R.string.sheets_chart_change_type, "type", Icons.Outlined.InsertChart) { model.openChangeChartType() }
     item(R.string.sheets_chart_title, "title", Icons.Outlined.Title) { model.openChartTitle() }
+    item(R.string.sheets_chart_data_range, "datarange", Icons.Outlined.GridOn, enabled = model.editable && model.commands.enabled("chart.setValuesRange")) {
+        model.openChartRange()
+    }
     item(R.string.sheets_chart_legend_on, "legendon", Icons.Outlined.Visibility) { model.menuOpen = false; model.setChartLegend(true) }
     item(R.string.sheets_chart_legend_off, "legendoff", Icons.Outlined.VisibilityOff) { model.menuOpen = false; model.setChartLegend(false) }
     // Only a chart whose source cells this session knows (it inserted it) can show them: the chart list has no range (R5 ruling).
@@ -291,6 +299,16 @@ internal fun PivotPanelContent(model: SheetsModel, onClose: () -> Unit, modifier
                 SenkoActionButton(stringResource(R.string.sheets_pivot_remove), Icons.Outlined.DeleteOutline, model::deletePivot,
                     kind = SenkoActionKind.Destructive, size = SenkoActionSize.Compact, enabled = model.editable, modifier = Modifier.testTag("sheets.pivot.delete"))
             }
+            // Show Details (GridCraft v0.20.0): the source rows behind the selected value, on a new sheet.
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SenkoActionButton(stringResource(R.string.sheets_pivot_show_details), Icons.AutoMirrored.Outlined.ListAlt, model::showPivotDetails,
+                    kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact, enabled = model.canShowPivotDetails && pivot.enableShowDetails,
+                    modifier = Modifier.testTag("sheets.pivot.showDetails"))
+                SenkoChip(stringResource(R.string.sheets_pivot_allow_details), Icons.Outlined.Checklist, pivot.enableShowDetails,
+                    { if (model.editable) model.setPivotShowDetails(!pivot.enableShowDetails) }, Modifier.testTag("sheets.pivot.allowDetails"), role = SenkoChipRole.Switch)
+            }
+            Text(stringResource(R.string.sheets_pivot_details_note), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

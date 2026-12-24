@@ -38,8 +38,12 @@ final class SheetGridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDele
     private(set) var filling = false
     /// The marching ants: what was cut or copied, on this sheet.
     private(set) var copyMarker: SheetRange?
-    /// While the fill handle drags: the range the fill would cover.
+    /// While the fill handle drags: the range the fill would cover. In move mode: where the block would land.
     private(set) var fillPreview: SheetRange?
+    /// Move mode (Move Cells › Drag on the Sheet): a drag on the selection moves its cells.
+    private(set) var moving = false
+    /// The auditing arrows on this sheet (Trace Precedents, Dependents and Error).
+    private(set) var trace: [SheetTools.Arrow] = []
     private(set) var frozenRows = 0
     private(set) var frozenCols = 0
     private var headerHeight: CGFloat = 20
@@ -66,6 +70,8 @@ final class SheetGridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDele
         case resize(Line, start: Double)
         /// R5 wave 2: the selected chart moves (`chart.move` on release).
         case chart(SheetChart)
+        /// Move mode: the selection's block, held at `grab`, moves (`range.move` on release).
+        case move(source: SheetRange, grab: SheetCell)
     }
 
     /// The last input was a pointer (mouse or trackpad): the selection shows the square fill handle
@@ -104,6 +110,10 @@ final class SheetGridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDele
     var onCellsLoaded: () -> Void = {}
     /// A tap away from the selection ended fill mode.
     var onEndFill: () -> Void = {}
+    /// Move mode: the block let go with its top-left at this cell.
+    var onMove: (SheetRange, SheetCell) -> Void = { _, _ in }
+    /// A tap ended move mode.
+    var onEndMove: () -> Void = {}
     /// The menu's items for the selection (long press, a tap on the selection).
     var menuEntries: () -> [SheetsMenuEntry] = { [] }
     /// A menu item, a VoiceOver action or a standard edit command (cut, copy, paste) ran.
@@ -441,6 +451,19 @@ final class SheetGridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDele
     func setCopyMarker(_ range: SheetRange?) {
         guard copyMarker != range else { return }
         copyMarker = range
+        placeSelectionViews()
+    }
+
+    func setMoving(_ moving: Bool) {
+        guard self.moving != moving else { return }
+        self.moving = moving
+        if !moving { fillPreview = nil }
+        placeSelectionViews()
+    }
+
+    func setTrace(_ arrows: [SheetTools.Arrow]) {
+        guard trace != arrows else { return }
+        trace = arrows
         placeSelectionViews()
     }
 
@@ -812,6 +835,8 @@ final class SheetGridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDele
         if filling {
             // A tap ends fill mode (and picks what it touched).
             onEndFill()
+        } else if moving {
+            onEndMove()
         } else if !pointerMode, case .cell(let cell) = hit, SheetRenderer.contains(selectionRange, cell.row, cell.col) {
             // A tap on the selection opens its menu (a click selects, as on a desktop).
             showMenu(at: point)
@@ -932,6 +957,11 @@ final class SheetGridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDele
     }
 
     private func dragKind(at point: CGPoint) -> Drag? {
+        if moving {
+            // Move mode: only a drag that starts on the selection does anything (it moves the block).
+            guard case .cell(let cell) = hit(at: point), SheetRenderer.contains(selectionRange, cell.row, cell.col) else { return nil }
+            return .move(source: selectionRange, grab: cell)
+        }
         // R5 wave 2: the selected chart drags (anything else over a chart scrolls).
         if !filling, let chart = chart(at: point) {
             return chart.key == selectedChartKey && !chart.isUnsupported ? .chart(chart) : nil
@@ -1006,6 +1036,16 @@ final class SheetGridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDele
             placeResizeGuide()
             if ended, points != start { onResize(line, points) }
         case .chart: break
+        case .move(let source, let grab):
+            let target = SheetTools.moveTarget(source: source, grab: grab, to: cell)
+            if ended {
+                fillPreview = nil
+                placeSelectionViews()
+                onMove(source, SheetCell(row: target.row, col: target.col))
+            } else if fillPreview != target {
+                fillPreview = target
+                placeSelectionViews()
+            }
         case .fill(let source):
             let target = SheetSelection.fillTarget(source: source, to: cell)
             if ended {
@@ -1650,6 +1690,9 @@ final class SheetPane: UIView {
     private let copyLayer = CAShapeLayer()
     /// The dashed outline of the fill handle's target.
     private let fillLayer = CAShapeLayer()
+    /// The auditing arrows: precedents and dependents in blue, an error's path in red.
+    private let traceLayer = CAShapeLayer()
+    private let traceErrorLayer = CAShapeLayer()
     /// The pointer's hovered cell, tinted.
     private let hoverView = UIView()
     /// R5 wave 2: this pane's chart layers by chart key (only the charts it shows: culled per pane).
@@ -1682,6 +1725,16 @@ final class SheetPane: UIView {
             layer.zPosition = 11
             layer.isHidden = true
         }
+        // style: exception (Document and canvas content: the auditing arrows' blue and red on the grid, as a spreadsheet draws them)
+        let traceColors = [UIColor(red: 0x2F / 255, green: 0x6F / 255, blue: 0xDE / 255, alpha: 1), UIColor(red: 0xD9 / 255, green: 0x36 / 255, blue: 0x2B / 255, alpha: 1)]
+        for (shape, color) in zip([traceLayer, traceErrorLayer], traceColors) {
+            shape.fillColor = nil
+            shape.strokeColor = color.cgColor
+            shape.lineWidth = 1.5
+            shape.lineJoin = .round
+            shape.zPosition = 12
+            shape.isHidden = true
+        }
         hoverView.isUserInteractionEnabled = false
         // style: exception (Document and canvas content: the hovered cell's tint on the grid)
         hoverView.backgroundColor = UIColor(red: 0xAF / 255, green: 0x45 / 255, blue: 0x1F / 255, alpha: 0.12)
@@ -1692,6 +1745,8 @@ final class SheetPane: UIView {
             addSubview(selectionView)
             layer.addSublayer(copyLayer)
             layer.addSublayer(fillLayer)
+            layer.addSublayer(traceLayer)
+            layer.addSublayer(traceErrorLayer)
             // style: exception (Document and canvas content: the chart selection's white handles on the grid)
             for (shape, fill) in [(chartSelection, nil), (chartHandles, UIColor.white.cgColor)] {
                 shape.fillColor = fill
@@ -1894,6 +1949,7 @@ final class SheetPane: UIView {
         }
         place(copyLayer, input.copyMarker, input, animated: true)
         place(fillLayer, input.fillPreview, input, animated: false)
+        placeTrace(input)
         if let cell = grid.hoverCell {
             let range = grid.cache?.merge(at: cell.row, cell.col) ?? SheetRange(row: cell.row, col: cell.col, rows: 1, cols: 1)
             if let rect = paneRect(range, input) {
@@ -1927,6 +1983,44 @@ final class SheetPane: UIView {
             ants.repeatCount = .infinity
             layer.add(ants, forKey: "ants")
         }
+    }
+
+    /// The auditing arrows in this pane: an outline around each block of cells read, and a line with an arrowhead from
+    /// its first cell to the cell that reads it. The pane clips what it doesn't show.
+    private func placeTrace(_ input: SheetRenderInput) {
+        let arrows = grid.trace
+        guard !arrows.isEmpty else {
+            traceLayer.isHidden = true
+            traceErrorLayer.isHidden = true
+            return
+        }
+        let ox = grid.sheetOrigin(x, horizontal: true) + bounds.minX, oy = grid.sheetOrigin(y, horizontal: false) + bounds.minY
+        func local(_ range: SheetRange) -> CGRect { SheetRenderer.frame(grid.clamped(range), input).offsetBy(dx: -ox, dy: -oy) }
+        let plain = UIBezierPath(), error = UIBezierPath()
+        for arrow in arrows {
+            let path = arrow.kind == .error ? error : plain
+            let from = local(arrow.from)
+            let first = local(SheetRange(row: arrow.from.row, col: arrow.from.col, rows: 1, cols: 1))
+            let to = local(SheetRange(row: arrow.to.row, col: arrow.to.col, rows: 1, cols: 1))
+            if arrow.from.rows > 1 || arrow.from.cols > 1 { path.append(UIBezierPath(rect: from)) }
+            let start = CGPoint(x: first.midX, y: first.midY), end = CGPoint(x: to.midX, y: to.midY)
+            path.append(UIBezierPath(ovalIn: CGRect(x: start.x - 2.5, y: start.y - 2.5, width: 5, height: 5)))
+            path.move(to: start)
+            path.addLine(to: end)
+            let angle = atan2(end.y - start.y, end.x - start.x), head: CGFloat = 8
+            for side in [-1.0, 1.0] {
+                path.move(to: end)
+                path.addLine(to: CGPoint(x: end.x - head * cos(angle + side * 0.45), y: end.y - head * sin(angle + side * 0.45)))
+            }
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (shape, path) in [(traceLayer, plain), (traceErrorLayer, error)] {
+            shape.frame = bounds
+            shape.path = path.cgPath
+            shape.isHidden = path.isEmpty
+        }
+        CATransaction.commit()
     }
 
     /// A range's frame in this pane's coordinates, cut to a little past what the pane shows (whole

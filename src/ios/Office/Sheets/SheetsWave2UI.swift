@@ -222,6 +222,17 @@ struct SheetsPivotPanelView: View {
                             .accessibilityIdentifier("sheets.pivot.area.\(area.rawValue)")
                         }
                         Section {
+                            Button { model.showPivotDetails() } label: { Label(AppLocalized("Show Details"), systemImage: "list.bullet.rectangle") }
+                                .disabled(!model.canShowPivotDetails)
+                                .accessibilityIdentifier("sheets.pivot.showDetails")
+                            Toggle(AppLocalized("Allow Show Details"), isOn: Binding(get: { panel.pivot.enableShowDetails },
+                                                                                     set: { model.setPivotShowDetails($0) }))
+                                .disabled(!model.acceptsInput || !model.commands.isEnabled("pivot.options"))
+                                .accessibilityIdentifier("sheets.pivot.allowDetails")
+                        } footer: {
+                            Text(AppLocalized("Lists the source rows behind the selected value on a new sheet."))
+                        }
+                        Section {
                             Button { model.refreshPivot() } label: { Label(AppLocalized("Refresh (PivotTable)"), systemImage: "arrow.clockwise") }
                                 .accessibilityIdentifier("sheets.pivot.refresh")
                             Button { model.requestPivotSource() } label: { Label(AppLocalized("Change Source…"), systemImage: "tablecells") }

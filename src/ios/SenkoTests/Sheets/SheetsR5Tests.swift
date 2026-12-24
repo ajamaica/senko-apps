@@ -806,7 +806,7 @@ final class SheetsR5Tests: XCTestCase {
         XCTAssertFalse(ids.isEmpty)
         XCTAssertTrue(ids.isSubset(of: Set(licenses.texts.keys)), "every reference has its text: \(ids.subtracting(licenses.texts.keys))")
         XCTAssertTrue(licenses.texts.values.allSatisfy { !$0.isEmpty })
-        let calc = try XCTUnwrap(all.first { $0.name == "gridcraft-calc 0.5.0" })
+        let calc = try XCTUnwrap(all.first { $0.name == "gridcraft-calc 0.20.0" })
         XCTAssertEqual(calc.license, "MIT OR Apache-2.0")
         XCTAssertTrue(calc.details.contains { $0.contains("patches") }, "GridCraft's patches are named: \(calc.details)")
         XCTAssertFalse(calc.details.contains { $0.hasPrefix("License texts:") })
