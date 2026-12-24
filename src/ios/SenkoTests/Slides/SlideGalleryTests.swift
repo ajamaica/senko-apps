@@ -66,7 +66,7 @@ final class SlideGalleryTests: XCTestCase {
     func testEveryEnginePresetDrawsItsOwnGlyph() throws {
         let data = try Data(contentsOf: Self.sharedURL("src/shared/decks/ui/shape-glyphs.json"))
         let glyphs = try JSONDecoder().decode(DeckValue.self, from: data)["glyphs"].array
-        XCTAssertEqual(glyphs.count, 145, "the pinned engine's 145 presets")
+        XCTAssertEqual(glyphs.count, 183, "the pinned engine's 183 presets")
         XCTAssertEqual(Set(SlideShapeGlyph.table.keys), Set(glyphs.map { $0["name"].text }))
         let names = try JSONDecoder().decode(DeckValue.self, from: Data(contentsOf: Self.sharedURL("src/shared/decks/ui/command-names.json")))
         guard case .object(let labels) = names["galleries"]["shapes"] else { return XCTFail("no shape labels") }
@@ -75,7 +75,7 @@ final class SlideGalleryTests: XCTestCase {
             .object(["name": $0["name"], "label": $0["label"], "category": $0["category"]])
         })])])
         let tiles = SlideGallery.tiles(.shapes, catalog: catalog)
-        XCTAssertEqual(tiles.count, 145)
+        XCTAssertEqual(tiles.count, 183)
         for (tile, glyph) in zip(tiles, glyphs) {
             XCTAssertTrue(tile.drawn, "\(tile.key) is a placeholder")
             let outline = try XCTUnwrap(SlideShapeGlyph.table[tile.key])

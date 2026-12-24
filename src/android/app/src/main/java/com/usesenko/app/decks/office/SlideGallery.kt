@@ -28,7 +28,7 @@ enum class SlideGallery(val key: String, val command: String) {
         val ANIMATION_CLASSES = mapOf("entr" to "entrance", "emph" to "emphasis", "exit" to "exit", "path" to "motionPath")
 
         /**
-         * DeckCraft's `builtin_color_schemes()` beyond the themes (model/src/theme.rs, pinned 0ec0cc5), lowercased name to
+         * DeckCraft's `builtin_color_schemes()` beyond the themes (model/src/theme.rs, pinned 99f845c), lowercased name to
          * `#RRGGBB` in the engine's order: a scheme with no theme of the same name draws these. Same values as iOS.
          */
         val BUILTIN_SCHEME_COLORS: Map<String, List<String>> = mapOf(

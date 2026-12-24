@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">Cada edição é salva neste dispositivo. O tamanho da interface segue os ajustes do dispositivo; o tema segue o ajuste Aparência do Senko.</string>
     <string name="deck_about">Sobre o Slides</string>
     <string name="deck_about_title">Senko Slides</string>
-    <string name="deck_about_powered">Com tecnologia DeckCraft 0.6.0. As apresentações e a edição são executadas neste dispositivo.</string>
+    <string name="deck_about_powered">Com tecnologia DeckCraft 0.20.0. As apresentações e a edição são executadas neste dispositivo.</string>
     <string name="deck_about_notices">Código-fonte e avisos de licença</string>
     <string name="deck_master_editing">Editando o mestre</string>
     <string name="deck_master_close">Fechar mestre</string>

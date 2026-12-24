@@ -560,11 +560,20 @@ def upstream_galleries(controls):
     if not roots:
         sys.exit(f"no DeckCraft checkout for {rev} under {home}/git/checkouts; build the engine once first")
     crates = roots[0]
-    preset = (crates / "geom/src/preset.rs").read_text(encoding="utf-8")
+    preset_file = crates / "geom/src/preset.rs"
+    if not preset_file.exists():
+        # The shape presets moved to craft-libs, which DeckCraft pins; Cargo.lock holds the revision.
+        lock = (REPO / "src/shared/core/Cargo.lock").read_text(encoding="utf-8")
+        libs = re.search(r"storytold/craft-libs\?rev=([0-9a-f]{7})", lock)
+        found = sorted(home.glob(f"git/checkouts/craft-libs-*/{libs.group(1)}/crates/drawingml/src/preset/catalog.rs")) if libs else []
+        if not found:
+            sys.exit(f"no craft-libs checkout under {home}/git/checkouts; build the engine once first")
+        preset_file = found[0]
+    preset = preset_file.read_text(encoding="utf-8")
     anim = (crates / "model/src/anim.rs").read_text(encoding="utf-8")
     table = (crates / "model/src/table.rs").read_text(encoding="utf-8")
     # A label may hold escaped quotes ("\"Not Allowed\" Symbol"), and an entry may span lines (the "Shapes" path).
-    shapes = [re.sub(r'\\(.)', r'\1', s) for s in re.findall(r'p!\("[^"]+", "((?:[^"\\]|\\.)+)"', preset)]
+    shapes = [re.sub(r'\\(.)', r'\1', s) for s in re.findall(r'p!\(\s*"[^"]+",\s*"((?:[^"\\]|\\.)+)"', preset)]
     categories = re.findall(r'Category::\w+ => "([^"]+)"', preset)
     block = lambda name: anim.split(f"pub static {name}")[1].split("\n];")[0]  # noqa: E731
     transitions = re.findall(r'\("[^"]+", "([^"]+)", "([^"]+)", \d+, &\[([^\]]*)\]', block("TRANSITIONS"))

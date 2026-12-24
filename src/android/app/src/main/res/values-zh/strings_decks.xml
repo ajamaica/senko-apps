@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">每次编辑都会保存在此设备上。界面大小跟随设备设置，主题跟随 Senko 的“外观”设置。</string>
     <string name="deck_about">关于幻灯片</string>
     <string name="deck_about_title">Senko 幻灯片</string>
-    <string name="deck_about_powered">由 DeckCraft 0.6.0 提供支持。演示文稿和编辑均在此设备上运行。</string>
+    <string name="deck_about_powered">由 DeckCraft 0.20.0 提供支持。演示文稿和编辑均在此设备上运行。</string>
     <string name="deck_about_notices">源代码和许可声明</string>
     <string name="deck_master_editing">正在编辑母版</string>
     <string name="deck_master_close">关闭母版</string>

@@ -7,10 +7,10 @@ parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--upstream',type=Path,required=True,help='DeckCraft checkout at the pinned revision')
 source=parser.parse_args().upstream.resolve()
 revision=subprocess.check_output(['git','-C',str(source),'rev-parse','HEAD'],text=True).strip()
-if revision != '0ec0cc5e815caea982a7deec51bc437f3ba187ad': raise SystemExit('Use the pinned DeckCraft checkout.')
+if revision != '99f845c691382f9d6e38d224cd19b617ac49096d': raise SystemExit('Use the pinned DeckCraft checkout.')
 UPSTREAM=source/'crates/engine/src/cmd' 
 commands={}
-for path in UPSTREAM.glob('*.rs'):
+for path in UPSTREAM.rglob('*.rs'):
     for match in re.finditer(r'cmd!\(\s*(?:query\s+|noundo\s+)?"([^"\n]+)",\s*"([^"\n]+)"',path.read_text()):
         commands[match[1]]=match[2].replace('…','').strip()
 controls=[]
@@ -42,8 +42,8 @@ add('Insert','shape.insert',g('preset','shapes','Shape'),rect,f('text','Text',op
 add('Insert','insert.table',n('rows','Rows',3),n('cols','Columns',3),rect)
 charttypes='column|bar|line|pie|doughnut|area|scatter|stackedColumn|stackedBar|stackedArea|percentColumn|percentBar|lineMarkers|stackedLine|bubble|radar|filledRadar|surface|stock|waterfall|funnel|histogram|pareto|treemap|sunburst|boxWhisker|combo'
 add('Insert','insert.chart',c('type',charttypes,'Chart type'),rect,f('categories','Categories (one per line)','lines','Category 1\nCategory 2\nCategory 3'),f('series','Series','series'))
-add('Insert','insert.smartArt',c('kind','list|process|cycle|hierarchy|pyramid|matrix','Diagram'),f('items','Items (one per line)','lines'))
-add('Insert','insert.wordArt',f('text','Text'),n('style','Style',0))
+add('Insert','insert.smartArt',c('kind','list|process|cycle|hierarchy|pyramid|matrix','Diagram'),f('items','Items (one per line)','lines'),label='SmartArt')
+add('Insert','insert.wordArt',f('text','Text'),n('style','Style',0),label='WordArt')
 add('Insert','insert.symbol',f('text','Symbols'))
 add('Insert','insert.dateTime',c('format','datetime1|datetime2|datetime3|datetime4|datetime5|datetime6|datetime7|datetime8|datetime9|datetime10|datetime11|datetime12|datetime13','Date format'))
 buttons('Insert','insert.slideNumber')
@@ -185,6 +185,6 @@ add('Slide show','show.customShow',f('name','Show name'),label='Delete custom sh
 add('Media','media.options',*[b(k,l,d) for k,l,d in [('autoplay','Play automatically',False),('loop','Loop',False),('rewind','Rewind after playing',True),('acrossSlides','Play across slides',False),('hide','Hide while stopped',False),('fullScreen','Full screen',False)]],n('volume','Volume (0–1)',1),*[n(k,l,0) for k,l in [('trimStart','Trim start (milliseconds)'),('trimEnd','Trim end (milliseconds)'),('fadeIn','Fade in (milliseconds)'),('fadeOut','Fade out (milliseconds)')]])
 add('Media','media.posterFrame',n('ms','Frame time (milliseconds)',0))
 add('Properties','file.properties',*[f(k,optional=True) for k in ['title','subject','author','keywords','comments','category','company']])
-output={'version':1,'upstream':'0ec0cc5e815caea982a7deec51bc437f3ba187ad','controls':controls}
+output={'version':1,'upstream':'99f845c691382f9d6e38d224cd19b617ac49096d','controls':controls}
 (ROOT/'src/shared/core/decks/engine/controls.json').write_text(json.dumps(output,ensure_ascii=False,indent=2)+'\n')
 print(f'{len(controls)} typed forms, {len(set(x["id"] for x in controls))} upstream operations')

@@ -408,7 +408,7 @@
     <string name="deck_prefs_note">يُحفظ كل تعديل على هذا الجهاز. يتبع حجم الواجهة إعدادات جهازك، ويتبع المظهر إعداد المظهر في Senko.</string>
     <string name="deck_about">حول الشرائح</string>
     <string name="deck_about_title">Senko Slides</string>
-    <string name="deck_about_powered">مدعوم بواسطة DeckCraft 0.6.0. تعمل العروض التقديمية والتحرير على هذا الجهاز.</string>
+    <string name="deck_about_powered">مدعوم بواسطة DeckCraft 0.20.0. تعمل العروض التقديمية والتحرير على هذا الجهاز.</string>
     <string name="deck_about_notices">إشعارات المصدر والترخيص</string>
     <string name="deck_master_editing">تعديل الشريحة الرئيسية</string>
     <string name="deck_master_close">إغلاق الشريحة الرئيسية</string>

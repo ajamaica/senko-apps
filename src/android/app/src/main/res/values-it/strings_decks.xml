@@ -408,7 +408,7 @@
     <string name="deck_prefs_note">Ogni modifica viene salvata su questo dispositivo. La dimensione dell’interfaccia segue le impostazioni del dispositivo; il tema segue l’impostazione Aspetto di Senko.</string>
     <string name="deck_about">Info su Presentazioni</string>
     <string name="deck_about_title">Senko Presentazioni</string>
-    <string name="deck_about_powered">Basato su DeckCraft 0.6.0. Presentazioni e modifiche vengono eseguite su questo dispositivo.</string>
+    <string name="deck_about_powered">Basato su DeckCraft 0.20.0. Presentazioni e modifiche vengono eseguite su questo dispositivo.</string>
     <string name="deck_about_notices">Avvisi su sorgenti e licenze</string>
     <string name="deck_master_editing">Modifica dello schema</string>
     <string name="deck_master_close">Chiudi schema</string>

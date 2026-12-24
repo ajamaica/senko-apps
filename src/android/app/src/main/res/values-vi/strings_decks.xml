@@ -408,7 +408,7 @@
     <string name="deck_prefs_note">Mỗi lần sửa đều được lưu trên thiết bị này. Kích thước giao diện theo cài đặt thiết bị; chủ đề theo cài đặt Giao diện của Senko.</string>
     <string name="deck_about">Giới thiệu về Trang chiếu</string>
     <string name="deck_about_title">Senko Slides</string>
-    <string name="deck_about_powered">Được hỗ trợ bởi DeckCraft 0.6.0. Trình chiếu và chỉnh sửa chạy trên thiết bị này.</string>
+    <string name="deck_about_powered">Được hỗ trợ bởi DeckCraft 0.20.0. Trình chiếu và chỉnh sửa chạy trên thiết bị này.</string>
     <string name="deck_about_notices">Thông báo nguồn và giấy phép</string>
     <string name="deck_master_editing">Đang sửa bản cái</string>
     <string name="deck_master_close">Đóng bản cái</string>

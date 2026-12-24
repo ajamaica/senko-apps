@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">Fiecare modificare se salvează pe acest dispozitiv. Dimensiunea interfeței urmează setările dispozitivului; tema urmează setarea Aspect din Senko.</string>
     <string name="deck_about">Despre Diapozitive</string>
     <string name="deck_about_title">Senko Diapozitive</string>
-    <string name="deck_about_powered">Funcționează cu DeckCraft 0.6.0. Prezentările și editarea rulează pe acest dispozitiv.</string>
+    <string name="deck_about_powered">Funcționează cu DeckCraft 0.20.0. Prezentările și editarea rulează pe acest dispozitiv.</string>
     <string name="deck_about_notices">Sursă și notificări de licență</string>
     <string name="deck_master_editing">Se editează coordonatorul</string>
     <string name="deck_master_close">Închide coordonatorul</string>

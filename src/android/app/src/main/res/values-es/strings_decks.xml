@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">Cada cambio se guarda en este dispositivo. El tamaño de la interfaz sigue los ajustes del dispositivo; el tema sigue el ajuste Apariencia de Senko.</string>
     <string name="deck_about">Acerca de Diapositivas</string>
     <string name="deck_about_title">Senko Diapositivas</string>
-    <string name="deck_about_powered">Con tecnología de DeckCraft 0.6.0. Las presentaciones y la edición se ejecutan en este dispositivo.</string>
+    <string name="deck_about_powered">Con tecnología de DeckCraft 0.20.0. Las presentaciones y la edición se ejecutan en este dispositivo.</string>
     <string name="deck_about_notices">Código fuente y avisos de licencia</string>
     <string name="deck_master_editing">Editando el patrón</string>
     <string name="deck_master_close">Cerrar patrón</string>

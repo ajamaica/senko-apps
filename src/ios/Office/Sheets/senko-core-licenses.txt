@@ -1,7 +1,7 @@
 Open-source notices: Senko's Rust core (libsenko_core)
 
 Senko links one Rust library, libsenko_core, into its iOS and Android apps. It holds Senko's
-own code (GPL-3.0-only), the 607 third-party crates below, and the Rust standard
+own code (GPL-3.0-only), the 559 third-party crates below, and the Rust standard
 library, and it compiles in the fonts and data listed after them. Each is used under the license
 shown.
 Where a crate offers a choice of licenses, every license text it ships is included.
@@ -108,11 +108,6 @@ Authors: Marshall Pierce <marshall@mpierce.org>
 Source: https://crates.io/api/v1/crates/base64/0.22.1/download
 License texts: 0dd882e53de1, a60eea817514
 
-base64 0.23.1 (MIT OR Apache-2.0)
-Authors: Marshall Pierce <marshall@mpierce.org>
-Source: https://crates.io/api/v1/crates/base64/0.23.1/download
-License texts: a60eea817514, ab499c75a0f0
-
 base64ct 1.8.3 (Apache-2.0 OR MIT)
 Authors: RustCrypto Developers
 Source: https://crates.io/api/v1/crates/base64ct/1.8.3/download
@@ -127,16 +122,6 @@ bit-set 0.10.0 (Apache-2.0 OR MIT)
 Authors: Alexis Beingessner <a.beingessner@gmail.com>
 Source: https://crates.io/api/v1/crates/bit-set/0.10.0/download
 License texts: 6b56ddc7cd80, 8173d5c29b4f
-
-bit-set 0.8.0 (Apache-2.0 OR MIT)
-Authors: Alexis Beingessner <a.beingessner@gmail.com>
-Source: https://crates.io/api/v1/crates/bit-set/0.8.0/download
-License texts: 8173d5c29b4f, f51ac2c59a22
-
-bit-vec 0.8.0 (Apache-2.0 OR MIT)
-Authors: Alexis Beingessner <a.beingessner@gmail.com>
-Source: https://crates.io/api/v1/crates/bit-vec/0.8.0/download
-License texts: 8173d5c29b4f, f51ac2c59a22
 
 bit-vec 0.9.1 (Apache-2.0 OR MIT)
 Authors: Alexis Beingessner <a.beingessner@gmail.com>
@@ -167,11 +152,6 @@ blake3 1.8.7 (CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception)
 Authors: Jack O'Connor <oconnor663@gmail.com>, Samuel Neves
 Source: https://crates.io/api/v1/crates/blake3/1.8.7/download
 License texts: 6c97874f2b91, 783f78935cf4, a2010f343487
-
-block-buffer 0.10.4 (MIT OR Apache-2.0)
-Authors: RustCrypto Developers
-Source: https://crates.io/api/v1/crates/block-buffer/0.10.4/download
-License texts: a9040321c371, d5c22aa3118d
 
 block-buffer 0.12.1 (MIT OR Apache-2.0)
 Authors: RustCrypto Developers
@@ -318,21 +298,24 @@ Authors: RustCrypto Developers
 Source: https://crates.io/api/v1/crates/cpubits/0.1.1/download
 License texts: 003736bc9840, a9040321c371
 
-cpufeatures 0.2.17 (MIT OR Apache-2.0)
-Authors: RustCrypto Developers
-Source: https://crates.io/api/v1/crates/cpufeatures/0.2.17/download
-License texts: a9040321c371, ae9baa7beea9
-
 cpufeatures 0.3.1 (MIT OR Apache-2.0)
 Authors: RustCrypto Developers
 Source: https://crates.io/api/v1/crates/cpufeatures/0.3.1/download
 License texts: 73b9dc2e79c7, a9040321c371
 
+craft-audio 0.1.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
+License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
+
 craft-cfb 0.1.0 (MIT OR Apache-2.0)
 Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
 License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
 
-craft-csv 0.1.0 (MIT OR Apache-2.0)
+craft-codepage 0.1.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
+License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
+
+craft-deckcraft-format 0.1.0 (MIT OR Apache-2.0)
 Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
 License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
 
@@ -340,23 +323,15 @@ craft-drawingml 0.1.0 (MIT OR Apache-2.0)
 Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
 License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
 
-craft-gridcraft-format 0.1.0 (MIT OR Apache-2.0)
+craft-media 0.1.0 (MIT OR Apache-2.0)
 Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
 License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
 
-craft-math 0.1.0 (MIT OR Apache-2.0)
+craft-metafile 0.1.0 (MIT OR Apache-2.0)
 Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
 License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
 
-craft-odf 0.1.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
-License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
-
-craft-ods 0.1.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
-License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
-
-craft-offcrypto 0.1.0 (MIT OR Apache-2.0)
+craft-mime 0.1.0 (MIT OR Apache-2.0)
 Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
 License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
 
@@ -368,19 +343,15 @@ craft-pdf 0.1.0 (MIT OR Apache-2.0)
 Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
 License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
 
-craft-sheet 0.1.0 (MIT OR Apache-2.0)
+craft-pptx 0.1.0 (MIT OR Apache-2.0)
 Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
 License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
 
-craft-stream-codecs 0.1.0 (MIT OR Apache-2.0)
+craft-rtf 0.1.0 (MIT OR Apache-2.0)
 Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
 License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
 
-craft-xls 0.1.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
-License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
-
-craft-xlsx 0.1.0 (MIT OR Apache-2.0)
+craft-video 0.1.0 (MIT OR Apache-2.0)
 Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
 License texts: 2f42c0cafc8a, 45cb3c053c8b, 796685e4e469, a6cba85bc92e
 
@@ -418,11 +389,6 @@ Authors: RustCrypto Developers
 Source: https://crates.io/api/v1/crates/crypto-bigint/0.7.11/download
 License texts: 57a4d75c1d09, a9040321c371
 
-crypto-common 0.1.7 (MIT OR Apache-2.0)
-Authors: RustCrypto Developers
-Source: https://crates.io/api/v1/crates/crypto-common/0.1.7/download
-License texts: 3521672491a3, a9040321c371
-
 crypto-common 0.2.2 (MIT OR Apache-2.0)
 Authors: RustCrypto Developers
 Source: https://crates.io/api/v1/crates/crypto-common/0.2.2/download
@@ -457,119 +423,67 @@ Authors: Simon Sapin <simon.sapin@exyr.org>
 Source: https://crates.io/api/v1/crates/data-url/0.3.2/download
 License texts: a60eea817514, b38f11f60967
 
-deckcraft-anim 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-anim 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-av1 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-color 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-bitstream 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-engine 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-color 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-fonts 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-engine 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-format 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-fonts 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-geom 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-format 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-media 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-geom 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-model 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-h264 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-pdf 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-hevc 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-ppt 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-isobmff 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-pptx 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-matroska 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-render 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
-deckcraft-media 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
-
-deckcraft-model 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
-
-deckcraft-ogg 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
-
-deckcraft-opus 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
-
-deckcraft-pdf 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
-
-deckcraft-pptx 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
-
-deckcraft-render 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
-
-deckcraft-text 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
-
-deckcraft-vp9 0.6.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+deckcraft-text 0.20.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
 der 0.8.3 (Apache-2.0 OR MIT)
 Authors: RustCrypto Developers
 Source: https://crates.io/api/v1/crates/der/0.8.3/download
 License texts: 73b9dc2e79c7, a9040321c371
 
-des 0.9.0 (MIT OR Apache-2.0)
-Authors: RustCrypto Developers
-Source: https://crates.io/api/v1/crates/des/0.9.0/download
-License texts: 15b3f2c71c37, 39bec22df752
-
-digest 0.10.7 (MIT OR Apache-2.0)
-Authors: RustCrypto Developers
-Source: https://crates.io/api/v1/crates/digest/0.10.7/download
-License texts: 9e0dfd2dd417, a9040321c371
-
 digest 0.11.3 (MIT OR Apache-2.0)
 Authors: RustCrypto Developers
 Source: https://crates.io/api/v1/crates/digest/0.11.3/download
 License texts: a9040321c371, af59cea35d7f
-
-dispatch2 0.3.1 (Zlib OR Apache-2.0 OR MIT)
-Authors: Mads Marquart <mads@marquart.dk>, Mary <mary@mary.zone>
-Source: https://crates.io/api/v1/crates/dispatch2/0.3.1/download
-License text from: https://raw.githubusercontent.com/madsmtm/objc2/8852b424193ca41602281b3d7540d7c8ed51e49a/LICENSE.md
-License text from: https://raw.githubusercontent.com/madsmtm/objc2/ee9a7ada2131f5944b8750428e265c15632f2a19/LICENSE-MIT.txt
-License text from: https://raw.githubusercontent.com/madsmtm/objc2/ee9a7ada2131f5944b8750428e265c15632f2a19/LICENSE-ZLIB.txt
-License text from: https://raw.githubusercontent.com/madsmtm/objc2/ee9a7ada2131f5944b8750428e265c15632f2a19/LICENSE-APACHE.txt
-objc2's pinned commit has only LICENSE.md, which names the licenses; upstream added the license texts in madsmtm/objc2#826 (commit ee9a7ada), and those are attached here.
-License texts: 73ddf18ff857, 7f976f7e9cb2, f6a2e783669a, fced3e7fedc2
 
 dlib 0.5.3 (MIT)
 Authors: Elinor Berger <elinor@safaradeg.net>
@@ -610,11 +524,11 @@ Authors: Andrew Gallant <jamslam@gmail.com>
 Source: https://crates.io/api/v1/crates/encoding_rs_io/0.1.8/download
 License texts: 0f96a83840e1, 13361f93b3db, a60eea817514
 
-epaint_default_fonts 0.36.2 ((MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0)
+epaint_default_fonts 0.37.0 ((MIT OR Apache-2.0) AND OFL-1.1 AND Ubuntu-font-1.0)
 Authors: Emil Ernerfeldt <emil.ernerfeldt@gmail.com>
-Source: https://crates.io/api/v1/crates/epaint_default_fonts/0.36.2/download
-License text from: https://raw.githubusercontent.com/emilk/egui/49682f8baa058bf49e011035cfbd6e825f88a5ef/LICENSE-MIT
-License text from: https://raw.githubusercontent.com/emilk/egui/49682f8baa058bf49e011035cfbd6e825f88a5ef/LICENSE-APACHE
+Source: https://crates.io/api/v1/crates/epaint_default_fonts/0.37.0/download
+License text from: https://raw.githubusercontent.com/emilk/egui/0.37.0/LICENSE-MIT
+License text from: https://raw.githubusercontent.com/emilk/egui/0.37.0/LICENSE-APACHE
 License texts: 8173d5c29b4f, 95ca92f5f8ea
 
 equivalent 1.0.2 (Apache-2.0 OR MIT)
@@ -641,11 +555,6 @@ Authors: Dietrich Epp <depp@zdome.net>
 Source: https://crates.io/api/v1/crates/extended/0.1.0/download
 License texts: 25a0874d15e7
 
-fancy-regex 0.14.0 (MIT)
-Authors: Raph Levien <raph@google.com>, Robin Stocker <robin@nibor.org>
-Source: https://crates.io/api/v1/crates/fancy-regex/0.14.0/download
-License texts: 3bc70e239e91
-
 fax 0.2.7 (MIT)
 Authors: Sebastian K <s3bk@protonmail.com>
 Source: https://crates.io/api/v1/crates/fax/0.2.7/download
@@ -659,11 +568,6 @@ License texts: a6cba85bc92e, c77a4cf9da72
 fearless_simd 0.4.1 (Apache-2.0 OR MIT)
 Authors: Raph Levien <raph.levien@gmail.com>
 Source: https://crates.io/api/v1/crates/fearless_simd/0.4.1/download
-License texts: 23c23145f6ea, a6cba85bc92e
-
-fearless_simd 1.1.0 (Apache-2.0 OR MIT)
-Authors: Raph Levien <raph.levien@gmail.com>
-Source: https://crates.io/api/v1/crates/fearless_simd/1.1.0/download
 License texts: 23c23145f6ea, a6cba85bc92e
 
 ff 0.14.0 (MIT/Apache-2.0)
@@ -846,11 +750,6 @@ Authors: Alex Crichton <alex@alexcrichton.com>
 Source: https://crates.io/api/v1/crates/fnv/1.0.7/download
 License texts: 65fdb6c76cd6, a60eea817514
 
-foldhash 0.1.5 (Zlib)
-Authors: Orson Peters <orsonpeters@gmail.com>
-Source: https://crates.io/api/v1/crates/foldhash/0.1.5/download
-License texts: 1d4c38d56650
-
 foldhash 0.2.0 (Zlib)
 Authors: Orson Peters <orsonpeters@gmail.com>
 Source: https://crates.io/api/v1/crates/foldhash/0.2.0/download
@@ -913,11 +812,6 @@ License texts: 275c491d6d11, 6652c868f35d
 futures-util 0.3.34 (MIT OR Apache-2.0)
 Source: https://crates.io/api/v1/crates/futures-util/0.3.34/download
 License texts: 275c491d6d11, 6652c868f35d
-
-generic-array 0.14.7 (MIT)
-Authors: Bartłomiej Kamiński <fizyk20@gmail.com>, Aaron Trent <novacrazy@gmail.com>
-Source: https://crates.io/api/v1/crates/generic-array/0.14.7/download
-License texts: eb69613e00e5
 
 getrandom 0.2.17 (MIT OR Apache-2.0)
 Authors: The Rand Project Developers
@@ -988,49 +882,45 @@ Authors: Andrew Gallant <jamslam@gmail.com>
 Source: https://crates.io/api/v1/crates/grep-searcher/0.1.17/download
 License texts: 0f96a83840e1, 7e12e5df4bae
 
-gridcraft-calc 0.20.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fc9fd456b70041e7beced6d295085b83349c3ea3, modified by Senko's 18 patches
-License texts: a6cba85bc92e, a87109bbb1ad, c23f6974c1a3, d5c78fd3f6da
+gridcraft-calc 0.5.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
+License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
-gridcraft-chart 0.20.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fc9fd456b70041e7beced6d295085b83349c3ea3, modified by Senko's 18 patches
-License texts: a6cba85bc92e, a87109bbb1ad, c23f6974c1a3, d5c78fd3f6da
+gridcraft-chart 0.5.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
+License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
-gridcraft-core 0.20.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fc9fd456b70041e7beced6d295085b83349c3ea3, modified by Senko's 18 patches
-License texts: a6cba85bc92e, a87109bbb1ad, c23f6974c1a3, d5c78fd3f6da
+gridcraft-core 0.5.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
+License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
-gridcraft-engine 0.20.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fc9fd456b70041e7beced6d295085b83349c3ea3, modified by Senko's 18 patches
-License texts: a6cba85bc92e, a87109bbb1ad, c23f6974c1a3, d5c78fd3f6da
+gridcraft-engine 0.5.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
+License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
-gridcraft-formula 0.20.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fc9fd456b70041e7beced6d295085b83349c3ea3, modified by Senko's 18 patches
-License texts: a6cba85bc92e, a87109bbb1ad, c23f6974c1a3, d5c78fd3f6da
+gridcraft-formula 0.5.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
+License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
-gridcraft-functions 0.20.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fc9fd456b70041e7beced6d295085b83349c3ea3, modified by Senko's 18 patches
-License texts: a6cba85bc92e, a87109bbb1ad, c23f6974c1a3, d5c78fd3f6da
+gridcraft-functions 0.5.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
+License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
-gridcraft-math 0.20.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fc9fd456b70041e7beced6d295085b83349c3ea3, modified by Senko's 18 patches
-License texts: a6cba85bc92e, a87109bbb1ad, c23f6974c1a3, d5c78fd3f6da
+gridcraft-model 0.5.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
+License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
-gridcraft-model 0.20.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fc9fd456b70041e7beced6d295085b83349c3ea3, modified by Senko's 18 patches
-License texts: a6cba85bc92e, a87109bbb1ad, c23f6974c1a3, d5c78fd3f6da
+gridcraft-numfmt 0.5.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
+License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
-gridcraft-numfmt 0.20.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fc9fd456b70041e7beced6d295085b83349c3ea3, modified by Senko's 18 patches
-License texts: a6cba85bc92e, a87109bbb1ad, c23f6974c1a3, d5c78fd3f6da
+gridcraft-pdf 0.5.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
+License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
-gridcraft-pdf 0.20.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fc9fd456b70041e7beced6d295085b83349c3ea3, modified by Senko's 18 patches
-License texts: a6cba85bc92e, a87109bbb1ad, c23f6974c1a3, d5c78fd3f6da
-
-gridcraft-xlsx 0.20.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fc9fd456b70041e7beced6d295085b83349c3ea3, modified by Senko's 18 patches
-License texts: a6cba85bc92e, a87109bbb1ad, c23f6974c1a3, d5c78fd3f6da
+gridcraft-xlsx 0.5.0 (MIT OR Apache-2.0)
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
+License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
 group 0.14.0 (MIT/Apache-2.0)
 Authors: Sean Bowe <ewillbefull@gmail.com>, Jack Grigg <jack@z.cash>
@@ -1060,11 +950,6 @@ Authors: Amanieu d'Antras <amanieu@gmail.com>
 Source: https://crates.io/api/v1/crates/hashbrown/0.14.5/download
 License texts: a60eea817514, ff8f68cb076c
 
-hashbrown 0.15.5 (MIT OR Apache-2.0)
-Authors: Amanieu d'Antras <amanieu@gmail.com>
-Source: https://crates.io/api/v1/crates/hashbrown/0.15.5/download
-License texts: a60eea817514, ff8f68cb076c
-
 hashbrown 0.16.1 (MIT OR Apache-2.0)
 Authors: Amanieu d'Antras <amanieu@gmail.com>
 Source: https://crates.io/api/v1/crates/hashbrown/0.16.1/download
@@ -1073,31 +958,6 @@ License texts: a60eea817514, ff8f68cb076c
 hashbrown 0.17.1 (MIT OR Apache-2.0)
 Source: https://crates.io/api/v1/crates/hashbrown/0.17.1/download
 License texts: a60eea817514, ff8f68cb076c
-
-hayro-ccitt 0.3.0 (Apache-2.0 OR MIT)
-Authors: Laurenz Stampfl <laurenz.stampfl@gmail.com>
-Source: https://crates.io/api/v1/crates/hayro-ccitt/0.3.0/download
-License texts: a6cba85bc92e, c945f59ea69b
-
-hayro-ccitt 0.4.0 (Apache-2.0 OR MIT)
-Authors: Laurenz Stampfl <laurenz.stampfl@gmail.com>
-Source: https://crates.io/api/v1/crates/hayro-ccitt/0.4.0/download
-License texts: a6cba85bc92e, c945f59ea69b
-
-hayro-jbig2 0.3.0 (Apache-2.0 OR MIT)
-Authors: Laurenz Stampfl <laurenz.stampfl@gmail.com>
-Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
-License texts: a6cba85bc92e, c945f59ea69b
-
-hayro-jbig2 0.3.1 (Apache-2.0 OR MIT)
-Authors: Laurenz Stampfl <laurenz.stampfl@gmail.com>
-Source: https://crates.io/api/v1/crates/hayro-jbig2/0.3.1/download
-License texts: a6cba85bc92e, c945f59ea69b
-
-hayro-jpeg2000 0.3.5 (Apache-2.0 OR MIT)
-Authors: Laurenz Stampfl <laurenz.stampfl@gmail.com>
-Source: https://crates.io/api/v1/crates/hayro-jpeg2000/0.3.5/download
-License texts: a6cba85bc92e, c945f59ea69b
 
 hayro-syntax 0.7.2 (Apache-2.0 OR MIT)
 Authors: Laurenz Stampfl <laurenz.stampfl@gmail.com>
@@ -1384,12 +1244,12 @@ License texts: 23f18e03dc49, a60eea817514
 
 krilla 0.8.2 (MIT OR Apache-2.0)
 Authors: Laurenz Stampfl <laurenz.stampfl@gmail.com>
-Source: https://crates.io/api/v1/crates/krilla/0.8.2/download
+Source: https://github.com/storytold/craft-libs, commit 8fa4db64a9bb943520259ea95331a303ba788f21
 License text from: https://raw.githubusercontent.com/LaurenzV/krilla/3ffdf0588cf98050aad6edba51ca70162e1fb5b5/LICENSE_MIT
 License text from: https://raw.githubusercontent.com/LaurenzV/krilla/3ffdf0588cf98050aad6edba51ca70162e1fb5b5/LICENSE_APACHE
 License text from: https://raw.githubusercontent.com/LaurenzV/krilla/3ffdf0588cf98050aad6edba51ca70162e1fb5b5/NOTICE.md
-krilla's published crate leaves out its license texts; these are its repository's at the crate's commit 3ffdf058, with its NOTICE, which lists code adapted from resvg (MPL-2.0), typst, svg2pdf and vello (Apache-2.0).
-License texts: 6c9b0669daae, 6ca55b1b7779, c71d239df917
+Built from craft-libs' patched copy of krilla 0.8.2 (vendor/krilla), which leaves out krilla's license texts, as the published crate does; these are krilla's own at its commit 3ffdf058, with its NOTICE, which lists code adapted from resvg (MPL-2.0), typst, svg2pdf and vello (Apache-2.0), next to craft-libs' texts.
+License texts: 2f42c0cafc8a, 45cb3c053c8b, 6c9b0669daae, 6ca55b1b7779, 796685e4e469, a6cba85bc92e, c71d239df917
 
 kurbo 0.11.3 (Apache-2.0 OR MIT)
 Authors: Raph Levien <raph.levien@gmail.com>
@@ -1473,11 +1333,6 @@ lsp-types 0.95.1 (MIT)
 Authors: Markus Westerlind <marwes91@gmail.com>, Bruno Medeiros <bruno.do.medeiros@gmail.com>
 Source: https://crates.io/api/v1/crates/lsp-types/0.95.1/download
 License texts: 09af4d3461f4
-
-md-5 0.10.6 (MIT OR Apache-2.0)
-Authors: RustCrypto Developers
-Source: https://crates.io/api/v1/crates/md-5/0.10.6/download
-License texts: a9040321c371, b4eb00df6e2a
 
 md5 0.8.1 (Apache-2.0 OR MIT)
 Authors: Daniel McKenna <danielmckenna93@gmail.com>, Ivan Ukhov <ivan.ukhov@gmail.com>, Kamal Ahmad <shibe@openmailbox.org>, Konstantin Stepanov <milezv@gmail.com>, Lukas Kalbertodt <lukas.kalbertodt@gmail.com>, Nathan Musoke <nathan.musoke@gmail.com>, Scott Mabin <scott@mabez.dev>, Tony Arcieri <bascule@gmail.com>, Wim de With <register@dewith.io>, Yosef Dinerstein <yosefdi@gmail.com>
@@ -1620,15 +1475,6 @@ License text from: https://raw.githubusercontent.com/madsmtm/objc2/ee9a7ada2131f
 objc2's pinned commit has only LICENSE.md, which names the licenses; upstream added the license texts in madsmtm/objc2#826 (commit ee9a7ada), and those are attached here.
 License texts: 7f976f7e9cb2, f6a2e783669a
 
-objc2-io-surface 0.3.2 (Zlib OR Apache-2.0 OR MIT)
-Source: https://crates.io/api/v1/crates/objc2-io-surface/0.3.2/download
-License text from: https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md
-License text from: https://raw.githubusercontent.com/madsmtm/objc2/ee9a7ada2131f5944b8750428e265c15632f2a19/LICENSE-MIT.txt
-License text from: https://raw.githubusercontent.com/madsmtm/objc2/ee9a7ada2131f5944b8750428e265c15632f2a19/LICENSE-ZLIB.txt
-License text from: https://raw.githubusercontent.com/madsmtm/objc2/ee9a7ada2131f5944b8750428e265c15632f2a19/LICENSE-APACHE.txt
-objc2's pinned commit has only LICENSE.md, which names the licenses; upstream added the license texts in madsmtm/objc2#826 (commit ee9a7ada), and those are attached here.
-License texts: 73ddf18ff857, 7f976f7e9cb2, f6a2e783669a, fced3e7fedc2
-
 objc2-metal 0.3.2 (Zlib OR Apache-2.0 OR MIT)
 Source: https://crates.io/api/v1/crates/objc2-metal/0.3.2/download
 License text from: https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md
@@ -1720,11 +1566,6 @@ parley_data 0.11.1 (Apache-2.0 OR MIT)
 Source: https://crates.io/api/v1/crates/parley_data/0.11.1/download
 License texts: 285111f788d3, a60eea817514
 
-password-hash 0.6.1 (MIT OR Apache-2.0)
-Authors: RustCrypto Developers
-Source: https://crates.io/api/v1/crates/password-hash/0.6.1/download
-License texts: a9040321c371, d8c4ab431f20
-
 pbkdf2 0.13.0 (MIT OR Apache-2.0)
 Authors: RustCrypto Developers
 Source: https://crates.io/api/v1/crates/pbkdf2/0.13.0/download
@@ -1748,21 +1589,6 @@ percent-encoding 2.3.2 (MIT OR Apache-2.0)
 Authors: The rust-url developers
 Source: https://crates.io/api/v1/crates/percent-encoding/2.3.2/download
 License texts: a60eea817514, b38f11f60967
-
-phc 0.6.1 (Apache-2.0 OR MIT)
-Authors: RustCrypto Developers
-Source: https://crates.io/api/v1/crates/phc/0.6.1/download
-License texts: 57a4d75c1d09, a9040321c371
-
-phf 0.11.3 (MIT)
-Authors: Steven Fackler <sfackler@gmail.com>
-Source: https://crates.io/api/v1/crates/phf/0.11.3/download
-License texts: 0ab4d106b6fa
-
-phf_shared 0.11.3 (MIT)
-Authors: Steven Fackler <sfackler@gmail.com>
-Source: https://crates.io/api/v1/crates/phf_shared/0.11.3/download
-License texts: 0ab4d106b6fa
 
 photocraft-affinity 0.7.0 (MIT OR Apache-2.0)
 Source: https://github.com/storytold/photocraft.git, commit fd351918e52f31df3f692a063c5db959bc5c9365
@@ -1945,10 +1771,6 @@ Authors: Paul Colomiets <paul@colomiets.name>, Colin Kiegel <kiegel@gmx.de>
 Source: https://crates.io/api/v1/crates/quick-error/2.0.1/download
 License texts: 058f01fe1816, b40930bbcf80
 
-quick-xml 0.38.4 (MIT)
-Source: https://crates.io/api/v1/crates/quick-xml/0.38.4/download
-License texts: f0cf9b1c62bb
-
 quick-xml 0.41.0 (MIT)
 Source: https://crates.io/api/v1/crates/quick-xml/0.41.0/download
 License texts: f0cf9b1c62bb
@@ -1962,33 +1784,6 @@ rand_core 0.10.1 (MIT OR Apache-2.0)
 Authors: The Rand Project Developers
 Source: https://crates.io/api/v1/crates/rand_core/0.10.1/download
 License texts: 6df43f6f4b5d, 8b6e9feec03e, 92b81db30f7a
-
-ratex-font 0.1.14 (MIT)
-Source: https://crates.io/api/v1/crates/ratex-font/0.1.14/download
-License text from: https://raw.githubusercontent.com/erweixin/RaTeX/08cae05377938391117913ca4f278e6a3ffb6a8a/LICENSE
-License text from: https://raw.githubusercontent.com/KaTeX/KaTeX/fbbea3573439d51e6568356f5886053b111b1f88/LICENSE
-Its tables of glyph metrics and math constants follow KaTeX's fontMetrics data (MIT, attached here); the crate holds numbers only, no font file.
-License texts: 766ccc1f306c, f65e10eaa978
-
-ratex-layout 0.1.14 (MIT)
-Source: https://crates.io/api/v1/crates/ratex-layout/0.1.14/download
-License text from: https://raw.githubusercontent.com/erweixin/RaTeX/08cae05377938391117913ca4f278e6a3ffb6a8a/LICENSE
-License texts: f65e10eaa978
-
-ratex-lexer 0.1.14 (MIT)
-Source: https://crates.io/api/v1/crates/ratex-lexer/0.1.14/download
-License text from: https://raw.githubusercontent.com/erweixin/RaTeX/08cae05377938391117913ca4f278e6a3ffb6a8a/LICENSE
-License texts: f65e10eaa978
-
-ratex-parser 0.1.14 (MIT)
-Source: https://crates.io/api/v1/crates/ratex-parser/0.1.14/download
-License text from: https://raw.githubusercontent.com/erweixin/RaTeX/08cae05377938391117913ca4f278e6a3ffb6a8a/LICENSE
-License texts: f65e10eaa978
-
-ratex-types 0.1.14 (MIT)
-Source: https://crates.io/api/v1/crates/ratex-types/0.1.14/download
-License text from: https://raw.githubusercontent.com/erweixin/RaTeX/08cae05377938391117913ca4f278e6a3ffb6a8a/LICENSE
-License texts: f65e10eaa978
 
 raw-cpuid 11.6.0 (MIT)
 Authors: Gerd Zellweger <mail@gerdzellweger.com>
@@ -2041,11 +1836,6 @@ License texts: 6485b8ed310d, a60eea817514
 regex-automata 0.4.18 (MIT OR Apache-2.0)
 Authors: The Rust Project Developers, Andrew Gallant <jamslam@gmail.com>
 Source: https://crates.io/api/v1/crates/regex-automata/0.4.18/download
-License texts: 6485b8ed310d, a60eea817514
-
-regex-lite 0.1.9 (MIT OR Apache-2.0)
-Authors: The Rust Project Developers, Andrew Gallant <jamslam@gmail.com>
-Source: https://crates.io/api/v1/crates/regex-lite/0.1.9/download
 License texts: 6485b8ed310d, a60eea817514
 
 regex-syntax 0.8.11 (MIT OR Apache-2.0)
@@ -2189,16 +1979,6 @@ serde_json 1.0.154 (MIT OR Apache-2.0)
 Source: https://crates.io/api/v1/crates/serde_json/1.0.154/download
 License texts: 23f18e03dc49, 62c7a1e35f56
 
-serdect 0.4.3 (Apache-2.0 OR MIT)
-Authors: RustCrypto Developers
-Source: https://crates.io/api/v1/crates/serdect/0.4.3/download
-License texts: 2ca999604362, c71d239df917
-
-sha1 0.10.7 (MIT OR Apache-2.0)
-Authors: RustCrypto Developers
-Source: https://crates.io/api/v1/crates/sha1/0.10.7/download
-License texts: a9040321c371, b4eb00df6e2a
-
 sha1 0.11.0 (MIT OR Apache-2.0)
 Authors: RustCrypto Developers
 Source: https://crates.io/api/v1/crates/sha1/0.11.0/download
@@ -2218,11 +1998,6 @@ shake 0.1.0 (MIT OR Apache-2.0)
 Authors: RustCrypto Developers
 Source: https://crates.io/api/v1/crates/shake/0.1.0/download
 License texts: 083cb05a34eb, a9040321c371
-
-signal-hook-registry 1.4.8 (MIT OR Apache-2.0)
-Authors: Michal 'vorner' Vaner <vorner@vorner.cz>, Masaki Hara <ackie.h.gmai@gmail.com>
-Source: https://crates.io/api/v1/crates/signal-hook-registry/1.4.8/download
-License texts: 503558bfefe6, a60eea817514
 
 signature 3.0.0 (Apache-2.0 OR MIT)
 Authors: RustCrypto Developers
@@ -2346,11 +2121,6 @@ Authors: Yevhenii Reizner <razrfalcon@gmail.com>
 Source: https://crates.io/api/v1/crates/strict-num/0.1.1/download
 License texts: 3085885678bb
 
-string-interner 0.19.0 (MIT/Apache-2.0)
-Authors: Robbepop
-Source: https://crates.io/api/v1/crates/string-interner/0.19.0/download
-License texts: 1129d26272a0, 7f304506d28a
-
 strum 0.27.2 (MIT)
 Authors: Peter Glotfelty <peter.glotfelty@microsoft.com>
 Source: https://crates.io/api/v1/crates/strum/0.27.2/download
@@ -2449,11 +2219,6 @@ symphonia-utils-xiph 0.5.5 (MPL-2.0)
 Authors: Philip Deljanov <philip.deljanov@gmail.com>
 Source: https://crates.io/api/v1/crates/symphonia-utils-xiph/0.5.5/download
 License texts: 1f256ecad192
-
-thiserror 1.0.69 (MIT OR Apache-2.0)
-Authors: David Tolnay <dtolnay@gmail.com>
-Source: https://crates.io/api/v1/crates/thiserror/1.0.69/download
-License texts: 23f18e03dc49, 62c7a1e35f56
 
 thiserror 2.0.21 (MIT OR Apache-2.0)
 Authors: David Tolnay <dtolnay@gmail.com>
@@ -2663,11 +2428,6 @@ unicode-linebreak 0.1.5 (Apache-2.0)
 Authors: Axel Forsman <axelsfor@gmail.com>
 Source: https://crates.io/api/v1/crates/unicode-linebreak/0.1.5/download
 License texts: c71d239df917
-
-unicode-normalization 0.1.26 ((MIT OR Apache-2.0) AND Unicode-3.0)
-Authors: kwantam <kwantam@gmail.com>, Manish Goregaokar <manishsmail@gmail.com>
-Source: https://crates.io/api/v1/crates/unicode-normalization/0.1.26/download
-License texts: 23860c2a7b5d, 7b63ecd5f190, a60eea817514, f7db81051789
 
 unicode-properties 0.1.4 (MIT/Apache-2.0)
 Authors: Charles Lew <crlf0710@gmail.com>, Manish Goregaokar <manishsmail@gmail.com>
@@ -2990,9 +2750,9 @@ License texts: c71d239df917
 
 senko-decks-engine 0.1.0 (GPL-3.0-only)
 Source: Senko's own code (GPL-3.0-only)
-Senko's crate. It includes code adapted from DeckCraft (https://github.com/storytold/deckcraft.git, commit 0ec0cc5e815caea982a7deec51bc437f3ba187ad),
+Senko's crate. It includes code adapted from DeckCraft (https://github.com/storytold/deckcraft.git, commit 99f845c691382f9d6e38d224cd19b617ac49096d),
 used under MIT OR Apache-2.0 and taken under MIT. DeckCraft's texts are listed here.
-License texts: 66d91e91286e, 77b755b4c3c7, 90e96fef5694, a6cba85bc92e
+License texts: 90e96fef5694, a6cba85bc92e, c395395d1282, ffb327238bcb
 
 senko-images-engine 0.1.0 (GPL-3.0-only)
 Source: Senko's own code (GPL-3.0-only)
@@ -3141,7 +2901,7 @@ License texts: fc257de83c44
 Build-time crates
 =================
 
-These 45 crates (procedural macros, build scripts and what they need) run only while
+These 40 crates (procedural macros, build scripts and what they need) run only while
 libsenko_core is compiled. None of their code is in the apps; they are listed for completeness.
 
 autocfg 1.5.1 (Apache-2.0 OR MIT)
@@ -3232,16 +2992,6 @@ Authors: David Tolnay <dtolnay@gmail.com>
 Source: https://crates.io/api/v1/crates/paste/1.0.15/download
 License texts: 23f18e03dc49, 62c7a1e35f56
 
-phf_generator 0.11.3 (MIT)
-Authors: Steven Fackler <sfackler@gmail.com>
-Source: https://crates.io/api/v1/crates/phf_generator/0.11.3/download
-License texts: 0ab4d106b6fa
-
-phf_macros 0.11.3 (MIT)
-Authors: Steven Fackler <sfackler@gmail.com>
-Source: https://crates.io/api/v1/crates/phf_macros/0.11.3/download
-License texts: 0ab4d106b6fa
-
 pkg-config 0.3.34 (MIT OR Apache-2.0)
 Authors: Alex Crichton <alex@alexcrichton.com>
 Source: https://crates.io/api/v1/crates/pkg-config/0.3.34/download
@@ -3256,16 +3006,6 @@ quote 1.0.47 (MIT OR Apache-2.0)
 Authors: David Tolnay <dtolnay@gmail.com>
 Source: https://crates.io/api/v1/crates/quote/1.0.47/download
 License texts: 23f18e03dc49, 62c7a1e35f56
-
-rand 0.8.8 (MIT OR Apache-2.0)
-Authors: The Rand Project Developers, The Rust Project Developers
-Source: https://crates.io/api/v1/crates/rand/0.8.8/download
-License texts: 209fbbe0ad52, 35242e7a83f6, 90eb64f0279b
-
-rand_core 0.6.4 (MIT OR Apache-2.0)
-Authors: The Rand Project Developers, The Rust Project Developers
-Source: https://crates.io/api/v1/crates/rand_core/0.6.4/download
-License texts: 209fbbe0ad52, 6df43f6f4b5d, 90eb64f0279b
 
 rustc_version 0.4.1 (MIT OR Apache-2.0)
 Source: https://crates.io/api/v1/crates/rustc_version/0.4.1/download
@@ -3315,11 +3055,6 @@ synstructure 0.14.0 (MIT)
 Authors: Nika Layzell <nika@thelayzells.com>
 Source: https://crates.io/api/v1/crates/synstructure/0.14.0/download
 License texts: 219920e865ee
-
-thiserror-impl 1.0.69 (MIT OR Apache-2.0)
-Authors: David Tolnay <dtolnay@gmail.com>
-Source: https://crates.io/api/v1/crates/thiserror-impl/1.0.69/download
-License texts: 23f18e03dc49, 62c7a1e35f56
 
 thiserror-impl 2.0.21 (MIT OR Apache-2.0)
 Authors: David Tolnay <dtolnay@gmail.com>
@@ -4734,30 +4469,6 @@ Permission is granted to anyone to use this software for any purpose, including 
 3. This notice may not be removed or altered from any source distribution.
 
 ------------------------------------------------------------------------
-License text 0ab4d106b6fa
-------------------------------------------------------------------------
-The MIT License (MIT)
-
-Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
-FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
-COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
-IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
-CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------
 License text 0b28172679e0
 ------------------------------------------------------------------------
 Copyright (c) 2018 The Servo Project Developers
@@ -4974,25 +4685,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
-
-------------------------------------------------------------------------
-License text 1129d26272a0
-------------------------------------------------------------------------
-APACHE License
-
-Copyright 2020 Robin Freyler
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-    http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
 
 ------------------------------------------------------------------------
 License text 11789f45bb18
@@ -5319,211 +5011,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------
-License text 15b3f2c71c37
-------------------------------------------------------------------------
-                              Apache License
-                        Version 2.0, January 2004
-                     http://www.apache.org/licenses/
-
-TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
-
-1. Definitions.
-
-   "License" shall mean the terms and conditions for use, reproduction,
-   and distribution as defined by Sections 1 through 9 of this document.
-
-   "Licensor" shall mean the copyright owner or entity authorized by
-   the copyright owner that is granting the License.
-
-   "Legal Entity" shall mean the union of the acting entity and all
-   other entities that control, are controlled by, or are under common
-   control with that entity. For the purposes of this definition,
-   "control" means (i) the power, direct or indirect, to cause the
-   direction or management of such entity, whether by contract or
-   otherwise, or (ii) ownership of fifty percent (50%) or more of the
-   outstanding shares, or (iii) beneficial ownership of such entity.
-
-   "You" (or "Your") shall mean an individual or Legal Entity
-   exercising permissions granted by this License.
-
-   "Source" form shall mean the preferred form for making modifications,
-   including but not limited to software source code, documentation
-   source, and configuration files.
-
-   "Object" form shall mean any form resulting from mechanical
-   transformation or translation of a Source form, including but
-   not limited to compiled object code, generated documentation,
-   and conversions to other media types.
-
-   "Work" shall mean the work of authorship, whether in Source or
-   Object form, made available under the License, as indicated by a
-   copyright notice that is included in or attached to the work
-   (an example is provided in the Appendix below).
-
-   "Derivative Works" shall mean any work, whether in Source or Object
-   form, that is based on (or derived from) the Work and for which the
-   editorial revisions, annotations, elaborations, or other modifications
-   represent, as a whole, an original work of authorship. For the purposes
-   of this License, Derivative Works shall not include works that remain
-   separable from, or merely link (or bind by name) to the interfaces of,
-   the Work and Derivative Works thereof.
-
-   "Contribution" shall mean any work of authorship, including
-   the original version of the Work and any modifications or additions
-   to that Work or Derivative Works thereof, that is intentionally
-   submitted to Licensor for inclusion in the Work by the copyright owner
-   or by an individual or Legal Entity authorized to submit on behalf of
-   the copyright owner. For the purposes of this definition, "submitted"
-   means any form of electronic, verbal, or written communication sent
-   to the Licensor or its representatives, including but not limited to
-   communication on electronic mailing lists, source code control systems,
-   and issue tracking systems that are managed by, or on behalf of, the
-   Licensor for the purpose of discussing and improving the Work, but
-   excluding communication that is conspicuously marked or otherwise
-   designated in writing by the copyright owner as "Not a Contribution."
-
-   "Contributor" shall mean Licensor and any individual or Legal Entity
-   on behalf of whom a Contribution has been received by Licensor and
-   subsequently incorporated within the Work.
-
-2. Grant of Copyright License. Subject to the terms and conditions of
-   this License, each Contributor hereby grants to You a perpetual,
-   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-   copyright license to reproduce, prepare Derivative Works of,
-   publicly display, publicly perform, sublicense, and distribute the
-   Work and such Derivative Works in Source or Object form.
-
-3. Grant of Patent License. Subject to the terms and conditions of
-   this License, each Contributor hereby grants to You a perpetual,
-   worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-   (except as stated in this section) patent license to make, have made,
-   use, offer to sell, sell, import, and otherwise transfer the Work,
-   where such license applies only to those patent claims licensable
-   by such Contributor that are necessarily infringed by their
-   Contribution(s) alone or by combination of their Contribution(s)
-   with the Work to which such Contribution(s) was submitted. If You
-   institute patent litigation against any entity (including a
-   cross-claim or counterclaim in a lawsuit) alleging that the Work
-   or a Contribution incorporated within the Work constitutes direct
-   or contributory patent infringement, then any patent licenses
-   granted to You under this License for that Work shall terminate
-   as of the date such litigation is filed.
-
-4. Redistribution. You may reproduce and distribute copies of the
-   Work or Derivative Works thereof in any medium, with or without
-   modifications, and in Source or Object form, provided that You
-   meet the following conditions:
-
-   (a) You must give any other recipients of the Work or
-       Derivative Works a copy of this License; and
-
-   (b) You must cause any modified files to carry prominent notices
-       stating that You changed the files; and
-
-   (c) You must retain, in the Source form of any Derivative Works
-       that You distribute, all copyright, patent, trademark, and
-       attribution notices from the Source form of the Work,
-       excluding those notices that do not pertain to any part of
-       the Derivative Works; and
-
-   (d) If the Work includes a "NOTICE" text file as part of its
-       distribution, then any Derivative Works that You distribute must
-       include a readable copy of the attribution notices contained
-       within such NOTICE file, excluding those notices that do not
-       pertain to any part of the Derivative Works, in at least one
-       of the following places: within a NOTICE text file distributed
-       as part of the Derivative Works; within the Source form or
-       documentation, if provided along with the Derivative Works; or,
-       within a display generated by the Derivative Works, if and
-       wherever such third-party notices normally appear. The contents
-       of the NOTICE file are for informational purposes only and
-       do not modify the License. You may add Your own attribution
-       notices within Derivative Works that You distribute, alongside
-       or as an addendum to the NOTICE text from the Work, provided
-       that such additional attribution notices cannot be construed
-       as modifying the License.
-
-   You may add Your own copyright statement to Your modifications and
-   may provide additional or different license terms and conditions
-   for use, reproduction, or distribution of Your modifications, or
-   for any such Derivative Works as a whole, provided Your use,
-   reproduction, and distribution of the Work otherwise complies with
-   the conditions stated in this License.
-
-5. Submission of Contributions. Unless You explicitly state otherwise,
-   any Contribution intentionally submitted for inclusion in the Work
-   by You to the Licensor shall be under the terms and conditions of
-   this License, without any additional terms or conditions.
-   Notwithstanding the above, nothing herein shall supersede or modify
-   the terms of any separate license agreement you may have executed
-   with Licensor regarding such Contributions.
-
-6. Trademarks. This License does not grant permission to use the trade
-   names, trademarks, service marks, or product names of the Licensor,
-   except as required for reasonable and customary use in describing the
-   origin of the Work and reproducing the content of the NOTICE file.
-
-7. Disclaimer of Warranty. Unless required by applicable law or
-   agreed to in writing, Licensor provides the Work (and each
-   Contributor provides its Contributions) on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
-   implied, including, without limitation, any warranties or conditions
-   of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
-   PARTICULAR PURPOSE. You are solely responsible for determining the
-   appropriateness of using or redistributing the Work and assume any
-   risks associated with Your exercise of permissions under this License.
-
-8. Limitation of Liability. In no event and under no legal theory,
-   whether in tort (including negligence), contract, or otherwise,
-   unless required by applicable law (such as deliberate and grossly
-   negligent acts) or agreed to in writing, shall any Contributor be
-   liable to You for damages, including any direct, indirect, special,
-   incidental, or consequential damages of any character arising as a
-   result of this License or out of the use or inability to use the
-   Work (including but not limited to damages for loss of goodwill,
-   work stoppage, computer failure or malfunction, or any and all
-   other commercial damages or losses), even if such Contributor
-   has been advised of the possibility of such damages.
-
-9. Accepting Warranty or Additional Liability. While redistributing
-   the Work or Derivative Works thereof, You may choose to offer,
-   and charge a fee for, acceptance of support, warranty, indemnity,
-   or other liability obligations and/or rights consistent with this
-   License. However, in accepting such obligations, You may act only
-   on Your own behalf and on Your sole responsibility, not on behalf
-   of any other Contributor, and only if You agree to indemnify,
-   defend, and hold each Contributor harmless for any liability
-   incurred by, or claims asserted against, such Contributor by reason
-   of your accepting any such warranty or additional liability.
-
-END OF TERMS AND CONDITIONS
-
-APPENDIX: How to apply the Apache License to your work.
-
-   To apply the Apache License to your work, attach the following
-   boilerplate notice, with the fields enclosed by brackets "[]"
-   replaced with your own identifying information. (Don't include
-   the brackets!)  The text should be enclosed in the appropriate
-   comment syntax for the file format. We also recommend that a
-   file or class name and description of purpose be included on the
-   same "printed page" as the copyright notice for easier
-   identification within third-party archives.
-
-Copyright 2017 Gulshan Singh
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
-
-   http://www.apache.org/licenses/LICENSE-2.0
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
 
 ------------------------------------------------------------------------
 License text 16692e8cee4a
@@ -7323,31 +6810,6 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-License text 2ca999604362
-------------------------------------------------------------------------
-MIT License
-
-Copyright (c) 2022-2025 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------
 License text 2cdce1ff4ca8
 ------------------------------------------------------------------------
 The MIT License (MIT)
@@ -7781,35 +7243,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-------------------------------------------------------------------------
-License text 3521672491a3
-------------------------------------------------------------------------
-Copyright (c) 2021 RustCrypto Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
 License text 35242e7a83f6
@@ -8407,36 +7840,6 @@ have been licensed under extremely permissive terms.
 Copyright notices are retained in src/* files where relevant.
 
 ------------------------------------------------------------------------
-License text 39bec22df752
-------------------------------------------------------------------------
-Copyright (c) 2017-2024 The RustCrypto Project Developers
-Copyright (c) 2017 Gulshan Singh, Antoni Boucher, Artyom Pavlov
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------
 License text 3a7c3f0b887a
 ------------------------------------------------------------------------
 The MIT License (MIT)
@@ -8683,31 +8086,6 @@ conflicts with the conditions of the GPLv2, you may retroactively and
 prospectively choose to deem waived or otherwise exclude such Section(s) of
 the License, but only in their entirety and only with respect to the Combined
 Software.
-
-------------------------------------------------------------------------
-License text 3bc70e239e91
-------------------------------------------------------------------------
-The MIT License
-
-Copyright 2015 The Fancy Regex Authors.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 
 ------------------------------------------------------------------------
 License text 3c125f249fc6
@@ -9737,35 +9115,6 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-License text 503558bfefe6
-------------------------------------------------------------------------
-Copyright (c) 2017 tokio-jsonrpc developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------
 License text 508a77d2e7b5
 ------------------------------------------------------------------------
 MIT License
@@ -10324,6 +9673,54 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
+
+------------------------------------------------------------------------
+License text 56b465eebb50
+------------------------------------------------------------------------
+# Asset attribution
+
+Every non-code asset in this repository (images, icons, fonts, example files, presets) is listed here with its author, source and licence. `cargo xtask assets` (part of `cargo xtask ci`) fails if an asset file is missing from this table.
+
+**Policy (mandatory):** GridCraft contains **no Microsoft, Adobe, Avid or Autodesk iconography, images, artwork, fonts, templates, themes, table styles or sample files**. Every asset is original work by GridCraft contributors or third-party material under an open licence (OSI open source, public domain / CC0, or Creative Commons that allows redistribution). Screenshots of Microsoft software are never committed. Font files are not added here: shared fonts live in [storytold/craft-fonts](https://github.com/storytold/craft-fonts), an optional build input (`CRAFT_FONTS_DIR`). The one exception is the ArtCraft brand files in `docs/brand/`: ArtCraft trademarks, not open source, used under `docs/brand/LICENSE-brand.txt`.
+
+Generated-in-code art is original and has no file to list: the UI icon set (`crates/ui-egui/src/icons.rs`), themes (`crates/engine/src/cmd/view.rs`), cell styles (`crates/engine/src/cmd/format.rs`), table styles (`crates/engine/src/tables.rs`), chart palettes and the sample workbooks (`crates/engine/src/sample.rs`).
+
+| Asset | Author | Source | Licence | Notes |
+|---|---|---|---|---|
+| `docs/brand/artcraft-logo.svg` | ArtCraft Team | craftrules `assets/brand/` | ArtCraft brand terms (`docs/brand/LICENSE-brand.txt`) | Trademark, not open source |
+| `docs/brand/artcraft-logo.png` | ArtCraft Team | craftrules `assets/brand/` | ArtCraft brand terms | Trademark |
+| `docs/brand/artcraft-logo-white.svg` | ArtCraft Team | craftrules `assets/brand/` | ArtCraft brand terms | Trademark |
+| `docs/brand/artcraft-logo-white.png` | ArtCraft Team | craftrules `assets/brand/` | ArtCraft brand terms | Trademark |
+| `docs/brand/artcraft-mark.svg` | ArtCraft Team | craftrules `assets/brand/` | ArtCraft brand terms | Trademark |
+| `docs/brand/artcraft-mark.png` | ArtCraft Team | craftrules `assets/brand/` | ArtCraft brand terms | Trademark |
+| `docs/brand/artcraft-mark-black.svg` | ArtCraft Team | craftrules `assets/brand/` | ArtCraft brand terms | Trademark |
+| `docs/brand/artcraft-mark-black.png` | ArtCraft Team | craftrules `assets/brand/` | ArtCraft brand terms | Trademark |
+| `docs/brand/LICENSE-brand.txt` | (licence text) | craftrules | — | |
+| `assets/app-icon/gridcraft.svg` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | PLACEHOLDER app icon (ledger page); replaced by the owner's creature art later |
+| `packaging/macos/dmg/background.svg` | @XusBadia | original (hand-written SVG, derived from the GridCraft app icon `assets/app-icon/gridcraft.svg`, referenced via `<image>`, not copied; text is outlined glyph paths; `packaging/macos/dmg/generate.py` renders it to `background.tiff`) | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | GridCraft macOS DMG window background for the Finder window; added 2026-10-08 |
+| `packaging/macos/dmg/background.tiff` | @XusBadia | Rendered from `packaging/macos/dmg/background.svg` by `packaging/macos/dmg/generate.py` | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | 1x + 2x HiDPI TIFF for the macOS DMG window; includes the app icon (see its row) and LittleCMS's built-in sRGB profile ("No copyright, use freely") |
+| `assets/app-icon/gridcraft-1024.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, rendered from gridcraft.svg |
+| `assets/app-icon/gridcraft-macos-512.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, macOS grid render |
+| `assets/app-icon/gridcraft.icns` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, macOS bundle icon |
+| `assets/app-icon/gridcraft.ico` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Windows exe icon |
+| `assets/app-icon/hicolor/16x16/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
+| `assets/app-icon/hicolor/24x24/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
+| `assets/app-icon/hicolor/32x32/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
+| `assets/app-icon/hicolor/48x48/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
+| `assets/app-icon/hicolor/64x64/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
+| `assets/app-icon/hicolor/128x128/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
+| `assets/app-icon/hicolor/256x256/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
+| `assets/app-icon/hicolor/512x512/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
+| `assets/app-icon/hicolor/scalable/apps/ai.storyteller.gridcraft.svg` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, copy of gridcraft.svg |
+| `assets/app-icon/README.md` | GridCraft contributors | original | MIT OR Apache-2.0 | Icon documentation |
+| `assets/app-icon/LICENSE.txt` | (licence text) | original | — | Licence of the app icon files |
+| `docs/images/hero-sales.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
+| `docs/images/budget.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
+| `docs/images/grades-formulas.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
+| `docs/images/dark-insert.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
+| `docs/images/pivot.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
+| `docs/images/format-chart.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
+| `docs/images/page-break.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
 
 ------------------------------------------------------------------------
 License text 5734ed989dfc
@@ -11011,64 +10408,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------
-License text 66d91e91286e
-------------------------------------------------------------------------
-# Attribution
-
-Every asset DeckCraft includes, bundles, embeds at build time or shows in its documentation, with
-its author, source and licence. The policy is in [AGENTS.md](AGENTS.md) §1. `cargo xtask assets`
-fails if a file under `assets/`, `docs/images/` or `docs/brand/` is missing from this table.
-
-DeckCraft contains **no Microsoft, Adobe, Avid or Autodesk iconography, images, fonts, themes,
-templates or other assets**. Its themes, colour schemes, layouts, preset-shape geometry, sample
-deck and UI icons are original work of the DeckCraft contributors (drawn or generated in code).
-
-## In this repository
-
-| Asset | Author | Source | Licence | Used for |
-|---|---|---|---|---|
-| `docs/brand/artcraft-logo.svg`, `docs/brand/artcraft-logo.png` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` (not open source) | README header |
-| `docs/brand/artcraft-logo-white.svg`, `docs/brand/artcraft-logo-white.png` | ArtCraft Team | ArtCraft brand kit | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | README header (dark mode) |
-| `docs/brand/artcraft-mark.svg`, `docs/brand/artcraft-mark.png` | ArtCraft Team | ArtCraft brand kit | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | README footer, About |
-| `docs/brand/artcraft-mark-black.svg`, `docs/brand/artcraft-mark-black.png` | ArtCraft Team | ArtCraft brand kit | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Mark for light backgrounds |
-| `docs/brand/LICENSE-brand.txt` | ArtCraft Team | craftrules `standards/license-files` | — (licence text) | Terms for the ArtCraft marks |
-| `assets/app-icon/deckcraft-1024.png`, `assets/app-icon/hicolor/*/apps/ai.storyteller.deckcraft.png` | DeckCraft contributors | rendered by DeckCraft from `assets/app-icon/icon-source.deckcraft` (shapes only) | MIT OR Apache-2.0 | Placeholder app icon (presentation board) until the mascot icon is drawn |
-| `packaging/macos/dmg/background.svg` | @XusBadia | DeckCraft macOS DMG window background, original work for this repository (2026-10-08), derived from the DeckCraft app icon `assets/app-icon/deckcraft-1024.png` (referenced via `<image>`, not copied); text is outlined Inter / JetBrains Mono glyph paths | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Finder window of the macOS DMG; `packaging/macos/dmg/generate.py` renders it to `background.tiff` |
-| `packaging/macos/dmg/background.tiff` | @XusBadia | Rendered from `packaging/macos/dmg/background.svg` by `packaging/macos/dmg/generate.py` | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | 1x + 2x HiDPI TIFF for the macOS DMG window; includes the app icon (see its row) and LittleCMS's built-in sRGB profile ("No copyright, use freely") |
-| `assets/app-icon/deckcraft.icns`, `assets/app-icon/deckcraft.ico` | DeckCraft contributors | generated from the PNGs above by `packaging/icons.sh` (sips/iconutil, `cargo xtask ico`) | MIT OR Apache-2.0 | macOS and Windows app icons |
-| `assets/app-icon/hicolor/scalable/apps/ai.storyteller.deckcraft.svg` | DeckCraft contributors | the shapes of `assets/app-icon/icon-source.deckcraft` written out as SVG (same coordinates, colours and corner radii) | MIT OR Apache-2.0 | Scalable app icon for Linux desktops (hicolor theme) |
-| `assets/app-icon/icon-source.deckcraft` | DeckCraft contributors | made with `deckcraft-cli run` (see git history) | MIT OR Apache-2.0 | Source of the placeholder icon |
-| `docs/images/editor.png`, `docs/images/shape-format.png`, `docs/images/format-pane.png`, `docs/images/slide-sorter.png`, `docs/images/dark-mode.png`, `docs/images/sample-deck.png` | DeckCraft contributors | Screenshots of DeckCraft and slides rendered by `deckcraft-cli` from the built-in sample deck (original content; Inter font, OFL-1.1) | MIT OR Apache-2.0 | README screenshots |
-| `crates/media/tests/fixtures/tone*` (`tone.mp3`, `.m4a`, `.aac`, `.ogg`, `.opus`, `.flac`, `.wma`, `tone-alac.m4a`) | DeckCraft contributors | synthesised 0.5 s 440 Hz sine, encoded by `crates/media/tests/fixtures/make.sh` (ffmpeg as the encoder only) | CC0-1.0 | Audio decoding tests |
-| `crates/media/tests/fixtures/clip-*` (`clip-h264.mp4`, `clip-h264.mov`, `clip-hevc.mp4`, `clip-vp9.webm`, `clip-av1.mkv`) | DeckCraft contributors | 6 frames of a colour gradient generated by `make.sh` (python3), encoded by ffmpeg (x264 / x265 / libvpx / SVT-AV1 as encoders only) | CC0-1.0 | Video decoding tests |
-| `crates/media/tests/fixtures/make.sh` | DeckCraft contributors | this repository | MIT OR Apache-2.0 | Regenerates the media fixtures |
-
-## Bundled through dependencies
-
-| Asset | Author | Source | Licence | Used for |
-|---|---|---|---|---|
-| Ubuntu Light (`Ubuntu-Light.ttf`, via the `epaint_default_fonts` crate 0.36) | Dalton Maag Ltd for Canonical | https://crates.io/crates/epaint_default_fonts | Ubuntu Font Licence 1.0 | Last-resort text face when no other font is available; UI fallback |
-| Hack Regular, Noto Emoji, emoji-icon-font (via `epaint_default_fonts` / egui) | Source Foundry; Google; Jakub Steiner et al. | https://crates.io/crates/epaint_default_fonts | MIT / Bitstream-Vera, OFL-1.1, MIT | egui UI fallback glyphs |
-
-## Embedded at build time from craft-fonts (`CRAFT_FONTS_DIR`)
-
-Release builds (and local builds with a craft-fonts checkout) embed the fonts listed in
-[craft-fonts](https://github.com/storytold/craft-fonts) `fonts/latin-manifest.txt` and
-`fonts/manifest.txt` (per-file authors, sources, SHA-256 and licences in its
-[ATTRIBUTION.md](https://github.com/storytold/craft-fonts/blob/main/ATTRIBUTION.md)), except the
-families excluded by `crates/fonts/build.rs`:
-
-| Families | Licence | Notes |
-|---|---|---|
-| Inter | OFL-1.1 | Default theme font |
-| Carlito, Caladea | OFL-1.1 | Metric-compatible stand-ins for documents that ask for Calibri / Cambria |
-| Liberation Sans, Serif, Mono | OFL-1.1 | Metric-compatible stand-ins for Arial, Times New Roman, Courier New |
-| Montserrat, Lato, Open Sans, Roboto, Merriweather, Playfair Display, Poppins, Nunito Sans | OFL-1.1 | Theme fonts |
-| BIZ UDPGothic, BIZ UDMincho, Shippori Mincho, Noto Sans Arabic | OFL-1.1 | Japanese and Arabic text |
-
-Web (wasm32) builds embed only Inter Regular/Bold and BIZ UDPGothic Regular.
 
 ------------------------------------------------------------------------
 License text 66e3ee1fa7f9
@@ -13192,31 +12531,6 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-License text 766ccc1f306c
-------------------------------------------------------------------------
-The MIT License (MIT)
-
-Copyright (c) 2013-2020 Khan Academy and other contributors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------
 License text 77257f3d2181
 ------------------------------------------------------------------------
 The MIT License (MIT)
@@ -13265,39 +12579,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-------------------------------------------------------------------------
-License text 77b755b4c3c7
-------------------------------------------------------------------------
-DeckCraft
-Copyright (c) 2026 ArtCraft Team and the DeckCraft contributors.
-Licensed under the MIT License or the Apache License, Version 2.0, at your option
-(LICENSE-MIT, LICENSE-APACHE).
-
-The ArtCraft name, wordmark and logos in docs/brand/ are trademarks of the ArtCraft Team. They are
-not open source and are not covered by the license above; their terms are in
-docs/brand/LICENSE-brand.txt.
-
-Third-party material
-
-This product bundles third-party material under its own licenses, listed below. The per-file
-list (author, source, license) is in ATTRIBUTION.md.
-
-- Ubuntu Light (via the epaint_default_fonts crate) — Ubuntu Font Licence 1.0.
-- Hack, Noto Emoji and the egui emoji icon font (via epaint_default_fonts) — MIT, Bitstream Vera,
-  OFL-1.1.
-- Builds made with craft-fonts (CRAFT_FONTS_DIR; all official releases) embed the fonts listed in
-  ATTRIBUTION.md (Inter, Carlito, Caladea, Liberation, Montserrat, Lato, Open Sans, Roboto,
-  Merriweather, Playfair Display, Poppins, Nunito Sans, BIZ UD, Shippori Mincho, Noto Sans
-  Arabic) under the SIL Open Font License 1.1; their licence texts ship with release packages.
-
-Code dependencies
-
-- symphonia (audio decoding for MP3, AAC, ALAC, FLAC, Vorbis, WAV, AIFF, CAF) is used unmodified
-  under the Mozilla Public License 2.0; its source is available at
-  https://github.com/pdeljanov/Symphonia.
-- The H.264, HEVC, VP9, AV1, Opus, MP4, Matroska and Ogg crates under crates/ are ported from
-  FilmCraft (same owner, MIT OR Apache-2.0).
 
 ------------------------------------------------------------------------
 License text 783f78935cf4
@@ -14334,6 +13615,26 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ------------------------------------------------------------------------
+License text 7c948d5b5663
+------------------------------------------------------------------------
+GridCraft
+Copyright (c) 2026 ArtCraft Team and the GridCraft contributors.
+Licensed under the MIT License or the Apache License, Version 2.0, at your option
+(LICENSE-MIT, LICENSE-APACHE).
+
+The ArtCraft name, wordmark and logos in docs/brand/ are trademarks of the ArtCraft Team. They are
+not open source and are not covered by the license above; their terms are in
+docs/brand/LICENSE-brand.txt.
+
+Third-party material
+
+This product bundles third-party material under its own licenses, listed below. The per-file
+list (author, source, license) is in ATTRIBUTION.md.
+
+None: every bundled asset is original to GridCraft. Builds made with craft-fonts
+(CRAFT_FONTS_DIR) embed the fonts listed in ATTRIBUTION.md under the SIL Open Font License 1.1.
+
+------------------------------------------------------------------------
 License text 7dc1552e88f4
 ------------------------------------------------------------------------
 Copyright (c) 2020 Project Developers
@@ -14389,31 +13690,6 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <http://unlicense.org/>
-
-------------------------------------------------------------------------
-License text 7f304506d28a
-------------------------------------------------------------------------
-MIT License
-
-Copyright (c) 2020 by Robin Freyler
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ------------------------------------------------------------------------
 License text 7f976f7e9cb2
@@ -17535,31 +16811,6 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------
-License text ab499c75a0f0
-------------------------------------------------------------------------
-The MIT License (MIT)
-
-Copyright (c) 2025 Alice Maz, Marshall Pierce
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-
-------------------------------------------------------------------------
 License text ac52b1426250
 ------------------------------------------------------------------------
 MIT License
@@ -17687,35 +16938,6 @@ Permission is granted to anyone to use this software for any purpose, including 
 2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
 
 3. This notice may not be removed or altered from any source distribution.
-
-------------------------------------------------------------------------
-License text ae9baa7beea9
-------------------------------------------------------------------------
-Copyright (c) 2020-2025 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
 License text af59cea35d7f
@@ -18627,37 +17849,6 @@ License text b40930bbcf80
    limitations under the License.
 
 ------------------------------------------------------------------------
-License text b4eb00df6e2a
-------------------------------------------------------------------------
-Copyright (c) 2006-2009 Graydon Hoare
-Copyright (c) 2009-2013 Mozilla Foundation
-Copyright (c) 2016 Artyom Pavlov
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------
 License text b5d978d17cde
 ------------------------------------------------------------------------
 WordCraft
@@ -19218,366 +18409,6 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ------------------------------------------------------------------------
-License text c23f6974c1a3
-------------------------------------------------------------------------
-GridCraft
-Copyright (c) 2026 ArtCraft Team and the GridCraft contributors.
-Licensed under the MIT License or the Apache License, Version 2.0, at your option
-(LICENSE-MIT, LICENSE-APACHE).
-
-The ArtCraft name, wordmark and logos in docs/brand/ are trademarks of the ArtCraft Team. They are
-not open source and are not covered by the license above; their terms are in
-docs/brand/LICENSE-brand.txt.
-
-Third-party material
-
-This product bundles third-party material under its own licenses, listed below. The per-file
-list (author, source, license) is in ATTRIBUTION.md.
-
-GridCraft's original assets and the UI's bundled egui font inputs are listed in ATTRIBUTION.md.
-Builds made with craft-fonts (CRAFT_FONTS_DIR) also embed the fonts listed there under the SIL Open
-Font License 1.1.
-
-
-The UI's egui-icons.ttf subset and emoji-icon-font.ttf fallback are provided by epaint_default_fonts
-and registered through egui's default font definitions. They derive from emoji-icon-font by
-John Slegers, under the MIT License. The subset and full face share the following upstream notice.
-Source: https://github.com/storytold/egui/tree/6d518fc799681571963842f95b55a6b68431b15a/crates/epaint_default_fonts/fonts
-Original: https://github.com/jslegers/emoji-icon-font
-The following text is reproduced verbatim from emoji-icon-font-mit-license.txt:
-
-MIT License
-
-Copyright (c) 2014 John Slegers
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-
-Hack-Regular.ttf is provided by epaint_default_fonts and is egui's bundled monospace face. The
-work is Copyright 2018 Source Foundry Authors and is distributed under the MIT License and the
-Bitstream Vera License. The DejaVu work it derives from was committed to the public domain.
-Source: https://github.com/storytold/egui/tree/6d518fc799681571963842f95b55a6b68431b15a/crates/epaint_default_fonts/fonts
-Upstream: https://github.com/source-foundry/Hack
-The following text is reproduced verbatim from Hack-Regular.txt:
-
-The work in the Hack project is Copyright 2018 Source Foundry Authors and licensed under the MIT License
-
-The work in the DejaVu project was committed to the public domain.
-
-Bitstream Vera Sans Mono Copyright 2003 Bitstream Inc. and licensed under the Bitstream Vera License with Reserved Font Names "Bitstream" and "Vera"
-MIT License
-
-Copyright (c) 2018 Source Foundry Authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
-BITSTREAM VERA LICENSE
-
-Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved. Bitstream Vera is a trademark of Bitstream, Inc.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of the fonts accompanying this license ("Fonts") and associated documentation files (the "Font Software"), to reproduce and distribute the Font Software, including without limitation the rights to use, copy, merge, publish, distribute, and/or sell copies of the Font Software, and to permit persons to whom the Font Software is furnished to do so, subject to the following conditions:
-
-The above copyright and trademark notices and this permission notice shall be included in all copies of one or more of the Font Software typefaces.
-
-The Font Software may be modified, altered, or added to, and in particular the designs of glyphs or characters in the Fonts may be modified and additional glyphs or characters may be added to the Fonts, only if the fonts are renamed to names not containing either the words "Bitstream" or the word "Vera".
-
-This License becomes null and void to the extent applicable to Fonts or Font Software that has been modified and is distributed under the "Bitstream Vera" names.
-
-The Font Software may be sold as part of a larger software package but no copy of one or more of the Font Software typefaces may be sold by itself.
-
-THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL BITSTREAM OR THE GNOME FOUNDATION BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
-
-Except as contained in this notice, the names of Gnome, the Gnome Foundation, and Bitstream Inc., shall not be used in advertising or otherwise to promote the sale, use or other dealings in this Font Software without prior written authorization from the Gnome Foundation or Bitstream Inc., respectively. For further information, contact: fonts at gnome dot org.
-
-NotoEmoji-Regular.ttf is provided by epaint_default_fonts and is enabled by egui's
-monochrome_emoji_fonts feature. It is distributed under the SIL Open Font License, Version 1.1.
-Source: https://github.com/storytold/egui/tree/6d518fc799681571963842f95b55a6b68431b15a/crates/epaint_default_fonts/fonts
-Upstream: https://fonts.google.com/noto/specimen/Noto+Emoji
-The following text is reproduced verbatim from OFL.txt:
-
-This Font Software is licensed under the SIL Open Font License,
-Version 1.1.
-
-This license is copied below, and is also available with a FAQ at:
-http://scripts.sil.org/OFL
-
------------------------------------------------------------
-SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
------------------------------------------------------------
-
-PREAMBLE
-The goals of the Open Font License (OFL) are to stimulate worldwide
-development of collaborative font projects, to support the font
-creation efforts of academic and linguistic communities, and to
-provide a free and open framework in which fonts may be shared and
-improved in partnership with others.
-
-The OFL allows the licensed fonts to be used, studied, modified and
-redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded,
-redistributed and/or sold with any software provided that any reserved
-names are not used by derivative works. The fonts and derivatives,
-however, cannot be released under any other type of license. The
-requirement for fonts to remain under this license does not apply to
-any document created using the fonts or their derivatives.
-
-DEFINITIONS
-"Font Software" refers to the set of files released by the Copyright
-Holder(s) under this license and clearly marked as such. This may
-include source files, build scripts and documentation.
-
-"Reserved Font Name" refers to any names specified as such after the
-copyright statement(s).
-
-"Original Version" refers to the collection of Font Software
-components as distributed by the Copyright Holder(s).
-
-"Modified Version" refers to any derivative made by adding to,
-deleting, or substituting -- in part or in whole -- any of the
-components of the Original Version, by changing formats or by porting
-the Font Software to a new environment.
-
-"Author" refers to any designer, engineer, programmer, technical
-writer or other person who contributed to the Font Software.
-
-PERMISSION & CONDITIONS
-Permission is hereby granted, free of charge, to any person obtaining
-a copy of the Font Software, to use, study, copy, merge, embed,
-modify, redistribute, and sell modified and unmodified copies of the
-Font Software, subject to the following conditions:
-
-1) Neither the Font Software nor any of its individual components, in
-Original or Modified Versions, may be sold by itself.
-
-2) Original or Modified Versions of the Font Software may be bundled,
-redistributed and/or sold with any software, provided that each copy
-contains the above copyright notice and this license. These can be
-included either as stand-alone text files, human-readable headers or
-in the appropriate machine-readable metadata fields within text or
-binary files as long as those fields can be easily viewed by the user.
-
-3) No Modified Version of the Font Software may use the Reserved Font
-Name(s) unless explicit written permission is granted by the
-corresponding Copyright Holder. This restriction only applies to the
-primary font name as presented to the users.
-
-4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
-Software shall not be used to promote, endorse or advertise any
-Modified Version, except to acknowledge the contribution(s) of the
-Copyright Holder(s) and the Author(s) or with their explicit written
-permission.
-
-5) The Font Software, modified or unmodified, in part or in whole,
-must be distributed entirely under this license, and must not be
-distributed under any other license. The requirement for fonts to
-remain under this license does not apply to any document created using
-the Font Software.
-
-TERMINATION
-This license becomes null and void if any of the above conditions are
-not met.
-
-DISCLAIMER
-THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
-OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
-COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
-INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
-DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
-OTHER DEALINGS IN THE FONT SOFTWARE.
-
-Ubuntu-Light.ttf is provided by epaint_default_fonts and is egui's default proportional face. It
-is distributed under the Ubuntu Font Licence, Version 1.0.
-Source: https://github.com/storytold/egui/tree/6d518fc799681571963842f95b55a6b68431b15a/crates/epaint_default_fonts/fonts
-Upstream: https://design.ubuntu.com/font
-The following text is reproduced verbatim from UFL.txt:
-
--------------------------------
-UBUNTU FONT LICENCE Version 1.0
--------------------------------
-
-PREAMBLE
-This licence allows the licensed fonts to be used, studied, modified and
-redistributed freely. The fonts, including any derivative works, can be
-bundled, embedded, and redistributed provided the terms of this licence
-are met. The fonts and derivatives, however, cannot be released under
-any other licence. The requirement for fonts to remain under this
-licence does not require any document created using the fonts or their
-derivatives to be published under this licence, as long as the primary
-purpose of the document is not to be a vehicle for the distribution of
-the fonts.
-
-DEFINITIONS
-"Font Software" refers to the set of files released by the Copyright
-Holder(s) under this licence and clearly marked as such. This may
-include source files, build scripts and documentation.
-
-"Original Version" refers to the collection of Font Software components
-as received under this licence.
-
-"Modified Version" refers to any derivative made by adding to, deleting,
-or substituting -- in part or in whole -- any of the components of the
-Original Version, by changing formats or by porting the Font Software to
-a new environment.
-
-"Copyright Holder(s)" refers to all individuals and companies who have a
-copyright ownership of the Font Software.
-
-"Substantially Changed" refers to Modified Versions which can be easily
-identified as dissimilar to the Font Software by users of the Font
-Software comparing the Original Version with the Modified Version.
-
-To "Propagate" a work means to do anything with it that, without
-permission, would make you directly or secondarily liable for
-infringement under applicable copyright law, except executing it on a
-computer or modifying a private copy. Propagation includes copying,
-distribution (with or without modification and with or without charging
-a redistribution fee), making available to the public, and in some
-countries other activities as well.
-
-PERMISSION & CONDITIONS
-This licence does not grant any rights under trademark law and all such
-rights are reserved.
-
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of the Font Software, to propagate the Font Software, subject to
-the below conditions:
-
-1) Each copy of the Font Software must contain the above copyright
-notice and this licence. These can be included either as stand-alone
-text files, human-readable headers or in the appropriate machine-
-readable metadata fields within text or binary files as long as those
-fields can be easily viewed by the user.
-
-2) The font name complies with the following:
-(a) The Original Version must retain its name, unmodified.
-(b) Modified Versions which are Substantially Changed must be renamed to
-avoid use of the name of the Original Version or similar names entirely.
-(c) Modified Versions which are not Substantially Changed must be
-renamed to both (i) retain the name of the Original Version and (ii) add
-additional naming elements to distinguish the Modified Version from the
-Original Version. The name of such Modified Versions must be the name of
-the Original Version, with "derivative X" where X represents the name of
-the new work, appended to that name.
-
-3) The name(s) of the Copyright Holder(s) and any contributor to the
-Font Software shall not be used to promote, endorse or advertise any
-Modified Version, except (i) as required by this licence, (ii) to
-acknowledge the contribution(s) of the Copyright Holder(s) or (iii) with
-their explicit written permission.
-
-4) The Font Software, modified or unmodified, in part or in whole, must
-be distributed entirely under this licence, and must not be distributed
-under any other licence. The requirement for fonts to remain under this
-licence does not affect any document created using the Font Software,
-except any version of the Font Software extracted from a document
-created using the Font Software may only be distributed under this
-licence.
-
-TERMINATION
-This licence becomes null and void if any of the above conditions are
-not met.
-
-DISCLAIMER
-THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
-EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
-COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
-COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
-INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
-DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
-FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER
-DEALINGS IN THE FONT SOFTWARE.
-
-
-The regional format data in crates/core/src/region.rs (separators, month and weekday names, AM/PM
-words, currency symbols and date order) follows the Unicode Common Locale Data Repository (CLDR),
-read from unicode-org/cldr-json and from ICU's CLDR 48 data, under the Unicode License v3.
-Source: https://github.com/unicode-org/cldr-json
-The following text is reproduced verbatim from cldr-json's LICENSE:
-
-UNICODE LICENSE V3
-
-COPYRIGHT AND PERMISSION NOTICE
-
-Copyright © 2015-2024 Unicode, Inc.
-
-NOTICE TO USER: Carefully read the following legal agreement. BY
-DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
-SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
-TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
-DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
-
-Permission is hereby granted, free of charge, to any person obtaining a
-copy of data files and any associated documentation (the "Data Files") or
-software and any associated documentation (the "Software") to deal in the
-Data Files or Software without restriction, including without limitation
-the rights to use, copy, modify, merge, publish, distribute, and/or sell
-copies of the Data Files or Software, and to permit persons to whom the
-Data Files or Software are furnished to do so, provided that either (a)
-this copyright and permission notice appear with all copies of the Data
-Files or Software, or (b) this copyright and permission notice appear in
-associated Documentation.
-
-THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
-KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
-MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
-THIRD PARTY RIGHTS.
-
-IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
-BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
-OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
-WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
-ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
-FILES OR SOFTWARE.
-
-Except as contained in this notice, the name of a copyright holder shall
-not be used in advertising or otherwise to promote the sale, use or other
-dealings in these Data Files or Software without prior written
-authorization of the copyright holder.
-
-SPDX-License-Identifier: Unicode-3.0
-
-Linux Wayland window decorations
--------------------------------
-sctk-adwaita 0.10.1 (https://github.com/PolyMeilex/sctk-adwaita,
-commit d5f343c45c04d4a026db57f76760819b7325db00) is used by winit on Linux
-for vector window controls. Its title-font features are disabled: no Cantarell
-font is embedded by this dependency and no font file is added to this repo.
-
-sctk-adwaita's MIT licence:
-
-MIT License
-
-Copyright (c) 2022 Bartłomiej Maryńczak
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------
 License text c30152c94a6d
 ------------------------------------------------------------------------
 Copyright Mozilla Foundation
@@ -19622,6 +18453,107 @@ Except as otherwise noted (below and/or in individual files), Rust is
 licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
 <http://www.apache.org/licenses/LICENSE-2.0> or the MIT license
 <LICENSE-MIT> or <http://opensource.org/licenses/MIT>, at your option.
+
+------------------------------------------------------------------------
+License text c395395d1282
+------------------------------------------------------------------------
+# Attribution
+
+Every asset DeckCraft includes, bundles, embeds at build time or shows in its documentation, with
+its author, source and licence. The policy is in [AGENTS.md](AGENTS.md) §1. `cargo xtask assets`
+fails if a file under `assets/`, `docs/images/` or `docs/brand/` is missing from this table.
+
+DeckCraft contains **no Microsoft, Adobe, Avid or Autodesk iconography, images, fonts, themes,
+templates or other assets**. Its themes, colour schemes, layouts, preset-shape geometry, sample
+deck and UI icons are original work of the DeckCraft contributors (drawn or generated in code).
+Icons placed from Insert › Icons are Lucide paths (ISC; Feather-derived icons MIT), not Microsoft
+artwork. The ribbon and menu icons stay original drawings.
+
+## In this repository
+
+| Asset | Author | Source | Licence | Used for |
+|---|---|---|---|---|
+| `docs/brand/artcraft-logo.svg`, `docs/brand/artcraft-logo.png` | ArtCraft Team | ArtCraft brand kit (project owner) | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` (not open source) | README header |
+| `docs/brand/artcraft-logo-white.svg`, `docs/brand/artcraft-logo-white.png` | ArtCraft Team | ArtCraft brand kit | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | README header (dark mode) |
+| `docs/brand/artcraft-mark.svg`, `docs/brand/artcraft-mark.png` | ArtCraft Team | ArtCraft brand kit | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | README footer, About |
+| `docs/brand/artcraft-mark-black.svg`, `docs/brand/artcraft-mark-black.png` | ArtCraft Team | ArtCraft brand kit | ArtCraft trademark, `docs/brand/LICENSE-brand.txt` | Mark for light backgrounds |
+| `docs/brand/LICENSE-brand.txt` | ArtCraft Team | ArtCraft brand kit | — (licence text) | Terms for the ArtCraft marks |
+| `assets/app-icon/deckcraft-1024.png`, `assets/app-icon/hicolor/*/apps/ai.storyteller.deckcraft.png` | DeckCraft contributors | rendered by DeckCraft from `assets/app-icon/icon-source.deckcraft` (shapes only) | MIT OR Apache-2.0 | Placeholder app icon (presentation board) until the mascot icon is drawn |
+| `packaging/macos/dmg/background.svg` | @XusBadia | DeckCraft macOS DMG window background, original work for this repository (2026-10-08), derived from the DeckCraft app icon `assets/app-icon/deckcraft-1024.png` (referenced via `<image>`, not copied); text is outlined Inter / JetBrains Mono glyph paths | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | Finder window of the macOS DMG; `packaging/macos/dmg/generate.py` renders it to `background.tiff` |
+| `packaging/macos/dmg/background.tiff` | @XusBadia | Rendered from `packaging/macos/dmg/background.svg` by `packaging/macos/dmg/generate.py` | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | 1x + 2x HiDPI TIFF for the macOS DMG window; includes the app icon (see its row) and LittleCMS's built-in sRGB profile ("No copyright, use freely") |
+| `assets/app-icon/deckcraft.icns`, `assets/app-icon/deckcraft.ico` | DeckCraft contributors | generated from the PNGs above by `packaging/icons.sh` (sips/iconutil, `cargo xtask ico`) | MIT OR Apache-2.0 | macOS and Windows app icons |
+| `assets/app-icon/deckcraft-nightly*` (`deckcraft-nightly.png`, `deckcraft-nightly-1024.png`, `deckcraft-nightly.ico`, `deckcraft-nightly.icns`) | @skylartaylor | derivative of `assets/app-icon/deckcraft-1024.png` and `assets/app-icon/icon-source.deckcraft`, recoloured in code (background `#f26b1d` → `#a6420c`; foreground, padding and accent bars unchanged; native-size frames area-averaged from the 1024 master); recorded in `assets/app-icon/nightly-provenance.json` | MIT OR Apache-2.0 | DeckCraft Nightly app icon: window/desktop icon, macOS `CFBundleIconFile`, Windows resources and `.ico` |
+| `assets/app-icon/nightly-provenance.json` | @skylartaylor | written alongside the nightly icons above; names their inputs, the recolour method and every output SHA-256 | MIT OR Apache-2.0 | Provenance of the DeckCraft Nightly icons |
+| `assets/app-icon/hicolor/scalable/apps/ai.storyteller.deckcraft.svg` | DeckCraft contributors | the shapes of `assets/app-icon/icon-source.deckcraft` written out as SVG (same coordinates, colours and corner radii) | MIT OR Apache-2.0 | Scalable app icon for Linux desktops (hicolor theme) |
+| `assets/app-icon/icon-source.deckcraft` | DeckCraft contributors | made with `deckcraft-cli run` (see git history) | MIT OR Apache-2.0 | Source of the placeholder icon |
+| `docs/images/editor.png`, `docs/images/shape-format.png`, `docs/images/format-pane.png`, `docs/images/slide-sorter.png`, `docs/images/dark-mode.png`, `docs/images/sample-deck.png` | DeckCraft contributors | Screenshots of DeckCraft and slides rendered by `deckcraft-cli` from the built-in sample deck (original content; Inter font, OFL-1.1) | MIT OR Apache-2.0 | README screenshots |
+| `crates/media/tests/fixtures/tone*` (`tone.mp3`, `.m4a`, `.aac`, `.ogg`, `.opus`, `.flac`, `.wma`, `tone-alac.m4a`) | DeckCraft contributors | synthesised 0.5 s 440 Hz sine, encoded by `crates/media/tests/fixtures/make.sh` (ffmpeg as the encoder only) | CC0-1.0 | Audio decoding tests |
+| `crates/media/tests/fixtures/clip-*` (`clip-h264.mp4`, `clip-h264.mov`, `clip-hevc.mp4`, `clip-vp8.webm`, `clip-vp9.webm`, `clip-av1.mkv`) | DeckCraft contributors | 6 frames of a colour gradient generated by `make.sh` (python3), encoded by ffmpeg (x264 / x265 / libvpx / libvpx-vp9 / SVT-AV1 as encoders only) | CC0-1.0 | Video decoding tests |
+| `crates/media/tests/fixtures/damaged/*` (`ebml-header.mkv`, `ebml-position.webm`, `demux-loop.mp4`, `demux-loop.m4a`) | DeckCraft contributors | the `clip-*` and `tone*` fixtures above with bytes changed by a mutation fuzzer | CC0-1.0 | Damaged media must not panic or hang |
+| `crates/media/tests/fixtures/damaged/*` (`stsc-count.m4a`, `stsz-size.m4a`) | DeckCraft contributors | `tone.m4a` above with bytes changed by a mutation fuzzer | CC0-1.0 | Damaged MP4 sample tables must not abort |
+| `crates/media/tests/fixtures/make.sh` | DeckCraft contributors | this repository | MIT OR Apache-2.0 | Regenerates the media fixtures |
+| `crates/render/tests/fixtures/colr-squares.ttf` | DeckCraft contributors | two squares as a COLRv0/CPAL test font, built by `make_colr_font.py` (fontTools as the builder only) | CC0-1.0 | Colour glyph rendering tests |
+| `crates/fonts/tests/fixtures/legacy-semibold.ttf` | DeckCraft contributors | a one-glyph Semibold face named like Segoe UI Semibold (its Windows family differs from the typographic one), built by `make_legacy_font.py` (fontTools as the builder only) | CC0-1.0 | Font lookup by Windows family name tests |
+| `crates/fonts/tests/fixtures/legacy-regular.ttf` | DeckCraft contributors | the same family's one-glyph Regular face, built by `make_legacy_font.py` (fontTools as the builder only) | CC0-1.0 | Font lookup by Windows family name tests |
+| `crates/ppt/tests/fixtures/old-talk.pps` | DeckCraft contributors | a one-slide PowerPoint 97–2003 show built from records by `crates/ppt/src/tests.rs` (`the_pps_fixture_is_a_built_presentation`, with `DECKCRAFT_WRITE_PPT_FIXTURE=1`); no PowerPoint involved | CC0-1.0 | A legacy `.pps` from the system starts the show (`crates/ui-egui/src/opening.rs`) |
+| `crates/render/tests/fixtures/make_colr_font.py` | DeckCraft contributors | this repository | MIT OR Apache-2.0 | Regenerates the COLR test font |
+| `crates/format/tests/golden/deck.deckcraft` | DeckCraft contributors | a synthetic deck (placeholder bytes, no images or text from elsewhere) written by `crates/format/src/golden_tests.rs` with `DECKCRAFT_BLESS_GOLDEN=1` | CC0-1.0 | Native format golden bytes |
+| Lucide icon paths in `crates/engine/src/icon_data.rs` (Insert › Icons) | Lucide Contributors; Feather icons by Cole Bemis | https://github.com/lucide-icons/lucide/tree/440a1e1dfb1e712505308da46bead3c28b1f1398/icons (release 1.56.0, 2026-10-13) | ISC; MIT for the Feather-derived icons named in that commit's LICENSE | Stroke icons inserted as shapes |
+
+## Bundled through dependencies
+
+| Asset | Author | Source | Licence | Used for |
+|---|---|---|---|---|
+| Ubuntu Light (`Ubuntu-Light.ttf`, via the `epaint_default_fonts` crate 0.37) | Dalton Maag Ltd for Canonical | https://crates.io/crates/epaint_default_fonts | Ubuntu Font Licence 1.0 | Last-resort text face when no other font is available; UI fallback |
+| Hack Regular, Noto Emoji (via `epaint_default_fonts` / egui) | Source Foundry; Google | https://crates.io/crates/epaint_default_fonts | MIT / Bitstream-Vera, OFL-1.1 | egui UI fallback glyphs |
+| `epaint_default_fonts::EGUI_ICONS`, `epaint_default_fonts::EMOJI_ICON` (dependency font inputs) | John Slegers | [egui 6d518fc7](https://github.com/storytold/egui/tree/6d518fc799681571963842f95b55a6b68431b15a/crates/epaint_default_fonts/fonts), [emoji-icon-font](https://github.com/jslegers/emoji-icon-font) | MIT (Copyright (c) 2014 John Slegers; full upstream text in `NOTICE`) | egui-icons.ttf is the five-glyph subset, included by default_fonts independently of monochrome_emoji_fonts; emoji-icon-font.ttf is the full monochrome fallback. Dependency assets unmodified here; no font file copied into this repository. |
+
+## Embedded at build time from craft-fonts (`CRAFT_FONTS_DIR`)
+
+Release builds (and local builds with a craft-fonts checkout) embed the fonts listed in
+[craft-fonts](https://github.com/storytold/craft-fonts) `fonts/latin-manifest.txt` and
+`fonts/manifest.txt` (per-file authors, sources, SHA-256 and licences in its
+[ATTRIBUTION.md](https://github.com/storytold/craft-fonts/blob/main/ATTRIBUTION.md)), except the
+families excluded by `crates/fonts/build.rs`:
+
+| Families | Licence | Notes |
+|---|---|---|
+| Inter | OFL-1.1 | Default theme font |
+| Carlito, Caladea | OFL-1.1 | Metric-compatible stand-ins for documents that ask for Calibri / Cambria |
+| Liberation Sans, Serif, Mono | OFL-1.1 | Metric-compatible stand-ins for Arial, Times New Roman, Courier New |
+| Montserrat, Lato, Open Sans, Roboto, Merriweather, Playfair Display, Poppins, Nunito Sans | OFL-1.1 | Theme fonts |
+| BIZ UDPGothic, BIZ UDMincho, Shippori Mincho | OFL-1.1 | Japanese text |
+| Noto Sans Arabic, Noto Sans Hebrew | OFL-1.1 | Arabic and Hebrew text |
+| Noto Sans Thai, Noto Sans Georgian | OFL-1.1 | Thai and Georgian text |
+| NanumGothic | OFL-1.1 | Korean text and interface fallback |
+| Noto Sans Symbols, Noto Sans Symbols 2 | OFL-1.1 | Interface symbol fallback |
+
+Web (wasm32) builds embed only Inter Regular/Bold (and a Variable face where the Latin manifest
+provides one) and BIZ UDPGothic Regular.
+
+## PDF writer colour profiles
+
+`craft-pdf` is used with only its `write` feature and default features disabled. Krilla
+0.8.2 embeds the following profiles; these were already reachable through the direct Krilla
+exporter. No interpreter fallback fonts or CMaps are enabled, and no profile or font binary
+is copied into this repository. The licence text is in `licenses/pdf-writer/LICENSE-ICC.txt`.
+
+| Asset | Author | Source | Licence | SHA-256 | Used for |
+|---|---|---|---|---|---|
+| `krilla 0.8.2 / icc/sGrey-v2-magic.icc` | Clinton Ingram (Compact ICC Profiles) | https://github.com/LaurenzV/krilla/blob/3ffdf0588cf98050aad6edba51ca70162e1fb5b5/crates/krilla/icc/sGrey-v2-magic.icc | CC0-1.0 | `4110169287e5f1b5149ca9f1da1814d32943905bba8030e849d1a3b729a19481` | PDF export colour profiles |
+| `krilla 0.8.2 / icc/sGrey-v4.icc` | Clinton Ingram (Compact ICC Profiles) | https://github.com/LaurenzV/krilla/blob/3ffdf0588cf98050aad6edba51ca70162e1fb5b5/crates/krilla/icc/sGrey-v4.icc | CC0-1.0 | `00c0f94e09127520a17dc0e1d9264b5702081d96dbdb1549ee88e3631ce42a9d` | PDF export colour profiles |
+| `krilla 0.8.2 / icc/sRGB-v2-magic.icc` | Clinton Ingram (Compact ICC Profiles) | https://github.com/LaurenzV/krilla/blob/3ffdf0588cf98050aad6edba51ca70162e1fb5b5/crates/krilla/icc/sRGB-v2-magic.icc | CC0-1.0 | `af4efe28f6d311799865f325ba39184a2e978b113ca74124d60af7de22b105f4` | PDF export colour profiles |
+| `krilla 0.8.2 / icc/sRGB-v4.icc` | Clinton Ingram (Compact ICC Profiles) | https://github.com/LaurenzV/krilla/blob/3ffdf0588cf98050aad6edba51ca70162e1fb5b5/crates/krilla/icc/sRGB-v4.icc | CC0-1.0 | `c56e1685d888f5edb92fe07f2750f387f8fe8e91b32ff8fb0b56bfbbb9458353` | PDF export colour profiles |
+
+### Optional native Chinese fallback
+
+Native builds also read craft-fonts' `fonts/simplified-chinese-manifest.txt` when present.
+This opt-in does not enter the wasm font allowlist. Font bytes and the full licence remain
+in craft-fonts, including the LXGW Reserved Font Names and original Klee notice.
+
+| Family | Author | Source | Licence | Use |
+|---|---|---|---|---|
+| LXGW WenKai Lite Regular 1.530 | LXGW; original Klee Project Authors / Fontworks | https://github.com/lxgw/LxgwWenKai-Lite/tree/b712c83d98acf977bacfb7fb010207802808bda9 | OFL-1.1, unmodified upstream font | Native Chinese glyph fallback after existing UI faces; font SHA256 `f799a538a3355877e597a0ae04050e897932c9ae7689eb9227c2953c5dd549ea`, OFL SHA256 `0333a85fe077b6849f8e417acc44e8bd879442ceb681e271acf93e2d57fd4e2e` |
 
 ------------------------------------------------------------------------
 License text c5cfb43042b6
@@ -20296,98 +19228,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-------------------------------------------------------------------------
-License text d5c22aa3118d
-------------------------------------------------------------------------
-Copyright (c) 2018-2019 The RustCrypto Project Developers
-
-Permission is hereby granted, free of charge, to any
-person obtaining a copy of this software and associated
-documentation files (the "Software"), to deal in the
-Software without restriction, including without
-limitation the rights to use, copy, modify, merge,
-publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software
-is furnished to do so, subject to the following
-conditions:
-
-The above copyright notice and this permission notice
-shall be included in all copies or substantial portions
-of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
-ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
-TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
-PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
-SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
-CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
-OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
-IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
-DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------
-License text d5c78fd3f6da
-------------------------------------------------------------------------
-# Asset attribution
-
-Every non-code asset in this repository (images, icons, fonts, example files, presets) is listed here with its author, source and licence. `cargo xtask assets` (part of `cargo xtask ci`) fails if an asset file is missing from this table.
-
-**Policy (mandatory):** GridCraft contains **no Microsoft, Adobe, Avid or Autodesk iconography, images, artwork, fonts, templates, themes, table styles or sample files**. Every asset is original work by GridCraft contributors or third-party material under an open licence (OSI open source, public domain / CC0, or Creative Commons that allows redistribution). Screenshots of Microsoft software are never committed. Font files are not added here: shared fonts live in [storytold/craft-fonts](https://github.com/storytold/craft-fonts), an optional build input (`CRAFT_FONTS_DIR`). The one exception is the ArtCraft brand files in `docs/brand/`: ArtCraft trademarks, not open source, used under `docs/brand/LICENSE-brand.txt`.
-
-Generated-in-code art is original and has no file to list: the UI icon set (`crates/ui-egui/src/icons.rs`), themes (`crates/engine/src/cmd/view.rs`), cell styles (`crates/engine/src/cmd/format.rs`), table styles (`crates/engine/src/tables.rs`), chart palettes and the sample workbooks (`crates/engine/src/sample.rs`).
-
-| Asset | Author | Source | Licence | Notes |
-|---|---|---|---|---|
-| `epaint_default_fonts::EGUI_ICONS`, `epaint_default_fonts::EMOJI_ICON` (dependency font inputs) | John Slegers | [egui 6d518fc](https://github.com/storytold/egui/tree/6d518fc799681571963842f95b55a6b68431b15a/crates/epaint_default_fonts/fonts), [emoji-icon-font](https://github.com/jslegers/emoji-icon-font) | MIT (Copyright (c) 2014 John Slegers; full upstream text in `NOTICE`) | egui-icons.ttf is the five-glyph subset; emoji-icon-font.ttf is the full monochrome fallback. Registered by the production default font definitions; dependency assets unmodified here, no font file copied into this repository. |
-| `epaint_default_fonts::HACK_REGULAR` (dependency font input) | Source Foundry Authors (Hack; DejaVu and Bitstream Vera foundations) | [egui 6d518fc](https://github.com/storytold/egui/tree/6d518fc799681571963842f95b55a6b68431b15a/crates/epaint_default_fonts/fonts), [Hack](https://github.com/source-foundry/Hack) | MIT + Bitstream Vera License (full upstream texts in `NOTICE`) | Hack-Regular.ttf is egui's bundled monospace face and GridCraft's last-resort symbol fallback. Dependency asset unmodified here, no font file copied into this repository. |
-| `epaint_default_fonts::NOTO_EMOJI_REGULAR` (dependency font input) | The Noto Project Authors | [egui 6d518fc](https://github.com/storytold/egui/tree/6d518fc799681571963842f95b55a6b68431b15a/crates/epaint_default_fonts/fonts), [Noto Emoji](https://fonts.google.com/noto/specimen/Noto+Emoji) | SIL Open Font License 1.1 (full upstream text in `NOTICE`) | NotoEmoji-Regular.ttf is enabled by egui's `monochrome_emoji_fonts` feature and used as the monochrome emoji fallback. Dependency asset unmodified here, no font file copied into this repository. |
-| `epaint_default_fonts::UBUNTU_LIGHT` (dependency font input) | Canonical Ltd. and the Ubuntu Font Family authors | [egui 6d518fc](https://github.com/storytold/egui/tree/6d518fc799681571963842f95b55a6b68431b15a/crates/epaint_default_fonts/fonts), [Ubuntu font](https://design.ubuntu.com/font) | Ubuntu Font Licence 1.0 (full upstream text in `NOTICE`) | Ubuntu-Light.ttf is egui's default proportional face. Dependency asset unmodified here, no font file copied into this repository. |
-| Regional format data in `crates/core/src/region.rs` (data, no file of its own) | Unicode, Inc. (Unicode CLDR) | [cldr-json](https://github.com/unicode-org/cldr-json) (`cldr-numbers-full`, `cldr-dates-full`) and ICU's CLDR 48 data | Unicode License v3 (`Unicode-3.0`; full text in `NOTICE`) | Separators, month and weekday names, AM/PM words, currency symbols and date order of the built-in regions. No CLDR file is copied into this repository. |
-| `docs/brand/artcraft-logo.svg` | ArtCraft Team | ArtCraft brand kit | ArtCraft brand terms (`docs/brand/LICENSE-brand.txt`) | Trademark, not open source |
-| `docs/brand/artcraft-logo.png` | ArtCraft Team | ArtCraft brand kit | ArtCraft brand terms | Trademark |
-| `docs/brand/artcraft-logo-white.svg` | ArtCraft Team | ArtCraft brand kit | ArtCraft brand terms | Trademark |
-| `docs/brand/artcraft-logo-white.png` | ArtCraft Team | ArtCraft brand kit | ArtCraft brand terms | Trademark |
-| `docs/brand/artcraft-mark.svg` | ArtCraft Team | ArtCraft brand kit | ArtCraft brand terms | Trademark |
-| `docs/brand/artcraft-mark.png` | ArtCraft Team | ArtCraft brand kit | ArtCraft brand terms | Trademark |
-| `docs/brand/artcraft-mark-black.svg` | ArtCraft Team | ArtCraft brand kit | ArtCraft brand terms | Trademark |
-| `docs/brand/artcraft-mark-black.png` | ArtCraft Team | ArtCraft brand kit | ArtCraft brand terms | Trademark |
-| `docs/brand/LICENSE-brand.txt` | (licence text) | project | — | |
-| `assets/app-icon/gridcraft.svg` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | PLACEHOLDER app icon (ledger page); replaced by the owner's creature art later |
-| `packaging/macos/dmg/background.svg` | @XusBadia | original (hand-written SVG, derived from the GridCraft app icon `assets/app-icon/gridcraft.svg`, referenced via `<image>`, not copied; text is outlined glyph paths; `packaging/macos/dmg/generate.py` renders it to `background.tiff`) | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | GridCraft macOS DMG window background for the Finder window; added 2026-10-08 |
-| `packaging/macos/dmg/background.tiff` | @XusBadia | Rendered from `packaging/macos/dmg/background.svg` by `packaging/macos/dmg/generate.py` | MIT OR Apache-2.0 (`LICENSE-MIT`, `LICENSE-APACHE`) | 1x + 2x HiDPI TIFF for the macOS DMG window; includes the app icon (see its row) and LittleCMS's built-in sRGB profile ("No copyright, use freely") |
-| `assets/app-icon/gridcraft-1024.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, rendered from gridcraft.svg |
-| `assets/app-icon/gridcraft-macos-512.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, macOS grid render |
-| `assets/app-icon/gridcraft.icns` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, macOS bundle icon |
-| `assets/app-icon/gridcraft.ico` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Windows exe icon |
-| `assets/app-icon/hicolor/16x16/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
-| `assets/app-icon/hicolor/24x24/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
-| `assets/app-icon/hicolor/32x32/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
-| `assets/app-icon/hicolor/48x48/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
-| `assets/app-icon/hicolor/64x64/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
-| `assets/app-icon/hicolor/128x128/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
-| `assets/app-icon/hicolor/256x256/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
-| `assets/app-icon/hicolor/512x512/apps/ai.storyteller.gridcraft.png` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, Linux hicolor render |
-| `assets/app-icon/hicolor/scalable/apps/ai.storyteller.gridcraft.svg` | GridCraft contributors | original (hand-written SVG; `packaging/icons.sh`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Placeholder icon, copy of gridcraft.svg |
-| `assets/app-icon/gridcraft-nightly.svg` | GridCraft contributors | original (the stable placeholder artwork with only its field colour deepened; `packaging/nightly-icons.py`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Nightly (nightly-v1) icon master |
-| `assets/app-icon/gridcraft-nightly.png` | GridCraft contributors | original (rendered from `gridcraft-nightly.svg`; `packaging/nightly-icons.py`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Nightly icon, 256 px (Linux tar and runtime window icon) |
-| `assets/app-icon/gridcraft-nightly-1024.png` | GridCraft contributors | original (rendered from `gridcraft-nightly.svg` on the 824/1024 Mac grid; `packaging/nightly-icons.py`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Nightly icon, padded Mac master |
-| `assets/app-icon/gridcraft-nightly.icns` | GridCraft contributors | original (PNG slots packed from `gridcraft-nightly.svg` renders; `packaging/nightly-icons.py`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Nightly macOS bundle icon |
-| `assets/app-icon/gridcraft-nightly.ico` | GridCraft contributors | original (rendered from `gridcraft-nightly.svg`; `packaging/nightly-icons.py`) | MIT OR Apache-2.0 (`assets/app-icon/LICENSE.txt`) | Nightly Windows exe icon |
-| `assets/app-icon/nightly-provenance.json` | GridCraft contributors | original (written by `packaging/nightly-icons.py`) | MIT OR Apache-2.0 | Hashes and method of the nightly icon derivatives |
-| `assets/app-icon/README.md` | GridCraft contributors | original | MIT OR Apache-2.0 | Icon documentation |
-| `assets/app-icon/LICENSE.txt` | (licence text) | original | — | Licence of the app icon files |
-| `docs/images/hero-sales.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
-| `docs/images/budget.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
-| `docs/images/grades-formulas.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
-| `docs/images/dark-insert.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
-| `docs/images/pivot.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
-| `docs/images/format-chart.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
-| `docs/images/page-break.png` | GridCraft contributors | screenshot of GridCraft rendered offscreen (`crates/ui-egui/examples/snapshot.rs`) showing an original sample workbook | MIT OR Apache-2.0 | README screenshot; no third-party content |
-| Core 14 AFM metric numbers in `crates/pdf/src/symbol.rs` (Symbol: character codes and advance widths) and `crates/pdf/src/metrics.rs` (Helvetica, Times and Courier advance widths); no font file | Adobe Systems Incorporated | Adobe's Core 14 AFM font metrics files (`Symbol.afm` 001.008 and the Helvetica, Times and Courier AFMs) | Adobe's Core 14 metrics notice: the files may be used, copied and distributed for any purpose and without charge, provided the notice is kept (quoted in `crates/pdf/src/metrics.rs`) | Numbers only, typed in from the public metrics. PDF export embeds none of these fonts: Symbol and the Times faces are base-14 fonts every PDF reader supplies, and non-Arabic text outside WinAnsiEncoding is set in a predefined, non-embedded Adobe-GB1 CID font |
-| Unicode values of the Symbol encoding in `crates/pdf/src/symbol.rs` (the code-to-character map; numbers only, no file copied) | Unicode, Inc. | `symbol.txt`, "Adobe Symbol Encoding to Unicode", table version 1.0 (2011-07-12), at unicode.org/Public/MAPPINGS/VENDORS/ADOBE/ | Unicode, Inc.'s notice in the file: "Unicode, Inc. hereby grants the right to freely use the information supplied in this file in the creation of products supporting the Unicode Standard, and to make copies of this file in any form for internal or external distribution as long as this notice remains attached." The file is provided as-is, without warranties | Separate from Adobe's Core 14 notice (previous row), which covers the character codes and widths; the Unicode values come from this table |
-
-Arabic PDF text uses Noto Sans Arabic from the optional [craft-fonts build input](https://github.com/storytold/craft-fonts), pinned by the release workflow. Author: The Noto Project Authors. Licence: SIL Open Font License 1.1. Native unbundled export uses an installed Noto Sans Arabic face. No new asset file is committed.
 
 ------------------------------------------------------------------------
 License text d64f878c89bd
@@ -21085,31 +19925,6 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
-License text eb69613e00e5
-------------------------------------------------------------------------
-The MIT License (MIT)
-
-Copyright (c) 2015 Bartłomiej Kamiński
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-------------------------------------------------------------------------
 License text eba684204073
 ------------------------------------------------------------------------
 Apache License
@@ -21804,37 +20619,6 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
-
-------------------------------------------------------------------------
-License text f65e10eaa978
-------------------------------------------------------------------------
-MIT License
-
-Copyright (c) erweixin
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
----
-
-Third-party fonts bundled in this repository (KaTeX_* .ttf / .woff / .woff2)
-are not under the MIT License above. They are licensed under the SIL Open Font
-License, Version 1.1. See THIRD_PARTY_NOTICES.txt and the licenses/ directory.
 
 ------------------------------------------------------------------------
 License text f6a2e783669a
@@ -23998,6 +22782,116 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+------------------------------------------------------------------------
+License text ffb327238bcb
+------------------------------------------------------------------------
+DeckCraft
+Copyright (c) 2026 ArtCraft Team and the DeckCraft contributors.
+Licensed under the MIT License or the Apache License, Version 2.0, at your option
+(LICENSE-MIT, LICENSE-APACHE).
+
+The ArtCraft name, wordmark and logos in docs/brand/ are trademarks of the ArtCraft Team. They are
+not open source and are not covered by the license above; their terms are in
+docs/brand/LICENSE-brand.txt.
+
+Third-party material
+
+This product bundles third-party material under its own licenses, listed below. The per-file
+list (author, source, license) is in ATTRIBUTION.md.
+
+- Ubuntu Light (via the epaint_default_fonts crate) — Ubuntu Font Licence 1.0.
+- Hack, Noto Emoji and the egui emoji icon font (via epaint_default_fonts) — MIT, Bitstream Vera,
+  OFL-1.1.
+- Builds made with craft-fonts (CRAFT_FONTS_DIR; all official releases) embed the fonts listed in
+  ATTRIBUTION.md (Inter, Carlito, Caladea, Liberation, Montserrat, Lato, Open Sans, Roboto,
+  Merriweather, Playfair Display, Poppins, Nunito Sans, BIZ UD, Shippori Mincho, Noto Sans
+  Arabic, Noto Sans Thai, Noto Sans Georgian, NanumGothic, Noto Sans Symbols, Noto Sans Symbols 2,
+  Noto Sans Hebrew) under the SIL Open Font License 1.1; their licence texts ship with release
+  packages (the exact font files and OFL texts are retained in craft-fonts releases). Native
+  builds may additionally read craft-fonts' separate Simplified Chinese manifest and embed LXGW
+  WenKai Lite 1.530 under OFL-1.1; its OFL text ships with release packages, and the exact font
+  and licence files are retained in craft-fonts with the LXGW Reserved Font Names. That face is
+  not in the web payload.
+- Lucide icon paths embedded in crates/engine/src/icon_data.rs (Insert › Icons), release 1.56.0,
+  commit 440a1e1dfb1e712505308da46bead3c28b1f1398, https://github.com/lucide-icons/lucide.
+  ISC License, Copyright (c) 2026 Lucide Icons and Contributors. Icons Lucide derives from Feather
+  are MIT, Copyright (c) 2013-present Cole Bemis; which names those are is the list in Lucide's
+  LICENSE at that commit. Among the paths embedded here, the Feather-derived names are arrow-down,
+  arrow-left, arrow-right, arrow-up, at-sign, calendar, check, chevron-right, clipboard, clock,
+  compass, download, info, key, link, lock, minus, moon, move, music, plus, search, target and x.
+
+  ISC License
+
+  Copyright (c) 2026 Lucide Icons and Contributors
+
+  Permission to use, copy, modify, and/or distribute this software for any
+  purpose with or without fee is hereby granted, provided that the above
+  copyright notice and this permission notice appear in all copies.
+
+  THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+  WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+  MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+  ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+  WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+  ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+  OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+  The MIT License (MIT) (for the Feather-derived icons)
+
+  Copyright (c) 2013-present Cole Bemis
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+Code dependencies
+
+- symphonia (audio decoding for MP3, AAC, ALAC, FLAC, Vorbis, WAV, AIFF, CAF) is used unmodified
+  under the Mozilla Public License 2.0; its source is available at
+  https://github.com/pdeljanov/Symphonia.
+- The H.264, HEVC, VP9 and AV1 crates under crates/ are ported from FilmCraft (same owner,
+  MIT OR Apache-2.0). The Opus decoder (craft-audio) and the MP4, Matroska and Ogg demuxers
+  (craft-media) come from craft-libs (same owner, MIT OR Apache-2.0).
+
+- Krilla 0.8.2 (https://github.com/LaurenzV/krilla) is used through craft-pdf under
+  MIT OR Apache-2.0. craft-libs vendors that version with page/surface unwind recovery
+  and rejection of serialization after failed cleanup. Its upstream licence files are
+  retained in craft-libs/licenses/pdf-writer. Its bundled Compact ICC Profiles by Clinton Ingram
+  (https://github.com/saucecontrol/Compact-ICC-Profiles) are CC0-1.0; the profile
+  licence is retained in licenses/pdf-writer/LICENSE-ICC.txt and exact files, sources
+  and hashes are in ATTRIBUTION.md.
+
+
+egui icon font subset (dependency asset)
+----------------------------------------
+epaint_default_fonts 0.37 embeds egui-icons.ttf, a five-glyph subset of
+emoji-icon-font by John Slegers. The full monochrome emoji-icon-font fallback
+uses the same MIT license. Upstream license text follows unchanged.
+
+MIT License
+
+Copyright (c) 2014 John Slegers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------
 License text fffe218c1e34

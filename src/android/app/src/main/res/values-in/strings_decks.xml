@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">Setiap perubahan disimpan di perangkat ini. Ukuran antarmuka mengikuti pengaturan perangkat; tema mengikuti pengaturan Tampilan Senko.</string>
     <string name="deck_about">Tentang Slide</string>
     <string name="deck_about_title">Senko Slide</string>
-    <string name="deck_about_powered">Didukung oleh DeckCraft 0.6.0. Presentasi dan pengeditan berjalan di perangkat ini.</string>
+    <string name="deck_about_powered">Didukung oleh DeckCraft 0.20.0. Presentasi dan pengeditan berjalan di perangkat ini.</string>
     <string name="deck_about_notices">Sumber dan pemberitahuan lisensi</string>
     <string name="deck_master_editing">Mengedit master</string>
     <string name="deck_master_close">Tutup master</string>

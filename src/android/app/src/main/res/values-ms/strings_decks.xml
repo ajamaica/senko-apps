@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">Setiap pengeditan disimpan pada peranti ini. Saiz antara muka mengikut tetapan peranti anda; tema mengikut tetapan Penampilan Senko.</string>
     <string name="deck_about">Perihal Slaid</string>
     <string name="deck_about_title">Senko Slaid</string>
-    <string name="deck_about_powered">Dikuasakan oleh DeckCraft 0.6.0. Persembahan dan pengeditan dijalankan pada peranti ini.</string>
+    <string name="deck_about_powered">Dikuasakan oleh DeckCraft 0.20.0. Persembahan dan pengeditan dijalankan pada peranti ini.</string>
     <string name="deck_about_notices">Sumber dan notis lesen</string>
     <string name="deck_master_editing">Mengedit induk</string>
     <string name="deck_master_close">Tutup induk</string>
