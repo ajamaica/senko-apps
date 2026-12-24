@@ -213,6 +213,145 @@ struct KernelBootOverlay: View {
     SenkoHaptics.play(.success)
 }
 
+// MARK: - Empty chat
+
+/// A new chat's quiet invitation, in place of an empty transcript. It sits in the middle of the room left
+/// between the title and the composer, and takes the largest of three shapes that fits there: mark, title and
+/// line; mark and title; the title alone. So it stays with the keyboard up, and goes only where even the
+/// title has no room. It ignores touches: the composer stays the only control.
+struct ChatEmptyHint: View {
+    /// An empty chat that is neither loading nor running a turn.
+    let shown: Bool
+    /// Where the title ends, in window coordinates.
+    let titleBottom: CGFloat
+    /// What floats over the bottom of the transcript: the composer and the tool bar.
+    let coveredBottom: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The pieces have come in. They arrive once per showing; a change of shape does not replay it.
+    @State private var arrived = false
+    /// The two texts' heights at the hint's width, measured so the shapes follow the text size.
+    @State private var titleHeight: CGFloat = 0
+    @State private var lineHeight: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { proxy in
+            // The chat runs under the bar, so the room starts where the title ends.
+            let coveredTop = min(max(0, titleBottom - proxy.frame(in: .global).minY), proxy.size.height)
+            let room = max(0, proxy.size.height - coveredTop - coveredBottom)
+            let shape = ChatEmptyHintShape.fitting(room: room - 2 * Self.margin, mark: SenkoMarkSize.display.points,
+                                                   title: titleHeight, line: lineHeight, spacing: Self.spacing)
+            ZStack {
+                texts(title: true, line: true).hidden()
+                if shown, let shape {
+                    VStack(spacing: Self.spacing) {
+                        if shape != .title {
+                            SenkoMark.image(size: .display)
+                                .foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                                // The mark turns into place as it comes in.
+                                .rotationEffect(.degrees(arrived || reduceMotion ? 0 : -60))
+                                .scaleEffect(arrived || reduceMotion ? 1 : 0.8)
+                                .modifier(ChatEmptyHintArrival(arrived: arrived, order: 0, rise: 0))
+                                .transition(.opacity)
+                        }
+                        titleText.modifier(ChatEmptyHintArrival(arrived: arrived, order: 1, rise: 10))
+                        if shape == .full {
+                            lineText.modifier(ChatEmptyHintArrival(arrived: arrived, order: 2, rise: 10))
+                                .transition(.opacity)
+                        }
+                    }
+                    .frame(width: Self.textWidth(in: proxy.size.width))
+                    // Lifts away as the first message arrives.
+                    .transition(.opacity.combined(with: .offset(y: reduceMotion ? 0 : -16)))
+                    .task {
+                        guard !reduceMotion else { arrived = true; return }
+                        // After the screen's own arrival, so the two do not move at once.
+                        try? await Task.sleep(nanoseconds: UInt64(SenkoMotion.quick * 1_000_000_000))
+                        guard !Task.isCancelled else { return }
+                        arrived = true
+                    }
+                    .onDisappear { arrived = false }
+                }
+            }
+            .frame(width: proxy.size.width, height: room)
+            .padding(.top, coveredTop)
+            // One shape gives way to the next as the keyboard comes and goes, and the composer growing moves it.
+            .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: shape)
+            .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: coveredBottom)
+        }
+        .animation(SenkoMotion.animation(.emphasized, reduceMotion: reduceMotion), value: shown)
+        .allowsHitTesting(false)
+    }
+
+    /// Clear space kept above and below the hint.
+    private static let margin: CGFloat = 12
+    private static let spacing: CGFloat = 10
+
+    private static func textWidth(in width: CGFloat) -> CGFloat { max(0, min(width, 420) - 64) }
+
+    private var titleText: some View {
+        Text("What should Senko do?")
+            .senkoType(.title).foregroundStyle(SenkoColor.ink)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var lineText: some View {
+        Text(verbatim: ChatLayoutRules.keepingLastWordTogether(AppLocalized("Ask in your own words, or add a photo or file with +.")))
+            .senkoType(.body).foregroundStyle(SenkoColor.secondary)
+            .multilineTextAlignment(.center)
+            // Narrow enough to break into two even lines instead of one line and a stray word.
+            .frame(maxWidth: 260)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The texts laid out unseen at the hint's width, to report their heights.
+    private func texts(title: Bool, line: Bool) -> some View {
+        GeometryReader { proxy in
+            VStack(spacing: 0) {
+                titleText.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeight = $0 }
+                lineText.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { lineHeight = $0 }
+            }
+            .frame(width: Self.textWidth(in: proxy.size.width))
+            .frame(width: proxy.size.width)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The shapes the empty chat hint takes, largest first; the keyboard leaves room for a smaller one.
+enum ChatEmptyHintShape: Equatable {
+    /// Mark, title and line.
+    case full
+    /// Mark and title.
+    case markAndTitle
+    /// The title alone.
+    case title
+
+    /// The largest shape whose height fits in `room`, or nil where even the title has none (or before the
+    /// texts are measured).
+    static func fitting(room: CGFloat, mark: CGFloat, title: CGFloat, line: CGFloat, spacing: CGFloat) -> Self? {
+        guard title > 0 else { return nil }
+        if line > 0, mark + spacing + title + spacing + line <= room { return .full }
+        if mark + spacing + title <= room { return .markAndTitle }
+        return title <= room ? .title : nil
+    }
+}
+
+/// One piece of the empty chat hint coming in: it fades up into place, each piece a beat after the one above.
+private struct ChatEmptyHintArrival: ViewModifier {
+    let arrived: Bool
+    let order: Int
+    let rise: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(arrived ? 1 : 0)
+            .offset(y: arrived || reduceMotion ? 0 : rise)
+            .animation(reduceMotion ? nil : SenkoMotion.ease(SenkoMotion.entrance).delay(Double(order) * 0.08), value: arrived)
+    }
+}
+
 /// A short-lived note (e.g. images left out of a request), shown as a passing note; the chat's notice clears itself
 /// 4 s after it appeared unless a new one replaced it (which then gets its own 4 s).
 struct ChatTransientNote: ViewModifier {
