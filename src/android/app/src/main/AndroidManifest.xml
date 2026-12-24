@@ -759,8 +759,7 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/senko_widget_info" />
         </receiver>
-        <!-- Event pushes for webhooks. Firebase is initialised by PushSetup, only in builds that
-             carry its values, so the library's own start-up provider is taken out. -->
+        <!-- Event pushes for webhooks. -->
         <!-- No token is asked of Google until there is a webhook task: PushSetup.sync asks. -->
         <meta-data
             android:name="firebase_messaging_auto_init_enabled"
@@ -772,6 +771,8 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+        <!-- Firebase is initialised by PushSetup, only in builds that carry its values, so the
+             library's own start-up provider is taken out. -->
         <provider
             android:name="com.google.firebase.provider.FirebaseInitProvider"
             android:authorities="${applicationId}.firebaseinitprovider"

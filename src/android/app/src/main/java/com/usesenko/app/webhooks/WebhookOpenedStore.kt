@@ -1,5 +1,6 @@
 package com.usesenko.app.webhooks
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONArray
@@ -21,7 +22,8 @@ class WebhookOpenedStore(private val prefs: SharedPreferences) {
 
     fun delivered(eventId: String, atMs: Long) = synchronized(lock) {
         val rows = rows(DELIVERED).filter { atMs - it.optLong(AT) <= CLAIM_WINDOW_MS && it.optString(EVENT) != eventId }
-        save(DELIVERED, rows + JSONObject().put(EVENT, eventId).put(AT, atMs))
+        // Written before returning: the process can die right after a push.
+        save(DELIVERED, rows + JSONObject().put(EVENT, eventId).put(AT, atMs), now = true)
     }
 
     /** True only the first time, and only shortly after the event's push arrived. */
@@ -46,7 +48,11 @@ class WebhookOpenedStore(private val prefs: SharedPreferences) {
         (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
     }.getOrDefault(emptyList())
 
-    private fun save(key: String, rows: List<JSONObject>) { prefs.edit().putString(key, JSONArray(rows).toString()).apply() }
+    @SuppressLint("ApplySharedPref")
+    private fun save(key: String, rows: List<JSONObject>, now: Boolean = false) {
+        val edit = prefs.edit().putString(key, JSONArray(rows).toString())
+        if (now) edit.commit() else edit.apply()
+    }
 
     companion object {
         const val PREFS_NAME = "senko_webhook_events_prefs"

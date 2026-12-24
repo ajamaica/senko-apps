@@ -131,7 +131,6 @@ internal class WebhookBackend(private val transport: WebhookTransport) {
     /** Null for a missing field and for JSON null, which `optString` would turn into text. */
     private fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)
 
-    /** Ids go into paths, so only the server's own shape is let through. */
     companion object {
         private const val WEBHOOKS = "/v1/webhooks"
         private const val DEVICES = "/v1/push/devices"
