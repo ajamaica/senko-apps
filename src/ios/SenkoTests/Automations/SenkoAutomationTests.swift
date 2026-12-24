@@ -114,4 +114,43 @@ final class SenkoAutomationTests: XCTestCase {
         reopened.delete(id: item.id)
         XCTAssertNil(AutomationStore(url: url).automation(id: item.id))
     }
+
+    func testAFileSavedBeforeWebhooksStillLoads() throws {
+        let old = #"[{"id":"a1","name":"Gym","prompt":"Log it","enabled":true,"runs":[]}]"#
+        let list = try JSONDecoder().decode([SenkoAutomation].self, from: Data(old.utf8))
+        XCTAssertEqual(list.first?.name, "Gym")
+        XCTAssertNil(list.first?.webhook)
+    }
+
+    func testAWebhookSavedWithoutNeedsSyncStillLoads() throws {
+        let json = #"{"id":"w1","url":"https://example.com/hook"}"#
+        let webhook = try JSONDecoder().decode(SenkoAutomation.Webhook.self, from: Data(json.utf8))
+        XCTAssertEqual(webhook, .init(id: "w1", url: "https://example.com/hook", needsSync: false))
+    }
+
+    @MainActor
+    func testWebhookSurvivesSaveAndReload() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var item = automation()
+        item.webhook = .init(id: "w1", url: "https://example.com/hook", needsSync: true)
+        AutomationStore(url: url).save(item)
+        XCTAssertEqual(AutomationStore(url: url).automation(id: item.id)?.webhook, item.webhook)
+    }
+
+    @MainActor
+    func testSavingAnEditedAutomationKeepsItsWebhookURL() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let store = AutomationStore(url: url)
+        var editing = automation()
+        editing.webhook = .init(id: "w1", url: "https://example.com/hook")
+        store.save(editing)
+        editing.name = "Renamed"
+        store.save(editing)
+        let saved = try XCTUnwrap(AutomationStore(url: url).automation(id: editing.id))
+        XCTAssertEqual(saved.name, "Renamed")
+        XCTAssertEqual(saved.webhook?.id, "w1")
+        XCTAssertEqual(saved.webhook?.url, "https://example.com/hook")
+    }
 }

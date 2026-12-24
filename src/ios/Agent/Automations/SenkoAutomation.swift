@@ -16,6 +16,15 @@ struct SenkoAutomation: Codable, Identifiable, Equatable {
         var event: PlaceEvent = .arrive
     }
 
+    struct Webhook: Codable, Equatable {
+        /// The server's id.
+        var id: String
+        /// The full URL, kept only on this device.
+        var url: String
+        /// A rename or on/off change the server has not taken yet.
+        var needsSync = false
+    }
+
     struct Run: Codable, Equatable, Identifiable {
         var id = UUID().uuidString
         var firedAt: Date
@@ -35,6 +44,7 @@ struct SenkoAutomation: Codable, Identifiable, Equatable {
     var enabled = true
     /// Newest first.
     var runs: [Run] = []
+    var webhook: Webhook?
 
     var canSave: Bool {
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -55,6 +65,16 @@ struct SenkoAutomation: Codable, Identifiable, Equatable {
 
     static func id(fromMonitorIdentifier identifier: String) -> String {
         String(identifier.prefix { $0 != "@" })
+    }
+}
+
+extension SenkoAutomation.Webhook {
+    /// A missing `needsSync` must not fail: the store drops its whole list on a decoding error.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        url = try values.decode(String.self, forKey: .url)
+        needsSync = try values.decodeIfPresent(Bool.self, forKey: .needsSync) ?? false
     }
 }
 
