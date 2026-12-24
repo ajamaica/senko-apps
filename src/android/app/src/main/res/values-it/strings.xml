@@ -3393,10 +3393,15 @@
     <string name="webhook_regenerate_title">Rigenerare questo URL?</string>
     <string name="webhook_regenerate_body">L\'URL attuale smetterà di funzionare. I servizi che lo usano dovranno essere aggiornati.</string>
     <string name="webhook_delete_title">Eliminare questo webhook?</string>
+    <string name="webhook_delete_body">I servizi che inviano dati a questo URL non raggiungeranno più Senko.</string>
     <string name="webhook_recent_events">Eventi recenti</string>
     <string name="webhook_event_unopened">Nuovo</string>
     <string name="webhook_event_opened">Chat aperta</string>
-    <string name="webhook_more_events">Altri eventi: %d</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">%d altro evento</item>
+        <item quantity="many">Altri %d eventi</item>
+        <item quantity="other">Altri %d eventi</item>
+    </plurals>
     <string name="webhook_events_failed">Impossibile caricare gli eventi.</string>
     <string name="webhook_save_for_url">Salva per ottenere l\'URL di questo webhook.</string>
     <string name="webhook_needs_subscription">I webhook richiedono un abbonamento Senko.</string>

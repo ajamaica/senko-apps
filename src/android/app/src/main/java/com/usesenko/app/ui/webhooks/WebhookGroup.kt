@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.usesenko.app.R
@@ -63,6 +64,9 @@ internal fun WebhookGroups(onEdit: (taskId: String?) -> Unit) {
     val message by model.message.collectAsState()
     val busy by model.busy.collectAsState()
     var deleting by remember { mutableStateOf<RemoteWebhook?>(null) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    LaunchedEffect(model) { model.watch() }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.viewModelScope.launch { model.refresh() } }
 
@@ -98,7 +102,13 @@ internal fun WebhookGroups(onEdit: (taskId: String?) -> Unit) {
                 key(webhook.id) {
                     OrphanRow(
                         webhook, busy,
-                        onAdopt = { model.viewModelScope.launch { model.adopt(webhook)?.let { onEdit(it.id) } } },
+                        onAdopt = {
+                            model.viewModelScope.launch {
+                                val task = model.adopt(webhook) ?: return@launch
+                                // The reply may land after the person has moved on.
+                                if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onEdit(task.id)
+                            }
+                        },
                         onDelete = { deleting = webhook },
                     )
                 }
@@ -143,7 +153,7 @@ private fun OrphanRow(webhook: RemoteWebhook, busy: Boolean, onAdopt: () -> Unit
 internal fun ConfirmDeletion(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     SenkoDialog(
         title = stringResource(R.string.webhook_delete_title),
-        text = stringResource(R.string.webhook_regenerate_body),
+        text = stringResource(R.string.webhook_delete_body),
         actions = listOf(
             SenkoDialogAction(stringResource(R.string.cancel), Icons.Outlined.Close, onClick = onDismiss),
             SenkoDialogAction(stringResource(R.string.delete), Icons.Outlined.Delete, SenkoActionKind.Destructive) {

@@ -2855,10 +2855,16 @@
     <string name="webhook_regenerate_title">Wygenerować nowy URL?</string>
     <string name="webhook_regenerate_body">Obecny adres URL przestanie działać. Usługi, które go używają, trzeba zaktualizować.</string>
     <string name="webhook_delete_title">Usunąć ten webhook?</string>
+    <string name="webhook_delete_body">Usługi wysyłające dane na ten adres URL przestaną docierać do Senko.</string>
     <string name="webhook_recent_events">Ostatnie zdarzenia</string>
     <string name="webhook_event_unopened">Nowe</string>
     <string name="webhook_event_opened">Czat otwarty</string>
-    <string name="webhook_more_events">Pozostałe zdarzenia: %d</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">Jeszcze %d zdarzenie</item>
+        <item quantity="few">Jeszcze %d zdarzenia</item>
+        <item quantity="many">Jeszcze %d zdarzeń</item>
+        <item quantity="other">Jeszcze %d zdarzenia</item>
+    </plurals>
     <string name="webhook_events_failed">Nie udało się wczytać zdarzeń.</string>
     <string name="webhook_save_for_url">Zapisz, aby otrzymać adres URL tego webhooka.</string>
     <string name="webhook_needs_subscription">Webhooki wymagają subskrypcji Senko.</string>

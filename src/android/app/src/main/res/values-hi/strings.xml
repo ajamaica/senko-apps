@@ -3364,10 +3364,14 @@
     <string name="webhook_regenerate_title">नया URL बनाएँ?</string>
     <string name="webhook_regenerate_body">मौजूदा URL काम करना बंद कर देगा। इसका इस्तेमाल करने वाली सेवाओं को अपडेट करना होगा।</string>
     <string name="webhook_delete_title">यह webhook मिटाएँ?</string>
+    <string name="webhook_delete_body">इस URL पर डेटा भेजने वाली सेवाएँ अब Senko तक नहीं पहुँचेंगी।</string>
     <string name="webhook_recent_events">हाल के इवेंट</string>
     <string name="webhook_event_unopened">नया</string>
     <string name="webhook_event_opened">चैट खोली गई</string>
-    <string name="webhook_more_events">%d और इवेंट</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">%d और इवेंट</item>
+        <item quantity="other">%d और इवेंट</item>
+    </plurals>
     <string name="webhook_events_failed">इवेंट लोड नहीं हो सके।</string>
     <string name="webhook_save_for_url">इस webhook का URL पाने के लिए सहेजें।</string>
     <string name="webhook_needs_subscription">Webhook के लिए Senko सदस्यता ज़रूरी है।</string>

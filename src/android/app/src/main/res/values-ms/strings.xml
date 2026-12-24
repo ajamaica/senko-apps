@@ -2825,10 +2825,13 @@
     <string name="webhook_regenerate_title">Jana semula URL ini?</string>
     <string name="webhook_regenerate_body">URL semasa akan berhenti berfungsi. Perkhidmatan yang menggunakannya mesti dikemas kini.</string>
     <string name="webhook_delete_title">Padam webhook ini?</string>
+    <string name="webhook_delete_body">Perkhidmatan yang menghantar ke URL ini tidak akan sampai ke Senko lagi.</string>
     <string name="webhook_recent_events">Peristiwa terkini</string>
     <string name="webhook_event_unopened">Baharu</string>
     <string name="webhook_event_opened">Sembang dibuka</string>
-    <string name="webhook_more_events">%d lagi peristiwa</string>
+    <plurals name="webhook_more_events">
+        <item quantity="other">%d lagi peristiwa</item>
+    </plurals>
     <string name="webhook_events_failed">Tidak dapat memuatkan peristiwa.</string>
     <string name="webhook_save_for_url">Simpan untuk mendapatkan URL webhook ini.</string>
     <string name="webhook_needs_subscription">Webhook memerlukan langganan Senko.</string>

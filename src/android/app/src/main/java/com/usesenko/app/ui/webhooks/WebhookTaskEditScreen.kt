@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -76,6 +77,7 @@ import com.usesenko.app.webhooks.WebhookRoute
 import com.usesenko.app.webhooks.WebhookTap
 import com.usesenko.app.webhooks.WebhookTask
 import com.usesenko.app.webhooks.push.PushSetup
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -166,7 +168,8 @@ fun WebhookTaskEditScreen(
                     model.viewModelScope.launch {
                         val saved = model.save(task, name, prompt, enabled)
                         // The save that makes the task runnable stays, so the address can be copied.
-                        if (saved != null && model.firstSave.value == null) onBack()
+                        // Not after Back: the save still lands, but this screen is already gone.
+                        if (isActive && saved != null && model.firstSave.value == null) onBack()
                     }
                 },
                 enabled = mayChange && !busy && name.isNotBlank() && prompt.isNotBlank(),
@@ -212,9 +215,13 @@ private fun UrlSection(model: WebhookTasksViewModel, task: WebhookTask?, busy: B
     val notes = LocalSettingsNotes.current
     val access by model.access.collectAsState()
     val gone by model.gone.collectAsState()
+    val readable by model.readable.collectAsState()
     var confirming by remember { mutableStateOf(false) }
 
-    FormSection(R.string.webhook_url_label) {
+    // Offline with no word yet on this account: nothing about the address is shown.
+    val unknown = task != null && !readable && (access == WebhookTasksViewModel.Access.Offline ||
+        access == WebhookTasksViewModel.Access.Unavailable)
+    if (!unknown) FormSection(R.string.webhook_url_label) {
         when {
             access == WebhookTasksViewModel.Access.Loading -> SenkoSpinner()
             access == WebhookTasksViewModel.Access.NoSubscription -> {
@@ -331,7 +338,7 @@ private fun RecentEvents(
     val hidden = events.size - SHOWN_EVENTS
     SettingsGroup(
         header = stringResource(R.string.webhook_recent_events),
-        footer = if (hidden > 0) stringResource(R.string.webhook_more_events, hidden) else null,
+        footer = if (hidden > 0) pluralStringResource(R.plurals.webhook_more_events, hidden, hidden) else null,
     ) {
         if (failed) {
             SettingsItem(title = stringResource(R.string.webhook_events_failed))

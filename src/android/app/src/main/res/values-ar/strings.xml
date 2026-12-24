@@ -3483,10 +3483,18 @@
     <string name="webhook_regenerate_title">هل تريد إنشاء رابط جديد؟</string>
     <string name="webhook_regenerate_body">سيتوقف الرابط الحالي عن العمل. يجب تحديث الخدمات التي تستخدمه.</string>
     <string name="webhook_delete_title">هل تريد حذف رابط webhook هذا؟</string>
+    <string name="webhook_delete_body">ستتوقف الخدمات التي ترسل إلى هذا الرابط عن الوصول إلى Senko.</string>
     <string name="webhook_recent_events">الأحداث الأخيرة</string>
     <string name="webhook_event_unopened">جديد</string>
     <string name="webhook_event_opened">فُتحت المحادثة</string>
-    <string name="webhook_more_events">أحداث أخرى: %d</string>
+    <plurals name="webhook_more_events">
+        <item quantity="zero">أحداث أخرى: %d</item>
+        <item quantity="one">حدث آخر</item>
+        <item quantity="two">حدثان آخران</item>
+        <item quantity="few">%d أحداث أخرى</item>
+        <item quantity="many">%d حدثًا آخر</item>
+        <item quantity="other">%d حدث آخر</item>
+    </plurals>
     <string name="webhook_events_failed">تعذّر تحميل الأحداث.</string>
     <string name="webhook_save_for_url">احفظ للحصول على رابط webhook هذا.</string>
     <string name="webhook_needs_subscription">تتطلب روابط webhook اشتراكًا في Senko.</string>

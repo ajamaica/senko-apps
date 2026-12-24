@@ -11,6 +11,7 @@ import com.usesenko.app.webhooks.WebhookTransport
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -32,6 +33,7 @@ class WebhookTasksViewModelTest {
         val calls = mutableListOf<String>()
         var events = JSONArray()
         var held: CompletableDeferred<Unit>? = null
+        var heldPatch: CompletableDeferred<Unit>? = null
         private var urls = 0
 
         fun add(name: String, enabled: Boolean = true): String {
@@ -44,6 +46,7 @@ class WebhookTasksViewModelTest {
         override suspend fun call(method: String, path: String, fields: JSONObject?): PublishReply? {
             calls += "$method $path"
             held?.await()
+            if (method == "PATCH") heldPatch?.await()
             if (offline) return null
             refuse.entries.firstOrNull { "$method $path".startsWith(it.key) }?.let { return it.value }
             val parts = path.removePrefix("/v1/webhooks").split('/').filter { it.isNotEmpty() }
@@ -250,16 +253,131 @@ class WebhookTasksViewModelTest {
         server.subscriber = false
         model.refresh()
         assertEquals(Access.NoSubscription, model.access.value)
+        server.subscriber = true
+        model.refresh()
         server.offline = true
         model.refresh()
         assertEquals(Access.Offline, model.access.value)
+        assertTrue(model.readable.value)
         server.offline = false
         server.refuse["GET"] = refusal(429, "slow_down")
         model.refresh()
         assertEquals(Access.Unavailable, model.access.value)
+        assertTrue(model.readable.value)
         server.refuse["GET"] = refusal(401, "sign_in_required")
         model.refresh()
         assertEquals(Access.NoSubscription, model.access.value)
+    }
+
+    @Test fun aFailedListNeverUpgradesSomeoneNotSubscribed() = runBlocking {
+        task()
+        server.subscriber = false
+        model.refresh()
+        server.offline = true
+        model.refresh()
+        assertEquals(Access.NoSubscription, model.access.value)
+        server.offline = false
+        server.refuse["GET"] = refusal(500, "oops")
+        model.refresh()
+        assertEquals(Access.NoSubscription, model.access.value)
+        // Remembered for a cold start too.
+        val restarted = WebhookTasksViewModel(WebhookBackend(server), store) { account }
+        restarted.refresh()
+        assertEquals(Access.NoSubscription, restarted.access.value)
+        assertEquals(false, restarted.readable.value)
+    }
+
+    @Test fun aColdStartOfflineShowsNoAddressUntilTheServerHasSpoken() = runBlocking {
+        task()
+        server.offline = true
+        model.refresh()
+        assertEquals(Access.Offline, model.access.value)
+        assertEquals(false, model.readable.value)
+        server.offline = false
+        model.refresh()
+        server.offline = true
+        val restarted = WebhookTasksViewModel(WebhookBackend(server), store) { account }
+        restarted.refresh()
+        assertEquals(Access.Offline, restarted.access.value)
+        assertTrue(restarted.readable.value)
+        // Another account's answer is not this one's.
+        account = "two"
+        restarted.refresh()
+        assertEquals(false, restarted.readable.value)
+    }
+
+    @Test fun aSubscriptionRefusalOnRegenerateEndsTheSubscriberState() = runBlocking {
+        val task = task()
+        server.add("Elsewhere")
+        model.refresh()
+        server.refuse["POST"] = refusal(402, "subscription_required")
+        assertNull(model.regenerate(task))
+        assertLapsed()
+    }
+
+    @Test fun aSubscriptionRefusalOnAdoptEndsTheSubscriberState() = runBlocking {
+        task()
+        server.add("Elsewhere")
+        model.refresh()
+        server.refuse["POST"] = refusal(402, "subscription_required")
+        assertNull(model.adopt(model.orphans.value.single()))
+        assertLapsed()
+    }
+
+    private suspend fun assertLapsed() {
+        assertEquals(R.string.webhook_needs_subscription, model.message.value)
+        assertEquals(Access.NoSubscription, model.access.value)
+        assertEquals(false, model.readable.value)
+        assertTrue(model.orphans.value.isEmpty())
+        server.offline = true
+        model.refresh()
+        assertEquals(Access.NoSubscription, model.access.value)
+    }
+
+    @Test fun leavingTheScreenDoesNotDropTheReply() = runBlocking {
+        val held = CompletableDeferred<Unit>().also { server.held = it }
+        val saving = launch(start = CoroutineStart.UNDISPATCHED) { model.save(null, "Deploys", "triage", true) }
+        saving.cancel()
+        held.complete(Unit)
+        saving.join()
+        assertEquals(setOf(only().webhookId), server.hooks.keys)
+        assertEquals("triage", only().prompt)
+        assertEquals(false, model.busy.value)
+    }
+
+    @Test fun aSessionThatEndsDuringTheListIsNotLeftLoading() = runBlocking {
+        task()
+        val held = CompletableDeferred<Unit>().also { server.held = it }
+        val refreshing = async(start = CoroutineStart.UNDISPATCHED) { model.refresh() }
+        account = null
+        held.complete(Unit)
+        refreshing.await()
+        assertEquals(Access.NoSubscription, model.access.value)
+    }
+
+    @Test fun aRejectedSessionDropsTheOrphans() = runBlocking {
+        server.add("Elsewhere")
+        model.refresh()
+        server.refuse["GET"] = refusal(401, "sign_in_required")
+        model.refresh()
+        assertTrue(model.orphans.value.isEmpty())
+    }
+
+    @Test fun anOlderChangeCannotLandAfterANewerOne() = runBlocking {
+        val task = task(needsSync = true)
+        model.refresh()
+        store.update(task.id) { it.copy(needsSync = true) }
+        val other = WebhookTasksViewModel(WebhookBackend(server), store) { account }
+        val held = CompletableDeferred<Unit>().also { server.heldPatch = it }
+        server.calls.clear()
+        val older = launch(start = CoroutineStart.UNDISPATCHED) { model.refresh() }
+        val newer = launch(start = CoroutineStart.UNDISPATCHED) { other.save(task, "Builds", "triage", true) }
+        assertEquals(1, server.calls.count { it.startsWith("PATCH") })
+        held.complete(Unit)
+        older.join()
+        newer.join()
+        assertEquals("Builds", server.hooks.getValue(task.webhookId).getString("name"))
+        assertEquals(false, only().needsSync)
     }
 
     @Test fun someoneNotSubscribedIsAskedForNothingElseAndCanStillDelete() = runBlocking {

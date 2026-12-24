@@ -3333,10 +3333,13 @@
     <string name="webhook_regenerate_title">Tạo lại URL này?</string>
     <string name="webhook_regenerate_body">URL hiện tại sẽ ngừng hoạt động. Các dịch vụ đang dùng URL này phải được cập nhật.</string>
     <string name="webhook_delete_title">Xoá webhook này?</string>
+    <string name="webhook_delete_body">Các dịch vụ gửi dữ liệu đến URL này sẽ không còn tới được Senko.</string>
     <string name="webhook_recent_events">Sự kiện gần đây</string>
     <string name="webhook_event_unopened">Mới</string>
     <string name="webhook_event_opened">Đã mở cuộc trò chuyện</string>
-    <string name="webhook_more_events">Còn %d sự kiện nữa</string>
+    <plurals name="webhook_more_events">
+        <item quantity="other">Còn %d sự kiện nữa</item>
+    </plurals>
     <string name="webhook_events_failed">Không tải được sự kiện.</string>
     <string name="webhook_save_for_url">Lưu để nhận URL của webhook này.</string>
     <string name="webhook_needs_subscription">Cần đăng ký Senko để dùng webhook.</string>

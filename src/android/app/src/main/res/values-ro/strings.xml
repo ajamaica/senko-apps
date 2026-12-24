@@ -2842,10 +2842,15 @@
     <string name="webhook_regenerate_title">Regenerezi acest URL?</string>
     <string name="webhook_regenerate_body">URL-ul actual nu va mai funcționa. Serviciile care îl folosesc trebuie actualizate.</string>
     <string name="webhook_delete_title">Ștergi acest webhook?</string>
+    <string name="webhook_delete_body">Serviciile care trimit date la acest URL nu vor mai ajunge la Senko.</string>
     <string name="webhook_recent_events">Evenimente recente</string>
     <string name="webhook_event_unopened">Nou</string>
     <string name="webhook_event_opened">Conversație deschisă</string>
-    <string name="webhook_more_events">Alte evenimente: %d</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">Încă %d eveniment</item>
+        <item quantity="few">Încă %d evenimente</item>
+        <item quantity="other">Încă %d de evenimente</item>
+    </plurals>
     <string name="webhook_events_failed">Evenimentele nu au putut fi încărcate.</string>
     <string name="webhook_save_for_url">Salvează pentru a obține URL-ul acestui webhook.</string>
     <string name="webhook_needs_subscription">Webhook-urile necesită un abonament Senko.</string>

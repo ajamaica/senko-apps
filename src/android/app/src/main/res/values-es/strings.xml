@@ -2839,10 +2839,15 @@
     <string name="webhook_regenerate_title">¿Generar una URL nueva?</string>
     <string name="webhook_regenerate_body">La URL actual dejará de funcionar. Habrá que actualizar los servicios que la usan.</string>
     <string name="webhook_delete_title">¿Eliminar este webhook?</string>
+    <string name="webhook_delete_body">Los servicios que envían datos a esta URL dejarán de llegar a Senko.</string>
     <string name="webhook_recent_events">Eventos recientes</string>
     <string name="webhook_event_unopened">Nuevo</string>
     <string name="webhook_event_opened">Chat abierto</string>
-    <string name="webhook_more_events">Más eventos: %d</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">%d evento más</item>
+        <item quantity="many">%d eventos más</item>
+        <item quantity="other">%d eventos más</item>
+    </plurals>
     <string name="webhook_events_failed">No se han podido cargar los eventos.</string>
     <string name="webhook_save_for_url">Guarda para obtener la URL de este webhook.</string>
     <string name="webhook_needs_subscription">Los webhooks requieren una suscripción a Senko.</string>

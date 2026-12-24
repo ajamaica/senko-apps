@@ -2825,10 +2825,13 @@
     <string name="webhook_regenerate_title">สร้าง URL นี้ใหม่ไหม</string>
     <string name="webhook_regenerate_body">URL ปัจจุบันจะใช้ไม่ได้อีก ต้องอัปเดตบริการที่ใช้ URL นี้</string>
     <string name="webhook_delete_title">ลบ webhook นี้ไหม</string>
+    <string name="webhook_delete_body">บริการที่ส่งข้อมูลมายัง URL นี้จะติดต่อ Senko ไม่ได้อีก</string>
     <string name="webhook_recent_events">เหตุการณ์ล่าสุด</string>
     <string name="webhook_event_unopened">ใหม่</string>
     <string name="webhook_event_opened">เปิดแชทแล้ว</string>
-    <string name="webhook_more_events">อีก %d เหตุการณ์</string>
+    <plurals name="webhook_more_events">
+        <item quantity="other">อีก %d เหตุการณ์</item>
+    </plurals>
     <string name="webhook_events_failed">โหลดเหตุการณ์ไม่ได้</string>
     <string name="webhook_save_for_url">บันทึกเพื่อรับ URL ของ webhook นี้</string>
     <string name="webhook_needs_subscription">ต้องสมัครสมาชิก Senko จึงจะใช้ webhook ได้</string>

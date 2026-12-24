@@ -2834,10 +2834,14 @@
     <string name="webhook_regenerate_title">Diese URL neu erzeugen?</string>
     <string name="webhook_regenerate_body">Die aktuelle URL funktioniert dann nicht mehr. Dienste, die sie nutzen, müssen aktualisiert werden.</string>
     <string name="webhook_delete_title">Diesen Webhook löschen?</string>
+    <string name="webhook_delete_body">Dienste, die an diese URL senden, erreichen Senko dann nicht mehr.</string>
     <string name="webhook_recent_events">Letzte Ereignisse</string>
     <string name="webhook_event_unopened">Neu</string>
     <string name="webhook_event_opened">Chat geöffnet</string>
-    <string name="webhook_more_events">Weitere Ereignisse: %d</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">%d weiteres Ereignis</item>
+        <item quantity="other">%d weitere Ereignisse</item>
+    </plurals>
     <string name="webhook_events_failed">Ereignisse konnten nicht geladen werden.</string>
     <string name="webhook_save_for_url">Speichere, um die URL dieses Webhooks zu erhalten.</string>
     <string name="webhook_needs_subscription">Für Webhooks ist ein Senko-Abo erforderlich.</string>

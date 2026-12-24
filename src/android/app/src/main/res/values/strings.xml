@@ -4081,10 +4081,14 @@
     <string name="webhook_regenerate_title">Regenerate this URL?</string>
     <string name="webhook_regenerate_body">The current URL will stop working. Services that use it must be updated.</string>
     <string name="webhook_delete_title">Delete this webhook?</string>
+    <string name="webhook_delete_body">Services that post to this URL will stop reaching Senko.</string>
     <string name="webhook_recent_events">Recent events</string>
     <string name="webhook_event_unopened">New</string>
     <string name="webhook_event_opened">Opened chat</string>
-    <string name="webhook_more_events">%d more events</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">%d more event</item>
+        <item quantity="other">%d more events</item>
+    </plurals>
     <string name="webhook_events_failed">Couldn’t load events.</string>
     <string name="webhook_save_for_url">Save to get this webhook’s URL.</string>
     <string name="webhook_needs_subscription">Webhooks need a Senko subscription.</string>

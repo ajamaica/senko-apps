@@ -3423,10 +3423,16 @@
     <string name="webhook_regenerate_title">Створити новий URL?</string>
     <string name="webhook_regenerate_body">Поточний URL перестане працювати. Сервіси, які його використовують, треба оновити.</string>
     <string name="webhook_delete_title">Видалити цей вебхук?</string>
+    <string name="webhook_delete_body">Сервіси, які надсилають дані на цей URL, більше не досягатимуть Senko.</string>
     <string name="webhook_recent_events">Останні події</string>
     <string name="webhook_event_unopened">Нова</string>
     <string name="webhook_event_opened">Чат відкрито</string>
-    <string name="webhook_more_events">Ще подій: %d</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">Ще %d подія</item>
+        <item quantity="few">Ще %d події</item>
+        <item quantity="many">Ще %d подій</item>
+        <item quantity="other">Ще %d події</item>
+    </plurals>
     <string name="webhook_events_failed">Не вдалося завантажити події.</string>
     <string name="webhook_save_for_url">Збережіть, щоб отримати URL цього вебхука.</string>
     <string name="webhook_needs_subscription">Для вебхуків потрібна передплата Senko.</string>

@@ -53,10 +53,19 @@ class WebhookTaskStore(private val prefs: SharedPreferences) {
         awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
 
+    /** The server's last word on whether [account] subscribes; null when it has not said. */
+    fun subscriber(account: String): Boolean? =
+        if (prefs.contains(SUBSCRIBER + account)) prefs.getBoolean(SUBSCRIBER + account, false) else null
+
+    fun rememberSubscriber(account: String, subscriber: Boolean) {
+        prefs.edit().putBoolean(SUBSCRIBER + account, subscriber).apply()
+    }
+
     private fun save(tasks: List<WebhookTask>) { prefs.edit().putString(KEY, JSONArray(tasks.map { it.toJson() }).toString()).apply() }
 
     companion object {
         private const val KEY = "tasks_json"
+        private const val SUBSCRIBER = "subscriber:"
         private val lock = Any()
     }
 }

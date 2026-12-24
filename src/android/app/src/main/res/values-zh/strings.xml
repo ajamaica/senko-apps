@@ -2823,10 +2823,13 @@
     <string name="webhook_regenerate_title">要重新生成此网址吗？</string>
     <string name="webhook_regenerate_body">当前网址将失效。使用它的服务需要更新。</string>
     <string name="webhook_delete_title">要删除此 Webhook 吗？</string>
+    <string name="webhook_delete_body">向此网址发送数据的服务将无法再连接到 Senko。</string>
     <string name="webhook_recent_events">最近的事件</string>
     <string name="webhook_event_unopened">新</string>
     <string name="webhook_event_opened">已打开聊天</string>
-    <string name="webhook_more_events">另有 %d 个事件</string>
+    <plurals name="webhook_more_events">
+        <item quantity="other">另有 %d 个事件</item>
+    </plurals>
     <string name="webhook_events_failed">无法加载事件。</string>
     <string name="webhook_save_for_url">保存后即可获得此 Webhook 的网址。</string>
     <string name="webhook_needs_subscription">使用 Webhook 需要订阅 Senko。</string>

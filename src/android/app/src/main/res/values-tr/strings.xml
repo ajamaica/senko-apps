@@ -2833,10 +2833,14 @@
     <string name="webhook_regenerate_title">Bu URL yeniden oluşturulsun mu?</string>
     <string name="webhook_regenerate_body">Geçerli URL artık çalışmayacak. Onu kullanan hizmetlerin güncellenmesi gerekir.</string>
     <string name="webhook_delete_title">Bu webhook silinsin mi?</string>
+    <string name="webhook_delete_body">Bu URL\'ye veri gönderen hizmetler artık Senko\'ya ulaşamayacak.</string>
     <string name="webhook_recent_events">Son olaylar</string>
     <string name="webhook_event_unopened">Yeni</string>
     <string name="webhook_event_opened">Sohbet açıldı</string>
-    <string name="webhook_more_events">%d olay daha</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">%d olay daha</item>
+        <item quantity="other">%d olay daha</item>
+    </plurals>
     <string name="webhook_events_failed">Olaylar yüklenemedi.</string>
     <string name="webhook_save_for_url">Bu webhook\'un URL\'sini almak için kaydedin.</string>
     <string name="webhook_needs_subscription">Webhook\'lar için Senko aboneliği gerekir.</string>

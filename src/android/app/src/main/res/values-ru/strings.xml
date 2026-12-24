@@ -2857,10 +2857,16 @@
     <string name="webhook_regenerate_title">Создать новый URL?</string>
     <string name="webhook_regenerate_body">Текущий URL перестанет работать. Сервисы, которые его используют, нужно обновить.</string>
     <string name="webhook_delete_title">Удалить этот вебхук?</string>
+    <string name="webhook_delete_body">Сервисы, отправляющие данные на этот URL, больше не смогут достучаться до Senko.</string>
     <string name="webhook_recent_events">Недавние события</string>
     <string name="webhook_event_unopened">Новое</string>
     <string name="webhook_event_opened">Чат открыт</string>
-    <string name="webhook_more_events">Ещё событий: %d</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">Ещё %d событие</item>
+        <item quantity="few">Ещё %d события</item>
+        <item quantity="many">Ещё %d событий</item>
+        <item quantity="other">Ещё %d события</item>
+    </plurals>
     <string name="webhook_events_failed">Не удалось загрузить события.</string>
     <string name="webhook_save_for_url">Сохраните, чтобы получить URL этого вебхука.</string>
     <string name="webhook_needs_subscription">Для вебхуков нужна подписка Senko.</string>

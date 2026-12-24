@@ -13,9 +13,13 @@ import com.usesenko.app.webhooks.WebhookResult
 import com.usesenko.app.webhooks.WebhookResult.Why
 import com.usesenko.app.webhooks.WebhookTask
 import com.usesenko.app.webhooks.WebhookTaskStore
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * The webhook tasks on this phone next to the webhooks the server has. The server must agree before a webhook is made,
@@ -41,6 +45,10 @@ internal class WebhookTasksViewModel(
 
     private val taskState = MutableStateFlow(store.all())
     val tasks: StateFlow<List<WebhookTask>> = taskState.asStateFlow()
+
+    private val readableState = MutableStateFlow(false)
+    /** Whether the server has said this account subscribes; without that no address is shown. */
+    val readable: StateFlow<Boolean> = readableState.asStateFlow()
 
     private val orphanState = MutableStateFlow<List<RemoteWebhook>>(emptyList())
     val orphans: StateFlow<List<RemoteWebhook>> = orphanState.asStateFlow()
@@ -69,9 +77,13 @@ internal class WebhookTasksViewModel(
 
     private var shownFor: String? = null
     private var eventsOf: String? = null
+    private var changingFor: String? = null
     private val removed = mutableSetOf<String>()
 
     fun firstSaveHandled() { firstSaveState.value = null }
+
+    /** Follows the stored tasks, so a change that lands after its screen was left still shows. */
+    suspend fun watch() = store.observe().collect { taskState.value = it }
 
     /** Asks the server who this is and what it has, then sends the changes still waiting. */
     suspend fun refresh() {
@@ -84,23 +96,32 @@ internal class WebhookTasksViewModel(
             accessState.value = Access.NoSubscription
             return
         }
+        readableState.value = store.subscriber(owner) == true
         val asked = store.all().map { it.webhookId }
         val result = backend.list()
-        if (account() != owner) return
+        // Signed out or in as someone else while the call was out: the reply is not theirs.
+        if (account() != owner) return refresh()
         when (result) {
-            is WebhookResult.Refused -> accessState.value = when (result.why) {
-                Why.OFFLINE -> Access.Offline
-                Why.SIGNED_OUT, Why.SUBSCRIPTION -> Access.NoSubscription
-                else -> Access.Unavailable
+            is WebhookResult.Refused -> when (result.why) {
+                Why.SIGNED_OUT, Why.SUBSCRIPTION -> noSubscription(owner)
+                // No reply never upgrades what was last heard.
+                else -> accessState.value = when {
+                    store.subscriber(owner) == false -> Access.NoSubscription
+                    result.why == Why.OFFLINE -> Access.Offline
+                    else -> Access.Unavailable
+                }
             }
             is WebhookResult.Ok -> {
                 val (subscriber, remote) = result.value
                 val ids = remote.map { it.id }.toSet()
+                reload()
                 val here = store.all().map { it.webhookId }.toSet()
                 goneState.value = asked.filterNot { it in ids }.toSet()
-                orphanState.value = if (subscriber) remote.filterNot { it.id in here || it.id in removed } else emptyList()
-                accessState.value = if (subscriber) Access.Subscriber else Access.NoSubscription
-                if (subscriber) sync()
+                if (!subscriber) return noSubscription(owner)
+                remember(owner, true)
+                orphanState.value = remote.filterNot { it.id in here || it.id in removed }
+                accessState.value = Access.Subscriber
+                sync()
             }
         }
     }
@@ -118,6 +139,7 @@ internal class WebhookTasksViewModel(
         when (val result = backend.regenerate(current.webhookId)) {
             is WebhookResult.Ok -> {
                 val url = result.value.url ?: return@change refused(Why.SERVER)
+                confirmed()
                 store.update(current.id) { it.copy(url = url) }.also { reload() }
             }
             is WebhookResult.Refused ->
@@ -143,6 +165,7 @@ internal class WebhookTasksViewModel(
         when (val result = backend.regenerate(webhook.id)) {
             is WebhookResult.Ok -> {
                 val url = result.value.url ?: return@change refused(Why.SERVER)
+                confirmed()
                 val task = WebhookTask(
                     name = webhook.name, prompt = "", enabled = webhook.enabled, webhookId = webhook.id, url = url,
                 )
@@ -215,11 +238,8 @@ internal class WebhookTasksViewModel(
     }
 
     private suspend fun create(name: String): RemoteWebhook? = when (val result = backend.create(name)) {
-        is WebhookResult.Ok -> result.value
-        is WebhookResult.Refused -> {
-            if (result.why == Why.SUBSCRIPTION) accessState.value = Access.NoSubscription
-            refused(result.why)
-        }
+        is WebhookResult.Ok -> result.value.also { confirmed() }
+        is WebhookResult.Refused -> refused(result.why)
     }
 
     private suspend fun sync() {
@@ -227,14 +247,17 @@ internal class WebhookTasksViewModel(
     }
 
     /** Sends the stored name and on or off. The mark stays when they changed while the call was out. */
-    private suspend fun push(id: String) {
-        val sent = store.get(id) ?: return
-        if (backend.update(sent.webhookId, sent.name, sent.enabled) !is WebhookResult.Ok) return
-        store.update(id) {
-            val same = it.webhookId == sent.webhookId && it.name == sent.name && it.enabled == sent.enabled
-            if (same) it.copy(needsSync = false) else it
+    private suspend fun push(id: String) = pushing.withLock {
+        // Held until the reply is in, so an older PATCH cannot land after a newer one.
+        withContext(NonCancellable) {
+            val sent = store.get(id) ?: return@withContext
+            if (backend.update(sent.webhookId, sent.name, sent.enabled) !is WebhookResult.Ok) return@withContext
+            store.update(id) {
+                val same = it.webhookId == sent.webhookId && it.name == sent.name && it.enabled == sent.enabled
+                if (same) it.copy(needsSync = false) else it
+            }
+            reload()
         }
-        reload()
     }
 
     /** True once the server no longer has the webhook. */
@@ -257,14 +280,18 @@ internal class WebhookTasksViewModel(
     private suspend fun <T> change(work: suspend () -> T?): T? {
         if (busyState.value) return null
         busyState.value = true
+        changingFor = account()
         return try {
-            work()
+            // Leaving the screen must not drop a reply: the server may already have acted.
+            withContext(NonCancellable) { work() }
         } finally {
             busyState.value = false
         }
     }
 
     private fun refused(why: Why): Nothing? {
+        val owner = changingFor
+        if (why == Why.SUBSCRIPTION && owner != null && account() == owner) noSubscription(owner)
         messageState.value = explain(why)
         return null
     }
@@ -278,9 +305,27 @@ internal class WebhookTasksViewModel(
 
     private fun reload() { taskState.value = store.all() }
 
+    private fun remember(owner: String, subscriber: Boolean) {
+        store.rememberSubscriber(owner, subscriber)
+        readableState.value = subscriber
+    }
+
+    private fun noSubscription(owner: String) {
+        remember(owner, false)
+        orphanState.value = emptyList()
+        accessState.value = Access.NoSubscription
+    }
+
+    /** The server only makes an address for a subscriber. */
+    private fun confirmed() {
+        val owner = changingFor
+        if (owner != null && account() == owner) remember(owner, true)
+    }
+
     /** Drops what belonged to the session shown before. */
     private fun forget() {
         accessState.value = Access.Loading
+        readableState.value = false
         orphanState.value = emptyList()
         goneState.value = emptySet()
         eventState.value = emptyList()
@@ -292,6 +337,9 @@ internal class WebhookTasksViewModel(
     companion object {
         /** The server's limit on a webhook's name. */
         const val MAX_NAME = 80
+
+        /** Shared, since the list and the editor each have a view model. */
+        private val pushing = Mutex()
 
         fun factory(context: Context): ViewModelProvider.Factory {
             val app = context.applicationContext
