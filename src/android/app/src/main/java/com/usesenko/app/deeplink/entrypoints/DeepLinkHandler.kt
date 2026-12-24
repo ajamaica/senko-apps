@@ -21,6 +21,8 @@ sealed class DeepLinkAction {
     data object NewCameraChat : DeepLinkAction()
     data class OpenSettingsScreen(val route: String) : DeepLinkAction()
     data class OpenHtmlPreview(val sessionId: String, val resourcePath: String, val title: String) : DeepLinkAction()
+    /** An invitation to a group chat (`senko://group/<code>`). */
+    data class JoinGroupChat(val code: String) : DeepLinkAction()
     data object Unknown : DeepLinkAction()
 }
 
@@ -34,6 +36,8 @@ object DeepLinkHandler {
         return when (uri.host) {
             "artifacts" -> DeepLinkAction.OpenArtifact(uri.getQueryParameter("id"))
             "share" -> DeepLinkAction.OpenShare
+            "group" -> com.usesenko.app.peoplechat.PeopleChatInviteCode.find(pieces.singleOrNull().orEmpty())
+                ?.let(DeepLinkAction::JoinGroupChat) ?: DeepLinkAction.Unknown
             "views" -> if (path == "/alarm") DeepLinkAction.OpenAlarmList else DeepLinkAction.Unknown
             "open_terminal" -> DeepLinkAction.OpenTerminal(terminalPrefill(uri.getQueryParameter("init_command")))
             "session" -> when (pieces.size) {

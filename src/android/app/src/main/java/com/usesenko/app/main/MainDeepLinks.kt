@@ -52,7 +52,8 @@ internal object MainDeepLinks {
             scope.launch { followSuggestion(SuggestionTap.resolve(context, action), open) }
             return
         }
-        follow(action, open = open, showAlarms = { showAlarms(context) })
+        follow(action, open = open, showAlarms = { showAlarms(context) },
+            joinGroupChat = { com.usesenko.app.peoplechat.PeopleChatStore.get(context).openInvite(it) })
     }
 
     /** What to pass to `AppNavigation`: a fresh launch's link, else the chat that was on screen. */
@@ -67,6 +68,7 @@ internal object MainDeepLinks {
         open: (String, LinkStack) -> Unit,
         showAlarms: () -> Unit,
         suggestion: (DeepLinkAction.Suggestion) -> SuggestionRoute = { SuggestionRoute.Home },
+        joinGroupChat: (String) -> Unit = {},
     ) {
         when (action) {
             is DeepLinkAction.Suggestion -> followSuggestion(suggestion(action), open)
@@ -95,6 +97,8 @@ internal object MainDeepLinks {
             is DeepLinkAction.NewPromptChat,
             -> open(draftRoute(action), LinkStack.DRAFT)
             DeepLinkAction.OpenAlarmList -> showAlarms()
+            // The join sheet shows over whatever is on screen: no route changes.
+            is DeepLinkAction.JoinGroupChat -> joinGroupChat(action.code)
             DeepLinkAction.OpenShare, DeepLinkAction.Unknown -> Unit
         }
     }

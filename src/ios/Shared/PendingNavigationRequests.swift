@@ -21,6 +21,8 @@ enum SettingsDeepLinkTarget: Equatable {
     @Published var pendingLogsTab: String?
     @Published var pendingSessionId: String?
     @Published var pendingSearchQuery: String?
+    /// The code of a group chat invitation link that was opened.
+    @Published var pendingGroupInvite: String?
     @Published var pendingFocus: [String: Bool?] = [:]
     @Published var showAlarmList = false
     @Published var showTerminal = false

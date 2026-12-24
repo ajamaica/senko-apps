@@ -1,0 +1,350 @@
+package com.usesenko.app.ui.peoplechat
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.usesenko.app.R
+import com.usesenko.app.peoplechat.PeopleChat
+import com.usesenko.app.peoplechat.PeopleChatInviteCode
+import com.usesenko.app.peoplechat.PeopleChatLaunch
+import com.usesenko.app.peoplechat.PeopleChatMessage
+import com.usesenko.app.peoplechat.PeopleChatOutgoing
+import com.usesenko.app.peoplechat.PeopleChatStore
+import com.usesenko.app.ui.chat.ComposerFieldDecoration
+import com.usesenko.app.ui.chat.ComposerSendButton
+import com.usesenko.app.ui.chat.ComposerSendState
+import com.usesenko.app.ui.chat.composerSurface
+import com.usesenko.app.ui.chat.composerTextStyle
+import com.usesenko.app.ui.chat.rememberChatInputFontScale
+import com.usesenko.app.ui.components.SenkoActionButton
+import com.usesenko.app.ui.components.SenkoActionKind
+import com.usesenko.app.ui.components.SenkoActionSize
+import com.usesenko.app.ui.components.SenkoCircleButton
+import com.usesenko.app.ui.components.SenkoCloseButton
+import com.usesenko.app.ui.components.SenkoEmptyState
+import com.usesenko.app.ui.components.SenkoMark
+import com.usesenko.app.ui.components.SenkoNavigationBar
+import com.usesenko.app.ui.components.SenkoSpinner
+import com.usesenko.app.ui.components.senkoCard
+import com.usesenko.app.ui.direction.ReadsInOwnDirection
+import com.usesenko.app.ui.direction.withContentDirection
+import com.usesenko.app.ui.theme.ChatColors
+import com.usesenko.app.ui.theme.SenkoBorder
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.SenkoOpacity
+import com.usesenko.app.ui.theme.SenkoRadius
+import com.usesenko.app.ui.theme.SenkoSpace
+import com.usesenko.app.ui.theme.SenkoType
+import kotlinx.coroutines.launch
+
+/** The widest the messages and the composer grow on a tablet. */
+private val PeopleChatMaxWidth = 720.dp
+
+/** One group chat: everyone's messages, the server's event lines, Senko's answers, and the composer. */
+@Composable
+internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: () -> Unit) {
+    val state by store.state.collectAsState()
+    val chat = state.chat(chatId)
+    val messages = state.messages[chatId]
+    val waiting = state.outgoing[chatId].orEmpty()
+    var draft by rememberSaveable(chatId) { mutableStateOf("") }
+    var showingInvite by rememberSaveable { mutableStateOf(false) }
+    var showingPeople by rememberSaveable { mutableStateOf(false) }
+    val resources = LocalContext.current.resources
+
+    LaunchedEffect(chatId) {
+        when (PeopleChatLaunch.takeScreen("people", "invite")) {
+            "people" -> showingPeople = true
+            "invite" -> showingInvite = true
+        }
+        store.show(chatId)
+    }
+    DisposableEffect(chatId) { onDispose { store.hide(chatId) } }
+
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).testTag("people-chat.screen"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        SenkoNavigationBar(
+            title = {
+                Text(chat?.shownTitle ?: stringResource(R.string.people_chat_title_fallback), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() })
+            },
+            navigationIcon = { SenkoCloseButton(onClose, Modifier.testTag("people-chat.close")) },
+            actions = {
+                SenkoCircleButton(Icons.Outlined.Share, stringResource(R.string.people_chat_invite_people), { showingInvite = true },
+                    Modifier.testTag("people-chat.invite"))
+                SenkoCircleButton(Icons.Outlined.Group, stringResource(R.string.people_chat_people_in_chat), { showingPeople = true },
+                    Modifier.testTag("people-chat.people"))
+            },
+        )
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            when {
+                messages == null -> SenkoSpinner()
+                messages.isEmpty() && waiting.isEmpty() -> SenkoEmptyState(
+                    title = stringResource(R.string.people_chat_invite_people),
+                    message = stringResource(R.string.people_chat_empty_body),
+                    icon = Icons.Outlined.Group,
+                ) {
+                    SenkoActionButton(stringResource(R.string.people_chat_invite_people), Icons.Outlined.Share, { showingInvite = true })
+                }
+                else -> PeopleChatTranscript(chatId, chat, messages, waiting, chatId !in state.reachedStart, store)
+            }
+        }
+        PeopleChatText.doing(state.activity[chatId].orEmpty(), chat)?.let { doing ->
+            Text(
+                PeopleChatText.doingText(resources, doing), style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth()
+                    .padding(horizontal = SenkoSpace.s20).padding(bottom = SenkoSpace.s4).testTag("people-chat.activity"),
+            )
+        }
+        PeopleChatComposer(
+            draft,
+            onChange = { typed ->
+                val text = typed.take(PeopleChatInviteCode.MESSAGE_LENGTH)
+                draft = text
+                store.typed(chatId, text.isEmpty())
+            },
+            onSend = {
+                store.send(draft, chatId)
+                draft = ""
+            },
+        )
+    }
+    if (showingInvite) PeopleChatInviteSheet(chatId, store) { showingInvite = false }
+    if (showingPeople) PeopleChatPeopleSheet(chatId, store) { showingPeople = false }
+}
+
+@Composable
+private fun PeopleChatTranscript(
+    chatId: String, chat: PeopleChat?, messages: List<PeopleChatMessage>, waiting: List<PeopleChatOutgoing>,
+    hasEarlier: Boolean, store: PeopleChatStore,
+) {
+    val list = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var loadingEarlier by remember { mutableStateOf(false) }
+    var placed by remember(chatId) { mutableStateOf(false) }
+    // The newest message stays in view: when the chat opens, and when one arrives or is sent.
+    // Someone reading earlier messages is left where they are, unless the new message is their own.
+    val sending = waiting.size
+    var sent by remember(chatId) { mutableStateOf(sending) }
+    LaunchedEffect(messages.lastOrNull()?.id, sending) {
+        val last = messages.size + waiting.size - 1 + if (hasEarlier) 1 else 0
+        if (last < 0) return@LaunchedEffect
+        val atEnd = !list.canScrollForward || (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 3
+        when {
+            !placed -> list.scrollToItem(last)
+            atEnd || sending > sent -> list.animateScrollToItem(last)
+        }
+        sent = sending
+        placed = true
+    }
+    // The keyboard coming up shortens the list: the newest message stays above it.
+    LaunchedEffect(list) {
+        var height = list.layoutInfo.viewportSize.height
+        snapshotFlow { list.layoutInfo.viewportSize.height }.collect { now ->
+            val last = list.layoutInfo.totalItemsCount - 1
+            if (now < height && last >= 0) list.scrollToItem(last)
+            height = now
+        }
+    }
+    LazyColumn(
+        Modifier.fillMaxSize(), state = list, horizontalAlignment = Alignment.CenterHorizontally,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(start = SenkoSpace.s16, end = SenkoSpace.s16, top = SenkoSpace.s12, bottom = SenkoSpace.s8),
+    ) {
+        if (hasEarlier) item(key = "earlier") {
+            Box(Modifier.fillMaxWidth().padding(bottom = SenkoSpace.s12), contentAlignment = Alignment.Center) {
+                SenkoActionButton(
+                    stringResource(R.string.people_chat_earlier_messages), Icons.Outlined.ArrowUpward,
+                    onClick = {
+                        if (!loadingEarlier) {
+                            loadingEarlier = true
+                            scope.launch {
+                                try { store.loadEarlier(chatId) } finally { loadingEarlier = false }
+                            }
+                        }
+                    },
+                    kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact, loading = loadingEarlier,
+                )
+            }
+        }
+        itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
+            Box(Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth()) {
+                PeopleChatMessageRow(message, chat, startsRun = index == 0 || !PeopleChatText.sameRun(messages[index - 1], message))
+            }
+        }
+        items(waiting, key = { it.id.toString() }) { item ->
+            Box(Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth()) {
+                PeopleChatOutgoingRow(item, retry = { store.retry(item, chatId) }, discard = { store.discard(item, chatId) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun PeopleChatComposer(draft: String, onChange: (String) -> Unit, onSend: () -> Unit) {
+    val canSend = draft.isNotBlank()
+    val interactions = remember { MutableInteractionSource() }
+    val scale = rememberChatInputFontScale()
+    val placeholder = stringResource(R.string.people_chat_message_everyone)
+    Row(
+        Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth().padding(horizontal = SenkoSpace.s12).padding(bottom = SenkoSpace.s8)
+            .composerSurface().padding(SenkoSpace.s6),
+        verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s4),
+    ) {
+        BasicTextField(
+            value = draft, onValueChange = onChange,
+            modifier = Modifier.weight(1f).heightIn(min = SenkoSpace.s24).align(Alignment.CenterVertically).testTag("people-chat.field"),
+            // Each paragraph of the draft reads in its own direction (an English message in an Arabic UI).
+            textStyle = composerTextStyle(scale).withContentDirection(),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), maxLines = 6, interactionSource = interactions,
+            decorationBox = { inner ->
+                ComposerFieldDecoration(
+                    value = draft, innerTextField = inner, interactionSource = interactions,
+                    placeholder = { Text(placeholder, style = composerTextStyle(scale), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                )
+            },
+        )
+        ComposerSendButton(
+            if (canSend) ComposerSendState.SEND else ComposerSendState.SEND_DISABLED, onSend = onSend, onStop = {},
+            modifier = Modifier.testTag("people-chat.send"),
+        )
+    }
+}
+
+/** One stored message, drawn by its kind. A kind this version does not know (a newer app's) draws nothing. */
+@Composable
+internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?, startsRun: Boolean) {
+    val sender = chat?.member(message.sender)
+    val top = if (startsRun) SenkoSpace.s12 else SenkoSpace.s4
+    when {
+        message.isEvent -> Text(
+            message.text, Modifier.fillMaxWidth().padding(vertical = SenkoSpace.s8), style = SenkoType.caption,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+        )
+        message.isSenko -> Column(
+            Modifier.fillMaxWidth().padding(top = SenkoSpace.s12).senkoCard(accent = true).padding(SenkoSpace.s14),
+            verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+                SenkoMark(SenkoIconSize.inline)
+                Text("Senko", style = SenkoType.emphasis(SenkoType.caption), color = MaterialTheme.colorScheme.onSurface)
+                if (sender != null) Text(stringResource(R.string.people_chat_asked_by, sender.name), style = SenkoType.caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            // Only the answer's text is drawn: cards from other people's phones are not shown.
+            SelectionContainer {
+                Text(PeopleChatText.answer(message.text), style = SenkoType.body.withContentDirection(), color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+        message.isText && sender?.you == true -> {
+            val spoken = stringResource(R.string.people_chat_you_said, message.text)
+            Box(Modifier.fillMaxWidth().padding(start = SenkoSpace.s32 + SenkoSpace.s16, top = top).semantics { contentDescription = spoken },
+                contentAlignment = Alignment.CenterEnd) {
+                PeopleChatBubble(message.text, ChatColors.userBubble, Modifier.clearAndSetSemantics { })
+            }
+        }
+        message.isText -> Row(
+            Modifier.fillMaxWidth().padding(end = SenkoSpace.s32, top = top).semantics(mergeDescendants = true) { },
+            horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
+        ) {
+            if (startsRun && sender != null) PeopleCatPicture(sender.cat, PeopleCatSize.message)
+            else Spacer(Modifier.width(PeopleCatSize.message))
+            Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+                if (startsRun) Text(sender?.name ?: stringResource(R.string.people_chat_someone_left),
+                    style = SenkoType.emphasis(SenkoType.caption), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                PeopleChatBubble(message.text, MaterialTheme.colorScheme.surfaceContainer, bordered = true)
+            }
+        }
+    }
+}
+
+/** A person's words in a bubble, on the text's own reading side. Plain text only: nothing in it loads or opens. */
+@Composable
+private fun PeopleChatBubble(text: String, fill: Color, modifier: Modifier = Modifier, bordered: Boolean = false) {
+    val shape = RoundedCornerShape(SenkoRadius.lg)
+    ReadsInOwnDirection(text) {
+        SelectionContainer(modifier) {
+            Text(
+                text, style = SenkoType.body.withContentDirection(), color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.background(fill, shape)
+                    .then(if (bordered) Modifier.border(SenkoBorder.hairline, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier)
+                    .padding(horizontal = SenkoSpace.s14, vertical = SenkoSpace.s10),
+            )
+        }
+    }
+}
+
+/** A message on its way, or one that did not get through. */
+@Composable
+private fun PeopleChatOutgoingRow(item: PeopleChatOutgoing, retry: () -> Unit, discard: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(start = SenkoSpace.s32 + SenkoSpace.s16, top = SenkoSpace.s4),
+        horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+        PeopleChatBubble(item.text, ChatColors.userBubble, Modifier.alpha(if (item.failed) 1f else SenkoOpacity.disabled))
+        if (item.failed) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+            Text(stringResource(R.string.people_chat_not_sent), style = SenkoType.caption, color = MaterialTheme.colorScheme.error)
+            SenkoActionButton(stringResource(R.string.people_chat_try_again), Icons.Outlined.Refresh, retry,
+                kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
+            SenkoActionButton(stringResource(R.string.people_chat_delete), Icons.Outlined.DeleteOutline, discard,
+                kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
+        }
+    }
+}

@@ -163,6 +163,7 @@ fun AppNavigation(
                 }
                 SuggestionRoute.Home -> Unit
             }
+            is DeepLinkAction.JoinGroupChat -> com.usesenko.app.peoplechat.PeopleChatStore.get(context).openInvite(action.code)
             else -> Unit
         }
         if (initialDeepLink == null || initialDeepLink == DeepLinkAction.Unknown) {

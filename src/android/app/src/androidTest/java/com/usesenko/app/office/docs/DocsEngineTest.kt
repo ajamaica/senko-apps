@@ -46,7 +46,7 @@ class DocsEngineTest {
 
     @Test
     fun versionNamesThePinnedWordCraft() = runBlocking {
-        assertEquals("30993ffb3f3ec710e0a285865e4de731518687ae", DocsEngine.version().json().getString("wordcraft"))
+        assertEquals("e059dd7ec2d5477a367195d7789ad085a39a8368", DocsEngine.version().json().getString("wordcraft"))
     }
 
     /** Callers on the main thread just suspend: every `wd_call` runs on the one core thread. */

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_chat_new">新建群聊</string>
+    <string name="people_chat_title_fallback">群聊</string>
+    <string name="people_chat_intro">最多可与 8 个人聊天。每个人都会获得仅用于此群聊的猫咪名字和头像，任何人都可以向 Senko 提问。</string>
+    <string name="people_chat_invitation_link">邀请链接</string>
+    <string name="people_chat_not_a_link">这不是 Senko 邀请链接。</string>
+    <string name="people_chat_name">名称</string>
+    <string name="people_chat_name_help">可选。群聊中的任何人都可以修改。</string>
+    <string name="people_chat_continue">继续</string>
+    <string name="people_chat_start_new_instead">改为新建群聊</string>
+    <string name="people_chat_start">开始群聊</string>
+    <string name="people_chat_join_with_link">通过链接加入</string>
+    <string name="people_chat_join_title">加入群聊</string>
+    <string name="people_chat_server_note">服务器会保存消息，以便所有人都能阅读。消息未经端到端加密。</string>
+    <string name="people_chat_join">加入群聊</string>
+    <plurals name="people_chat_people_count">
+        <item quantity="other">%1$d 人</item>
+    </plurals>
+    <plurals name="people_chat_hours">
+        <item quantity="other">%1$d 小时</item>
+    </plurals>
+    <plurals name="people_chat_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <string name="people_chat_link_works_for">链接还有 %1$s有效</string>
+    <string name="people_chat_invited_by">%1$s 邀请了你</string>
+    <string name="people_chat_your_name">你在此群聊中的名字</string>
+    <string name="people_chat_your_name_help">仅用于此群聊。其他人永远看不到你的账户。</string>
+    <string name="people_chat_another_cat">换一只猫</string>
+    <string name="people_chat_invite_people">邀请成员</string>
+    <string name="people_chat_invite_body">在接下来的 %1$s内，任何拿到此链接的人都可以加入。一个群聊最多容纳 8 人。</string>
+    <string name="people_chat_share_link">分享链接</string>
+    <string name="people_chat_share_message">来 Senko 加入我的群聊吧。链接 24 小时内有效。</string>
+    <string name="people_chat_copy_link">复制链接</string>
+    <string name="people_chat_link_copied">链接已复制</string>
+    <string name="people_chat_earlier_link">之前创建的链接还有 %1$s有效。链接无法再次显示，新建链接后旧链接将失效。</string>
+    <string name="people_chat_make_link_body">创建一个链接，发给你想邀请的人。链接 24 小时内有效。</string>
+    <string name="people_chat_make_link">创建链接</string>
+    <string name="people_chat_make_new_link">创建新链接</string>
+    <string name="people_chat_people_of">%1$d / 8 人</string>
+    <string name="people_chat_save">保存</string>
+    <string name="people_chat_leave">退出群聊</string>
+    <string name="people_chat_leave_title">退出此群聊？</string>
+    <string name="people_chat_leave_body">你将不再收到此群聊的消息。如果你是这里的最后一个人，群聊及其消息会被删除。</string>
+    <string name="people_chat_remove_title">移除 %1$s？</string>
+    <string name="people_chat_remove">移除</string>
+    <string name="people_chat_remove_body">邀请链接也会失效，对方无法再通过它回来。</string>
+    <string name="people_chat_you">你</string>
+    <string name="people_chat_you_started">你 · 创建了群聊</string>
+    <string name="people_chat_started">创建了群聊</string>
+    <string name="people_chat_people_in_chat">此群聊的成员</string>
+    <string name="people_chat_empty_body">分享一个 24 小时内有效的链接。最多 8 人可以在这里聊天，每个人都有仅用于此群聊的猫咪名字和头像。</string>
+    <string name="people_chat_earlier_messages">更早的消息</string>
+    <string name="people_chat_senko_working">Senko 正在为 %1$s 处理…</string>
+    <string name="people_chat_typing">%1$s 正在输入…</string>
+    <string name="people_chat_several_typing">多人正在输入…</string>
+    <string name="people_chat_message_everyone">给所有人发消息…</string>
+    <string name="people_chat_someone_left">已退出的成员</string>
+    <string name="people_chat_asked_by">由 %1$s 提问</string>
+    <string name="people_chat_not_sent">未发送</string>
+    <string name="people_chat_try_again">重试</string>
+    <string name="people_chat_delete">删除</string>
+    <string name="people_chat_you_said">你：%1$s</string>
+    <string name="people_chat_unread">未读群聊消息</string>
+    <string name="people_chat_error_invite_invalid">此邀请已失效。请索取新链接。</string>
+    <string name="people_chat_error_chat_full">此群聊已满。一个群聊可容纳 8 人。</string>
+    <string name="people_chat_error_chat_limit">你已加入 50 个群聊。退出一个后才能加入其他群聊。</string>
+    <string name="people_chat_error_name_taken">此群聊中已有人使用这个名字。</string>
+    <string name="people_chat_error_invalid_name">请使用 1 到 40 个字符的名字。</string>
+    <string name="people_chat_error_invalid_title">请使用 1 到 60 个字符的单行标题。</string>
+    <string name="people_chat_error_slow_down">操作太快了。请稍等片刻再试。</string>
+    <string name="people_chat_error_not_allowed">只有创建群聊的人才能这样做。</string>
+    <string name="people_chat_error_gone">此群聊已不存在。</string>
+    <string name="people_chat_error_unreachable">无法连接 Senko。请检查网络连接后重试。</string>
+</resources>
