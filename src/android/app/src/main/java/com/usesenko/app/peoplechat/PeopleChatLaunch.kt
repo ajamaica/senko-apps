@@ -38,6 +38,12 @@ internal object PeopleChatLaunch {
         return wanted
     }
 
+    /** What runs a `@senko` request: the app's engine, or a canned answer beside the canned server. */
+    internal fun senko(context: Context): PeopleChatSenkoRunner? {
+        if (usesFixture) return PeopleChatFixtureSenko()
+        return (context.applicationContext as? com.usesenko.app.SenkoApp)?.let(::PeopleChatSenkoEngine)
+    }
+
     fun service(context: Context): PeopleChatService {
         if (usesFixture) return PeopleChatFixture()
         val client = SenkoApiClient.get(context)
@@ -45,6 +51,23 @@ internal object PeopleChatLaunch {
             override suspend fun send(method: String, path: String, body: JSONObject?) = client.peopleChatCall(method, path, body)
             override fun lines(path: String) = client.peopleChatLines(path)
         })
+    }
+}
+
+/** Senko with sample data: it thinks for a moment, then answers the same thing. */
+internal class PeopleChatFixtureSenko(
+    var outcome: PeopleChatSenkoOutcome = PeopleChatSenkoOutcome.Answer(
+        "Saturday looks best: **dry until 4 pm**, then light rain. Leave by 9 to beat the queue at the ferry.",
+    ),
+    var thinksMs: Long = 3_000L,
+) : PeopleChatSenkoRunner {
+    val requests = mutableListOf<Pair<String, String>>()
+    override val couldNotFinish = "Senko couldn't finish this one."
+
+    override suspend fun answer(request: String, context: String): PeopleChatSenkoOutcome {
+        requests += request to context
+        kotlinx.coroutines.delay(thinksMs)
+        return outcome
     }
 }
 
@@ -152,7 +175,7 @@ internal class PeopleChatFixture(private val now: () -> Long = System::currentTi
         return chats[index(BOOK_ID)]
     }
 
-    override suspend fun send(chat: String, clientId: UUID, text: String) = append("text", chats[index(chat)].me?.id, text, chat)
+    override suspend fun send(chat: String, clientId: UUID, kind: String, text: String) = append(kind, chats[index(chat)].me?.id, text, chat)
 
     override suspend fun messages(chat: String, after: Int?, before: Int?, limit: Int): PeopleChatPage {
         val at = index(chat)

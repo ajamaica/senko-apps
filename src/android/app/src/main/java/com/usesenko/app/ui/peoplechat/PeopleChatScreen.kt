@@ -62,6 +62,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
 import com.usesenko.app.peoplechat.PeopleChat
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Stop
+import com.usesenko.app.peoplechat.PeopleChatSenko
+import com.usesenko.app.peoplechat.PeopleChatSenkoNotice
+import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.peoplechat.PeopleChatInviteCode
 import com.usesenko.app.peoplechat.PeopleChatLaunch
 import com.usesenko.app.peoplechat.PeopleChatMessage
@@ -112,7 +117,8 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
     val resources = LocalContext.current.resources
 
     LaunchedEffect(chatId) {
-        when (PeopleChatLaunch.takeScreen("people", "invite", "profile")) {
+        when (PeopleChatLaunch.takeScreen("people", "invite", "profile", "senko")) {
+            "senko" -> { store.show(chatId); store.send("@senko when should we leave on Saturday?", chatId) }
             "people" -> showingPeople = true
             "profile" -> { startOnProfile = true; showingPeople = true }
             "invite" -> showingInvite = true
@@ -130,7 +136,7 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
             title = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(chat?.shownTitle ?: stringResource(R.string.people_chat_title_fallback), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { heading() })
+                        color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
                     val online = chat?.othersOnline ?: 0
                     if (online > 0) Text(stringResource(R.string.people_chat_online_count, online), style = SenkoType.caption,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.testTag("people-chat.online"))
@@ -157,7 +163,39 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
                 else -> PeopleChatTranscript(chatId, chat, messages, waiting, chatId !in state.reachedStart, store)
             }
         }
-        PeopleChatText.doing(state.activity[chatId].orEmpty(), chat)?.let { doing ->
+        state.senkoNotice[chatId]?.let { notice ->
+            Row(
+                Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth().padding(start = SenkoSpace.s20, end = SenkoSpace.s8)
+                    .testTag("people-chat.senko-notice"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
+            ) {
+                Text(
+                    stringResource(when (notice) {
+                        PeopleChatSenkoNotice.Busy -> R.string.people_chat_senko_busy
+                        PeopleChatSenkoNotice.Allowance -> R.string.people_chat_senko_allowance
+                        PeopleChatSenkoNotice.Unavailable -> R.string.people_chat_senko_unavailable
+                        PeopleChatSenkoNotice.NotPosted -> R.string.people_chat_senko_not_posted
+                    }),
+                    Modifier.weight(1f), style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SenkoIconButton(Icons.Outlined.Close, stringResource(R.string.people_chat_senko_dismiss), { store.dismissSenkoNotice(chatId) })
+            }
+        }
+        if (chatId in state.senkoWorking) Row(
+            Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth().padding(horizontal = SenkoSpace.s20).padding(bottom = SenkoSpace.s4)
+                .testTag("people-chat.senko-working"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
+        ) {
+            SenkoMark(SenkoIconSize.inline)
+            Text(
+                stringResource(R.string.people_chat_senko_working_you), Modifier.weight(1f),
+                style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SenkoActionButton(
+                stringResource(R.string.people_chat_senko_stop), Icons.Outlined.Stop, { store.stopSenko(chatId) },
+                kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact,
+            )
+        } else PeopleChatText.doing(state.activity[chatId].orEmpty(), chat)?.let { doing ->
             Text(
                 PeopleChatText.doingText(resources, doing), style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth()
@@ -175,6 +213,8 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
                 store.send(draft, chatId)
                 draft = ""
             },
+            // Starts the message with the mention, once.
+            onAskSenko = { if (!PeopleChatSenko.calls(draft)) draft = PeopleChatSenko.MENTION + " " + draft },
         )
     }
     if (showingInvite) PeopleChatInviteSheet(chatId, store) { showingInvite = false }
@@ -248,7 +288,7 @@ private fun PeopleChatTranscript(
 }
 
 @Composable
-private fun PeopleChatComposer(draft: String, onChange: (String) -> Unit, onSend: () -> Unit) {
+private fun PeopleChatComposer(draft: String, onChange: (String) -> Unit, onSend: () -> Unit, onAskSenko: () -> Unit) {
     val canSend = draft.isNotBlank()
     val interactions = remember { MutableInteractionSource() }
     val scale = rememberChatInputFontScale()
@@ -273,8 +313,11 @@ private fun PeopleChatComposer(draft: String, onChange: (String) -> Unit, onSend
         )
         Row(
             Modifier.fillMaxWidth().padding(horizontal = ComposerMetrics.gutter, vertical = ComposerMetrics.rowVerticalPadding),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
         ) {
+            SenkoIconButton(
+                stringResource(R.string.people_chat_ask_senko), onAskSenko, modifier = Modifier.testTag("people-chat.ask-senko"),
+            ) { SenkoMark(SenkoIconSize.large) }
             ComposerSendButton(
                 if (canSend) ComposerSendState.SEND else ComposerSendState.SEND_DISABLED, onSend = onSend, onStop = {},
                 modifier = Modifier.testTag("people-chat.send"),

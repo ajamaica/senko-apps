@@ -32,7 +32,7 @@ interface PeopleChatService {
     suspend fun inviteLife(chat: String): Int
     suspend fun preview(code: String): PeopleChatInvitePreview
     suspend fun join(code: String, name: String?, cat: String?): PeopleChat
-    suspend fun send(chat: String, clientId: UUID, text: String): PeopleChatMessage
+    suspend fun send(chat: String, clientId: UUID, kind: String, text: String): PeopleChatMessage
     suspend fun messages(chat: String, after: Int?, before: Int?, limit: Int): PeopleChatPage
     suspend fun read(chat: String, seq: Int)
     suspend fun activity(chat: String, state: PeopleChatActivity)
@@ -64,8 +64,8 @@ internal class PeopleChatBackend(private val transport: PeopleChatTransport) : P
     override suspend fun preview(code: String) = PeopleChatJson.preview(call("POST", "/v1/chats/invites/preview", body("code" to code)))
     override suspend fun join(code: String, name: String?, cat: String?) =
         PeopleChatJson.chat(call("POST", "/v1/chats/join", body("code" to code, "name" to name, "cat" to cat)))
-    override suspend fun send(chat: String, clientId: UUID, text: String) = PeopleChatJson.message(
-        call("POST", "/v1/chats/$chat/messages", body("client_id" to clientId.toString(), "kind" to "text", "text" to text)),
+    override suspend fun send(chat: String, clientId: UUID, kind: String, text: String) = PeopleChatJson.message(
+        call("POST", "/v1/chats/$chat/messages", body("client_id" to clientId.toString(), "kind" to kind, "text" to text)),
     )
     override suspend fun messages(chat: String, after: Int?, before: Int?, limit: Int): PeopleChatPage {
         val query = listOfNotNull("limit=$limit", after?.let { "after=$it" }, before?.let { "before=$it" }).joinToString("&")

@@ -110,7 +110,7 @@ class PeopleChatModelsTest {
 
         wire.reply = PeopleChatReply(200, """{"id":"x5","seq":5,"kind":"text","sender":"m1","text":null}""")
         val id = UUID.randomUUID()
-        assertEquals("", backend.send("c1", id, "hello").text)
+        assertEquals("", backend.send("c1", id, "text", "hello").text)
         assertEquals("/v1/chats/c1/messages", wire.sent.last().second)
         val sent = JSONObject(wire.sent.last().third!!)
         assertEquals(listOf(id.toString(), "text", "hello"), listOf(sent.getString("client_id"), sent.getString("kind"), sent.getString("text")))

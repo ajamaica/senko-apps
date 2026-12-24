@@ -33,10 +33,10 @@ class PeopleChatStoreTest {
             failing?.let { throw it }
             return inner.chats()
         }
-        override suspend fun send(chat: String, clientId: UUID, text: String): PeopleChatMessage {
+        override suspend fun send(chat: String, clientId: UUID, kind: String, text: String): PeopleChatMessage {
             sends += clientId
             if (failSends) throw PeopleChatException.unavailable()
-            return inner.send(chat, clientId, text)
+            return inner.send(chat, clientId, kind, text)
         }
         var readDelay = 0L
         override suspend fun read(chat: String, seq: Int) {
@@ -54,9 +54,89 @@ class PeopleChatStoreTest {
 
     private val trip = PeopleChatFixture.TRIP_ID
 
-    private fun TestScope.world(saved: Saved = Saved(), prepare: (Server) -> Unit = {}): Pair<PeopleChatStore, Server> {
+    private fun TestScope.world(
+        saved: Saved = Saved(), senko: PeopleChatSenkoRunner? = null, prepare: (Server) -> Unit = {},
+    ): Pair<PeopleChatStore, Server> {
         val server = Server(PeopleChatFixture { testScheduler.currentTime + 1_000_000_000L }).also(prepare)
-        return PeopleChatStore(server, backgroundScope, saved) { testScheduler.currentTime } to server
+        return PeopleChatStore(server, backgroundScope, saved, { testScheduler.currentTime }, senko) to server
+    }
+
+    private suspend fun TestScope.opened(senko: PeopleChatSenkoRunner): Pair<PeopleChatStore, Server> {
+        val world = world(senko = senko)
+        world.first.start()
+        runCurrent()
+        world.first.show(trip)
+        runCurrent()
+        return world
+    }
+
+    @Test fun `only a mention with a request calls senko`() {
+        assertEquals("what's the weather on Saturday?", PeopleChatSenko.request("@senko what's the weather on Saturday?"))
+        assertEquals("Can you check, , when the ferry leaves", PeopleChatSenko.request("Can you check, @Senko, when the ferry leaves"))
+        for (text in listOf("@senko", "  @SENKO  ", "ask senko", "mail me@senko.computer", "@senkoish idea", "@@senko hi")) {
+            assertNull(text, PeopleChatSenko.request(text))
+        }
+        assertEquals(PeopleChatSenko.ANSWER_LENGTH, PeopleChatSenko.posted("a".repeat(9000)).length)
+        assertTrue(PeopleChatSenko.runsAnotherModel("shell_execute", "{\"command\":\"senko-model-use list\"}"))
+        assertFalse(PeopleChatSenko.runsAnotherModel("shell_execute", "{\"command\":\"ls\"}"))
+    }
+
+    @Test fun `calling senko posts the question then its answer`() = runTest {
+        val senko = PeopleChatFixtureSenko(thinksMs = 50)
+        val (store, server) = opened(senko)
+        store.send("@senko when should we leave?", trip)
+        runCurrent()
+        assertTrue(trip in store.now.senkoWorking)
+        assertEquals("when should we leave?", senko.requests.single().first)
+        assertFalse("the request is not its own context", senko.requests.single().second.contains("when should we leave?"))
+        assertTrue(senko.requests.single().second.contains("Juniper Paws: "))
+        assertTrue(PeopleChatActivity.Senko in server.activity)
+        advanceTimeBy(100)
+        runCurrent()
+        assertFalse(trip in store.now.senkoWorking)
+        val last = store.now.messages.getValue(trip).takeLast(2)
+        assertEquals(listOf("text", "senko"), last.map { it.kind })
+        assertEquals(store.now.chat(trip)?.me?.id, last.last().sender)
+        assertEquals(PeopleChatActivity.Idle, server.activity.last())
+        assertNull(store.now.senkoNotice[trip])
+    }
+
+    @Test fun `a message without the mention runs nothing`() = runTest {
+        val senko = PeopleChatFixtureSenko()
+        val (store, _) = opened(senko)
+        store.send("senko would know", trip)
+        runCurrent()
+        assertTrue(senko.requests.isEmpty())
+        assertFalse(trip in store.now.senkoWorking)
+    }
+
+    @Test fun `a used up allowance is told privately and nothing is posted`() = runTest {
+        val (store, _) = opened(PeopleChatFixtureSenko(PeopleChatSenkoOutcome.Allowance, thinksMs = 20))
+        store.send("@senko plan the day", trip)
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(PeopleChatSenkoNotice.Allowance, store.now.senkoNotice[trip])
+        assertEquals("text", store.now.messages.getValue(trip).last().kind)
+        assertFalse(trip in store.now.senkoWorking)
+        store.dismissSenkoNotice(trip)
+        assertNull(store.now.senkoNotice[trip])
+    }
+
+    @Test fun `one request at a time and a stopped run says senko could not finish`() = runTest {
+        val senko = PeopleChatFixtureSenko(thinksMs = 30_000)
+        val (store, _) = opened(senko)
+        store.send("@senko plan the day", trip)
+        runCurrent()
+        store.send("@senko and the evening", trip)
+        runCurrent()
+        assertEquals(PeopleChatSenkoNotice.Busy, store.now.senkoNotice[trip])
+        assertEquals(1, senko.requests.size)
+        store.stopSenko(trip)
+        runCurrent()
+        assertFalse(trip in store.now.senkoWorking)
+        val last = store.now.messages.getValue(trip).last()
+        assertTrue(last.isSenko)
+        assertEquals(senko.couldNotFinish, last.text)
     }
 
     private val PeopleChatStore.now get() = state.value
@@ -199,8 +279,8 @@ class PeopleChatStoreTest {
         store.start()
         runCurrent()
         store.show(trip)
-        val first = server.send(trip, UUID.randomUUID(), "nine")
-        val second = server.send(trip, UUID.randomUUID(), "ten")
+        val first = server.send(trip, UUID.randomUUID(), "text", "nine")
+        val second = server.send(trip, UUID.randomUUID(), "text", "ten")
         // Only the later one arrives on the stream.
         server.pushed.emit(PeopleChatStreamEvent("message", trip, second))
         runCurrent()

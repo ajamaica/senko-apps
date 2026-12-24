@@ -29,6 +29,8 @@ import org.json.JSONObject
 private const val MEMORY_WRITES_OFF =
     "Memory writes are disabled for this session (user toggled /memory off). Reads remain available."
 private const val MEMORY_UNAVAILABLE = "Error: Memory not available"
+private const val TOOL_NOT_ALLOWED =
+    "Error: The user did not allow this action, so it was not run. Do not try it again; answer without it, or say what you could not do."
 
 /**
  * Runs tool [name] with [argsJson]. [toolBlocks] is the reply's block list,
@@ -43,6 +45,9 @@ internal suspend fun ChatViewModel.executeTool(
     assistantId: String,
     currentText: String,
 ): ToolExecutionResult {
+    toolApproval?.let { approve ->
+        if (!approve(name, argsJson)) return ToolExecutionResult(TOOL_NOT_ALLOWED, success = false)
+    }
     val result = executeToolAsIs(name, argsJson, toolId, toolBlocks, assistantId, currentText)
     // A Code conversation's tool results carry no host-read sequence either (no card field Senko would draw, no terminal
     // control record), whichever tool made them. By the stored kind too, failing closed. The project's own file tools
