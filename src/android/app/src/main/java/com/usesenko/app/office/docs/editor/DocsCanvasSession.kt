@@ -540,6 +540,8 @@ class DocsCanvasSession(private val scope: CoroutineScope = CoroutineScope(Super
 
     /** The selection's text for the system clipboard (WordCraft keeps the formatted copy); null for a caret. */
     suspend fun copySelection(): String? = queued { _ ->
+        // A caret copies nothing (WordCraft refuses the command without a selection).
+        if (isCollapsed) return@queued null
         run("edit.copy", JSONObject(), refreshing = false)?.optString("text")?.takeIf { it.isNotEmpty() }
     }
 

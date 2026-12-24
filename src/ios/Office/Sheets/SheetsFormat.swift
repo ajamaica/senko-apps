@@ -250,8 +250,8 @@ enum SheetFormats {
 }
 
 /// Number formats ("Number formats"): the categories, the params each sends, the device locale's
-/// currency and accounting codes (GridCraft's `home.accounting` ignores its symbol, so the code is
-/// always built here), the code each category's example uses, and the category a code belongs to.
+/// currency and accounting codes (always built here), the code each category's example uses,
+/// and the category a code belongs to.
 enum SheetNumberFormats {
     /// R5 wave 2: a refused Custom code's `reason` (editing-commands.md "Checked codes") as a short
     /// message; nil for a reason this build doesn't know (the engine's words show then).

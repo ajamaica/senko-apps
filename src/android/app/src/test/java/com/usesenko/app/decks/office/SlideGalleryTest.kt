@@ -102,14 +102,14 @@ class SlideGalleryTest {
     @Test fun everyEnginePresetDrawsItsOwnGlyph() {
         val glyphs = JSONObject(sharedFile("src/shared/decks/ui/shape-glyphs.json").readText()).getJSONArray("glyphs")
         val rows = (0 until glyphs.length()).map { glyphs.getJSONObject(it) }
-        assertEquals("the pinned engine's 145 presets", 145, rows.size)
+        assertEquals("the pinned engine's 183 presets", 183, rows.size)
         assertEquals(rows.map { it.getString("name") }.toSet(), SLIDE_SHAPE_GLYPHS.keys)
         val labels = JSONObject(sharedFile("src/shared/decks/ui/command-names.json").readText()).getJSONObject("galleries").getJSONObject("shapes")
         assertEquals("one glyph per gallery label", labels.keys().asSequence().toSet(), rows.map { it.getString("label") }.toSet())
         val shapes = JSONArray()
         for (row in rows) shapes.put(JSONObject().put("name", row.getString("name")).put("label", row.getString("label")).put("category", row.getString("category")))
         val tiles = SlideGallery.tiles(SlideGallery.SHAPES, JSONObject().put("galleries", JSONObject().put("shapes", shapes)))
-        assertEquals(145, tiles.size)
+        assertEquals(183, tiles.size)
         for ((tile, row) in tiles.zip(rows)) {
             assertTrue("${tile.key} is a placeholder", tile.drawn)
             val glyph = SLIDE_SHAPE_GLYPHS.getValue(tile.key)

@@ -408,7 +408,7 @@
     <string name="deck_prefs_note">हर बदलाव इस डिवाइस पर सहेजा जाता है। इंटरफ़ेस का आकार आपकी डिवाइस सेटिंग्स के अनुसार होता है; थीम Senko की दिखावट सेटिंग के अनुसार होती है।</string>
     <string name="deck_about">Slides के बारे में</string>
     <string name="deck_about_title">Senko Slides</string>
-    <string name="deck_about_powered">DeckCraft 0.6.0 द्वारा संचालित। प्रेज़ेंटेशन और एडिटिंग इसी डिवाइस पर चलती हैं।</string>
+    <string name="deck_about_powered">DeckCraft 0.20.0 द्वारा संचालित। प्रेज़ेंटेशन और एडिटिंग इसी डिवाइस पर चलती हैं।</string>
     <string name="deck_about_notices">स्रोत और लाइसेंस सूचनाएँ</string>
     <string name="deck_master_editing">मास्टर में बदलाव हो रहा है</string>
     <string name="deck_master_close">मास्टर बंद करें</string>

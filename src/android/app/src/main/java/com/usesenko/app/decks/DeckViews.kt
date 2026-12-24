@@ -152,7 +152,7 @@ import com.usesenko.app.ui.components.SenkoMenuTrailing
         listOf(SenkoDialogAction(stringResource(R.string.office_close),Icons.Outlined.Close) { model.showingAbout = false })) {
         Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
             SenkoActionButton("DeckCraft",Icons.AutoMirrored.Outlined.OpenInNew,{ context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://getartcraft.com/apps/deckcraft"))) },SenkoActionKind.Secondary,SenkoActionSize.Compact) // l10n-ok: the engine's name
-            SenkoActionButton(stringResource(R.string.deck_about_notices),Icons.AutoMirrored.Outlined.OpenInNew,{ context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/storytold/deckcraft/tree/0ec0cc5e815caea982a7deec51bc437f3ba187ad"))) },SenkoActionKind.Secondary,SenkoActionSize.Compact)
+            SenkoActionButton(stringResource(R.string.deck_about_notices),Icons.AutoMirrored.Outlined.OpenInNew,{ context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/storytold/deckcraft/tree/99f845c691382f9d6e38d224cd19b617ac49096d"))) },SenkoActionKind.Secondary,SenkoActionSize.Compact)
         }
     }
 }

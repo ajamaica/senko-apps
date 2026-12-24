@@ -539883,145 +539883,145 @@
         }
       }
     },
-    "Powered by DeckCraft 0.6.0. Presentations and editing run on this device." : {
+    "Powered by DeckCraft 0.20.0. Presentations and editing run on this device." : {
       "extractionState" : "manual",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "مدعوم بواسطة DeckCraft 0.6.0. تعمل العروض التقديمية والتحرير على هذا الجهاز."
+            "value" : "مدعوم بواسطة DeckCraft 0.20.0. تعمل العروض التقديمية والتحرير على هذا الجهاز."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit DeckCraft 0.6.0. Präsentationen und Bearbeitung laufen auf diesem Gerät."
+            "value" : "Mit DeckCraft 0.20.0. Präsentationen und Bearbeitung laufen auf diesem Gerät."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Powered by DeckCraft 0.6.0. Presentations and editing run on this device."
+            "value" : "Powered by DeckCraft 0.20.0. Presentations and editing run on this device."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con tecnología de DeckCraft 0.6.0. Las presentaciones y la edición se ejecutan en este dispositivo."
+            "value" : "Con tecnología de DeckCraft 0.20.0. Las presentaciones y la edición se ejecutan en este dispositivo."
           }
         },
         "fil" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pinapagana ng DeckCraft 0.6.0. Tumatakbo sa device na ito ang mga presentasyon at pag-edit."
+            "value" : "Pinapagana ng DeckCraft 0.20.0. Tumatakbo sa device na ito ang mga presentasyon at pag-edit."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Optimisé par DeckCraft 0.6.0. Les présentations et la modification s’exécutent sur cet appareil."
+            "value" : "Optimisé par DeckCraft 0.20.0. Les présentations et la modification s’exécutent sur cet appareil."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DeckCraft 0.6.0 द्वारा संचालित। प्रेज़ेंटेशन और एडिटिंग इसी डिवाइस पर चलती हैं।"
+            "value" : "DeckCraft 0.20.0 द्वारा संचालित। प्रेज़ेंटेशन और एडिटिंग इसी डिवाइस पर चलती हैं।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Didukung oleh DeckCraft 0.6.0. Presentasi dan pengeditan berjalan di perangkat ini."
+            "value" : "Didukung oleh DeckCraft 0.20.0. Presentasi dan pengeditan berjalan di perangkat ini."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Basato su DeckCraft 0.6.0. Presentazioni e modifiche vengono eseguite su questo dispositivo."
+            "value" : "Basato su DeckCraft 0.20.0. Presentazioni e modifiche vengono eseguite su questo dispositivo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DeckCraft 0.6.0 を使用しています。プレゼンテーションと編集はこのデバイス上で動作します。"
+            "value" : "DeckCraft 0.20.0 を使用しています。プレゼンテーションと編集はこのデバイス上で動作します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DeckCraft 0.6.0 기반. 프레젠테이션과 편집은 이 기기에서 실행됩니다."
+            "value" : "DeckCraft 0.20.0 기반. 프레젠테이션과 편집은 이 기기에서 실행됩니다."
           }
         },
         "ms" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dikuasakan oleh DeckCraft 0.6.0. Persembahan dan pengeditan dijalankan pada peranti ini."
+            "value" : "Dikuasakan oleh DeckCraft 0.20.0. Persembahan dan pengeditan dijalankan pada peranti ini."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mogelijk gemaakt door DeckCraft 0.6.0. Presentaties en bewerken draaien op dit apparaat."
+            "value" : "Mogelijk gemaakt door DeckCraft 0.20.0. Presentaties en bewerken draaien op dit apparaat."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Działa dzięki DeckCraft 0.6.0. Prezentacje i edycja działają na tym urządzeniu."
+            "value" : "Działa dzięki DeckCraft 0.20.0. Prezentacje i edycja działają na tym urządzeniu."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Com tecnologia DeckCraft 0.6.0. As apresentações e a edição são executadas neste dispositivo."
+            "value" : "Com tecnologia DeckCraft 0.20.0. As apresentações e a edição são executadas neste dispositivo."
           }
         },
         "ro" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Funcționează cu DeckCraft 0.6.0. Prezentările și editarea rulează pe acest dispozitiv."
+            "value" : "Funcționează cu DeckCraft 0.20.0. Prezentările și editarea rulează pe acest dispozitiv."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На базе DeckCraft 0.6.0. Презентации и редактирование работают на этом устройстве."
+            "value" : "На базе DeckCraft 0.20.0. Презентации и редактирование работают на этом устройстве."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ขับเคลื่อนโดย DeckCraft 0.6.0 งานนำเสนอและการแก้ไขทำงานบนอุปกรณ์นี้"
+            "value" : "ขับเคลื่อนโดย DeckCraft 0.20.0 งานนำเสนอและการแก้ไขทำงานบนอุปกรณ์นี้"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DeckCraft 0.6.0 ile desteklenir. Sunular ve düzenleme bu cihazda çalışır."
+            "value" : "DeckCraft 0.20.0 ile desteklenir. Sunular ve düzenleme bu cihazda çalışır."
           }
         },
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На основі DeckCraft 0.6.0. Презентації та редагування працюють на цьому пристрої."
+            "value" : "На основі DeckCraft 0.20.0. Презентації та редагування працюють на цьому пристрої."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Được hỗ trợ bởi DeckCraft 0.6.0. Trình chiếu và chỉnh sửa chạy trên thiết bị này."
+            "value" : "Được hỗ trợ bởi DeckCraft 0.20.0. Trình chiếu và chỉnh sửa chạy trên thiết bị này."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "由 DeckCraft 0.6.0 提供支持。演示文稿和编辑均在此设备上运行。"
+            "value" : "由 DeckCraft 0.20.0 提供支持。演示文稿和编辑均在此设备上运行。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "由 DeckCraft 0.6.0 提供技術支援。簡報與編輯皆在此裝置上執行。"
+            "value" : "由 DeckCraft 0.20.0 提供技術支援。簡報與編輯皆在此裝置上執行。"
           }
         }
       }

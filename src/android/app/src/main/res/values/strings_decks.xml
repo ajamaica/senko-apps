@@ -411,7 +411,7 @@
     <string name="deck_prefs_note">Each edit saves on this device. Interface size follows your device settings; the theme follows Senko\'s Appearance setting.</string>
     <string name="deck_about">About Slides</string>
     <string name="deck_about_title">Senko Slides</string>
-    <string name="deck_about_powered">Powered by DeckCraft 0.6.0. Presentations and editing run on this device.</string>
+    <string name="deck_about_powered">Powered by DeckCraft 0.20.0. Presentations and editing run on this device.</string>
     <string name="deck_about_notices">Source and license notices</string>
     <string name="deck_master_editing">Editing master</string>
     <string name="deck_master_close">Close master</string>

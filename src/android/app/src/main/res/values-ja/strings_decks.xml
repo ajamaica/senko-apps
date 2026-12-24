@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">編集内容はすべてこのデバイスに保存されます。インターフェイスのサイズはデバイスの設定に従い、テーマはSenkoの「外観」設定に従います。</string>
     <string name="deck_about">スライドについて</string>
     <string name="deck_about_title">Senko スライド</string>
-    <string name="deck_about_powered">DeckCraft 0.6.0 を使用しています。プレゼンテーションと編集はこのデバイス上で動作します。</string>
+    <string name="deck_about_powered">DeckCraft 0.20.0 を使用しています。プレゼンテーションと編集はこのデバイス上で動作します。</string>
     <string name="deck_about_notices">ソースとライセンス表示</string>
     <string name="deck_master_editing">マスターを編集中</string>
     <string name="deck_master_close">マスターを閉じる</string>

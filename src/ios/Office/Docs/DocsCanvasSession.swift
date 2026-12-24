@@ -582,6 +582,8 @@ final class DocsCanvasSession {
     /// The selection's text for the system clipboard (WordCraft keeps the formatted copy); nil for a caret.
     func copySelection() async throws -> String? {
         try await queued { [self] _ in
+            // A caret copies nothing (WordCraft refuses the command without a selection).
+            guard !isCollapsed else { return nil }
             let text = try await run("edit.copy", [:], refreshing: false)?["text"] as? String
             return text?.isEmpty == false ? text : nil
         }
