@@ -150,7 +150,7 @@ actor PeopleChatFixture: PeopleChatService {
     }
 
     func newInvite(chat: String) async throws -> PeopleChatInvite {
-        PeopleChatInvite(code: Self.inviteCode, url: "https://usesenko.com/g/\(Self.inviteCode)", expiresIn: 86400)
+        PeopleChatInvite(code: Self.inviteCode, url: "https://senko.computer/g/\(Self.inviteCode)", expiresIn: 86400)
     }
 
     func inviteLife(chat: String) async throws -> Int { 0 }

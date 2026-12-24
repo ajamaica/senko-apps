@@ -56,17 +56,17 @@ import XCTest
     func testInviteCodeIsFoundInEveryFormOfTheLink() {
         let code = "g_AbC-123_xyz"
         XCTAssertEqual(PeopleChatInviteCode.find(in: code), code)
-        XCTAssertEqual(PeopleChatInviteCode.find(in: " https://usesenko.com/g/\(code)\n"), code)
+        XCTAssertEqual(PeopleChatInviteCode.find(in: " https://senko.computer/g/\(code)\n"), code)
         XCTAssertEqual(PeopleChatInviteCode.find(in: "senko://group/\(code)"), code)
     }
 
     func testInviteIsFoundInsideASharedMessage() {
-        let text = "Join my group chat in Senko. The link works for 24 hours.\nhttps://usesenko.com/g/g_AbC-123_xyz"
+        let text = "Join my group chat in Senko. The link works for 24 hours.\nhttps://senko.computer/g/g_AbC-123_xyz"
         XCTAssertEqual(PeopleChatInviteCode.find(in: text), "g_AbC-123_xyz")
     }
 
     func testOtherLinksAreNotInvitations() {
-        for text in ["", "hello", "g_", "https://usesenko.com/g/", "https://usesenko.com/x/g_abc", "senko://session/g_abc",
+        for text in ["", "hello", "g_", "https://senko.computer/g/", "https://senko.computer/x/g_abc", "senko://session/g_abc",
                      "senko://group/g_abc/extra", "file:///g/g_abc", "g_" + String(repeating: "a", count: 80)] {
             XCTAssertNil(PeopleChatInviteCode.find(in: text), text)
         }
