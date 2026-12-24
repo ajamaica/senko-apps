@@ -7,12 +7,16 @@ final class WebhookEditorModelTests: XCTestCase {
     private var store: AutomationStore!
     private var subscriber = true
     private var created = 0
+    private var account: String?
+    private var lapsed = 0
 
     override func setUp() async throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         store = AutomationStore(url: directory.appendingPathComponent("automations.json"))
         subscriber = true
         created = 0
+        account = "acct-a"
+        lapsed = 0
     }
 
     override func tearDown() async throws {
@@ -21,6 +25,8 @@ final class WebhookEditorModelTests: XCTestCase {
 
     private func model(_ server: ScriptedWebhookServer) -> WebhookEditorModel {
         WebhookEditorModel(backend: server.backend, store: store, isSubscriber: { [unowned self] in subscriber },
+                           accountId: { [unowned self] in account },
+                           subscriptionChanged: { [unowned self] in lapsed += 1 },
                            webhookSaved: { [unowned self] in created += 1 })
     }
 
@@ -34,7 +40,7 @@ final class WebhookEditorModelTests: XCTestCase {
 
     private func saved(_ name: String = "Deploys") -> SenkoAutomation {
         var automation = SenkoAutomation(name: name, prompt: "Summarise it")
-        automation.webhook = .init(id: "hook-1", url: "https://api.example/hooks/old")
+        automation.webhook = .init(id: "hook-1", url: "https://api.example/hooks/old", owner: "acct-a")
         store.save(automation)
         return automation
     }
@@ -51,7 +57,7 @@ final class WebhookEditorModelTests: XCTestCase {
 
         XCTAssertEqual(server.sent, ["POST /v1/webhooks"])
         XCTAssertEqual(server.body(0), ["name": "Deploys"])
-        XCTAssertEqual(result?.webhook, .init(id: "hook-1", url: "https://api.example/hooks/a"))
+        XCTAssertEqual(result?.webhook, .init(id: "hook-1", url: "https://api.example/hooks/a", owner: "acct-a"))
         XCTAssertEqual(stored(draft)?.webhook, result?.webhook)
         XCTAssertEqual(created, 1)
     }
@@ -217,7 +223,7 @@ final class WebhookEditorModelTests: XCTestCase {
         XCTAssertEqual(server.sent.last, "POST /v1/webhooks/hook-2/regenerate")
         XCTAssertEqual(adopted?.name, "Pager")
         XCTAssertEqual(adopted?.prompt, "")
-        XCTAssertEqual(adopted?.webhook, .init(id: "hook-2", url: "https://api.example/hooks/b"))
+        XCTAssertEqual(adopted?.webhook, .init(id: "hook-2", url: "https://api.example/hooks/b", owner: "acct-a"))
         XCTAssertEqual(store.automations.map(\.id), [adopted?.id])
     }
 
@@ -282,7 +288,7 @@ final class WebhookEditorModelTests: XCTestCase {
         XCTAssertEqual(server.sent, ["POST /v1/webhooks/hook-1/regenerate", "POST /v1/webhooks",
                                      "PATCH /v1/webhooks/hook-9"])
         XCTAssertEqual(server.body(2), ["name": "Deploys", "enabled": false])
-        XCTAssertEqual(result?.webhook, .init(id: "hook-9", url: "https://api.example/hooks/new"))
+        XCTAssertEqual(result?.webhook, .init(id: "hook-9", url: "https://api.example/hooks/new", owner: "acct-a"))
         XCTAssertEqual(stored(automation)?.webhook, result?.webhook)
         XCTAssertNil(model.message)
     }
@@ -321,5 +327,147 @@ final class WebhookEditorModelTests: XCTestCase {
         XCTAssertFalse(WebhookEditorModel.isSubscriber(try account(false, "development", false)))
         XCTAssertFalse(WebhookEditorModel.isSubscriber(try account(false, "beta", true)))
         XCTAssertFalse(WebhookEditorModel.isSubscriber(nil))
+    }
+
+    // MARK: Whose URL it is
+
+    private func listReply(_ webhooks: [[String: Any]]) -> ScriptedWebhookServer.Step {
+        .reply(200, ["subscriber": true, "webhooks": webhooks])
+    }
+
+    func testAnotherAccountIsNotShownTheURL() async {
+        let automation = saved()
+        account = "acct-b"
+        let server = ScriptedWebhookServer([.error(URLError(.notConnectedToInternet))])
+        let model = model(server)
+
+        _ = await model.orphans()
+
+        XCTAssertNil(model.shownURL(of: stored(automation)!.webhook!))
+        account = nil
+        XCTAssertNil(model.shownURL(of: stored(automation)!.webhook!))
+        account = "acct-a"
+        XCTAssertEqual(model.shownURL(of: stored(automation)!.webhook!), "https://api.example/hooks/old")
+    }
+
+    func testAWebhookSavedWithoutAnOwnerStaysHiddenUntilAListNamesIt() async throws {
+        let old = try JSONDecoder().decode(SenkoAutomation.Webhook.self,
+                                           from: Data(#"{"id":"hook-1","url":"https://api.example/hooks/old"}"#.utf8))
+        XCTAssertNil(old.owner)
+        XCTAssertFalse(old.urlUncertain)
+        var automation = saved()
+        automation.webhook = old
+        store.save(automation)
+        let server = ScriptedWebhookServer([.error(URLError(.notConnectedToInternet)), listReply([remote()])])
+        let model = model(server)
+
+        _ = await model.orphans()
+        XCTAssertNil(model.shownURL(of: stored(automation)!.webhook!))
+        _ = await model.orphans()
+
+        XCTAssertEqual(stored(automation)?.webhook?.owner, "acct-a")
+        XCTAssertEqual(model.shownURL(of: stored(automation)!.webhook!), "https://api.example/hooks/old")
+    }
+
+    func testAnotherAccountsChangeIsNotSent() async {
+        var automation = saved()
+        automation.webhook?.needsSync = true
+        store.save(automation)
+        account = "acct-b"
+        let server = ScriptedWebhookServer([])
+
+        await model(server).syncPending()
+
+        XCTAssertEqual(server.sent, [])
+        XCTAssertEqual(stored(automation)?.webhook?.needsSync, true)
+    }
+
+    func testAnotherAccountRegeneratingGetsItsOwnWebhook() async {
+        let automation = saved()
+        account = "acct-b"
+        let server = ScriptedWebhookServer([.failure(404, "webhook_not_found"),
+                                            .reply(201, remote("hook-9", url: "https://api.example/hooks/new"))])
+
+        let result = await model(server).regenerate(automation)
+
+        XCTAssertEqual(result?.webhook, .init(id: "hook-9", url: "https://api.example/hooks/new", owner: "acct-b"))
+    }
+
+    // MARK: A lapsed subscription
+
+    func testARefusalForNoSubscriptionIsPassedOn() async throws {
+        let automation = saved()
+        let server = ScriptedWebhookServer([
+            .failure(402, "subscription_required"),
+            .failure(402, "subscription_required"),
+            listReply([remote("hook-2", name: "Pager")]),
+            .failure(402, "subscription_required"),
+        ])
+        let model = model(server)
+
+        _ = await model.save(SenkoAutomation(name: "New", prompt: "p"), wantsWebhook: true)
+        XCTAssertEqual(lapsed, 1)
+        _ = await model.regenerate(automation)
+        XCTAssertEqual(lapsed, 2)
+        let orphans = await model.orphans()
+        _ = await model.adopt(try XCTUnwrap(orphans.first))
+        XCTAssertEqual(lapsed, 3)
+    }
+
+    // MARK: A URL the server may have replaced
+
+    func testALostRegenerateHidesTheURLUntilTheNextOne() async {
+        let automation = saved()
+        let server = ScriptedWebhookServer([.error(URLError(.timedOut)),
+                                            .reply(200, remote(url: "https://api.example/hooks/new"))])
+        let model = model(server)
+
+        _ = await model.regenerate(automation)
+        XCTAssertEqual(stored(automation)?.webhook?.urlUncertain, true)
+        XCTAssertNil(model.shownURL(of: stored(automation)!.webhook!))
+        _ = await model.regenerate(automation)
+
+        XCTAssertEqual(stored(automation)?.webhook?.urlUncertain, false)
+        XCTAssertEqual(model.shownURL(of: stored(automation)!.webhook!), "https://api.example/hooks/new")
+    }
+
+    func testARefusedRegenerateKeepsTheURL() async {
+        for (status, code) in [(402, "subscription_required"), (409, "webhook_limit"), (429, "rate_limited")] {
+            let automation = saved()
+            let model = model(ScriptedWebhookServer([.failure(status, code)]))
+
+            _ = await model.regenerate(automation)
+
+            XCTAssertEqual(stored(automation)?.webhook?.urlUncertain, false, "\(status)")
+            store.delete(id: automation.id)
+        }
+    }
+
+    func testAURLThatIsGoneStaysHiddenWhenItsReplacementFails() async {
+        let automation = saved()
+        let server = ScriptedWebhookServer([.failure(404, "webhook_not_found"),
+                                            .error(URLError(.notConnectedToInternet))])
+        let model = model(server)
+
+        _ = await model.regenerate(automation)
+
+        XCTAssertNil(model.shownURL(of: stored(automation)!.webhook!))
+    }
+
+    // MARK: Orphans
+
+    func testAWebhookSavedAfterTheListIsNotOfferedOrAdopted() async throws {
+        let server = ScriptedWebhookServer([listReply([remote()])])
+        let model = model(server)
+        let found = await model.orphans()
+        let orphan = try XCTUnwrap(found.first)
+        _ = saved()
+
+        XCTAssertEqual(model.unclaimed(found), [])
+        let adopted = await model.adopt(orphan)
+
+        XCTAssertNil(adopted)
+        XCTAssertEqual(server.sent, ["GET /v1/webhooks"])
+        XCTAssertEqual(store.automations.count, 1)
     }
 }

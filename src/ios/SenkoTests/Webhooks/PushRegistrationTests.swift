@@ -7,11 +7,13 @@ final class PushRegistrationTests: XCTestCase {
     private var defaults: UserDefaults!
     private var asked = 0
     private var account: String?
+    private var unregistered = 0
 
     override func setUp() async throws {
         defaults = UserDefaults(suiteName: suite)
         defaults.removePersistentDomain(forName: suite)
         asked = 0
+        unregistered = 0
         account = "first"
     }
 
@@ -21,7 +23,8 @@ final class PushRegistrationTests: XCTestCase {
 
     private func registration(_ server: ScriptedWebhookServer, hasWebhooks: Bool = true) -> PushRegistration {
         PushRegistration(backend: server.backend, hasWebhooks: { hasWebhooks },
-                         account: { self.account }, register: { self.asked += 1 }, defaults: defaults)
+                         account: { self.account }, register: { self.asked += 1 },
+                         unregister: { self.unregistered += 1 }, defaults: defaults)
     }
 
     func testNoTokenIsRequestedWithoutAWebhook() {
@@ -92,6 +95,20 @@ final class PushRegistrationTests: XCTestCase {
         XCTAssertEqual(server.sent, ["PUT /v1/push/devices", "DELETE /v1/push/devices"])
         XCTAssertEqual(server.body(1), ["platform": "ios", "token": "01"])
         XCTAssertNil(defaults.object(forKey: "webhookPushToken"))
+    }
+
+    /// An expired session cannot remove the token from the server, so the phone stops listening itself.
+    func testSigningOutStopsNotificationsWhetherOrNotAnythingWasUploaded() async {
+        let server = ScriptedWebhookServer([.reply(204, nil), .failure(401, "unauthorized"), .failure(401, "unauthorized")])
+        let push = registration(server)
+        await push.signedOut()
+        XCTAssertEqual(unregistered, 1)
+        XCTAssertEqual(server.requests.count, 0)
+        await push.received(token: Data([0x01]))
+        await push.signedOut()
+        XCTAssertEqual(unregistered, 2)
+        push.refresh()
+        XCTAssertEqual(asked, 1)
     }
 
     func testSigningOutForgetsTheTokenWhenRemovalFails() async {

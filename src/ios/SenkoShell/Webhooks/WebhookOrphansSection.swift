@@ -6,11 +6,14 @@ struct WebhookOrphansSection: View {
     @Binding var orphans: [RemoteWebhook]
     let adopted: (SenkoAutomation) -> Void
     @State private var doomed: RemoteWebhook?
+    /// Watched so a webhook saved after the list arrived leaves it.
+    @ObservedObject private var store = AutomationStore.shared
 
     var body: some View {
-        if !orphans.isEmpty {
+        let shown = model.unclaimed(orphans)
+        if !shown.isEmpty {
             Section {
-                ForEach(orphans) { row($0) }
+                ForEach(shown) { row($0) }
                 if let message = model.message {
                     Label(message, systemImage: "exclamationmark.circle")
                         .senkoType(.footnote).foregroundStyle(SenkoColor.error)

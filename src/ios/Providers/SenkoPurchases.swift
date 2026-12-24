@@ -34,6 +34,26 @@ final class SenkoPurchases {
     private var listener: Task<Void, Never>?
     private var recovering = false
     private(set) var awaitingDelivery: Set<String> = []
+    /// Counts the sessions, so an answer asked for by one that has left is not kept.
+    @ObservationIgnored private var sessionNumber = 0
+    @ObservationIgnored private let fetchProducts: () async throws -> SenkoAppleProducts
+    @ObservationIgnored private let fetchAccount: () async throws -> SenkoBillingAccount
+
+    init(fetchProducts: @escaping () async throws -> SenkoAppleProducts = {
+             try await SenkoAPIClient.get("v1/billing/products/apple", authenticated: false)
+         },
+         fetchAccount: @escaping () async throws -> SenkoBillingAccount = {
+             try await SenkoAPIClient.get("v1/billing/account")
+         }) {
+        self.fetchProducts = fetchProducts
+        self.fetchAccount = fetchAccount
+    }
+
+    /// The session was replaced or cleared: the plan held belongs to the one that left.
+    func accountChanged() {
+        sessionNumber += 1
+        account = nil
+    }
 
     var processing: Bool { busy || recovering }
     var available: Bool { configuration?.available == true }
@@ -66,12 +86,14 @@ final class SenkoPurchases {
         loading = true
         defer { loading = false }
         do {
-            let config: SenkoAppleProducts = try await SenkoAPIClient.get("v1/billing/products/apple", authenticated: false)
+            let config = try await fetchProducts()
             configuration = config
             if config.available {
                 products = Dictionary(uniqueKeysWithValues: try await Product.products(for: config.ids).map { ($0.id, $0) })
             } else { products = [:] }
-            account = try await SenkoAPIClient.get("v1/billing/account")
+            let asked = sessionNumber
+            let answer = try await fetchAccount()
+            if asked == sessionNumber { account = answer }
         } catch {
             configuration = nil
             products = [:]
@@ -142,7 +164,9 @@ final class SenkoPurchases {
                 guard case .verified(let transaction) = result, transaction.productType == .consumable else { continue }
                 try await deliver(result)
             }
-            account = try await SenkoAPIClient.get("v1/billing/account")
+            let asked = sessionNumber
+            let answer = try await fetchAccount()
+            if asked == sessionNumber { account = answer }
             try? await SenkoSessionStore.shared.activate()
             message = String(localized: "Purchases synced. Your plan and remaining refill balance are up to date.")
         } catch StoreKitError.userCancelled {
@@ -157,11 +181,13 @@ final class SenkoPurchases {
         guard let configuration else { throw SenkoAccountError.unavailable }
         guard configuration.ids.contains(transaction.productID) else { return }
         awaitingDelivery.insert(transaction.productID)
-        account = try await SenkoPurchaseDelivery.deliver {
+        let asked = sessionNumber
+        let delivered = try await SenkoPurchaseDelivery.deliver {
             try await SenkoAPIClient.restorePurchase(result.jwsRepresentation)
         } finish: {
             await transaction.finish()
         }
+        if asked == sessionNumber { account = delivered }
         awaitingDelivery.remove(transaction.productID)
     }
 }

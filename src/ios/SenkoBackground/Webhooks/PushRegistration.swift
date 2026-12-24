@@ -8,6 +8,7 @@ import os
         hasWebhooks: { AutomationStore.shared.automations.contains { $0.webhook != nil } },
         account: { SenkoSessionStore.shared.accountIdentifier },
         register: { UIApplication.shared.registerForRemoteNotifications() },
+        unregister: { UIApplication.shared.unregisterForRemoteNotifications() },
         defaults: .standard)
 
     /// What was last uploaded, and for which account: `["account": …, "token": …]`.
@@ -18,14 +19,16 @@ import os
     private let hasWebhooks: () -> Bool
     private let account: () -> String?
     private let register: () -> Void
+    private let unregister: () -> Void
     private let defaults: UserDefaults
 
     init(backend: WebhookBackend, hasWebhooks: @escaping () -> Bool, account: @escaping () -> String?,
-         register: @escaping () -> Void, defaults: UserDefaults) {
+         register: @escaping () -> Void, unregister: @escaping () -> Void, defaults: UserDefaults) {
         self.backend = backend
         self.hasWebhooks = hasWebhooks
         self.account = account
         self.register = register
+        self.unregister = unregister
         self.defaults = defaults
     }
 
@@ -59,10 +62,12 @@ import os
         }
     }
 
-    /// Stops the leaving account's notifications, as far as it still can: the token is forgotten
+    /// Stops the leaving account's notifications. The phone stops listening first, since an expired
+    /// session cannot remove the token; `refresh` registers again. The token is forgotten
     /// whether or not the backend answers. `leaving` carries that account's own credentials, for
     /// a caller that clears the session without waiting.
     func signedOut(using leaving: WebhookBackend? = nil) async {
+        unregister()
         guard let token = uploaded?["token"] else { return }
         defaults.removeObject(forKey: Self.uploadedKey)
         let backend = leaving ?? self.backend

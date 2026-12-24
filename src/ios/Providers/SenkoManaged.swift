@@ -635,6 +635,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
         let leaving = storedSession.map { WebhookBackend.holding(token: $0.accessToken, base: $0.backend) }
         Task { await PushRegistration.shared.signedOut(using: leaving) }
         SenkoSessionKeychain.clear()
+        SenkoPurchases.shared.accountChanged()
         SenkoTypeSafe.shared.reset()
         UserDefaults.standard.removeObject(forKey: MCPStore.connectedAppsKey)
         UserDefaults.standard.removeObject(forKey: MCPStore.webToolsKey)
@@ -694,6 +695,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
             expiresAt: Date().addingTimeInterval(result.expiresIn), backend: base, tokenEndpoint: endpoint, clientID: clientID)
         try SenkoSessionKeychain.save(JSONEncoder().encode(session))
         // A signed-in account takes the place of whatever session was there before.
+        SenkoPurchases.shared.accountChanged()
         PublishedAppsHomeStore.shared.accountChanged()
         ChatDirectoryStore.shared.reset()
         do {

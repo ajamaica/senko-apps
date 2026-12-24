@@ -88,12 +88,14 @@ struct WebhookSection: View {
     }
 
     @ViewBuilder private func urlRows(_ webhook: SenkoAutomation.Webhook) -> some View {
-        Text(verbatim: webhook.url)
-            .senkoMono(.footnote).lineLimit(1).truncationMode(.middle)
-            .accessibilityLabel(Text(AppLocalized("Webhook URL")))
-            .accessibilityValue(Text(verbatim: webhook.url))
-        Button { copy(webhook.url) } label: {
-            SenkoSettingsRowLabel(title: copied ? "Copied" : "Copy URL", symbol: copied ? "checkmark" : "doc.on.doc")
+        if let url = model.shownURL(of: webhook) {
+            Text(verbatim: url)
+                .senkoMono(.footnote).lineLimit(1).truncationMode(.middle)
+                .accessibilityLabel(Text(AppLocalized("Webhook URL")))
+                .accessibilityValue(Text(verbatim: url))
+            Button { copy(url) } label: {
+                SenkoSettingsRowLabel(title: copied ? "Copied" : "Copy URL", symbol: copied ? "checkmark" : "doc.on.doc")
+            }
         }
         Button { confirmRegenerate = true } label: {
             SenkoSettingsRowLabel(title: "Regenerate URL", symbol: "arrow.triangle.2.circlepath")

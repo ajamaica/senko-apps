@@ -10,6 +10,8 @@ import UserNotifications
     private let backend: WebhookBackend
     private let store: AutomationStore
     private let isSubscriber: () -> Bool
+    private let accountId: () -> String?
+    private let subscriptionChanged: () -> Void
     private let webhookSaved: () async -> Void
 
     private(set) var events: [WebhookEvent] = []
@@ -17,17 +19,29 @@ import UserNotifications
     private(set) var working = false
 
     init(backend: WebhookBackend, store: AutomationStore, isSubscriber: @escaping () -> Bool,
+         accountId: @escaping () -> String?, subscriptionChanged: @escaping () -> Void = {},
          webhookSaved: @escaping () async -> Void = WebhookEditorModel.enableNotifications) {
         self.backend = backend
         self.store = store
         self.isSubscriber = isSubscriber
+        self.accountId = accountId
+        self.subscriptionChanged = subscriptionChanged
         self.webhookSaved = webhookSaved
     }
 
     convenience init() {
         self.init(backend: .live, store: .shared,
-                  isSubscriber: { WebhookEditorModel.isSubscriber(SenkoPurchases.shared.account) })
+                  isSubscriber: { WebhookEditorModel.isSubscriber(SenkoPurchases.shared.account) },
+                  accountId: { SenkoPurchases.shared.account?.accountId },
+                  subscriptionChanged: {
+                      // Not subscribed at once, then whatever the server says now.
+                      SenkoPurchases.shared.accountChanged()
+                      Task { await SenkoPurchases.shared.load() }
+                  })
     }
+
+    /// What the editor may show and copy, nil when the URL is not this account's or may be dead.
+    func shownURL(of webhook: SenkoAutomation.Webhook) -> String? { webhook.shownURL(to: accountId()) }
 
     static func isSubscriber(_ account: SenkoBillingAccount?) -> Bool {
         guard let account else { return false }
@@ -82,11 +96,24 @@ import UserNotifications
     func regenerate(_ automation: SenkoAutomation) async -> SenkoAutomation? {
         guard isSubscriber(), let webhook = store.automation(id: automation.id)?.webhook, begin() else { return nil }
         defer { working = false }
+        let account = accountId()
+        // Saved first: the server may replace the URL and the answer never arrive. Another account
+        // cannot replace it, so its attempt leaves no doubt behind.
+        if webhook.owner == nil || webhook.owner == account { setUncertain(true, of: automation.id) }
         do {
             var replacement = webhook
             do {
-                guard let url = try await backend.regenerate(webhook.id).url else { throw WebhookError.server(200) }
+                let url: String?
+                do {
+                    url = try await backend.regenerate(webhook.id).url
+                } catch let refusal as WebhookError where Self.refusedUnchanged(refusal) {
+                    setUncertain(webhook.urlUncertain, of: automation.id)
+                    throw refusal
+                }
+                guard let url else { throw WebhookError.server(200) }
                 replacement.url = url
+                replacement.owner = account
+                replacement.urlUncertain = false
             } catch WebhookError.notFound {
                 // Deleted from another device: the same automation gets a new one.
                 guard let current = store.automation(id: automation.id) else { return nil }
@@ -131,20 +158,53 @@ import UserNotifications
 
     /// Server webhooks no automation on this device points to, so their prompt is not here.
     func orphans() async -> [RemoteWebhook] {
+        let account = accountId()
         guard isSubscriber(), let list = try? await backend.list() else { return [] }
+        claim(list.webhooks, for: account)
+        return unclaimed(list.webhooks)
+    }
+
+    /// Asked again when drawing: a webhook can be saved after the list that names it arrived.
+    func unclaimed(_ webhooks: [RemoteWebhook]) -> [RemoteWebhook] {
         let known = Set(store.automations.compactMap { $0.webhook?.id })
-        return list.webhooks.filter { !known.contains($0.id) }
+        return webhooks.filter { !known.contains($0.id) }
+    }
+
+    /// The server only lists an account's own webhooks.
+    private func claim(_ webhooks: [RemoteWebhook], for account: String?) {
+        guard let account, account == accountId() else { return }
+        let listed = Set(webhooks.map(\.id))
+        for var automation in store.automations {
+            guard let webhook = automation.webhook, listed.contains(webhook.id), webhook.owner != account else { continue }
+            automation.webhook?.owner = account
+            store.save(automation)
+        }
+    }
+
+    private func setUncertain(_ uncertain: Bool, of id: String) {
+        guard var automation = store.automation(id: id), automation.webhook != nil else { return }
+        automation.webhook?.urlUncertain = uncertain
+        store.save(automation)
+    }
+
+    /// The answers that say the old URL still works.
+    private static func refusedUnchanged(_ error: WebhookError) -> Bool {
+        switch error {
+        case .subscriptionRequired, .limitReached, .signedOut, .server(429): true
+        case .notFound, .eventGone, .offline, .server: false
+        }
     }
 
     /// The old URL cannot be shown again, so taking a webhook over gives it a new one.
     func adopt(_ orphan: RemoteWebhook) async -> SenkoAutomation? {
-        guard isSubscriber(), begin() else { return nil }
+        guard isSubscriber(), !unclaimed([orphan]).isEmpty, begin() else { return nil }
         defer { working = false }
+        let account = accountId()
         do {
             guard let url = try await backend.regenerate(orphan.id).url else { throw WebhookError.server(200) }
             var automation = SenkoAutomation(name: orphan.name)
             automation.enabled = orphan.enabled
-            automation.webhook = .init(id: orphan.id, url: url)
+            automation.webhook = .init(id: orphan.id, url: url, owner: account)
             store.save(automation)
             await webhookSaved()
             return automation
@@ -176,14 +236,15 @@ import UserNotifications
 
     /// The server creates it switched on, so one for an automation that is off still needs the change sent.
     private func newWebhook(for automation: SenkoAutomation) async throws -> SenkoAutomation.Webhook {
+        let account = accountId()
         let remote = try await backend.create(name: Self.serverName(automation.name))
         guard let url = remote.url else { throw WebhookError.server(201) }
-        return .init(id: remote.id, url: url, needsSync: !automation.enabled)
+        return .init(id: remote.id, url: url, needsSync: !automation.enabled, owner: account)
     }
 
     private func sync(_ id: String) async {
         guard isSubscriber(), let sent = store.automation(id: id), let webhook = sent.webhook,
-              webhook.needsSync else { return }
+              webhook.needsSync, webhook.owner == nil || webhook.owner == accountId() else { return }
         do {
             _ = try await backend.update(webhook.id, name: Self.serverName(sent.name), enabled: sent.enabled)
         } catch {
@@ -210,6 +271,7 @@ import UserNotifications
 
     private func report(_ error: Error) {
         guard !(error is CancellationError) else { return }
+        if error as? WebhookError == .subscriptionRequired { subscriptionChanged() }
         message = explanation(error as? WebhookError ?? .offline)
     }
 
