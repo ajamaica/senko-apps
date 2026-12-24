@@ -2821,4 +2821,33 @@
     <string name="webhook_new_event">Bagong event</string>
     <string name="webhook_channel_name">Mga event ng webhook</string>
     <string name="webhook_channel_description">May serbisyong nag-post sa isa sa mga webhook mo.</string>
+
+    <string name="webhooks_title">Mga Webhook</string>
+    <string name="webhook_add">Magdagdag ng webhook</string>
+    <string name="webhook_url_label">URL ng webhook</string>
+    <string name="webhook_copy_url">Kopyahin ang URL</string>
+    <string name="webhook_regenerate">Gumawa ng bagong URL</string>
+    <string name="webhook_regenerate_title">Gumawa ng bagong URL?</string>
+    <string name="webhook_regenerate_body">Hindi na gagana ang kasalukuyang URL. Kailangang i-update ang mga serbisyong gumagamit nito.</string>
+    <string name="webhook_delete_title">Burahin ang webhook na ito?</string>
+    <string name="webhook_recent_events">Mga kamakailang event</string>
+    <string name="webhook_event_unopened">Bago</string>
+    <string name="webhook_event_opened">Nabuksan ang chat</string>
+    <string name="webhook_more_events">%d pang event</string>
+    <string name="webhook_events_failed">Hindi ma-load ang mga event.</string>
+    <string name="webhook_save_for_url">I-save para makuha ang URL ng webhook na ito.</string>
+    <string name="webhook_needs_subscription">Kailangan ng Senko subscription para sa mga webhook.</string>
+    <string name="webhook_see_plans">Tingnan ang mga plan ng Senko</string>
+    <string name="webhook_notifications_off">Naka-off ang mga notification, kaya dito lang lalabas ang mga event.</string>
+    <string name="webhook_needs_prompt">Kailangan ng prompt</string>
+    <string name="webhook_add_prompt">Magdagdag ng prompt dito</string>
+    <string name="webhook_waiting_sync">Naghihintay mag-sync</string>
+    <string name="webhook_limit">Puwede kang magkaroon ng hanggang 10 webhook.</string>
+    <string name="webhook_offline">Kumonekta sa internet para baguhin ang webhook.</string>
+    <string name="webhook_change_failed">Hindi nabago ang webhook. Subukan ulit.</string>
+    <string name="webhook_notice_offline">Hindi maabot ng Senko ang server. Nakalista pa rin ang event sa ilalim ng webhook nito.</string>
+    <string name="webhook_notice_signed_out">Mag-sign in sa Senko para buksan ang event na ito.</string>
+    <string name="webhook_notice_expired">Hindi na nakaimbak ang event na ito.</string>
+    <string name="webhook_notice_off">Naka-off ang webhook na ito.</string>
+    <string name="webhook_notice_no_prompt">Walang prompt ang webhook na ito sa teleponong ito.</string>
 </resources>

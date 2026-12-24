@@ -46,6 +46,7 @@ import com.usesenko.app.ui.scheduled.ScheduledTaskEditScreen
 import com.usesenko.app.ui.scheduled.ScheduledTaskRunsScreen
 import com.usesenko.app.ui.scheduled.ScheduledTasksScreen
 import com.usesenko.app.ui.settings.*
+import com.usesenko.app.ui.webhooks.WebhookTaskEditScreen
 import com.usesenko.app.ui.settings.backup.BackupAndRestoreScreen
 import com.usesenko.app.ui.settings.backup.BackupHistoryDetailScreen
 import com.usesenko.app.ui.onboarding.OnboardingModelSelectionScreen
@@ -415,7 +416,11 @@ fun AppNavigation(
             }
         }
         composable(Routes.SCHEDULED_TASKS) {
-            ScheduledTasksScreen(back, { open(Routes.scheduledTaskEdit(it)) }, { open(Routes.scheduledTaskRuns(it)) })
+            ScheduledTasksScreen(back, { open(Routes.scheduledTaskEdit(it)) }, { open(Routes.scheduledTaskRuns(it)) },
+                { open(Routes.webhookTaskEdit(it)) })
+        }
+        composable(Routes.WEBHOOK_TASK_EDIT, arguments = listOf(optionalText("taskId"))) { entry ->
+            WebhookTaskEditScreen(entry.arguments?.getString("taskId"), back, openSession, open)
         }
         composable(Routes.SCHEDULED_TASK_EDIT, arguments = listOf(optionalText("taskId"))) { entry ->
             ScheduledTaskEditScreen(entry.arguments?.getString("taskId"), back, openSession)

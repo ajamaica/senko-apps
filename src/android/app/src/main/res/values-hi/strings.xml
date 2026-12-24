@@ -3355,4 +3355,33 @@
     <string name="webhook_new_event">नया इवेंट</string>
     <string name="webhook_channel_name">Webhook इवेंट</string>
     <string name="webhook_channel_description">किसी सेवा ने आपके एक webhook पर डेटा भेजा है।</string>
+
+    <string name="webhooks_title">Webhook</string>
+    <string name="webhook_add">Webhook जोड़ें</string>
+    <string name="webhook_url_label">Webhook URL</string>
+    <string name="webhook_copy_url">URL कॉपी करें</string>
+    <string name="webhook_regenerate">नया URL बनाएँ</string>
+    <string name="webhook_regenerate_title">नया URL बनाएँ?</string>
+    <string name="webhook_regenerate_body">मौजूदा URL काम करना बंद कर देगा। इसका इस्तेमाल करने वाली सेवाओं को अपडेट करना होगा।</string>
+    <string name="webhook_delete_title">यह webhook मिटाएँ?</string>
+    <string name="webhook_recent_events">हाल के इवेंट</string>
+    <string name="webhook_event_unopened">नया</string>
+    <string name="webhook_event_opened">चैट खोली गई</string>
+    <string name="webhook_more_events">%d और इवेंट</string>
+    <string name="webhook_events_failed">इवेंट लोड नहीं हो सके।</string>
+    <string name="webhook_save_for_url">इस webhook का URL पाने के लिए सहेजें।</string>
+    <string name="webhook_needs_subscription">Webhook के लिए Senko सदस्यता ज़रूरी है।</string>
+    <string name="webhook_see_plans">Senko प्लान देखें</string>
+    <string name="webhook_notifications_off">सूचनाएँ बंद हैं, इसलिए इवेंट सिर्फ़ यहीं दिखेंगे।</string>
+    <string name="webhook_needs_prompt">प्रॉम्प्ट चाहिए</string>
+    <string name="webhook_add_prompt">यहाँ प्रॉम्प्ट जोड़ें</string>
+    <string name="webhook_waiting_sync">सिंक का इंतज़ार</string>
+    <string name="webhook_limit">आप ज़्यादा से ज़्यादा 10 webhook रख सकते हैं।</string>
+    <string name="webhook_offline">Webhook बदलने के लिए इंटरनेट से जुड़ें।</string>
+    <string name="webhook_change_failed">Webhook बदला नहीं जा सका। फिर कोशिश करें।</string>
+    <string name="webhook_notice_offline">Senko सर्वर से नहीं जुड़ सका। इवेंट अब भी अपने webhook के नीचे मौजूद है।</string>
+    <string name="webhook_notice_signed_out">यह इवेंट खोलने के लिए Senko में साइन इन करें।</string>
+    <string name="webhook_notice_expired">यह इवेंट अब सहेजा हुआ नहीं है।</string>
+    <string name="webhook_notice_off">यह webhook बंद है।</string>
+    <string name="webhook_notice_no_prompt">इस फ़ोन पर इस webhook का कोई प्रॉम्प्ट नहीं है।</string>
 </resources>

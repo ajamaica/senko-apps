@@ -3474,4 +3474,33 @@
     <string name="webhook_new_event">حدث جديد</string>
     <string name="webhook_channel_name">أحداث Webhook</string>
     <string name="webhook_channel_description">أرسلت خدمة إلى أحد روابط webhook لديك.</string>
+
+    <string name="webhooks_title">روابط Webhook</string>
+    <string name="webhook_add">إضافة webhook</string>
+    <string name="webhook_url_label">رابط webhook</string>
+    <string name="webhook_copy_url">نسخ الرابط</string>
+    <string name="webhook_regenerate">إنشاء رابط جديد</string>
+    <string name="webhook_regenerate_title">هل تريد إنشاء رابط جديد؟</string>
+    <string name="webhook_regenerate_body">سيتوقف الرابط الحالي عن العمل. يجب تحديث الخدمات التي تستخدمه.</string>
+    <string name="webhook_delete_title">هل تريد حذف رابط webhook هذا؟</string>
+    <string name="webhook_recent_events">الأحداث الأخيرة</string>
+    <string name="webhook_event_unopened">جديد</string>
+    <string name="webhook_event_opened">فُتحت المحادثة</string>
+    <string name="webhook_more_events">أحداث أخرى: %d</string>
+    <string name="webhook_events_failed">تعذّر تحميل الأحداث.</string>
+    <string name="webhook_save_for_url">احفظ للحصول على رابط webhook هذا.</string>
+    <string name="webhook_needs_subscription">تتطلب روابط webhook اشتراكًا في Senko.</string>
+    <string name="webhook_see_plans">عرض خطط Senko</string>
+    <string name="webhook_notifications_off">الإشعارات متوقفة، لذا ستظهر الأحداث هنا فقط.</string>
+    <string name="webhook_needs_prompt">بحاجة إلى تعليمات</string>
+    <string name="webhook_add_prompt">أضف تعليمات هنا</string>
+    <string name="webhook_waiting_sync">في انتظار المزامنة</string>
+    <string name="webhook_limit">يمكنك إنشاء ما يصل إلى 10 روابط webhook.</string>
+    <string name="webhook_offline">اتصل بالإنترنت لتغيير webhook.</string>
+    <string name="webhook_change_failed">تعذّر تغيير webhook. حاول مرة أخرى.</string>
+    <string name="webhook_notice_offline">تعذّر على Senko الوصول إلى الخادم. ما زال الحدث مدرجًا ضمن webhook الخاص به.</string>
+    <string name="webhook_notice_signed_out">سجّل الدخول إلى Senko لفتح هذا الحدث.</string>
+    <string name="webhook_notice_expired">لم يعد هذا الحدث مخزّنًا.</string>
+    <string name="webhook_notice_off">هذا webhook متوقف.</string>
+    <string name="webhook_notice_no_prompt">لا توجد تعليمات لهذا webhook على هذا الهاتف.</string>
 </resources>

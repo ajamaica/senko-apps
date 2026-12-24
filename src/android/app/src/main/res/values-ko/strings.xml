@@ -2814,4 +2814,33 @@
     <string name="webhook_new_event">새 이벤트</string>
     <string name="webhook_channel_name">Webhook 이벤트</string>
     <string name="webhook_channel_description">서비스가 내 webhook 중 하나에 데이터를 보냈습니다.</string>
+
+    <string name="webhooks_title">Webhook</string>
+    <string name="webhook_add">webhook 추가</string>
+    <string name="webhook_url_label">webhook URL</string>
+    <string name="webhook_copy_url">URL 복사</string>
+    <string name="webhook_regenerate">URL 다시 만들기</string>
+    <string name="webhook_regenerate_title">이 URL을 다시 만들까요?</string>
+    <string name="webhook_regenerate_body">현재 URL은 더 이상 작동하지 않습니다. 이 URL을 사용하는 서비스는 업데이트해야 합니다.</string>
+    <string name="webhook_delete_title">이 webhook을 삭제할까요?</string>
+    <string name="webhook_recent_events">최근 이벤트</string>
+    <string name="webhook_event_unopened">새 항목</string>
+    <string name="webhook_event_opened">채팅 열림</string>
+    <string name="webhook_more_events">이벤트 %d개 더 있음</string>
+    <string name="webhook_events_failed">이벤트를 불러올 수 없습니다.</string>
+    <string name="webhook_save_for_url">저장하면 이 webhook의 URL이 만들어집니다.</string>
+    <string name="webhook_needs_subscription">webhook을 사용하려면 Senko 구독이 필요합니다.</string>
+    <string name="webhook_see_plans">Senko 요금제 보기</string>
+    <string name="webhook_notifications_off">알림이 꺼져 있어 이벤트는 여기에만 표시됩니다.</string>
+    <string name="webhook_needs_prompt">프롬프트 필요</string>
+    <string name="webhook_add_prompt">여기에 프롬프트 추가</string>
+    <string name="webhook_waiting_sync">동기화 대기 중</string>
+    <string name="webhook_limit">webhook은 최대 10개까지 만들 수 있습니다.</string>
+    <string name="webhook_offline">webhook을 변경하려면 인터넷에 연결하세요.</string>
+    <string name="webhook_change_failed">webhook을 변경할 수 없습니다. 다시 시도하세요.</string>
+    <string name="webhook_notice_offline">Senko가 서버에 연결하지 못했습니다. 이벤트는 해당 webhook 아래에 그대로 있습니다.</string>
+    <string name="webhook_notice_signed_out">이 이벤트를 열려면 Senko에 로그인하세요.</string>
+    <string name="webhook_notice_expired">이 이벤트는 더 이상 저장되어 있지 않습니다.</string>
+    <string name="webhook_notice_off">이 webhook은 꺼져 있습니다.</string>
+    <string name="webhook_notice_no_prompt">이 휴대전화에는 이 webhook의 프롬프트가 없습니다.</string>
 </resources>

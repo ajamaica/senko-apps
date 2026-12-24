@@ -2821,4 +2821,33 @@
     <string name="webhook_new_event">Peristiwa baru</string>
     <string name="webhook_channel_name">Peristiwa webhook</string>
     <string name="webhook_channel_description">Sebuah layanan mengirim data ke salah satu webhook Anda.</string>
+
+    <string name="webhooks_title">Webhook</string>
+    <string name="webhook_add">Tambahkan webhook</string>
+    <string name="webhook_url_label">URL webhook</string>
+    <string name="webhook_copy_url">Salin URL</string>
+    <string name="webhook_regenerate">Buat ulang URL</string>
+    <string name="webhook_regenerate_title">Buat ulang URL ini?</string>
+    <string name="webhook_regenerate_body">URL saat ini akan berhenti berfungsi. Layanan yang memakainya harus diperbarui.</string>
+    <string name="webhook_delete_title">Hapus webhook ini?</string>
+    <string name="webhook_recent_events">Peristiwa terbaru</string>
+    <string name="webhook_event_unopened">Baru</string>
+    <string name="webhook_event_opened">Chat dibuka</string>
+    <string name="webhook_more_events">%d peristiwa lainnya</string>
+    <string name="webhook_events_failed">Tidak dapat memuat peristiwa.</string>
+    <string name="webhook_save_for_url">Simpan untuk mendapatkan URL webhook ini.</string>
+    <string name="webhook_needs_subscription">Webhook memerlukan langganan Senko.</string>
+    <string name="webhook_see_plans">Lihat paket Senko</string>
+    <string name="webhook_notifications_off">Notifikasi nonaktif, jadi peristiwa hanya akan muncul di sini.</string>
+    <string name="webhook_needs_prompt">Perlu prompt</string>
+    <string name="webhook_add_prompt">Tambahkan prompt di sini</string>
+    <string name="webhook_waiting_sync">Menunggu sinkronisasi</string>
+    <string name="webhook_limit">Anda dapat memiliki hingga 10 webhook.</string>
+    <string name="webhook_offline">Hubungkan ke internet untuk mengubah webhook.</string>
+    <string name="webhook_change_failed">Tidak dapat mengubah webhook. Coba lagi.</string>
+    <string name="webhook_notice_offline">Senko tidak dapat menjangkau server. Peristiwa ini masih tercantum di webhook-nya.</string>
+    <string name="webhook_notice_signed_out">Masuk ke Senko untuk membuka peristiwa ini.</string>
+    <string name="webhook_notice_expired">Peristiwa ini sudah tidak disimpan.</string>
+    <string name="webhook_notice_off">Webhook ini nonaktif.</string>
+    <string name="webhook_notice_no_prompt">Webhook ini tidak punya prompt di ponsel ini.</string>
 </resources>

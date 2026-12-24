@@ -48,6 +48,8 @@ import com.usesenko.app.ui.settings.kit.SettingsMetrics
 import com.usesenko.app.ui.settings.kit.SettingsPage
 import com.usesenko.app.ui.settings.kit.settingsDividerInset
 import com.usesenko.app.ui.theme.SenkoControl
+import com.usesenko.app.ui.webhooks.WebhookGroups
+import com.usesenko.app.ui.webhooks.WebhookListNotice
 import java.text.DateFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -63,6 +65,7 @@ fun ScheduledTasksScreen(
     onBack: () -> Unit,
     onEditTask: (taskId: String?) -> Unit,
     onViewRuns: (taskId: String) -> Unit,
+    onEditWebhook: (taskId: String?) -> Unit,
 ) {
     val context = LocalContext.current
     val model: ScheduledTasksViewModel = viewModel(factory = ScheduledTasksViewModel.factory(context))
@@ -74,6 +77,7 @@ fun ScheduledTasksScreen(
         onBack = onBack,
         actions = { SenkoCircleButton(Icons.Default.Add, stringResource(R.string.scheduled_task_new), { onEditTask(null) }) },
     ) {
+        WebhookListNotice()
         if (tasks.isEmpty()) {
             EmptyTasks()
         } else {
@@ -85,6 +89,7 @@ fun ScheduledTasksScreen(
                 onEnabled = model::setEnabled,
             )
         }
+        WebhookGroups(onEditWebhook)
     }
 
     pendingDeletion?.let { task ->

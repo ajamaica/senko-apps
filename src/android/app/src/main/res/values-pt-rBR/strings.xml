@@ -2830,4 +2830,33 @@
     <string name="webhook_new_event">Novo evento</string>
     <string name="webhook_channel_name">Eventos de webhook</string>
     <string name="webhook_channel_description">Um serviço enviou dados para um dos seus webhooks.</string>
+
+    <string name="webhooks_title">Webhooks</string>
+    <string name="webhook_add">Adicionar webhook</string>
+    <string name="webhook_url_label">URL do webhook</string>
+    <string name="webhook_copy_url">Copiar URL</string>
+    <string name="webhook_regenerate">Gerar nova URL</string>
+    <string name="webhook_regenerate_title">Gerar uma nova URL?</string>
+    <string name="webhook_regenerate_body">A URL atual deixará de funcionar. Os serviços que a usam precisam ser atualizados.</string>
+    <string name="webhook_delete_title">Excluir este webhook?</string>
+    <string name="webhook_recent_events">Eventos recentes</string>
+    <string name="webhook_event_unopened">Novo</string>
+    <string name="webhook_event_opened">Conversa aberta</string>
+    <string name="webhook_more_events">Mais eventos: %d</string>
+    <string name="webhook_events_failed">Não foi possível carregar os eventos.</string>
+    <string name="webhook_save_for_url">Salve para obter a URL deste webhook.</string>
+    <string name="webhook_needs_subscription">Os webhooks exigem uma assinatura do Senko.</string>
+    <string name="webhook_see_plans">Ver planos do Senko</string>
+    <string name="webhook_notifications_off">As notificações estão desativadas, então os eventos só aparecerão aqui.</string>
+    <string name="webhook_needs_prompt">Falta um prompt</string>
+    <string name="webhook_add_prompt">Adicionar um prompt aqui</string>
+    <string name="webhook_waiting_sync">Aguardando sincronização</string>
+    <string name="webhook_limit">Você pode ter até 10 webhooks.</string>
+    <string name="webhook_offline">Conecte-se à internet para alterar um webhook.</string>
+    <string name="webhook_change_failed">Não foi possível alterar o webhook. Tente novamente.</string>
+    <string name="webhook_notice_offline">O Senko não conseguiu acessar o servidor. O evento continua listado no webhook dele.</string>
+    <string name="webhook_notice_signed_out">Faça login no Senko para abrir este evento.</string>
+    <string name="webhook_notice_expired">Este evento não está mais armazenado.</string>
+    <string name="webhook_notice_off">Este webhook está desativado.</string>
+    <string name="webhook_notice_no_prompt">Este webhook não tem um prompt neste telefone.</string>
 </resources>
