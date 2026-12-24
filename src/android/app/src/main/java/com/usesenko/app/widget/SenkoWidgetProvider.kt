@@ -83,7 +83,7 @@ class SenkoWidgetProvider : AppWidgetProvider() {
                             else -> R.drawable.widget_action
                         }
                         views.setTextViewCompoundDrawables(row, icon, 0, 0, 0)
-                        views.setInt(row, "setCompoundDrawablePadding", (6 * context.resources.displayMetrics.density).toInt())
+                        views.setInt(row, "setCompoundDrawablePadding", ((if (tall) 10 else 6) * context.resources.displayMetrics.density).toInt())
                         views.setContentDescription(row, context.getString(R.string.tasks_draft_1_s, context.getString(task.title)))
                         views.setOnClickPendingIntent(row, pending(context, "task?id=${Uri.encode(task.id)}"))
                     }

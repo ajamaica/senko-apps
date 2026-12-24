@@ -299,6 +299,7 @@
 		PNC000001 /* SenkoPinnedCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = PNC000011 /* SenkoPinnedCard.swift */; };
 		PNC000002 /* SenkoPinnedCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = PNC000011 /* SenkoPinnedCard.swift */; };
 		PNC000003 /* SenkoPinnedCardWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = PNC000012 /* SenkoPinnedCardWidget.swift */; };
+		WST000001 /* SenkoWidgetStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = WST000011 /* SenkoWidgetStyle.swift */; };
 		PNC000004 /* RichCardSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = PNC000013 /* RichCardSummary.swift */; };
 		E5WI00003 /* SenkoWidgetAppBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5WI00012 /* SenkoWidgetAppBridge.swift */; };
 		E5BADGE001 /* SessionBadgeQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5BADGE011 /* SessionBadgeQueue.swift */; };
@@ -1059,6 +1060,7 @@ C7AD00000000000000000007 = {isa = PBXContainerItemProxy; containerPortal = E5100
 		E5WI00011 /* SenkoWidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SenkoWidgetIntents.swift; sourceTree = "<group>"; };
 		PNC000011 /* SenkoPinnedCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SenkoPinnedCard.swift; sourceTree = "<group>"; };
 		PNC000012 /* SenkoPinnedCardWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SenkoPinnedCardWidget.swift; sourceTree = "<group>"; };
+		WST000011 /* SenkoWidgetStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SenkoWidgetStyle.swift; sourceTree = "<group>"; };
 		PNC000013 /* RichCardSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichCardSummary.swift; sourceTree = "<group>"; };
 		E5WI00012 /* SenkoWidgetAppBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SenkoWidgetAppBridge.swift; sourceTree = "<group>"; };
 		E5BADGE011 /* SessionBadgeQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionBadgeQueue.swift; sourceTree = "<group>"; };
@@ -2176,6 +2178,7 @@ C7AD00000000000000000001,
 				AF1700000000000000000002 /* WidgetAssets.xcassets */,
 				FA1000000000000000000005 /* SenkoTasksWidget.swift */,
 				PNC000012 /* SenkoPinnedCardWidget.swift */,
+				WST000011 /* SenkoWidgetStyle.swift */,
 				E5H000012 /* AgentLiveActivityWidget.swift */,
 				MRW000003 /* MeetingRecordingLiveActivityWidget.swift */,
 				CTL000012 /* SenkoControls.swift */,
@@ -3669,6 +3672,7 @@ C7AD00000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147
 				E5WI00002 /* SenkoWidgetIntents.swift in Sources */,
 				PNC000002 /* SenkoPinnedCard.swift in Sources */,
 				PNC000003 /* SenkoPinnedCardWidget.swift in Sources */,
+				WST000001 /* SenkoWidgetStyle.swift in Sources */,
 				CTL000002 /* SenkoControlIntents.swift in Sources */,
 				CTL000003 /* SenkoControls.swift in Sources */,
 				SHL000002 /* SharedLanguage.swift in Sources */,
