@@ -223,9 +223,9 @@ final class SheetsRibbonTests: XCTestCase {
         let strip = try XCTUnwrap(element("sheets.ribbon.tabs", in: window))
         XCTAssertTrue(strip.accessibilityTraits.contains(.tabBar))
         let tabs = try XCTUnwrap(strip.accessibilityElements as? [NSObject])
-        XCTAssertEqual(tabs.compactMap(Self.identifier), ["sheets.ribbon.tab.home", "sheets.ribbon.tab.cells", "sheets.ribbon.tab.data"])
-        XCTAssertEqual(tabs.map(\.accessibilityLabel), ["Home", "Cells", "Data"])
-        XCTAssertEqual(tabs.map { $0.accessibilityTraits.contains(.selected) }, [true, false, false])
+        XCTAssertEqual(tabs.compactMap(Self.identifier), ["sheets.ribbon.tab.home", "sheets.ribbon.tab.cells", "sheets.ribbon.tab.data", "sheets.ribbon.tab.analyze"])
+        XCTAssertEqual(tabs.map(\.accessibilityLabel), ["Home", "Cells", "Data", "Analyze"])
+        XCTAssertEqual(tabs.map { $0.accessibilityTraits.contains(.selected) }, [true, false, false, false])
         XCTAssertTrue(tabs[2].accessibilityActivate())
         try await settle(window) { self.rowReady(.data, in: window) }
         XCTAssertEqual(state.tab, .data)

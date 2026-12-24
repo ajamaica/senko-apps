@@ -231,6 +231,7 @@ extension SheetsDocumentModel {
     /// drawn for this revision, so a change to their data alone draws them again (review R5e, I1).
     func layoutRead() {
         chartsRevision = revision
+        toolsLayoutRead()
         let ids = Set(charts.compactMap(\.id))
         chartRenderer.cache.keep(sheet: sheet, ids: ids)
         if let key = selectedChart, !charts.contains(where: { $0.key == key }) { selectChart(nil) }
@@ -350,6 +351,9 @@ extension SheetsDocumentModel {
                 action(AppLocalized("Show Legend"), "eye", "sheets.chart.legendOn", enabled: can("chart.set")) { self.setChartLegend(id, on: true) },
                 action(AppLocalized("Hide Legend"), "eye.slash", "sheets.chart.legendOff", enabled: can("chart.set")) { self.setChartLegend(id, on: false) },
             ]))
+            items.append(action(AppLocalized("Data Range…"), "tablecells", "sheets.chart.dataRange", enabled: can("chart.setValuesRange")) {
+                self.requestChartRange(id)
+            })
             if chartSource(chart) != nil {
                 items.append(action(AppLocalized("Show Data"), "tablecells", "sheets.chart.showData", enabled: true) { self.showChartData(chart) })
             }

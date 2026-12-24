@@ -351,6 +351,8 @@ struct SheetsEditorView: View {
         }
         // U-3's prompt, the merge question and refusals: here, unless a format sheet over the editor hosts them.
         .modifier(SheetsPrompts(model: model, active: model.promptHosts == 0) { await editCopy() })
+        // The Analyze tools' sheets and prompts (the phone's tools sheet hosts them while it is up).
+        .modifier(SheetsToolsPresentations(model: model, level: 0) { await editCopy() })
         // R5 wave 2: the chart type picker and title, PivotTables, the PDF options.
         .modifier(SheetsWave2Presentations(model: model, wide: wide, editCopy: { await editCopy() }) { action, options in
             if action == .export { exportPDF(options) } else { printPDF(options) }

@@ -260,10 +260,19 @@ public struct SheetLayout: Decodable, Hashable, Sendable {
     /// R5: the sheet's charts in drawing order (each entry decoded on its own; none when absent).
     let chartList: SheetChartList?
     public var charts: [SheetChart] { chartList?.charts ?? [] }
+    /// The deepest group level of the rows and of the columns (1…7) and where the summary lines sit.
+    public struct Outline: Decodable, Hashable, Sendable {
+        public let rows: Int
+        public let cols: Int
+        public let summaryBelow: Bool
+        public let summaryRight: Bool
+    }
+    /// The sheet's outline; nil when no row or column is grouped.
+    public let outline: Outline?
 
     private enum CodingKeys: String, CodingKey {
         case sheet, name, defaultRowHeight, defaultColWidth, font, used, frozen, showGridlines, zoom, rightToLeft, rowHeights, colWidths,
-             truncated
+             truncated, outline
         case chartList = "charts"
     }
 }

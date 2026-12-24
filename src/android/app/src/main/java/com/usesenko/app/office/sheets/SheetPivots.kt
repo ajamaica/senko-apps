@@ -35,6 +35,8 @@ object SheetPivots {
         val columns: List<String>,
         val values: List<Value>,
         val filters: List<String>,
+        /** Show Details (a double tap on a value in Excel) is allowed (`pivot.options`). */
+        val enableShowDetails: Boolean = true,
     ) {
         /** The fields in [area], in order (values by their caption). */
         fun fields(area: Area): List<String> = when (area) {
@@ -85,6 +87,7 @@ object SheetPivots {
             columns = names("columns"),
             values = values,
             filters = names("filters"),
+            enableShowDetails = o.optBoolean("enableShowDetails", true),
         )
     }
 
@@ -127,6 +130,12 @@ object SheetPivots {
         JSONObject().put("pivot", pivot).put("field", caption).put("func", func.id)
 
     fun named(pivot: String): JSONObject = JSONObject().put("pivot", pivot)
+
+    /** Show Details: the source records behind a value cell ([cell], A1), on a new sheet. */
+    fun showDetails(cell: String): JSONObject = JSONObject().put("cell", cell)
+
+    /** Whether Show Details is allowed on this PivotTable. */
+    fun options(pivot: String, enableShowDetails: Boolean): JSONObject = JSONObject().put("pivot", pivot).put("enableShowDetails", enableShowDetails)
 
     fun changeSource(pivot: String, source: String): JSONObject = JSONObject().put("pivot", pivot).put("source", source)
 

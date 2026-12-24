@@ -166,7 +166,12 @@ data class SheetLayout(
     val truncated: Boolean,
     /** R5 wave 2: the sheet's charts in drawing order, then the ones GridCraft skipped (`unsupported`). */
     val charts: List<com.usesenko.app.office.sheets.charts.SheetChart> = emptyList(),
+    /** The sheet's outline; null when no row or column is grouped. */
+    val outline: SheetOutline? = null,
 )
+
+/** The deepest group level of the rows and of the columns (1…7) and where the summary lines sit. */
+data class SheetOutline(val rows: Int, val cols: Int, val summaryBelow: Boolean, val summaryRight: Boolean)
 
 /** A sheet's tab. */
 data class SheetInfo(val name: String, val visibility: Visibility, val tabColor: SheetColor?, val kind: Kind) {
@@ -258,6 +263,9 @@ internal object SheetJson {
             colWidths = runs(o.getJSONArray("colWidths")),
             truncated = o.getBoolean("truncated"),
             charts = com.usesenko.app.office.sheets.charts.SheetChart.list(o.optJSONArray("charts")),
+            outline = o.optJSONObject("outline")?.let {
+                SheetOutline(it.optInt("rows"), it.optInt("cols"), it.optBoolean("summaryBelow", true), it.optBoolean("summaryRight", true))
+            },
         )
     }
 
