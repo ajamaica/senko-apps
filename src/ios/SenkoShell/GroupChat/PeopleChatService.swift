@@ -56,7 +56,12 @@ struct PeopleChatBackend: PeopleChatService {
                 },
                 lines: { request in
                     let session = SenkoManagedStreams.shared.makeSession()
-                    let (bytes, response) = try await session.bytes(for: request)
+                    let bytes: URLSession.AsyncBytes
+                    let response: URLResponse
+                    do { (bytes, response) = try await session.bytes(for: request) } catch {
+                        session.invalidateAndCancel()
+                        throw error
+                    }
                     let stream = AsyncThrowingStream<String, Error> { continuation in
                         let task = Task {
                             do {

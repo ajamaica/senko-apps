@@ -263,6 +263,19 @@ struct PeopleChatMessageRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// The answer's text with its emphasis, code and links, and nothing that loads: this text came from another
+    /// person's phone, so a picture in it (which would be fetched from an address they chose) stays as written.
+    static func answer(_ text: String) -> AttributedString {
+        let bulleted = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
+            let trimmed = line.drop(while: { $0 == " " })
+            return trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") ? "•  " + trimmed.dropFirst(2) : String(line)
+        }.joined(separator: "\n")
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        guard var answer = try? AttributedString(markdown: bulleted, options: options) else { return AttributedString(text) }
+        for run in answer.runs where run.imageURL != nil { answer[run.range].imageURL = nil }
+        return answer
+    }
+
     /// Senko's answer, posted by the phone of the person who asked. Only its text is drawn: cards from other people's
     /// phones are not shown until each card type is checked as safe to show.
     private var senko: some View {
@@ -274,8 +287,14 @@ struct PeopleChatMessageRow: View {
                     Text("asked by \(sender.name)").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 }
             }
-            SelectableMarkdownView(markdown: message.text)
+            Text(Self.answer(message.text)).senkoType(.body).foregroundStyle(SenkoColor.ink)
+                .tint(SenkoColor.ember)
+                .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
+                // Another person's phone wrote this: only web links open.
+                .environment(\.openURL, OpenURLAction { url in
+                    ["http", "https"].contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded
+                })
         }
         .padding(SenkoSpace.s14)
         .frame(maxWidth: .infinity, alignment: .leading)

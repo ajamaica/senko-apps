@@ -3,8 +3,9 @@ import SwiftUI
 /// The group chat screens over the app: New and Join as sheets, a chat full screen.
 struct PeopleChatPresentation: ViewModifier {
     @ObservedObject var store: PeopleChatStore = .shared
-    /// False for a window that is not the one links and Home act on.
-    let isTarget: Bool
+    /// Whether this window is the one links and Home act on, asked each time (the key window changes).
+    let target: () -> Bool
+    private var isTarget: Bool { target() }
 
     private var sheet: Binding<PeopleChatRoute?> {
         Binding(get: { if case .chat = store.route { nil } else { isTarget ? store.route : nil } },

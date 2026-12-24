@@ -54,6 +54,8 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     private let service: PeopleChatService
     private let defaults: UserDefaults
     private var streamTask: Task<Void, Never>?
+    /// Which run of the stream loop is the current one: an older run that ends late leaves the newer one alone.
+    private var streamRun = UUID()
     private var activityExpiry: [String: Task<Void, Never>] = [:]
     private var lastTyping: [String: Date] = [:]
     /// The chat on screen: its new messages are read as they arrive.
@@ -90,37 +92,68 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     /// Loads the list and listens for changes until `stop()`. Safe to call again.
     func start() {
         guard streamTask == nil else { return }
-        streamTask = Task { [weak self] in await self?.run() }
+        let run = UUID()
+        streamRun = run
+        streamTask = Task { [weak self] in await self?.run(run) }
     }
 
     func stop() {
         streamTask?.cancel()
         streamTask = nil
+        streamRun = UUID()
     }
 
-    private func run() async {
+    /// The Senko session ended: nothing of the chats stays on screen.
+    func signedOut() {
+        stop()
+        chats = []
+        messages = [:]
+        outgoing = [:]
+        activity = [:]
+        invites = [:]
+        reachedStart = []
+        route = nil
+        nextRoute = nil
+    }
+
+    /// This run of the loop is over; `start()` may begin another.
+    private func ended(_ run: UUID) {
+        guard streamRun == run else { return }
+        streamTask = nil
+    }
+
+    /// Where the stream starts for each chat: after the last message held, or after the list's last one for a chat
+    /// that has not been opened. An opened chat with nothing in it starts from the beginning.
+    var streamPositions: [String: Int] {
+        var positions: [String: Int] = [:]
+        for chat in chats { positions[chat.id] = messages[chat.id].map { $0.last?.seq ?? 0 } ?? chat.lastSeq }
+        return positions
+    }
+
+    private func run(_ run: UUID) async {
         var wait: Duration = .seconds(2)
-        while !Task.isCancelled {
+        while !Task.isCancelled, streamRun == run {
             do {
                 try await refresh()
-                var positions: [String: Int] = [:]
-                for chat in chats { positions[chat.id] = messages[chat.id]?.last?.seq ?? chat.lastSeq }
-                for try await event in service.stream(since: positions) {
+                // Someone in no group chat, with none on screen, keeps no connection open.
+                guard !chats.isEmpty || route != nil else { ended(run); return }
+                for try await event in service.stream(since: streamPositions) {
                     wait = .seconds(2)
                     await apply(event)
                 }
             } catch let error as PeopleChatError where error.isSwitchedOff {
-                setAvailable(false)
-                streamTask = nil
+                if streamRun == run { setAvailable(false) }
+                ended(run)
                 return
             } catch {
                 // Never reached the server (no Senko session, or offline at launch): the next time the app comes to
                 // the front tries again, instead of asking every few seconds for a feature the person may not have.
-                guard available else { streamTask = nil; return }
+                guard available, !Task.isCancelled else { ended(run); return }
                 wait = min(wait * 2, .seconds(30))
             }
             try? await Task.sleep(for: wait)
         }
+        ended(run)
     }
 
     func refresh() async throws {
@@ -173,7 +206,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         chats = Self.ordered(chats)
         if let held = messages[id] {
             let last = held.last?.seq ?? 0
-            if message.seq == last + 1 || held.isEmpty {
+            if message.seq == last + 1 || held.contains(where: { $0.id == message.id }) {
                 insert([message], in: id)
             } else if message.seq > last + 1 {
                 // A gap: the list of messages has the truth.
@@ -194,13 +227,17 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     private func insert(_ new: [PeopleChatMessage], in id: String) {
         var held = messages[id] ?? []
         let known = Set(held.map(\.id))
-        held.append(contentsOf: new.filter { !known.contains($0.id) })
+        let fresh = new.filter { !known.contains($0.id) }
+        held.append(contentsOf: fresh)
         held.sort { $0.seq < $1.seq }
         messages[id] = held
-        // A sent message is stored now: its waiting copy goes.
+        // A sent message is stored now: its waiting copy goes. One stored message takes one waiting copy, the
+        // earliest, so the same words sent twice stay two messages.
         if let mine = chat(id)?.me?.id, var waiting = outgoing[id], !waiting.isEmpty {
-            waiting.removeAll { item in
-                !item.failed && held.contains { $0.sender == mine && $0.text == item.text && $0.seq > item.afterSeq }
+            for message in fresh where message.sender == mine {
+                if let index = waiting.firstIndex(where: { !$0.failed && $0.text == message.text && message.seq > $0.afterSeq }) {
+                    waiting.remove(at: index)
+                }
             }
             outgoing[id] = waiting
         }
@@ -211,13 +248,18 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     /// The chat came on screen: its latest messages load and count as read.
     func show(_ id: String) async {
         visibleChat = id
-        if messages[id] == nil {
-            guard let page = try? await service.messages(chat: id, after: nil, before: nil, limit: Self.pageSize) else { return }
-            if page.messages.count < Self.pageSize { reachedStart.insert(id) }
-            insert(page.messages, in: id)
-        } else {
-            await catchUp(id)
+        // Until the first page arrives (the chat stays on its spinner while offline).
+        while messages[id] == nil, visibleChat == id, !Task.isCancelled {
+            if let page = try? await service.messages(chat: id, after: nil, before: nil, limit: Self.pageSize) {
+                if page.messages.count < Self.pageSize { reachedStart.insert(id) }
+                insert(page.messages, in: id)
+            } else {
+                try? await Task.sleep(for: .seconds(2))
+            }
         }
+        guard messages[id] != nil else { return }
+        // Whatever arrived while the page loaded, or while the chat was off screen.
+        await catchUp(id)
         await markRead(id)
     }
 
@@ -226,8 +268,8 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     }
 
     private func catchUp(_ id: String) async {
-        while let last = messages[id]?.last?.seq,
-              let page = try? await service.messages(chat: id, after: last, before: nil, limit: 100),
+        while let held = messages[id],
+              let page = try? await service.messages(chat: id, after: held.last?.seq ?? 0, before: nil, limit: 100),
               !page.messages.isEmpty {
             insert(page.messages, in: id)
             if page.messages.count < 100 { break }
@@ -274,8 +316,8 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         do {
             // The same client id on a retry: the server keeps one copy.
             let stored = try await service.send(chat: id, clientID: item.id, text: item.text)
-            outgoing[id]?.removeAll { $0.id == item.id }
             await received(stored, in: id)
+            outgoing[id]?.removeAll { $0.id == item.id }
         } catch {
             if let index = outgoing[id]?.firstIndex(where: { $0.id == item.id }) { outgoing[id]?[index].failed = true }
         }
@@ -322,6 +364,8 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let chat = try await service.create(title: trimmed.isEmpty ? nil : trimmed)
         keep(chat)
+        // The stream in flight does not know this chat: a new one does.
+        stop()
         start()
         return chat
     }
@@ -369,7 +413,8 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         invites[id].map { max(0, Int($0.ends.timeIntervalSinceNow)) } ?? 0
     }
 
-    func inviteLife(_ id: String) async -> Int { (try? await service.inviteLife(chat: id)) ?? 0 }
+    /// Seconds an earlier link still works; nil when the server did not say.
+    func inviteLife(_ id: String) async -> Int? { try? await service.inviteLife(chat: id) }
 
     func preview(code: String) async throws -> PeopleChatInvitePreview { try await service.preview(code: code) }
 
@@ -384,7 +429,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
 
     /// An invitation link was opened: the join sheet shows over whatever is on screen.
     func openInvite(_ code: String) {
-        route = .join(code: code)
+        present(.join(code: code))
         start()
     }
 }

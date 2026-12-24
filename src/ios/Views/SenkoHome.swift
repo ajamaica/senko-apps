@@ -258,8 +258,10 @@ struct SenkoHome: View {
         .task(id: PeopleChatWatch(phase: scenePhase, signedIn: access.isSignedIn || PeopleChatLaunch.usesFixture)) {
             // Only with a Senko session: asking must never be what creates one.
             let signedIn = access.isSignedIn || PeopleChatLaunch.usesFixture
-            if scenePhase == .active, signedIn { peopleChats.start() }
-            else if scenePhase == .background || !signedIn { peopleChats.stop() }
+            if !signedIn { peopleChats.signedOut() }
+            else if scenePhase == .active { peopleChats.start() }
+            // Another window may still be in front: the app itself has to be in the background.
+            else if scenePhase == .background, UIApplication.shared.applicationState == .background { peopleChats.stop() }
         }
         .onChange(of: showMascot) { _ in updateMascot() }
         .onChange(of: scenePhase) { phase in if phase == .active { updateMascot() } }

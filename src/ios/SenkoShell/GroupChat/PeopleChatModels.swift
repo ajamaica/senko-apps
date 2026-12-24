@@ -132,9 +132,12 @@ enum PeopleCat {
 enum PeopleChatInviteCode {
     static let maxLength = 64
 
+    /// The first invitation in `text`, which may be a whole shared message ("Join my group chat… https://…").
     static func find(in text: String) -> String? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
+        text.split(whereSeparator: \.isWhitespace).lazy.compactMap { code(String($0)) }.first
+    }
+
+    private static func code(_ trimmed: String) -> String? {
         var candidate = trimmed
         if let url = URL(string: trimmed), let scheme = url.scheme?.lowercased() {
             let parts = url.path.split(separator: "/").map(String.init)

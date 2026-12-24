@@ -60,9 +60,14 @@ import XCTest
         XCTAssertEqual(PeopleChatInviteCode.find(in: "senko://group/\(code)"), code)
     }
 
+    func testInviteIsFoundInsideASharedMessage() {
+        let text = "Join my group chat in Senko. The link works for 24 hours.\nhttps://usesenko.com/g/g_AbC-123_xyz"
+        XCTAssertEqual(PeopleChatInviteCode.find(in: text), "g_AbC-123_xyz")
+    }
+
     func testOtherLinksAreNotInvitations() {
         for text in ["", "hello", "g_", "https://usesenko.com/g/", "https://usesenko.com/x/g_abc", "senko://session/g_abc",
-                     "senko://group/g_abc/extra", "g_has space", "file:///g/g_abc", "g_" + String(repeating: "a", count: 80)] {
+                     "senko://group/g_abc/extra", "file:///g/g_abc", "g_" + String(repeating: "a", count: 80)] {
             XCTAssertNil(PeopleChatInviteCode.find(in: text), text)
         }
     }
@@ -140,6 +145,42 @@ import XCTest
         XCTAssertEqual(store.messages[PeopleChatFixture.tripID]?.last?.text, "See you at 8:30")
         store.send("   ", in: PeopleChatFixture.tripID)
         XCTAssertTrue(store.outgoing[PeopleChatFixture.tripID]?.isEmpty ?? true, "an empty message is not sent")
+    }
+
+    func testTheSameWordsSentTwiceStayTwoMessages() async throws {
+        let store = store()
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        await store.show(id)
+        store.send("ok", in: id)
+        store.send("ok", in: id)
+        XCTAssertEqual(store.outgoing[id]?.count, 2)
+        // The stream brings the first stored copy before either send has answered: one waiting copy goes, not both.
+        let stored = PeopleChatMessage(id: "stream-9", seq: 9, kind: "text", sender: "m-me", text: "ok", createdAt: nil)
+        await store.apply(PeopleChatStreamEvent(event: "message", chat: id, message: stored, member: nil, state: nil))
+        XCTAssertEqual(store.outgoing[id]?.count, 1)
+    }
+
+    func testAnOpenedEmptyChatReadsFromItsStart() async throws {
+        let store = store()
+        let chat = try await store.create(title: "Empty")
+        store.stop()
+        XCTAssertEqual(store.streamPositions[chat.id], 0, "a chat that was never opened starts after the list's last message")
+        await store.show(chat.id)
+        XCTAssertEqual(store.messages[chat.id], [])
+        XCTAssertEqual(store.streamPositions[chat.id], 0, "an opened chat with nothing in it starts from the beginning")
+        // A message that is not the first one means earlier ones were missed: the chat reads them from the server.
+        let late = PeopleChatMessage(id: "late", seq: 3, kind: "text", sender: "x", text: "third", createdAt: nil)
+        await store.apply(PeopleChatStreamEvent(event: "message", chat: chat.id, message: late, member: nil, state: nil))
+        XCTAssertFalse(store.messages[chat.id]?.contains { $0.id == "late" } ?? true, "a message past a gap is not shown alone")
+    }
+
+    func testSenkoAnswersNeverCarryPictures() {
+        let answer = PeopleChatMessageRow.answer("**Bold** ![x](https://example.com/a.png)\n- one")
+        let text = String(answer.characters)
+        XCTAssertTrue(text.contains("Bold"))
+        XCTAssertTrue(text.contains("•  one"))
+        XCTAssertTrue(answer.runs.allSatisfy { $0.imageURL == nil }, "a picture address is never loaded")
     }
 
     func testAFailedSendStaysAndCanBeDiscarded() async throws {

@@ -262,8 +262,8 @@ struct PeopleChatInviteSheet: View {
         .task {
             guard invite == nil else { return }
             let life = await store.inviteLife(chatID)
-            // No link out there: nothing is lost by making one straight away.
-            if life == 0 { make() } else { earlier = life }
+            // No link out there: nothing is lost by making one straight away. Unknown (no answer): the person decides.
+            if life == 0 { make() } else { earlier = life ?? 0 }
         }
     }
 
@@ -300,7 +300,9 @@ struct PeopleChatPeopleSheet: View {
     private var chat: PeopleChat? { store.chat(chatID) }
     private var changed: Bool {
         guard let chat else { return false }
-        return title.trimmingCharacters(in: .whitespaces) != (chat.title ?? "") || name != chat.me?.name || cat != chat.me?.cat
+        let newTitle = title.trimmingCharacters(in: .whitespaces)
+        // A chat's name can be changed, not removed.
+        return (!newTitle.isEmpty && newTitle != (chat.title ?? "")) || name != chat.me?.name || cat != chat.me?.cat
     }
 
     var body: some View {
