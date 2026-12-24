@@ -157,6 +157,7 @@ class SenkoApp : Application(), ImageLoaderFactory {
         }
         CrashFrequencyDetector.checkAtLaunch(this)
         if (CrashFrequencyDetector.isSafeMode()) return
+        com.usesenko.app.webhooks.push.PushSetup.start(this)
 
         AppLogger.init(this)
         LaunchCycleBeacon.recordLaunch(this)

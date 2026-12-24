@@ -1,0 +1,8 @@
+# Copy to app/firebase.properties (not committed) to build event pushes for webhooks in.
+# The values are those of an Android app in your own Firebase project. Environment
+# variables of the same names are used where a value is missing here.
+# Leave them empty to build without push.
+SENKO_FCM_PROJECT_ID=
+SENKO_FCM_APP_ID=
+SENKO_FCM_API_KEY=
+SENKO_FCM_SENDER_ID=

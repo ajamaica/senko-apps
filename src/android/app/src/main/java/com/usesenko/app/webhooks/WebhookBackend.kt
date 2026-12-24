@@ -132,13 +132,14 @@ internal class WebhookBackend(private val transport: WebhookTransport) {
     private fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)
 
     /** Ids go into paths, so only the server's own shape is let through. */
-    private fun isId(value: String) = uuid.matches(value)
-
     companion object {
         private const val WEBHOOKS = "/v1/webhooks"
         private const val DEVICES = "/v1/push/devices"
         private val uuid = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
         private val notFound = WebhookResult.Refused(WebhookResult.Why.NOT_FOUND)
+
+        /** Ids go into paths and links, so only the server's own shape is let through. */
+        fun isId(value: String) = uuid.matches(value)
 
         /** Goes through `publishCall`, which hands back refusals and leaves the allowance notice alone. */
         fun live(context: Context): WebhookBackend {

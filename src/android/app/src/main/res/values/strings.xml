@@ -4070,4 +4070,7 @@
     <string name="voice_archive_hint">Open a saved note here. Your current draft stays in Notes.</string>
     <string name="voice_clear_title">Clear this conversation?</string>
     <string name="voice_clear_detail">This removes the messages in this tab.</string>
+    <string name="webhook_new_event">New event</string>
+    <string name="webhook_channel_name">Webhook events</string>
+    <string name="webhook_channel_description">A service posted to one of your webhooks.</string>
 </resources>

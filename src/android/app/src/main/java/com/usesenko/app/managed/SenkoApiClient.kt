@@ -76,7 +76,7 @@ class SenkoApiClient private constructor(context: Context) {
     private val typeSafeMutex = Mutex()
     @Volatile private var typeSafeKey: Pair<String, Long>? = null
     @Volatile private var session = store.load()?.let { saved ->
-        saved.forBackend(baseUrl)?.also { migrated ->
+        saved.forBackend(baseUrl)?.let { it.copy(accountKey = it.accountKey ?: newAccountKey()) }?.also { migrated ->
             if (migrated != saved) runCatching { store.save(migrated) }
         }
     }
@@ -158,7 +158,7 @@ class SenkoApiClient private constructor(context: Context) {
             try {
                 withContext(NonCancellable) {
                     val tokens = guestTokenRequest("auth/guest/refresh", current.accessToken, attest)
-                    saveGuestTokens(tokens, current.attested)
+                    saveGuestTokens(tokens, current.attested, current.accountKey ?: newAccountKey())
                 }
                 return@withLock session!!.accessToken
             } catch (e: SenkoApiException) {
@@ -176,7 +176,7 @@ class SenkoApiClient private constructor(context: Context) {
         try {
             val tokens = tokenRequest(current.tokenEndpoint, FormBody.Builder()
                 .add("grant_type", "refresh_token").add("refresh_token", refresh).add("client_id", current.clientId).build())
-            saveTokens(tokens, current.tokenEndpoint, current.clientId, refresh)
+            saveTokens(tokens, current.tokenEndpoint, current.clientId, refresh, current.accountKey ?: newAccountKey())
             session!!.accessToken
         } catch (e: SenkoApiException) {
             if (e.status in listOf(400, 401)) clearSession()
@@ -510,9 +510,12 @@ class SenkoApiClient private constructor(context: Context) {
         json.decodeFromString<SenkoTokens>(execute(Request.Builder().url(endpoint).post(body).build())).also {
             require(it.tokenType.equals("Bearer", true) && it.accessToken.isNotBlank() && it.expiresIn in 1..31_536_000)
         }
-    private fun saveTokens(tokens: SenkoTokens, endpoint: String, clientId: String, oldRefresh: String? = null) {
+    private fun saveTokens(
+        tokens: SenkoTokens, endpoint: String, clientId: String, oldRefresh: String? = null,
+        accountKey: String = newAccountKey(),
+    ) {
         val next = StoredSenkoSession(tokens.accessToken, tokens.refreshToken ?: oldRefresh,
-            System.currentTimeMillis() + tokens.expiresIn * 1000, endpoint, clientId, baseUrl)
+            System.currentTimeMillis() + tokens.expiresIn * 1000, endpoint, clientId, baseUrl, accountKey = accountKey)
         store.save(next)
         session = next
     }
@@ -536,10 +539,20 @@ class SenkoApiClient private constructor(context: Context) {
             current != null && current.expiresAt > System.currentTimeMillis() + 60_000,
         ) ?: return
         detached.launch {
-            com.usesenko.app.webhooks.WebhookBackend { method, path, fields ->
-                send(com.usesenko.app.publish.PublishCall(method, path, fields, timeoutSeconds = 5), removal.accessToken)
-            }.removeDevice(removal.pushToken)
+            // Best effort: nothing thrown here may take the app down.
+            runCatching {
+                com.usesenko.app.webhooks.WebhookBackend { method, path, fields ->
+                    send(com.usesenko.app.publish.PublishCall(method, path, fields, timeoutSeconds = 5), removal.accessToken)
+                }.removeDevice(removal.pushToken)
+            }
         }
+    }
+    /** Which session this is, for caches that must not carry over to another account. Null when signed out. */
+    internal val accountKey: String? get() = session?.accountKey
+
+    /** Tells the server where to push for the session just made, without making sign-in wait. */
+    private fun registerPushDevice() {
+        detached.launch { com.usesenko.app.webhooks.push.PushSetup.sync(appContext) }
     }
     suspend fun signOut() {
         forgetPushDevice()
@@ -567,6 +580,7 @@ class SenkoApiClient private constructor(context: Context) {
         check(authConfig().let { it.enabled && it.mode == "guest" }) { "Device access is unavailable." }
         check(guestPreferences.edit().putBoolean("attempted", true).commit())
         withContext(NonCancellable) { saveGuestTokens(guestTokenRequest("auth/guest", attest = true)) }
+        registerPushDevice()
     }
 
     /**
@@ -621,9 +635,12 @@ class SenkoApiClient private constructor(context: Context) {
         }
     }
 
-    private fun saveGuestTokens(tokens: SenkoTokens, previouslyAttested: Boolean? = null) {
+    private fun saveGuestTokens(
+        tokens: SenkoTokens, previouslyAttested: Boolean? = null, accountKey: String = newAccountKey(),
+    ) {
         val next = StoredSenkoSession(tokens.accessToken, null, System.currentTimeMillis() + tokens.expiresIn * 1000,
-            "$baseUrl/v1/auth/guest/refresh", "", baseUrl, mode = "guest", attested = tokens.attested ?: previouslyAttested)
+            "$baseUrl/v1/auth/guest/refresh", "", baseUrl, mode = "guest", attested = tokens.attested ?: previouslyAttested,
+            accountKey = accountKey)
         store.save(next)
         session = next
     }
@@ -657,6 +674,7 @@ class SenkoApiClient private constructor(context: Context) {
                 com.usesenko.app.peoplechat.PeopleChatStore.sessionEnded()
                 chatDirectory.reset()
             }
+            registerPushDevice()
         } finally { if (SenkoAuthCallback.pending === callback) SenkoAuthCallback.pending = null }
     }
     companion object {
@@ -669,6 +687,7 @@ class SenkoApiClient private constructor(context: Context) {
         fun get(context: Context): SenkoApiClient = instance ?: synchronized(this) {
             instance ?: SenkoApiClient(context.applicationContext).also { instance = it }
         }
+        private fun newAccountKey(): String = java.util.UUID.randomUUID().toString()
         private fun randomValue(): String = Base64.getUrlEncoder().withoutPadding()
             .encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
     }

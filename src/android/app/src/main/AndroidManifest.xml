@@ -759,5 +759,18 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/senko_widget_info" />
         </receiver>
+        <!-- Event pushes for webhooks. Firebase is initialised by PushSetup, only in builds that
+             carry its values, so the library's own start-up provider is taken out. -->
+        <service
+            android:name=".webhooks.push.SenkoMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <provider
+            android:name="com.google.firebase.provider.FirebaseInitProvider"
+            android:authorities="${applicationId}.firebaseinitprovider"
+            tools:node="remove" />
     </application>
 </manifest>

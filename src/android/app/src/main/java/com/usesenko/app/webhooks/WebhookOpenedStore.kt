@@ -9,10 +9,15 @@ import org.json.JSONObject
 class WebhookOpenedStore(private val prefs: SharedPreferences) {
     constructor(context: Context) : this(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
 
-    /** The last push token uploaded to the server. */
+    /** The last push token sent to the server, kept so sign-out can take it off. */
     var pushToken: String?
         get() = prefs.getString(PUSH_TOKEN, null)
         set(value) { prefs.edit().putString(PUSH_TOKEN, value).apply() }
+
+    /** The session that [pushToken] was uploaded for; null until the upload succeeds. */
+    var pushAccount: String?
+        get() = prefs.getString(PUSH_ACCOUNT, null)
+        set(value) { prefs.edit().putString(PUSH_ACCOUNT, value).apply() }
 
     fun delivered(eventId: String, atMs: Long) = synchronized(lock) {
         val rows = rows(DELIVERED).filter { atMs - it.optLong(AT) <= CLAIM_WINDOW_MS && it.optString(EVENT) != eventId }
@@ -46,6 +51,7 @@ class WebhookOpenedStore(private val prefs: SharedPreferences) {
     companion object {
         const val PREFS_NAME = "senko_webhook_events_prefs"
         private const val PUSH_TOKEN = "push_token"
+        private const val PUSH_ACCOUNT = "push_account"
         private const val DELIVERED = "delivered_json"
         private const val OPENED = "opened_json"
         private const val EVENT = "event"
