@@ -114,6 +114,15 @@ extension AIChatViewModel {
         attachments.append(InputAttachment(fileName: name, cacheURL: url, kind: kind))
     }
 
+    /// Attaches bytes as a document whatever they look like. False when the file could not be written.
+    func addDocumentAttachment(data: Data, fileName: String) -> Bool {
+        guard let url = try? AttachmentWorkspace.write(data, named: AttachmentWorkspace.token() + "_" + fileName, date: nil) else {
+            return false
+        }
+        attachments.append(InputAttachment(fileName: fileName, cacheURL: url, kind: .document))
+        return true
+    }
+
     nonisolated static func detectImageType(from data: Data) -> String? {
         let header = Array(data.prefix(12))
         guard header.count >= 4 else { return nil }
