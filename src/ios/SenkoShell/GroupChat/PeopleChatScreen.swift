@@ -51,7 +51,13 @@ struct PeopleChatScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    SenkoNavigationTitle(title: title)
+                    VStack(spacing: SenkoSpace.s0) {
+                        SenkoNavigationTitle(title: title)
+                        if let online = chat?.othersOnline, online > 0 {
+                            Text("\(online) online").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                                .accessibilityIdentifier("People chat online")
+                        }
+                    }
                 }.sharedBackgroundVisibility(.hidden)
                 ToolbarItemGroup(placement: .topBarLeading) {
                     if !sideRail { inviteAction; peopleAction }
@@ -246,7 +252,7 @@ struct PeopleChatMessageRow: View {
     private var theirs: some View {
         HStack(alignment: .top, spacing: SenkoSpace.s8) {
             Group {
-                if startsRun, let sender { PeopleCatPicture(cat: sender.cat, size: .message) }
+                if startsRun, let sender { PeopleCatPicture(cat: sender.cat, size: .message, online: sender.isOnline) }
                 else { Color.clear.frame(width: PeopleCatPicture.Size.message.points, height: SenkoSpace.s0) }
             }
             VStack(alignment: .leading, spacing: SenkoSpace.s4) {
@@ -254,7 +260,7 @@ struct PeopleChatMessageRow: View {
                     Text(verbatim: sender?.name ?? AppLocalized("Someone who left"))
                         .senkoType(.caption, emphasis: true).foregroundStyle(SenkoColor.secondary)
                 }
-                PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface, bordered: true)
+                PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -303,11 +309,11 @@ struct PeopleChatMessageRow: View {
     }
 }
 
-/// A person's words in a bubble, on the text's own reading side.
+/// A person's words in a bubble, on the text's own reading side. The shape, padding and outline are the
+/// regular chat's message bubble (`UserMessageRow`), so the two read as one app.
 struct PeopleChatBubbleText: View {
     let text: String
     let fill: Color
-    var bordered = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: SenkoRadius.lg, style: .continuous)
@@ -316,7 +322,7 @@ struct PeopleChatBubbleText: View {
             .textSelection(.enabled)
             .padding(.horizontal, SenkoSpace.s14).padding(.vertical, SenkoSpace.s10)
             .background(shape.fill(fill))
-            .overlay { if bordered { shape.strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.hairline) } }
+            .overlay { shape.strokeBorder(ChatColors.toolBorder, lineWidth: SenkoBorder.regular).allowsHitTesting(false) }
     }
 }
 

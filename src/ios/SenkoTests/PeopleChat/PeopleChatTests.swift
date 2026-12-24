@@ -213,6 +213,25 @@ import XCTest
         XCTAssertNil(PeopleChatScreen.activityText(store.activity[id] ?? [:], chat: store.chat(id)))
     }
 
+    func testPeopleGoOnlineAndOfflineLive() async throws {
+        let store = store()
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        XCTAssertEqual(store.chat(id)?.othersOnline, 2)
+        await store.apply(PeopleChatStreamEvent(event: "activity", chat: id, message: nil, member: "m-2", state: "typing"))
+        await store.apply(PeopleChatStreamEvent(event: "presence", chat: id, message: nil, member: "m-2", state: nil, online: false))
+        XCTAssertEqual(store.chat(id)?.othersOnline, 1)
+        XCTAssertEqual(store.chat(id)?.member("m-2")?.isOnline, false)
+        XCTAssertNil(store.activity[id]?["m-2"], "someone who closed the app is not typing")
+        await store.apply(PeopleChatStreamEvent(event: "presence", chat: id, message: nil, member: "m-4", state: nil, online: true))
+        XCTAssertEqual(store.chat(id)?.othersOnline, 2)
+        // The person's own flag never counts.
+        await store.apply(PeopleChatStreamEvent(event: "presence", chat: id, message: nil, member: "m-me", state: nil, online: true))
+        XCTAssertEqual(store.chat(id)?.othersOnline, 2)
+        let member = try JSONDecoder().decode(PeopleChatMember.self, from: Data(#"{"id":"x","name":"N","cat":"sage-white","you":false,"online":true}"#.utf8))
+        XCTAssertTrue(member.isOnline)
+    }
+
     func testJoiningAddsTheChatAndASheetWaitsForTheOneBeforeIt() async throws {
         let store = store()
         try await store.refresh()
