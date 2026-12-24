@@ -25,11 +25,19 @@ struct SlidesFormatSheet: View {
                         if row.contains(where: \.isSwatch) {
                             // A swatch grid wraps across the sheet's width: each control of the row on its own line.
                             ForEach(row, id: \.self, content: tool)
-                        } else {
-                            HStack(spacing: 8) {
-                                ForEach(row, id: \.self, content: tool)
-                                if row.allSatisfy({ $0.width <= SlideRibbon.menu }) { Spacer(minLength: 0) }
+                        } else if row.count > 2, row.contains(where: { $0.width == SlideRibbon.labelled }) {
+                            // Worded tiles side by side while their names fit whole; else two to a line (a narrow
+                            // phone, a long language), where a name has room to wrap.
+                            ViewThatFits(in: .horizontal) {
+                                line(row)
+                                VStack(alignment: .leading, spacing: 14) {
+                                    ForEach(Array(stride(from: 0, to: row.count, by: 2)), id: \.self) { start in
+                                        line(Array(row[start..<min(start + 2, row.count)]))
+                                    }
+                                }
                             }
+                        } else {
+                            line(row)
                         }
                     }
                     tool(.moreTools)
@@ -47,6 +55,13 @@ struct SlidesFormatSheet: View {
         .accessibilityIdentifier(presentation == .panel ? "slides.format.panel" : "slides.format.sheet")
         .onChange(of: tabs) { _, now in tab = SlidesFormatTab.resolve(tab, in: now) }
         .onAppear { tab = shown }
+    }
+
+    private func line(_ row: [SlideRibbon.Tool]) -> some View {
+        HStack(spacing: 8) {
+            ForEach(row, id: \.self, content: tool)
+            if row.allSatisfy({ $0.width <= SlideRibbon.menu }) { Spacer(minLength: 0) }
+        }
     }
 
     private func tool(_ tool: SlideRibbon.Tool) -> SlidesToolView {

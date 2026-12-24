@@ -18,6 +18,19 @@ object SlideCanvas {
         val tag: String get() = if (this == SELECT) "slides.canvas.tool.select" else "slides.canvas.tool.draw.$value"
     }
 
+    /** A guide the deck keeps (`document.guides`): a line down ([vertical]) or across the slide at [pos] slide points. */
+    data class Guide(val vertical: Boolean, val pos: Double)
+
+    /** The deck's guides, drawn dashed over the slide while View › Guides is on; an entry without a finite position is left out. */
+    fun guides(document: org.json.JSONObject?): List<Guide> {
+        val list = document?.optJSONArray("guides") ?: return emptyList()
+        return (0 until list.length()).mapNotNull { i ->
+            val guide = list.optJSONObject(i) ?: return@mapNotNull null
+            val pos = (guide.opt("pos") as? Number)?.toDouble()?.takeIf { it.isFinite() } ?: return@mapNotNull null
+            Guide(guide.opt("vertical") == true, pos)
+        }
+    }
+
     /** The Draw menu's items, in order. */
     val DRAW_TOOLS = listOf(Tool.PEN, Tool.HIGHLIGHTER, Tool.ERASER, Tool.SCRIBBLE, Tool.FREEFORM, Tool.CURVE)
 

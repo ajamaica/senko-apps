@@ -28,6 +28,7 @@ struct SlidesRibbon: View {
         wrapped.moreTools = { group in after { base.moreTools(group) } }
         wrapped.importer = { id, media in after { base.importer(id, media) } }
         wrapped.review = { kind in after { base.review(kind) } }
+        wrapped.tool = { tool in after { base.tool(tool) } }
         wrapped.present = { action in after { base.present(action) } }
         return wrapped
     }

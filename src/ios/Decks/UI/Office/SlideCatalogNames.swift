@@ -32,6 +32,13 @@ enum SlideCatalogNames {
         return word == key ? spelled(token) : word
     }
 
+    /// A choice option's words when the table has them, else `fallback` (an icon's own label from the engine).
+    static func option(_ token: String, fallback: String) -> String {
+        let key = "option:" + token
+        let word = AppBundle.current.localizedString(forKey: key, value: key, table: table)
+        return word == key ? fallback : word
+    }
+
     /// "bentConnector3" → "Bent Connector3": a token's own words, the same on Android (SlideCatalogWords.spelled).
     static func spelled(_ token: String) -> String {
         token.replacingOccurrences(of: "([a-z])([A-Z])", with: "$1 $2", options: .regularExpression)

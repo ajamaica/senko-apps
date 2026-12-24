@@ -50,10 +50,15 @@ object SlideRibbon {
         MASTER("master"), TRANSITION("transition"), ANIMATION("animation"), START("start"), SETUP("setup"), COMMENTS("comments"),
         PROOFING("proofing"), VIEWS("views"), SHOW("show"), TEXT("text"), STYLE("style"), SIZE("size"), ACCESSIBILITY("accessibility"),
         ADJUST("adjust"), CELLS("cells"), ROWS_COLUMNS("rowscolumns"), MERGE("merge"), DISTRIBUTE("distribute"), CHART("chart"),
+        EDITING("editing"), COMPARE("compare"), GUIDES("guides"), DIAGRAM("diagram"), LINKS("links"), PICTURE_STYLES("picturestyles"),
+        ALIGNMENT("alignment"),
     }
 
-    /** How a tool is drawn and what a tap does; see the iOS twin's Action for each case. */
-    enum class Action { FIELD, RUN, MENU, ENTRIES, FORM, INSERT_TEXT, PICKER, IMPORTER, POPOVER, REVIEW, SHOW, VIEW, MORE_TOOLS, EDIT, SWATCH, GALLERY }
+    /**
+     * How a tool is drawn and what a tap does; see the iOS twin's Action for each case. FIND, REUSE, ALBUM and COMPARE open
+     * their own sheets ([SlidesSheet]); ENTRIES lists the catalog entries of all the tool's commands.
+     */
+    enum class Action { FIELD, RUN, MENU, ENTRIES, FORM, INSERT_TEXT, PICKER, IMPORTER, POPOVER, REVIEW, SHOW, VIEW, MORE_TOOLS, EDIT, SWATCH, GALLERY, FIND, REUSE, ALBUM, COMPARE }
 
     enum class Tool(
         val tag: String, val width: Double, val commands: List<String>, val action: Action,
@@ -170,6 +175,32 @@ object SlideRibbon {
         CHART_TYPE("charttype", LABELLED, listOf("chart.type"), Action.FORM),
         CHART_DATA("chartdata", LABELLED, listOf("chart.data"), Action.FORM),
         CHART_OPTIONS("chartoptions", LABELLED, listOf("chart.options"), Action.FORM),
+        FIND("find", LABELLED, listOf("text.replace"), Action.FIND, native = listOf("ui.find")),
+        REUSE_SLIDES("reuseslides", LABELLED, listOf(), Action.REUSE, native = listOf("slide.reuseList", "slide.reuse")),
+        ICONS("icons", LABELLED, listOf("insert.icon"), Action.GALLERY, gallery = SlideGallery.ICONS, native = listOf("ui.icons")),
+        PHOTO_ALBUM("photoalbum", LABELLED, listOf(), Action.ALBUM, native = listOf("insert.photoAlbum")),
+        ZOOM("zoom", LABELLED, listOf("insert.zoom"), Action.ENTRIES),
+        ACTION("action", LABELLED, listOf("shape.action"), Action.FORM),
+        VARIANTS("variants", LABELLED, listOf("design.variant"), Action.GALLERY, gallery = SlideGallery.VARIANTS),
+        THEME_EFFECTS("themeeffects", LABELLED, listOf("design.effects"), Action.FORM),
+        DESIGN_IDEAS("designideas", LABELLED, listOf("design.applyIdea"), Action.FORM),
+        BROWSE_THEME("browsetheme", LABELLED, listOf(), Action.IMPORTER, native = listOf("design.browseTheme")),
+        TRANSITION_SOUND("transitionsound", LABELLED, listOf("transition.sound"), Action.ENTRIES),
+        PREVIOUS_COMMENT("previouscomment", LABELLED, listOf("comment.prev"), Action.RUN),
+        NEXT_COMMENT("nextcomment", LABELLED, listOf("comment.next"), Action.RUN),
+        COMPARE("compare", LABELLED, listOf(), Action.COMPARE, native = listOf("review.compare", "review.revisions", "review.accept", "review.reject", "review.endCompare")),
+        GUIDELINES("guidelines", LABELLED, listOf("guide.add", "guide.move", "guide.delete"), Action.ENTRIES),
+        TEXT_TRANSFORM("texttransform", LABELLED, listOf("format.textWarp"), Action.FORM),
+        DIAGRAM("diagram", LABELLED, listOf("smartArt.setNodes", "smartArt.addNode", "smartArt.removeNode", "smartArt.promote", "smartArt.demote", "smartArt.layout", "smartArt.style", "smartArt.colors", "smartArt.fromText", "smartArt.toText", "smartArt.toShapes"), Action.ENTRIES),
+        PICTURE_STYLE("picturestyle", LABELLED, listOf("picture.style"), Action.FORM),
+        RECOLOR("recolor", LABELLED, listOf("picture.recolor"), Action.FORM),
+        ARTISTIC("artistic", LABELLED, listOf("picture.artisticEffect"), Action.FORM),
+        REMOVE_BACKGROUND("removebackground", LABELLED, listOf("picture.removeBackground"), Action.FORM),
+        TRANSPARENT_COLOR("transparentcolor", LABELLED, listOf("picture.transparentColor"), Action.ENTRIES),
+        COMPRESS("compress", LABELLED, listOf("picture.compress"), Action.FORM),
+        BORDERS("borders", LABELLED, listOf("table.borders"), Action.ENTRIES),
+        CELL_ALIGN("cellalign", LABELLED, listOf("table.cellAlign"), Action.FORM),
+        CELL_MARGINS("cellmargins", LABELLED, listOf("table.cellMargins"), Action.ENTRIES),
         ;
 
         val testTag: String get() = "slides.ribbon.$tag"
@@ -181,25 +212,26 @@ object SlideRibbon {
             Group.CHARACTER to listOf(Tool.BOLD, Tool.ITALIC, Tool.UNDERLINE, Tool.STRIKE, Tool.COLOR, Tool.HIGHLIGHT, Tool.CLEAR_FORMAT),
             Group.PARAGRAPH to listOf(Tool.BULLETS, Tool.NUMBERING, Tool.OUTDENT, Tool.INDENT, Tool.ALIGN_LEFT, Tool.ALIGN_CENTER, Tool.ALIGN_RIGHT, Tool.JUSTIFY, Tool.LINE_SPACING),
             Group.CLIPBOARD to listOf(Tool.CUT, Tool.COPY, Tool.PASTE, Tool.PAINTER),
-            Group.SLIDES to listOf(Tool.NEW_SLIDE, Tool.LAYOUT, Tool.DUPLICATE_SLIDE, Tool.DELETE_SLIDE),
+            Group.SLIDES to listOf(Tool.NEW_SLIDE, Tool.LAYOUT, Tool.DUPLICATE_SLIDE, Tool.DELETE_SLIDE, Tool.REUSE_SLIDES),
             Group.ARRANGE to listOf(Tool.ARRANGE),
+            Group.EDITING to listOf(Tool.FIND),
             Group.TOOLS to listOf(Tool.MORE_TOOLS),
         ),
         Tab.INSERT to listOf(
             Group.INSERT to listOf(Tool.TEXT_BOX, Tool.SHAPE, Tool.PICTURE, Tool.TABLE, Tool.CHART),
-            Group.GRAPHICS to listOf(Tool.SMART_ART, Tool.WORD_ART),
-            Group.MEDIA to listOf(Tool.MEDIA),
-            Group.SYMBOLS to listOf(Tool.LINK, Tool.SYMBOL, Tool.DATE_TIME, Tool.SLIDE_NUMBER),
+            Group.GRAPHICS to listOf(Tool.SMART_ART, Tool.WORD_ART, Tool.ICONS),
+            Group.MEDIA to listOf(Tool.MEDIA, Tool.PHOTO_ALBUM),
+            Group.SYMBOLS to listOf(Tool.LINK, Tool.ACTION, Tool.ZOOM, Tool.SYMBOL, Tool.DATE_TIME, Tool.SLIDE_NUMBER),
             Group.TOOLS to listOf(Tool.MORE_TOOLS),
         ),
         Tab.DESIGN to listOf(
-            Group.THEMES to listOf(Tool.THEME, Tool.COLORS, Tool.FONTS),
-            Group.CUSTOMIZE to listOf(Tool.BACKGROUND, Tool.SLIDE_SIZE, Tool.HEADER_FOOTER),
+            Group.THEMES to listOf(Tool.THEME, Tool.VARIANTS, Tool.COLORS, Tool.FONTS, Tool.THEME_EFFECTS, Tool.BROWSE_THEME),
+            Group.CUSTOMIZE to listOf(Tool.DESIGN_IDEAS, Tool.BACKGROUND, Tool.SLIDE_SIZE, Tool.HEADER_FOOTER),
             Group.MASTER to listOf(Tool.SLIDE_MASTER),
             Group.TOOLS to listOf(Tool.MORE_TOOLS),
         ),
         Tab.ANIMATE to listOf(
-            Group.TRANSITION to listOf(Tool.TRANSITION, Tool.TRANSITION_OPTIONS, Tool.TRANSITION_TIMING, Tool.APPLY_ALL),
+            Group.TRANSITION to listOf(Tool.TRANSITION, Tool.TRANSITION_OPTIONS, Tool.TRANSITION_TIMING, Tool.TRANSITION_SOUND, Tool.APPLY_ALL),
             Group.ANIMATION to listOf(Tool.ANIMATION, Tool.ANIMATION_OPTIONS, Tool.ANIMATION_TIMING, Tool.ANIMATION_PAINTER, Tool.ANIMATION_ORDER),
             Group.TOOLS to listOf(Tool.MORE_TOOLS),
         ),
@@ -209,26 +241,32 @@ object SlideRibbon {
             Group.TOOLS to listOf(Tool.MORE_TOOLS),
         ),
         Tab.REVIEW to listOf(
-            Group.COMMENTS to listOf(Tool.NEW_COMMENT, Tool.SHOW_COMMENTS, Tool.REPLY, Tool.RESOLVE, Tool.DELETE_COMMENT),
-            Group.PROOFING to listOf(Tool.SPELLING, Tool.ACCESSIBILITY),
+            Group.COMMENTS to listOf(Tool.NEW_COMMENT, Tool.SHOW_COMMENTS, Tool.PREVIOUS_COMMENT, Tool.NEXT_COMMENT, Tool.REPLY, Tool.RESOLVE, Tool.DELETE_COMMENT),
+            Group.PROOFING to listOf(Tool.SPELLING, Tool.ACCESSIBILITY, Tool.FIND),
+            Group.COMPARE to listOf(Tool.COMPARE),
             Group.TOOLS to listOf(Tool.MORE_TOOLS),
         ),
         Tab.VIEW to listOf(
             Group.VIEWS to listOf(Tool.NORMAL, Tool.OUTLINE, Tool.SORTER, Tool.NOTES_PAGE, Tool.READING),
             Group.SHOW to listOf(Tool.RULER, Tool.GRIDLINES, Tool.GUIDES, Tool.NOTES, Tool.GRAYSCALE, Tool.OBJECTS),
+            Group.GUIDES to listOf(Tool.GUIDELINES),
             Group.MASTER to listOf(Tool.SLIDE_MASTER),
             Group.TOOLS to listOf(Tool.MORE_TOOLS),
         ),
         Tab.SHAPE to listOf(
-            Group.TEXT to listOf(Tool.EDIT_TEXT),
+            Group.TEXT to listOf(Tool.EDIT_TEXT, Tool.TEXT_TRANSFORM),
             Group.STYLE to listOf(Tool.FILL, Tool.LINE, Tool.EFFECTS, Tool.QUICK_STYLE),
             Group.ARRANGE to listOf(Tool.ARRANGE),
             Group.SIZE to listOf(Tool.POSITION),
+            Group.DIAGRAM to listOf(Tool.DIAGRAM),
+            Group.LINKS to listOf(Tool.ACTION),
             Group.ACCESSIBILITY to listOf(Tool.ALT_TEXT),
             Group.TOOLS to listOf(Tool.MORE_TOOLS),
         ),
         Tab.PICTURE to listOf(
-            Group.ADJUST to listOf(Tool.CROP, Tool.CORRECTIONS, Tool.RESET_PICTURE, Tool.REPLACE_PICTURE),
+            Group.ADJUST to listOf(Tool.CROP, Tool.CORRECTIONS, Tool.RECOLOR, Tool.ARTISTIC, Tool.REMOVE_BACKGROUND, Tool.TRANSPARENT_COLOR, Tool.RESET_PICTURE, Tool.REPLACE_PICTURE),
+            Group.PICTURE_STYLES to listOf(Tool.PICTURE_STYLE),
+            Group.SIZE to listOf(Tool.COMPRESS),
             Group.MEDIA to listOf(Tool.PLAYBACK),
             Group.ACCESSIBILITY to listOf(Tool.ALT_TEXT),
             Group.ARRANGE to listOf(Tool.ARRANGE),
@@ -238,7 +276,8 @@ object SlideRibbon {
             Group.CELLS to listOf(Tool.EDIT_CELLS),
             Group.ROWS_COLUMNS to listOf(Tool.INSERT_ABOVE, Tool.INSERT_BELOW, Tool.INSERT_LEFT, Tool.INSERT_RIGHT, Tool.DELETE_ROWS, Tool.DELETE_COLUMNS),
             Group.MERGE to listOf(Tool.MERGE, Tool.SPLIT),
-            Group.STYLE to listOf(Tool.TABLE_STYLE, Tool.SHADING, Tool.TABLE_OPTIONS),
+            Group.STYLE to listOf(Tool.TABLE_STYLE, Tool.SHADING, Tool.BORDERS, Tool.TABLE_OPTIONS),
+            Group.ALIGNMENT to listOf(Tool.CELL_ALIGN, Tool.CELL_MARGINS),
             Group.DISTRIBUTE to listOf(Tool.DISTRIBUTE_ROWS, Tool.DISTRIBUTE_COLUMNS),
             Group.TOOLS to listOf(Tool.MORE_TOOLS),
         ),
@@ -269,32 +308,45 @@ object SlideRibbon {
      * How a phone row lays out in the Aa sheet: a swatch grid wraps across the sheet's width (each control on a line of its
      * own); a row with two or more labelled controls goes two to a line so their words keep room at large text sizes; a
      * row with one labelled control keeps it beside its icon buttons (Duplicate · Hide Slide · Delete, as iOS: S4 critique #6).
+     * In a row of three or more, a labelled drop-down takes a line of its own: half a phone's width cannot hold its
+     * name beside the arrow ("Set Transparent Color").
      */
     fun sheetLines(row: List<Tool>): List<List<Tool>> = when {
         row.any { it.action == Action.SWATCH } -> row.map { listOf(it) }
+        row.count { it.width > MENU } > 2 && row.any { it.action == Action.ENTRIES && it.width > MENU } -> {
+            val lines = mutableListOf<MutableList<Tool>>()
+            for (tool in row) {
+                val alone = tool.action == Action.ENTRIES && tool.width > MENU
+                val last = lines.lastOrNull()
+                if (alone || last == null || last.size == 2 || last.any { it.action == Action.ENTRIES && it.width > MENU }) lines += mutableListOf(tool)
+                else last += tool
+            }
+            lines
+        }
         row.count { it.width > MENU } > 1 -> row.chunked(2)
         else -> listOf(row)
     }
 
     fun phoneRows(tab: SlidesFormatTab): List<List<Tool>> = when (tab) {
         SlidesFormatTab.TEXT -> listOf(listOf(Tool.FONT, Tool.SIZE), listOf(Tool.BOLD, Tool.ITALIC, Tool.UNDERLINE, Tool.STRIKE), listOf(Tool.COLOR, Tool.HIGHLIGHT, Tool.CLEAR_FORMAT), listOf(Tool.ALIGN_LEFT, Tool.ALIGN_CENTER, Tool.ALIGN_RIGHT, Tool.JUSTIFY), listOf(Tool.BULLETS, Tool.NUMBERING, Tool.OUTDENT, Tool.INDENT), listOf(Tool.GROW, Tool.SHRINK, Tool.LINE_SPACING), listOf(Tool.EDIT_TEXT))
-        SlidesFormatTab.SHAPE -> listOf(listOf(Tool.FILL), listOf(Tool.LINE), listOf(Tool.EFFECTS, Tool.QUICK_STYLE), listOf(Tool.ALT_TEXT))
+        SlidesFormatTab.SHAPE -> listOf(listOf(Tool.FILL), listOf(Tool.LINE), listOf(Tool.EFFECTS, Tool.QUICK_STYLE), listOf(Tool.TEXT_TRANSFORM, Tool.DIAGRAM), listOf(Tool.ACTION, Tool.ALT_TEXT))
         SlidesFormatTab.ARRANGE -> listOf(listOf(Tool.ARRANGE), listOf(Tool.POSITION))
-        SlidesFormatTab.TABLE -> listOf(listOf(Tool.EDIT_CELLS), listOf(Tool.INSERT_ABOVE, Tool.INSERT_BELOW, Tool.INSERT_LEFT, Tool.INSERT_RIGHT), listOf(Tool.DELETE_ROWS, Tool.DELETE_COLUMNS), listOf(Tool.MERGE, Tool.SPLIT), listOf(Tool.TABLE_STYLE, Tool.SHADING, Tool.TABLE_OPTIONS), listOf(Tool.DISTRIBUTE_ROWS, Tool.DISTRIBUTE_COLUMNS))
-        SlidesFormatTab.PICTURE -> listOf(listOf(Tool.CROP, Tool.CORRECTIONS, Tool.RESET_PICTURE, Tool.REPLACE_PICTURE), listOf(Tool.PLAYBACK), listOf(Tool.ALT_TEXT))
+        SlidesFormatTab.TABLE -> listOf(listOf(Tool.EDIT_CELLS), listOf(Tool.INSERT_ABOVE, Tool.INSERT_BELOW, Tool.INSERT_LEFT, Tool.INSERT_RIGHT), listOf(Tool.DELETE_ROWS, Tool.DELETE_COLUMNS), listOf(Tool.MERGE, Tool.SPLIT), listOf(Tool.TABLE_STYLE, Tool.SHADING, Tool.TABLE_OPTIONS), listOf(Tool.BORDERS, Tool.CELL_ALIGN, Tool.CELL_MARGINS), listOf(Tool.DISTRIBUTE_ROWS, Tool.DISTRIBUTE_COLUMNS))
+        SlidesFormatTab.PICTURE -> listOf(listOf(Tool.CROP, Tool.CORRECTIONS, Tool.RESET_PICTURE, Tool.REPLACE_PICTURE), listOf(Tool.PICTURE_STYLE, Tool.RECOLOR, Tool.ARTISTIC), listOf(Tool.REMOVE_BACKGROUND, Tool.TRANSPARENT_COLOR, Tool.COMPRESS), listOf(Tool.PLAYBACK), listOf(Tool.ALT_TEXT))
         SlidesFormatTab.CHART -> listOf(listOf(Tool.CHART_TYPE, Tool.CHART_DATA, Tool.CHART_OPTIONS))
-        SlidesFormatTab.SLIDE -> listOf(listOf(Tool.NEW_SLIDE, Tool.LAYOUT), listOf(Tool.DUPLICATE_SLIDE, Tool.HIDE_SLIDE, Tool.DELETE_SLIDE), listOf(Tool.BACKGROUND))
-        SlidesFormatTab.DESIGN -> listOf(listOf(Tool.THEME, Tool.COLORS, Tool.FONTS), listOf(Tool.SLIDE_SIZE, Tool.HEADER_FOOTER))
-        SlidesFormatTab.ANIMATE -> listOf(listOf(Tool.TRANSITION, Tool.TRANSITION_OPTIONS, Tool.TRANSITION_TIMING, Tool.APPLY_ALL), listOf(Tool.ANIMATION, Tool.ANIMATION_OPTIONS, Tool.ANIMATION_TIMING))
+        SlidesFormatTab.SLIDE -> listOf(listOf(Tool.NEW_SLIDE, Tool.LAYOUT), listOf(Tool.DUPLICATE_SLIDE, Tool.HIDE_SLIDE, Tool.DELETE_SLIDE), listOf(Tool.REUSE_SLIDES), listOf(Tool.BACKGROUND))
+        SlidesFormatTab.DESIGN -> listOf(listOf(Tool.THEME, Tool.VARIANTS, Tool.COLORS, Tool.FONTS), listOf(Tool.THEME_EFFECTS, Tool.DESIGN_IDEAS, Tool.BROWSE_THEME), listOf(Tool.SLIDE_SIZE, Tool.HEADER_FOOTER))
+        SlidesFormatTab.ANIMATE -> listOf(listOf(Tool.TRANSITION, Tool.TRANSITION_OPTIONS, Tool.TRANSITION_TIMING, Tool.APPLY_ALL), listOf(Tool.TRANSITION_SOUND), listOf(Tool.ANIMATION, Tool.ANIMATION_OPTIONS, Tool.ANIMATION_TIMING))
     }
 
     /**
-     * The phone ⋯ menu's Review items (no ribbon on a phone): Show Comments, Check Spelling and Check Accessibility, each
-     * opening the review dialog on its native query. Pinned by ribbon-cases.json `phoneMenu`. iOS twin: SlideRibbon.phoneMenu.
+     * The phone ⋯ menu's Review items (no ribbon on a phone): Find and Replace, then Show Comments, Check Spelling and
+     * Check Accessibility (each opening the review dialog on its native query), then Compare. Pinned by ribbon-cases.json
+     * `phoneMenu`. iOS twin: SlideRibbon.phoneMenu.
      */
-    val PHONE_MENU: List<Tool> = listOf(Tool.SHOW_COMMENTS, Tool.SPELLING, Tool.ACCESSIBILITY)
+    val PHONE_MENU: List<Tool> = listOf(Tool.FIND, Tool.SHOW_COMMENTS, Tool.SPELLING, Tool.ACCESSIBILITY, Tool.COMPARE)
 
-    val INSERT_GRID: List<Tool> = listOf(Tool.TEXT_BOX, Tool.SHAPE, Tool.PICTURE, Tool.TABLE, Tool.CHART, Tool.SMART_ART, Tool.WORD_ART, Tool.MEDIA, Tool.LINK, Tool.SYMBOL, Tool.DATE_TIME, Tool.SLIDE_NUMBER, Tool.MORE_TOOLS)
+    val INSERT_GRID: List<Tool> = listOf(Tool.TEXT_BOX, Tool.SHAPE, Tool.PICTURE, Tool.TABLE, Tool.CHART, Tool.SMART_ART, Tool.WORD_ART, Tool.MEDIA, Tool.LINK, Tool.SYMBOL, Tool.DATE_TIME, Tool.SLIDE_NUMBER, Tool.ICONS, Tool.PHOTO_ALBUM, Tool.ACTION, Tool.ZOOM, Tool.MORE_TOOLS)
 
     val ARRANGE_ITEMS: List<Pair<String, String>> = listOf(
         "front" to "arrange.bringToFront", "forward" to "arrange.bringForward", "backward" to "arrange.sendBackward",
@@ -305,8 +357,19 @@ object SlideRibbon {
 
     val NATIVE_IDS: Set<String> = setOf(
         "insert.picture", "insert.audio", "insert.video", "picture.change", "media.relink", "media.gifPlay",
-        "comment.list", "review.spelling", "review.accessibility", "ui.textDraft", "ui.table",
+        "comment.list", "review.spelling", "review.accessibility", "ui.textDraft", "ui.table", "ui.find", "ui.icons",
+        "slide.reuseList", "slide.reuse", "insert.photoAlbum", "design.browseTheme", "review.compare", "review.revisions",
+        "review.accept", "review.reject", "review.endCompare",
     )
+
+    /** The sheet a tool of [action] opens (Find and Replace, Reuse Slides, Photo Album, Compare), or null. */
+    fun sheet(action: Action): SlidesSheet? = when (action) {
+        Action.FIND -> SlidesSheet.FIND
+        Action.REUSE -> SlidesSheet.REUSE
+        Action.ALBUM -> SlidesSheet.ALBUM
+        Action.COMPARE -> SlidesSheet.COMPARE
+        else -> null
+    }
 
     fun isOn(tool: Tool, format: SlideSelectionFormat): Boolean? = when (tool) {
         Tool.BOLD -> format.bold
@@ -363,3 +426,6 @@ object SlideRibbon {
         }
     }
 }
+
+/** The sheets the ribbon's own tools open, presented by the screen's router one at a time. iOS twin: SlidesSheet. */
+enum class SlidesSheet { FIND, REUSE, ALBUM, COMPARE }

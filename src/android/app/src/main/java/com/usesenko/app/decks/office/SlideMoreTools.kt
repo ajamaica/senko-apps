@@ -67,6 +67,10 @@ object SlideMoreTools {
     fun entriesFor(command: String, catalog: JSONObject?, words: SlideCatalogWords = SlideCatalogWords.ENGLISH): List<Entry> =
         entries(catalog, words).filter { it.command == command }
 
+    /** The entries of every command in [commands], in catalog order (an `entries` tool's menu: SmartArt's eleven, the guides' four). */
+    fun entriesFor(commands: List<String>, catalog: JSONObject?, words: SlideCatalogWords = SlideCatalogWords.ENGLISH): List<Entry> =
+        entries(catalog, words).filter { it.command in commands }
+
     fun control(entry: Entry, catalog: JSONObject?): JSONObject? = catalog?.optJSONArray("controls")?.optJSONObject(entry.index)
 
     /** No fields: runs at once with its preset params; any field opens its form. */

@@ -129,6 +129,7 @@ internal fun handOffFirst(router: SlidesRouter, closeThen: (() -> Unit) -> Unit,
     review = { kind -> closeThen { router.review(kind) } },
     dismiss = if (closeOnPick) ({ closeThen { router.dismiss() } }) else ({}),
     edit = { begin -> closeThen { router.edit(begin) } },
+    sheet = { sheet -> closeThen { router.sheet(sheet) } },
 )
 
 /**

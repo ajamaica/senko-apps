@@ -11,7 +11,9 @@ import java.util.Locale
 enum class SlideGallery(val key: String, val command: String) {
     NEW_SLIDE("layouts", "slide.new"), SLIDE_LAYOUT("layouts", "slide.layout"), SHAPES("shapes", "shape.insert"),
     THEMES("themes", "design.theme"), COLORS("colorSchemes", "design.colors"), FONTS("fontSchemes", "design.fonts"),
-    TRANSITIONS("transitions", "transition.set"), ANIMATIONS("animations", "animation.set"), TABLE_STYLES("tableStyles", "table.style");
+    TRANSITIONS("transitions", "transition.set"), ANIMATIONS("animations", "animation.set"), TABLE_STYLES("tableStyles", "table.style"),
+    /** The icons come from the `ui.icons` query ([iconTiles]), not from the catalog's galleries. */
+    ICONS("icons", "insert.icon"), VARIANTS("variants", "design.variant");
 
     enum class Sketch { TITLE, TITLE_CONTENT, TWO_CONTENT, COMPARISON, TITLE_ONLY, BLANK, SECTION, PICTURE, CAPTION }
 
@@ -20,6 +22,12 @@ enum class SlideGallery(val key: String, val command: String) {
         val colors: List<String> = emptyList(), val font: String? = null, val sketch: Sketch? = null,
         /** The command's params: String values; a layout id is a Long or a String. The view adds a shape's placement rect. */
         val params: Map<String, Any>,
+        /** An icon's outline, drawn as a stroke ([SlideIconPath]). */
+        val icon: SlideIconPath? = null,
+        /** The one in use now (the deck's variant): ringed, and read as selected. */
+        val current: Boolean = false,
+        /** Draws the colours alone, as a strip of swatches (a theme variant). */
+        val strip: Boolean = false,
     )
 
     companion object {
@@ -129,7 +137,44 @@ enum class SlideGallery(val key: String, val command: String) {
                         val name = e.text("name").ifEmpty { return@let null }
                         Tile(name, words.word(e.text("label").ifEmpty { name }), null, false, params = mapOf("style" to name))
                     }
+                    // A variant's `name` is its index, a whole number, which is what design.variant takes.
+                    VARIANTS -> entries.optJSONObject(i)?.let { e ->
+                        val index = e.index("name") ?: return@let null
+                        val colors = e.optJSONArray("colors").hexColors()
+                        Tile(index.toString(), e.text("label").ifEmpty { (index + 1).toString() }, null, colors.isNotEmpty(), colors,
+                            params = mapOf("index" to index), current = e.opt("current") == true, strip = true)
+                    }
+                    ICONS -> null
                 }
+            }
+        }
+
+        /** A whole, non-negative number (an index the engine gave), or null: a string or a fraction is never coerced. */
+        private fun JSONObject.index(key: String): Long? {
+            val d = (opt(key) as? Number)?.toDouble() ?: return null
+            return if (d != Math.rint(d) || d < 0 || d >= 1e15) null else d.toLong()
+        }
+
+        /**
+         * The Icons gallery's tiles from `ui.icons` (`{name, label, category, stroke, path}`), in the engine's order under
+         * their categories. A label is the catalog's option name for the icon (`option:<name>`), else the engine's label.
+         * [search] keeps the icons whose shown label, English label, name or category holds it (case folded in the
+         * user's locale, as More Tools). An icon with no name or no drawable path is left out.
+         */
+        fun iconTiles(icons: JSONArray?, words: SlideCatalogWords = SlideCatalogWords.ENGLISH, search: String = ""): List<Tile> {
+            if (icons == null) return emptyList()
+            val locale = Locale.getDefault()
+            val query = search.trim().lowercase(locale)
+            return (0 until icons.length()).mapNotNull { i ->
+                val e = icons.optJSONObject(i) ?: return@mapNotNull null
+                val name = e.text("name").ifEmpty { return@mapNotNull null }
+                val path = SlideIconPath.parse(e.text("path"), (e.opt("stroke") as? Number)?.toFloat() ?: 2f) ?: return@mapNotNull null
+                val english = e.text("label").ifEmpty { name }
+                val label = words.lookup("option:$name") ?: english
+                val category = e.text("category").orNull()
+                val shownCategory = category?.let(words::word)
+                if (query.isNotEmpty() && !"$label $english $name ${shownCategory.orEmpty()} ${category.orEmpty()}".lowercase(locale).contains(query)) return@mapNotNull null
+                Tile(name, label, shownCategory, true, params = mapOf("name" to name), icon = path)
             }
         }
     }

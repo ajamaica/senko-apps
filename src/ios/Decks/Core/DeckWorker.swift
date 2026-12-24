@@ -190,9 +190,21 @@ actor DeckWorker {
         let scoped = source.startAccessingSecurityScopedResource(); defer { if scoped { source.stopAccessingSecurityScopedResource() } }
         var meta: [String: DeckValue] = ["id": .string(id), "name": .string(source.lastPathComponent)]
         if let media { meta["media"] = media }
+        return try importPacket(meta, bytes: try readBounded(source), session: session, project: &project)
+    }
+    /// The same import from bytes already read (Reuse Slides lists the file first; Compare; Browse for Themes), with the
+    /// import's own `params`.
+    func importData(_ bytes: Data, name: String, id: String, params: [String: DeckValue] = [:], expected: Double, projectID: UUID? = nil) throws -> DeckSnapshot {
+        let (session, info) = try context(projectID); var project = info
+        guard Double(session.revision) == expected else { throw DeckSession.Failure(message: "Presentation changed. Choose the media file again.") }
+        var meta: [String: DeckValue] = ["id": .string(id), "name": .string(name)]
+        if !params.isEmpty { meta["params"] = .object(params) }
+        return try importPacket(meta, bytes: bytes, session: session, project: &project)
+    }
+    private func importPacket(_ meta: [String: DeckValue], bytes: Data, session: DeckSession, project: inout DeckProject) throws -> DeckSnapshot {
         let metadata = try DeckValue.object(meta).data()
         guard metadata.count <= 2048 else { throw DeckSession.Failure(message: "Choose a shorter file name.") }
-        var packet = Data([UInt8(metadata.count & 255), UInt8(metadata.count >> 8)]); packet.append(metadata); packet.append(try readBounded(source))
+        var packet = Data([UInt8(metadata.count & 255), UInt8(metadata.count >> 8)]); packet.append(metadata); packet.append(bytes)
         let prepared = try session.call(UInt32(SD_IMPORT_MEDIA), packet)
         do { try write(prepared, to: file(project.id), id: project.id) }
         catch { _ = try? session.call(UInt32(SD_CANCEL)); throw error }

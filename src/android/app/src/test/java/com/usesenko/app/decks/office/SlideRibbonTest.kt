@@ -56,6 +56,16 @@ class SlideRibbonTest {
         assertEquals(swatches.map { listOf(it) }, SlideRibbon.sheetLines(swatches))
     }
 
+    /** A labelled drop-down in a row of three or more has a line of its own; a pair keeps sharing one. */
+    @Test fun aLabelledDropDownInALongRowHasItsOwnLine() {
+        val picture = SlideRibbon.phoneRows(SlidesFormatTab.PICTURE).single { SlideRibbon.Tool.TRANSPARENT_COLOR in it }
+        assertEquals(picture.map { listOf(it) }, SlideRibbon.sheetLines(picture))
+        val shape = SlideRibbon.phoneRows(SlidesFormatTab.SHAPE).single { SlideRibbon.Tool.DIAGRAM in it }
+        assertEquals(listOf(shape), SlideRibbon.sheetLines(shape))
+        val design = SlideRibbon.phoneRows(SlidesFormatTab.DESIGN).first()
+        assertEquals(design.chunked(2), SlideRibbon.sheetLines(design))
+    }
+
     /** S4 critique #22: the shared cases say how wide a labelled tile is and how far each platform widens it. iOS twin: testTheLabelledTileWidthsMatchTheSharedCases. */
     @Test fun labelledTileWidthsMatchTheSharedCases() {
         val tile = cases.getJSONObject("labelledTile")
@@ -121,7 +131,10 @@ class SlideRibbonTest {
             tool.native.forEach { assertTrue("$tool: $it allowed", it in SlideRibbon.NATIVE_IDS) }
             if (tool.commands.isEmpty() && tool.native.isEmpty()) assertTrue("$tool is UI-only", tool.tag in ui)
             if (tool.action == SlideRibbon.Action.FORM || tool.action == SlideRibbon.Action.ENTRIES) {
-                assertTrue("$tool opens a catalog form", SlideMoreTools.entriesFor(tool.commands[0], catalog).isNotEmpty())
+                // An entries tool lists the entries of all its commands, in catalog order (SmartArt's eleven, the guides' three).
+                val entries = SlideMoreTools.entriesFor(tool.commands, catalog)
+                tool.commands.forEach { command -> assertTrue("$tool opens a catalog form of $command", entries.any { it.command == command }) }
+                assertEquals("$tool entries in catalog order", entries.map { it.index }.sorted(), entries.map { it.index })
             }
         }
         SlideRibbon.ARRANGE_ITEMS.forEach { assertTrue(it.second in ids) }
@@ -144,7 +157,16 @@ class SlideRibbonTest {
     @Test fun everyNativeIdIsReachableOnAPhone() {
         val phone = SlidesFormatTab.entries.flatMap { SlideRibbon.phoneRows(it).flatten() } + SlideRibbon.INSERT_GRID + SlideRibbon.PHONE_MENU
         assertEquals(SlideRibbon.NATIVE_IDS, phone.flatMap { it.native }.toSet())
-        SlideRibbon.PHONE_MENU.forEach { assertEquals("$it opens the review dialog", SlideRibbon.Action.REVIEW, it.action) }
+        // Each ⋯ item opens the review dialog on its query, or its own sheet (Find and Replace, Compare).
+        SlideRibbon.PHONE_MENU.forEach {
+            assertTrue("$it opens the review dialog or a sheet", it.action == SlideRibbon.Action.REVIEW || SlideRibbon.sheet(it.action) != null)
+            if (it.action == SlideRibbon.Action.REVIEW) assertEquals("$it has its query", 1, it.native.size)
+        }
+        assertEquals(SlidesSheet.FIND, SlideRibbon.sheet(SlideRibbon.Tool.FIND.action))
+        assertEquals(SlidesSheet.REUSE, SlideRibbon.sheet(SlideRibbon.Tool.REUSE_SLIDES.action))
+        assertEquals(SlidesSheet.ALBUM, SlideRibbon.sheet(SlideRibbon.Tool.PHOTO_ALBUM.action))
+        assertEquals(SlidesSheet.COMPARE, SlideRibbon.sheet(SlideRibbon.Tool.COMPARE.action))
+        assertEquals(null, SlideRibbon.sheet(SlideRibbon.Action.REVIEW))
     }
 
     @Test fun moreToolsSearchEntriesAndForms() {

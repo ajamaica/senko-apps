@@ -41,6 +41,13 @@ enum SlideMoreTools {
 
     static func entries(for command: String, in catalog: DeckValue) -> [Entry] { entries(catalog).filter { $0.command == command } }
 
+    /// The entries of every one of `commands`, in catalog order (a ribbon tool that is a menu of several commands'
+    /// entries: SmartArt, Guides).
+    static func entries(for commands: [String], in catalog: DeckValue) -> [Entry] {
+        let wanted = Set(commands)
+        return entries(catalog).filter { wanted.contains($0.command) }
+    }
+
     static func control(_ entry: Entry, in catalog: DeckValue) -> DeckValue {
         let controls = catalog["controls"].array
         return controls.indices.contains(entry.index) ? controls[entry.index] : .null

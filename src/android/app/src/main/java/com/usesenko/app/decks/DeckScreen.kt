@@ -207,7 +207,7 @@ fun DeckScreen(model: DeckModel, hinges: List<DeckLayout.Rect>, close: () -> Uni
             LaunchedEffect(model.textEditing || model.tableEditing) { if ((model.textEditing || model.tableEditing) && formatSheetWanted) formatOpen = false }
             val actions: @Composable (SlidesLayout.Chrome) -> Unit = { paneChrome ->
                 SlidesTopBar(model,paneChrome,onDone = leave,onRename = { renaming = true },onInfo = { showingInfo = true },onDelete = { confirmingDelete = true },
-                    onMoreTools = { router.moreTools(moreToolsGroup()) },onReview = { router.review(it) })
+                    onMoreTools = { router.moreTools(moreToolsGroup()) },onReview = { router.review(it) },onSheet = { router.sheet(it) })
                 // Docs' order: the ribbon under the top bar, then the title row (S1 critique).
                 if (paneChrome.wide) SlidesRibbon(model,ribbonTab,{ ribbonTab = it })
                 if (paneChrome.showsTitleRow) { SlidesTitleRow(model) { renaming = true }; HorizontalDivider() }

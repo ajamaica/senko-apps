@@ -333,7 +333,8 @@ class DeckModel(application: Application) : AndroidViewModel(application) {
             if((warnings?.length() ?: 0)>0) error=(0 until warnings!!.length()).joinToString("\n") {warnings.optString(it)}
             for(request in requests) when(request.optString("kind")) {
                 "startShow" -> show("start",from=request.optInt("from"))
-                "pane" -> formatRequests++
+                // Only the format pane opens Aa: the "revisions" pane is the Compare sheet, which its tool presents.
+                "pane" -> if(request.optString("id","format")=="format") formatRequests++
                 "message" -> error=request.optString("text")
             }
         }
@@ -490,9 +491,9 @@ class DeckModel(application: Application) : AndroidViewModel(application) {
         importPacket(current, project, meta, data)
     }
 
-    /** The media import's metadata (`{id, name, media?}`), at most 2,048 bytes. */
-    private fun mediaMeta(id: String, name: String, media: Long?): ByteArray {
-        val meta = JSONObject().put("id",id).put("name",name); if(media != null) meta.put("media",media)
+    /** The import's metadata (`{id, name, media?, params?}`), at most 2,048 bytes. */
+    private fun mediaMeta(id: String, name: String, media: Long?, params: JSONObject? = null): ByteArray {
+        val meta = JSONObject().put("id",id).put("name",name); if(media != null) meta.put("media",media); if(params != null) meta.put("params",params)
         val encoded = meta.toString().toByteArray(); require(encoded.size <= 2048)
         return encoded
     }
@@ -528,6 +529,116 @@ class DeckModel(application: Application) : AndroidViewModel(application) {
         val before = (0 until (shapes?.length() ?: 0)).mapNotNull { shapes?.optJSONObject(it)?.optLong("id") }.toSet()
         return before to importPacket(current, project, mediaMeta("insert.picture", name, null), bytes, tolerant = true)
     }
+    /** A presentation the user picked for Reuse Slides: its file name and bytes, kept until its slides are inserted. */
+    class PickedFile(val name: String, val bytes: ByteArray)
+
+    /**
+     * [uri]'s name and bytes for a tool that reads a picked presentation before importing it (Reuse Slides lists its
+     * slides first), read off the main thread. Null when it is larger than [limit]: the file's own size when the provider
+     * gives one, else the read stops one byte past the limit.
+     */
+    suspend fun pickedFile(uri: Uri, limit: Long): PickedFile? = withContext(Dispatchers.IO) {
+        val resolver = getApplication<Application>().contentResolver
+        var name = "Presentation.pptx" // l10n-ok: a file name for the engine when the provider gives none
+        var size = -1L
+        resolver.query(uri,arrayOf(android.provider.OpenableColumns.DISPLAY_NAME,android.provider.OpenableColumns.SIZE),null,null,null)?.use {
+            if(it.moveToFirst()) { it.getString(0)?.let { given -> name = given }; if(!it.isNull(1)) size = it.getLong(1) }
+        }
+        if(size > limit) return@withContext null
+        val bytes = resolver.openInputStream(uri)?.use { input ->
+            val output = java.io.ByteArrayOutputStream(); val block = ByteArray(65536)
+            while(true) { val count = input.read(block); if(count < 0) break; if(output.size().toLong() + count > limit) return@withContext null; output.write(block,0,count) }
+            output.toByteArray()
+        } ?: error("Could not read the chosen file.")
+        PickedFile(name,bytes)
+    }
+
+    /**
+     * Imports a presentation already read ([file]) under [id] with [params]: Reuse Slides' `slide.reuse` with the ticked
+     * slides. The same path as [importMedia], at the revision the tool opened on.
+     */
+    fun importFile(id: String, file: PickedFile, params: JSONObject, expected: Long) = task {
+        val current = session ?: error("Open a presentation first.")
+        require(current.revision == expected) { "Presentation changed. Reopen this tool." }
+        val project = project ?: error("Open a presentation first.")
+        importPacket(current, project, mediaMeta(id, file.name, null, params), file.bytes)
+    }
+
+    /** Reuse Slides' picked file and its slides, while its sheet is open. */
+    class Reuse(val file: PickedFile, val slides: List<com.usesenko.app.decks.office.SlideReuse.Slide>)
+    var reuse by mutableStateOf<Reuse?>(null)
+        private set
+    /** The picked file is being read and listed. */
+    var reuseLoading by mutableStateOf(false)
+        private set
+    /** The picked file is over Reuse Slides' size limit: its sheet says so. */
+    var reuseTooLarge by mutableStateOf(false)
+        private set
+    private var reuseJob: Job? = null
+
+    /** Reads [uri] and lists its slides (`slide.reuseList`) for the Reuse Slides sheet; a file the engine can't read reports in [error]. */
+    fun loadReuse(uri: Uri) {
+        reuseJob?.cancel(); reuse = null; reuseTooLarge = false; reuseLoading = true
+        reuseJob = viewModelScope.launch {
+            try {
+                val file = pickedFile(uri, com.usesenko.app.decks.office.SlideReuse.MAX_BYTES)
+                if (file == null) reuseTooLarge = true
+                else {
+                    val answer = lookUp("slide.reuseList", com.usesenko.app.decks.office.SlideReuse.listQuery(file.name, java.util.Base64.getEncoder().encodeToString(file.bytes)))
+                    reuse = Reuse(file, com.usesenko.app.decks.office.SlideReuse.slides(answer))
+                }
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { error = failure.message }
+            finally { reuseLoading = false }
+        }
+    }
+    fun closeReuse() { reuseJob?.cancel(); reuse = null; reuseTooLarge = false; reuseLoading = false }
+
+    /** Photo Album's chosen photos, while its sheet is open. */
+    var albumPhotos by mutableStateOf(emptyList<Uri>())
+        private set
+    /** More photos were chosen than an album takes: its sheet says some were left out. */
+    var albumLeftOut by mutableStateOf(false)
+        private set
+    fun addAlbumPhotos(uris: List<Uri>) {
+        val all = (albumPhotos + uris).distinct()
+        albumLeftOut = albumLeftOut || all.size > com.usesenko.app.decks.office.SlideAlbum.MAX_PHOTOS
+        albumPhotos = all.take(com.usesenko.app.decks.office.SlideAlbum.MAX_PHOTOS)
+    }
+    fun clearAlbum() { albumPhotos = emptyList(); albumLeftOut = false }
+
+    /** Compare's open changes (`review.revisions`); none when no comparison is active or the query fails. */
+    suspend fun revisions(): List<com.usesenko.app.decks.office.SlideCompare.Change> =
+        try { com.usesenko.app.decks.office.SlideCompare.changes(lookUp("review.revisions")) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { emptyList() }
+
+    /** One query on the engine worker for a sheet that reads as it goes (Find's matches, a file's slides, a review's changes). */
+    suspend fun lookUp(id: String, params: JSONObject = JSONObject()): Any = withContext(worker) { query(id, params) }
+
+    /** The Icons gallery's icons (`ui.icons`), read once per editor session when the gallery first opens. */
+    var icons by mutableStateOf<JSONArray?>(null)
+        private set
+    fun loadIcons() {
+        if (icons != null) return
+        viewModelScope.launch {
+            try { icons = lookUp("ui.icons") as? JSONArray ?: JSONArray() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (failure: Exception) { error = failure.message }
+        }
+    }
+
+    /**
+     * Insert › Photo Album: the picked photos re-encoded within the album's limits ([DeckAlbumPhotos]) and sent as one
+     * `insert.photoAlbum` command, all on the worker, so the editor shows it working while the photos are read.
+     */
+    fun photoAlbum(uris: List<Uri>, layout: com.usesenko.app.decks.office.SlideAlbum.Layout, frame: com.usesenko.app.decks.office.SlideAlbum.Frame, captions: Boolean, grayscale: Boolean) = task(mutating = true) {
+        val photos = DeckAlbumPhotos.read(getApplication<Application>().contentResolver, uris)
+        if (photos.isEmpty()) error("Could not read the chosen file.")
+        val params = com.usesenko.app.decks.office.SlideAlbum.params(photos, layout, frame, captions, grayscale) { java.util.Base64.getEncoder().encodeToString(it) }
+        edit(JSONArray().put(JSONObject().put("id","insert.photoAlbum").put("params",params)))
+    }
+
     /** Bumped by [endReview]: a review that started earlier, waiting or in flight, never publishes (S2 final review N1). */
     private var reviewToken = 0L
 

@@ -143,7 +143,8 @@ final class SlideRibbonTests: XCTestCase {
     func testEveryNativeIdIsReachableOnAPhone() {
         let phone = SlidesFormatTab.allCases.flatMap { SlideRibbon.phoneRows($0).joined() } + SlideRibbon.insertGrid + SlideRibbon.phoneMenu
         XCTAssertEqual(Set(phone.flatMap(\.native)), SlideRibbon.nativeIDs)
-        for tool in SlideRibbon.phoneMenu { XCTAssertEqual(tool.action, .review, "\(tool) opens the review sheet") }
+        // Find and Replace and Compare open their own sheets; the rest open the review sheet.
+        XCTAssertEqual(SlideRibbon.phoneMenu.map(\.action), [.find, .review, .review, .review, .compare])
     }
 
     func testMoreToolsSearchEntriesAndForms() throws {

@@ -114,24 +114,13 @@ internal fun DeckControlForm(model: DeckModel, control: JSONObject, dismiss: () 
             val item = model.catalog.optJSONObject("galleries")?.optJSONArray(if(animation) "animations" else "transitions").objects().firstOrNull { it.optString("id") == effect }
             item?.optJSONArray("options")?.let { list -> return (0 until list.length()).map { words.option(list.getString(it)) to list.getString(it) } }
         }
-        val items = if (gallery.isBlank()) field.optJSONArray("options") else model.catalog.optJSONObject("galleries")?.optJSONArray(gallery)
-        val indices = (0 until (items?.length() ?: 0)).filter { i ->
-            if(gallery != "animations") true else {val kind=mapOf("entrance" to "entr","emphasis" to "emph","exit" to "exit","motionPath" to "path","media" to "mediacall")[values["class"]?.toString() ?: "entrance"] ?: "entr";items!!.optJSONObject(i)?.optString("class")==kind}
-        }
-        // The engine's gallery names are in the catalog-name table; layouts, objects, themes and fonts are the deck's own
-        // names (document content) and stay as they are. A choice option shows the table's words for its token.
-        // A transition name tries its context key first ("Cut (transition)" is not the clipboard's Cut).
-        val named = gallery in setOf("shapes", "transitions", "animations", "tableStyles")
-        fun name(english: String) = if (!named) english else if (gallery == "transitions") words.word(english, "transition") else words.word(english)
-        return indices.map { i ->
-            val item = items!!.get(i)
-            if (item is JSONObject) {
-                val key = if (gallery in listOf("transitions","animations","layouts","objects")) "id" else "name"
-                name(item.optString("label").ifBlank { item.optString("name") }) to item.optString(key)
-            } else if (gallery.isBlank()) words.option(item.toString()) to item.toString()
-            else name(item.toString()) to item.toString()
-        }
+        val kind = mapOf("entrance" to "entr","emphasis" to "emph","exit" to "exit","motionPath" to "path","media" to "mediacall")[values["class"]?.toString() ?: "entrance"] ?: "entr"
+        return DeckFormChoices.of(field,model.catalog.optJSONObject("galleries"),words) { item -> gallery != "animations" || (item as? JSONObject)?.optString("class") == kind }
+            .map { it.label to it.id }
     }
+    /** What a picked option sends: the gallery's own value for it (an index stays a number), else the option's id. */
+    fun picked(field: JSONObject, id: String): Any =
+        DeckFormChoices.of(field,model.catalog.optJSONObject("galleries"),words).firstOrNull { it.id == id }?.value ?: id
     LaunchedEffect(values["class"]) {
         fields.firstOrNull {it.optString("gallery")=="animations"}?.let {field -> val choices=options(field);if(choices.none {it.second==values["effect"]?.toString()}) choices.firstOrNull()?.let {values["effect"]=it.second} }
     }
@@ -146,7 +135,8 @@ internal fun DeckControlForm(model: DeckModel, control: JSONObject, dismiss: () 
             }
             else if (field.has("default")) values[key] = field.get("default")
             else when(field.optString("type")) {
-                "choice" -> options(field).firstOrNull()?.let { values[key] = it.second }
+                // An optional choice starts on Default (nothing is sent for it); any other on its first option.
+                "choice" -> if(!field.optBoolean("optional")) options(field).firstOrNull()?.let { values[key] = picked(field,it.second) }
                 "gradient" -> values[key] = JSONObject().put("angle",0).put("kind","linear").put("stops",JSONArray().put(JSONArray(listOf(0,"#FFFFFF"))).put(JSONArray(listOf(1,"#C26742"))))
                 "series" -> {
                     val selected = model.state.optJSONObject("document")?.optJSONObject("selection")?.optJSONArray("shapes")
@@ -192,7 +182,7 @@ internal fun DeckControlForm(model: DeckModel, control: JSONObject, dismiss: () 
                         val fieldType = if(key == "option" && options(field).isNotEmpty()) "choice" else field.getString("type")
                         when(fieldType) {
                             "bool" -> DeckChoice(label,values[key]?.toString().orEmpty(), (if(field.optBoolean("optional")) listOf(stringResource(R.string.office_default) to "") else emptyList()) + listOf(stringResource(R.string.office_toggle_on) to "true",stringResource(R.string.office_toggle_off) to "false")) { if(it.isEmpty()) values.remove(key) else values[key] = it == "true" }
-                            "choice" -> DeckChoice(label,values[key]?.toString().orEmpty(),options(field)) { values[key] = it }
+                            "choice" -> DeckChoice(label,values[key]?.toString().orEmpty(),(if(field.optBoolean("optional")) listOf(stringResource(R.string.office_default) to "") else emptyList()) + options(field)) { if(it.isEmpty()) values.remove(key) else values[key] = picked(field,it) }
                             "rect","pair" -> {
                                 val components = field.optJSONArray("components")
                                 val labels = (0 until (components?.length() ?: 0)).map { components!!.getString(it) }
@@ -293,6 +283,50 @@ internal class DeckFormMessages(
     }
 }
 
+/**
+ * A choice field's options (spec §4.4). A field with a `gallery` offers that gallery's entries from the catalog: objects
+ * by their `id` (transitions, animations, layouts, objects) or `name`, a `name` that is a number being an index the
+ * command takes as a number (slides, guides, variants, SmartArt shapes); plain strings as they are. A field with both
+ * `gallery` and `options` (Design Ideas) offers only the gallery's tokens, each named by the catalog's option name. A
+ * field with only `options` offers those. An empty or missing gallery offers nothing. iOS twin: DeckControlForm.options.
+ */
+internal object DeckFormChoices {
+    /** [value] is what the command is sent; [id] tells the options apart in the picker. */
+    data class Choice(val label: String, val value: Any) { val id: String get() = value.toString() }
+
+    /** The engine's gallery names that the catalog-name table translates; the deck's own names stay as they are. */
+    private val NAMED = setOf("shapes", "transitions", "animations", "tableStyles")
+    private val BY_ID = setOf("transitions", "animations", "layouts", "objects")
+
+    fun of(field: JSONObject, galleries: JSONObject?, words: SlideCatalogWords = SlideCatalogWords.ENGLISH, keep: (Any) -> Boolean = { true }): List<Choice> {
+        val gallery = field.optString("gallery")
+        val options = field.optJSONArray("options")
+        val items = if (gallery.isBlank()) options else galleries?.optJSONArray(gallery)
+        // A transition name tries its context key first ("Cut (transition)" is not the clipboard's Cut).
+        fun name(english: String) = if (gallery !in NAMED) english else if (gallery == "transitions") words.word(english, "transition") else words.word(english)
+        return (0 until (items?.length() ?: 0)).mapNotNull { i ->
+            val item = items!!.opt(i) ?: return@mapNotNull null
+            if (item === JSONObject.NULL || !keep(item)) return@mapNotNull null
+            when {
+                item is JSONObject -> {
+                    val value: Any = item.opt(if (gallery in BY_ID) "id" else "name")?.takeIf { it !== JSONObject.NULL } ?: return@mapNotNull null
+                    val shown = (item.opt("label") as? String).orEmpty().ifBlank { item.opt("name")?.toString().orEmpty() }
+                    Choice(name(shown), if (value is Number) whole(value) else value.toString())
+                }
+                // An option token, or a gallery of tokens the field also lists as options: the catalog's word for it.
+                gallery.isBlank() || options != null -> Choice(words.option(item.toString()), if (item is Number) whole(item) else item.toString())
+                else -> Choice(name(item.toString()), item.toString())
+            }
+        }
+    }
+
+    /** A whole number as a Long (so it is written "3", never "3.0"); any other number as it is. */
+    fun whole(number: Number): Number {
+        val d = number.toDouble()
+        return if (d == Math.rint(d) && Math.abs(d) < 1e15) d.toLong() else number
+    }
+}
+
 internal object DeckParameters {
     /** [words] names a field and [messages] says what is wrong with it, both in the form's language (English by default). */
     fun build(
@@ -311,7 +345,8 @@ internal object DeckParameters {
             }
             value = when(field.getString("type")) {
                 "number" -> number(value,label,messages)
-                "choice" -> if(field.optString("valueType") == "number") number(value,label,messages) else value
+                // A gallery's index (a slide, a guide, a variant, a SmartArt shape) is sent as the number the engine gave.
+                "choice" -> if(value is Number) DeckFormChoices.whole(value) else if(field.optString("valueType") == "number") number(value,label,messages) else value
                 "pair","rect","numbers", "slides" -> numbers(value,label,messages)
                 "lines" -> JSONArray(value.toString().lines().filter { it.isNotEmpty() })
                 "points" -> JSONArray().also { a -> val points = value as JSONArray; for(i in 0 until points.length()) a.put(numbers(points.get(i),label,messages)) }
