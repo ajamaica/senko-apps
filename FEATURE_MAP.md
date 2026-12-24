@@ -52,13 +52,14 @@ establish that all AI processing is offline.
 | Photos, location, clipboard, weather, alarms, notifications and playback | Native handlers | Native handlers, with platform-specific operations |
 | Local media/image processing | FFmpeg, Apple Vision and NLP offloads | Media/speech handlers; no equivalent registered Vision/NLP offloads identified |
 | Control other apps | Shortcuts, URL opening and supported native APIs | Shizuku integration; AccessibilityService automation was removed after a Google Play rejection |
-| Scheduled agent work | Saved automations in Settings: run at a place (arrive or leave) or from Shortcuts triggers such as Time of Day and Notification; App Intents also start, follow up, retry and inspect sessions | Built-in scheduler: once, daily, weekdays or custom days; start a chat, follow up or rerun a message; execution history |
+| Scheduled agent work | Saved automations in Settings: run at a place (arrive or leave) from Shortcuts triggers such as Time of Day and Notification, or from a webhook (Senko subscription: a private URL, a notification per event, and a tap runs the saved prompt on the event in a new chat); App Intents also start, follow up, retry and inspect sessions | Built-in scheduler: once, daily, weekdays or custom days; start a chat, follow up or rerun a message; execution history |
 | System entry points | Share extension, widgets, Live Activity infrastructure and Files provider | Share handling, app lock, text-selection action, digital assistant entry, Quick Settings tiles, Files provider, pinned and dynamic shortcuts, and foreground-service status infrastructure |
 | Live cloud sync | CloudKit/iCloud sync for selected data categories and devices | No equivalent live iCloud sync implementation found; backup/restore is a separate feature |
 
 Registration evidence: [iOS native command registry](src/ios/Terminal/RustNativeRegistry.swift) and
 [Android application initialization](src/android/app/src/main/java/com/usesenko/app/ApplicationStartup.kt).
-Scheduling: [iOS intents](src/ios/Agent/Intents), [iOS automations](src/ios/Agent/Automations) and
+Scheduling: [iOS intents](src/ios/Agent/Intents), [iOS automations](src/ios/Agent/Automations), [iOS webhook client and event routing](src/ios/SenkoBackground/Webhooks),
+[iOS webhook editor](src/ios/SenkoShell/Webhooks) and
 [Android scheduled tasks](src/android/app/src/main/java/com/usesenko/app/scheduled).
 
 ## How a task runs

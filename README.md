@@ -72,7 +72,8 @@ repository.
   daily memory, `SKILL.md` skills and MCP servers.
 - **Voice.** Dictation, read-aloud, live translation and meeting notes.
 - **Automations.** Scheduled tasks on Android, and on iOS automations started
-  by places and Shortcuts.
+  by places, Shortcuts and, with a Senko subscription, webhooks: you tap the
+  notification for an event and Senko runs your prompt on it.
 - **Backups and sync.** Encrypted `.senkobak` backups, and iCloud sync on iOS.
 
 [FEATURE_MAP.md](FEATURE_MAP.md) lists every capability, where its code is,
