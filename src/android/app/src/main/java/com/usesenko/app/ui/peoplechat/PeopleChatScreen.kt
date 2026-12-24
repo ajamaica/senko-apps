@@ -322,7 +322,7 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
                 if (startsRun) Text(sender?.name ?: stringResource(R.string.people_chat_someone_left),
                     style = SenkoType.emphasis(SenkoType.caption), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                PeopleChatBubble(message.text, MaterialTheme.colorScheme.surfaceContainer, bordered = true)
+                PeopleChatBubble(message.text, MaterialTheme.colorScheme.surfaceContainer)
             }
         }
     }
@@ -330,15 +330,15 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
 
 /** A person's words in a bubble, on the text's own reading side. Plain text only: nothing in it loads or opens. */
 @Composable
-private fun PeopleChatBubble(text: String, fill: Color, modifier: Modifier = Modifier, bordered: Boolean = false) {
+private fun PeopleChatBubble(text: String, fill: Color, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(SenkoRadius.lg)
     ReadsInOwnDirection(text) {
         SelectionContainer(modifier) {
             Text(
                 text, style = SenkoType.body.withContentDirection(), color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.background(fill, shape)
-                    .then(if (bordered) Modifier.border(SenkoBorder.hairline, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier)
-                    .padding(horizontal = SenkoSpace.s14, vertical = SenkoSpace.s10),
+                // The regular chat's message bubble: its corner, outline and padding.
+                modifier = Modifier.background(fill, shape).border(SenkoBorder.regular, ChatColors.toolBorder, shape)
+                    .padding(horizontal = SenkoSpace.s14, vertical = SenkoSpace.s8),
             )
         }
     }

@@ -65,6 +65,10 @@ import com.usesenko.app.ui.direction.withContentDirection
 import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.theme.SenkoIconSize
 
+/** A History row's least height and the slot at its end (tick box or unread count), shared with group chat rows. */
+internal val HistoryRowMinHeight = 82.dp
+internal val HistoryRowEndSlot = 48.dp
+
 /**
  * Organization lives in History; sheets reuse the existing repository-backed actions.
  * [performHistoryAction] wraps an open that doesn't go through [onOpen] (a document
@@ -230,7 +234,7 @@ internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, 
                     onSelect = { vm.enterSelection(session.id) },
                 ) {
                     val docRef = session.documentRef?.let(DocumentRef::fromJson)
-                    Row(Modifier.fillMaxWidth().heightIn(min = 82.dp)
+                    Row(Modifier.fillMaxWidth().heightIn(min = HistoryRowMinHeight)
                         .background(if ((selecting && session.id in selected) || (sidebar && session.id == activeSessionId)) MaterialTheme.colorScheme.primary.copy(alpha = 0.09f) else androidx.compose.ui.graphics.Color.Transparent)
                         .combinedClickable(
                         onClick = {
@@ -259,7 +263,7 @@ internal fun SenkoHistory(vm: SessionListViewModel, repository: ChatRepository, 
                             folders.firstOrNull { it.id == session.folderId }?.let { Text(it.name, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall) }
                         }
                         // Keep this slot in both modes so selection never reflows titles.
-                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(HistoryRowEndSlot), contentAlignment = Alignment.Center) {
                             if (selecting) SenkoCheckbox(session.id in selected, { vm.toggleSelect(session.id) })
                         }
                     }

@@ -31,7 +31,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
@@ -44,6 +43,8 @@ import com.usesenko.app.peoplechat.PeopleChatFixture
 import com.usesenko.app.peoplechat.PeopleChatLaunch
 import com.usesenko.app.peoplechat.PeopleChatRoute
 import com.usesenko.app.peoplechat.PeopleChatStore
+import com.usesenko.app.ui.sessions.HistoryRowEndSlot
+import com.usesenko.app.ui.sessions.HistoryRowMinHeight
 import com.usesenko.app.ui.components.SenkoBadge
 import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.ui.components.SenkoIconTone
@@ -116,7 +117,7 @@ internal fun PeopleChatHistoryRow(chat: PeopleChat, onOpen: () -> Unit) {
     val kind = stringResource(R.string.people_chat_title_fallback)
     Row(
         // The same height as the person's own chats' rows around it.
-        Modifier.fillMaxWidth().heightIn(min = 82.dp).clickable(role = Role.Button, onClick = onOpen)
+        Modifier.fillMaxWidth().heightIn(min = HistoryRowMinHeight).clickable(role = Role.Button, onClick = onOpen)
             .testTag("history.group-chat.${chat.id}"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -132,7 +133,7 @@ internal fun PeopleChatHistoryRow(chat: PeopleChat, onOpen: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall.withContentDirection(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         // The slot the own chats' rows keep for their tick box.
-        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(HistoryRowEndSlot), contentAlignment = Alignment.Center) {
             if (chat.hasUnread) SenkoBadge(chat.unreadCount.toString(), SenkoTone.Ember)
         }
     }
