@@ -172,6 +172,33 @@ internal object PublishCommand {
 
         OUTPUT OPTIONS:
           --compact, -q
+
+        LIMITS:
+          At most 20 MB and 1,000 files; dot-files and links are left out. The folder must be one
+          app's own folder, e.g. /var/senko/workspace/myapp, not workspace itself. Later deploys of
+          the same folder update the same address without a sheet.
+
+        SERVER PART (optional, for data kept on the server and shared between visitors):
+          Add senko.app.json, e.g. {"name":"Guest book","durable_objects":["Book"]}, and one worker.js.
+          worker.js is an ES module of at most 1 MB whose default export handles requests under
+          /api/ (every other path serves the folder's files) and which exports every class listed
+          in durable_objects. Each class extends DurableObject, is bound as env.<ClassName> (so
+          none may be named ASSETS) and stores data with this.ctx.storage.sql:
+
+            import { DurableObject } from "cloudflare:workers";
+            export class Book extends DurableObject {
+              constructor(ctx, env) { super(ctx, env); ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS notes (text TEXT)"); }
+              add(text) { this.ctx.storage.sql.exec("INSERT INTO notes VALUES (?)", text); return this.ctx.storage.sql.exec("SELECT text FROM notes").toArray().map((row) => row.text); }
+            }
+            export default { async fetch(request, env) { return Response.json(await env.Book.get(env.Book.idFromName("main")).add(await request.text())); } };
+
+          worker.js may contain the word `import` only as that single first line, nowhere else, not
+          even in comments or strings. Server code cannot call other sites (a fetch() to the
+          internet fails there); call other services from the page instead.
+          Server code cannot run on this phone, so test it published: deploy, open the URL with
+          browser_use, try the main action, read `senko-publish errors <app>`, fix and deploy again.
+          Removing a published class needs --delete-class NAME and deletes its stored data, so ask
+          the person first.
     """.trimIndent() + "\n"
 }
 

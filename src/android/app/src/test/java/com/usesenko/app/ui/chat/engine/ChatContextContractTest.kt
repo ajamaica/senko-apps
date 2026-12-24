@@ -1581,9 +1581,9 @@ class ChatContextContractTest {
         )
     }
 
-    /** The spec's prompt; with [code], `senko-code`'s and `senko-machines`'s lines after the Images lines (Code's flag on, not a Code conversation). */
+    /** The spec's prompt; with [code], `senko-code`'s and `senko-machines`'s lines after the Images line (Code's flag on, not a Code conversation). */
     private fun expectedPrompt(memoryOn: Boolean, fragments: List<String>, code: Boolean = com.usesenko.app.code.core.CodeFeature.isEnabled): String {
-        val images = "contents save back automatically in the batch.\n"
+        val images = "editable text. Paste the returned card exactly.\n"
         val base = specBlock("FS-PROMPT-BASE")
             .replace("⟦MEMORY_TOOL_BULLETS⟧", if (memoryOn) specBlock("FS-PROMPT-MEMORY-TOOLS-ON") else "")
             .replace("⟦MEMORY_SECTION⟧", specBlock(if (memoryOn) "FS-PROMPT-MEMORY-ON" else "FS-PROMPT-MEMORY-OFF"))
