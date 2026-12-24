@@ -172,8 +172,8 @@ object SheetFormats {
 
 /**
  * Number formats (editing-commands.md, Number formats; R3 Part 2, "Number formats"): the categories, the params each
- * sends, the device locale's currency and accounting codes (GridCraft's `home.accounting` ignores its symbol, so the
- * code is always built here), the code to preview each category with, and the category a code belongs to.
+ * sends, the device locale's currency and accounting codes (always built
+ * here), the code to preview each category with, and the category a code belongs to.
  */
 object SheetNumberFormats {
     enum class Category(val tag: String) {
