@@ -9,9 +9,10 @@
 #
 # GridCraft (Sheets): the pin is GRIDCRAFT_REV in senko-sheets-engine, the patches are in
 # src/shared/core/patches/gridcraft, and its own suite runs in the tree. --unpatched prepares the
-# pinned commit without the patches (only an empty `read-stats` feature is declared, so Senko's
-# test manifest resolves). It is for writing the reader pins (src/shared/sheets/reader/cases.json)
-# from the unpatched reader; the next plain run restores the patched tree.
+# pinned commit with only the patches listed in patches/gridcraft/api-only.txt: those that publish
+# an item Senko calls and change nothing a read gives, so senko-sheets-engine compiles. It is for
+# writing the reader pins (src/shared/sheets/reader/cases.json) from the unpatched reader; the
+# next plain run restores the patched tree.
 #
 # WordCraft (Docs): the pin is WORDCRAFT_REV in senko-docs-engine, the patches are in
 # src/shared/core/patches/wordcraft.
@@ -93,11 +94,23 @@ echo $$ > "$LOCK/pid"
 inputs() {
   echo "$MODE"
   echo "$REV"
-  [ "$MODE" = patched ] || return 0
-  for p in "$PATCHES"/*.patch; do
-    [ -e "$p" ] || continue
+  for p in $(patch_files); do
     echo "$(basename "$p") $(git hash-object "$p")"
   done
+}
+# The patch files this mode applies, in order.
+patch_files() {
+  if [ "$MODE" = patched ]; then
+    for p in "$PATCHES"/*.patch; do
+      [ -e "$p" ] && echo "$p"
+    done
+  else
+    while IFS= read -r name; do
+      case "$name" in ''|'#'*) continue ;; esac
+      echo "$PATCHES/$name"
+    done < "$PATCHES/api-only.txt"
+  fi
+  return 0
 }
 tree_of() {
   git -C "$OUT" add -A >/dev/null 2>&1 && git -C "$OUT" write-tree
@@ -117,21 +130,22 @@ if [ -e "$OUT" ]; then
 fi
 git -C "$SRC" worktree prune
 git -C "$SRC" worktree add --quiet --detach "$OUT" "$REV"
+applied=0
+for p in $(patch_files); do
+  [ -e "$p" ] || { echo "$PROJECT patch $(basename "$p") is listed but missing" >&2; exit 1; }
+  git -C "$OUT" apply --check "$p" || { echo "$PROJECT patch $(basename "$p") does not apply to $REV" >&2; exit 1; }
+  git -C "$OUT" apply "$p"
+  applied=$((applied + 1))
+done
 if [ "$MODE" = patched ]; then
-  for p in "$PATCHES"/*.patch; do
-    [ -e "$p" ] || continue
-    git -C "$OUT" apply --check "$p" || { echo "$PROJECT patch $(basename "$p") does not apply to $REV" >&2; exit 1; }
-    git -C "$OUT" apply "$p"
-  done
-  done_msg="patched with $(ls "$PATCHES"/*.patch 2>/dev/null | wc -l | tr -d ' ') patches"
+  done_msg="patched with $applied patches"
 else
-  printf '\n[features]\nread-stats = []\n' >> "$OUT/crates/xlsx/Cargo.toml"
-  # senko-sheets-engine names two items patch 0008 adds (the formula length check). Declare them
-  # so the engine compiles for the pin writer; they count a formula's characters as written,
-  # which only differs for formulas near 8,192 characters with `_xlfn.` prefixes (no pinned
-  # file has one). The reader the pins come from is untouched.
-  printf '\n/// Senko --unpatched stand-in for patch 0008 (prepare_patched_upstream.sh).\npub const MAX_FORMULA_CHARS: usize = 8_192;\n/// Senko --unpatched stand-in for patch 0008: characters as written, without the `=`.\npub fn display_chars(src: &str) -> usize {\n    src.strip_prefix(%s).unwrap_or(src).chars().count()\n}\n' "'='" >> "$OUT/crates/formula/src/lib.rs"
-  done_msg="UNPATCHED (for writing the reader pins only; rerun without --unpatched to restore)"
+  # senko-sheets-engine names one item patch 0010 adds (the formula length as shown), and that
+  # patch changes what the parser accepts, so it is not applied. The stand-in lets the engine
+  # compile for the pin writer; it counts a formula's characters as written, which only differs
+  # for formulas near 8,192 characters with `_xlfn.` prefixes (no pinned file has one).
+  printf '\n/// Senko --unpatched stand-in for patch 0010 (prepare_patched_upstream.sh): characters as\n/// written, without the `=`.\npub fn display_chars(src: &str) -> usize {\n    src.strip_prefix(%s).unwrap_or(src).chars().count()\n}\n' "'='" >> "$OUT/crates/formula/src/lib.rs"
+  done_msg="UNPATCHED but for $applied API-only patches (for writing the reader pins only; rerun without --unpatched to restore)"
 fi
 { inputs; tree_of; } > "$STAMP.tmp"
 mv "$STAMP.tmp" "$STAMP"

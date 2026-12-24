@@ -52,7 +52,7 @@ class SheetsEngineTest {
 
     @Test
     fun versionNamesThePinnedGridCraft() = runBlocking {
-        assertEquals("fb3737aa0308114dc14afd1dc4960a939bc34eed", SheetsEngine.version().json().getString("gridcraft"))
+        assertEquals("fc9fd456b70041e7beced6d295085b83349c3ea3", SheetsEngine.version().json().getString("gridcraft"))
     }
 
     /** Callers on the main thread just suspend: every `ss_call` runs on the one core thread. */

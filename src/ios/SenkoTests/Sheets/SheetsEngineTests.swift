@@ -20,7 +20,7 @@ final class SheetsEngineTests: XCTestCase {
     func testVersionNamesThePinnedGridCraft() async throws {
         let output = try await SheetsEngine.version().json()
         let version = try XCTUnwrap(output as? [String: Any])
-        XCTAssertEqual(version["gridcraft"] as? String, "fb3737aa0308114dc14afd1dc4960a939bc34eed")
+        XCTAssertEqual(version["gridcraft"] as? String, "fc9fd456b70041e7beced6d295085b83349c3ea3")
     }
 
     /// Work submitted from the main actor, or from a high-priority task, runs on the Sheets queue
