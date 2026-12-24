@@ -29,9 +29,11 @@ final class OfficeRibbonTests: XCTestCase {
     private var root: URL!
     private var store: DocumentStore!
     private var windows: [UIWindow] = []
+    private var restoreAccessibility: (() -> Void)?
 
     override func setUp() async throws {
         try requireEnglishStrings()
+        restoreAccessibility = try exposeHostedAccessibility()
         root = try OfficeFixtures.temporaryDirectory().appendingPathComponent("Documents")
         store = DocumentStore(root: root)
         UserDefaults.standard.removeObject(forKey: "officePreservedBannerSeen")
@@ -43,6 +45,8 @@ final class OfficeRibbonTests: XCTestCase {
             window.isHidden = true
         }
         windows = []
+        restoreAccessibility?()
+        restoreAccessibility = nil
         UserDefaults.standard.removeObject(forKey: "officePreservedBannerSeen")
         try? FileManager.default.removeItem(at: root.deletingLastPathComponent())
     }
