@@ -8,6 +8,8 @@ import com.google.android.play.core.integrity.IntegrityTokenRequest
 import com.usesenko.app.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
@@ -67,6 +69,8 @@ class SenkoApiClient private constructor(context: Context) {
     private val diagnosticFile = java.io.File(context.cacheDir, "senko-account.json")
     private val store = SenkoSessionStore(context)
     private val mutex = Mutex()
+    /** For calls that outlive their caller; the client lives as long as the process. */
+    private val detached = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val guestPreferences = context.getSharedPreferences("senko-guest-setup", Context.MODE_PRIVATE)
     private val capabilityPreferences = context.getSharedPreferences("senko-capabilities", Context.MODE_PRIVATE)
     private val typeSafeMutex = Mutex()
@@ -304,6 +308,9 @@ class SenkoApiClient private constructor(context: Context) {
     internal suspend fun publishCall(call: com.usesenko.app.publish.PublishCall): com.usesenko.app.publish.PublishReply? {
         if (!configured) return null
         val token = try { validAccessToken() } catch (e: CancellationException) { throw e } catch (_: Exception) { return null }
+        return send(call, token)
+    }
+    private suspend fun send(call: com.usesenko.app.publish.PublishCall, token: String): com.usesenko.app.publish.PublishReply? {
         val body = if (!call.hasBody) null else object : okhttp3.RequestBody() {
             override fun contentType() = "application/json".toMediaType()
             override fun contentLength() = call.contentLength()
@@ -517,20 +524,24 @@ class SenkoApiClient private constructor(context: Context) {
         com.usesenko.app.peoplechat.PeopleChatStore.sessionEnded()
         chatDirectory.reset()
     }
-    /** Stops webhook pushes to this device. Signing out goes on whether or not the server heard it. */
-    private suspend fun forgetPushDevice() {
-        val opened = com.usesenko.app.webhooks.WebhookOpenedStore(appContext)
-        val token = opened.pushToken ?: return
-        try {
-            com.usesenko.app.webhooks.WebhookBackend.live(appContext).removeDevice(token)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
+    /**
+     * Stops webhook pushes to this device without making sign-out wait: no refresh or attestation, and
+     * the call runs in a scope of its own, so leaving the screen does not cancel it.
+     */
+    private fun forgetPushDevice() {
+        val current = session
+        val removal = com.usesenko.app.webhooks.takeDeviceRemoval(
+            com.usesenko.app.webhooks.WebhookOpenedStore(appContext),
+            current?.accessToken,
+            current != null && current.expiresAt > System.currentTimeMillis() + 60_000,
+        ) ?: return
+        detached.launch {
+            com.usesenko.app.webhooks.WebhookBackend { method, path, fields ->
+                send(com.usesenko.app.publish.PublishCall(method, path, fields, timeoutSeconds = 5), removal.accessToken)
+            }.removeDevice(removal.pushToken)
         }
-        opened.pushToken = null
     }
     suspend fun signOut() {
-        // Before the lock below: sending this takes it for the access token.
         forgetPushDevice()
         endSession()
     }

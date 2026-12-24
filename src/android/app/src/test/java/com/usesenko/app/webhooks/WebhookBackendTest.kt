@@ -1,6 +1,7 @@
 package com.usesenko.app.webhooks
 
 import com.usesenko.app.publish.PublishReply
+import com.usesenko.app.testing.MemoryPreferences
 import com.usesenko.app.webhooks.WebhookResult.Why
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -111,6 +112,32 @@ class WebhookBackendTest {
         val server = server("", 204)
         assertEquals(WebhookResult.Ok(Unit), WebhookBackend(server).removeDevice("tok"))
         assertSent(server, "DELETE", "/v1/push/devices", """{"platform":"android","token":"tok"}""")
+    }
+
+    private fun storeWith(pushToken: String?) = WebhookOpenedStore(MemoryPreferences()).also { it.pushToken = pushToken }
+
+    @Test fun aValidSessionPlansTheRemovalAndForgetsTheToken() {
+        val store = storeWith("push")
+        assertEquals(DeviceRemoval("push", "access"), takeDeviceRemoval(store, "access", stillValid = true))
+        assertNull(store.pushToken)
+    }
+
+    @Test fun anExpiredAccessTokenPlansNoRemovalAndForgetsTheToken() {
+        val store = storeWith("push")
+        assertNull(takeDeviceRemoval(store, "access", stillValid = false))
+        assertNull(store.pushToken)
+    }
+
+    @Test fun noSessionPlansNoRemovalAndForgetsTheToken() {
+        val store = storeWith("push")
+        assertNull(takeDeviceRemoval(store, null, stillValid = false))
+        assertNull(store.pushToken)
+    }
+
+    @Test fun noPushTokenPlansNoRemoval() {
+        val store = storeWith(null)
+        assertNull(takeDeviceRemoval(store, "access", stillValid = true))
+        assertNull(store.pushToken)
     }
 
     @Test fun everyRefusalMapsToItsReason() = runBlocking {

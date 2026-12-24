@@ -30,6 +30,19 @@ internal fun interface WebhookTransport {
     suspend fun call(method: String, path: String, fields: JSONObject?): PublishReply?
 }
 
+/** A push registration still to be taken off the server, with the token that can do it. */
+internal data class DeviceRemoval(val pushToken: String, val accessToken: String)
+
+/**
+ * For sign-out: forgets this device's push token at once and says whether the server can be told. It can
+ * only with an access token that works as it is; otherwise the next registration moves the push token.
+ */
+internal fun takeDeviceRemoval(store: WebhookOpenedStore, accessToken: String?, stillValid: Boolean): DeviceRemoval? {
+    val pushToken = store.pushToken ?: return null
+    store.pushToken = null
+    return if (accessToken != null && stillValid) DeviceRemoval(pushToken, accessToken) else null
+}
+
 /** The backend's `/v1/webhooks` and `/v1/push/devices` endpoints (src/backend/app/webhooks.py). */
 internal class WebhookBackend(private val transport: WebhookTransport) {
     /** Whether the account may make webhooks, and the ones it has. */
