@@ -6,11 +6,13 @@ final class PushRegistrationTests: XCTestCase {
     private let suite = "PushRegistrationTests"
     private var defaults: UserDefaults!
     private var asked = 0
+    private var account: String?
 
     override func setUp() async throws {
         defaults = UserDefaults(suiteName: suite)
         defaults.removePersistentDomain(forName: suite)
         asked = 0
+        account = "first"
     }
 
     override func tearDown() async throws {
@@ -19,7 +21,7 @@ final class PushRegistrationTests: XCTestCase {
 
     private func registration(_ server: ScriptedWebhookServer, hasWebhooks: Bool = true) -> PushRegistration {
         PushRegistration(backend: server.backend, hasWebhooks: { hasWebhooks },
-                         register: { self.asked += 1 }, defaults: defaults)
+                         account: { self.account }, register: { self.asked += 1 }, defaults: defaults)
     }
 
     func testNoTokenIsRequestedWithoutAWebhook() {
@@ -38,7 +40,7 @@ final class PushRegistrationTests: XCTestCase {
         XCTAssertEqual(server.sent, ["PUT /v1/push/devices"])
         XCTAssertEqual(server.body(0), ["platform": "ios", "token": "000abcff",
                                         "environment": PushRegistration.environment])
-        XCTAssertEqual(defaults.string(forKey: "webhookPushToken"), "000abcff")
+        XCTAssertEqual(cachedToken, "000abcff")
     }
 
     func testAChangedTokenIsUploadedAgain() async {
@@ -48,18 +50,78 @@ final class PushRegistrationTests: XCTestCase {
         await push.received(token: Data([0x02]))
         XCTAssertEqual(server.requests.count, 2)
         XCTAssertEqual(server.body(1)?["token"] as? String, "02")
-        XCTAssertEqual(defaults.string(forKey: "webhookPushToken"), "02")
+        XCTAssertEqual(cachedToken, "02")
     }
 
     func testAFailedUploadIsRetriedOnTheNextRefresh() async {
         let server = ScriptedWebhookServer([.error(URLError(.notConnectedToInternet)), .reply(204, nil)])
         let push = registration(server)
         await push.received(token: Data([0x01]))
-        XCTAssertNil(defaults.string(forKey: "webhookPushToken"))
+        XCTAssertNil(cachedToken)
         push.refresh()
         XCTAssertEqual(asked, 1)
         await push.received(token: Data([0x01]))
         XCTAssertEqual(server.requests.count, 2)
-        XCTAssertEqual(defaults.string(forKey: "webhookPushToken"), "01")
+        XCTAssertEqual(cachedToken, "01")
+    }
+
+    func testADifferentAccountUploadsTheSameTokenAgain() async {
+        let server = ScriptedWebhookServer([.reply(204, nil), .reply(204, nil)])
+        let push = registration(server)
+        await push.received(token: Data([0x01]))
+        account = "second"
+        await push.received(token: Data([0x01]))
+        await push.received(token: Data([0x01]))
+        XCTAssertEqual(server.sent, Array(repeating: "PUT /v1/push/devices", count: 2))
+    }
+
+    func testNothingIsUploadedOrKeptWithoutAnAccount() async {
+        account = nil
+        let server = ScriptedWebhookServer([])
+        await registration(server).received(token: Data([0x01]))
+        XCTAssertEqual(server.requests.count, 0)
+        XCTAssertNil(defaults.object(forKey: "webhookPushToken"))
+    }
+
+    func testSigningOutRemovesTheDeviceOnce() async {
+        let server = ScriptedWebhookServer([.reply(204, nil), .reply(204, nil)])
+        let push = registration(server)
+        await push.received(token: Data([0x01]))
+        await push.signedOut()
+        await push.signedOut()
+        XCTAssertEqual(server.sent, ["PUT /v1/push/devices", "DELETE /v1/push/devices"])
+        XCTAssertEqual(server.body(1), ["platform": "ios", "token": "01"])
+        XCTAssertNil(defaults.object(forKey: "webhookPushToken"))
+    }
+
+    func testSigningOutForgetsTheTokenWhenRemovalFails() async {
+        let server = ScriptedWebhookServer([.reply(204, nil), .error(URLError(.notConnectedToInternet))])
+        let push = registration(server)
+        await push.received(token: Data([0x01]))
+        await push.signedOut()
+        XCTAssertEqual(server.requests.count, 2)
+        XCTAssertNil(defaults.object(forKey: "webhookPushToken"))
+    }
+
+    func testSigningOutCanUseTheLeavingSessionsBackend() async {
+        let own = ScriptedWebhookServer([.reply(204, nil)])
+        let leaving = ScriptedWebhookServer([.reply(204, nil)])
+        let push = registration(own)
+        await push.received(token: Data([0x01]))
+        await push.signedOut(using: leaving.backend)
+        XCTAssertEqual(own.sent, ["PUT /v1/push/devices"])
+        XCTAssertEqual(leaving.sent, ["DELETE /v1/push/devices"])
+    }
+
+    func testASessionsIdentitySurvivesABackendMove() throws {
+        let old = URL(string: "https://api.usesenko.com")!
+        let saved = SenkoStoredSession(accessToken: "a", refreshToken: nil, expiresAt: .now, backend: old,
+                                       tokenEndpoint: old, clientID: "", identity: "one")
+        let moved = saved.forBackend(URL(string: "https://api.senko.computer")!)
+        XCTAssertEqual(moved?.identity, "one")
+    }
+
+    private var cachedToken: String? {
+        defaults.dictionary(forKey: "webhookPushToken")?["token"] as? String
     }
 }
