@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_chat_new">Nhóm trò chuyện mới</string>
+    <string name="people_chat_title_fallback">Nhóm trò chuyện</string>
+    <string name="people_chat_intro">Trò chuyện với tối đa 8 người. Mỗi người có một tên mèo và ảnh mèo dành riêng cho nhóm này, và ai cũng có thể hỏi Senko.</string>
+    <string name="people_chat_invitation_link">Liên kết mời</string>
+    <string name="people_chat_not_a_link">Đây không phải là liên kết mời của Senko.</string>
+    <string name="people_chat_name">Tên</string>
+    <string name="people_chat_name_help">Không bắt buộc. Ai trong nhóm cũng có thể đổi tên.</string>
+    <string name="people_chat_continue">Tiếp tục</string>
+    <string name="people_chat_start_new_instead">Tạo nhóm mới thay vào đó</string>
+    <string name="people_chat_start">Bắt đầu nhóm trò chuyện</string>
+    <string name="people_chat_join_with_link">Tham gia bằng liên kết</string>
+    <string name="people_chat_join_title">Tham gia nhóm trò chuyện</string>
+    <string name="people_chat_server_note">Máy chủ lưu tin nhắn để mọi người đều đọc được. Tin nhắn không được mã hóa đầu cuối.</string>
+    <string name="people_chat_join">Tham gia nhóm</string>
+    <plurals name="people_chat_people_count">
+        <item quantity="other">%1$d người</item>
+    </plurals>
+    <plurals name="people_chat_hours">
+        <item quantity="other">%1$d giờ</item>
+    </plurals>
+    <plurals name="people_chat_minutes">
+        <item quantity="other">%1$d phút</item>
+    </plurals>
+    <string name="people_chat_link_works_for">Liên kết còn hiệu lực %1$s</string>
+    <string name="people_chat_invited_by">%1$s đã mời bạn</string>
+    <string name="people_chat_your_name">Tên của bạn trong nhóm này</string>
+    <string name="people_chat_your_name_help">Chỉ dùng cho nhóm này. Người khác không bao giờ thấy tài khoản của bạn.</string>
+    <string name="people_chat_another_cat">Mèo khác</string>
+    <string name="people_chat_invite_people">Mời mọi người</string>
+    <string name="people_chat_invite_body">Ai có liên kết này đều có thể tham gia trong %1$s tới. Mỗi nhóm có tối đa 8 người.</string>
+    <string name="people_chat_share_link">Chia sẻ liên kết</string>
+    <string name="people_chat_share_message">Tham gia nhóm trò chuyện của mình trên Senko nhé. Liên kết có hiệu lực trong 24 giờ.</string>
+    <string name="people_chat_copy_link">Sao chép liên kết</string>
+    <string name="people_chat_link_copied">Đã sao chép liên kết</string>
+    <string name="people_chat_earlier_link">Một liên kết tạo trước đó vẫn còn hiệu lực %1$s. Không thể hiển thị lại liên kết, và liên kết mới sẽ vô hiệu hóa liên kết cũ.</string>
+    <string name="people_chat_make_link_body">Tạo liên kết rồi gửi cho những người bạn muốn mời vào đây. Liên kết có hiệu lực trong 24 giờ.</string>
+    <string name="people_chat_make_link">Tạo liên kết</string>
+    <string name="people_chat_make_new_link">Tạo liên kết mới</string>
+    <string name="people_chat_people_of">%1$d trên 8 người</string>
+    <string name="people_chat_save">Lưu</string>
+    <string name="people_chat_leave">Rời nhóm</string>
+    <string name="people_chat_leave_title">Rời nhóm trò chuyện này?</string>
+    <string name="people_chat_leave_body">Bạn sẽ không nhận tin nhắn của nhóm nữa. Nếu bạn là người cuối cùng ở đây, nhóm và tin nhắn sẽ bị xóa.</string>
+    <string name="people_chat_remove_title">Xóa %1$s khỏi nhóm?</string>
+    <string name="people_chat_remove">Xóa khỏi nhóm</string>
+    <string name="people_chat_remove_body">Liên kết mời cũng ngừng hoạt động, nên người này không thể dùng nó để quay lại.</string>
+    <string name="people_chat_you">Bạn</string>
+    <string name="people_chat_you_started">Bạn · người tạo nhóm</string>
+    <string name="people_chat_started">Người tạo nhóm</string>
+    <string name="people_chat_people_in_chat">Mọi người trong nhóm này</string>
+    <string name="people_chat_empty_body">Chia sẻ liên kết có hiệu lực trong 24 giờ. Tối đa 8 người có thể trò chuyện ở đây, mỗi người có tên mèo và ảnh mèo dành riêng cho nhóm này.</string>
+    <string name="people_chat_earlier_messages">Tin nhắn cũ hơn</string>
+    <string name="people_chat_senko_working">Senko đang làm việc cho %1$s…</string>
+    <string name="people_chat_typing">%1$s đang nhập…</string>
+    <string name="people_chat_several_typing">Nhiều người đang nhập…</string>
+    <string name="people_chat_message_everyone">Nhắn cho mọi người…</string>
+    <string name="people_chat_someone_left">Người đã rời nhóm</string>
+    <string name="people_chat_asked_by">do %1$s hỏi</string>
+    <string name="people_chat_not_sent">Chưa gửi được</string>
+    <string name="people_chat_try_again">Thử lại</string>
+    <string name="people_chat_delete">Xóa</string>
+    <string name="people_chat_you_said">Bạn: %1$s</string>
+    <string name="people_chat_unread">Tin nhắn nhóm chưa đọc</string>
+    <string name="people_chat_error_invite_invalid">Lời mời này không còn hiệu lực. Hãy xin liên kết mới.</string>
+    <string name="people_chat_error_chat_full">Nhóm trò chuyện này đã đầy. Mỗi nhóm trò chuyện có 8 người.</string>
+    <string name="people_chat_error_chat_limit">Bạn đang ở trong 50 nhóm trò chuyện. Hãy rời một nhóm để tham gia nhóm khác.</string>
+    <string name="people_chat_error_name_taken">Đã có người trong nhóm này dùng tên đó.</string>
+    <string name="people_chat_error_invalid_name">Hãy dùng tên dài từ 1 đến 40 ký tự.</string>
+    <string name="people_chat_error_invalid_title">Hãy dùng tiêu đề dài từ 1 đến 60 ký tự trên một dòng.</string>
+    <string name="people_chat_error_slow_down">Nhanh quá. Hãy đợi một lát rồi thử lại.</string>
+    <string name="people_chat_error_not_allowed">Chỉ người tạo nhóm mới làm được việc đó.</string>
+    <string name="people_chat_error_gone">Nhóm trò chuyện này không còn nữa.</string>
+    <string name="people_chat_error_unreachable">Không thể kết nối với Senko. Hãy kiểm tra kết nối rồi thử lại.</string>
+</resources>

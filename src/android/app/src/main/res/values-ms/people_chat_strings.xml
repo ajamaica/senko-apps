@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_chat_new">Sembang kumpulan baharu</string>
+    <string name="people_chat_title_fallback">Sembang kumpulan</string>
+    <string name="people_chat_intro">Bersembang dengan sehingga 8 orang. Setiap orang mendapat nama dan gambar kucing khas untuk sembang ini, dan sesiapa sahaja boleh bertanya kepada Senko.</string>
+    <string name="people_chat_invitation_link">Pautan jemputan</string>
+    <string name="people_chat_not_a_link">Ini bukan pautan jemputan Senko.</string>
+    <string name="people_chat_name">Nama</string>
+    <string name="people_chat_name_help">Pilihan. Sesiapa dalam sembang boleh menukarnya.</string>
+    <string name="people_chat_continue">Teruskan</string>
+    <string name="people_chat_start_new_instead">Mulakan sembang baharu sahaja</string>
+    <string name="people_chat_start">Mulakan sembang kumpulan</string>
+    <string name="people_chat_join_with_link">Sertai dengan pautan</string>
+    <string name="people_chat_join_title">Sertai sembang kumpulan</string>
+    <string name="people_chat_server_note">Pelayan menyimpan mesej supaya semua orang boleh membacanya. Mesej tidak disulitkan hujung ke hujung.</string>
+    <string name="people_chat_join">Sertai sembang</string>
+    <plurals name="people_chat_people_count">
+        <item quantity="other">%1$d orang</item>
+    </plurals>
+    <plurals name="people_chat_hours">
+        <item quantity="other">%1$d jam</item>
+    </plurals>
+    <plurals name="people_chat_minutes">
+        <item quantity="other">%1$d minit</item>
+    </plurals>
+    <string name="people_chat_link_works_for">Pautan sah selama %1$s lagi</string>
+    <string name="people_chat_invited_by">Dijemput oleh %1$s</string>
+    <string name="people_chat_your_name">Nama anda dalam sembang ini</string>
+    <string name="people_chat_your_name_help">Untuk sembang ini sahaja. Orang lain tidak akan melihat akaun anda.</string>
+    <string name="people_chat_another_cat">Kucing lain</string>
+    <string name="people_chat_invite_people">Jemput orang</string>
+    <string name="people_chat_invite_body">Sesiapa yang mempunyai pautan ini boleh menyertai dalam masa %1$s akan datang. Satu sembang memuatkan sehingga 8 orang.</string>
+    <string name="people_chat_share_link">Kongsi pautan</string>
+    <string name="people_chat_share_message">Sertai sembang kumpulan saya di Senko. Pautan sah selama 24 jam.</string>
+    <string name="people_chat_copy_link">Salin pautan</string>
+    <string name="people_chat_link_copied">Pautan disalin</string>
+    <string name="people_chat_earlier_link">Pautan yang dibuat sebelum ini masih sah selama %1$s lagi. Pautan tidak boleh ditunjukkan semula, dan pautan baharu menghentikan pautan sebelumnya.</string>
+    <string name="people_chat_make_link_body">Buat pautan dan hantar kepada orang yang anda mahu di sini. Pautan sah selama 24 jam.</string>
+    <string name="people_chat_make_link">Buat pautan</string>
+    <string name="people_chat_make_new_link">Buat pautan baharu</string>
+    <string name="people_chat_people_of">%1$d daripada 8 orang</string>
+    <string name="people_chat_save">Simpan</string>
+    <string name="people_chat_leave">Tinggalkan sembang</string>
+    <string name="people_chat_leave_title">Tinggalkan sembang kumpulan ini?</string>
+    <string name="people_chat_leave_body">Anda tidak lagi menerima mesejnya. Jika anda orang terakhir di sini, sembang dan mesejnya akan dipadam.</string>
+    <string name="people_chat_remove_title">Keluarkan %1$s?</string>
+    <string name="people_chat_remove">Keluarkan</string>
+    <string name="people_chat_remove_body">Pautan jemputan juga berhenti berfungsi, jadi orang itu tidak boleh kembali dengannya.</string>
+    <string name="people_chat_you">Anda</string>
+    <string name="people_chat_you_started">Anda · memulakan sembang</string>
+    <string name="people_chat_started">Memulakan sembang</string>
+    <string name="people_chat_people_in_chat">Orang dalam sembang ini</string>
+    <string name="people_chat_empty_body">Kongsi pautan yang sah selama 24 jam. Sehingga 8 orang boleh bersembang di sini, masing-masing dengan nama dan gambar kucing khas untuk sembang ini.</string>
+    <string name="people_chat_earlier_messages">Mesej terdahulu</string>
+    <string name="people_chat_senko_working">Senko sedang bekerja untuk %1$s…</string>
+    <string name="people_chat_typing">%1$s sedang menaip…</string>
+    <string name="people_chat_several_typing">Beberapa orang sedang menaip…</string>
+    <string name="people_chat_message_everyone">Mesej kepada semua…</string>
+    <string name="people_chat_someone_left">Seseorang yang telah keluar</string>
+    <string name="people_chat_asked_by">ditanya oleh %1$s</string>
+    <string name="people_chat_not_sent">Tidak dihantar</string>
+    <string name="people_chat_try_again">Cuba lagi</string>
+    <string name="people_chat_delete">Padam</string>
+    <string name="people_chat_you_said">Anda: %1$s</string>
+    <string name="people_chat_unread">Mesej sembang kumpulan yang belum dibaca</string>
+    <string name="people_chat_error_invite_invalid">Jemputan ini tidak lagi sah. Minta pautan baharu.</string>
+    <string name="people_chat_error_chat_full">Sembang kumpulan ini penuh. Satu sembang kumpulan memuatkan 8 orang.</string>
+    <string name="people_chat_error_chat_limit">Anda berada dalam 50 sembang kumpulan. Tinggalkan satu untuk menyertai yang lain.</string>
+    <string name="people_chat_error_name_taken">Seseorang dalam sembang ini sudah menggunakan nama itu.</string>
+    <string name="people_chat_error_invalid_name">Gunakan nama 1 hingga 40 aksara.</string>
+    <string name="people_chat_error_invalid_title">Gunakan tajuk 1 hingga 60 aksara dalam satu baris.</string>
+    <string name="people_chat_error_slow_down">Terlalu cepat. Tunggu sebentar dan cuba lagi.</string>
+    <string name="people_chat_error_not_allowed">Hanya orang yang memulakan sembang boleh berbuat demikian.</string>
+    <string name="people_chat_error_gone">Sembang kumpulan ini sudah tiada.</string>
+    <string name="people_chat_error_unreachable">Tidak dapat menghubungi Senko. Semak sambungan anda dan cuba lagi.</string>
+</resources>

@@ -1,0 +1,380 @@
+package com.usesenko.app.peoplechat
+
+import java.util.UUID
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PeopleChatStoreTest {
+    /** The made-up server, with the failures a real one has. */
+    private class Server(private val inner: PeopleChatFixture) : PeopleChatService by inner {
+        var failing: PeopleChatException? = null
+        var failSends = false
+        var listed = 0
+        var streams = mutableListOf<Map<String, Int>>()
+        var activity = mutableListOf<PeopleChatActivity>()
+        var sends = mutableListOf<UUID>()
+        val pushed = MutableSharedFlow<PeopleChatStreamEvent>(extraBufferCapacity = 16)
+
+        override suspend fun chats(): List<PeopleChat> {
+            listed++
+            failing?.let { throw it }
+            return inner.chats()
+        }
+        override suspend fun send(chat: String, clientId: UUID, text: String): PeopleChatMessage {
+            sends += clientId
+            if (failSends) throw PeopleChatException.unavailable()
+            return inner.send(chat, clientId, text)
+        }
+        var readDelay = 0L
+        override suspend fun read(chat: String, seq: Int) {
+            kotlinx.coroutines.delay(readDelay)
+            runCatching { inner.read(chat, seq) }
+        }
+        override suspend fun activity(chat: String, state: PeopleChatActivity) { activity += state }
+        override fun stream(since: Map<String, Int>): Flow<PeopleChatStreamEvent> {
+            streams += since
+            return flow { emitAll(pushed) }
+        }
+    }
+
+    private class Saved(override var available: Boolean = false) : PeopleChatSaved
+
+    private val trip = PeopleChatFixture.TRIP_ID
+
+    private fun TestScope.world(saved: Saved = Saved(), prepare: (Server) -> Unit = {}): Pair<PeopleChatStore, Server> {
+        val server = Server(PeopleChatFixture { testScheduler.currentTime + 1_000_000_000L }).also(prepare)
+        return PeopleChatStore(server, backgroundScope, saved) { testScheduler.currentTime } to server
+    }
+
+    private val PeopleChatStore.now get() = state.value
+
+    @Test fun `starting loads the chats newest first and remembers group chat is on`() = runTest {
+        val saved = Saved()
+        val (store, server) = world(saved)
+        assertFalse(store.now.available)
+        store.start()
+        store.start()
+        runCurrent()
+        assertTrue(store.now.available)
+        assertTrue(saved.available)
+        assertEquals(listOf(trip, "fixture-supper"), store.now.chats.map { it.id })
+        assertEquals(1, store.now.unreadChats)
+        assertEquals(1, server.listed)
+        // A chat that was never opened streams from the list's last message.
+        assertEquals(mapOf(trip to 8, "fixture-supper" to 1), server.streams.single())
+    }
+
+    @Test fun `a server with group chat off hides it and is not asked again`() = runTest {
+        val saved = Saved(available = true)
+        val (store, server) = world(saved) { it.failing = PeopleChatException("not_found", 404) }
+        store.start()
+        advanceTimeBy(120_000)
+        assertFalse(store.now.available)
+        assertFalse(saved.available)
+        assertEquals(1, server.listed)
+        assertTrue(server.streams.isEmpty())
+    }
+
+    @Test fun `a server never reached is not asked again until the next start`() = runTest {
+        val (store, server) = world { it.failing = PeopleChatException.unavailable() }
+        store.start()
+        advanceTimeBy(120_000)
+        assertEquals(1, server.listed)
+        server.failing = null
+        store.start()
+        runCurrent()
+        assertTrue(store.now.available)
+    }
+
+    @Test fun `once group chat is known a lost connection is retried with longer waits`() = runTest {
+        val (store, server) = world(Saved(available = true)) { it.failing = PeopleChatException.unavailable() }
+        store.start()
+        runCurrent()
+        assertEquals(1, server.listed)
+        advanceTimeBy(4_001)
+        assertEquals(2, server.listed)
+        advanceTimeBy(8_001)
+        assertEquals(3, server.listed)
+        store.stop()
+        advanceTimeBy(120_000)
+        assertEquals(3, server.listed)
+    }
+
+    @Test fun `someone in no group chat keeps no connection open`() = runTest {
+        val (store, server) = world()
+        store.start()
+        runCurrent()
+        store.leave(trip)
+        store.leave("fixture-supper")
+        store.stop()
+        store.start()
+        runCurrent()
+        assertTrue(store.now.chats.isEmpty())
+        assertEquals(1, server.streams.size)
+        // An invitation opens the join sheet and listens again.
+        store.openInvite(PeopleChatFixture.INVITE_CODE)
+        runCurrent()
+        assertEquals(PeopleChatRoute.Join(PeopleChatFixture.INVITE_CODE), store.now.route)
+        assertEquals(2, server.streams.size)
+    }
+
+    @Test fun `opening a chat loads it and reads it`() = runTest {
+        val (store, _) = world()
+        store.start()
+        runCurrent()
+        store.show(trip)
+        assertEquals((1..8).toList(), store.now.messages[trip]?.map { it.seq })
+        assertTrue(trip in store.now.reachedStart)
+        assertFalse(store.now.chat(trip)!!.hasUnread)
+        assertEquals(trip, store.visibleChat)
+        store.hide(trip)
+        assertNull(store.visibleChat)
+    }
+
+    @Test fun `a chat that is gone when the app comes back closes its screen`() = runTest {
+        val (store, server) = world()
+        store.start()
+        runCurrent()
+        store.present(PeopleChatRoute.Chat(trip))
+        store.show(trip)
+        store.stop()
+        // Removed while the app was away.
+        server.remove(trip, "m-me")
+        store.start()
+        runCurrent()
+        assertNull(store.now.route)
+        assertNull(store.now.messages[trip])
+
+        // A chat that never existed does not wait forever.
+        store.present(PeopleChatRoute.Chat("nowhere"))
+        store.show("nowhere")
+        assertNull(store.now.route)
+        assertNull(store.visibleChat)
+    }
+
+    @Test fun `a backlog in an open chat arrives without waiting on the server for each read`() = runTest {
+        val (store, server) = world()
+        store.start()
+        runCurrent()
+        store.show(trip)
+        server.readDelay = 10_000
+        (9..20).forEach { seq -> server.pushed.emit(PeopleChatStreamEvent("message", trip, PeopleChatMessage("b$seq", seq, "text", "m-2", "n$seq", 5_000_000_000L + seq))) }
+        runCurrent()
+        assertEquals(20, store.now.messages[trip]!!.last().seq)
+        assertFalse(store.now.chat(trip)!!.hasUnread)
+    }
+
+    @Test fun `a message from the stream moves the chat up and counts as unread`() = runTest {
+        val (store, server) = world()
+        store.start()
+        runCurrent()
+        val message = PeopleChatMessage("s2", 2, "text", "s-2", "Me!", 5_000_000_000L)
+        server.pushed.emit(PeopleChatStreamEvent("message", "fixture-supper", message))
+        runCurrent()
+        assertEquals("fixture-supper", store.now.chats.first().id)
+        assertEquals(message, store.now.chats.first().lastMessage)
+        assertEquals(1, store.now.chats.first().unreadCount)
+        // An event line counts as unread but is not the preview.
+        server.pushed.emit(PeopleChatStreamEvent("message", "fixture-supper", PeopleChatMessage("s3", 3, "event", null, "X joined", 5_000_000_001L)))
+        runCurrent()
+        assertEquals(message, store.now.chats.first().lastMessage)
+        assertEquals(2, store.now.chats.first().unreadCount)
+    }
+
+    @Test fun `a gap in an open chat is filled from the server`() = runTest {
+        val (store, server) = world()
+        store.start()
+        runCurrent()
+        store.show(trip)
+        val first = server.send(trip, UUID.randomUUID(), "nine")
+        val second = server.send(trip, UUID.randomUUID(), "ten")
+        // Only the later one arrives on the stream.
+        server.pushed.emit(PeopleChatStreamEvent("message", trip, second))
+        runCurrent()
+        assertEquals(listOf(first.id, second.id), store.now.messages[trip]!!.takeLast(2).map { it.id })
+        // On screen: read as it arrives.
+        assertFalse(store.now.chat(trip)!!.hasUnread)
+    }
+
+    @Test fun `a sent message waits then is stored once`() = runTest {
+        val (store, server) = world()
+        store.start()
+        runCurrent()
+        store.show(trip)
+        store.send("  ", trip)
+        assertTrue(store.now.outgoing[trip].isNullOrEmpty())
+        store.send(" On my way ", trip)
+        assertEquals(listOf("On my way"), store.now.outgoing[trip]?.map { it.text })
+        runCurrent()
+        assertTrue(store.now.outgoing[trip]!!.isEmpty())
+        val last = store.now.messages[trip]!!.last()
+        assertEquals("On my way", last.text)
+        // The stream repeats what the send returned: still one copy.
+        server.pushed.emit(PeopleChatStreamEvent("message", trip, last))
+        runCurrent()
+        assertEquals(1, store.now.messages[trip]!!.count { it.id == last.id })
+        assertEquals(last, store.now.chat(trip)!!.lastMessage)
+    }
+
+    @Test fun `the same words sent twice stay two messages`() = runTest {
+        val (store, _) = world()
+        store.start()
+        runCurrent()
+        store.show(trip)
+        store.send("ok", trip)
+        store.send("ok", trip)
+        assertEquals(2, store.now.outgoing[trip]!!.size)
+        runCurrent()
+        assertTrue(store.now.outgoing[trip]!!.isEmpty())
+        assertEquals(2, store.now.messages[trip]!!.count { it.text == "ok" })
+    }
+
+    @Test fun `a message that fails stays to retry with the same id or delete`() = runTest {
+        val (store, server) = world { it.failSends = true }
+        store.start()
+        runCurrent()
+        store.show(trip)
+        store.send("hello", trip)
+        runCurrent()
+        val failed = store.now.outgoing[trip]!!.single()
+        assertTrue(failed.failed)
+        server.failSends = false
+        store.retry(failed, trip)
+        assertFalse(store.now.outgoing[trip]!!.single().failed)
+        runCurrent()
+        assertTrue(store.now.outgoing[trip]!!.isEmpty())
+        assertEquals(listOf(failed.id, failed.id), server.sends)
+
+        server.failSends = true
+        store.send("again", trip)
+        runCurrent()
+        store.discard(store.now.outgoing[trip]!!.single(), trip)
+        assertTrue(store.now.outgoing[trip]!!.isEmpty())
+    }
+
+    @Test fun `typing tells the others at most every few seconds`() = runTest {
+        val (store, server) = world()
+        store.typed(trip, empty = true)
+        store.typed(trip, empty = false)
+        store.typed(trip, empty = false)
+        runCurrent()
+        assertEquals(listOf(PeopleChatActivity.Typing), server.activity)
+        advanceTimeBy(PeopleChatStore.TYPING_EVERY_MS)
+        store.typed(trip, empty = false)
+        store.typed(trip, empty = true)
+        runCurrent()
+        assertEquals(listOf(PeopleChatActivity.Typing, PeopleChatActivity.Typing, PeopleChatActivity.Idle), server.activity)
+    }
+
+    @Test fun `someone typing shows until they send or go quiet`() = runTest {
+        val (store, server) = world()
+        store.start()
+        runCurrent()
+        server.pushed.emit(PeopleChatStreamEvent("activity", trip, member = "m-2", state = "typing"))
+        // The person's own typing is not shown to them.
+        server.pushed.emit(PeopleChatStreamEvent("activity", trip, member = "m-me", state = "typing"))
+        runCurrent()
+        assertEquals(mapOf("m-2" to PeopleChatActivity.Typing), store.now.activity[trip])
+        advanceTimeBy(PeopleChatStore.TYPING_LIFE_MS + 1)
+        assertTrue(store.now.activity[trip]!!.isEmpty())
+
+        server.pushed.emit(PeopleChatStreamEvent("activity", trip, member = "m-2", state = "senko"))
+        runCurrent()
+        assertEquals(PeopleChatActivity.Senko, store.now.activity[trip]!!["m-2"])
+        server.pushed.emit(PeopleChatStreamEvent("message", trip, PeopleChatMessage("t9", 9, "senko", "m-2", "Answer", 5_000_000_000L)))
+        runCurrent()
+        assertTrue(store.now.activity[trip]!!.isEmpty())
+    }
+
+    @Test fun `a new chat is listed streamed from its start and can be left`() = runTest {
+        val (store, server) = world()
+        store.start()
+        runCurrent()
+        val chat = store.create("  Picnic ")
+        assertEquals("Picnic", chat.title)
+        store.present(PeopleChatRoute.Chat(chat.id))
+        store.show(chat.id)
+        runCurrent()
+        assertEquals(2, server.streams.size)
+        // Opened and empty: the stream starts from the beginning, so a first message cannot be missed.
+        assertEquals(0, store.streamPositions[chat.id])
+        store.leave(chat.id)
+        assertNull(store.now.chat(chat.id))
+        assertNull(store.now.route)
+        assertNull(store.now.messages[chat.id])
+    }
+
+    @Test fun `joining with a link adds the chat and a removed chat goes away`() = runTest {
+        val (store, server) = world()
+        store.start()
+        runCurrent()
+        val preview = store.preview(PeopleChatFixture.INVITE_CODE)
+        val chat = store.join(PeopleChatFixture.INVITE_CODE, preview.suggestion.name, preview.suggestion.cat)
+        assertEquals("Hazel Pounce", store.now.chat(chat.id)?.me?.name)
+        store.present(PeopleChatRoute.Chat(chat.id))
+        runCurrent()
+        server.pushed.emit(PeopleChatStreamEvent("gone", chat.id))
+        runCurrent()
+        assertNull(store.now.chat(chat.id))
+        assertNull(store.now.route)
+    }
+
+    @Test fun `a link is kept for this run until it ends or someone is removed`() = runTest {
+        val (store, _) = world()
+        store.start()
+        runCurrent()
+        assertNull(store.invite(trip))
+        assertEquals(0, store.inviteLife(trip))
+        store.makeInvite(trip)
+        assertEquals("https://senko.computer/g/${PeopleChatFixture.INVITE_CODE}", store.invite(trip)?.url)
+        assertEquals(86_400, store.inviteSecondsLeft(trip))
+        advanceTimeBy(3_600_000)
+        assertEquals(82_800, store.inviteSecondsLeft(trip))
+        store.remove(store.now.chat(trip)!!.members.first { !it.you }, trip)
+        assertNull(store.invite(trip))
+        assertEquals(3, store.now.chat(trip)!!.members.size)
+        store.makeInvite(trip)
+        advanceTimeBy(86_400_000)
+        assertNull(store.invite(trip))
+    }
+
+    @Test fun `the profile is per chat and a taken name is refused`() = runTest {
+        val (store, _) = world()
+        store.start()
+        runCurrent()
+        store.setProfile(trip, " Sorrel Purr ", "sand-black")
+        assertEquals("Sorrel Purr", store.now.chat(trip)!!.me!!.name)
+        assertEquals("Clover Tail", store.now.chat("fixture-supper")!!.me!!.name)
+        val refused = runCatching { store.setProfile(trip, "juniper paws", null) }.exceptionOrNull()
+        assertEquals("name_taken", (refused as PeopleChatException).code)
+        store.rename(trip, "Lake day")
+        assertEquals("Lake day", store.now.chat(trip)!!.title)
+    }
+
+    @Test fun `signing out clears everything but whether group chat is on`() = runTest {
+        val (store, server) = world()
+        store.start()
+        runCurrent()
+        store.show(trip)
+        store.present(PeopleChatRoute.Chat(trip))
+        store.signedOut()
+        runCurrent()
+        assertEquals(PeopleChatStore.State(available = true), store.now)
+        val before = server.listed
+        advanceTimeBy(120_000)
+        assertEquals(before, server.listed)
+    }
+}
