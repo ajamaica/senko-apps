@@ -94,22 +94,25 @@ final class ShortcutNotificationDelegate: NSObject, UNUserNotificationCenterDele
         let share = info[SharedContainerStore.notificationRouteKey] as? String == SharedContainerStore.shareRoute
         let sessionId = info["sessionId"] as? String
         let actionId = response.actionIdentifier
-        nonisolated(unsafe) let suggestionInfo = info
+        nonisolated(unsafe) let routeInfo = info
         // A suggestion's handling ("Stop these" cancels what is queued) may run in a background launch: hold the
         // completion handler until it is done, so the app is not suspended halfway.
-        let isSuggestion = !share && info["suggestion"] is String
+        // A webhook tap is held the same way while its event is fetched.
+        let holdsCompletion = !share && (info["suggestion"] is String || WebhookRouter.isWebhook(userInfo: info))
         nonisolated(unsafe) let complete = completionHandler
         Task { @MainActor in
             if share {
                 ShareCoordinator.shared.checkForPendingShare()
-            } else if await SuggestionRouter.handle(userInfo: suggestionInfo, actionId: actionId) {
+            } else if await SuggestionRouter.handle(userInfo: routeInfo, actionId: actionId) {
                 // Handled before the sessionId branch: pick-up suggestions carry a sessionId too.
+            } else if await WebhookRouter.handle(userInfo: routeInfo) {
+                // The router opens the chat itself.
             } else if let sessionId {
                 NotificationNavigationStore.shared.setPending(sessionId)
                 NotificationCenter.default.post(name: Notification.Name("openSessionFromIntent"), object: nil, userInfo: ["sessionId": sessionId])
             }
-            if isSuggestion { complete() }
+            if holdsCompletion { complete() }
         }
-        if !isSuggestion { completionHandler() }
+        if !holdsCompletion { completionHandler() }
     }
 }

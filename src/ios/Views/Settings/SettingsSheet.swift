@@ -175,6 +175,8 @@ struct SettingsSheet<Appearance: View, ChatPreferences: View, EraseConversations
                     BuildMachinesView()
                 case .integrations:
                     IntegrationsView()
+                case .automations:
+                    AutomationsView()
                 case .mcpIntegrations:
                     MCPIntegrationsView()
                 case .mcpServerDetail(let serverId):

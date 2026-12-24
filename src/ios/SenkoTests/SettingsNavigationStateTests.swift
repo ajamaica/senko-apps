@@ -26,7 +26,8 @@ final class SettingsNavigationStateTests: XCTestCase {
             (.mcpIntegrations, [.mcpIntegrations]),
             (.mcpServerDetail(serverId: "server"), [.mcpServerDetail(serverId: "server")]),
             (.buildMachines, [.buildMachines]),
-            (.integrations, [.integrations])
+            (.integrations, [.integrations]),
+            (.automations, [.automations])
         ]
 
         for (target, expectedPath) in cases {
