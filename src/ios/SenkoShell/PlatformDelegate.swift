@@ -72,6 +72,16 @@ import WidgetKit
             ? DeckExternalSceneDelegate.self : SceneDelegate.self
         return configuration
     }
+
+    func application(_ application: UIApplication,
+                     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        Task { await PushRegistration.shared.received(token: deviceToken) }
+    }
+
+    func application(_ application: UIApplication,
+                     didFailToRegisterForRemoteNotificationsWithError error: Error) {
+        PushRegistration.shared.failed(error)
+    }
 }
 
 @MainActor final class SceneDelegate: NSObject, UIWindowSceneDelegate {
