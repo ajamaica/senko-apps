@@ -9,6 +9,7 @@ struct SettingsSheet<Appearance: View, ChatPreferences: View, EraseConversations
     @ObservedObject private var deepLink = DeepLinkCoordinator.shared
     @State private var navigation = SettingsNavigationState()
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.dismiss) private var dismiss
 
     @ViewBuilder
     private var simpleSettings: some View {
@@ -199,6 +200,7 @@ struct SettingsSheet<Appearance: View, ChatPreferences: View, EraseConversations
                 applyPendingDeepLink()
             }
         }
+        .environment(\.closeSettings, dismiss)
         .appFontScale()
     }
 

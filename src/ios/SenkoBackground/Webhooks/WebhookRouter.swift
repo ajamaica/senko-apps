@@ -6,7 +6,7 @@ enum WebhookRouter {
     enum Step: Equatable {
         case openExisting(sessionId: String)
         case run(automationId: String)
-        /// No automation on this device holds the webhook, so there is no prompt to run.
+        /// No automation on this device has a prompt for the webhook.
         case needsPrompt(webhookId: String)
         case turnedOff(automationId: String)
     }
@@ -26,7 +26,9 @@ enum WebhookRouter {
     static func step(webhookId: String, eventId: String, automations: [SenkoAutomation],
                      opened: (String) -> String?) -> Step {
         if let sessionId = opened(eventId) { return .openExisting(sessionId: sessionId) }
-        guard let automation = automations.first(where: { $0.webhook?.id == webhookId }) else {
+        // Without a prompt the payload would be the only instruction.
+        guard let automation = automations.first(where: { $0.webhook?.id == webhookId }),
+              !automation.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return .needsPrompt(webhookId: webhookId)
         }
         return automation.enabled ? .run(automationId: automation.id) : .turnedOff(automationId: automation.id)

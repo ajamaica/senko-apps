@@ -53,6 +53,12 @@ final class WebhookRouterTests: XCTestCase {
         XCTAssertEqual(step([automation()], opened: "s1"), .openExisting(sessionId: "s1"))
     }
 
+    func testAnAutomationWithoutAPromptAsksForOne() {
+        var saved = automation()
+        saved.prompt = "  "
+        XCTAssertEqual(step([saved]), .needsPrompt(webhookId: "hook-1"))
+    }
+
     func testAFreshEventRunsItsAutomation() {
         let saved = automation()
         XCTAssertEqual(step([saved]), .run(automationId: saved.id))
