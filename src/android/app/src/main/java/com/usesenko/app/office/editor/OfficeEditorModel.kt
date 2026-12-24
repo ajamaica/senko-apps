@@ -20,6 +20,13 @@ import com.usesenko.app.office.core.OfficeCommand
 import com.usesenko.app.office.core.OfficeLayout
 import com.usesenko.app.office.docs.editor.DocsCanvasCore
 import com.usesenko.app.office.docs.editor.DocsCanvasSession
+import com.usesenko.app.office.docs.editor.DocsEditorContext
+import com.usesenko.app.office.docs.editor.DocsFindOptions
+import com.usesenko.app.office.docs.editor.DocsEditorTool
+import com.usesenko.app.office.docs.editor.DocsToolForm
+import com.usesenko.app.office.docs.editor.DocsToolGroup
+import com.usesenko.app.office.docs.editor.DocsToolStep
+import com.usesenko.app.office.docs.editor.DocsTools
 import com.usesenko.app.office.docs.editor.DocsListKind
 import com.usesenko.app.office.docs.editor.DocsWordCraftCommand
 import com.usesenko.app.office.docs.ask.DocsAsk
@@ -112,6 +119,7 @@ class OfficeEditorModel(
             this.session.externalSaveFailed()
             refreshState()
         }
+        session.onControlTap = ::tapped
         session.onState = {
             val traits = buildSet {
                 if (session.bold) add(Trait.BOLD)
@@ -130,6 +138,8 @@ class OfficeEditorModel(
             // The "Updated by Senko" banner hides on the next local edit (SPEC F.4): the document moved on from the agent's.
             if (agentUpdate != null && session.revision != agentRevision) agentUpdate = null
             inTable = session.inTable
+            val input = DocsTools.Input(session.context, !session.isCollapsed, session.inTable)
+            if (toolInput != input) toolInput = input
             pageOf(session)?.let { if (it != page) page = it }
             // A picture WordCraft has selected gets the picture actions (review I-9).
             selectedPicture = session.selectedPicture != null
@@ -278,7 +288,67 @@ class OfficeEditorModel(
     /** Insert › Table: a new [rows] × [columns] table at the caret. */
     fun insertTable(rows: Int, columns: Int) = apply(DocsWordCraftCommand.table(rows, columns))
 
+    // Tools (Review, Layout, View, the contextual tab, and the extra ones of Home and Insert). iOS mirror: the same.
+
+    /** What the tools are built from, as of WordCraft's last read. */
+    var toolInput by mutableStateOf(DocsTools.Input())
+        private set
+    /** A tool's form to show; the screen shows it and clears it. */
+    var formRequest by mutableStateOf<DocsToolForm?>(null)
+
+    fun tools(group: DocsToolGroup): List<DocsEditorTool> = DocsTools.tools(group, toolInput)
+
+    /** The contextual tab's title (Chart, Diagram, Form Field, Header & Footer, WordArt); 0 when there is none. */
+    val contextTitle: Int get() = DocsTools.contextTitle(toolInput.context)
+
+    /** Whether [tool] can run now: one that changes the document waits while Ask Senko holds it. */
+    fun canRun(tool: DocsEditorTool): Boolean = !deleted && wordcraft?.isOpen == true && (!tool.edits || editable)
+
+    /** A tool's button: its commands run, or its form opens. (A menu's entries come here one by one.) */
+    fun run(tool: DocsEditorTool) {
+        if (!canRun(tool)) return
+        if (tool.form != null) formRequest = tool.form else if (tool.steps.isNotEmpty()) run(tool.steps, tool.edits)
+    }
+
+    /** A form's Done: false (the form stays) when what was typed can't be used. */
+    fun submit(form: DocsToolForm, values: Map<String, String>): Boolean {
+        val steps = form.steps(values) ?: return false
+        run(steps, edits = true)
+        return true
+    }
+
+    private fun run(steps: List<DocsToolStep>, edits: Boolean) {
+        if (edits && !editable) return
+        wordcraft?.runTool(steps, edits) { errorMessage = it }
+    }
+
+    /**
+     * A tap on a form field fills it in: a check box flips, a drop-down list offers its entries and a date asks for the
+     * day. The others (text, a combo box) take typing.
+     */
+    private fun tapped(control: DocsEditorContext.Control) {
+        if (!editable) return
+        when (control.type) {
+            "checkBox" -> DocsTools.controlTools(control).firstOrNull()?.let(::run)
+            "dropDown" -> if (control.items.isNotEmpty()) formRequest = DocsTools.chooseForm(control)
+            "date" -> run(DocsTools.dateForm(control))
+        }
+    }
+
     // Find and replace: WordCraft's own search selects each match; the bar's count follows its answers.
+
+    /** Match Case, Whole Words and Wildcards (WordCraft's own search options); a change starts the search over. */
+    var findOptions by mutableStateOf(DocsFindOptions())
+        private set
+
+    fun changeFindOptions(options: DocsFindOptions) {
+        if (options == findOptions) return
+        findOptions = options
+        findTotal = 0
+        findCurrent = null
+        // The matches are counted again right away: the bar's arrows wait for a count.
+        findNext()
+    }
 
     private var findShown by mutableStateOf(false)
     private var query by mutableStateOf("")
@@ -316,7 +386,7 @@ class OfficeEditorModel(
         val canvas = wordcraft ?: return
         if (query.isEmpty() || deleted) return
         val asked = query
-        canvas.find(asked, forward) { index, count ->
+        canvas.find(asked, forward, findOptions) { index, count ->
             if (query == asked) {
                 findTotal = count
                 findCurrent = if (count > 0) index - 1 else null
@@ -335,14 +405,14 @@ class OfficeEditorModel(
         val canvas = wordcraft ?: return
         if (query.isEmpty() || !editable) return
         val asked = query
-        canvas.replace(asked, with) { remaining -> if (query == asked) { findTotal = remaining; findCurrent = null } }
+        canvas.replace(asked, with, findOptions) { remaining -> if (query == asked) { findTotal = remaining; findCurrent = null } }
     }
 
     /** Replaces every match of the bar's query as one undo step. The count arrives later (WordCraft runs off the main thread). */
     fun replaceAll(with: String) {
         val canvas = wordcraft ?: return
         if (query.isEmpty() || !editable) return
-        canvas.replaceAll(query, with) { findTotal = 0; findCurrent = null }
+        canvas.replaceAll(query, with, findOptions) { findTotal = 0; findCurrent = null }
     }
 
     // Pictures and page breaks (spec §6 "Insert" tab and "Image editing"). iOS mirror: the same commands.

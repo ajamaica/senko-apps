@@ -662,7 +662,7 @@ private fun Editor(model: OfficeEditorModel, onFileChanged: (File) -> Unit, askP
         // SPEC "Wide layout…" 6: into the page view with Format open, the sheet or panel closes and the ribbon shows its tab.
         LaunchedEffect(pageView) {
             if (pageView && formatting) {
-                ribbonTab = RibbonTab.entries[formatTab.coerceIn(0, 2)]
+                ribbonTab = listOf(RibbonTab.HOME, RibbonTab.INSERT, RibbonTab.STYLES, RibbonTab.REVIEW)[formatTab.coerceIn(0, 3)]
                 formatting = false
             }
         }
@@ -781,9 +781,11 @@ private fun Editor(model: OfficeEditorModel, onFileChanged: (File) -> Unit, askP
                                     selected = formatting && formatTab == 1, enabled = formatEnabled) { format(1) },
                                 OfficeToolBarItem(Icons.AutoMirrored.Outlined.FormatListBulleted, stringResource(R.string.office_format_styles),
                                     "office.tool.styles", selected = formatting && formatTab == 2, enabled = formatEnabled) { format(2) },
+                                OfficeToolBarItem(Icons.Outlined.MoreHoriz, stringResource(R.string.office_more), "office.tool.more",
+                                    selected = formatting && formatTab == 3, enabled = formatEnabled) { format(3) },
                                 OfficeToolBarItem(Icons.Outlined.Search, stringResource(R.string.office_find), "office.editor.find",
                                     selected = finding) { model.perform(OfficeCommand.FIND) },
-                            ), background = Color.Transparent, divider = false)
+                            ), background = Color.Transparent, divider = false, equalWidths = false)
                         }
                         // Ask Senko's phone sheet covers the bar: it goes while the sheet shows.
                         if (!askSheet && chrome.showsKeyboardBar) {
@@ -952,6 +954,11 @@ private fun Editor(model: OfficeEditorModel, onFileChanged: (File) -> Unit, askP
             ),
             onDismiss = { confirmingDelete = false },
         )
+    }
+    // A tool's form (a chart's data, a form field's choices): the format sheet steps aside for it.
+    model.formRequest?.let { form ->
+        LaunchedEffect(form) { if (!editor.sidePanel) formatting = false }
+        OfficeToolFormDialog(form, onDismiss = { model.formRequest = null }) { model.submit(form, it) }
     }
     model.errorMessage?.let { message ->
         SenkoDialog(

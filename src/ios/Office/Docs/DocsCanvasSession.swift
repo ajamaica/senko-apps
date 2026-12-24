@@ -84,6 +84,9 @@ final class DocsCanvasSession {
     /// The caret paragraph's list kind and level (nil: not in a list).
     private(set) var list: DocsListKind?
     private(set) var listLevel: Int?
+    /// What the contextual tools go by (the inspection's `editor` object): the story the caret is in, the view,
+    /// the content control, chart or diagram at the selection.
+    private(set) var context = DocsEditorContext()
     /// The page is drawn dark (WordCraft's Switch Modes, `view.darkMode`).
     private(set) var dark = false
     /// The page view's zoom over the fit (pinch to zoom, Make Larger and Make Smaller), kept while the document is
@@ -187,7 +190,14 @@ final class DocsCanvasSession {
             let out = try await engine.hit(try JSONSerialization.data(withJSONObject: ["page": page, "x": point.x, "y": point.y]))
             let answer = try out.json() as? [String: Any]
             // A tap on a picture selects it (its U+FFFC), so Replace, Alt Text and Delete reach it (review I-9).
-            if let object = answer?["object"] as? [String: Any], object["kind"] as? String == "picture",
+            let kind = (answer?["object"] as? [String: Any])?["kind"] as? String
+            // A chart or a diagram is selected the same way, for its contextual tools.
+            if let object = answer?["object"] as? [String: Any], kind == "chart" || kind == "diagram", let at = DocsPos(json: object["pos"]) {
+                let end = DocsPos(story: at.story, path: at.path, off: at.off + 3)
+                try await run("select.range", ["anchor": at.json, "focus": end.json])
+                return
+            }
+            if let object = answer?["object"] as? [String: Any], kind == "picture",
                let at = DocsPos(json: object["pos"]) {
                 let end = DocsPos(story: at.story, path: at.path, off: at.off + 3)
                 try await run("select.range", ["anchor": at.json, "focus": end.json], refreshing: false)
@@ -200,6 +210,35 @@ final class DocsCanvasSession {
             }
             guard let pos = DocsPos(json: answer?["pos"]) else { return }
             try await run("caret.set", ["pos": pos.json])
+            // A tap on a form field fills it in (a check box flips, a list or a date asks).
+            if let control = context.control { onControlTap?(control) }
+        }
+    }
+
+    /// A tap put the caret in (or right beside) a content control.
+    @ObservationIgnored var onControlTap: ((DocsEditorContext.Control) -> Void)?
+
+    /// A tool's commands, one after another, as one step of the queue; then every page is read and drawn again (a
+    /// view change resizes the pages; an insert can move anything). A command WordCraft refuses ("already fits on
+    /// one page") ends the tool: `failed` gets its message, and the document shows what ran before it.
+    func runTool(_ steps: [DocsToolStep], edits: Bool, failed: @escaping (String) -> Void = { _ in }) {
+        if askLocked, edits { return }
+        enqueue { [self] in
+            var message: String?
+            do {
+                // An insert with a chart or a diagram selected goes after it, not over it.
+                if context.chart != nil || context.diagram != nil, let first = steps.first?.id,
+                   first.hasPrefix("insert.") || first.hasPrefix("developer.") {
+                    let end = focus.off >= anchor.off ? focus : anchor
+                    try await run("select.range", ["anchor": end.json, "focus": end.json], refreshing: false)
+                }
+                for step in steps { try await run(step.id, step.params, refreshing: false) }
+            } catch {
+                message = Self.describe(error)
+            }
+            try await refresh(invalidate: (0, 0), pagesChanged: true)
+            onUpdate?(DocsCanvasUpdate(reveal: true))
+            if let message { failed(message) }
         }
     }
 
@@ -237,11 +276,20 @@ final class DocsCanvasSession {
     /// Double tap: the word under the point.
     func selectWord(page: Int, at point: CGPoint) {
         enqueue { [self] in
+            // On a table's column border it fits the column to its contents, as Word's double click does.
+            if !askLocked, textIndex.hasTable,
+               (try? await run("table.fitColumn", ["page": page, "x": point.x, "y": point.y, "reach": Self.borderReach], refreshing: false)) != nil {
+                try await refresh(invalidate: (0, 0))
+                return
+            }
             guard let pos = try await hit(page: page, at: point) else { return }
             try await run("caret.set", ["pos": pos.json], refreshing: false)
             try await run("select.word", [:])
         }
     }
+
+    /// How near a table border (page points) a double tap must be to fit its column.
+    static let borderReach = 6.0
 
     /// Drag: from the drag's first point (the anchor) to this one. Drops points while one is pending.
     @ObservationIgnored private var dragPending = false
@@ -324,14 +372,15 @@ final class DocsCanvasSession {
 
     /// The text WordCraft last searched for (`edit.find`); later steps use `edit.findNext`/`findPrevious`.
     @ObservationIgnored private var findText: String?
+    @ObservationIgnored private var findOptions = DocsFindOptions()
 
     /// Selects the next (or previous) match of `text` and reveals it; `done` gets (match number from 1, count).
-    func find(_ text: String, forward: Bool, done: @escaping (Int, Int) -> Void) {
+    func find(_ text: String, options: DocsFindOptions = .init(), forward: Bool, done: @escaping (Int, Int) -> Void) {
         enqueue { [self] in
             var result: [String: Any]?
-            if text != findText {
-                findText = text
-                result = try await run("edit.find", ["text": text], refreshing: forward)
+            if text != findText || options != findOptions {
+                (findText, findOptions) = (text, options)
+                result = try await run("edit.find", options.params(["text": text]), refreshing: forward)
                 if !forward { result = try await run("edit.findPrevious", [:]) }
             } else {
                 result = try await run(forward ? "edit.findNext" : "edit.findPrevious", [:])
@@ -344,26 +393,26 @@ final class DocsCanvasSession {
     }
 
     /// Replaces the selected match (when it is one) and goes to the next; `done` gets the matches left.
-    func replace(_ text: String, with replacement: String, done: @escaping (Int) -> Void) {
+    func replace(_ text: String, with replacement: String, options: DocsFindOptions = .init(), done: @escaping (Int) -> Void) {
         guard !askLocked else { return }
         enqueue { [self] in
-            if text != findText {
-                findText = text
-                try await run("edit.find", ["text": text], refreshing: false)
+            if text != findText || options != findOptions {
+                (findText, findOptions) = (text, options)
+                try await run("edit.find", options.params(["text": text]), refreshing: false)
             }
             var remaining = 0
-            try await editing { remaining = try await self.run("edit.replace", ["text": text, "with": replacement], refreshing: false)?["remaining"] as? Int ?? 0 }
+            try await editing { remaining = try await self.run("edit.replace", options.params(["text": text, "with": replacement]), refreshing: false)?["remaining"] as? Int ?? 0 }
             onUpdate?(DocsCanvasUpdate(reveal: true))
             done(remaining)
         }
     }
 
     /// Replaces every match as one undo step; `done` gets how many.
-    func replaceAll(_ text: String, with replacement: String, done: @escaping (Int) -> Void) {
+    func replaceAll(_ text: String, with replacement: String, options: DocsFindOptions = .init(), done: @escaping (Int) -> Void) {
         guard !askLocked else { return }
         enqueue { [self] in
             var replaced = 0
-            try await editing { replaced = try await self.run("edit.replaceAll", ["text": text, "with": replacement], refreshing: false)?["replaced"] as? Int ?? 0 }
+            try await editing { replaced = try await self.run("edit.replaceAll", options.params(["text": text, "with": replacement]), refreshing: false)?["replaced"] as? Int ?? 0 }
             findText = nil
             done(replaced)
         }
@@ -582,6 +631,8 @@ final class DocsCanvasSession {
     /// The selection's text for the system clipboard (WordCraft keeps the formatted copy); nil for a caret.
     func copySelection() async throws -> String? {
         try await queued { [self] _ in
+            // A caret copies nothing (WordCraft refuses the command without a selection).
+            guard !isCollapsed else { return nil }
             let text = try await run("edit.copy", [:], refreshing: false)?["text"] as? String
             return text?.isEmpty == false ? text : nil
         }
@@ -705,6 +756,7 @@ final class DocsCanvasSession {
         textIndex = parsed.index
         canUndo = document["canUndo"] as? Bool ?? false
         canRedo = document["canRedo"] as? Bool ?? false
+        context = DocsEditorContext(json: inspected["editor"] as? [String: Any])
         if let selection = inspected["selection"] as? [String: Any], let a = DocsPos(json: selection["anchor"]),
            let f = DocsPos(json: selection["focus"]) {
             (anchor, focus) = (a, f)
@@ -853,5 +905,23 @@ final class DocsCanvasMetrics: @unchecked Sendable {
             try? Data(line.utf8).write(to: url)
         }
         #endif
+    }
+}
+
+/// The find bar's options (WordCraft's `edit.find`, `edit.replace` and `edit.replaceAll` take the same ones).
+struct DocsFindOptions: Equatable {
+    var matchCase = false
+    var wholeWord = false
+    var wildcards = false
+
+    var isDefault: Bool { self == DocsFindOptions() }
+
+    /// `params` with the options that are on.
+    func params(_ params: [String: Any]) -> [String: Any] {
+        var out = params
+        if matchCase { out["matchCase"] = true }
+        if wholeWord { out["wholeWord"] = true }
+        if wildcards { out["wildcards"] = true }
+        return out
     }
 }

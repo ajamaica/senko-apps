@@ -1089,22 +1089,22 @@ final class OfficeDocumentsUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(assertOnScreen(app, row + ["office.editor.done", "office.editor.title"], "body").count, 6)
         shot("t6-ios-\(language)-keyboard-row")
 
-        // The format sheet's three tabs, by their names in the language.
+        // The format sheet's four tabs, by their names in the language.
         app.officeTool("office.editor.format").tap()
         let tabs = app.segmentedControls["office.format.tab"]
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
-        XCTAssertEqual(tabs.buttons.count, 3)
+        XCTAssertEqual(tabs.buttons.count, 4)
         if german {
             // "Formatvorlagen" doesn't fit beside the header's buttons: the tabs take a row of their own.
             XCTAssertGreaterThan(tabs.frame.width, app.windows.firstMatch.frame.width - 60, "the tabs are cut beside the buttons")
             XCTAssertTrue(tabs.buttons["Start"].exists, tabs.debugDescription)
             XCTAssertTrue(tabs.buttons["Formatvorlagen"].exists, tabs.debugDescription)
         }
-        for index in 0..<3 {
+        for index in 0..<4 {
             tabs.buttons.element(boundBy: index).tap()
             XCTAssertTrue(tabs.buttons.element(boundBy: index).isHittable)
             XCTAssertTrue(app.windows.firstMatch.frame.contains(tabs.frame))
-            shot("t6-ios-\(language)-format-\(["home", "insert", "styles"][index])")
+            shot("t6-ios-\(language)-format-\(["home", "insert", "styles", "more"][index])")
         }
         let insertTab = tabs.buttons.element(boundBy: 1)
         if german { XCTAssertEqual(insertTab.label, "Einfügen") }
