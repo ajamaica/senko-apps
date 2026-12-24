@@ -10,8 +10,11 @@ struct PeopleChatMember: Codable, Identifiable, Equatable, Sendable {
     /// "<tint>-<fur>", drawn by `PeopleCatPicture`.
     var cat: String
     var you: Bool?
+    /// Whether they have the app open right now.
+    var online: Bool?
 
     var isYou: Bool { you ?? false }
+    var isOnline: Bool { online ?? false }
 }
 
 struct PeopleChatMessage: Codable, Identifiable, Equatable, Sendable {
@@ -44,6 +47,8 @@ struct PeopleChat: Codable, Identifiable, Equatable, Sendable {
 
     var me: PeopleChatMember? { members.first(where: \.isYou) }
     var isMine: Bool { me != nil && me?.id == createdBy }
+    /// How many of the other people have the app open.
+    var othersOnline: Int { members.filter { !$0.isYou && $0.isOnline }.count }
     var hasUnread: Bool { lastSeq > readSeq }
     var unreadCount: Int { max(0, lastSeq - readSeq) }
     /// When something last happened here, for History's order.
@@ -99,6 +104,7 @@ struct PeopleChatStreamEvent: Decodable, Sendable {
     var message: PeopleChatMessage?
     var member: String?
     var state: String?
+    var online: Bool?
 }
 
 enum PeopleChatActivity: String, Sendable { case typing, senko, idle }

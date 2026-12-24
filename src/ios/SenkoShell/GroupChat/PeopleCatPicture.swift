@@ -22,6 +22,8 @@ struct PeopleCatPicture: View {
 
     let cat: String
     var size: Size = .row
+    /// Shows the dot that says this person has the app open.
+    var online = false
 
     static func tint(_ name: String) -> Color {
         switch name {
@@ -99,6 +101,16 @@ struct PeopleCatPicture: View {
             context.stroke(mouth, with: .color(fur.face), style: StrokeStyle(lineWidth: max(side * 0.022, 0.75), lineCap: .round))
         }
         .frame(width: size.points, height: size.points)
+        .overlay(alignment: .bottomTrailing) {
+            if online {
+                let dot = max(size.points * 0.3, SenkoSpace.s8)
+                Circle().fill(SenkoColor.success)
+                    .overlay(Circle().strokeBorder(SenkoColor.paper, lineWidth: SenkoSpace.s2))
+                    .frame(width: dot, height: dot)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .animation(SenkoMotion.animation(.quick), value: online)
         .accessibilityHidden(true)
     }
 }

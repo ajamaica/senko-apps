@@ -368,12 +368,15 @@ struct PeopleChatPeopleSheet: View {
 
     private func row(_ member: PeopleChatMember, in chat: PeopleChat) -> some View {
         HStack(spacing: SenkoSpace.s12) {
-            PeopleCatPicture(cat: member.cat, size: .row)
+            PeopleCatPicture(cat: member.cat, size: .row, online: member.isOnline && !member.isYou)
             VStack(alignment: .leading, spacing: SenkoSpace.s2) {
                 Text(verbatim: member.name).senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.ink)
                 if member.isYou || member.id == chat.createdBy {
                     Text(member.isYou ? (member.id == chat.createdBy ? "You · started the chat" : "You") : "Started the chat")
                         .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                }
+                if member.isOnline, !member.isYou {
+                    Text("Online").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 }
             }
             Spacer(minLength: SenkoSpace.s0)

@@ -186,6 +186,13 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         case "activity":
             guard let member = event.member, let state = event.state.flatMap(PeopleChatActivity.init) else { return }
             setActivity(state, member: member, chat: id)
+        case "presence":
+            guard let member = event.member, let online = event.online,
+                  let chat = chats.firstIndex(where: { $0.id == id }),
+                  let index = chats[chat].members.firstIndex(where: { $0.id == member }) else { return }
+            chats[chat].members[index].online = online
+            // Someone who closed the app is not typing any more.
+            if !online { setActivity(.idle, member: member, chat: id) }
         case "gone":
             forget(id)
             chats.removeAll { $0.id == id }

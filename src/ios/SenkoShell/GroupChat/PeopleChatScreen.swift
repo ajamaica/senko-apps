@@ -51,7 +51,13 @@ struct PeopleChatScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    SenkoNavigationTitle(title: title)
+                    VStack(spacing: SenkoSpace.s0) {
+                        SenkoNavigationTitle(title: title)
+                        if let online = chat?.othersOnline, online > 0 {
+                            Text("\(online) online").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                                .accessibilityIdentifier("People chat online")
+                        }
+                    }
                 }.sharedBackgroundVisibility(.hidden)
                 ToolbarItemGroup(placement: .topBarLeading) {
                     if !sideRail { inviteAction; peopleAction }
@@ -246,7 +252,7 @@ struct PeopleChatMessageRow: View {
     private var theirs: some View {
         HStack(alignment: .top, spacing: SenkoSpace.s8) {
             Group {
-                if startsRun, let sender { PeopleCatPicture(cat: sender.cat, size: .message) }
+                if startsRun, let sender { PeopleCatPicture(cat: sender.cat, size: .message, online: sender.isOnline) }
                 else { Color.clear.frame(width: PeopleCatPicture.Size.message.points, height: SenkoSpace.s0) }
             }
             VStack(alignment: .leading, spacing: SenkoSpace.s4) {

@@ -54,8 +54,8 @@ actor PeopleChatFixture: PeopleChatService {
         let now = Date()
         func at(_ minutes: Double) -> String { ISO8601DateFormatter().string(from: now.addingTimeInterval(-minutes * 60)) }
         let me = PeopleChatMember(id: "m-me", name: "Maple Whiskers", cat: "sage-ginger", you: true)
-        let juniper = PeopleChatMember(id: "m-2", name: "Juniper Paws", cat: "lilac-grey", you: false)
-        let biscuit = PeopleChatMember(id: "m-3", name: "Biscuit Mittens", cat: "peach-cream", you: false)
+        let juniper = PeopleChatMember(id: "m-2", name: "Juniper Paws", cat: "lilac-grey", you: false, online: true)
+        let biscuit = PeopleChatMember(id: "m-3", name: "Biscuit Mittens", cat: "peach-cream", you: false, online: true)
         let pepper = PeopleChatMember(id: "m-4", name: "Pepper Socks", cat: "sand-black", you: false)
         func message(_ seq: Int, _ kind: String, _ sender: String?, _ text: String, _ minutes: Double) -> PeopleChatMessage {
             PeopleChatMessage(id: "trip-\(seq)", seq: seq, kind: kind, sender: sender, text: text, createdAt: at(minutes))
