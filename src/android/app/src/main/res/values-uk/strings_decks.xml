@@ -408,7 +408,7 @@
     <string name="deck_prefs_note">Кожна зміна зберігається на цьому пристрої. Розмір інтерфейсу відповідає налаштуванням пристрою, а тема — параметру «Вигляд» у Senko.</string>
     <string name="deck_about">Про Слайди</string>
     <string name="deck_about_title">Senko Слайди</string>
-    <string name="deck_about_powered">На основі DeckCraft 0.6.0. Презентації та редагування працюють на цьому пристрої.</string>
+    <string name="deck_about_powered">На основі DeckCraft 0.20.0. Презентації та редагування працюють на цьому пристрої.</string>
     <string name="deck_about_notices">Джерела й ліцензійні примітки</string>
     <string name="deck_master_editing">Редагування зразка</string>
     <string name="deck_master_close">Закрити зразок</string>

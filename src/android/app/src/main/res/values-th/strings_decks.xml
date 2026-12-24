@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">ทุกการแก้ไขจะบันทึกลงในอุปกรณ์เครื่องนี้ ขนาดอินเทอร์เฟซเป็นไปตามการตั้งค่าอุปกรณ์ และธีมเป็นไปตามการตั้งค่าการแสดงผลของ Senko</string>
     <string name="deck_about">เกี่ยวกับสไลด์</string>
     <string name="deck_about_title">Senko สไลด์</string>
-    <string name="deck_about_powered">ขับเคลื่อนโดย DeckCraft 0.6.0 งานนำเสนอและการแก้ไขทำงานบนอุปกรณ์นี้</string>
+    <string name="deck_about_powered">ขับเคลื่อนโดย DeckCraft 0.20.0 งานนำเสนอและการแก้ไขทำงานบนอุปกรณ์นี้</string>
     <string name="deck_about_notices">ซอร์สและประกาศสัญญาอนุญาต</string>
     <string name="deck_master_editing">กำลังแก้ไขต้นแบบ</string>
     <string name="deck_master_close">ปิดต้นแบบ</string>

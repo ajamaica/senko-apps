@@ -60,7 +60,7 @@ enum SlideGallery: String, CaseIterable {
     /// `animation.list`'s classes as `animation.set` takes them.
     static let animationClasses = ["entr": "entrance", "emph": "emphasis", "exit": "exit", "path": "motionPath"]
 
-    /// DeckCraft's `builtin_color_schemes()` beyond the themes (model/src/theme.rs, pinned 0ec0cc5), lowercased name to
+    /// DeckCraft's `builtin_color_schemes()` beyond the themes (model/src/theme.rs, pinned 99f845c), lowercased name to
     /// `#RRGGBB` in the engine's order: a scheme with no theme of the same name draws these.
     static let builtinSchemeColors: [String: [String]] = [
         "grayscale": ["000000", "FFFFFF", "000000", "F8F8F8", "DDDDDD", "B2B2B2", "969696", "808080", "5F5F5F", "4D4D4D", "5F5F5F", "919191"],

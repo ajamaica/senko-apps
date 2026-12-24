@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">Chaque modification est enregistrée sur cet appareil. La taille de l’interface suit les réglages de l’appareil ; le thème suit le réglage Apparence de Senko.</string>
     <string name="deck_about">À propos de Diapositives</string>
     <string name="deck_about_title">Senko Diapositives</string>
-    <string name="deck_about_powered">Optimisé par DeckCraft 0.6.0. Les présentations et la modification s’exécutent sur cet appareil.</string>
+    <string name="deck_about_powered">Optimisé par DeckCraft 0.20.0. Les présentations et la modification s’exécutent sur cet appareil.</string>
     <string name="deck_about_notices">Code source et mentions de licence</string>
     <string name="deck_master_editing">Modification du masque</string>
     <string name="deck_master_close">Fermer le masque</string>

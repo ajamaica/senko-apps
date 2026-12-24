@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">Każda zmiana jest zapisywana na tym urządzeniu. Rozmiar interfejsu zależy od ustawień urządzenia, a motyw od ustawienia Wygląd w Senko.</string>
     <string name="deck_about">O Slajdach</string>
     <string name="deck_about_title">Senko Slajdy</string>
-    <string name="deck_about_powered">Działa dzięki DeckCraft 0.6.0. Prezentacje i edycja działają na tym urządzeniu.</string>
+    <string name="deck_about_powered">Działa dzięki DeckCraft 0.20.0. Prezentacje i edycja działają na tym urządzeniu.</string>
     <string name="deck_about_notices">Kod źródłowy i informacje o licencjach</string>
     <string name="deck_master_editing">Edycja wzorca</string>
     <string name="deck_master_close">Zamknij wzorzec</string>

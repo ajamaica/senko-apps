@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">Her düzenleme bu cihaza kaydedilir. Arayüz boyutu cihaz ayarlarınızı, tema ise Senko’nun Görünüm ayarını izler.</string>
     <string name="deck_about">Slaytlar Hakkında</string>
     <string name="deck_about_title">Senko Slaytlar</string>
-    <string name="deck_about_powered">DeckCraft 0.6.0 ile desteklenir. Sunular ve düzenleme bu cihazda çalışır.</string>
+    <string name="deck_about_powered">DeckCraft 0.20.0 ile desteklenir. Sunular ve düzenleme bu cihazda çalışır.</string>
     <string name="deck_about_notices">Kaynak ve lisans bildirimleri</string>
     <string name="deck_master_editing">Asıl slayt düzenleniyor</string>
     <string name="deck_master_close">Asıl görünümü kapat</string>

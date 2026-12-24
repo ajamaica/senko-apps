@@ -124,9 +124,9 @@ struct DeckAbout: View {
     var body: some View {
         NavigationStack { List {
             Text("Senko Slides").senkoType(.title)
-            Text("Powered by DeckCraft 0.6.0. Presentations and editing run on this device.")
+            Text("Powered by DeckCraft 0.20.0. Presentations and editing run on this device.")
             Link("DeckCraft", destination: URL(string: "https://getartcraft.com/apps/deckcraft")!)
-            Link(AppLocalized("Source and license notices"), destination: URL(string: "https://github.com/storytold/deckcraft/tree/0ec0cc5e815caea982a7deec51bc437f3ba187ad")!)
+            Link(AppLocalized("Source and license notices"), destination: URL(string: "https://github.com/storytold/deckcraft/tree/99f845c691382f9d6e38d224cd19b617ac49096d")!)
         }.senkoNavigationTitle(Text("About Slides")) }
     }
 }

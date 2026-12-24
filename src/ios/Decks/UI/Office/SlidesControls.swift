@@ -1210,7 +1210,7 @@ struct SlidesTileArt: View {
         SlideGallery.animationClasses.values.contains(tile.section ?? "") ? Self.animationClassSymbol(tile.section) : Self.transitionSymbol(tile.key)
     }
 
-    /// A transition tile's glyph, one per effect of the engine's `transition.list` (deckcraft 0ec0cc5), so None, Morph,
+    /// A transition tile's glyph, one per effect of the engine's `transition.list` (deckcraft 99f845c), so None, Morph,
     /// Fade and Push no longer look alike. An id the table doesn't know gets the generic forward arrow. Android twin:
     /// SlidesGlyphs.transition.
     static func transitionSymbol(_ id: String) -> String { transitionSymbols[id] ?? "arrow.forward.square" }

@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">Sine-save sa device na ito ang bawat pag-edit. Sumusunod ang laki ng interface sa mga setting ng device mo; sumusunod ang tema sa setting na Hitsura ng Senko.</string>
     <string name="deck_about">Tungkol sa Mga Slide</string>
     <string name="deck_about_title">Senko Slides</string>
-    <string name="deck_about_powered">Pinapagana ng DeckCraft 0.6.0. Tumatakbo sa device na ito ang mga presentasyon at pag-edit.</string>
+    <string name="deck_about_powered">Pinapagana ng DeckCraft 0.20.0. Tumatakbo sa device na ito ang mga presentasyon at pag-edit.</string>
     <string name="deck_about_notices">Source at mga abiso ng lisensya</string>
     <string name="deck_master_editing">Ine-edit ang master</string>
     <string name="deck_master_close">Isara ang master</string>

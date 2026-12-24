@@ -402,7 +402,7 @@
     <string name="deck_prefs_note">Jede Änderung wird auf diesem Gerät gesichert. Die Oberflächengröße folgt den Geräteeinstellungen; das Erscheinungsbild folgt der Einstellung „Erscheinungsbild“ von Senko.</string>
     <string name="deck_about">Über Folien</string>
     <string name="deck_about_title">Senko Folien</string>
-    <string name="deck_about_powered">Mit DeckCraft 0.6.0. Präsentationen und Bearbeitung laufen auf diesem Gerät.</string>
+    <string name="deck_about_powered">Mit DeckCraft 0.20.0. Präsentationen und Bearbeitung laufen auf diesem Gerät.</string>
     <string name="deck_about_notices">Quellcode und Lizenzhinweise</string>
     <string name="deck_master_editing">Master wird bearbeitet</string>
     <string name="deck_master_close">Master schließen</string>

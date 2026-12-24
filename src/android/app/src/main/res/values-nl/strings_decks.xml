@@ -408,7 +408,7 @@
     <string name="deck_prefs_note">Elke wijziging wordt op dit apparaat bewaard. De interfacegrootte volgt je apparaatinstellingen; het thema volgt de instelling Weergave van Senko.</string>
     <string name="deck_about">Over Presentaties</string>
     <string name="deck_about_title">Senko Slides</string>
-    <string name="deck_about_powered">Mogelijk gemaakt door DeckCraft 0.6.0. Presentaties en bewerken draaien op dit apparaat.</string>
+    <string name="deck_about_powered">Mogelijk gemaakt door DeckCraft 0.20.0. Presentaties en bewerken draaien op dit apparaat.</string>
     <string name="deck_about_notices">Bron- en licentievermeldingen</string>
     <string name="deck_master_editing">Model wijzigen</string>
     <string name="deck_master_close">Sluit model</string>

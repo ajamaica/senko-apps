@@ -29,7 +29,7 @@ final class SlidesS4StringsTests: XCTestCase {
             }
             XCTAssertTrue(AppLocalized("First slide: \(3)").contains("3"), "\(language): the slide number survives")
             XCTAssertTrue(AppLocalized("Go to slide \(7)").contains("7"), "\(language): the slide number survives")
-            XCTAssertTrue(AppLocalized("Powered by DeckCraft 0.6.0. Presentations and editing run on this device.").contains("DeckCraft"),
+            XCTAssertTrue(AppLocalized("Powered by DeckCraft 0.20.0. Presentations and editing run on this device.").contains("DeckCraft"),
                           "\(language): the engine's name stays")
         }
     }
