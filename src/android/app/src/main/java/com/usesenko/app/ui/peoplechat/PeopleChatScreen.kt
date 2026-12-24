@@ -125,8 +125,13 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
     ) {
         SenkoNavigationBar(
             title = {
-                Text(chat?.shownTitle ?: stringResource(R.string.people_chat_title_fallback), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() })
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(chat?.shownTitle ?: stringResource(R.string.people_chat_title_fallback), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { heading() })
+                    val online = chat?.othersOnline ?: 0
+                    if (online > 0) Text(stringResource(R.string.people_chat_online_count, online), style = SenkoType.caption,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.testTag("people-chat.online"))
+                }
             },
             navigationIcon = { SenkoCloseButton(onClose, Modifier.testTag("people-chat.close")) },
             actions = {
@@ -306,7 +311,7 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
             Modifier.fillMaxWidth().padding(end = SenkoSpace.s32, top = top).semantics(mergeDescendants = true) { },
             horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
         ) {
-            if (startsRun && sender != null) PeopleCatPicture(sender.cat, PeopleCatSize.message)
+            if (startsRun && sender != null) PeopleCatPicture(sender.cat, PeopleCatSize.message, online = sender.online)
             else Spacer(Modifier.width(PeopleCatSize.message))
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
                 if (startsRun) Text(sender?.name ?: stringResource(R.string.people_chat_someone_left),

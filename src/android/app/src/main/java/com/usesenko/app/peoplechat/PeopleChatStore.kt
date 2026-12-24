@@ -180,6 +180,18 @@ class PeopleChatStore internal constructor(
                 val state = PeopleChatActivity.of(event.state) ?: return
                 setActivity(state, member, id)
             }
+            "presence" -> {
+                val member = event.member ?: return
+                val online = event.online ?: return
+                change { state ->
+                    state.copy(chats = state.chats.map { chat ->
+                        if (chat.id != id) chat
+                        else chat.copy(members = chat.members.map { if (it.id == member) it.copy(online = online) else it })
+                    })
+                }
+                // Someone who closed the app is not typing any more.
+                if (!online) setActivity(PeopleChatActivity.Idle, member, id)
+            }
             "gone" -> {
                 forget(id)
                 change { it.copy(chats = it.chats.filter { chat -> chat.id != id }, route = it.route.takeUnless { route -> route == PeopleChatRoute.Chat(id) }) }

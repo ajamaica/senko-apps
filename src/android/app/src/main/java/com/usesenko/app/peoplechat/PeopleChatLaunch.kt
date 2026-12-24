@@ -60,8 +60,8 @@ internal class PeopleChatFixture(private val now: () -> Long = System::currentTi
     init {
         fun at(minutes: Int) = now() - minutes * 60_000L
         val me = PeopleChatMember("m-me", "Maple Whiskers", "sage-ginger", true)
-        val juniper = PeopleChatMember("m-2", "Juniper Paws", "lilac-grey")
-        val biscuit = PeopleChatMember("m-3", "Biscuit Mittens", "peach-cream")
+        val juniper = PeopleChatMember("m-2", "Juniper Paws", "lilac-grey", online = true)
+        val biscuit = PeopleChatMember("m-3", "Biscuit Mittens", "peach-cream", online = true)
         val pepper = PeopleChatMember("m-4", "Pepper Socks", "sand-black")
         fun message(seq: Int, kind: String, sender: String?, text: String, minutes: Int) =
             PeopleChatMessage("trip-$seq", seq, kind, sender, text, at(minutes))

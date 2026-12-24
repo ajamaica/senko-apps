@@ -279,6 +279,27 @@ class PeopleChatStoreTest {
         assertEquals(listOf(PeopleChatActivity.Typing, PeopleChatActivity.Typing, PeopleChatActivity.Idle), server.activity)
     }
 
+    @Test fun `people go online and offline live`() = runTest {
+        val (store, server) = world()
+        store.start()
+        runCurrent()
+        assertEquals(2, store.now.chat(trip)!!.othersOnline)
+        server.pushed.emit(PeopleChatStreamEvent("activity", trip, member = "m-2", state = "typing"))
+        server.pushed.emit(PeopleChatStreamEvent("presence", trip, member = "m-2", online = false))
+        runCurrent()
+        assertEquals(1, store.now.chat(trip)!!.othersOnline)
+        // Someone who closed the app is not typing any more.
+        assertTrue(store.now.activity[trip].orEmpty().isEmpty())
+        server.pushed.emit(PeopleChatStreamEvent("presence", trip, member = "m-4", online = true))
+        // The person's own flag never counts.
+        server.pushed.emit(PeopleChatStreamEvent("presence", trip, member = "m-me", online = true))
+        runCurrent()
+        assertEquals(2, store.now.chat(trip)!!.othersOnline)
+        val line = PeopleChatJson.streamEvent("""data: {"event":"presence","chat":"c","member":"m","online":true}""")
+        assertEquals(true, line?.online)
+        assertEquals(null, PeopleChatJson.streamEvent("""data: {"event":"activity","chat":"c","member":"m","state":"typing"}""")?.online)
+    }
+
     @Test fun `someone typing shows until they send or go quiet`() = runTest {
         val (store, server) = world()
         store.start()

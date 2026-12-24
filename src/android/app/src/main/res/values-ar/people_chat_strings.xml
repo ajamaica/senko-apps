@@ -88,4 +88,6 @@
     <string name="people_chat_error_not_allowed">لا يمكن فعل ذلك إلا لمن بدأ المحادثة.</string>
     <string name="people_chat_error_gone">هذه المحادثة الجماعية لم تعد موجودة.</string>
     <string name="people_chat_error_unreachable">تعذّر الوصول إلى Senko. تحقق من الاتصال وأعد المحاولة.</string>
+    <string name="people_chat_online_count">%1$d متصل</string>
+    <string name="people_chat_online">متصل</string>
 </resources>

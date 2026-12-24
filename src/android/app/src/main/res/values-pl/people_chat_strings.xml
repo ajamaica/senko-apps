@@ -82,4 +82,6 @@
     <string name="people_chat_error_not_allowed">Może to zrobić tylko osoba, która założyła czat.</string>
     <string name="people_chat_error_gone">Tego czatu grupowego już nie ma.</string>
     <string name="people_chat_error_unreachable">Nie udało się połączyć z Senko. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="people_chat_online_count">%1$d online</string>
+    <string name="people_chat_online">Online</string>
 </resources>

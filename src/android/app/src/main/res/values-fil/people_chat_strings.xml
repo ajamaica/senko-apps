@@ -76,4 +76,6 @@
     <string name="people_chat_error_not_allowed">Ang taong nagsimula ng chat lang ang makakagawa niyan.</string>
     <string name="people_chat_error_gone">Wala na ang group chat na ito.</string>
     <string name="people_chat_error_unreachable">Hindi maabot ang Senko. Suriin ang iyong koneksyon at subukan muli.</string>
+    <string name="people_chat_online_count">%1$d online</string>
+    <string name="people_chat_online">Online</string>
 </resources>

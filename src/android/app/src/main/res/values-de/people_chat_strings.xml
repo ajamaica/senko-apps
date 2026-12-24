@@ -76,4 +76,6 @@
     <string name="people_chat_error_not_allowed">Das kann nur die Person, die den Chat gestartet hat.</string>
     <string name="people_chat_error_gone">Diesen Gruppenchat gibt es nicht mehr.</string>
     <string name="people_chat_error_unreachable">Senko ist nicht erreichbar. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="people_chat_online_count">%1$d online</string>
+    <string name="people_chat_online">Online</string>
 </resources>

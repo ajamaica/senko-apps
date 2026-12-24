@@ -73,4 +73,6 @@
     <string name="people_chat_error_not_allowed">只有建立聊天的人才能這樣做。</string>
     <string name="people_chat_error_gone">此群組聊天已不存在。</string>
     <string name="people_chat_error_unreachable">無法連線到 Senko。請檢查網路連線後再試一次。</string>
+    <string name="people_chat_online_count">%1$d 人在線</string>
+    <string name="people_chat_online">在線</string>
 </resources>

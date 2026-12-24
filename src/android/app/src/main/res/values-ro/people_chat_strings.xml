@@ -79,4 +79,6 @@
     <string name="people_chat_error_not_allowed">Doar persoana care a început chatul poate face asta.</string>
     <string name="people_chat_error_gone">Acest chat de grup nu mai există.</string>
     <string name="people_chat_error_unreachable">Nu s-a putut contacta Senko. Verifică conexiunea și încearcă din nou.</string>
+    <string name="people_chat_online_count">%1$d online</string>
+    <string name="people_chat_online">Online</string>
 </resources>

@@ -73,4 +73,6 @@
     <string name="people_chat_error_not_allowed">Hanya orang yang memulakan sembang boleh berbuat demikian.</string>
     <string name="people_chat_error_gone">Sembang kumpulan ini sudah tiada.</string>
     <string name="people_chat_error_unreachable">Tidak dapat menghubungi Senko. Semak sambungan anda dan cuba lagi.</string>
+    <string name="people_chat_online_count">%1$d dalam talian</string>
+    <string name="people_chat_online">Dalam talian</string>
 </resources>

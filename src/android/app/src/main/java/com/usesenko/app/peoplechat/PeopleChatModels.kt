@@ -10,7 +10,8 @@ import org.json.JSONObject
 // models). The shapes are the server's (docs/GROUP_CHAT_API.md in the backend).
 
 /** One person in one chat. A person has a different member in every chat, each with its own cat name and picture. */
-data class PeopleChatMember(val id: String, val name: String, /** "<tint>-<fur>", drawn by PeopleCatPicture. */ val cat: String, val you: Boolean = false)
+data class PeopleChatMember(val id: String, val name: String, /** "<tint>-<fur>", drawn by PeopleCatPicture. */ val cat: String, val you: Boolean = false,
+    /** Whether they have the app open right now. */ val online: Boolean = false)
 
 data class PeopleChatMessage(
     val id: String, val seq: Int, val kind: String,
@@ -38,6 +39,8 @@ data class PeopleChat(
 ) {
     val me: PeopleChatMember? get() = members.firstOrNull { it.you }
     val isMine: Boolean get() = me != null && me?.id == createdBy
+    /** How many of the other people have the app open. */
+    val othersOnline: Int get() = members.count { !it.you && it.online }
     val hasUnread: Boolean get() = lastSeq > readSeq
     val unreadCount: Int get() = (lastSeq - readSeq).coerceAtLeast(0)
     /** When something last happened here, for History's order. */
@@ -63,7 +66,7 @@ data class PeopleChatInvitePreview(
 /** One line of the live stream. */
 data class PeopleChatStreamEvent(
     val event: String, val chat: String? = null, val message: PeopleChatMessage? = null,
-    val member: String? = null, val state: String? = null,
+    val member: String? = null, val state: String? = null, val online: Boolean? = null,
 )
 
 enum class PeopleChatActivity(val wire: String) {
@@ -82,7 +85,7 @@ internal object PeopleChatJson {
             .recoverCatching { LocalDateTime.parse(text).toInstant(ZoneOffset.UTC).toEpochMilli() }.getOrNull()
     }
 
-    fun member(json: JSONObject) = PeopleChatMember(json.getString("id"), json.getString("name"), json.text("cat").orEmpty(), json.optBoolean("you", false))
+    fun member(json: JSONObject) = PeopleChatMember(json.getString("id"), json.getString("name"), json.text("cat").orEmpty(), json.optBoolean("you", false), json.optBoolean("online", false))
 
     private fun members(array: JSONArray?): List<PeopleChatMember> =
         if (array == null) emptyList() else (0 until array.length()).map { member(array.getJSONObject(it)) }
@@ -120,7 +123,7 @@ internal object PeopleChatJson {
             val json = JSONObject(line.substring(5).trim())
             PeopleChatStreamEvent(
                 json.getString("event"), json.text("chat"), json.optJSONObject("message")?.let(::message),
-                json.text("member"), json.text("state"),
+                json.text("member"), json.text("state"), if (json.has("online")) json.optBoolean("online") else null,
             )
         }.getOrNull()
     }

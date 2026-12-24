@@ -86,4 +86,6 @@
     <string name="people_chat_error_not_allowed">Only the person who started the chat can do that.</string>
     <string name="people_chat_error_gone">This group chat is no longer here.</string>
     <string name="people_chat_error_unreachable">Couldn\'t reach Senko. Check your connection and try again.</string>
+    <string name="people_chat_online_count">%1$d online</string>
+    <string name="people_chat_online">Online</string>
 </resources>

@@ -82,4 +82,6 @@
     <string name="people_chat_error_not_allowed">Это может сделать только создатель чата.</string>
     <string name="people_chat_error_gone">Этого группового чата больше нет.</string>
     <string name="people_chat_error_unreachable">Не удалось связаться с Senko. Проверьте соединение и повторите попытку.</string>
+    <string name="people_chat_online_count">%1$d в сети</string>
+    <string name="people_chat_online">В сети</string>
 </resources>
