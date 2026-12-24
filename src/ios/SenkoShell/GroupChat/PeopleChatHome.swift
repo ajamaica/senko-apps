@@ -54,7 +54,11 @@ struct PeopleChatHomeEntry: View {
     var body: some View {
         if store.available {
             SenkoIconButton(label: Text("New group chat")) { store.present(.new) } glyph: {
+                // Two cats are wider than they are tall: drawn in the large icon box (it reaches past the button's
+                // 18 pt glyph box, inside its 48 pt target) so they stand as tall as the microphone beside them.
                 Image("HomeGroupChat").renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: SenkoIconSize.large, height: SenkoIconSize.large)
+                    .fixedSize()
                     .foregroundStyle(SenkoColor.secondary)
             }
             .accessibilityIdentifier("Home group chat")
