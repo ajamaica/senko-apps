@@ -368,8 +368,8 @@ private fun ChatMovedDraftIntake(sessionId: String, viewModel: ChatViewModel) {
         val transfer = ChatViewModelStore.consumePendingTransfer(sessionId) ?: return@LaunchedEffect
         AppLogger.info("ChatScreen", "[MoveTo] draining transfer into session=$sessionId text=${transfer.inputText.length}ch attachments=${transfer.attachments.size}")
         transfer.source?.let { viewModel.pendingSource = it }
-        // Kept until the chat is stored, which is at once when sent here and later when the person sends.
-        transfer.webhookEventId?.let { viewModel.pendingWebhook = WebhookOrigin(it, transfer.webhookTaskId) }
+        // Kept until its turn is sent: at once here, or later when the person sends.
+        transfer.webhookEventId?.let { viewModel.pendingWebhook = WebhookOrigin(it, transfer.webhookTaskId, transfer.sourceNote) }
         // Held behind App Lock: a locked app only fills the composer, and nothing runs before unlock.
         var unlocked = false
         AppLock.whenUnlocked { unlocked = true }

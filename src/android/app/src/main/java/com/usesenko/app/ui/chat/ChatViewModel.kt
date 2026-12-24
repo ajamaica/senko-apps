@@ -437,7 +437,7 @@ class ChatViewModel(
     /** Source to stamp on a draft's row when [ensureSession] creates it, then cleared. */
     var pendingSource: String? = null
 
-    /** The webhook event this draft was made from, recorded by ensureSession. */
+    /** The webhook event the composer's draft was made from, recorded when that draft is sent. */
     internal var pendingWebhook: WebhookOrigin? = null
 
     // ── Attachments and pasted text ─────────────────────────────────────

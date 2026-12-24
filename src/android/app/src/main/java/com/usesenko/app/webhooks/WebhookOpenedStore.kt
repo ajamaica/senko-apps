@@ -30,7 +30,8 @@ class WebhookOpenedStore(private val prefs: SharedPreferences) {
     fun claim(eventId: String, nowMs: Long): Boolean = synchronized(lock) {
         val rows = rows(DELIVERED)
         val row = rows.firstOrNull { it.optString(EVENT) == eventId } ?: return@synchronized false
-        save(DELIVERED, rows.filterNot { it === row })
+        // The replay guard, so it is on disk before anything runs.
+        save(DELIVERED, rows.filterNot { it === row }, now = true)
         nowMs - row.optLong(AT) <= CLAIM_WINDOW_MS
     }
 

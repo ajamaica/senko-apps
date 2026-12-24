@@ -133,6 +133,7 @@ private suspend fun ChatViewModel.storeUserTurn(
     freshSend: Boolean,
 ): String {
     val sid = ensureSession()
+    recordWebhookTurn(turn.sourceNote, sid)
     turn.composer.editingId?.let { truncateBeforeEdit(it) }
     val prepared = prepareUserAttachments(turn.composer.attachments, sid)
     val safe = PromptTags.neutralizeUserText(trimmed)

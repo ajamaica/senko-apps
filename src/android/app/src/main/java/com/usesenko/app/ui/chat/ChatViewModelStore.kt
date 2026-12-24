@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import com.usesenko.app.ui.chat.core.SessionKeyTable
 import com.usesenko.app.ui.chat.core.TransferClaim
+import com.usesenko.app.webhooks.WebhookOrigin
 
 /**
  * Process-wide home of the ChatViewModels, one ViewModelStore per session
@@ -136,12 +137,25 @@ object ChatViewModelStore {
         val source: String? = null,
         /** Another app wrote [inputText] (a `senko://action/prompt` link or an NFC tag), not this app. */
         val fromOutside: Boolean = false,
-        /** A hidden note sent with the text (`TurnSourceNote`). */
+        /** A note sent with the text but not shown, already in its system-reminder tag (`TurnSourceNote`). */
         val sourceNote: String? = null,
         /** The webhook event, and its task, to record against the chat this transfer starts. */
         val webhookEventId: String? = null,
         val webhookTaskId: String? = null,
-    )
+    ) {
+        companion object {
+            /** A "Move to…" draft: whatever rides unseen with its text goes along. */
+            fun moved(text: String, attachments: List<InputAttachment>, targetId: String, note: String?, webhook: WebhookOrigin?) =
+                PendingTransfer(
+                    inputText = text,
+                    attachments = attachments,
+                    targetId = targetId,
+                    sourceNote = note,
+                    webhookEventId = webhook?.eventId,
+                    webhookTaskId = webhook?.taskId,
+                )
+        }
+    }
 
     /** Single slot, read by name in UI tests. */
     @Volatile

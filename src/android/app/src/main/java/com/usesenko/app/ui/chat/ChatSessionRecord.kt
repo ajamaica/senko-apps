@@ -45,16 +45,18 @@ internal suspend fun ChatViewModel.ensureSession(): String {
         _sessionSource.value = source
         pendingSource = null
     }
-    pendingWebhook?.let { origin ->
-        origin.record(WebhookOpenedStore(context), WebhookTaskStore(context), newId)
-        pendingWebhook = null
-    }
     initialFolderId?.let { folder -> chatRepository.setFolderForSessions(folder, listOf(newId)) }
     if (isDraft) promoteDraft(sessionId, newId)
     ModelBinding.of(_selectedGroupId.value, _activeEntryId.value)?.let { binding ->
         chatRepository.updateSessionBinding(newId, binding.toJson(), modelId)
     }
     return newId
+}
+
+/** Records the pending webhook event against [sessionId] when the turn being sent, with [note], is its draft. */
+internal fun ChatViewModel.recordWebhookTurn(note: String?, sessionId: String) {
+    val origin = pendingWebhook ?: return
+    if (origin.recordIfSent(note, WebhookOpenedStore(context), WebhookTaskStore(context), sessionId)) pendingWebhook = null
 }
 
 /** Hands everything kept under the draft id over to [newId]. */

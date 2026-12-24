@@ -219,9 +219,17 @@ internal fun ChatScreenDialogs(
             onSelect = { target ->
                 MoveDraft.choose(target, object : MoveDraftEffects {
                     // Bound to its target so no other chat can take it.
-                    override fun stash(targetId: String) = ChatViewModelStore.stashPendingTransfer(
-                        ChatViewModelStore.PendingTransfer(inputText = viewModel.inputText.value, attachments = viewModel.attachments.value, targetId = targetId),
-                    )
+                    override fun stash(targetId: String) {
+                        ChatViewModelStore.stashPendingTransfer(
+                            ChatViewModelStore.PendingTransfer.moved(
+                                viewModel.inputText.value, viewModel.attachments.value, targetId,
+                                viewModel.pendingTurnSourceNote, viewModel.pendingWebhook,
+                            ),
+                        )
+                        // Theirs now: a later message here is neither noted nor counted as the event.
+                        viewModel.pendingTurnSourceNote = null
+                        viewModel.pendingWebhook = null
+                    }
                     override fun clearInput() = viewModel.setInputText("")
                     override fun clearAttachments() = viewModel.clearAttachments()
                     override fun clearShareFlag() = viewModel.clearShareInjectedFlag()

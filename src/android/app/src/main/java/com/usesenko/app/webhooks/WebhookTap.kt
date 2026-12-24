@@ -23,11 +23,14 @@ sealed class WebhookRoute {
     object Ignore : WebhookRoute()
 }
 
-/** The event a draft was made from, written down once the draft becomes a stored chat. */
-data class WebhookOrigin(val eventId: String, val taskId: String?) {
-    fun record(opened: WebhookOpenedStore, tasks: WebhookTaskStore, sessionId: String) {
+/** The event a draft was made from, written down when the turn carrying it is sent. [note] is that turn's. */
+data class WebhookOrigin(val eventId: String, val taskId: String?, val note: String?) {
+    /** False, writing nothing, for a turn whose note is not the draft's: that is some other message. */
+    fun recordIfSent(sentNote: String?, opened: WebhookOpenedStore, tasks: WebhookTaskStore, sessionId: String): Boolean {
+        if (sentNote != note) return false
         opened.opened(eventId, sessionId)
         taskId?.let { tasks.recordRun(it, sessionId) }
+        return true
     }
 }
 
@@ -35,13 +38,16 @@ data class WebhookOrigin(val eventId: String, val taskId: String?) {
 object WebhookTap {
     enum class Step { OPEN_EXISTING, RUN, NEEDS_PROMPT, TURNED_OFF, IGNORE }
 
+    private const val KEEP_MS = 7 * 24 * 60 * 60 * 1000L
+
     /** Events being fetched now, so a second tap cannot make a second chat. */
     private val inFlight = ConcurrentHashMap.newKeySet<String>()
 
     fun step(task: WebhookTask?, openedSession: String?, claimed: Boolean, trusted: Boolean): Step = when {
         openedSession != null -> Step.OPEN_EXISTING
         !trusted && !claimed -> Step.IGNORE
-        task == null -> Step.NEEDS_PROMPT
+        // With no instructions the message would be nothing but outside data.
+        task == null || task.prompt.isBlank() -> Step.NEEDS_PROMPT
         !task.enabled -> Step.TURNED_OFF
         else -> Step.RUN
     }
@@ -109,29 +115,47 @@ object WebhookTap {
         return WebhookRoute.Notice(kind)
     }
 
+    /** What the draft of an event carries. An event with no content is the prompt alone. */
+    internal data class Payload(val text: String, val fileName: String?, val note: String?)
+
+    internal fun payload(prompt: String, body: String): Payload =
+        if (body.isBlank()) Payload(prompt, null, null)
+        else Payload(WebhookPrompt.build(prompt, body), WebhookPrompt.fileName(body), WebhookPrompt.HIDDEN_NOTE)
+
+    /** Removes the folders of events written more than a week before [nowMs]. */
+    internal fun prune(events: File, nowMs: Long) {
+        events.listFiles().orEmpty()
+            .filter { nowMs - it.lastModified() > KEEP_MS }
+            .forEach { it.deleteRecursively() }
+    }
+
     private fun draft(context: Context, task: WebhookTask, eventId: String, body: String): String? {
-        val name = WebhookPrompt.fileName(body)
-        // A folder per event keeps the fixed file name from colliding.
-        val file = File(context.cacheDir, "webhook_events/$eventId/$name")
-        try {
-            file.parentFile?.mkdirs()
-            file.writeText(body)
-        } catch (e: IOException) {
-            AppLogger.warning("WebhookTap", "Could not write the event: ${e.javaClass.simpleName}")
-            return null
+        val payload = payload(task.prompt, body)
+        val attachment = payload.fileName?.let { name ->
+            val events = File(context.cacheDir, "webhook_events")
+            prune(events, System.currentTimeMillis())
+            // A folder per event keeps the fixed file name from colliding.
+            val file = File(events, "$eventId/$name")
+            try {
+                file.parentFile?.mkdirs()
+                file.writeText(body)
+            } catch (e: IOException) {
+                AppLogger.warning("WebhookTap", "Could not write the event: ${e.javaClass.simpleName}")
+                return null
+            }
+            InputAttachment(
+                fileName = name,
+                uri = Uri.fromFile(file),
+                mimeType = if (name.endsWith(".json")) "application/json" else "text/plain",
+                kind = InputAttachment.Kind.DOCUMENT,
+            )
         }
-        val attachment = InputAttachment(
-            fileName = name,
-            uri = Uri.fromFile(file),
-            mimeType = if (name.endsWith(".json")) "application/json" else "text/plain",
-            kind = InputAttachment.Kind.DOCUMENT,
-        )
         return DeepLinkCoordinator.promptDraftRoute(
-            text = WebhookPrompt.build(task.prompt, body),
+            text = payload.text,
             sendOnArrival = true,
             source = SessionSource.AUTOMATION,
-            attachments = listOf(attachment),
-            sourceNote = WebhookPrompt.SOURCE_NOTE,
+            attachments = listOfNotNull(attachment),
+            sourceNote = payload.note,
             webhookEventId = eventId,
             webhookTaskId = task.id,
         )

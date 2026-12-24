@@ -9,6 +9,7 @@ import com.usesenko.app.ui.chat.screen.DraftIntake
 import com.usesenko.app.ui.navigation.Routes
 import com.usesenko.app.ui.scheduled.TaskEditorPrefill
 import com.usesenko.app.webhooks.WebhookNotices
+import com.usesenko.app.webhooks.WebhookOrigin
 import com.usesenko.app.webhooks.WebhookRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -193,6 +194,18 @@ class MainDeepLinksTest {
         )
         val transfer = ChatViewModelStore.consumePendingTransfer(route.removePrefix("chat/"))
         assertEquals(listOf("note", "event", "task"), listOf(transfer?.sourceNote, transfer?.webhookEventId, transfer?.webhookTaskId))
+    }
+
+    @Test fun aMovedDraftTakesItsNoteAndEventWithIt() {
+        val moved = ChatViewModelStore.PendingTransfer.moved(
+            "run", emptyList(), "target", "note", WebhookOrigin("event", "task", "note"),
+        )
+        assertEquals(
+            listOf("run", "target", "note", "event", "task"),
+            listOf(moved.inputText, moved.targetId, moved.sourceNote, moved.webhookEventId, moved.webhookTaskId),
+        )
+        val plain = ChatViewModelStore.PendingTransfer.moved("run", emptyList(), "target", null, null)
+        assertEquals(listOf(null, null, null), listOf(plain.sourceNote, plain.webhookEventId, plain.webhookTaskId))
     }
 
     private val webhook = DeepLinkAction.Webhook("hook", "event")

@@ -6,10 +6,14 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.util.UUID
 
 class WebhookTapTest {
+    @get:Rule val folder = TemporaryFolder()
+
     private val hook = UUID.randomUUID().toString()
     private val eventId = UUID.randomUUID().toString()
     private val task = WebhookTask(name = "Sentry", prompt = "triage", webhookId = hook, url = "https://example.test/h")
@@ -56,6 +60,43 @@ class WebhookTapTest {
         assertEquals(WebhookTap.Step.NEEDS_PROMPT, WebhookTap.step(null, null, claimed = true, trusted = false))
         assertEquals(WebhookRoute.Notice(WebhookNotices.Kind.NEEDS_PROMPT), tap(trusted = true))
         assertEquals(0, fetches)
+    }
+
+    @Test fun aTaskWithNoPromptNeedsOne() {
+        val blank = task.copy(prompt = " \n ")
+        assertEquals(WebhookTap.Step.NEEDS_PROMPT, WebhookTap.step(blank, null, claimed = true, trusted = false))
+        assertEquals(WebhookTap.Step.NEEDS_PROMPT, WebhookTap.step(blank.copy(enabled = false), null, claimed = false, trusted = true))
+        tasks.upsert(blank)
+        assertEquals(WebhookRoute.Notice(WebhookNotices.Kind.NEEDS_PROMPT), tap(trusted = true))
+        opened.delivered(eventId, 1_000L)
+        assertEquals(WebhookRoute.Notice(WebhookNotices.Kind.NEEDS_PROMPT), tap())
+        assertEquals(0, fetches)
+    }
+
+    @Test fun anEventWithABodyIsFencedFiledAndNoted() {
+        assertEquals(
+            WebhookTap.Payload(WebhookPrompt.build("triage", "{}"), "webhook-event.json", WebhookPrompt.HIDDEN_NOTE),
+            WebhookTap.payload("triage", "{}"),
+        )
+    }
+
+    @Test fun anEmptyEventSendsOnlyThePrompt() {
+        assertEquals(WebhookTap.Payload("triage", null, null), WebhookTap.payload("triage", " \n "))
+    }
+
+    @Test fun eventFilesOlderThanAWeekArePruned() {
+        val dir = folder.newFolder("webhook_events")
+        val week = 7 * 24 * 60 * 60 * 1000L
+        val now = 10 * week
+        fun event(name: String, age: Long) = java.io.File(dir, name).apply {
+            mkdirs()
+            java.io.File(this, "webhook-event.txt").writeText("x")
+            setLastModified(now - age)
+        }
+        val old = event("old", week + 60_000L)
+        val recent = event("recent", week - 60_000L)
+        WebhookTap.prune(dir, now)
+        assertEquals(listOf(false, true), listOf(old.exists(), recent.exists()))
     }
 
     @Test fun aDisabledTaskDoesNotRun() {
@@ -125,10 +166,19 @@ class WebhookTapTest {
         assertEquals(WebhookRoute.Draft("chat/__new__draft"), WebhookTap.resolve(ports(), hook, eventId, true))
     }
 
-    @Test fun aStoredChatRecordsTheEventAndTheRun() {
+    @Test fun theTurnThatCarriesTheDraftRecordsTheEventAndTheRun() {
         tasks.upsert(task)
-        WebhookOrigin(eventId, task.id).record(opened, tasks, "s")
+        val origin = WebhookOrigin(eventId, task.id, WebhookPrompt.HIDDEN_NOTE)
+        // A message without the event's note is not the event.
+        assertEquals(false, origin.recordIfSent(null, opened, tasks, "other"))
+        assertEquals(null, opened.sessionId(eventId))
+        assertEquals(true, origin.recordIfSent(WebhookPrompt.HIDDEN_NOTE, opened, tasks, "s"))
         assertEquals("s", opened.sessionId(eventId))
         assertEquals(listOf("s"), tasks.get(task.id)?.runs?.map { it.sessionId })
+    }
+
+    @Test fun anEmptyEventIsRecordedByItsUnnotedTurn() {
+        assertEquals(true, WebhookOrigin(eventId, null, null).recordIfSent(null, opened, tasks, "s"))
+        assertEquals("s", opened.sessionId(eventId))
     }
 }
