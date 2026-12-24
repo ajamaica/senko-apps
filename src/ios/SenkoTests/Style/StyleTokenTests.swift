@@ -197,4 +197,12 @@ final class StyleTokenTests: XCTestCase {
         XCTAssertEqual(SenkoType.body.textStyle, .body)
         XCTAssertEqual(SenkoType.micro.textStyle, .caption2)
     }
+
+    func testResolvedGivesEachAppearanceItsTokenValue() {
+        XCTAssertEqual(SenkoColor.resolved("onEmber", dark: true).rgb, 0x412010)
+        XCTAssertEqual(SenkoColor.resolved("onEmber", dark: false).rgb, 0xFFF8F0)
+        XCTAssertEqual(SenkoColor.resolved("paper", dark: true).alpha, 1)
+        XCTAssertEqual(SenkoColor.resolved("shadow", dark: true).alpha, 0.25)
+        XCTAssertEqual(SenkoColor.resolved("shadow", dark: false).alpha, 0.12)
+    }
 }

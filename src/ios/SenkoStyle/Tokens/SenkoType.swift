@@ -59,6 +59,7 @@ enum SenkoType: CaseIterable {
         Self.manrope(size, relativeTo: textStyle, medium: !(plain && hasPlain) && (weight == "medium" || emphasis))
     }
 
+    #if !os(watchOS)
     /// The size the app draws its text at (the system size moved by the in-app text size), set by the app at launch;
     /// nil (App Clip, extensions): the system size.
     @MainActor static var appSizeCategory: (() -> UIContentSizeCategory)?
@@ -92,11 +93,21 @@ enum SenkoType: CaseIterable {
         return UIFontMetrics(forTextStyle: style).scaledFont(
             for: base, compatibleWith: UITraitCollection(preferredContentSizeCategory: category))
     }
+    #endif
 
     /// Manrope at a size that scales with `style` (Dynamic Type and the in-app text size). The roles above are built
     /// on it; a size no role has (a measured or scaled size) calls it directly.
     static func manrope(_ size: CGFloat, relativeTo style: Font.TextStyle = .body, medium: Bool = false) -> Font {
         .custom(medium ? "Manrope-Medium" : "Manrope-Regular", size: size, relativeTo: style)
+    }
+
+    /// Registers Manrope from the bundle's `IdentityFonts` folder, for a target that does not list the fonts in its
+    /// Info.plist (the Watch app). A missing file is skipped: the text then draws in the system face.
+    static func registerFonts() {
+        for name in ["manrope_regular", "manrope_medium"] {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "ttf", subdirectory: "IdentityFonts") else { continue }
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
     }
 }
 
@@ -125,8 +136,13 @@ private struct SenkoMonoType: ViewModifier {
 
     func body(content: Content) -> some View {
         if mono {
+            #if os(watchOS)
+            let medium = !(plain && role.hasPlain) && (role.weight == "medium" || emphasis)
+            content.font(.system(role.textStyle, design: .monospaced).weight(medium ? .medium : .regular))
+            #else
             content.font(Font(role.uiFont(emphasis: emphasis, plain: plain, monospaced: true,
                                           sizeCategory: UIContentSizeCategory(typeSize))))
+            #endif
         } else {
             content.font(role.font(emphasis: emphasis, plain: plain))
         }

@@ -16,6 +16,7 @@ enum SenkoMark {
         SenkoScaledMark(base: base, textStyle: textStyle, cap: cap)
     }
 
+    #if !os(watchOS)
     /// For UIKit buttons: the mark drawn at `size`, as a template image.
     @MainActor
     static func uiImage(size: SenkoMarkSize) -> UIImage? {
@@ -24,6 +25,7 @@ enum SenkoMark {
         return UIGraphicsImageRenderer(size: bounds).image { _ in mark.draw(in: CGRect(origin: .zero, size: bounds)) }
             .withRenderingMode(.alwaysTemplate)
     }
+    #endif
 }
 
 /// The sizes the Senko mark is drawn at: the icon tokens, the mode control's glyph and two brand sizes that are not icon tokens. App code names

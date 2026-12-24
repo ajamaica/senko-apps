@@ -203,6 +203,21 @@
 		C51000000000000000000003 /* SenkoWatchProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = C50000000000000000000003 /* SenkoWatchProtocol.swift */; };
 		C51000000000000000000004 /* SenkoWatchBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C50000000000000000000004 /* SenkoWatchBridge.swift */; };
 		C5100000000000000000000A /* SenkoWatchProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000000A /* SenkoWatchProjection.swift */; };
+		C5100000000000000000B001 /* SenkoColor.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B001 /* SenkoColor.swift (Watch) */; };
+		C5100000000000000000B002 /* SenkoType.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B002 /* SenkoType.swift (Watch) */; };
+		C5100000000000000000B003 /* SenkoSpace.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B003 /* SenkoSpace.swift (Watch) */; };
+		C5100000000000000000B004 /* SenkoRadius.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B004 /* SenkoRadius.swift (Watch) */; };
+		C5100000000000000000B005 /* SenkoBorder.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B005 /* SenkoBorder.swift (Watch) */; };
+		C5100000000000000000B006 /* SenkoOpacity.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B006 /* SenkoOpacity.swift (Watch) */; };
+		C5100000000000000000B007 /* SenkoIconSize.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B007 /* SenkoIconSize.swift (Watch) */; };
+		C5100000000000000000B008 /* SenkoControl.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B008 /* SenkoControl.swift (Watch) */; };
+		C5100000000000000000B009 /* SenkoElevation.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B009 /* SenkoElevation.swift (Watch) */; };
+		C5100000000000000000B00A /* SenkoMark.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B00A /* SenkoMark.swift (Watch) */; };
+		C5100000000000000000B020 /* SenkoWatchButtonStyle.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B020 /* SenkoWatchButtonStyle.swift (Watch) */; };
+		C5100000000000000000B021 /* SenkoWatchRowStyle.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B021 /* SenkoWatchRowStyle.swift (Watch) */; };
+		C5100000000000000000B022 /* SenkoWatchLabels.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B022 /* SenkoWatchLabels.swift (Watch) */; };
+		C5100000000000000000B023 /* SenkoWatchSurface.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B023 /* SenkoWatchSurface.swift (Watch) */; };
+		C5100000000000000000B030 /* SenkoSpinner.swift (Watch) in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000B030 /* SenkoSpinner.swift (Watch) */; };
 		C5100000000000000000000B /* WatchReplyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5000000000000000000000B /* WatchReplyView.swift */; };
 		C51000000000000000000005 /* SenkoWatchProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = C50000000000000000000003 /* SenkoWatchProtocol.swift */; };
 		C51000000000000000000008 /* WatchIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C50000000000000000000008 /* WatchIntents.swift */; };
@@ -921,6 +936,21 @@ C7AD00000000000000000007 = {isa = PBXContainerItemProxy; containerPortal = E5100
 		C50000000000000000000003 /* SenkoWatchProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoWatchProtocol.swift; path = Shared/SenkoWatchProtocol.swift; sourceTree = SOURCE_ROOT; };
 		C50000000000000000000004 /* SenkoWatchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoWatchBridge.swift; path = Agent/SenkoWatchBridge.swift; sourceTree = SOURCE_ROOT; };
 		C5000000000000000000000A /* SenkoWatchProjection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoWatchProjection.swift; path = Agent/SenkoWatchProjection.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B001 /* SenkoColor.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoColor.swift; path = SenkoStyle/Tokens/SenkoColor.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B002 /* SenkoType.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoType.swift; path = SenkoStyle/Tokens/SenkoType.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B003 /* SenkoSpace.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoSpace.swift; path = SenkoStyle/Tokens/SenkoSpace.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B004 /* SenkoRadius.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoRadius.swift; path = SenkoStyle/Tokens/SenkoRadius.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B005 /* SenkoBorder.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoBorder.swift; path = SenkoStyle/Tokens/SenkoBorder.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B006 /* SenkoOpacity.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoOpacity.swift; path = SenkoStyle/Tokens/SenkoOpacity.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B007 /* SenkoIconSize.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoIconSize.swift; path = SenkoStyle/Tokens/SenkoIconSize.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B008 /* SenkoControl.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoControl.swift; path = SenkoStyle/Tokens/SenkoControl.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B009 /* SenkoElevation.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoElevation.swift; path = SenkoStyle/Tokens/SenkoElevation.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B00A /* SenkoMark.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoMark.swift; path = SenkoStyle/Components/SenkoMark.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B020 /* SenkoWatchButtonStyle.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoWatchButtonStyle.swift; path = SenkoStyle/Watch/SenkoWatchButtonStyle.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B021 /* SenkoWatchRowStyle.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoWatchRowStyle.swift; path = SenkoStyle/Watch/SenkoWatchRowStyle.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B022 /* SenkoWatchLabels.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoWatchLabels.swift; path = SenkoStyle/Watch/SenkoWatchLabels.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B023 /* SenkoWatchSurface.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoWatchSurface.swift; path = SenkoStyle/Watch/SenkoWatchSurface.swift; sourceTree = SOURCE_ROOT; };
+		C5000000000000000000B030 /* SenkoSpinner.swift (Watch) */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SenkoSpinner.swift; path = SenkoStyle/Components/SenkoSpinner.swift; sourceTree = SOURCE_ROOT; };
 		C5000000000000000000000B /* WatchReplyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WatchReplyView.swift; path = SenkoWatch/WatchReplyView.swift; sourceTree = SOURCE_ROOT; };
 		C50000000000000000000008 /* WatchIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WatchIntents.swift; path = SenkoWatch/WatchIntents.swift; sourceTree = SOURCE_ROOT; };
 		C5000000000000000000A000 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = "SenkoWatch/en.lproj/AppShortcuts.strings"; sourceTree = SOURCE_ROOT; };
@@ -1663,6 +1693,21 @@ C7AD00000000000000000005 = {isa = PBXFrameworksBuildPhase; buildActionMask = 214
 				C50000000000000000000004 /* SenkoWatchBridge.swift */,
 				C5000000000000000000000A /* SenkoWatchProjection.swift */,
 				C5000000000000000000000B /* WatchReplyView.swift */,
+				C5000000000000000000B030 /* SenkoSpinner.swift (Watch) */,
+				C5000000000000000000B023 /* SenkoWatchSurface.swift (Watch) */,
+				C5000000000000000000B022 /* SenkoWatchLabels.swift (Watch) */,
+				C5000000000000000000B021 /* SenkoWatchRowStyle.swift (Watch) */,
+				C5000000000000000000B020 /* SenkoWatchButtonStyle.swift (Watch) */,
+				C5000000000000000000B00A /* SenkoMark.swift (Watch) */,
+				C5000000000000000000B009 /* SenkoElevation.swift (Watch) */,
+				C5000000000000000000B008 /* SenkoControl.swift (Watch) */,
+				C5000000000000000000B007 /* SenkoIconSize.swift (Watch) */,
+				C5000000000000000000B006 /* SenkoOpacity.swift (Watch) */,
+				C5000000000000000000B005 /* SenkoBorder.swift (Watch) */,
+				C5000000000000000000B004 /* SenkoRadius.swift (Watch) */,
+				C5000000000000000000B003 /* SenkoSpace.swift (Watch) */,
+				C5000000000000000000B002 /* SenkoType.swift (Watch) */,
+				C5000000000000000000B001 /* SenkoColor.swift (Watch) */,
 				C50000000000000000000008 /* WatchIntents.swift */,
 				C50000000000000000000009 /* AppShortcuts.strings */,
 				C50000000000000000000006 /* Assets.xcassets */,
@@ -3162,6 +3207,21 @@ C7AD00000000000000000006 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147
 				C51000000000000000000003 /* SenkoWatchProtocol.swift in Sources */,
 				C51000000000000000000008 /* WatchIntents.swift in Sources */,
 				C5100000000000000000000B /* WatchReplyView.swift in Sources */,
+				C5100000000000000000B030 /* SenkoSpinner.swift (Watch) in Sources */,
+				C5100000000000000000B023 /* SenkoWatchSurface.swift (Watch) in Sources */,
+				C5100000000000000000B022 /* SenkoWatchLabels.swift (Watch) in Sources */,
+				C5100000000000000000B021 /* SenkoWatchRowStyle.swift (Watch) in Sources */,
+				C5100000000000000000B020 /* SenkoWatchButtonStyle.swift (Watch) in Sources */,
+				C5100000000000000000B00A /* SenkoMark.swift (Watch) in Sources */,
+				C5100000000000000000B009 /* SenkoElevation.swift (Watch) in Sources */,
+				C5100000000000000000B008 /* SenkoControl.swift (Watch) in Sources */,
+				C5100000000000000000B007 /* SenkoIconSize.swift (Watch) in Sources */,
+				C5100000000000000000B006 /* SenkoOpacity.swift (Watch) in Sources */,
+				C5100000000000000000B005 /* SenkoBorder.swift (Watch) in Sources */,
+				C5100000000000000000B004 /* SenkoRadius.swift (Watch) in Sources */,
+				C5100000000000000000B003 /* SenkoSpace.swift (Watch) in Sources */,
+				C5100000000000000000B002 /* SenkoType.swift (Watch) in Sources */,
+				C5100000000000000000B001 /* SenkoColor.swift (Watch) in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
