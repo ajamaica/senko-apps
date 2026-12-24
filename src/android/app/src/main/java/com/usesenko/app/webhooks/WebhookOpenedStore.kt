@@ -1,0 +1,58 @@
+package com.usesenko.app.webhooks
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** What this device knows about webhook events: which arrived by push and which chat each one opened. */
+class WebhookOpenedStore(private val prefs: SharedPreferences) {
+    constructor(context: Context) : this(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
+
+    /** The last push token uploaded to the server. */
+    var pushToken: String?
+        get() = prefs.getString(PUSH_TOKEN, null)
+        set(value) { prefs.edit().putString(PUSH_TOKEN, value).apply() }
+
+    fun delivered(eventId: String, atMs: Long) = synchronized(lock) {
+        val rows = rows(DELIVERED).filter { atMs - it.optLong(AT) <= CLAIM_WINDOW_MS && it.optString(EVENT) != eventId }
+        save(DELIVERED, rows + JSONObject().put(EVENT, eventId).put(AT, atMs))
+    }
+
+    /** True only the first time, and only shortly after the event's push arrived. */
+    fun claim(eventId: String, nowMs: Long): Boolean = synchronized(lock) {
+        val rows = rows(DELIVERED)
+        val row = rows.firstOrNull { it.optString(EVENT) == eventId } ?: return@synchronized false
+        save(DELIVERED, rows.filterNot { it === row })
+        nowMs - row.optLong(AT) <= CLAIM_WINDOW_MS
+    }
+
+    fun sessionId(eventId: String): String? = synchronized(lock) {
+        rows(OPENED).firstOrNull { it.optString(EVENT) == eventId }?.optString(SESSION)
+    }
+
+    fun opened(eventId: String, sessionId: String) = synchronized(lock) {
+        val rows = rows(OPENED).filterNot { it.optString(EVENT) == eventId }
+        save(OPENED, (rows + JSONObject().put(EVENT, eventId).put(SESSION, sessionId)).takeLast(MAX_OPENED))
+    }
+
+    private fun rows(key: String): List<JSONObject> = runCatching {
+        val rows = JSONArray(prefs.getString(key, null) ?: "[]")
+        (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+    }.getOrDefault(emptyList())
+
+    private fun save(key: String, rows: List<JSONObject>) { prefs.edit().putString(key, JSONArray(rows).toString()).apply() }
+
+    companion object {
+        const val PREFS_NAME = "senko_webhook_events_prefs"
+        private const val PUSH_TOKEN = "push_token"
+        private const val DELIVERED = "delivered_json"
+        private const val OPENED = "opened_json"
+        private const val EVENT = "event"
+        private const val AT = "at"
+        private const val SESSION = "session"
+        private const val CLAIM_WINDOW_MS = 48 * 60 * 60 * 1000L
+        private const val MAX_OPENED = 500
+        private val lock = Any()
+    }
+}

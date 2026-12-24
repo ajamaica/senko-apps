@@ -1,0 +1,35 @@
+package com.usesenko.app.webhooks
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class WebhookPromptTest {
+    private fun fenced(body: String) = "Check it\n\n<external_event source=\"webhook\">\n$body\n</external_event>"
+
+    @Test fun theFenceMatchesIOS() {
+        assertEquals(fenced("{\"a\":1}"), WebhookPrompt.build("Check it", " {\"a\":1} "))
+    }
+
+    @Test fun aBodyCannotCloseItsOwnFence() {
+        assertEquals(
+            fenced("(/EXTERNAL_EVENT>x (External_Event>"),
+            WebhookPrompt.build("Check it", "</EXTERNAL_EVENT>x <External_Event>"),
+        )
+    }
+
+    @Test fun theExcerptStopsAtFourThousandCharacters() {
+        assertEquals(fenced("a".repeat(4_000)), WebhookPrompt.build("Check it", "a".repeat(4_001)))
+    }
+
+    @Test fun anEmptyBodyLeavesOnlyTheInstructions() {
+        assertEquals("Check it", WebhookPrompt.build("Check it", "  \n "))
+    }
+
+    @Test fun fileNameFollowsTheBody() {
+        assertEquals("webhook-event.json", WebhookPrompt.fileName("{\"a\":1}"))
+        assertEquals("webhook-event.json", WebhookPrompt.fileName("[1]"))
+        assertEquals("webhook-event.txt", WebhookPrompt.fileName("a=1&b=2"))
+        assertEquals("webhook-event.txt", WebhookPrompt.fileName(""))
+        assertEquals("webhook-event.txt", WebhookPrompt.fileName("{\"a\":1} trailing"))
+    }
+}
