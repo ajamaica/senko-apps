@@ -430,6 +430,17 @@
         }
       }
     },
+    "%@ is typing…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is typing…"
+          }
+        }
+      }
+    },
     "%@ isn’t installed on %@, or its login PATH doesn’t reach it. Install it there, then check again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1885,6 +1896,40 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld 則提示"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld of 8 people" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of 8 people"
+          }
+        }
+      }
+    },
+    "%lld people" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld person"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld people"
                 }
               }
             }
@@ -4133,6 +4178,17 @@
         }
       }
     },
+    "A link made earlier still works for %@. Links can't be shown again, and a new link stops the earlier one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A link made earlier still works for %@. Links can't be shown again, and a new link stops the earlier one."
+          }
+        }
+      }
+    },
     "A merge was started outside Senko. Its parents aren’t used: discard its state, then commit." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6278,6 +6334,17 @@
         }
       }
     },
+    "Another cat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another cat"
+          }
+        }
+      }
+    },
     "Another change or a save is under way, so nothing was changed. Try again in a moment." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6560,6 +6627,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此專案的另一個伺服器正在啟動。請在它啟動後再試一次。"
+          }
+        }
+      }
+    },
+    "Anyone with this link can join for the next %@. Up to 8 people fit in a chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anyone with this link can join for the next %@. Up to 8 people fit in a chat."
           }
         }
       }
@@ -8562,6 +8640,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "變更：%lld"
+          }
+        }
+      }
+    },
+    "Chat with up to 8 people. Everyone gets a cat name and picture just for this chat, and anyone can ask Senko." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chat with up to 8 people. Everyone gets a cat name and picture just for this chat, and anyone can ask Senko."
           }
         }
       }
@@ -14425,6 +14514,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在把專案複製到 %1$@… %2$@ / %3$@"
+          }
+        }
+      }
+    },
+    "Couldn't reach Senko. Check your connection and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't reach Senko. Check your connection and try again."
           }
         }
       }
@@ -24901,6 +25001,17 @@
         }
       }
     },
+    "Earlier messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Earlier messages"
+          }
+        }
+      }
+    },
     "Edit run command" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28476,6 +28587,17 @@
         }
       }
     },
+    "Group chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Group chat"
+          }
+        }
+      }
+    },
     "Hint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -29759,6 +29881,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "資訊"
+          }
+        }
+      }
+    },
+    "Invitation link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation link"
+          }
+        }
+      }
+    },
+    "Invite people" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite people"
+          }
+        }
+      }
+    },
+    "Invited by %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invited by %@"
           }
         }
       }
@@ -31479,6 +31634,50 @@
         }
       }
     },
+    "Join chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join chat"
+          }
+        }
+      }
+    },
+    "Join group chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join group chat"
+          }
+        }
+      }
+    },
+    "Join my group chat in Senko. The link works for 24 hours." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join my group chat in Senko. The link works for 24 hours."
+          }
+        }
+      }
+    },
+    "Join with a link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Join with a link"
+          }
+        }
+      }
+    },
     "Key now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -32194,6 +32393,28 @@
         }
       }
     },
+    "Leave chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave chat"
+          }
+        }
+      }
+    },
+    "Leave this group chat?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave this group chat?"
+          }
+        }
+      }
+    },
     "Length (duration)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -32333,6 +32554,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "時長"
+          }
+        }
+      }
+    },
+    "Link copied" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link copied"
+          }
+        }
+      }
+    },
+    "Link works for %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link works for %@"
           }
         }
       }
@@ -33767,6 +34010,39 @@
         }
       }
     },
+    "Make a link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make a link"
+          }
+        }
+      }
+    },
+    "Make a link and send it to the people you want here. It works for 24 hours." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make a link and send it to the people you want here. It works for 24 hours."
+          }
+        }
+      }
+    },
+    "Make a new link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Make a new link"
+          }
+        }
+      }
+    },
     "Make target: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34478,6 +34754,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "消息"
+          }
+        }
+      }
+    },
+    "Message everyone…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message everyone…"
           }
         }
       }
@@ -35908,6 +36195,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增建置機器"
+          }
+        }
+      }
+    },
+    "New group chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New group chat"
           }
         }
       }
@@ -38057,6 +38355,17 @@
         }
       }
     },
+    "Not sent" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent"
+          }
+        }
+      }
+    },
     "Not started" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39630,6 +39939,17 @@
         }
       }
     },
+    "Only for this chat. Other people never see your account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only for this chat. Other people never see your account."
+          }
+        }
+      }
+    },
     "Only part of the outline is shown." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -39912,6 +40232,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "僅顯示前面的問題。"
+          }
+        }
+      }
+    },
+    "Only the person who started the chat can do that." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the person who started the chat can do that."
           }
         }
       }
@@ -40774,6 +41105,17 @@
         }
       }
     },
+    "Optional. Anyone in the chat can change it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional. Anyone in the chat can change it."
+          }
+        }
+      }
+    },
     "Outside the project" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41485,6 +41827,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "父提交"
+          }
+        }
+      }
+    },
+    "People in this chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "People in this chat"
           }
         }
       }
@@ -45489,6 +45842,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "遠端的分支"
+          }
+        }
+      }
+    },
+    "Remove %@?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove %@?"
           }
         }
       }
@@ -51499,6 +51863,17 @@
         }
       }
     },
+    "Senko is working for %@…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko is working for %@…"
+          }
+        }
+      }
+    },
     "Senko wants to make this commit" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -52929,6 +53304,39 @@
         }
       }
     },
+    "Several people are typing…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Several people are typing…"
+          }
+        }
+      }
+    },
+    "Share a link that works for 24 hours. Up to 8 people can chat here, each with a cat name and picture just for this chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share a link that works for 24 hours. Up to 8 people can chat here, each with a cat name and picture just for this chat."
+          }
+        }
+      }
+    },
+    "Share link" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share link"
+          }
+        }
+      }
+    },
     "Show apps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53072,6 +53480,138 @@
         }
       }
     },
+    "Someone in this chat already has that name." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Someone in this chat already has that name."
+          }
+        }
+      }
+    },
+    "Someone who left" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Someone who left"
+          }
+        }
+      }
+    },
+    "Start a new chat instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start a new chat instead"
+          }
+        }
+      }
+    },
+    "Start group chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start group chat"
+          }
+        }
+      }
+    },
+    "Started the chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Started the chat"
+          }
+        }
+      }
+    },
+    "That was fast. Wait a moment and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That was fast. Wait a moment and try again."
+          }
+        }
+      }
+    },
+    "The invitation link stops working too, so they can't come back with it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The invitation link stops working too, so they can't come back with it."
+          }
+        }
+      }
+    },
+    "The server keeps the messages so everyone can read them. They are not end-to-end encrypted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The server keeps the messages so everyone can read them. They are not end-to-end encrypted."
+          }
+        }
+      }
+    },
+    "This group chat is full. A group chat holds 8 people." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This group chat is full. A group chat holds 8 people."
+          }
+        }
+      }
+    },
+    "This group chat is no longer here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This group chat is no longer here."
+          }
+        }
+      }
+    },
+    "This invitation no longer works. Ask for a new link." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This invitation no longer works. Ask for a new link."
+          }
+        }
+      }
+    },
+    "This is not a Senko invitation link." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is not a Senko invitation link."
+          }
+        }
+      }
+    },
     "Unpin widget" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53211,6 +53751,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消釘選小工具"
+          }
+        }
+      }
+    },
+    "Unread group chat messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unread group chat messages"
+          }
+        }
+      }
+    },
+    "Use a name of 1 to 40 characters." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a name of 1 to 40 characters."
+          }
+        }
+      }
+    },
+    "Use a title of 1 to 60 characters on one line." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a title of 1 to 60 characters on one line."
           }
         }
       }
@@ -91985,6 +92558,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已取消釘選小工具"
+          }
+        }
+      }
+    },
+    "You are in 50 group chats. Leave one to join another." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You are in 50 group chats. Leave one to join another."
+          }
+        }
+      }
+    },
+    "You stop getting its messages. If you are the last person here, the chat and its messages are deleted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You stop getting its messages. If you are the last person here, the chat and its messages are deleted."
+          }
+        }
+      }
+    },
+    "You · started the chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You · started the chat"
+          }
+        }
+      }
+    },
+    "You: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You: %@"
+          }
+        }
+      }
+    },
+    "Your name in this chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your name in this chat"
           }
         }
       }
@@ -163784,6 +164412,17 @@
       }
     }
   },
+    "asked by %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "asked by %@"
+          }
+        }
+      }
+    },
     "identity_intro_title_idea": {
     "comment": "Native onboarding identity, adapted from approved campaign copy.",
     "extractionState": "manual",
