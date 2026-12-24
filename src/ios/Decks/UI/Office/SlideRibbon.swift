@@ -105,6 +105,7 @@ enum SlideRibbon {
         case font, character, paragraph, clipboard, slides, arrange, tools, insert, graphics, media, symbols, themes, customize
         case master, transition, animation, start, setup, comments, proofing, views, show, text, style, size, accessibility
         case adjust, cells, rowsColumns = "rowscolumns", merge, distribute, chart
+        case editing, compare, guides, diagram, links, pictureStyles = "picturestyles", alignment
     }
 
     /// How the view draws a tool and what a tap does.
@@ -115,7 +116,8 @@ enum SlideRibbon {
         case run
         /// A menu of related commands (Paste ▾, Arrange ▾, Line Spacing ▾, Background ▾, …).
         case menu
-        /// A menu of every catalog entry of its command (Shape Effects: Glow, Custom shadow, Reset).
+        /// A menu of every catalog entry of its commands, in catalog order (Shape Effects: Glow, Custom shadow, Reset;
+        /// SmartArt: its eleven commands).
         case entries
         /// Opens the catalog's typed form for its command.
         case form
@@ -139,10 +141,18 @@ enum SlideRibbon {
         case edit
         case swatch(SlideSwatches.Kind)
         case gallery(SlideGallery)
+        /// The Find and Replace sheet.
+        case find
+        /// Picks a presentation, then the Reuse Slides sheet.
+        case reuse
+        /// Picks photos, then the Photo Album sheet.
+        case album
+        /// The Compare sheet: on the running review, else after picking the file to compare with.
+        case compare
     }
 
     enum Tool: String, CaseIterable, Hashable {
-        case font, size, grow, shrink, bold, italic, underline, strike, color, highlight, clearFormat = "clearformat", bullets, numbering, outdent, indent, alignLeft = "alignleft", alignCenter = "aligncenter", alignRight = "alignright", justify, lineSpacing = "linespacing", cut, copy, paste, painter, newSlide = "newslide", layout, duplicateSlide = "duplicateslide", deleteSlide = "deleteslide", hideSlide = "hideslide", arrange, moreTools = "moretools", textBox = "textbox", shape, picture, table, chart, smartArt = "smartart", wordArt = "wordart", media, link, symbol, dateTime = "datetime", slideNumber = "slidenumber", theme, colors, fonts, background, slideSize = "slidesize", headerFooter = "headerfooter", slideMaster = "slidemaster", transition, transitionOptions = "transitionoptions", transitionTiming = "transitiontiming", applyAll = "applyall", animation, animationOptions = "animationoptions", animationTiming = "animationtiming", animationPainter = "animationpainter", animationOrder = "animationorder", playStart = "playstart", playCurrent = "playcurrent", rehearse, customShows = "customshows", setupShow = "setupshow", newComment = "newcomment", showComments = "showcomments", reply, resolve, deleteComment = "deletecomment", spelling, accessibility, normal, outline, sorter, notesPage = "notespage", reading, ruler, gridlines, guides, notes, grayscale, objects, editText = "edittext", fill, line, effects, quickStyle = "quickstyle", position, altText = "alttext", crop, corrections, resetPicture = "resetpicture", replacePicture = "replacepicture", playback, editCells = "editcells", insertAbove = "insertabove", insertBelow = "insertbelow", insertLeft = "insertleft", insertRight = "insertright", deleteRows = "deleterows", deleteColumns = "deletecolumns", merge, split, tableStyle = "tablestyle", shading, tableOptions = "tableoptions", distributeRows = "distributerows", distributeColumns = "distributecolumns", chartType = "charttype", chartData = "chartdata", chartOptions = "chartoptions"
+        case font, size, grow, shrink, bold, italic, underline, strike, color, highlight, clearFormat = "clearformat", bullets, numbering, outdent, indent, alignLeft = "alignleft", alignCenter = "aligncenter", alignRight = "alignright", justify, lineSpacing = "linespacing", cut, copy, paste, painter, newSlide = "newslide", layout, duplicateSlide = "duplicateslide", deleteSlide = "deleteslide", hideSlide = "hideslide", arrange, moreTools = "moretools", textBox = "textbox", shape, picture, table, chart, smartArt = "smartart", wordArt = "wordart", media, link, symbol, dateTime = "datetime", slideNumber = "slidenumber", theme, colors, fonts, background, slideSize = "slidesize", headerFooter = "headerfooter", slideMaster = "slidemaster", transition, transitionOptions = "transitionoptions", transitionTiming = "transitiontiming", applyAll = "applyall", animation, animationOptions = "animationoptions", animationTiming = "animationtiming", animationPainter = "animationpainter", animationOrder = "animationorder", playStart = "playstart", playCurrent = "playcurrent", rehearse, customShows = "customshows", setupShow = "setupshow", newComment = "newcomment", showComments = "showcomments", reply, resolve, deleteComment = "deletecomment", spelling, accessibility, normal, outline, sorter, notesPage = "notespage", reading, ruler, gridlines, guides, notes, grayscale, objects, editText = "edittext", fill, line, effects, quickStyle = "quickstyle", position, altText = "alttext", crop, corrections, resetPicture = "resetpicture", replacePicture = "replacepicture", playback, editCells = "editcells", insertAbove = "insertabove", insertBelow = "insertbelow", insertLeft = "insertleft", insertRight = "insertright", deleteRows = "deleterows", deleteColumns = "deletecolumns", merge, split, tableStyle = "tablestyle", shading, tableOptions = "tableoptions", distributeRows = "distributerows", distributeColumns = "distributecolumns", chartType = "charttype", chartData = "chartdata", chartOptions = "chartoptions", find, reuseSlides = "reuseslides", icons, photoAlbum = "photoalbum", zoom, action, variants, themeEffects = "themeeffects", designIdeas = "designideas", browseTheme = "browsetheme", transitionSound = "transitionsound", previousComment = "previouscomment", nextComment = "nextcomment", compare, guidelines, textTransform = "texttransform", diagram, pictureStyle = "picturestyle", recolor, artistic, removeBackground = "removebackground", transparentColor = "transparentcolor", compress, borders, cellAlign = "cellalign", cellMargins = "cellmargins"
 
         var id: String { "slides.ribbon." + rawValue }
         var commands: [String] { SlideRibbon.specs[self]!.commands }
@@ -275,6 +285,32 @@ enum SlideRibbon {
         .chartType: Spec(labelled, ["chart.type"], .form),
         .chartData: Spec(labelled, ["chart.data"], .form),
         .chartOptions: Spec(labelled, ["chart.options"], .form),
+        .find: Spec(labelled, ["text.replace"], .find, native: ["ui.find"]),
+        .reuseSlides: Spec(labelled, [], .reuse, native: ["slide.reuseList", "slide.reuse"]),
+        .icons: Spec(labelled, ["insert.icon"], .gallery(.icons), native: ["ui.icons"]),
+        .photoAlbum: Spec(labelled, [], .album, native: ["insert.photoAlbum"]),
+        .zoom: Spec(labelled, ["insert.zoom"], .entries),
+        .action: Spec(labelled, ["shape.action"], .form),
+        .variants: Spec(labelled, ["design.variant"], .gallery(.variants)),
+        .themeEffects: Spec(labelled, ["design.effects"], .form),
+        .designIdeas: Spec(labelled, ["design.applyIdea"], .form),
+        .browseTheme: Spec(labelled, [], .importer, native: ["design.browseTheme"]),
+        .transitionSound: Spec(labelled, ["transition.sound"], .entries),
+        .previousComment: Spec(labelled, ["comment.prev"], .run),
+        .nextComment: Spec(labelled, ["comment.next"], .run),
+        .compare: Spec(labelled, [], .compare, native: ["review.compare", "review.revisions", "review.accept", "review.reject", "review.endCompare"]),
+        .guidelines: Spec(labelled, ["guide.add", "guide.move", "guide.delete"], .entries),
+        .textTransform: Spec(labelled, ["format.textWarp"], .form),
+        .diagram: Spec(labelled, ["smartArt.setNodes", "smartArt.addNode", "smartArt.removeNode", "smartArt.promote", "smartArt.demote", "smartArt.layout", "smartArt.style", "smartArt.colors", "smartArt.fromText", "smartArt.toText", "smartArt.toShapes"], .entries),
+        .pictureStyle: Spec(labelled, ["picture.style"], .form),
+        .recolor: Spec(labelled, ["picture.recolor"], .form),
+        .artistic: Spec(labelled, ["picture.artisticEffect"], .form),
+        .removeBackground: Spec(labelled, ["picture.removeBackground"], .form),
+        .transparentColor: Spec(labelled, ["picture.transparentColor"], .entries),
+        .compress: Spec(labelled, ["picture.compress"], .form),
+        .borders: Spec(labelled, ["table.borders"], .entries),
+        .cellAlign: Spec(labelled, ["table.cellAlign"], .form),
+        .cellMargins: Spec(labelled, ["table.cellMargins"], .entries),
     ]
 
     static let tabs: [(tab: Tab, groups: [(group: Group, tools: [Tool])])] = [
@@ -283,25 +319,26 @@ enum SlideRibbon {
             (.character, [.bold, .italic, .underline, .strike, .color, .highlight, .clearFormat]),
             (.paragraph, [.bullets, .numbering, .outdent, .indent, .alignLeft, .alignCenter, .alignRight, .justify, .lineSpacing]),
             (.clipboard, [.cut, .copy, .paste, .painter]),
-            (.slides, [.newSlide, .layout, .duplicateSlide, .deleteSlide]),
+            (.slides, [.newSlide, .layout, .duplicateSlide, .deleteSlide, .reuseSlides]),
             (.arrange, [.arrange]),
+            (.editing, [.find]),
             (.tools, [.moreTools]),
         ]),
         (.insert, [
             (.insert, [.textBox, .shape, .picture, .table, .chart]),
-            (.graphics, [.smartArt, .wordArt]),
-            (.media, [.media]),
-            (.symbols, [.link, .symbol, .dateTime, .slideNumber]),
+            (.graphics, [.smartArt, .wordArt, .icons]),
+            (.media, [.media, .photoAlbum]),
+            (.symbols, [.link, .action, .zoom, .symbol, .dateTime, .slideNumber]),
             (.tools, [.moreTools]),
         ]),
         (.design, [
-            (.themes, [.theme, .colors, .fonts]),
-            (.customize, [.background, .slideSize, .headerFooter]),
+            (.themes, [.theme, .variants, .colors, .fonts, .themeEffects, .browseTheme]),
+            (.customize, [.designIdeas, .background, .slideSize, .headerFooter]),
             (.master, [.slideMaster]),
             (.tools, [.moreTools]),
         ]),
         (.animate, [
-            (.transition, [.transition, .transitionOptions, .transitionTiming, .applyAll]),
+            (.transition, [.transition, .transitionOptions, .transitionTiming, .transitionSound, .applyAll]),
             (.animation, [.animation, .animationOptions, .animationTiming, .animationPainter, .animationOrder]),
             (.tools, [.moreTools]),
         ]),
@@ -311,26 +348,32 @@ enum SlideRibbon {
             (.tools, [.moreTools]),
         ]),
         (.review, [
-            (.comments, [.newComment, .showComments, .reply, .resolve, .deleteComment]),
-            (.proofing, [.spelling, .accessibility]),
+            (.comments, [.newComment, .showComments, .previousComment, .nextComment, .reply, .resolve, .deleteComment]),
+            (.proofing, [.spelling, .accessibility, .find]),
+            (.compare, [.compare]),
             (.tools, [.moreTools]),
         ]),
         (.view, [
             (.views, [.normal, .outline, .sorter, .notesPage, .reading]),
             (.show, [.ruler, .gridlines, .guides, .notes, .grayscale, .objects]),
+            (.guides, [.guidelines]),
             (.master, [.slideMaster]),
             (.tools, [.moreTools]),
         ]),
         (.shape, [
-            (.text, [.editText]),
+            (.text, [.editText, .textTransform]),
             (.style, [.fill, .line, .effects, .quickStyle]),
             (.arrange, [.arrange]),
             (.size, [.position]),
+            (.diagram, [.diagram]),
+            (.links, [.action]),
             (.accessibility, [.altText]),
             (.tools, [.moreTools]),
         ]),
         (.picture, [
-            (.adjust, [.crop, .corrections, .resetPicture, .replacePicture]),
+            (.adjust, [.crop, .corrections, .recolor, .artistic, .removeBackground, .transparentColor, .resetPicture, .replacePicture]),
+            (.pictureStyles, [.pictureStyle]),
+            (.size, [.compress]),
             (.media, [.playback]),
             (.accessibility, [.altText]),
             (.arrange, [.arrange]),
@@ -340,7 +383,8 @@ enum SlideRibbon {
             (.cells, [.editCells]),
             (.rowsColumns, [.insertAbove, .insertBelow, .insertLeft, .insertRight, .deleteRows, .deleteColumns]),
             (.merge, [.merge, .split]),
-            (.style, [.tableStyle, .shading, .tableOptions]),
+            (.style, [.tableStyle, .shading, .borders, .tableOptions]),
+            (.alignment, [.cellAlign, .cellMargins]),
             (.distribute, [.distributeRows, .distributeColumns]),
             (.tools, [.moreTools]),
         ]),
@@ -374,23 +418,24 @@ enum SlideRibbon {
     static func phoneRows(_ tab: SlidesFormatTab) -> [[Tool]] {
         switch tab {
         case .text: [[.font, .size], [.bold, .italic, .underline, .strike], [.color, .highlight, .clearFormat], [.alignLeft, .alignCenter, .alignRight, .justify], [.bullets, .numbering, .outdent, .indent], [.grow, .shrink, .lineSpacing], [.editText]]
-        case .shape: [[.fill], [.line], [.effects, .quickStyle], [.altText]]
+        case .shape: [[.fill], [.line], [.effects, .quickStyle], [.textTransform, .diagram], [.action, .altText]]
         case .arrange: [[.arrange], [.position]]
-        case .table: [[.editCells], [.insertAbove, .insertBelow, .insertLeft, .insertRight], [.deleteRows, .deleteColumns], [.merge, .split], [.tableStyle, .shading, .tableOptions], [.distributeRows, .distributeColumns]]
-        case .picture: [[.crop, .corrections, .resetPicture, .replacePicture], [.playback], [.altText]]
+        case .table: [[.editCells], [.insertAbove, .insertBelow, .insertLeft, .insertRight], [.deleteRows, .deleteColumns], [.merge, .split], [.tableStyle, .shading, .tableOptions], [.borders, .cellAlign, .cellMargins], [.distributeRows, .distributeColumns]]
+        case .picture: [[.crop, .corrections, .resetPicture, .replacePicture], [.pictureStyle, .recolor, .artistic], [.removeBackground, .transparentColor, .compress], [.playback], [.altText]]
         case .chart: [[.chartType, .chartData, .chartOptions]]
-        case .slide: [[.newSlide, .layout], [.duplicateSlide, .hideSlide, .deleteSlide], [.background]]
-        case .design: [[.theme, .colors, .fonts], [.slideSize, .headerFooter]]
-        case .animate: [[.transition, .transitionOptions, .transitionTiming, .applyAll], [.animation, .animationOptions, .animationTiming]]
+        case .slide: [[.newSlide, .layout], [.duplicateSlide, .hideSlide, .deleteSlide], [.reuseSlides], [.background]]
+        case .design: [[.theme, .variants, .colors, .fonts], [.themeEffects, .designIdeas, .browseTheme], [.slideSize, .headerFooter]]
+        case .animate: [[.transition, .transitionOptions, .transitionTiming, .applyAll], [.transitionSound], [.animation, .animationOptions, .animationTiming]]
         }
     }
 
-    /// The phone ⋯ menu's Review items (no ribbon on a phone): each opens the review sheet on its native query.
-    /// Pinned by ribbon-cases.json `phoneMenu`. Android twin: SlideRibbon.PHONE_MENU.
-    static let phoneMenu: [Tool] = [.showComments, .spelling, .accessibility]
+    /// The phone ⋯ menu's Review items (no ribbon on a phone): Find and Replace, the review sheet on a native query
+    /// (comments, spelling, accessibility) and Compare. Pinned by ribbon-cases.json `phoneMenu`. Android twin:
+    /// SlideRibbon.PHONE_MENU.
+    static let phoneMenu: [Tool] = [.find, .showComments, .spelling, .accessibility, .compare]
 
     /// The + grid (spec §4.3): the Insert tab's tiles, then More Tools.
-    static let insertGrid: [Tool] = [.textBox, .shape, .picture, .table, .chart, .smartArt, .wordArt, .media, .link, .symbol, .dateTime, .slideNumber, .moreTools]
+    static let insertGrid: [Tool] = [.textBox, .shape, .picture, .table, .chart, .smartArt, .wordArt, .media, .link, .symbol, .dateTime, .slideNumber, .icons, .photoAlbum, .action, .zoom, .moreTools]
 
     /// Arrange ▾'s items, in order; align and distribute open their forms (they have fields).
     static let arrangeItems: [(id: String, command: String)] = [
@@ -404,6 +449,8 @@ enum SlideRibbon {
     static let nativeIDs: Set<String> = [
         "insert.picture", "insert.audio", "insert.video", "picture.change", "media.relink", "media.gifPlay",
         "comment.list", "review.spelling", "review.accessibility", "ui.textDraft", "ui.table",
+        "ui.find", "ui.icons", "slide.reuseList", "slide.reuse", "insert.photoAlbum", "design.browseTheme",
+        "review.compare", "review.revisions", "review.accept", "review.reject", "review.endCompare",
     ]
 
     /// A state control's state: the toggles and the alignment buttons; nil for anything else.

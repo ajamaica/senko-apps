@@ -73,12 +73,23 @@ struct SlidesMoreTools: View {
 
     private func row(_ entry: SlideMoreTools.Entry) -> some View {
         let enabled = model.enabled(entry.command)
-        let reason = model.snapshot?.commands.array.first { $0["id"].text == entry.command }?["disabled_reason"].text ?? ""
+        // The engine's reason in the app language; the ones the app has words for are written under the row.
+        let raw = SlideDisabledReasons.reason(entry.command, in: model.snapshot?.commands ?? .null)
+        let reason = SlideDisabledReasons.shown(raw)
+        let written = !enabled && SlideDisabledReasons.known(raw)
         // Only a row that opens a form carries a chevron; Cut or Copy run at once (S4 critique #11).
         let opensForm = SlideMoreTools.showsChevron(SlideMoreTools.control(entry, in: catalog))
         return Button { open(entry) } label: {
             HStack {
-                Text(entry.label).senkoType(.headline, plain: true).foregroundStyle(enabled ? SenkoColor.ink : SenkoColor.secondary)
+                VStack(alignment: .leading, spacing: SenkoSpace.s2) {
+                    Text(entry.label).senkoType(.headline, plain: true).foregroundStyle(enabled ? SenkoColor.ink : SenkoColor.secondary)
+                    if written {
+                        Text(verbatim: reason).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier(entry.id + ".reason")
+                    }
+                }
+                .padding(.vertical, written ? SenkoSpace.s8 : SenkoSpace.s0)
                 Spacer(minLength: 8)
                 if opensForm { Image(systemName: "chevron.forward").senkoIcon(SenkoIconSize.small).foregroundStyle(SenkoColor.secondary) }
             }
@@ -91,7 +102,7 @@ struct SlidesMoreTools: View {
         // Docs-tight rows: the 44-point target without the inset list's extra padding.
         .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
         .listRowBackground(SenkoColor.raised)
-        .accessibilityHint(enabled ? "" : reason)
+        .accessibilityHint(enabled || written ? "" : reason)
         .accessibilityIdentifier(entry.id)
     }
 

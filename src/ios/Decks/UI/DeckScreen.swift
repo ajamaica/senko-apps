@@ -126,6 +126,7 @@ struct DeckScreen: View {
     @State private var moreToolsGroup: String?
     /// The review sheet the phone ⋯ menu asked for (its native query): phones have no Review tab.
     @State private var reviewKind: String?
+    @State private var toolFlow: SlidesRouter.Flow?
     /// Aa's height: 360 over the canvas, or the whole height at an accessibility text size (360 shows a row or two there).
     @State private var formatDetent = PresentationDetent.height(360)
     /// One presentation at a time (Docs' OfficeFormatQueue): what the + grid hands on, and what the top bar opens
@@ -249,7 +250,7 @@ struct DeckScreen: View {
             .modifier(SlidesRouting(model: model, after: { action in
                 insertQueue.run(formatOpen: insertOpen, asPanel: false, leave: { insertOpen = false },
                                 sheetWanted: { insertSheetWanted }, action)
-            }, moreTools: $moreToolsGroup, review: $reviewKind, ended: { keyReclaim += 1 }))
+            }, moreTools: $moreToolsGroup, review: $reviewKind, flow: $toolFlow, ended: { keyReclaim += 1 }))
             .onChange(of: chrome.wide) { _, wide in
                 if wide {
                     // Into the ribbon with Aa open: the ribbon takes its tab and Aa closes (OfficeEditorView.follow).
@@ -570,6 +571,8 @@ struct DeckScreen: View {
                 reviewItem(SlideRibbon.phoneMenu[0])
                 reviewItem(SlideRibbon.phoneMenu[1])
                 reviewItem(SlideRibbon.phoneMenu[2])
+                reviewItem(SlideRibbon.phoneMenu[3])
+                reviewItem(SlideRibbon.phoneMenu[4])
             }
             Divider()
             Button(role: .destructive) { afterFormat { confirmingDelete = true } } label: { Label("Delete", systemImage: "trash") }
@@ -680,10 +683,20 @@ struct DeckScreen: View {
     }
 
     /// One of the phone ⋯ menu's Review items: the review sheet on its native query, once Aa has gone.
+    /// Find and Replace and Compare open their own sheets (SlidesRouter.Flow) the same way.
     private func reviewItem(_ tool: SlideRibbon.Tool) -> some View {
-        Button { afterFormat { reviewKind = tool.native[0] } } label: {
+        Button {
+            afterFormat {
+                switch tool.action {
+                case .find: toolFlow = .find
+                case .compare: toolFlow = .compare
+                default: reviewKind = tool.native[0]
+                }
+            }
+        } label: {
             Label(SlidesWords.tool(tool).name, systemImage: SlidesSymbols.tool(tool))
         }
+        .disabled(!SlideRibbon.enabled(tool, busy: model.busy, command: model.enabled))
         .accessibilityIdentifier("slides.editor." + tool.rawValue)
     }
 

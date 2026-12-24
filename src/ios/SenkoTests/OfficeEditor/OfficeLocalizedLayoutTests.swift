@@ -32,8 +32,10 @@ final class OfficeLocalizedLayoutTests: XCTestCase {
     private var root: URL!
     private var store: DocumentStore!
     private var savedLanguage: Bundle?
+    private var restoreAccessibility: (() -> Void)?
 
     override func setUp() async throws {
+        restoreAccessibility = try exposeHostedAccessibility()
         root = try OfficeFixtures.temporaryDirectory().appendingPathComponent("Documents")
         store = DocumentStore(root: root)
         savedLanguage = Bundle.main.languageBundle
@@ -45,6 +47,8 @@ final class OfficeLocalizedLayoutTests: XCTestCase {
             window.isHidden = true
         }
         windows = []
+        restoreAccessibility?()
+        restoreAccessibility = nil
         Bundle.main.languageBundle = savedLanguage
         try? FileManager.default.removeItem(at: root.deletingLastPathComponent())
     }

@@ -221,7 +221,8 @@ import UIKit
     /// Runs `work` on the worker unless a task is already running. `mutating`: it changes the deck (a command, gesture,
     /// batch, text save, import or rename), so its outcome sets "Not saved" (Android: `task(mutating = true)`; final
     /// review M1). Reads (open, refresh, queries) leave it alone.
-    func perform(mutating: Bool = false, _ work: @escaping @Sendable (DeckWorker) async throws -> DeckSnapshot?) async {
+    /// `panes` false leaves the engine's pane requests unanswered: the caller opens its own sheet (Compare).
+    func perform(mutating: Bool = false, panes: Bool = true, _ work: @escaping @Sendable (DeckWorker) async throws -> DeckSnapshot?) async {
         guard !busy else { return }
         busy = true
         defer {
@@ -240,7 +241,7 @@ import UIKit
                     if !warnings.isEmpty {error=warnings.map(\.text).joined(separator:"\n")}
                     for request in requests {
                         if request["kind"].text=="startShow" {await show("start",from:Int(request["from"].number))}
-                        else if request["kind"].text=="pane" { formatRequests += 1 }
+                        else if request["kind"].text=="pane" { if panes { formatRequests += 1 } }
                         else if request["kind"].text=="message" {error=request["text"].text}
                     }
                 }}
@@ -341,8 +342,17 @@ import UIKit
         sending()
         await saveText(text, selection: selection)
     }
-    func importMedia(_ url: URL, id: String, media: DeckValue? = nil, expected: Double) async {
-        let projectID=snapshot?.projectID; await perform(mutating: true) { try await $0.importMedia(url, id: id, media: media, expected: expected, projectID:projectID) }
+    func importMedia(_ url: URL, id: String, media: DeckValue? = nil, expected: Double, panes: Bool = true) async {
+        let projectID=snapshot?.projectID; await perform(mutating: true, panes: panes) { try await $0.importMedia(url, id: id, media: media, expected: expected, projectID:projectID) }
+    }
+    /// A picked presentation's bytes sent as an import of their own (`slide.reuse`, `review.compare`, `design.browseTheme`).
+    func importFile(_ bytes: Data, name: String, id: String, params: [String: DeckValue] = [:]) async {
+        let projectID = snapshot?.projectID, expected = state["revision"].number
+        await perform(mutating: true) { try await $0.importData(bytes, name: name, id: id, params: params, expected: expected, projectID: projectID) }
+    }
+    /// The comparison's open changes (`review.revisions`); none when no comparison is running or the read fails.
+    func compareChanges() async -> [SlideCompare.Change] {
+        SlideCompare.changes((try? await worker.query("review.revisions", projectID: snapshot?.projectID)) ?? .null)
     }
     /// Bumped by `endReview()`: a review that started earlier, waiting or in flight, never publishes (S2 final review N1).
     private var reviewToken = 0

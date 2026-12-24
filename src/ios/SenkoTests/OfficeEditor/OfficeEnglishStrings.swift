@@ -19,3 +19,22 @@ func requireEnglishStrings() throws {
         throw OfficeNotEnglish(found: done)
     }
 }
+
+/// Hosted unit tests don't start XCUITest's accessibility automation; without it SwiftUI exposes no accessibility
+/// nodes for a hosted view, so a test that finds its controls through them only passes when an earlier test class in
+/// the same process happened to turn it on. Turns it on (a private API, tests only, as SheetsRibbonTests does) and
+/// returns what puts the earlier setting back; call that in `tearDown`.
+@MainActor
+func exposeHostedAccessibility() throws -> () -> Void {
+    let simulatorRoot = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
+    let handle = try XCTUnwrap(dlopen(simulatorRoot + "/usr/lib/libAccessibility.dylib", RTLD_LOCAL))
+    guard let get = dlsym(handle, "_AXSAutomationEnabled"), let set = dlsym(handle, "_AXSSetAutomationEnabled") else {
+        dlclose(handle)
+        throw XCTSkip("Accessibility automation functions are unavailable")
+    }
+    let enabled = unsafeBitCast(get, to: (@convention(c) () -> Int32).self)
+    let enable = unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)
+    let previous = enabled()
+    enable(1)
+    return { enable(previous); dlclose(handle) }
+}

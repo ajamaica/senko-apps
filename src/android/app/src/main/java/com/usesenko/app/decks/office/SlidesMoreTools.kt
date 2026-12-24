@@ -11,6 +11,7 @@ import com.usesenko.app.ui.theme.SenkoSpace
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -187,26 +188,62 @@ fun SlidesRouterHost(model: DeckModel, content: @Composable () -> Unit) {
     var mediaId by rememberSaveable { mutableStateOf("") }
     var mediaTarget by rememberSaveable { mutableStateOf<Long?>(null) }
     var mediaRevision by rememberSaveable { mutableLongStateOf(0L) }
+    var sheet by rememberSaveable { mutableStateOf<SlidesSheet?>(null) }
+    /** A comparison's file was picked: its sheet opens once the import has landed. */
+    var comparing by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null && mediaId.isNotEmpty()) model.importMedia(uri, mediaId, mediaTarget, mediaRevision)
+        if (uri == null || mediaId.isEmpty()) return@rememberLauncherForActivityResult
+        // Reuse Slides reads the file and lists its slides first; every other pick is imported as it is.
+        if (mediaId == SlidePresentationFiles.REUSE) { model.loadReuse(uri); sheet = SlidesSheet.REUSE; return@rememberLauncherForActivityResult }
+        if (mediaId == SlidePresentationFiles.COMPARE && !model.busy) comparing = true
+        model.importMedia(uri, mediaId, mediaTarget, mediaRevision)
     }
-    val router = remember(model, picker) {
-        fun only() { form = null; moreTools = null; review = null }
+    val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(SlideAlbum.MAX_PHOTOS)) { uris ->
+        if (uris.isNotEmpty()) { model.addAlbumPhotos(uris); sheet = SlidesSheet.ALBUM }
+    }
+    LaunchedEffect(comparing) {
+        if (!comparing) return@LaunchedEffect
+        snapshotFlow { model.busy }.first { !it }
+        comparing = false
+        if (model.error == null) sheet = SlidesSheet.COMPARE
+    }
+    fun pickPhotos() = photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+    fun pick(id: String, media: Long?) {
+        mediaId = id; mediaTarget = media; mediaRevision = model.state.optLong("revision")
+        picker.launch(SlidePresentationFiles.types(id))
+    }
+    val router = remember(model, picker, photos) {
+        fun only() { form = null; moreTools = null; review = null; sheet = null }
         SlidesRouter(
             form = { only(); form = it },
             moreTools = { only(); moreTools = it },
-            importer = { id, media ->
-                only(); mediaId = id; mediaTarget = media; mediaRevision = model.state.optLong("revision")
-                picker.launch(arrayOf("*/*"))
-            },
+            importer = { id, media -> only(); pick(id, media) },
             review = { only(); review = it },
             dismiss = {},
+            sheet = { asked ->
+                only()
+                when (asked) {
+                    SlidesSheet.FIND -> sheet = asked
+                    SlidesSheet.REUSE -> pick(SlidePresentationFiles.REUSE, null)
+                    SlidesSheet.ALBUM -> { model.clearAlbum(); pickPhotos() }
+                    // A review already open shows at once; otherwise the file to compare with is picked first.
+                    SlidesSheet.COMPARE -> scope.launch { if (model.revisions().isNotEmpty()) sheet = asked else pick(SlidePresentationFiles.COMPARE, null) }
+                }
+            },
         )
     }
     CompositionLocalProvider(LocalSlidesRouter provides router) { content() }
     form?.let { control -> DeckControlForm(model, control) { form = null } }
     moreTools?.let { group -> SlidesMoreTools(model, group) { moreTools = null } }
     review?.let { kind -> SlidesReviewDialog(model, kind) { review = null } }
+    when (sheet) {
+        SlidesSheet.FIND -> SlidesFindSheet(model) { sheet = null }
+        SlidesSheet.REUSE -> SlidesReuseSheet(model) { sheet = null; model.closeReuse() }
+        SlidesSheet.ALBUM -> SlidesAlbumSheet(model, { pickPhotos() }) { sheet = null; model.clearAlbum() }
+        SlidesSheet.COMPARE -> SlidesCompareSheet(model, { sheet = null; pick(SlidePresentationFiles.COMPARE, null) }) { sheet = null }
+        else -> {}
+    }
 }
 
 /** One catalog entry: label and chevron on the field colour, 48 dp; a disabled one says why (`disabled_reason`). */
@@ -216,12 +253,8 @@ private fun MoreToolsRow(model: DeckModel, entry: SlideMoreTools.Entry, first: B
     // Disabled (drawn and announced so) while the model is busy, as on iOS: a tap then is never silently dropped.
     // (`model.enabled` also checks busy; the explicit term keeps this row's rule independent of it.)
     val enabled = !model.busy && model.enabled(entry.command)
-    val reason = remember(model.commands, entry.command) {
-        val commands = model.commands
-        (0 until commands.length()).firstNotNullOfOrNull { i ->
-            commands.optJSONObject(i)?.takeIf { it.opt("id") as? String == entry.command }?.opt("disabled_reason") as? String
-        }.orEmpty()
-    }
+    val reason = remember(model.commands, entry.command) { SlideDisabledReasons.of(entry.command, model.commands) }
+    val shownReason = slidesDisabledReason(reason)
     val shape = RoundedCornerShape(
         topStart = if (first) 12.dp else 0.dp, topEnd = if (first) 12.dp else 0.dp,
         bottomStart = if (last) 12.dp else 0.dp, bottomEnd = if (last) 12.dp else 0.dp,
@@ -231,13 +264,19 @@ private fun MoreToolsRow(model: DeckModel, entry: SlideMoreTools.Entry, first: B
             .heightIn(min = 48.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).hand()
             // The row says its own name: a row the list's edge cuts may leave its text out of view, and TalkBack then had no word for it.
-            .semantics { contentDescription = entry.label; if (!enabled && reason.isNotEmpty()) stateDescription = reason }
+            .semantics { contentDescription = entry.label; if (!enabled && shownReason.isNotEmpty()) stateDescription = shownReason }
             .testTag(entry.testTag)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(entry.label, Modifier.weight(1f), color = if (enabled) palette.ink else palette.secondary, style = MaterialTheme.typography.bodyLarge)
+        Column(Modifier.weight(1f)) {
+            Text(entry.label, color = if (enabled) palette.ink else palette.secondary, style = MaterialTheme.typography.bodyLarge)
+            // Why it is off, under its name (not while a task runs: everything is off then, for no reason of its own).
+            if (!model.busy && !model.enabled(entry.command) && shownReason.isNotEmpty()) {
+                Text(shownReason, Modifier.testTag("${entry.testTag}.reason"), color = palette.secondary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = palette.secondary)
     }
 }

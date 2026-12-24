@@ -15,11 +15,15 @@ struct SlidesRouter {
     var importer: (String, DeckValue?) -> Void = { _, _ in }
     /// Open the review sheet on a query (`comment.list`, `review.spelling`, `review.accessibility`).
     var review: (String) -> Void = { _ in }
+    /// Start one of the tools with a sheet and a flow of their own (Find and Replace, Reuse Slides, Photo Album, Compare).
+    var tool: (Flow) -> Void = { _ in }
     /// Close the + grid / Aa sheet after an insert on a phone.
     var dismiss: () -> Void = {}
     /// Runs something that presents over the editor without the router (the text or table editor, a slide show): at
     /// once, or, from the ribbon's More popover, once More has closed (final review I3).
     var present: (@escaping () -> Void) -> Void = { $0() }
+
+    enum Flow: Hashable { case find, reuse, album, compare }
 }
 
 extension EnvironmentValues {
@@ -99,6 +103,12 @@ enum SlidesWords {
     static func tool(_ tool: SlideRibbon.Tool) -> (name: String, short: String) {
         func w(_ name: String.LocalizationValue, _ short: String.LocalizationValue? = nil) -> (name: String, short: String) {
             (AppLocalized(name), AppLocalized(short ?? name))
+        }
+        /// A tool that is one catalog command has the catalog's name for it (as More Tools shows it); `short` is the
+        /// tile's caption where that name is long.
+        func c(_ label: String, _ short: (name: String, short: String)? = nil) -> (name: String, short: String) {
+            let name = SlideCatalogNames.word(label)
+            return (name, short?.short ?? name)
         }
         return switch tool {
         case .font: w("Font")
@@ -212,6 +222,32 @@ enum SlidesWords {
         case .chartType: w("Change Chart Type", "Type") // l10n-keys
         case .chartData: w("Edit Data", "Data") // l10n-keys
         case .chartOptions: w("Chart Elements", "Elements") // l10n-keys
+        case .find: w("Find and Replace", "Find") // l10n-keys
+        case .reuseSlides: w("Reuse Slides", "Reuse Slides (short)") // l10n-keys
+        case .icons: c("Icons")
+        case .photoAlbum: w("Photo Album")
+        case .zoom: w("Zoom")
+        case .action: c("Action Settings", w("Action")) // l10n-ok: catalog label (SlideCatalogNames)
+        case .variants: c("Variants")
+        case .themeEffects: c("Theme Effects", w("Effects")) // l10n-ok: catalog label (SlideCatalogNames)
+        case .designIdeas: c("Design Ideas") // l10n-ok: catalog label (SlideCatalogNames)
+        case .browseTheme: w("Browse for Themes", "Browse") // l10n-keys
+        case .transitionSound: w("Transition Sound", "Sound") // l10n-keys
+        case .previousComment: c("Previous Comment", w("Previous")) // l10n-ok: catalog label (SlideCatalogNames)
+        case .nextComment: c("Next Comment", w("Next")) // l10n-ok: catalog label (SlideCatalogNames)
+        case .compare: w("Compare")
+        case .guidelines: w("Edit Guides")
+        case .textTransform: c("Text Transform", w("Transform")) // l10n-ok: catalog label (SlideCatalogNames)
+        case .diagram: w("Edit SmartArt", "SmartArt") // l10n-keys
+        case .pictureStyle: c("Picture Styles", w("Styles")) // l10n-ok: catalog label (SlideCatalogNames)
+        case .recolor: c("Recolor")
+        case .artistic: c("Artistic Effects", w("Artistic")) // l10n-ok: catalog label (SlideCatalogNames)
+        case .removeBackground: c("Remove Background") // l10n-ok: catalog label (SlideCatalogNames)
+        case .transparentColor: c("Set Transparent Color", w("Transparent")) // l10n-ok: catalog label (SlideCatalogNames)
+        case .compress: c("Compress Pictures", w("Compress")) // l10n-ok: catalog label (SlideCatalogNames)
+        case .borders: c("Borders")
+        case .cellAlign: c("Align Cell Text", w("Align")) // l10n-ok: catalog label (SlideCatalogNames)
+        case .cellMargins: c("Cell Margins", w("Margins")) // l10n-ok: catalog label (SlideCatalogNames)
         }
     }
 }
@@ -332,6 +368,32 @@ enum SlidesSymbols {
         case .chartType: "chart.pie"
         case .chartData: "tablecells"
         case .chartOptions: "list.bullet.rectangle"
+        case .find: "text.magnifyingglass"
+        case .reuseSlides: "rectangle.stack.badge.plus"
+        case .icons: "star.circle"
+        case .photoAlbum: "photo.on.rectangle.angled"
+        case .zoom: "arrow.up.left.and.down.right.magnifyingglass"
+        case .action: "cursorarrow.click"
+        case .variants: "circle.grid.2x2"
+        case .themeEffects: "cube.transparent"
+        case .designIdeas: "lightbulb"
+        case .browseTheme: "folder"
+        case .transitionSound: "speaker.wave.2"
+        case .previousComment: "chevron.backward.circle"
+        case .nextComment: "chevron.forward.circle"
+        case .compare: "arrow.left.arrow.right.square"
+        case .guidelines: "squareshape.split.2x2"
+        case .textTransform: "skew"
+        case .diagram: "rectangle.3.group.fill"
+        case .pictureStyle: "photo.stack"
+        case .recolor: "eyedropper.halffull"
+        case .artistic: "paintbrush.pointed.fill"
+        case .removeBackground: "person.and.background.dotted"
+        case .transparentColor: "eyedropper"
+        case .compress: "arrow.down.right.and.arrow.up.left"
+        case .borders: "squareshape.split.3x3"
+        case .cellAlign: "align.vertical.center"
+        case .cellMargins: "rectangle.inset.filled"
         }
     }
 
@@ -524,6 +586,10 @@ struct SlidesToolView: View {
         case .edit: button(enabledOverride: tool == .editCells ? format.kind == .table : [.text, .shape].contains(format.kind)) {
             router.present { Task { if tool == .editCells { await model.beginTable() } else { await model.beginText() } } }
         }
+        case .find: button { router.tool(.find); handOff() }
+        case .reuse: button { router.tool(.reuse); handOff() }
+        case .album: button { router.tool(.album); handOff() }
+        case .compare: button { router.tool(.compare); handOff() }
         }
     }
 
@@ -666,11 +732,14 @@ struct SlidesToolView: View {
         if let control = SlideMoreTools.control(.label, label, in: catalog) { open(control) }
     }
 
-    @ViewBuilder private func entryItems(_ command: String) -> some View {
-        ForEach(SlideMoreTools.entries(for: command, in: catalog), id: \.index) { entry in
+    @ViewBuilder private func entryItems(_ command: String) -> some View { entryItems([command]) }
+
+    /// The catalog entries of `commands`, in catalog order; each is off while its own command is.
+    @ViewBuilder private func entryItems(_ commands: [String], then: @escaping () -> Void = {}) -> some View {
+        ForEach(SlideMoreTools.entries(for: commands, in: catalog), id: \.index) { entry in
             let entryControl = SlideMoreTools.control(entry, in: catalog)
-            Button(SlideMoreTools.label(entryControl)) { open(entryControl) }
-                .disabled(!model.enabled(command))
+            Button { open(entryControl, then: then) } label: { Label(SlideMoreTools.label(entryControl), systemImage: symbol) }
+                .disabled(!model.enabled(entry.command))
                 .accessibilityIdentifier(id + "." + String(entry.index))
         }
     }
@@ -786,7 +855,11 @@ struct SlidesToolView: View {
             .accessibilityLabel(words.name)
             .accessibilityIdentifier(id)
             .modifier(SlidesPresenter(isPresented: $showingGallery, ribbon: style == .ribbon, title: words.name) {
-                SlidesGalleryGrid(tiles: SlideGallery.tiles(gallery, catalog: catalog), owner: id, wide: style == .ribbon, name: words.name) { apply($0, gallery) }
+                if gallery == .icons {
+                    SlidesIconsGallery(model: model, owner: id, wide: style == .ribbon, name: words.name) { apply($0, gallery) }
+                } else {
+                    SlidesGalleryGrid(tiles: SlideGallery.tiles(gallery, catalog: catalog), owner: id, wide: style == .ribbon, name: words.name) { apply($0, gallery) }
+                }
             })
     }
 
@@ -893,7 +966,7 @@ struct SlidesToolView: View {
     }
 
     private var entriesMenu: some View {
-        menuControl(enabled: enabled) { entryItems(tool.commands[0]) }
+        menuControl(enabled: enabled) { entryItems(tool.commands, then: handOff) }
     }
 
     private func runArrange(_ item: (id: String, command: String)) {
@@ -1126,12 +1199,15 @@ struct SlidesGalleryGrid: View {
                                     .padding(6)
                                     // Art at the top, so a row of tiles with one- and three-line names keeps its glyphs level and its tiles one height (S4 polish).
                                     .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity, alignment: .top)
-                                    .background(SenkoColor.raised, in: RoundedRectangle(cornerRadius: SenkoRadius.md))
+                                    .background(tile.current ? SenkoColor.ember.opacity(SenkoOpacity.toneFill) : SenkoColor.raised, in: RoundedRectangle(cornerRadius: SenkoRadius.md))
+                                    // The one in use (the theme's current variant) wears the selection's ember edge.
+                                    .overlay { if tile.current { RoundedRectangle(cornerRadius: SenkoRadius.md).strokeBorder(SenkoColor.ember, lineWidth: SenkoBorder.strong) } }
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
                                 .hoverEffect(.highlight)
                                 .accessibilityLabel(tile.label)
+                                .accessibilityAddTraits(tile.current ? .isSelected : [])
                                 .accessibilityIdentifier("\(owner).\(tile.key)")
                             }
                         }
@@ -1160,6 +1236,39 @@ struct SlidesGalleryGrid: View {
     }
 }
 
+/// The Icons gallery (Insert › Graphics, the + grid): a search field over the engine's icons (`ui.icons`), grouped under
+/// their categories. Read when it opens; a failed read shows the empty gallery. Android twin: SlidesIconsGallery.
+struct SlidesIconsGallery: View {
+    @Bindable var model: DeckModel
+    let owner: String
+    let wide: Bool
+    var name: String? = nil
+    let pick: (SlideGallery.Tile) -> Void
+    @State private var icons: DeckValue?
+    @State private var search = ""
+
+    var body: some View {
+        VStack(spacing: SenkoSpace.s0) {
+            SenkoSearchField(text: $search, prompt: "Search icons") // l10n-keys
+                .submitLabel(.search)
+                .accessibilityLabel(AppLocalized("Search icons"))
+                .accessibilityIdentifier(owner + ".search")
+                .padding(.horizontal, SenkoSpace.s12)
+                .padding(.vertical, SenkoSpace.s8)
+            if let icons {
+                SlidesGalleryGrid(tiles: SlideGallery.iconTiles(icons, search: search), owner: owner, wide: wide, name: name, pick: pick)
+            } else {
+                SenkoSpinner().frame(maxWidth: .infinity, minHeight: 88)
+            }
+        }
+        .frame(width: wide ? 420 : nil)
+        .background(SenkoColor.surface)
+        .task {
+            icons = (try? await model.worker.query("ui.icons", projectID: model.snapshot?.projectID)) ?? .array([])
+        }
+    }
+}
+
 /// What a tile draws: the shape, the theme's colour bar and "Aa", the layout's schematic, a category icon, or (when
 /// it can't be drawn) a dashed placeholder. Hidden from VoiceOver: the tile's label speaks.
 struct SlidesTileArt: View {
@@ -1178,6 +1287,27 @@ struct SlidesTileArt: View {
             }
         } else if let sketch = tile.sketch {
             SlideLayoutSketch(sketch: sketch)
+        } else if let path = tile.path {
+            GeometryReader { proxy in
+                let side = min(proxy.size.width, proxy.size.height, 40)
+                // style: exception (Document and canvas content: the icon previewed as the slide draws it, a round stroke in ink)
+                SlideIconShape(segments: SlideIconPath.parse(path)).stroke(SenkoColor.ink, style: StrokeStyle(lineWidth: SlideIconPath.lineWidth(tile.stroke, side: side), lineCap: .round, lineJoin: .round))
+                    .frame(width: side, height: side)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .keepsLeftToRight() // a picture of the icon, which the slide doesn't mirror
+        } else if tile.strip {
+            HStack(spacing: 0) {
+                ForEach(Array(tile.colors.enumerated()), id: \.offset) { _, hex in
+                    Rectangle().fill(slidesColor(SlideSwatches.normalized(hex)) ?? SenkoColor.line)
+                }
+            }
+            .frame(height: 28)
+            // style: exception (Document and canvas content: the variant's colours as a strip of swatches)
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            // style: exception (Document and canvas content: the strip's own edge)
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.hairline))
+            .frame(maxHeight: .infinity)
         } else if !tile.colors.isEmpty {
             VStack(spacing: 2) {
                 // style: exception (Document and canvas content: the theme's own font, previewed)

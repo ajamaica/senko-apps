@@ -68,6 +68,29 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FindReplace
+import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.EmojiSymbols
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.Difference
+import androidx.compose.material.icons.outlined.BorderInner
+import androidx.compose.material.icons.outlined.TextRotationNone
+import androidx.compose.material.icons.outlined.FilterFrames
+import androidx.compose.material.icons.outlined.InvertColors
+import androidx.compose.material.icons.outlined.FilterVintage
+import androidx.compose.material.icons.outlined.Deblur
+import androidx.compose.material.icons.outlined.Colorize
+import androidx.compose.material.icons.outlined.Compress
+import androidx.compose.material.icons.outlined.BorderAll
+import androidx.compose.material.icons.outlined.VerticalAlignCenter
+import androidx.compose.material.icons.outlined.Padding
+import com.usesenko.app.ui.components.SenkoSearchField
 import androidx.compose.material.icons.automirrored.outlined.AlignHorizontalLeft
 import androidx.compose.material.icons.automirrored.outlined.CallMerge
 import androidx.compose.material.icons.automirrored.outlined.CallSplit
@@ -306,6 +329,8 @@ data class SlidesRouter(
      * + grid close first, one presentation at a time). The ribbon and the side panel run it at once.
      */
     val edit: (begin: () -> Unit) -> Unit = { it() },
+    /** Open one of the ribbon's own sheets: Find and Replace, Reuse Slides, Photo Album or Compare (their pickers first). */
+    val sheet: (SlidesSheet) -> Unit = {},
 )
 
 val LocalSlidesRouter = staticCompositionLocalOf { SlidesRouter({}, {}, { _, _ -> }, {}, {}) }
@@ -482,6 +507,32 @@ object SlidesWords {
         Tool.CHART_TYPE -> R.string.deck_tool_charttype to R.string.deck_tool_charttype_short
         Tool.CHART_DATA -> R.string.deck_tool_chartdata to R.string.deck_tool_chartdata_short
         Tool.CHART_OPTIONS -> R.string.deck_tool_chartoptions to R.string.deck_tool_chartoptions_short
+        Tool.FIND -> R.string.office_find_and_replace to R.string.office_find
+        Tool.REUSE_SLIDES -> R.string.deck_tool_reuseslides to R.string.deck_tool_reuseslides
+        Tool.ICONS -> R.string.deck_tool_icons to R.string.deck_tool_icons
+        Tool.PHOTO_ALBUM -> R.string.deck_tool_photoalbum to R.string.deck_tool_photoalbum
+        Tool.ZOOM -> R.string.deck_canvas_zoom to R.string.deck_canvas_zoom
+        Tool.ACTION -> R.string.deck_tool_action to R.string.deck_tool_action_short
+        Tool.VARIANTS -> R.string.deck_tool_variants to R.string.deck_tool_variants
+        Tool.THEME_EFFECTS -> R.string.deck_tool_themeeffects to R.string.deck_tool_effects_short
+        Tool.DESIGN_IDEAS -> R.string.deck_tool_designideas to R.string.deck_tool_designideas
+        Tool.BROWSE_THEME -> R.string.deck_tool_browsetheme to R.string.deck_tool_browsetheme_short
+        Tool.TRANSITION_SOUND -> R.string.deck_tool_transitionsound to R.string.deck_tool_transitionsound_short
+        Tool.PREVIOUS_COMMENT -> R.string.deck_tool_previouscomment to R.string.deck_tool_previouscomment_short
+        Tool.NEXT_COMMENT -> R.string.deck_tool_nextcomment to R.string.deck_tool_nextcomment_short
+        Tool.COMPARE -> R.string.deck_tool_compare to R.string.deck_tool_compare
+        Tool.GUIDELINES -> R.string.deck_tool_guidelines to R.string.deck_tool_guidelines
+        Tool.TEXT_TRANSFORM -> R.string.deck_tool_texttransform to R.string.deck_tool_texttransform_short
+        Tool.DIAGRAM -> R.string.deck_tool_diagram to R.string.deck_tool_smartart
+        Tool.PICTURE_STYLE -> R.string.deck_tool_picturestyle to R.string.deck_tool_picturestyle_short
+        Tool.RECOLOR -> R.string.deck_tool_recolor to R.string.deck_tool_recolor
+        Tool.ARTISTIC -> R.string.deck_tool_artistic to R.string.deck_tool_artistic_short
+        Tool.REMOVE_BACKGROUND -> R.string.deck_tool_removebackground to R.string.deck_tool_removebackground
+        Tool.TRANSPARENT_COLOR -> R.string.deck_tool_transparentcolor to R.string.deck_tool_transparentcolor_short
+        Tool.COMPRESS -> R.string.deck_tool_compress to R.string.deck_tool_compress_short
+        Tool.BORDERS -> R.string.deck_tool_borders to R.string.deck_tool_borders
+        Tool.CELL_ALIGN -> R.string.deck_tool_cellalign to R.string.deck_tool_cellalign_short
+        Tool.CELL_MARGINS -> R.string.deck_tool_cellmargins to R.string.deck_tool_cellmargins_short
     }
     @StringRes fun name(tool: Tool): Int = pair(tool).first
     @StringRes fun short(tool: Tool): Int = pair(tool).second
@@ -605,6 +656,32 @@ object SlidesIcons {
         Tool.CHART_TYPE -> Icons.Outlined.PieChart
         Tool.CHART_DATA -> Icons.Outlined.TableChart
         Tool.CHART_OPTIONS -> Icons.Outlined.Checklist
+        Tool.FIND -> Icons.Outlined.FindReplace
+        Tool.REUSE_SLIDES -> Icons.Outlined.FileOpen
+        Tool.ICONS -> Icons.Outlined.EmojiSymbols
+        Tool.PHOTO_ALBUM -> Icons.Outlined.PhotoLibrary
+        Tool.ZOOM -> Icons.Outlined.ZoomIn
+        Tool.ACTION -> Icons.Outlined.TouchApp
+        Tool.VARIANTS -> Icons.Outlined.ViewCarousel
+        Tool.THEME_EFFECTS -> Icons.Outlined.BlurOn
+        Tool.DESIGN_IDEAS -> Icons.Outlined.Lightbulb
+        Tool.BROWSE_THEME -> Icons.Outlined.FolderOpen
+        Tool.TRANSITION_SOUND -> Icons.Outlined.MusicNote
+        Tool.PREVIOUS_COMMENT -> Icons.Outlined.ArrowUpward
+        Tool.NEXT_COMMENT -> Icons.Outlined.ArrowDownward
+        Tool.COMPARE -> Icons.Outlined.Difference
+        Tool.GUIDELINES -> Icons.Outlined.BorderInner
+        Tool.TEXT_TRANSFORM -> Icons.Outlined.TextRotationNone
+        Tool.DIAGRAM -> Icons.Outlined.AccountTree
+        Tool.PICTURE_STYLE -> Icons.Outlined.FilterFrames
+        Tool.RECOLOR -> Icons.Outlined.InvertColors
+        Tool.ARTISTIC -> Icons.Outlined.FilterVintage
+        Tool.REMOVE_BACKGROUND -> Icons.Outlined.Deblur
+        Tool.TRANSPARENT_COLOR -> Icons.Outlined.Colorize
+        Tool.COMPRESS -> Icons.Outlined.Compress
+        Tool.BORDERS -> Icons.Outlined.BorderAll
+        Tool.CELL_ALIGN -> Icons.Outlined.VerticalAlignCenter
+        Tool.CELL_MARGINS -> Icons.Outlined.Padding
     }
 
     fun arrange(id: String): ImageVector = when (id) {
@@ -701,8 +778,10 @@ fun SlidesToolView(
         }
         SlideRibbon.Action.SWATCH -> SwatchTool(model, tool, tool.swatch!!, style, tag, enabled, if (tool.swatch == SlideSwatches.Kind.FILL) format.fill else null)
         SlideRibbon.Action.GALLERY -> GalleryTool(model, tool, tool.gallery!!, style, tag, enabled)
+        SlideRibbon.Action.FIND, SlideRibbon.Action.REUSE, SlideRibbon.Action.ALBUM, SlideRibbon.Action.COMPARE ->
+            ToolFace(tool, style, tag, enabled) { SlideRibbon.sheet(tool.action)?.let { router.sheet(it) }; handOff() }
         SlideRibbon.Action.MENU -> MenuTool(model, tool, style, tag, enabled)
-        SlideRibbon.Action.ENTRIES -> MenuButton(tool, style, tag, enabled) { close -> EntryItems(model, tool.commands[0], tag, close, scope) { handOff() } }
+        SlideRibbon.Action.ENTRIES -> MenuButton(tool, style, tag, enabled) { close -> EntryItems(model, tool.commands, tag, close, scope) { handOff() } }
         SlideRibbon.Action.FORM -> {
             val form = control(tool.commands[0])
             ToolFace(tool, style, tag, enabled && form != null) { form?.let { openControl(model, router, it, scope) { handOff() } } }
@@ -870,12 +949,18 @@ private fun CommandItem(model: DeckModel, @StringRes label: Int, command: String
 @Composable
 private fun EntryItems(
     model: DeckModel, command: String, tag: String, close: () -> Unit, scope: kotlinx.coroutines.CoroutineScope? = null, ran: (() -> Unit)? = null,
+) = EntryItems(model, listOf(command), tag, close, scope, ran)
+
+/** [EntryItems] over the entries of every command in [commands], in catalog order; each is enabled by its own command. */
+@Composable
+private fun EntryItems(
+    model: DeckModel, commands: List<String>, tag: String, close: () -> Unit, scope: kotlinx.coroutines.CoroutineScope? = null, ran: (() -> Unit)? = null,
 ) {
     val router = LocalSlidesRouter.current
     val words = rememberSlideCatalogWords()
-    for (entry in SlideMoreTools.entriesFor(command, model.catalog)) {
+    for (entry in SlideMoreTools.entriesFor(commands, model.catalog)) {
         val control = SlideMoreTools.control(entry, model.catalog) ?: continue
-        SlidesMenuItem(SlideMoreTools.label(control, words), "$tag.${entry.index}", model.enabled(command)) { close(); openControl(model, router, control, scope, ran) }
+        SlidesMenuItem(SlideMoreTools.label(control, words), "$tag.${entry.index}", model.enabled(entry.command)) { close(); openControl(model, router, control, scope, ran) }
     }
 }
 
@@ -1149,8 +1234,20 @@ private fun GalleryTool(model: DeckModel, tool: Tool, gallery: SlideGallery, sty
     Box(if (ribbon) Modifier.onGloballyPositioned { anchor = it.boundsInWindow().let { b -> b.top to b.bottom } } else Modifier) {
         ToolFace(tool, style, tag, enabled, expanded = open) { open = true }
         GalleryPanel(open, ribbon, name, anchor, { open = false }) { height ->
-            SlidesGalleryGrid(SlideGallery.tiles(gallery, model.catalog, rememberSlideCatalogWords()), tag, wide = ribbon,
-                name = name, maxHeight = height) { tile ->
+            val words = rememberSlideCatalogWords()
+            // The icons are a query's answer, read when the gallery first opens; a search field narrows them.
+            var search by rememberSaveable { mutableStateOf("") }
+            val icons = gallery == SlideGallery.ICONS
+            if (icons) {
+                LaunchedEffect(Unit) { model.loadIcons() }
+                SenkoSearchField(search, { search = it }, stringResource(R.string.deck_icons_search),
+                    (if (ribbon) Modifier.width(420.dp) else Modifier.fillMaxWidth()).padding(horizontal = SenkoSpace.s12, vertical = SenkoSpace.s4), testTag = "$tag.search")
+            }
+            val tiles = if (icons) remember(model.icons, words, search) { SlideGallery.iconTiles(model.icons, words, search) }
+                else SlideGallery.tiles(gallery, model.catalog, words)
+            // The field takes its part of the room the popup has.
+            SlidesGalleryGrid(tiles, tag, wide = ribbon,
+                name = name, maxHeight = if (icons) (height - 64.dp).coerceAtLeast(160.dp) else height) { tile ->
                 // A tile tapped while busy would be dropped: the gallery stays open for another tap.
                 if (model.busy) return@SlidesGalleryGrid
                 val params = JSONObject(tile.params)
@@ -1285,8 +1382,11 @@ fun SlidesGalleryGrid(
             }
             items(sectionTiles) { tile ->
                 Column(
-                    Modifier.heightIn(min = 96.dp).clip(RoundedCornerShape(SenkoRadius.md)).background(palette.field).clickable { pick(tile) }.hand()
-                        .semantics(mergeDescendants = true) { contentDescription = tile.label; role = Role.Button }
+                    Modifier.heightIn(min = 96.dp).clip(RoundedCornerShape(SenkoRadius.md)).background(palette.field)
+                        // The one in use (the deck's variant): the picker's selection ring, read as selected.
+                        .then(if (tile.current) Modifier.border(SenkoBorder.strong, palette.accent, RoundedCornerShape(SenkoRadius.md)) else Modifier)
+                        .clickable { pick(tile) }.hand()
+                        .semantics(mergeDescendants = true) { contentDescription = tile.label; role = Role.Button; if (tile.current) selected = true }
                         .testTag("$owner.${tile.key}").padding(6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1344,6 +1444,20 @@ private fun TileArt(tile: SlideGallery.Tile, modifier: Modifier) {
                 Icon(Icons.Outlined.CropSquare, null, tint = palette.secondary)
             }
             tile.sketch != null -> LayoutSketch(tile.sketch, palette.rule)
+            tile.icon != null -> {
+                val ink = palette.ink
+                val icon = tile.icon
+                Canvas(Modifier.size(36.dp)) {
+                    val scale = size.minDimension / SlideIconPath.BOX
+                    drawPath(icon.outline(scale), ink, style = Stroke(icon.stroke * scale, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                }
+            }
+            // style: exception (Document and canvas content: a theme variant's colour strip in its preview)
+            tile.strip -> Row(Modifier.width(72.dp).height(28.dp).clip(RoundedCornerShape(SenkoRadius.xs)).border(1.dp, palette.rule, RoundedCornerShape(SenkoRadius.xs))) {
+                for (hex in tile.colors.take(6)) {
+                    Box(Modifier.weight(1f).fillMaxSize().background(slidesColor(SlideSwatches.normalized(hex)) ?: palette.rule))
+                }
+            }
             tile.colors.isNotEmpty() -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 FontSample(tile.font, 20)
                 // style: exception (Document and canvas content: a theme's colour strip in its preview)
@@ -1369,6 +1483,17 @@ private fun TileArt(tile: SlideGallery.Tile, modifier: Modifier) {
                 null, tint = palette.accent, modifier = Modifier.size(SenkoIconSize.large),
             )
         }
+    }
+}
+
+/** The icon's outline as a platform path, its 24-unit box scaled by [scale]. */
+private fun SlideIconPath.outline(scale: Float): Path = Path().apply {
+    for (segment in segments) when (segment) {
+        is SlideIconPath.Move -> moveTo(segment.x * scale, segment.y * scale)
+        is SlideIconPath.Line -> lineTo(segment.x * scale, segment.y * scale)
+        is SlideIconPath.Quad -> quadraticTo(segment.cx * scale, segment.cy * scale, segment.x * scale, segment.y * scale)
+        is SlideIconPath.Cubic -> cubicTo(segment.c1x * scale, segment.c1y * scale, segment.c2x * scale, segment.c2y * scale, segment.x * scale, segment.y * scale)
+        SlideIconPath.Close -> close()
     }
 }
 

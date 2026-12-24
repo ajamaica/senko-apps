@@ -53,7 +53,7 @@ struct DeckControlForm: View {
                 let selectedShape = model.state["slide"]["shapes"].array.first { model.selected.contains($0["id"]) }
                 if key == "categories", let chart = selectedShape?["chart"], chart != .null { values[key] = .string(chart["categories"].array.map(\.text).joined(separator: "\n")) }
                 else if field["default"] != .null { values[key] = field["default"] }
-                else if field["type"].text == "choice" { values[key] = options(field).first?.value }
+                else if field["type"].text == "choice" { values[key] = SlideFormChoices.initial(field, options: options(field)) }
                 else if field["type"].text == "gradient" {
                     values[key] = .object(["angle": .number(0), "kind": .string("linear"), "stops": .array([.array([.number(0), .string("#FFFFFF")]), .array([.number(1), .string("#C26742")])])])
                 } else if field["type"].text == "series" {
@@ -77,7 +77,11 @@ struct DeckControlForm: View {
     @ViewBuilder private func editor(_ field: DeckValue) -> some View {
         let key = field["key"].text
         let kind = field["type"].text
-        if kind == "choice" || (key == "option" && !options(field).isEmpty) {
+        if kind == "choice", options(field).isEmpty, !field["optional"].flag {
+            // Nothing to choose from (a gallery that is empty for now): said in the row, and the command is off anyway.
+            LabeledContent(SlideCatalogNames.word(field["label"].text)) { Text("No items") }
+                .frame(minHeight: 48).accessibilityIdentifier("slides.form.empty." + key)
+        } else if kind == "choice" || (key == "option" && !options(field).isEmpty) {
             Picker(SlideCatalogNames.word(field["label"].text), selection: binding(key)) {
                 if field["optional"].flag { Text("Default").tag(DeckValue.null) }
                 ForEach(options(field), id: \.value) { option in Text(option.label).tag(option.value) }
@@ -111,37 +115,12 @@ struct DeckControlForm: View {
                 .textInputAutocapitalization(kind == "color" ? .never : .sentences).autocorrectionDisabled(kind == "color").focused($keyboard).frame(minHeight: 48)
         }
     }
-    private struct Option { let label: String; let value: DeckValue }
+    private typealias Option = SlideFormChoices.Option
+    /// The field's options (SlideFormChoices): its own, or its catalog gallery's.
     private func options(_ field: DeckValue) -> [Option] {
-        let gallery = field["gallery"].text
-        if field["key"] == .string("option") {
-            let animation = control["id"].text.hasPrefix("animation.")
-            let entries = model.snapshot?.catalog["galleries"][animation ? "animations" : "transitions"].array ?? []
-            let effect = values[animation ? "effect" : "kind"]?.text ?? ""
-            if let entry = entries.first(where: { $0["id"].text == effect }) { return entry["options"].array.map { Option(label: label($0.text), value: $0) } }
-        }
-        if gallery.isEmpty { return field["options"].array.map { Option(label: label($0.text), value: $0) } }
-        var entries = gallery == "fonts" ? Array(Set((model.snapshot?.catalog["galleries"][gallery].array ?? []).map(\.text) + (CTFontManagerCopyAvailableFontFamilyNames() as? [String] ?? []))).sorted().map(DeckValue.string) : model.snapshot?.catalog["galleries"][gallery].array ?? []
-        if gallery == "animations" {
-            let kind=values["class"]?.text ?? "entrance"
-            let xml=["entrance":"entr","emphasis":"emph","exit":"exit","motionPath":"path","media":"mediacall"][kind] ?? "entr"
-            entries=entries.filter { $0["class"].text == xml }
-        }
-        // The engine's gallery names are in the catalog-name table; layouts, objects, themes and fonts are the deck's own
-        // names (document content) and stay as they are.
-        // A transition name tries its context key first ("Cut (transition)" is not the clipboard's Cut).
-        let named = ["shapes", "transitions", "animations", "tableStyles"].contains(gallery)
-        func name(_ english: String) -> String {
-            !named ? english : gallery == "transitions" ? SlideCatalogNames.word(english, context: "transition") : SlideCatalogNames.word(english)
-        }
-        return entries.map { item in
-            if case .string = item { return Option(label: name(item.text), value: item) }
-            let key = ["transitions", "animations", "layouts", "objects"].contains(gallery) ? "id" : "name"
-            let base = item["label"].text.isEmpty ? item["name"].text : item["label"].text
-            return Option(label: name(base), value: item[key])
-        }
+        let fonts = field["gallery"].text == "fonts" ? CTFontManagerCopyAvailableFontFamilyNames() as? [String] ?? [] : []
+        return SlideFormChoices.options(field, control: control, galleries: model.snapshot?.catalog["galleries"] ?? .null, values: values, fonts: fonts)
     }
-    private func label(_ value: String) -> String { SlideCatalogNames.option(value) }
     private func colorBinding(_ key: String) -> Binding<Color> {
         Binding(get: {
             let code = values[key]?.text ?? "#C26742"

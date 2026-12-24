@@ -146,6 +146,8 @@ struct DeckCanvasGuides: View {
             }
             if model.guides {
                 var center = Path(); center.move(to: CGPoint(x:size.width/2,y:0)); center.addLine(to: CGPoint(x:size.width/2,y:size.height)); center.move(to: CGPoint(x:0,y:size.height/2)); center.addLine(to: CGPoint(x:size.width,y:size.height/2))
+                // The deck's own guides (View › Guides › Add Guide), drawn with the centre ones.
+                for line in SlideGuideLines.lines(model.state["document"]["guides"], size: size, scale: scale) { center.move(to: line.from); center.addLine(to: line.to) }
                 // style: exception (Document and canvas content: the slide's centre guides)
                 context.stroke(center, with: .color(SenkoColor.ember.opacity(0.6)), style: StrokeStyle(lineWidth: 1, dash: [5,5]))
             }

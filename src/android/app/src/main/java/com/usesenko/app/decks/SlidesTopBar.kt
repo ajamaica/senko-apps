@@ -74,6 +74,7 @@ fun SlidesTopBar(
     model: DeckModel, chrome: SlidesLayout.Chrome, onDone: () -> Unit, onRename: () -> Unit, onInfo: () -> Unit, onDelete: () -> Unit,
     onMoreTools: () -> Unit = {},
     onReview: (String) -> Unit = {},
+    onSheet: (com.usesenko.app.decks.office.SlidesSheet) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     var playMenu by remember { mutableStateOf(false) }
@@ -185,7 +186,12 @@ fun SlidesTopBar(
                             SenkoMenuDivider()
                             MenuHeader(R.string.deck_ribbon_tab_review)
                             SlideRibbon.PHONE_MENU.forEach { tool ->
-                                Item(SlidesIcons.tool(tool), SlidesWords.name(tool), "slides.editor.${tool.tag}") { closeMore(); onReview(tool.native[0]) }
+                                Item(SlidesIcons.tool(tool), SlidesWords.name(tool), "slides.editor.${tool.tag}") {
+                                    closeMore()
+                                    // Find and Replace and Compare open their own sheets; the others the review dialog on their query.
+                                    val sheet = SlideRibbon.sheet(tool.action)
+                                    if (sheet != null) onSheet(sheet) else onReview(tool.native[0])
+                                }
                             }
                         }
                         SenkoMenuDivider()

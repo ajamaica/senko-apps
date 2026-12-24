@@ -2,9 +2,10 @@ import Foundation
 
 /// The galleries the ribbon, the Aa sheet and the + grid show (spec §4.4), from the catalog's `galleries`: one tile
 /// per entry with the params of the command that applies it. Tiles are drawn natively (plan ruling 5; the engine
-/// has no gallery thumbnails): `drawn` false is a labelled placeholder tile. Pure; Android twin SlideGallery.kt.
+/// has no gallery thumbnails): `drawn` false is a labelled placeholder tile. The icons are the one gallery that isn't in
+/// the catalog: the `ui.icons` query lists them (`iconTiles`). Pure; Android twin SlideGallery.kt.
 enum SlideGallery: String, CaseIterable {
-    case newSlide, slideLayout, shapes, themes, colors, fonts, transitions, animations, tableStyles
+    case newSlide, slideLayout, shapes, themes, colors, fonts, transitions, animations, tableStyles, icons, variants
 
     /// The catalog's `galleries` key.
     var key: String {
@@ -17,6 +18,8 @@ enum SlideGallery: String, CaseIterable {
         case .transitions: "transitions"
         case .animations: "animations"
         case .tableStyles: "tableStyles"
+        case .icons: "icons"
+        case .variants: "variants"
         }
     }
 
@@ -32,6 +35,8 @@ enum SlideGallery: String, CaseIterable {
         case .transitions: "transition.set"
         case .animations: "animation.set"
         case .tableStyles: "table.style"
+        case .icons: "insert.icon"
+        case .variants: "design.variant"
         }
     }
 
@@ -51,6 +56,13 @@ enum SlideGallery: String, CaseIterable {
         /// The major font a theme or font-scheme tile draws "Aa" in.
         var font: String?
         var sketch: Sketch?
+        /// An icon's outline (SlideIconPath) and its stroke width in the 24-point box.
+        var path: String?
+        var stroke: Double = 2
+        /// Draws the colours alone, as a strip of swatches (a theme variant).
+        var strip = false
+        /// The one in use now (the theme's current variant): drawn selected.
+        var current = false
         var params: [String: DeckValue]
     }
 
@@ -141,8 +153,35 @@ enum SlideGallery: String, CaseIterable {
                 let name = entry["name"].text
                 guard !name.isEmpty else { return nil }
                 return Tile(key: name, label: SlideCatalogNames.word(label(entry, name)), section: nil, drawn: false, params: ["style": .string(name)])
+            case .icons:
+                return iconTile(entry)
+            case .variants:
+                // A variant's `name` is its index, the number `design.variant` takes.
+                guard case .number(let index) = entry["name"], index == index.rounded(), index >= 0, index < 1e9 else { return nil }
+                let colors = hexColors(entry["colors"])
+                let key = String(Int(index))
+                return Tile(key: key, label: label(entry, key), section: nil, drawn: !colors.isEmpty, colors: colors, strip: true,
+                            current: entry["current"].flag, params: ["index": .number(index)])
             }
         }
+    }
+
+    /// The Icons gallery's tiles from `ui.icons`, in its order, under their category headings. A label is the catalog's
+    /// option name for the icon, else the engine's own. `search` keeps the icons whose label, name or category has it.
+    static func iconTiles(_ icons: DeckValue, search: String = "") -> [Tile] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return icons.array.compactMap(iconTile).filter { tile in
+            query.isEmpty || [tile.label, tile.key, tile.section ?? ""].contains { $0.localizedCaseInsensitiveContains(query) }
+        }
+    }
+
+    private static func iconTile(_ entry: DeckValue) -> Tile? {
+        let name = entry["name"].text, path = entry["path"].text
+        guard !name.isEmpty else { return nil }
+        return Tile(key: name, label: SlideCatalogNames.option(name, fallback: label(entry, name)),
+                    section: nonEmpty(entry["category"].text).map(SlideCatalogNames.word),
+                    drawn: !SlideIconPath.parse(path).isEmpty, path: path, stroke: entry["stroke"] == .null ? 2 : entry["stroke"].number,
+                    params: ["name": .string(name)])
     }
 
     /// Only well-formed "#RRGGBB" strings (uppercased); anything else in the list is dropped.
