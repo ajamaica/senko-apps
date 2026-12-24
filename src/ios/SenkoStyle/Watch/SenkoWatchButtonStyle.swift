@@ -13,7 +13,10 @@ struct SenkoWatchButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .labelStyle(WrappingLabel())
+            .multilineTextAlignment(.center)
             .senkoType(.body, emphasis: true)
+            .padding(.vertical, SenkoSpace.s4)
             .foregroundStyle(kind == .primary ? SenkoColor.onEmber : SenkoColor.ink)
             .frame(maxWidth: .infinity,
                    minHeight: kind == .primary ? SenkoControl.Action.height : SenkoControl.Action.compactHeight)
@@ -31,9 +34,20 @@ struct SenkoWatchButtonStyle: ButtonStyle {
     }
 }
 
+/// A `Label` keeps its title on one line on the Watch; a button's title has to wrap at large text.
+private struct WrappingLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: SenkoSpace.s6) {
+            configuration.icon
+            configuration.title.fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 #Preview {
     VStack {
-        Button("Ask Senko") {}.buttonStyle(SenkoWatchButtonStyle(.primary))
+        Button { } label: { Label("Check delivery of your task", systemImage: "arrow.clockwise") }
+            .buttonStyle(SenkoWatchButtonStyle(.primary))
         Button("Edit") {}.buttonStyle(SenkoWatchButtonStyle(.secondary))
         Button("Edit") {}.buttonStyle(SenkoWatchButtonStyle(.secondary)).disabled(true)
     }

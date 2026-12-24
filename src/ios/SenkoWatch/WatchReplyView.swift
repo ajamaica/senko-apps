@@ -124,7 +124,8 @@ private struct WatchCardView: View {
                 Text(value)
                     .senkoType(.title)
                     .foregroundStyle(SenkoColor.ink)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .senkoFit(.strong)
+                    .lineLimit(2)
             }
             if let target = card.target { WatchCountdown(target: target) }
             if let detail = card.detail {
@@ -163,7 +164,8 @@ private struct WatchCountdown: View {
             }
             .senkoType(.title)
             .foregroundStyle(SenkoColor.ink)
-            .fixedSize(horizontal: false, vertical: true)
+            .senkoFit(.strong)
+            .lineLimit(1)
         }
     }
 }
