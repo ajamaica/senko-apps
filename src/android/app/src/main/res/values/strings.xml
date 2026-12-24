@@ -4094,6 +4094,7 @@
     <string name="webhook_needs_subscription">Webhooks need a Senko subscription.</string>
     <string name="webhook_see_plans">See Senko plans</string>
     <string name="webhook_notifications_off">Notifications are off, so events will only appear here.</string>
+    <string name="webhook_notifications_unavailable">This version of Senko can\'t notify you about events. They only appear here.</string>
     <string name="webhook_needs_prompt">Needs a prompt</string>
     <string name="webhook_add_prompt">Add a prompt here</string>
     <string name="webhook_waiting_sync">Waiting to sync</string>

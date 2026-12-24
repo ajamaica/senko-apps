@@ -3388,4 +3388,6 @@
     <string name="webhook_notice_expired">यह इवेंट अब सहेजा हुआ नहीं है।</string>
     <string name="webhook_notice_off">यह webhook बंद है।</string>
     <string name="webhook_notice_no_prompt">इस फ़ोन पर इस webhook का कोई प्रॉम्प्ट नहीं है।</string>
+
+    <string name="webhook_notifications_unavailable">Senko का यह वर्शन आपको इवेंट की सूचना नहीं दे सकता। वे सिर्फ़ यहीं दिखते हैं।</string>
 </resources>

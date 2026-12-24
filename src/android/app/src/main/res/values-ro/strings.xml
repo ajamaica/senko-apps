@@ -2867,4 +2867,6 @@
     <string name="webhook_notice_expired">Acest eveniment nu mai este stocat.</string>
     <string name="webhook_notice_off">Acest webhook este dezactivat.</string>
     <string name="webhook_notice_no_prompt">Acest webhook nu are instrucțiuni pe acest telefon.</string>
+
+    <string name="webhook_notifications_unavailable">Această versiune de Senko nu vă poate notifica despre evenimente. Ele apar doar aici.</string>
 </resources>

@@ -3511,4 +3511,6 @@
     <string name="webhook_notice_expired">لم يعد هذا الحدث مخزّنًا.</string>
     <string name="webhook_notice_off">هذا webhook متوقف.</string>
     <string name="webhook_notice_no_prompt">لا توجد تعليمات لهذا webhook على هذا الهاتف.</string>
+
+    <string name="webhook_notifications_unavailable">لا يمكن لهذا الإصدار من Senko إشعارك بالأحداث. إنها تظهر هنا فقط.</string>
 </resources>

@@ -82,6 +82,13 @@ internal class WebhookTasksViewModel(
 
     fun firstSaveHandled() { firstSaveState.value = null }
 
+    /** Whether [task] is known to belong to some other session than this one. */
+    fun foreign(task: WebhookTask): Boolean = task.owner != null && task.owner != account()
+
+    /** The address is all it takes to post, so it shows only to the session the server said holds it. */
+    fun showsUrl(task: WebhookTask, gone: Set<String>): Boolean =
+        task.owner != null && !foreign(task) && task.webhookId !in gone
+
     /** Follows the stored tasks, so a change that lands after its screen was left still shows. */
     suspend fun watch() = store.observe().collect { taskState.value = it }
 
@@ -114,6 +121,7 @@ internal class WebhookTasksViewModel(
             is WebhookResult.Ok -> {
                 val (subscriber, remote) = result.value
                 val ids = remote.map { it.id }.toSet()
+                claim(owner, ids)
                 reload()
                 val here = store.all().map { it.webhookId }.toSet()
                 goneState.value = asked.filterNot { it in ids }.toSet()
@@ -140,7 +148,7 @@ internal class WebhookTasksViewModel(
             is WebhookResult.Ok -> {
                 val url = result.value.url ?: return@change refused(Why.SERVER)
                 confirmed()
-                store.update(current.id) { it.copy(url = url) }.also { reload() }
+                store.update(current.id) { it.copy(url = url, owner = changingFor) }.also { reload() }
             }
             is WebhookResult.Refused ->
                 if (result.why == Why.NOT_FOUND) remake(current.id) else refused(result.why)
@@ -168,6 +176,7 @@ internal class WebhookTasksViewModel(
                 confirmed()
                 val task = WebhookTask(
                     name = webhook.name, prompt = "", enabled = webhook.enabled, webhookId = webhook.id, url = url,
+                    owner = changingFor,
                 )
                 store.upsert(task)
                 reload()
@@ -200,7 +209,7 @@ internal class WebhookTasksViewModel(
         val webhook = create(name) ?: return null
         val url = webhook.url ?: return refused(Why.SERVER)
         val task = WebhookTask(name = name, prompt = prompt, enabled = enabled, webhookId = webhook.id, url = url,
-            needsSync = !enabled)
+            needsSync = !enabled, owner = changingFor)
         store.upsert(task)
         reload()
         if (!enabled) push(task.id)
@@ -230,7 +239,7 @@ internal class WebhookTasksViewModel(
         val url = webhook.url ?: return refused(Why.SERVER)
         // The server's new webhook is on and has this name; anything else still has to be sent.
         val saved = store.update(id) {
-            it.copy(webhookId = webhook.id, url = url, needsSync = !it.enabled || it.name != name)
+            it.copy(webhookId = webhook.id, url = url, owner = changingFor, needsSync = !it.enabled || it.name != name)
         }
         reload()
         if (saved?.needsSync == true) push(id)
@@ -242,6 +251,11 @@ internal class WebhookTasksViewModel(
         is WebhookResult.Refused -> refused(result.why)
     }
 
+    private fun claim(owner: String, webhooks: Set<String>) {
+        store.all().filter { it.webhookId in webhooks && it.owner != owner }
+            .forEach { task -> store.update(task.id) { it.copy(owner = owner) } }
+    }
+
     private suspend fun sync() {
         store.all().filter { it.needsSync }.forEach { push(it.id) }
     }
@@ -251,6 +265,8 @@ internal class WebhookTasksViewModel(
         // Held until the reply is in, so an older PATCH cannot land after a newer one.
         withContext(NonCancellable) {
             val sent = store.get(id) ?: return@withContext
+            // Another account's webhook is not this session's to change; the mark waits for its owner.
+            if (foreign(sent)) return@withContext
             if (backend.update(sent.webhookId, sent.name, sent.enabled) !is WebhookResult.Ok) return@withContext
             store.update(id) {
                 val same = it.webhookId == sent.webhookId && it.name == sent.name && it.enabled == sent.enabled

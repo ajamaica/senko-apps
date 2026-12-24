@@ -2881,4 +2881,6 @@
     <string name="webhook_notice_expired">To zdarzenie nie jest już przechowywane.</string>
     <string name="webhook_notice_off">Ten webhook jest wyłączony.</string>
     <string name="webhook_notice_no_prompt">Ten webhook nie ma polecenia na tym telefonie.</string>
+
+    <string name="webhook_notifications_unavailable">Ta wersja Senko nie może powiadamiać o zdarzeniach. Są widoczne tylko tutaj.</string>
 </resources>

@@ -2857,4 +2857,6 @@
     <string name="webhook_notice_expired">Bu olay artık saklanmıyor.</string>
     <string name="webhook_notice_off">Bu webhook kapalı.</string>
     <string name="webhook_notice_no_prompt">Bu webhook\'un bu telefonda istemi yok.</string>
+
+    <string name="webhook_notifications_unavailable">Senko’nun bu sürümü olayları size bildiremez. Olaylar yalnızca burada görünür.</string>
 </resources>

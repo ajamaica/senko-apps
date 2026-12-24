@@ -13,12 +13,15 @@ data class WebhookTask(
     val webhookId: String,
     val url: String,
     val needsSync: Boolean = false,
+    /** The session (`accountKey`) last known to hold the webhook; null until the server has said. */
+    val owner: String? = null,
     /** Newest first. */
     val runs: List<ScheduledRun> = emptyList(),
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("name", name).put("prompt", prompt).put("enabled", enabled)
         .put("webhookId", webhookId).put("url", url).put("needsSync", needsSync)
+        .put("owner", owner)
         .put("runs", JSONArray(runs.map { it.toJson() }))
 
     companion object {
@@ -39,6 +42,7 @@ data class WebhookTask(
                 webhookId = webhookId,
                 url = url,
                 needsSync = o.optBoolean("needsSync", false),
+                owner = o.optString("owner").ifEmpty { null },
                 runs = runs?.let { rows -> (0 until rows.length()).mapNotNull { rows.optJSONObject(it)?.let(ScheduledRun::fromJson) } }.orEmpty(),
             )
         }

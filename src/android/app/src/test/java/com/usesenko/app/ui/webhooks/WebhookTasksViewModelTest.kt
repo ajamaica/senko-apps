@@ -204,7 +204,7 @@ class WebhookTasksViewModelTest {
         store.recordRun(task.id, "session")
         val before = only()
         val after = model.regenerate(task)!!
-        assertEquals(before.copy(url = "https://example.test/hooks/1"), after)
+        assertEquals(before.copy(url = "https://example.test/hooks/1", owner = "one"), after)
         assertEquals(after, only())
     }
 
@@ -414,6 +414,85 @@ class WebhookTasksViewModelTest {
         held.complete(Unit)
         refreshing.await()
         assertTrue(task.webhookId in model.gone.value)
+    }
+
+    @Test fun anotherSubscriberOfflineIsNotShownTheFirstAccountsAddress() = runBlocking {
+        val task = model.save(null, "Deploys", "triage", true)!!
+        assertEquals("one", only().owner)
+        assertTrue(model.showsUrl(task, model.gone.value))
+        account = "two"
+        store.rememberSubscriber("two", true)
+        server.offline = true
+        val restarted = WebhookTasksViewModel(WebhookBackend(server), store) { account }
+        restarted.refresh()
+        assertTrue(restarted.readable.value)
+        assertTrue(restarted.gone.value.isEmpty())
+        assertEquals(false, restarted.showsUrl(only(), restarted.gone.value))
+        assertEquals(true, restarted.foreign(only()))
+    }
+
+    @Test fun aSuccessfulListClaimsTheTasksItNames() = runBlocking {
+        val task = task()
+        assertEquals(false, model.showsUrl(task, model.gone.value))
+        assertEquals(false, model.foreign(task))
+        server.offline = true
+        model.refresh()
+        assertNull(only().owner)
+        server.offline = false
+        server.subscriber = false
+        model.refresh()
+        assertEquals("one", only().owner)
+        assertTrue(model.showsUrl(only(), model.gone.value))
+        assertEquals(listOf(only()), model.tasks.value)
+        account = null
+        assertEquals(false, model.showsUrl(only(), model.gone.value))
+    }
+
+    @Test fun regeneratingAndAdoptingSetTheOwner() = runBlocking {
+        val task = task()
+        assertEquals("one", model.regenerate(task)!!.owner)
+        store.delete(task.id)
+        server.hooks.clear()
+        server.add("Elsewhere")
+        model.refresh()
+        assertEquals("one", model.adopt(model.orphans.value.single())!!.owner)
+        server.hooks.clear()
+        account = "two"
+        model.refresh()
+        assertEquals("two", model.regenerate(only())!!.owner)
+    }
+
+    @Test fun anotherAccountsTaskIsNeverSentButKeepsItsChangeForItsOwner() = runBlocking {
+        val task = task()
+        model.refresh()
+        account = "two"
+        server.offline = true
+        model.refresh()
+        server.offline = false
+        server.calls.clear()
+        model.save(only(), "Builds", "triage", true)
+        assertTrue(server.calls.none { it.startsWith("PATCH") })
+        assertTrue(model.foreign(only()))
+        assertEquals(R.string.common_on, taskLine(only(), model.foreign(only())))
+        // Signed in again under a new session, the list claims it and the change goes out.
+        account = "again"
+        model.refresh()
+        assertEquals("Builds", server.hooks.getValue(task.webhookId).getString("name"))
+        assertEquals(false, only().needsSync)
+    }
+
+    @Test fun aTaskWithoutAPromptSaysSoBeforeAnythingElse() {
+        val task = WebhookTask(name = "n", prompt = " ", webhookId = "h", url = "u", needsSync = true)
+        assertEquals(R.string.webhook_needs_prompt, taskLine(task, false))
+        assertEquals(R.string.webhook_waiting_sync, taskLine(task.copy(prompt = "p"), false))
+        assertEquals(R.string.common_off, taskLine(task.copy(prompt = "p", needsSync = false, enabled = false), false))
+    }
+
+    @Test fun aBuildThatCannotPushSaysSoInsteadOfBlamingTheSetting() {
+        assertEquals(R.string.webhook_notifications_unavailable, notificationsLine(available = false, allowed = true))
+        assertEquals(R.string.webhook_notifications_unavailable, notificationsLine(available = false, allowed = false))
+        assertEquals(R.string.webhook_notifications_off, notificationsLine(available = true, allowed = false))
+        assertNull(notificationsLine(available = true, allowed = true))
     }
 
     @Test fun eventsAreNewestFirstAndAFailedLoadCanBeRetried() = runBlocking {

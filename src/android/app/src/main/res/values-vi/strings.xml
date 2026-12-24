@@ -3356,4 +3356,6 @@
     <string name="webhook_notice_expired">Sự kiện này không còn được lưu.</string>
     <string name="webhook_notice_off">Webhook này đang tắt.</string>
     <string name="webhook_notice_no_prompt">Webhook này không có câu lệnh trên điện thoại này.</string>
+
+    <string name="webhook_notifications_unavailable">Phiên bản Senko này không thể thông báo cho bạn về sự kiện. Sự kiện chỉ xuất hiện ở đây.</string>
 </resources>

@@ -2845,4 +2845,6 @@
     <string name="webhook_notice_expired">這個事件已不再保存。</string>
     <string name="webhook_notice_off">這個 Webhook 已關閉。</string>
     <string name="webhook_notice_no_prompt">這支手機上的這個 Webhook 沒有提示詞。</string>
+
+    <string name="webhook_notifications_unavailable">此版本的 Senko 無法就事件向你發送通知。事件只會顯示在這裡。</string>
 </resources>

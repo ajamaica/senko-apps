@@ -3449,4 +3449,6 @@
     <string name="webhook_notice_expired">Ця подія більше не зберігається.</string>
     <string name="webhook_notice_off">Цей вебхук вимкнено.</string>
     <string name="webhook_notice_no_prompt">У цього вебхука немає запиту на цьому телефоні.</string>
+
+    <string name="webhook_notifications_unavailable">Ця версія Senko не може сповіщати вас про події. Вони з’являються лише тут.</string>
 </resources>

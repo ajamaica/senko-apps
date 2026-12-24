@@ -2883,4 +2883,6 @@
     <string name="webhook_notice_expired">Это событие больше не хранится.</string>
     <string name="webhook_notice_off">Этот вебхук выключен.</string>
     <string name="webhook_notice_no_prompt">У этого вебхука нет запроса на этом телефоне.</string>
+
+    <string name="webhook_notifications_unavailable">Эта версия Senko не может уведомлять вас о событиях. Они отображаются только здесь.</string>
 </resources>

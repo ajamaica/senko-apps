@@ -2858,4 +2858,6 @@
     <string name="webhook_notice_expired">Dieses Ereignis ist nicht mehr gespeichert.</string>
     <string name="webhook_notice_off">Dieser Webhook ist ausgeschaltet.</string>
     <string name="webhook_notice_no_prompt">Dieser Webhook hat auf diesem Telefon keine Anweisung.</string>
+
+    <string name="webhook_notifications_unavailable">Diese Version von Senko kann dich nicht über Ereignisse benachrichtigen. Sie erscheinen nur hier.</string>
 </resources>

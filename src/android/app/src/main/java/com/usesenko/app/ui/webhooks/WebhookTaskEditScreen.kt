@@ -221,6 +221,7 @@ private fun UrlSection(model: WebhookTasksViewModel, task: WebhookTask?, busy: B
     // Offline with no word yet on this account: nothing about the address is shown.
     val unknown = task != null && !readable && (access == WebhookTasksViewModel.Access.Offline ||
         access == WebhookTasksViewModel.Access.Unavailable)
+    val shown = task != null && model.showsUrl(task, gone)
     if (!unknown) FormSection(R.string.webhook_url_label) {
         when {
             access == WebhookTasksViewModel.Access.Loading -> SenkoSpinner()
@@ -238,7 +239,7 @@ private fun UrlSection(model: WebhookTasksViewModel, task: WebhookTask?, busy: B
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> {
-                if (task.webhookId !in gone) {
+                if (shown) {
                     UrlText(task.url)
                     val copied = stringResource(R.string.image_copied_toast)
                     SenkoActionButton(

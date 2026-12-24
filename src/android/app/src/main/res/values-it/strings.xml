@@ -3418,4 +3418,6 @@
     <string name="webhook_notice_expired">Questo evento non è più conservato.</string>
     <string name="webhook_notice_off">Questo webhook è disattivato.</string>
     <string name="webhook_notice_no_prompt">Questo webhook non ha un prompt su questo telefono.</string>
+
+    <string name="webhook_notifications_unavailable">Questa versione di Senko non può avvisarti degli eventi. Compaiono solo qui.</string>
 </resources>

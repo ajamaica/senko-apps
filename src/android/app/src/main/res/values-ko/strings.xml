@@ -2846,4 +2846,6 @@
     <string name="webhook_notice_expired">이 이벤트는 더 이상 저장되어 있지 않습니다.</string>
     <string name="webhook_notice_off">이 webhook은 꺼져 있습니다.</string>
     <string name="webhook_notice_no_prompt">이 휴대전화에는 이 webhook의 프롬프트가 없습니다.</string>
+
+    <string name="webhook_notifications_unavailable">이 버전의 Senko는 이벤트를 알려드릴 수 없습니다. 이벤트는 여기에만 표시됩니다.</string>
 </resources>

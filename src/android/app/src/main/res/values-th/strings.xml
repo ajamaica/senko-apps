@@ -2848,4 +2848,6 @@
     <string name="webhook_notice_expired">ไม่ได้เก็บเหตุการณ์นี้ไว้แล้ว</string>
     <string name="webhook_notice_off">webhook นี้ปิดอยู่</string>
     <string name="webhook_notice_no_prompt">webhook นี้ไม่มีพรอมต์ในโทรศัพท์เครื่องนี้</string>
+
+    <string name="webhook_notifications_unavailable">Senko เวอร์ชันนี้แจ้งเตือนคุณเกี่ยวกับเหตุการณ์ไม่ได้ เหตุการณ์จะแสดงที่นี่เท่านั้น</string>
 </resources>

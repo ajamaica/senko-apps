@@ -3387,4 +3387,6 @@
     <string name="webhook_notice_expired">Deze gebeurtenis wordt niet meer bewaard.</string>
     <string name="webhook_notice_off">Deze webhook staat uit.</string>
     <string name="webhook_notice_no_prompt">Deze webhook heeft geen prompt op deze telefoon.</string>
+
+    <string name="webhook_notifications_unavailable">Deze versie van Senko kan je niet over gebeurtenissen informeren. Ze verschijnen alleen hier.</string>
 </resources>

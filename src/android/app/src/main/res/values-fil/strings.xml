@@ -2854,4 +2854,6 @@
     <string name="webhook_notice_expired">Hindi na nakaimbak ang event na ito.</string>
     <string name="webhook_notice_off">Naka-off ang webhook na ito.</string>
     <string name="webhook_notice_no_prompt">Walang prompt ang webhook na ito sa teleponong ito.</string>
+
+    <string name="webhook_notifications_unavailable">Hindi ka maaabisuhan ng bersyong ito ng Senko tungkol sa mga event. Dito lang lumalabas ang mga ito.</string>
 </resources>

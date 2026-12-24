@@ -2848,4 +2848,6 @@
     <string name="webhook_notice_expired">Peristiwa ini tidak lagi disimpan.</string>
     <string name="webhook_notice_off">Webhook ini dimatikan.</string>
     <string name="webhook_notice_no_prompt">Webhook ini tiada prom pada telefon ini.</string>
+
+    <string name="webhook_notifications_unavailable">Versi Senko ini tidak dapat memberitahu anda tentang peristiwa. Peristiwa hanya muncul di sini.</string>
 </resources>

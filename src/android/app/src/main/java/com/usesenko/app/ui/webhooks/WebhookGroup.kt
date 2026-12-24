@@ -50,6 +50,7 @@ import com.usesenko.app.ui.settings.kit.SettingsMetrics
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.webhooks.RemoteWebhook
 import com.usesenko.app.webhooks.WebhookNotices
+import com.usesenko.app.webhooks.WebhookTask
 import com.usesenko.app.webhooks.push.PushSetup
 import kotlinx.coroutines.launch
 
@@ -66,6 +67,9 @@ internal fun WebhookGroups(onEdit: (taskId: String?) -> Unit) {
     var deleting by remember { mutableStateOf<RemoteWebhook?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
+    // Read here, not in a row, so another account signing in redraws the rows.
+    val foreign = tasks.filter(model::foreign).map { it.id }.toSet()
+
     LaunchedEffect(model) { model.watch() }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.viewModelScope.launch { model.refresh() } }
@@ -79,13 +83,7 @@ internal fun WebhookGroups(onEdit: (taskId: String?) -> Unit) {
             key(task.id) {
                 SettingsItem(
                     title = task.name,
-                    subtitle = stringResource(
-                        when {
-                            task.needsSync -> R.string.webhook_waiting_sync
-                            task.enabled -> R.string.common_on
-                            else -> R.string.common_off
-                        },
-                    ),
+                    subtitle = stringResource(taskLine(task, task.id in foreign)),
                     icon = Icons.Outlined.Link,
                     onClick = { onEdit(task.id) },
                     showChevron = true,
@@ -122,6 +120,16 @@ internal fun WebhookGroups(onEdit: (taskId: String?) -> Unit) {
             onDismiss = { deleting = null },
         )
     }
+}
+
+/** What a task's row says. Without a prompt it cannot run, whatever else is true of it. */
+@StringRes
+internal fun taskLine(task: WebhookTask, foreign: Boolean): Int = when {
+    task.prompt.isBlank() -> R.string.webhook_needs_prompt
+    // Another account's change is never sent from here, so it is not said to be waiting.
+    task.needsSync && !foreign -> R.string.webhook_waiting_sync
+    task.enabled -> R.string.common_on
+    else -> R.string.common_off
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -173,6 +181,14 @@ internal fun accessLine(access: WebhookTasksViewModel.Access): Int? = when (acce
     else -> null
 }
 
+/** Why events will not show as notifications; null when they will. */
+@StringRes
+internal fun notificationsLine(available: Boolean, allowed: Boolean): Int? = when {
+    !available -> R.string.webhook_notifications_unavailable
+    !allowed -> R.string.webhook_notifications_off
+    else -> null
+}
+
 /** Says when events will not show as notifications. The button is there only when the person can change that. */
 @Composable
 internal fun NotificationsOffNotice() {
@@ -180,11 +196,11 @@ internal fun NotificationsOffNotice() {
     fun allowed() = NotificationManagerCompat.from(context).areNotificationsEnabled()
     var on by remember { mutableStateOf(allowed()) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { on = allowed() }
-    if (PushSetup.available && on) return
+    val line = notificationsLine(PushSetup.available, on) ?: return
     SettingsGroup {
         Column {
-            SettingsItem(title = stringResource(R.string.webhook_notifications_off), icon = Icons.Outlined.NotificationsOff)
-            if (!on) {
+            SettingsItem(title = stringResource(line), icon = Icons.Outlined.NotificationsOff)
+            if (PushSetup.available) {
                 SenkoActionButton(
                     stringResource(R.string.mic_permission_open_settings), Icons.Outlined.Settings,
                     { SuggestionOptInActions.openNotificationSettings(context) },
