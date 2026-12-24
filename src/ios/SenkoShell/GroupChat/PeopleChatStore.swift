@@ -28,7 +28,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
 /// The app's group chats: the list, each open chat's messages, and the live stream that keeps both current. Group
 /// chats live on the server; nothing here is saved on the phone.
 @MainActor final class PeopleChatStore: ObservableObject {
-    static let shared = PeopleChatStore(service: PeopleChatLaunch.service)
+    static let shared = PeopleChatStore(service: PeopleChatLaunch.service, senko: PeopleChatLaunch.senko)
 
     static let pageSize = 50
     static let typingLife: Duration = .seconds(6)
@@ -51,6 +51,13 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     /// Links made in this run of the app, with when they stop working. A link cannot be read back from the server.
     private var invites: [String: (invite: PeopleChatInvite, ends: Date)] = [:]
 
+    /// Chats where Senko is working on this person's request right now.
+    @Published private(set) var senkoWorking: Set<String> = []
+    /// Chat id → something only this person is told about their request (their allowance, Senko not being there).
+    @Published var senkoNotice: [String: String] = [:]
+    private var senkoRuns: [String: Task<Void, Never>] = [:]
+    private let senko: PeopleChatSenkoRunning?
+
     private let service: PeopleChatService
     private let defaults: UserDefaults
     private var streamTask: Task<Void, Never>?
@@ -61,8 +68,9 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     /// The chat on screen: its new messages are read as they arrive.
     private(set) var visibleChat: String?
 
-    init(service: PeopleChatService, defaults: UserDefaults = .standard) {
+    init(service: PeopleChatService, senko: PeopleChatSenkoRunning? = nil, defaults: UserDefaults = .standard) {
         self.service = service
+        self.senko = senko
         self.defaults = defaults
         available = defaults.bool(forKey: Self.availableKey)
     }
@@ -110,6 +118,8 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         messages = [:]
         outgoing = [:]
         activity = [:]
+        senkoRuns.values.forEach { $0.cancel() }
+        senkoNotice = [:]
         invites = [:]
         reachedStart = []
         route = nil
@@ -324,12 +334,73 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     private func deliver(_ item: PeopleChatOutgoing, in id: String) async {
         do {
             // The same client id on a retry: the server keeps one copy.
-            let stored = try await service.send(chat: id, clientID: item.id, text: item.text)
+            let stored = try await service.send(chat: id, clientID: item.id, kind: .text, text: item.text)
             await received(stored, in: id)
             outgoing[id]?.removeAll { $0.id == item.id }
+            if let request = PeopleChatSenko.request(in: item.text) { askSenko(request, asked: stored, in: id) }
         } catch {
             if let index = outgoing[id]?.firstIndex(where: { $0.id == item.id }) { outgoing[id]?[index].failed = true }
         }
+    }
+
+    // MARK: @senko
+
+    static let senkoBeat: Duration = .seconds(4)
+
+    /// The person called Senko: it runs on this phone, and only its finished answer is posted.
+    private func askSenko(_ request: String, asked: PeopleChatMessage, in id: String) {
+        guard let senko else { return }
+        guard senkoRuns[id] == nil else {
+            senkoNotice[id] = AppLocalized("Senko is still working on your last request.")
+            return
+        }
+        senkoNotice[id] = nil
+        senkoWorking.insert(id)
+        let context = PeopleChatSenko.context(messages[id] ?? [], chat: chat(id), upTo: asked.seq)
+        senkoRuns[id] = Task { [weak self, service] in
+            // The others' "Senko is working for …" line fades by itself: it is said again while the run lasts.
+            let beat = Task {
+                while !Task.isCancelled {
+                    try? await service.activity(chat: id, state: .senko)
+                    try? await Task.sleep(for: Self.senkoBeat)
+                }
+            }
+            let outcome = await senko.answer(request: request, context: context)
+            beat.cancel()
+            try? await service.activity(chat: id, state: .idle)
+            await self?.finishSenko(outcome, in: id)
+        }
+    }
+
+    /// The person stopped their request: the run ends and the chat is told Senko did not finish.
+    func stopSenko(in id: String) { senkoRuns[id]?.cancel() }
+
+    private func finishSenko(_ outcome: PeopleChatSenkoOutcome, in id: String) async {
+        defer {
+            senkoRuns[id] = nil
+            senkoWorking.remove(id)
+        }
+        let text: String
+        switch outcome {
+        case .answer(let answer): text = PeopleChatSenko.posted(answer)
+        case .failed: text = AppLocalized("Senko couldn't finish this one.")
+        case .allowance:
+            senkoNotice[id] = AppLocalized("You've used up your Senko allowance, so nothing was posted.")
+            return
+        case .unavailable:
+            senkoNotice[id] = AppLocalized("Senko isn't available on this phone right now, so nothing was posted.")
+            return
+        }
+        // The same client id on each try: the server keeps one copy.
+        let client = UUID()
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
+            if let stored = try? await service.send(chat: id, clientID: client, kind: .senko, text: text) {
+                await received(stored, in: id)
+                return
+            }
+        }
+        senkoNotice[id] = AppLocalized("Senko's answer couldn't be posted. Check your connection and ask again.")
     }
 
     /// The person is writing: the others see it, at most one signal every few seconds.

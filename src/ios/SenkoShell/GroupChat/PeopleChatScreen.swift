@@ -76,6 +76,10 @@ struct PeopleChatScreen: View {
             #if DEBUG
             if ["people", "profile"].contains(PeopleChatLaunch.requestedScreen), !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingPeople = true }
             if PeopleChatLaunch.requestedScreen == "invite", !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingInvite = true }
+            if PeopleChatLaunch.requestedScreen == "senko", !Self.openedRequestedSheet {
+                Self.openedRequestedSheet = true
+                store.send("@senko when should we leave on Saturday?", in: chatID)
+            }
             #endif
         }
         .onDisappear { store.hide(chatID) }
@@ -160,7 +164,27 @@ struct PeopleChatScreen: View {
 
     /// "Juniper Paws is typing…", or who Senko is working for.
     @ViewBuilder private var activityLine: some View {
-        if let line = Self.activityText(store.activity[chatID] ?? [:], chat: chat) {
+        if let notice = store.senkoNotice[chatID] {
+            HStack(spacing: SenkoSpace.s8) {
+                Text(verbatim: notice).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                SenkoIconButton("xmark", label: "Dismiss") { store.senkoNotice[chatID] = nil }
+            }
+            .padding(.leading, SenkoSpace.s20).padding(.trailing, SenkoSpace.s8)
+            .accessibilityIdentifier("People chat Senko notice")
+        }
+        if store.senkoWorking.contains(chatID) {
+            HStack(spacing: SenkoSpace.s8) {
+                SenkoMark.image(size: .inline).foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                Text("Senko is working for you…").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button { store.stopSenko(in: chatID) } label: { Label("Stop", systemImage: "stop.fill") }
+                    .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+            }
+            .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s4)
+            .transition(.opacity)
+            .accessibilityIdentifier("People chat Senko working")
+        } else if let line = Self.activityText(store.activity[chatID] ?? [:], chat: chat) {
             Text(verbatim: line).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s4)
@@ -193,19 +217,29 @@ struct PeopleChatScreen: View {
         draft = ""
     }
 
+    /// Starts the message with the mention, once.
+    private func callSenko() {
+        if !PeopleChatSenko.calls(draft) { draft = PeopleChatSenko.mention + " " + draft }
+        focused = true
+    }
+
     private var composer: some View {
         ChatComposerBox(
             attachments: nil,
             field: AnyView(
                 PastableTextView(text: $draft, isFocused: $focused, hasSelection: $hasSelection,
                                  isScrollable: $scrollable, isAtScrollBottom: $atScrollBottom,
-                                 placeholder: AppLocalized("Message everyone…"),
+                                 placeholder: AppLocalized("Message everyone, or @senko…"),
                                  onPasteImage: { _ in }, onPasteFile: { _ in },
                                  accessibilityIdentifier: "People chat field",
                                  accessibilityLabel: AppLocalized("Message"))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, SenkoSpace.s16).padding(.top, SenkoSpace.s12).padding(.bottom, SenkoSpace.s10)),
-            leading: AnyView(EmptyView()),
+            leading: AnyView(
+                SenkoIconButton(label: Text("Ask Senko")) { callSenko() } glyph: {
+                    SenkoMark.image(size: .large).foregroundStyle(SenkoColor.ember)
+                }
+                .accessibilityIdentifier("People chat ask Senko")),
             trailing: AnyView(ComposerSendButton(state: .send(enabled: canSend), sendID: "People chat send",
                                                  onSend: send, onStop: {})))
             .modifier(ComposerSurface())

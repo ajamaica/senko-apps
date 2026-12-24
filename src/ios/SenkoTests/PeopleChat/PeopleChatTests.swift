@@ -3,9 +3,100 @@ import XCTest
 
 /// Group chat: the server's shapes, invitation links, History's order and the store's handling of live events.
 @MainActor final class PeopleChatTests: XCTestCase {
-    private func store(_ service: PeopleChatService = PeopleChatFixture()) -> PeopleChatStore {
+    private func store(_ service: PeopleChatService = PeopleChatFixture(), senko: PeopleChatSenkoRunning? = nil) -> PeopleChatStore {
         let defaults = UserDefaults(suiteName: "people-chat-tests-\(UUID().uuidString)")!
-        return PeopleChatStore(service: service, defaults: defaults)
+        return PeopleChatStore(service: service, senko: senko, defaults: defaults)
+    }
+
+    // MARK: @senko
+
+    func testOnlyAMentionWithARequestCallsSenko() {
+        XCTAssertEqual(PeopleChatSenko.request(in: "@senko what's the weather on Saturday?"), "what's the weather on Saturday?")
+        XCTAssertEqual(PeopleChatSenko.request(in: "Can you check, @Senko, when the ferry leaves"), "Can you check, , when the ferry leaves")
+        for text in ["@senko", "  @SENKO  ", "ask senko", "mail me@senko.computer", "@senkoish idea", "@@senko hi"] {
+            XCTAssertNil(PeopleChatSenko.request(in: text), text)
+        }
+    }
+
+    func testSenkoReadsTheRecentMessagesWithNamesAndNoEvents() async throws {
+        let store = store()
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        await store.show(id)
+        let held = try XCTUnwrap(store.messages[id])
+        let context = PeopleChatSenko.context(held, chat: store.chat(id), upTo: (held.last?.seq ?? 0) + 1)
+        XCTAssertTrue(context.contains("Juniper Paws: "))
+        XCTAssertTrue(context.contains("Senko (asked by "))
+        XCTAssertEqual(context.split(separator: "\n").count, held.filter { $0.known == .text || $0.known == .senko }.count)
+        XCTAssertEqual(PeopleChatSenko.context(held, chat: store.chat(id), upTo: 1), "")
+    }
+
+    func testALongAnswerIsCutToTheServersLimit() {
+        XCTAssertEqual(PeopleChatSenko.posted("  hi \n").count, 2)
+        XCTAssertEqual(PeopleChatSenko.posted(String(repeating: "a", count: 9000)).count, PeopleChatSenko.answerLength)
+    }
+
+    func testCallingSenkoPostsTheQuestionThenItsAnswer() async throws {
+        let senko = PeopleChatFixtureSenko()
+        senko.thinks = .milliseconds(50)
+        let store = store(senko: senko)
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        await store.show(id)
+        store.send("@senko when should we leave?", in: id)
+        try await waitUntil { store.senkoWorking.contains(id) }
+        XCTAssertEqual(senko.requests.first?.request, "when should we leave?")
+        XCTAssertFalse(senko.requests.first?.context.contains("when should we leave?") ?? true, "the request is not its own context")
+        try await waitUntil { !store.senkoWorking.contains(id) }
+        let last = try XCTUnwrap(store.messages[id]?.suffix(2))
+        XCTAssertEqual(last.map(\.kind), ["text", "senko"])
+        XCTAssertEqual(last.last?.sender, store.chat(id)?.me?.id)
+        XCTAssertNil(store.senkoNotice[id])
+    }
+
+    func testAMessageWithoutTheMentionRunsNothing() async throws {
+        let senko = PeopleChatFixtureSenko()
+        let store = store(senko: senko)
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        await store.show(id)
+        store.send("senko would know", in: id)
+        try await waitUntil { store.messages[id]?.last?.text == "senko would know" }
+        XCTAssertTrue(senko.requests.isEmpty)
+        XCTAssertFalse(store.senkoWorking.contains(id))
+    }
+
+    func testAUsedUpAllowanceIsToldPrivatelyAndNothingIsPosted() async throws {
+        let senko = PeopleChatFixtureSenko()
+        senko.thinks = .milliseconds(20)
+        senko.outcome = .allowance
+        let store = store(senko: senko)
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        await store.show(id)
+        store.send("@senko plan the day", in: id)
+        try await waitUntil { store.senkoNotice[id] != nil }
+        XCTAssertEqual(store.messages[id]?.last?.kind, "text")
+        XCTAssertFalse(store.senkoWorking.contains(id))
+    }
+
+    func testAStoppedOrFailedRunSaysSenkoCouldNotFinish() async throws {
+        let senko = PeopleChatFixtureSenko()
+        senko.thinks = .seconds(30)
+        let store = store(senko: senko)
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        await store.show(id)
+        store.send("@senko plan the day", in: id)
+        try await waitUntil { store.senkoWorking.contains(id) }
+        store.send("@senko and the evening", in: id)
+        try await waitUntil { store.senkoNotice[id] != nil }
+        XCTAssertEqual(senko.requests.count, 1, "one request at a time in a chat")
+        store.stopSenko(in: id)
+        try await waitUntil { !store.senkoWorking.contains(id) }
+        let last = try XCTUnwrap(store.messages[id]?.last)
+        XCTAssertEqual(last.known, .senko)
+        XCTAssertFalse(last.text.contains("Saturday"))
     }
 
     // MARK: Shapes
@@ -278,7 +369,7 @@ private struct SwitchedOffService: PeopleChatService {
     func inviteLife(chat: String) async throws -> Int { throw off }
     func preview(code: String) async throws -> PeopleChatInvitePreview { throw off }
     func join(code: String, name: String?, cat: String?) async throws -> PeopleChat { throw off }
-    func send(chat: String, clientID: UUID, text: String) async throws -> PeopleChatMessage { throw off }
+    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String) async throws -> PeopleChatMessage { throw off }
     func messages(chat: String, after: Int?, before: Int?, limit: Int) async throws -> PeopleChatPage { throw off }
     func read(chat: String, seq: Int) async throws { throw off }
     func activity(chat: String, state: PeopleChatActivity) async throws { throw off }

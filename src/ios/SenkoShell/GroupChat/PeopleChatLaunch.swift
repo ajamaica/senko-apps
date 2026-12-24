@@ -22,6 +22,14 @@ enum PeopleChatLaunch {
         return PeopleChatBackend()
     }
 
+    /// What runs a `@senko` request: the app's engine, or a canned answer beside the canned server.
+    @MainActor static var senko: PeopleChatSenkoRunning {
+        #if DEBUG
+        if usesFixture { return PeopleChatFixtureSenko() }
+        #endif
+        return PeopleChatSenkoEngine()
+    }
+
     /// The requested screen, once: the first asker opens it.
     @MainActor static func takeScreen(_ names: String...) -> String? {
         guard !screenTaken.isSuperset(of: names), let screen = requestedScreen, names.contains(screen) else { return nil }
@@ -41,6 +49,19 @@ enum PeopleChatLaunch {
 }
 
 #if DEBUG
+/// Senko with sample data: it thinks for a moment, then answers the same thing.
+@MainActor final class PeopleChatFixtureSenko: PeopleChatSenkoRunning {
+    var outcome = PeopleChatSenkoOutcome.answer("Saturday looks best: **dry until 4 pm**, then light rain. Leave by 9 to beat the queue at the ferry.")
+    var thinks: Duration = .seconds(3)
+    private(set) var requests: [(request: String, context: String)] = []
+
+    func answer(request: String, context: String) async -> PeopleChatSenkoOutcome {
+        requests.append((request, context))
+        do { try await Task.sleep(for: thinks) } catch { return .failed }
+        return outcome
+    }
+}
+
 /// A small made-up server held in memory: two chats, a few people, and answers to everything the screens ask.
 actor PeopleChatFixture: PeopleChatService {
     static let tripID = "fixture-trip"
@@ -175,9 +196,9 @@ actor PeopleChatFixture: PeopleChatService {
         return chats[try index(chat.id)]
     }
 
-    func send(chat: String, clientID: UUID, text: String) async throws -> PeopleChatMessage {
+    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String) async throws -> PeopleChatMessage {
         let at = try index(chat)
-        return try append("text", sender: chats[at].me?.id, text: text, to: chat)
+        return try append(kind.rawValue, sender: chats[at].me?.id, text: text, to: chat)
     }
 
     func messages(chat: String, after: Int?, before: Int?, limit: Int) async throws -> PeopleChatPage {

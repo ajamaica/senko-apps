@@ -25,7 +25,7 @@ protocol PeopleChatService: Sendable {
     func inviteLife(chat: String) async throws -> Int
     func preview(code: String) async throws -> PeopleChatInvitePreview
     func join(code: String, name: String?, cat: String?) async throws -> PeopleChat
-    func send(chat: String, clientID: UUID, text: String) async throws -> PeopleChatMessage
+    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String) async throws -> PeopleChatMessage
     func messages(chat: String, after: Int?, before: Int?, limit: Int) async throws -> PeopleChatPage
     func read(chat: String, seq: Int) async throws
     func activity(chat: String, state: PeopleChatActivity) async throws
@@ -128,8 +128,8 @@ struct PeopleChatBackend: PeopleChatService {
                         await call("POST", "v1/chats/join", body: Self.body(["code": code, "name": name, "cat": cat])))
     }
 
-    func send(chat: String, clientID: UUID, text: String) async throws -> PeopleChatMessage {
-        let body = Self.body(["client_id": clientID.uuidString.lowercased(), "kind": "text", "text": text])
+    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String) async throws -> PeopleChatMessage {
+        let body = Self.body(["client_id": clientID.uuidString.lowercased(), "kind": kind.rawValue, "text": text])
         return try Self.decode(PeopleChatMessage.self, await call("POST", "v1/chats/\(chat)/messages", body: body))
     }
 
