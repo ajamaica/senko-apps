@@ -1,0 +1,161 @@
+import SwiftUI
+
+/// The group chat screens over the app: New and Join as sheets, a chat full screen.
+struct PeopleChatPresentation: ViewModifier {
+    @ObservedObject var store: PeopleChatStore = .shared
+    /// False for a window that is not the one links and Home act on.
+    let isTarget: Bool
+
+    private var sheet: Binding<PeopleChatRoute?> {
+        Binding(get: { if case .chat = store.route { nil } else { isTarget ? store.route : nil } },
+                set: { if $0 == nil, store.route != nil, !isChat { store.route = nil } })
+    }
+
+    private var cover: Binding<PeopleChatRoute?> {
+        Binding(get: { isChat && isTarget ? store.route : nil },
+                set: { if $0 == nil, isChat { store.route = nil } })
+    }
+
+    private var isChat: Bool { if case .chat = store.route { true } else { false } }
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: sheet, onDismiss: store.dismissed) { route in
+                switch route {
+                case .new: PeopleChatNewSheet(store: store)
+                case .join(let code): PeopleChatJoinSheet(code: code, store: store)
+                case .chat: EmptyView()
+                }
+            }
+            .fullScreenCover(item: cover, onDismiss: store.dismissed) { route in
+                if case .chat(let id) = route {
+                    PeopleChatScreen(chatID: id, store: store) { store.route = nil }.appFontScale()
+                }
+            }
+            .onAppear {
+                guard isTarget else { return }
+                #if DEBUG
+                switch PeopleChatLaunch.takeScreen("new", "join", "chat", "people", "invite") {
+                case "new": store.route = .new
+                case "join": store.route = .join(code: PeopleChatFixture.inviteCode)
+                case "chat", "people", "invite": store.route = .chat(id: PeopleChatFixture.tripID)
+                default: break
+                }
+                #endif
+            }
+    }
+}
+
+/// Home's group chat icon in the Ask box: two cats, quieter than the microphone beside it.
+struct PeopleChatHomeEntry: View {
+    @ObservedObject var store: PeopleChatStore = .shared
+
+    var body: some View {
+        if store.available {
+            SenkoIconButton(label: Text("New group chat")) { store.present(.new) } glyph: {
+                Image("HomeGroupChat").renderingMode(.template).resizable().scaledToFit()
+                    .foregroundStyle(SenkoColor.secondary)
+            }
+            .accessibilityIdentifier("Home group chat")
+        }
+    }
+}
+
+/// A group chat's row in History, among the person's own chats: the group icon before the title, who said what last,
+/// and how many messages are unread.
+struct PeopleChatHistoryRow: View {
+    let chat: PeopleChat
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: SenkoSpace.s14) {
+                VStack(alignment: .leading, spacing: SenkoSpace.s4) {
+                    HStack(alignment: .firstTextBaseline, spacing: SenkoSpace.s8) {
+                        Image("HomeGroupChat").renderingMode(.template).resizable().scaledToFit()
+                            .frame(width: SenkoIconSize.inline, height: SenkoIconSize.inline)
+                            .foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                        Group {
+                            if let title = chat.shownTitle { Text(verbatim: title).readsInOwnDirection(title) }
+                            else { Text("Group chat") }
+                        }
+                        .senkoType(.body, emphasis: true).lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    let preview = Self.preview(chat)
+                    Text(verbatim: preview).senkoType(.caption).foregroundStyle(SenkoColor.secondary).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .readsInOwnDirection(preview)
+                }
+                if chat.hasUnread { SenkoBadge(count: chat.unreadCount) }
+            }
+            .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea + SenkoSpace.s10, alignment: .leading)
+            .padding(.vertical, SenkoSpace.s12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("History group chat \(chat.id)")
+        .accessibilityHint(Text("Group chat"))
+    }
+
+    /// "Juniper Paws: See you there", or how many people while nothing has been said.
+    static func preview(_ chat: PeopleChat) -> String {
+        guard let last = chat.lastMessage else { return AppLocalized("\(chat.members.count) people") }
+        let line = last.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        if last.known == .senko { return "Senko: \(line)" }
+        guard let sender = chat.member(last.sender) else { return line }
+        return sender.isYou ? AppLocalized("You: \(line)") : "\(sender.name): \(line)"
+    }
+
+    /// Whether the chat matches History's search (its title, people and last message).
+    static func matches(_ chat: PeopleChat, search: String) -> Bool {
+        let query = search.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return true }
+        let texts = [chat.title ?? "", chat.lastMessage?.text ?? ""] + chat.members.map(\.name)
+        return texts.contains { $0.localizedCaseInsensitiveContains(query) }
+    }
+}
+
+/// The dot on History's handle while a group chat has unread messages.
+struct PeopleChatUnreadDot: View {
+    var body: some View {
+        Circle().fill(SenkoColor.ember)
+            .frame(width: SenkoSpace.s8, height: SenkoSpace.s8)
+            .offset(x: SenkoSpace.s4, y: -SenkoSpace.s2)
+            .accessibilityLabel("Unread group chat messages")
+    }
+}
+
+/// One row of History: the person's own chat, or a group chat.
+enum SenkoHistoryEntry: Identifiable {
+    case session(ChatSession)
+    case groupChat(PeopleChat)
+
+    var id: String {
+        switch self {
+        case .session(let session): session.id
+        case .groupChat(let chat): "people-chat-\(chat.id)"
+        }
+    }
+
+    /// Pinned chats first, as given; then the rest and the group chats together, newest first. `sessions` keep their
+    /// own order among themselves (History's, or the search's).
+    static func merged(sessions: [ChatSession], groupChats: [PeopleChat]) -> [SenkoHistoryEntry] {
+        var entries = sessions.filter(\.isPinned).map(SenkoHistoryEntry.session)
+        var waiting = groupChats.sorted { $0.activity > $1.activity }[...]
+        for session in sessions where !session.isPinned {
+            while let chat = waiting.first, chat.activity > session.updatedAt {
+                entries.append(.groupChat(chat))
+                waiting = waiting.dropFirst()
+            }
+            entries.append(.session(session))
+        }
+        return entries + waiting.map(SenkoHistoryEntry.groupChat)
+    }
+}
+
+/// When Home starts and stops listening for group chats: the app in front, with a Senko session.
+struct PeopleChatWatch: Equatable {
+    var phase: ScenePhase
+    var signedIn: Bool
+}

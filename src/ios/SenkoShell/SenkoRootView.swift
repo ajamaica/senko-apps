@@ -681,6 +681,8 @@ struct ContentView: View {
             .onChange(of: deepLink.showAlarmList) { _ in receiveDeepLinks() }
             .onChange(of: deepLink.showTerminal) { _ in receiveDeepLinks() }
             .onChange(of: deepLink.pendingSessionId) { _ in receiveDeepLinks() }
+            .onChange(of: deepLink.pendingGroupInvite) { _ in receiveDeepLinks() }
+            .modifier(PeopleChatPresentation(isTarget: windowContext.isTarget(origin: nil)))
             .onChange(of: deepLink.pendingSearchQuery) { query in
                 guard windowContext.isTarget(origin: nil), let query else { return }
                 goHome();navigation.searchText = query;navigation.showSearchBar = true
@@ -787,6 +789,10 @@ struct ContentView: View {
         if deepLink.pendingRootfsManagement { deepLink.pendingRootfsManagement = false;activeToolSheet = .rootfsManagement }
         if deepLink.showAlarmList { deepLink.showAlarmList = false;showAlarmList = true }
         if deepLink.showTerminal { openLinkedTerminal() }
+        if let code = deepLink.pendingGroupInvite {
+            deepLink.pendingGroupInvite = nil
+            PeopleChatStore.shared.openInvite(code)
+        }
         if didInitialLoad, let id = deepLink.pendingSessionId {
             deepLink.pendingSessionId = nil
             if !commands.isSessionHighlighted(id) { navigation.switchToSession(id) }

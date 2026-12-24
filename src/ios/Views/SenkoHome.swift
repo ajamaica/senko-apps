@@ -156,6 +156,7 @@ struct SenkoHome: View {
     @ObservedObject private var providers = ProviderConfigStore.shared
     @ObservedObject private var artifacts = SenkoArtifactStore.shared
     @ObservedObject private var mascot = SenkoMascotStore.shared
+    @ObservedObject private var peopleChats = PeopleChatStore.shared
     @AppStorage(SenkoMascotStore.enabledKey) private var showMascot = true
     @Environment(\.scenePhase) private var scenePhase
     @ScaledMetric(relativeTo: .subheadline) private var compactHistoryHandleHeight = 57.0
@@ -205,6 +206,16 @@ struct SenkoHome: View {
                 (groupFilter == "ungrouped" ? !folders.contains { $0.id == session.folderId } : session.folderId == groupFilter))
         }.sorted { ($0.pinnedAt ?? .distantPast) > ($1.pinnedAt ?? .distantPast) }
     }
+    /// Group chats among the person's own chats. They belong to no folder and cannot be pinned, so a folder or the
+    /// pinned filter leaves them out, as does selecting (they are not deleted or moved in bulk).
+    private var visibleGroupChats: [PeopleChat] {
+        guard peopleChats.available, !pinnedOnly, groupFilter == nil, !selecting else { return [] }
+        return peopleChats.chats.filter { PeopleChatHistoryRow.matches($0, search: search) }
+    }
+    /// History's rows in order: pinned chats first, then everything by when it last changed.
+    private var historyEntries: [SenkoHistoryEntry] {
+        SenkoHistoryEntry.merged(sessions: visible, groupChats: visibleGroupChats)
+    }
     var body: some View {
         Group {
             if sidebar {
@@ -240,6 +251,16 @@ struct SenkoHome: View {
         }
         .task { await access.prepare() }
         .onAppear { updateMascot() }
+        #if DEBUG
+        .onAppear { if showsHistoryDrawer, PeopleChatLaunch.takeScreen("history") != nil { history = true } }
+        #endif
+        // Group chats stay current while the app is in front.
+        .task(id: PeopleChatWatch(phase: scenePhase, signedIn: access.isSignedIn || PeopleChatLaunch.usesFixture)) {
+            // Only with a Senko session: asking must never be what creates one.
+            let signedIn = access.isSignedIn || PeopleChatLaunch.usesFixture
+            if scenePhase == .active, signedIn { peopleChats.start() }
+            else if scenePhase == .background || !signedIn { peopleChats.stop() }
+        }
         .onChange(of: showMascot) { _ in updateMascot() }
         .onChange(of: scenePhase) { phase in if phase == .active { updateMascot() } }
         .fullScreenCover(isPresented: $showingCamera, onDismiss: {
@@ -323,7 +344,8 @@ struct SenkoHome: View {
         .accessibilityHidden(history && showsHistoryDrawer)
         .overlay {
             if showsHistoryDrawer {
-            SenkoHistoryDrawer(isExpanded: $history, fullBleed: sideRail, preview: historyPreview, onCollapsed: {
+            SenkoHistoryDrawer(isExpanded: $history, fullBleed: sideRail, preview: historyPreview,
+                               unread: peopleChats.available && peopleChats.unreadChats > 0, onCollapsed: {
                 selecting = false
                 selectedIds.removeAll()
             }) {
@@ -412,6 +434,7 @@ struct SenkoHome: View {
             .disabled(!ready)
             HStack(spacing: SenkoSpace.s4) {
                 Spacer()
+                PeopleChatHomeEntry()
                 SenkoIconButton("mic", label: "Voice input") { QuickActionRouter.shared.openWidget(voice: true) }
                 SenkoCircleButton("arrow.forward", spoken: Text("New task"), filled: true) { onStart("") }
             }
@@ -552,40 +575,49 @@ struct SenkoHome: View {
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: SenkoSpace.s8, leading: historyRowInset, bottom: 0, trailing: historyRowInset))
-            ForEach(visible) { session in
-                historyRow(session)
-                    #if targetEnvironment(macCatalyst)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: SenkoSpace.s2, leading: SenkoSpace.s12, bottom: SenkoSpace.s2, trailing: SenkoSpace.s12))
-                    #else
-                    .listRowBackground(sidebar && activeSessionId == session.id ? SenkoColor.ember.opacity(0.12) : Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: historyRowInset, bottom: 0, trailing: historyRowInset))
-                    #endif
-                    .listRowSeparatorTint(SenkoColor.line)
-                    .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
-                    .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                        if !selecting {
-                            Button { onAction(.togglePin(session.id)) } label: {
-                                Label(session.isPinned ? "Unpin" : "Pin", systemImage: session.isPinned ? "pin.slash" : "pin")
+            ForEach(historyEntries) { entry in
+                switch entry {
+                case .groupChat(let chat):
+                    PeopleChatHistoryRow(chat: chat) { performHistoryAction { peopleChats.present(.chat(id: chat.id)) } }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: historyRowInset, bottom: 0, trailing: historyRowInset))
+                        .listRowSeparatorTint(SenkoColor.line)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                case .session(let session):
+                    historyRow(session)
+                        #if targetEnvironment(macCatalyst)
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: SenkoSpace.s2, leading: SenkoSpace.s12, bottom: SenkoSpace.s2, trailing: SenkoSpace.s12))
+                        #else
+                        .listRowBackground(sidebar && activeSessionId == session.id ? SenkoColor.ember.opacity(0.12) : Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: historyRowInset, bottom: 0, trailing: historyRowInset))
+                        #endif
+                        .listRowSeparatorTint(SenkoColor.line)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                            if !selecting {
+                                Button { onAction(.togglePin(session.id)) } label: {
+                                    Label(session.isPinned ? "Unpin" : "Pin", systemImage: session.isPinned ? "pin.slash" : "pin")
+                                }
+                                .tint(SenkoColor.ember)
                             }
-                            .tint(SenkoColor.ember)
                         }
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if !selecting {
-                            Button { performHistoryAction { onAction(.delete(session.id)) } } label: {
-                                Label("Delete", systemImage: "trash")
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if !selecting {
+                                Button { performHistoryAction { onAction(.delete(session.id)) } } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                                .tint(SenkoColor.error)
+                                Button { actionSession = session } label: {
+                                    Label("More", systemImage: "ellipsis")
+                                }
+                                .tint(SenkoColor.secondary)
+                                .accessibilityLabel("Conversation actions")
                             }
-                            .tint(SenkoColor.error)
-                            Button { actionSession = session } label: {
-                                Label("More", systemImage: "ellipsis")
-                            }
-                            .tint(SenkoColor.secondary)
-                            .accessibilityLabel("Conversation actions")
                         }
-                    }
+                }
             }
-            if visible.isEmpty {
+            if historyEntries.isEmpty {
                 historyEmptyState
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
@@ -701,7 +733,7 @@ struct SenkoHome: View {
                 if selecting {
                     Text("\(selectedIds.count) selected").senkoType(.micro)
                 } else {
-                    let count = String(localized: "\(visible.count) conversations")
+                    let count = String(localized: "\(historyEntries.count) conversations")
                     Text(verbatim: (filterNames + [count]).joined(separator: " · "))
                         .senkoType(.micro)
                         .foregroundStyle(hasFilters ? SenkoColor.ember : SenkoColor.secondary)
@@ -1038,6 +1070,8 @@ struct SenkoHistoryDrawer<Content: View>: View {
     var fullBleed = false
     /// The latest chat's title, shown under "History" on the collapsed handle.
     var preview: String? = nil
+    /// A group chat has messages the person has not read: a dot on the handle's icon.
+    var unread = false
     let onCollapsed: () -> Void
     @ViewBuilder let content: () -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -1088,6 +1122,7 @@ struct SenkoHistoryDrawer<Content: View>: View {
                             VStack(spacing: SenkoSpace.s2) {
                                 HStack(spacing: 7) {
                                     homeIcon("HomeHistory", size: fullBleed ? 24 : 20).accessibilityHidden(true)
+                                        .overlay(alignment: .topTrailing) { if unread { PeopleChatUnreadDot() } }
                                     Text("History")
                                 }
                                 .font(fullBleed ? SenkoType.headline.font(plain: true) : SenkoType.body.font())

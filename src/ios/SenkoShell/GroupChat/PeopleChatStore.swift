@@ -1,0 +1,412 @@
+import Foundation
+import SwiftUI
+
+/// What the group chat screens show over the app: one of these at a time.
+enum PeopleChatRoute: Identifiable, Equatable {
+    case new
+    case join(code: String)
+    case chat(id: String)
+
+    var id: String {
+        switch self {
+        case .new: "new"
+        case .join(let code): "join:\(code)"
+        case .chat(let id): "chat:\(id)"
+        }
+    }
+}
+
+/// A message the person sent that the server has not confirmed yet.
+struct PeopleChatOutgoing: Identifiable, Equatable {
+    let id: UUID
+    var text: String
+    /// The chat's last message when this was written; the stored copy has a later one.
+    var afterSeq: Int
+    var failed = false
+}
+
+/// The app's group chats: the list, each open chat's messages, and the live stream that keeps both current. Group
+/// chats live on the server; nothing here is saved on the phone.
+@MainActor final class PeopleChatStore: ObservableObject {
+    static let shared = PeopleChatStore(service: PeopleChatLaunch.service)
+
+    static let pageSize = 50
+    static let typingLife: Duration = .seconds(6)
+    static let typingEvery: TimeInterval = 4
+    private static let availableKey = "peopleChatAvailableV1"
+
+    /// False until the server has answered the list once: the Home icon and the rows stay hidden while group chat is
+    /// switched off on the server.
+    @Published private(set) var available: Bool
+    @Published private(set) var chats: [PeopleChat] = []
+    @Published private(set) var messages: [String: [PeopleChatMessage]] = [:]
+    @Published private(set) var outgoing: [String: [PeopleChatOutgoing]] = [:]
+    /// Chat id → member id → what they are doing right now.
+    @Published private(set) var activity: [String: [String: PeopleChatActivity]] = [:]
+    /// Chats whose earliest message is loaded.
+    @Published private(set) var reachedStart: Set<String> = []
+    @Published var route: PeopleChatRoute?
+    /// The screen to show once the one on screen has gone (a sheet has to finish closing before the next opens).
+    private var nextRoute: PeopleChatRoute?
+    /// Links made in this run of the app, with when they stop working. A link cannot be read back from the server.
+    private var invites: [String: (invite: PeopleChatInvite, ends: Date)] = [:]
+
+    private let service: PeopleChatService
+    private let defaults: UserDefaults
+    private var streamTask: Task<Void, Never>?
+    private var activityExpiry: [String: Task<Void, Never>] = [:]
+    private var lastTyping: [String: Date] = [:]
+    /// The chat on screen: its new messages are read as they arrive.
+    private(set) var visibleChat: String?
+
+    init(service: PeopleChatService, defaults: UserDefaults = .standard) {
+        self.service = service
+        self.defaults = defaults
+        available = defaults.bool(forKey: Self.availableKey)
+    }
+
+    var unreadChats: Int { chats.filter(\.hasUnread).count }
+
+    func chat(_ id: String) -> PeopleChat? { chats.first { $0.id == id } }
+
+    // MARK: Screens
+
+    /// Shows `next`, after the screen that is up (if any) has closed.
+    func present(_ next: PeopleChatRoute) {
+        guard route != nil, route != next else { route = next; return }
+        nextRoute = next
+        route = nil
+    }
+
+    /// A group chat screen finished closing.
+    func dismissed() {
+        guard let next = nextRoute else { return }
+        nextRoute = nil
+        route = next
+    }
+
+    // MARK: Staying current
+
+    /// Loads the list and listens for changes until `stop()`. Safe to call again.
+    func start() {
+        guard streamTask == nil else { return }
+        streamTask = Task { [weak self] in await self?.run() }
+    }
+
+    func stop() {
+        streamTask?.cancel()
+        streamTask = nil
+    }
+
+    private func run() async {
+        var wait: Duration = .seconds(2)
+        while !Task.isCancelled {
+            do {
+                try await refresh()
+                var positions: [String: Int] = [:]
+                for chat in chats { positions[chat.id] = messages[chat.id]?.last?.seq ?? chat.lastSeq }
+                for try await event in service.stream(since: positions) {
+                    wait = .seconds(2)
+                    await apply(event)
+                }
+            } catch let error as PeopleChatError where error.isSwitchedOff {
+                setAvailable(false)
+                streamTask = nil
+                return
+            } catch {
+                // Never reached the server (no Senko session, or offline at launch): the next time the app comes to
+                // the front tries again, instead of asking every few seconds for a feature the person may not have.
+                guard available else { streamTask = nil; return }
+                wait = min(wait * 2, .seconds(30))
+            }
+            try? await Task.sleep(for: wait)
+        }
+    }
+
+    func refresh() async throws {
+        let list = try await service.chats()
+        setAvailable(true)
+        chats = Self.ordered(list)
+        let ids = Set(list.map(\.id))
+        for id in messages.keys where !ids.contains(id) { forget(id) }
+    }
+
+    private func setAvailable(_ value: Bool) {
+        if available != value { available = value }
+        defaults.set(value, forKey: Self.availableKey)
+    }
+
+    static func ordered(_ chats: [PeopleChat]) -> [PeopleChat] {
+        chats.sorted { ($0.activity, $0.id) > ($1.activity, $1.id) }
+    }
+
+    func apply(_ event: PeopleChatStreamEvent) async {
+        guard let id = event.chat else { return }
+        switch event.event {
+        case "message":
+            guard let message = event.message else { return }
+            await received(message, in: id)
+        case "chat":
+            try? await refresh()
+        case "activity":
+            guard let member = event.member, let state = event.state.flatMap(PeopleChatActivity.init) else { return }
+            setActivity(state, member: member, chat: id)
+        case "gone":
+            forget(id)
+            chats.removeAll { $0.id == id }
+            if route == .chat(id: id) { route = nil }
+        default: break
+        }
+    }
+
+    private func received(_ message: PeopleChatMessage, in id: String) async {
+        guard let index = chats.firstIndex(where: { $0.id == id }) else {
+            // A chat this phone has not heard of yet (joined on another screen): the list has it.
+            try? await refresh()
+            return
+        }
+        if message.seq > chats[index].lastSeq { chats[index].lastSeq = message.seq }
+        if message.known != .event, message.seq >= (chats[index].lastMessage?.seq ?? 0) {
+            chats[index].lastMessage = message
+        }
+        if let sender = message.sender { setActivity(.idle, member: sender, chat: id) }
+        chats = Self.ordered(chats)
+        if let held = messages[id] {
+            let last = held.last?.seq ?? 0
+            if message.seq == last + 1 || held.isEmpty {
+                insert([message], in: id)
+            } else if message.seq > last + 1 {
+                // A gap: the list of messages has the truth.
+                await catchUp(id)
+            }
+        }
+        if visibleChat == id { await markRead(id) }
+    }
+
+    private func forget(_ id: String) {
+        messages[id] = nil
+        outgoing[id] = nil
+        activity[id] = nil
+        invites[id] = nil
+        reachedStart.remove(id)
+    }
+
+    private func insert(_ new: [PeopleChatMessage], in id: String) {
+        var held = messages[id] ?? []
+        let known = Set(held.map(\.id))
+        held.append(contentsOf: new.filter { !known.contains($0.id) })
+        held.sort { $0.seq < $1.seq }
+        messages[id] = held
+        // A sent message is stored now: its waiting copy goes.
+        if let mine = chat(id)?.me?.id, var waiting = outgoing[id], !waiting.isEmpty {
+            waiting.removeAll { item in
+                !item.failed && held.contains { $0.sender == mine && $0.text == item.text && $0.seq > item.afterSeq }
+            }
+            outgoing[id] = waiting
+        }
+    }
+
+    // MARK: One chat
+
+    /// The chat came on screen: its latest messages load and count as read.
+    func show(_ id: String) async {
+        visibleChat = id
+        if messages[id] == nil {
+            guard let page = try? await service.messages(chat: id, after: nil, before: nil, limit: Self.pageSize) else { return }
+            if page.messages.count < Self.pageSize { reachedStart.insert(id) }
+            insert(page.messages, in: id)
+        } else {
+            await catchUp(id)
+        }
+        await markRead(id)
+    }
+
+    func hide(_ id: String) {
+        if visibleChat == id { visibleChat = nil }
+    }
+
+    private func catchUp(_ id: String) async {
+        while let last = messages[id]?.last?.seq,
+              let page = try? await service.messages(chat: id, after: last, before: nil, limit: 100),
+              !page.messages.isEmpty {
+            insert(page.messages, in: id)
+            if page.messages.count < 100 { break }
+        }
+    }
+
+    func loadEarlier(_ id: String) async {
+        guard !reachedStart.contains(id), let first = messages[id]?.first?.seq, first > 1 else {
+            reachedStart.insert(id)
+            return
+        }
+        guard let page = try? await service.messages(chat: id, after: nil, before: first, limit: Self.pageSize) else { return }
+        if page.messages.count < Self.pageSize { reachedStart.insert(id) }
+        insert(page.messages, in: id)
+    }
+
+    private func markRead(_ id: String) async {
+        guard let index = chats.firstIndex(where: { $0.id == id }), chats[index].hasUnread else { return }
+        let seq = chats[index].lastSeq
+        chats[index].readSeq = seq
+        try? await service.read(chat: id, seq: seq)
+    }
+
+    func send(_ text: String, in id: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        let item = PeopleChatOutgoing(id: UUID(), text: trimmed, afterSeq: chat(id)?.lastSeq ?? 0)
+        outgoing[id, default: []].append(item)
+        lastTyping[id] = nil
+        Task { await deliver(item, in: id) }
+    }
+
+    func retry(_ item: PeopleChatOutgoing, in id: String) {
+        guard let index = outgoing[id]?.firstIndex(where: { $0.id == item.id }) else { return }
+        outgoing[id]?[index].failed = false
+        Task { await deliver(item, in: id) }
+    }
+
+    func discard(_ item: PeopleChatOutgoing, in id: String) {
+        outgoing[id]?.removeAll { $0.id == item.id }
+    }
+
+    private func deliver(_ item: PeopleChatOutgoing, in id: String) async {
+        do {
+            // The same client id on a retry: the server keeps one copy.
+            let stored = try await service.send(chat: id, clientID: item.id, text: item.text)
+            outgoing[id]?.removeAll { $0.id == item.id }
+            await received(stored, in: id)
+        } catch {
+            if let index = outgoing[id]?.firstIndex(where: { $0.id == item.id }) { outgoing[id]?[index].failed = true }
+        }
+    }
+
+    /// The person is writing: the others see it, at most one signal every few seconds.
+    func typed(in id: String, empty: Bool) {
+        if empty {
+            guard lastTyping[id] != nil else { return }
+            lastTyping[id] = nil
+            Task { try? await service.activity(chat: id, state: .idle) }
+            return
+        }
+        if let last = lastTyping[id], Date().timeIntervalSince(last) < Self.typingEvery { return }
+        lastTyping[id] = Date()
+        Task { try? await service.activity(chat: id, state: .typing) }
+    }
+
+    private func setActivity(_ state: PeopleChatActivity, member: String, chat id: String) {
+        let key = id + "/" + member
+        activityExpiry[key]?.cancel()
+        activityExpiry[key] = nil
+        if state == .idle || chat(id)?.me?.id == member {
+            if activity[id]?[member] != nil { activity[id]?[member] = nil }
+            return
+        }
+        activity[id, default: [:]][member] = state
+        // Nobody says "stopped" when they put the phone down: the line fades by itself.
+        activityExpiry[key] = Task { [weak self] in
+            try? await Task.sleep(for: Self.typingLife)
+            guard !Task.isCancelled else { return }
+            self?.activity[id]?[member] = nil
+        }
+    }
+
+    // MARK: Chats, people and links
+
+    private func keep(_ chat: PeopleChat) {
+        chats.removeAll { $0.id == chat.id }
+        chats = Self.ordered(chats + [chat])
+    }
+
+    @discardableResult func create(title: String) async throws -> PeopleChat {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let chat = try await service.create(title: trimmed.isEmpty ? nil : trimmed)
+        keep(chat)
+        start()
+        return chat
+    }
+
+    func rename(_ id: String, title: String) async throws {
+        keep(try await service.rename(chat: id, title: title.trimmingCharacters(in: .whitespacesAndNewlines)))
+    }
+
+    func setProfile(_ id: String, name: String?, cat: String?) async throws {
+        keep(try await service.setProfile(chat: id, name: name?.trimmingCharacters(in: .whitespacesAndNewlines), cat: cat))
+    }
+
+    func suggestion(_ id: String) async throws -> PeopleChatSuggestion { try await service.suggestion(chat: id) }
+
+    /// Leaves the chat (the last person out deletes it).
+    func leave(_ id: String) async throws {
+        guard let me = chat(id)?.me else { return }
+        try await service.remove(chat: id, member: me.id)
+        forget(id)
+        chats.removeAll { $0.id == id }
+        if route == .chat(id: id) { route = nil }
+    }
+
+    func remove(_ member: PeopleChatMember, from id: String) async throws {
+        try await service.remove(chat: id, member: member.id)
+        // Removing someone turns the link off.
+        invites[id] = nil
+        try? await refresh()
+    }
+
+    /// A new link; any earlier one stops working.
+    func makeInvite(_ id: String) async throws {
+        let invite = try await service.newInvite(chat: id)
+        objectWillChange.send()
+        invites[id] = (invite, Date().addingTimeInterval(TimeInterval(invite.expiresIn)))
+    }
+
+    /// The link made in this run of the app, while it still works.
+    func invite(for id: String) -> PeopleChatInvite? {
+        guard let held = invites[id], held.ends > Date() else { return nil }
+        return held.invite
+    }
+
+    func inviteSecondsLeft(_ id: String) -> Int {
+        invites[id].map { max(0, Int($0.ends.timeIntervalSinceNow)) } ?? 0
+    }
+
+    func inviteLife(_ id: String) async -> Int { (try? await service.inviteLife(chat: id)) ?? 0 }
+
+    func preview(code: String) async throws -> PeopleChatInvitePreview { try await service.preview(code: code) }
+
+    @discardableResult func join(code: String, name: String?, cat: String?) async throws -> PeopleChat {
+        let chat = try await service.join(code: code, name: name, cat: cat)
+        keep(chat)
+        // The stream in flight does not know this chat: a new one does.
+        stop()
+        start()
+        return chat
+    }
+
+    /// An invitation link was opened: the join sheet shows over whatever is on screen.
+    func openInvite(_ code: String) {
+        route = .join(code: code)
+        start()
+    }
+}
+
+extension PeopleChatError {
+    /// What the person reads for a refusal.
+    var message: String {
+        switch code {
+        case "invite_invalid": AppLocalized("This invitation no longer works. Ask for a new link.")
+        case "chat_full": AppLocalized("This group chat is full. A group chat holds 8 people.")
+        case "chat_limit": AppLocalized("You are in 50 group chats. Leave one to join another.")
+        case "name_taken": AppLocalized("Someone in this chat already has that name.")
+        case "invalid_name": AppLocalized("Use a name of 1 to 40 characters.")
+        case "invalid_title": AppLocalized("Use a title of 1 to 60 characters on one line.")
+        case "slow_down": AppLocalized("That was fast. Wait a moment and try again.")
+        case "not_allowed": AppLocalized("Only the person who started the chat can do that.")
+        case "chat_not_found", "member_not_found": AppLocalized("This group chat is no longer here.")
+        default: AppLocalized("Couldn't reach Senko. Check your connection and try again.")
+        }
+    }
+}
+
+extension Error {
+    var peopleChatMessage: String { (self as? PeopleChatError ?? .unavailable).message }
+}

@@ -1,0 +1,328 @@
+import SwiftUI
+
+/// One group chat: everyone's messages, the server's event lines, Senko's answers, and the composer.
+struct PeopleChatScreen: View {
+    let chatID: String
+    let close: () -> Void
+    @ObservedObject var store: PeopleChatStore
+
+    @State private var draft = ""
+    @State private var focused = false
+    @State private var hasSelection = false
+    @State private var scrollable = false
+    @State private var atScrollBottom = true
+    @State private var showingInvite = false
+    @State private var showingPeople = false
+    @State private var loadingEarlier = false
+    @State private var sideRail = WindowMetrics.hasSideRail()
+
+    init(chatID: String, store: PeopleChatStore = .shared, close: @escaping () -> Void) {
+        self.chatID = chatID
+        self.store = store
+        self.close = close
+    }
+
+    #if DEBUG
+    private static var openedRequestedSheet = false
+    #endif
+    private var chat: PeopleChat? { store.chat(chatID) }
+    private var messages: [PeopleChatMessage] { store.messages[chatID] ?? [] }
+    private var waiting: [PeopleChatOutgoing] { store.outgoing[chatID] ?? [] }
+    private var isEmpty: Bool { store.messages[chatID] != nil && messages.isEmpty && waiting.isEmpty }
+    /// The rail's slot height and the gap under it, for the icons below the ✕.
+    private var railStep: CGFloat {
+        (WindowMetrics.keyWindow.map { WindowMetrics.sideRailSlot($0).height } ?? SenkoControl.hitArea) + SenkoSpace.s12
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: SenkoSpace.s0) {
+                if store.messages[chatID] == nil {
+                    SenkoSpinner().frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if isEmpty {
+                    emptyState
+                } else {
+                    transcript
+                }
+                activityLine
+                composer
+            }
+            .background(SenkoColor.paper)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .principal) {
+                    SenkoNavigationTitle(title: title)
+                }.sharedBackgroundVisibility(.hidden)
+                ToolbarItemGroup(placement: .topBarLeading) {
+                    if !sideRail { inviteAction; peopleAction }
+                }
+            }
+            .senkoSheetClose(accessibilityID: "People chat close", action: close)
+            .sideRailActions(sideRail, topInset: railStep) { inviteAction; peopleAction }
+            .tracksSideRail($sideRail)
+        }
+        .tint(SenkoColor.ember).foregroundStyle(SenkoColor.ink)
+        // Links and pictures in a group chat never resolve against the person's own private chat.
+        .environment(\.chatSessionId, "people-chat-\(chatID)")
+        .environment(\.chatLinksGated, ChatLinksGate { true })
+        .task(id: chatID) {
+            await store.show(chatID)
+            #if DEBUG
+            if PeopleChatLaunch.requestedScreen == "people", !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingPeople = true }
+            if PeopleChatLaunch.requestedScreen == "invite", !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingInvite = true }
+            #endif
+        }
+        .onDisappear { store.hide(chatID) }
+        .onChange(of: draft) { _, text in store.typed(in: chatID, empty: text.isEmpty) }
+        .onReceive(NotificationCenter.default.publisher(for: .dismissAllImmersivePresentations)) { _ in close() }
+        .sheet(isPresented: $showingInvite) { PeopleChatInviteSheet(chatID: chatID, store: store) }
+        .sheet(isPresented: $showingPeople) { PeopleChatPeopleSheet(chatID: chatID, store: store) }
+        .accessibilityIdentifier("People chat screen")
+    }
+
+    private var title: Text {
+        if let shown = chat?.shownTitle { Text(verbatim: shown) } else { Text("Group chat") }
+    }
+
+    private var inviteAction: some View {
+        Button { showingInvite = true } label: { SenkoCircleLabel(symbol: "square.and.arrow.up") }
+            .buttonStyle(.plain).accessibilityLabel("Invite people")
+            .accessibilityIdentifier("People chat invite")
+    }
+
+    private var peopleAction: some View {
+        Button { showingPeople = true } label: { SenkoCircleLabel(symbol: "person.2") }
+            .buttonStyle(.plain).accessibilityLabel("People in this chat")
+            .accessibilityIdentifier("People chat people")
+    }
+
+    private var emptyState: some View {
+        SenkoEmptyState(title: "Invite people",
+                        message: "Share a link that works for 24 hours. Up to 8 people can chat here, each with a cat name and picture just for this chat.",
+                        symbol: "person.2") {
+            Button { showingInvite = true } label: { Label("Invite people", systemImage: "square.and.arrow.up") }
+                .buttonStyle(.senko(.primary, fullWidth: false))
+        }
+    }
+
+    // MARK: Messages
+
+    private var transcript: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: SenkoSpace.s0) {
+                    if !store.reachedStart.contains(chatID) {
+                        Button {
+                            guard !loadingEarlier else { return }
+                            loadingEarlier = true
+                            Task { await store.loadEarlier(chatID); loadingEarlier = false }
+                        } label: { Label("Earlier messages", systemImage: "arrow.up") }
+                            .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+                            .senkoLoading(loadingEarlier)
+                            .frame(maxWidth: .infinity).padding(.bottom, SenkoSpace.s12)
+                    }
+                    ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
+                        PeopleChatMessageRow(message: message, chat: chat,
+                                             startsRun: index == 0 || !Self.sameRun(messages[index - 1], message))
+                            .id(message.id)
+                    }
+                    ForEach(waiting) { item in
+                        PeopleChatOutgoingRow(item: item,
+                                              retry: { store.retry(item, in: chatID) },
+                                              discard: { store.discard(item, in: chatID) })
+                            .id(item.id.uuidString)
+                    }
+                    Color.clear.frame(height: SenkoSpace.s8).id(Self.bottom)
+                }
+                .padding(.horizontal, SenkoSpace.s16).padding(.top, SenkoSpace.s12)
+                .frame(maxWidth: OfficeLayout.listMaxWidth)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .defaultScrollAnchor(.bottom)
+            .onChange(of: messages.last?.id) { _, _ in withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
+            .onChange(of: waiting.count) { _, _ in withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
+        }
+    }
+
+    private static let bottom = "people-chat-bottom"
+
+    /// Two messages in a row from one person read as one run: the name and picture show once.
+    static func sameRun(_ earlier: PeopleChatMessage, _ later: PeopleChatMessage) -> Bool {
+        earlier.known == .text && later.known == .text && earlier.sender == later.sender
+    }
+
+    /// "Juniper Paws is typing…", or who Senko is working for.
+    @ViewBuilder private var activityLine: some View {
+        if let line = Self.activityText(store.activity[chatID] ?? [:], chat: chat) {
+            Text(verbatim: line).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s4)
+                .transition(.opacity)
+                .accessibilityIdentifier("People chat activity")
+        }
+    }
+
+    static func activityText(_ states: [String: PeopleChatActivity], chat: PeopleChat?) -> String? {
+        let named = states.compactMap { id, state in chat?.member(id).map { (name: $0.name, state: state) } }
+            .sorted { $0.name < $1.name }
+        if let asking = named.first(where: { $0.state == .senko }) {
+            return AppLocalized("Senko is working for \(asking.name)…")
+        }
+        let typing = named.filter { $0.state == .typing }.map(\.name)
+        switch typing.count {
+        case 0: return nil
+        case 1: return AppLocalized("\(typing[0]) is typing…")
+        default: return AppLocalized("Several people are typing…")
+        }
+    }
+
+    // MARK: Composer
+
+    private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private func send() {
+        guard canSend else { return }
+        store.send(draft, in: chatID)
+        draft = ""
+    }
+
+    private var composer: some View {
+        ChatComposerBox(
+            attachments: nil,
+            field: AnyView(
+                PastableTextView(text: $draft, isFocused: $focused, hasSelection: $hasSelection,
+                                 isScrollable: $scrollable, isAtScrollBottom: $atScrollBottom,
+                                 placeholder: AppLocalized("Message everyone…"),
+                                 onPasteImage: { _ in }, onPasteFile: { _ in },
+                                 accessibilityIdentifier: "People chat field",
+                                 accessibilityLabel: AppLocalized("Message"))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, SenkoSpace.s16).padding(.top, SenkoSpace.s12).padding(.bottom, SenkoSpace.s10)),
+            leading: AnyView(EmptyView()),
+            trailing: AnyView(ComposerSendButton(state: .send(enabled: canSend), sendID: "People chat send",
+                                                 onSend: send, onStop: {})))
+            .modifier(ComposerSurface())
+            .frame(maxWidth: OfficeLayout.listMaxWidth)
+            .padding(.horizontal, SenkoSpace.s12).padding(.bottom, SenkoSpace.s8)
+    }
+}
+
+/// One stored message, drawn by its kind.
+struct PeopleChatMessageRow: View {
+    let message: PeopleChatMessage
+    let chat: PeopleChat?
+    /// The first of a run from one person: it carries the name and the picture.
+    let startsRun: Bool
+
+    private var sender: PeopleChatMember? { chat?.member(message.sender) }
+    private var mine: Bool { sender?.isYou ?? false }
+
+    var body: some View {
+        switch message.known {
+        case .event: event
+        case .senko: senko
+        case .text: mine ? AnyView(own) : AnyView(theirs)
+        // A kind this version does not know (a newer app's): nothing of it is shown.
+        case nil: EmptyView()
+        }
+    }
+
+    private var event: some View {
+        Text(verbatim: message.text).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity).padding(.vertical, SenkoSpace.s8)
+    }
+
+    private var own: some View {
+        PeopleChatBubbleText(text: message.text, fill: ChatColors.userBubble)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.leading, SenkoSpace.s32 + SenkoSpace.s16)
+            .padding(.top, startsRun ? SenkoSpace.s12 : SenkoSpace.s4)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(Text("You: \(message.text)"))
+    }
+
+    private var theirs: some View {
+        HStack(alignment: .top, spacing: SenkoSpace.s8) {
+            Group {
+                if startsRun, let sender { PeopleCatPicture(cat: sender.cat, size: .message) }
+                else { Color.clear.frame(width: PeopleCatPicture.Size.message.points, height: SenkoSpace.s0) }
+            }
+            VStack(alignment: .leading, spacing: SenkoSpace.s4) {
+                if startsRun {
+                    Text(verbatim: sender?.name ?? AppLocalized("Someone who left"))
+                        .senkoType(.caption, emphasis: true).foregroundStyle(SenkoColor.secondary)
+                }
+                PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface, bordered: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.trailing, SenkoSpace.s32)
+        .padding(.top, startsRun ? SenkoSpace.s12 : SenkoSpace.s4)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// Senko's answer, posted by the phone of the person who asked. Only its text is drawn: cards from other people's
+    /// phones are not shown until each card type is checked as safe to show.
+    private var senko: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            HStack(spacing: SenkoSpace.s8) {
+                SenkoMark.image(size: .inline).foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                Text("Senko").senkoType(.caption, emphasis: true).foregroundStyle(SenkoColor.ink)
+                if let sender {
+                    Text("asked by \(sender.name)").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                }
+            }
+            SelectableMarkdownView(markdown: message.text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(SenkoSpace.s14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .senkoCard(accent: true)
+        .padding(.top, SenkoSpace.s12)
+    }
+}
+
+/// A person's words in a bubble, on the text's own reading side.
+struct PeopleChatBubbleText: View {
+    let text: String
+    let fill: Color
+    var bordered = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: SenkoRadius.lg, style: .continuous)
+        Text(verbatim: text).senkoType(.body).foregroundStyle(SenkoColor.ink)
+            .readsInOwnDirection(text)
+            .textSelection(.enabled)
+            .padding(.horizontal, SenkoSpace.s14).padding(.vertical, SenkoSpace.s10)
+            .background(shape.fill(fill))
+            .overlay { if bordered { shape.strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.hairline) } }
+    }
+}
+
+/// A message on its way, or one that did not get through.
+struct PeopleChatOutgoingRow: View {
+    let item: PeopleChatOutgoing
+    let retry: () -> Void
+    let discard: () -> Void
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: SenkoSpace.s4) {
+            PeopleChatBubbleText(text: item.text, fill: ChatColors.userBubble)
+                .opacity(item.failed ? 1 : SenkoOpacity.disabled)
+            if item.failed {
+                HStack(spacing: SenkoSpace.s8) {
+                    Text("Not sent").senkoType(.caption).foregroundStyle(SenkoColor.error)
+                    Button(action: retry) { Label("Try again", systemImage: "arrow.clockwise") }
+                        .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+                    Button(action: discard) { Label("Delete", systemImage: "trash") }
+                        .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.leading, SenkoSpace.s32 + SenkoSpace.s16)
+        .padding(.top, SenkoSpace.s4)
+    }
+}

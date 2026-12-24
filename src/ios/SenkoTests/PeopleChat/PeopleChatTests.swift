@@ -1,0 +1,228 @@
+import XCTest
+@testable import Senko
+
+/// Group chat: the server's shapes, invitation links, History's order and the store's handling of live events.
+@MainActor final class PeopleChatTests: XCTestCase {
+    private func store(_ service: PeopleChatService = PeopleChatFixture()) -> PeopleChatStore {
+        let defaults = UserDefaults(suiteName: "people-chat-tests-\(UUID().uuidString)")!
+        return PeopleChatStore(service: service, defaults: defaults)
+    }
+
+    // MARK: Shapes
+
+    func testChatDecodesFromTheServersJSON() throws {
+        let json = """
+        {"id":"c1","title":null,"created_by":"m1","created_at":"2026-12-23T10:15:30.123456+00:00",
+         "members":[{"id":"m1","name":"Maple Whiskers","cat":"sage-ginger","you":true},
+                    {"id":"m2","name":"Juniper Paws","cat":"lilac-grey","you":false}],
+         "former":[{"id":"m3","name":"Pepper Socks","cat":"sand-black"}],
+         "last_seq":4,"read_seq":1,
+         "last_message":{"id":"x","seq":4,"kind":"text","sender":"m2","text":"hi","blocks":null,
+                         "created_at":"2026-12-23T10:20:00+00:00"}}
+        """
+        let chat = try PeopleChatBackend.decode(PeopleChat.self, Data(json.utf8))
+        XCTAssertEqual(chat.me?.name, "Maple Whiskers")
+        XCTAssertTrue(chat.isMine)
+        XCTAssertEqual(chat.unreadCount, 3)
+        XCTAssertEqual(chat.shownTitle, "Juniper Paws")
+        XCTAssertEqual(chat.member("m3")?.name, "Pepper Socks", "someone who left keeps a name")
+        XCTAssertNotNil(chat.lastMessage?.date)
+        XCTAssertNotNil(PeopleChatDates.parse("2026-12-23T10:15:30.123456+00:00"))
+    }
+
+    func testStreamLinesAreReadAndCommentsSkipped() {
+        let line = #"data: {"event":"activity","chat":"c1","member":"m2","state":"typing"}"#
+        XCTAssertEqual(PeopleChatBackend.streamEvent(line)?.state, "typing")
+        XCTAssertNil(PeopleChatBackend.streamEvent(": keep-alive"))
+        XCTAssertNil(PeopleChatBackend.streamEvent("data: not json"))
+    }
+
+    func testRefusalCarriesTheServersCode() {
+        let body = Data(#"{"error":{"code":"chat_full","type":"senko_error","message":"x"}}"#.utf8)
+        XCTAssertEqual(PeopleChatBackend.refusal(body, status: 409).code, "chat_full")
+        XCTAssertTrue(PeopleChatBackend.refusal(Data(#"{"error":{"code":"not_found"}}"#.utf8), status: 404).isSwitchedOff)
+        XCTAssertFalse(PeopleChatBackend.refusal(Data(#"{"error":{"code":"chat_not_found"}}"#.utf8), status: 404).isSwitchedOff)
+    }
+
+    func testCatPartsFallBackToKnownValues() {
+        XCTAssertEqual(PeopleCat.parts("peach-black").tint, "peach")
+        XCTAssertEqual(PeopleCat.parts("peach-black").fur, "black")
+        XCTAssertEqual(PeopleCat.parts("neon-plaid").tint, "sage")
+        XCTAssertEqual(PeopleCat.parts("").fur, "white")
+    }
+
+    // MARK: Invitation links
+
+    func testInviteCodeIsFoundInEveryFormOfTheLink() {
+        let code = "g_AbC-123_xyz"
+        XCTAssertEqual(PeopleChatInviteCode.find(in: code), code)
+        XCTAssertEqual(PeopleChatInviteCode.find(in: " https://usesenko.com/g/\(code)\n"), code)
+        XCTAssertEqual(PeopleChatInviteCode.find(in: "senko://group/\(code)"), code)
+    }
+
+    func testOtherLinksAreNotInvitations() {
+        for text in ["", "hello", "g_", "https://usesenko.com/g/", "https://usesenko.com/x/g_abc", "senko://session/g_abc",
+                     "senko://group/g_abc/extra", "g_has space", "file:///g/g_abc", "g_" + String(repeating: "a", count: 80)] {
+            XCTAssertNil(PeopleChatInviteCode.find(in: text), text)
+        }
+    }
+
+    // MARK: History
+
+    func testHistoryMixesGroupChatsByDateAfterPinnedChats() {
+        func chat(_ id: String, minutesAgo: Double) -> PeopleChat {
+            let at = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-minutesAgo * 60))
+            return PeopleChat(id: id, title: id, createdBy: nil, createdAt: at, members: [], former: nil,
+                              lastSeq: 0, readSeq: 0, lastMessage: nil)
+        }
+        let merged = SenkoHistoryEntry.merged(sessions: [], groupChats: [chat("old", minutesAgo: 90), chat("new", minutesAgo: 5)])
+        XCTAssertEqual(merged.map(\.id), ["people-chat-new", "people-chat-old"])
+    }
+
+    func testHistorySearchLooksAtTitlePeopleAndLastMessage() async throws {
+        let chats = try await PeopleChatFixture().chats()
+        let trip = try XCTUnwrap(chats.first { $0.id == PeopleChatFixture.tripID })
+        XCTAssertTrue(PeopleChatHistoryRow.matches(trip, search: ""))
+        XCTAssertTrue(PeopleChatHistoryRow.matches(trip, search: "weekend"))
+        XCTAssertTrue(PeopleChatHistoryRow.matches(trip, search: "juniper"))
+        XCTAssertFalse(PeopleChatHistoryRow.matches(trip, search: "dessert"))
+        XCTAssertEqual(PeopleChatHistoryRow.preview(trip), "Pepper Socks: Count me in 🙌")
+    }
+
+    // MARK: Store
+
+    func testListLoadsAndMarksTheFeatureAvailable() async throws {
+        let store = store()
+        XCTAssertFalse(store.available)
+        try await store.refresh()
+        XCTAssertTrue(store.available)
+        XCTAssertEqual(store.chats.first?.id, PeopleChatFixture.tripID, "the chat with the newest message is first")
+        XCTAssertEqual(store.unreadChats, 1)
+    }
+
+    func testSwitchedOffServerHidesTheFeature() async {
+        let store = store(SwitchedOffService())
+        do { try await store.refresh(); XCTFail("expected a refusal") } catch {
+            XCTAssertTrue((error as? PeopleChatError)?.isSwitchedOff ?? false)
+        }
+        XCTAssertFalse(store.available)
+    }
+
+    func testShowingAChatLoadsItsMessagesAndReadsThem() async throws {
+        let store = store()
+        try await store.refresh()
+        await store.show(PeopleChatFixture.tripID)
+        XCTAssertEqual(store.messages[PeopleChatFixture.tripID]?.count, 8)
+        XCTAssertEqual(store.unreadChats, 0)
+    }
+
+    func testALiveMessageIsAppendedOnceAndCountsAsUnreadElsewhere() async throws {
+        let store = store()
+        try await store.refresh()
+        await store.show(PeopleChatFixture.tripID)
+        store.hide(PeopleChatFixture.tripID)
+        let message = PeopleChatMessage(id: "live-9", seq: 9, kind: "text", sender: "m-2", text: "On my way", createdAt: nil)
+        let event = PeopleChatStreamEvent(event: "message", chat: PeopleChatFixture.tripID, message: message, member: nil, state: nil)
+        await store.apply(event)
+        await store.apply(event)
+        XCTAssertEqual(store.messages[PeopleChatFixture.tripID]?.filter { $0.id == "live-9" }.count, 1)
+        XCTAssertEqual(store.chat(PeopleChatFixture.tripID)?.lastMessage?.text, "On my way")
+        XCTAssertEqual(store.chat(PeopleChatFixture.tripID)?.unreadCount, 1)
+    }
+
+    func testSendingStoresTheMessageAndClearsTheWaitingCopy() async throws {
+        let store = store()
+        try await store.refresh()
+        await store.show(PeopleChatFixture.tripID)
+        store.send("  See you at 8:30  ", in: PeopleChatFixture.tripID)
+        XCTAssertEqual(store.outgoing[PeopleChatFixture.tripID]?.first?.text, "See you at 8:30")
+        try await waitUntil { store.outgoing[PeopleChatFixture.tripID]?.isEmpty ?? true }
+        XCTAssertEqual(store.messages[PeopleChatFixture.tripID]?.last?.text, "See you at 8:30")
+        store.send("   ", in: PeopleChatFixture.tripID)
+        XCTAssertTrue(store.outgoing[PeopleChatFixture.tripID]?.isEmpty ?? true, "an empty message is not sent")
+    }
+
+    func testAFailedSendStaysAndCanBeDiscarded() async throws {
+        let store = store(SwitchedOffService())
+        store.send("hello", in: "c1")
+        try await waitUntil { store.outgoing["c1"]?.first?.failed == true }
+        let item = try XCTUnwrap(store.outgoing["c1"]?.first)
+        store.discard(item, in: "c1")
+        XCTAssertTrue(store.outgoing["c1"]?.isEmpty ?? true)
+    }
+
+    func testBeingRemovedClosesTheChat() async throws {
+        let store = store()
+        try await store.refresh()
+        store.route = .chat(id: PeopleChatFixture.tripID)
+        await store.apply(PeopleChatStreamEvent(event: "gone", chat: PeopleChatFixture.tripID, message: nil, member: nil, state: nil))
+        XCTAssertNil(store.route)
+        XCTAssertNil(store.chat(PeopleChatFixture.tripID))
+    }
+
+    func testTypingShowsForOthersOnly() async throws {
+        let store = store()
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        await store.apply(PeopleChatStreamEvent(event: "activity", chat: id, message: nil, member: "m-2", state: "typing"))
+        await store.apply(PeopleChatStreamEvent(event: "activity", chat: id, message: nil, member: "m-me", state: "typing"))
+        XCTAssertEqual(store.activity[id], ["m-2": .typing])
+        XCTAssertEqual(PeopleChatScreen.activityText(store.activity[id] ?? [:], chat: store.chat(id)), "Juniper Paws is typing…")
+        await store.apply(PeopleChatStreamEvent(event: "activity", chat: id, message: nil, member: "m-2", state: "idle"))
+        XCTAssertNil(PeopleChatScreen.activityText(store.activity[id] ?? [:], chat: store.chat(id)))
+    }
+
+    func testJoiningAddsTheChatAndASheetWaitsForTheOneBeforeIt() async throws {
+        let store = store()
+        try await store.refresh()
+        store.route = .join(code: PeopleChatFixture.inviteCode)
+        let chat = try await store.join(code: PeopleChatFixture.inviteCode, name: "Hazel Pounce", cat: "lilac-cream")
+        store.stop()
+        XCTAssertEqual(store.chat(chat.id)?.me?.name, "Hazel Pounce")
+        store.present(.chat(id: chat.id))
+        XCTAssertNil(store.route, "the join sheet closes first")
+        store.dismissed()
+        XCTAssertEqual(store.route, .chat(id: chat.id))
+    }
+
+    func testAMadeLinkIsKeptForTheSheetAndDroppedWhenSomeoneIsRemoved() async throws {
+        let store = store()
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        XCTAssertNil(store.invite(for: id))
+        try await store.makeInvite(id)
+        XCTAssertEqual(store.invite(for: id)?.code, PeopleChatFixture.inviteCode)
+        XCTAssertGreaterThan(store.inviteSecondsLeft(id), 86000)
+        let pepper = try XCTUnwrap(store.chat(id)?.member("m-4"))
+        try await store.remove(pepper, from: id)
+        XCTAssertNil(store.invite(for: id), "removing someone turns the link off")
+        XCTAssertEqual(store.chat(id)?.members.count, 3)
+    }
+
+    private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
+        for _ in 0..<200 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(condition())
+    }
+}
+
+/// A server with group chat switched off: every route answers 404 `not_found`.
+private struct SwitchedOffService: PeopleChatService {
+    private var off: PeopleChatError { PeopleChatError(code: "not_found", status: 404) }
+    func chats() async throws -> [PeopleChat] { throw off }
+    func create(title: String?) async throws -> PeopleChat { throw off }
+    func rename(chat: String, title: String) async throws -> PeopleChat { throw off }
+    func setProfile(chat: String, name: String?, cat: String?) async throws -> PeopleChat { throw off }
+    func suggestion(chat: String) async throws -> PeopleChatSuggestion { throw off }
+    func remove(chat: String, member: String) async throws { throw off }
+    func newInvite(chat: String) async throws -> PeopleChatInvite { throw off }
+    func inviteLife(chat: String) async throws -> Int { throw off }
+    func preview(code: String) async throws -> PeopleChatInvitePreview { throw off }
+    func join(code: String, name: String?, cat: String?) async throws -> PeopleChat { throw off }
+    func send(chat: String, clientID: UUID, text: String) async throws -> PeopleChatMessage { throw off }
+    func messages(chat: String, after: Int?, before: Int?, limit: Int) async throws -> PeopleChatPage { throw off }
+    func read(chat: String, seq: Int) async throws { throw off }
+    func activity(chat: String, state: PeopleChatActivity) async throws { throw off }
+    func stream(since: [String: Int]) -> AsyncThrowingStream<PeopleChatStreamEvent, Error> {
+        AsyncThrowingStream { $0.finish(throwing: off) }
+    }
+}
