@@ -59,6 +59,7 @@ import com.usesenko.app.ui.chat.core.ThinkingLevelMenu
 import com.usesenko.app.ui.chat.core.ToolCallPreflight
 import com.usesenko.app.ui.chat.core.ToolInputJson
 import com.usesenko.app.ui.chat.core.ToolTitles
+import com.usesenko.app.webhooks.WebhookOrigin
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -435,6 +436,9 @@ class ChatViewModel(
 
     /** Source to stamp on a draft's row when [ensureSession] creates it, then cleared. */
     var pendingSource: String? = null
+
+    /** The webhook event this draft was made from, recorded by ensureSession. */
+    internal var pendingWebhook: WebhookOrigin? = null
 
     // ── Attachments and pasted text ─────────────────────────────────────
 

@@ -136,6 +136,11 @@ object ChatViewModelStore {
         val source: String? = null,
         /** Another app wrote [inputText] (a `senko://action/prompt` link or an NFC tag), not this app. */
         val fromOutside: Boolean = false,
+        /** A hidden note sent with the text (`TurnSourceNote`). */
+        val sourceNote: String? = null,
+        /** The webhook event, and its task, to record against the chat this transfer starts. */
+        val webhookEventId: String? = null,
+        val webhookTaskId: String? = null,
     )
 
     /** Single slot, read by name in UI tests. */

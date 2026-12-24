@@ -3,6 +3,7 @@ package com.usesenko.app.deeplink
 import android.net.Uri
 import com.usesenko.app.suggestions.SuggestionKind
 import com.usesenko.app.ui.navigation.Routes
+import com.usesenko.app.webhooks.WebhookBackend
 
 sealed class DeepLinkAction {
     data class OpenArtifact(val id: String?) : DeepLinkAction()
@@ -16,6 +17,8 @@ sealed class DeepLinkAction {
     data class NewPromptChat(val text: String) : DeepLinkAction()
     /** A tap on a suggestion notification; [at] is the suggestion's fire time in epoch milliseconds. */
     data class Suggestion(val kind: String, val taskId: String?, val sessionId: String?, val at: Long) : DeepLinkAction()
+    /** A tap on a webhook event notification. */
+    data class Webhook(val webhookId: String, val eventId: String) : DeepLinkAction()
     data object NewChat : DeepLinkAction()
     data object NewVoiceChat : DeepLinkAction()
     data object NewCameraChat : DeepLinkAction()
@@ -53,6 +56,7 @@ object DeepLinkHandler {
                 "/suggestion" -> parseSuggestion(
                     listOf("kind", "task", "session", "at").associateWith { uri.getQueryParameter(it) },
                 )
+                "/webhook" -> parseWebhook(uri.getQueryParameter("hook"), uri.getQueryParameter("event"))
                 // Pinned Home tasks published by AppShortcuts; an id that is no longer a task opens nothing.
                 "/task" -> uri.getQueryParameter("id")
                     ?.takeIf { id -> com.usesenko.app.ui.sessions.homeTasks.any { it.id == id } }
@@ -82,6 +86,12 @@ object DeepLinkHandler {
             sessionId = params["session"]?.takeIf(String::isNotEmpty),
             at = at,
         )
+    }
+
+    /** `senko://action/webhook` parameters; both ids must have the server's shape. */
+    internal fun parseWebhook(hook: String?, event: String?): DeepLinkAction {
+        if (hook == null || event == null || !WebhookBackend.isId(hook) || !WebhookBackend.isId(event)) return DeepLinkAction.Unknown
+        return DeepLinkAction.Webhook(hook, event)
     }
 
     private fun settings(uri: Uri, parts: List<String>): DeepLinkAction {

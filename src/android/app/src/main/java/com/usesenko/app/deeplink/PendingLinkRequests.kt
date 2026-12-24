@@ -1,6 +1,7 @@
 package com.usesenko.app.deeplink
 
 import com.usesenko.app.ui.chat.ChatViewModelStore
+import com.usesenko.app.ui.chat.InputAttachment
 import com.usesenko.app.ui.navigation.Routes
 import com.usesenko.app.ui.sessions.homeTasks
 import java.util.UUID
@@ -59,20 +60,40 @@ object DeepLinkCoordinator {
 
     fun taskDraftRoute(taskId: String): String = draft(homeTasks.firstOrNull { it.id == taskId }?.prompt)
     /** With [sendOnArrival] the chat sends [text] as soon as it can, and [source] tags the chat it starts. */
-    fun promptDraftRoute(text: String, sendOnArrival: Boolean = false, source: String? = null, fromOutside: Boolean = false): String =
-        draft(text, sendOnArrival, source, fromOutside)
+    fun promptDraftRoute(
+        text: String,
+        sendOnArrival: Boolean = false,
+        source: String? = null,
+        fromOutside: Boolean = false,
+        attachments: List<InputAttachment> = emptyList(),
+        sourceNote: String? = null,
+        webhookEventId: String? = null,
+        webhookTaskId: String? = null,
+    ): String = draft(text, sendOnArrival, source, fromOutside, attachments, sourceNote, webhookEventId, webhookTaskId)
 
-    private fun draft(text: String?, sendOnArrival: Boolean = false, source: String? = null, fromOutside: Boolean = false): String {
+    private fun draft(
+        text: String?,
+        sendOnArrival: Boolean = false,
+        source: String? = null,
+        fromOutside: Boolean = false,
+        attachments: List<InputAttachment> = emptyList(),
+        sourceNote: String? = null,
+        webhookEventId: String? = null,
+        webhookTaskId: String? = null,
+    ): String {
         val destination = "__new__" + UUID.randomUUID()
         if (text != null) {
             ChatViewModelStore.stashPendingTransfer(
                 ChatViewModelStore.PendingTransfer(
                     inputText = text,
-                    attachments = emptyList(),
+                    attachments = attachments,
                     targetId = destination,
                     sendOnArrival = sendOnArrival,
                     source = source,
                     fromOutside = fromOutside,
+                    sourceNote = sourceNote,
+                    webhookEventId = webhookEventId,
+                    webhookTaskId = webhookTaskId,
                 ),
             )
         }

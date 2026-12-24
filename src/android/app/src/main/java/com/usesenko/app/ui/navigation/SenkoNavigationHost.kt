@@ -31,6 +31,7 @@ import com.usesenko.app.deeplink.DeepLinkCoordinator
 import com.usesenko.app.main.MainDeepLinks
 import com.usesenko.app.suggestions.SuggestionRoute
 import com.usesenko.app.suggestions.SuggestionTap
+import com.usesenko.app.webhooks.WebhookTap
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.scheduled.TaskEditorPrefill
@@ -163,6 +164,9 @@ fun AppNavigation(
                 }
                 SuggestionRoute.Home -> Unit
             }
+            is DeepLinkAction.Webhook -> MainDeepLinks.followWebhook(
+                WebhookTap.resolve(context, action.webhookId, action.eventId, trusted = false),
+            ) { route, _ -> follow(route) }
             is DeepLinkAction.JoinGroupChat -> com.usesenko.app.peoplechat.PeopleChatStore.get(context).openInvite(action.code)
             else -> Unit
         }

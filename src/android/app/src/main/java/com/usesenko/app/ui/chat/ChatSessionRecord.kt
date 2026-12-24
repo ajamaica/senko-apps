@@ -6,6 +6,8 @@ import com.usesenko.app.sandbox.ExecutionCoordinator
 import com.usesenko.app.ui.chat.ChatViewModel.Companion.TAG
 import com.usesenko.app.ui.chat.engine.lifecycle.DraftResources
 import com.usesenko.app.ui.chat.engine.lifecycle.ModelBinding
+import com.usesenko.app.webhooks.WebhookOpenedStore
+import com.usesenko.app.webhooks.WebhookTaskStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,6 +44,10 @@ internal suspend fun ChatViewModel.ensureSession(): String {
         chatRepository.dao.updateSource(newId, source)
         _sessionSource.value = source
         pendingSource = null
+    }
+    pendingWebhook?.let { origin ->
+        origin.record(WebhookOpenedStore(context), WebhookTaskStore(context), newId)
+        pendingWebhook = null
     }
     initialFolderId?.let { folder -> chatRepository.setFolderForSessions(folder, listOf(newId)) }
     if (isDraft) promoteDraft(sessionId, newId)

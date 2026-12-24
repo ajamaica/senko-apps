@@ -22,6 +22,17 @@ internal object DraftIntake {
     fun sendsOnArrival(sendOnArrival: Boolean, modelAvailable: Boolean, unlocked: Boolean): Boolean =
         sendOnArrival && modelAvailable && unlocked
 
+    /** One step of sending a moved draft. */
+    sealed interface SendStep<out A> {
+        data class Attach<A>(val attachment: A) : SendStep<A>
+        data class Note(val note: String) : SendStep<Nothing>
+        data class Send(val text: String) : SendStep<Nothing>
+    }
+
+    /** What the turn carries goes in before the text is sent, which takes it all with it. */
+    fun <A> sendSteps(attachments: List<A>, sourceNote: String?, text: String): List<SendStep<A>> =
+        attachments.map { SendStep.Attach(it) } + listOfNotNull(sourceNote?.let(SendStep<Nothing>::Note)) + SendStep.Send(text)
+
     /** One shared item: text for the composer, or a staged file's name. */
     sealed interface Shared {
         data class Text(val value: String) : Shared
