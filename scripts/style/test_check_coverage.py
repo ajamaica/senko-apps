@@ -16,7 +16,7 @@ SCRIPT = Path(__file__).resolve().parent / "check_coverage.py"
 IOS = "src/ios/Views/Settings/SettingsView.swift"
 KT = "src/android/app/src/main/java/com/usesenko/app/ui/settings/SettingsScreen.kt"
 THEME = "src/ios/SenkoShell/Theme.swift"
-WATCH = "src/ios/SenkoWatch/WatchView.swift"
+WIDGET = "src/ios/AgentWidget/TasksWidget.swift"
 
 SCREEN = {
     "id": "settings-root", "entry": "Home › gear", "states": ["populated"], "appearances": ["light", "dark"],
@@ -31,8 +31,8 @@ MANIFEST = {"device_notes": {"ios.ipad": "no iPad device type on the 27.1 runtim
      "screens": [SCREEN]},
     {"id": "shared-theme", "name": "Theme", "in_scope": True, "shared": True,
      "paths": {"ios": [THEME]}, "screens": []},
-    {"id": "watch", "name": "Watch", "in_scope": False, "reason": "Watch is out of 1.0",
-     "paths": {"ios": ["src/ios/SenkoWatch/"]}, "screens": []},
+    {"id": "widgets", "name": "Widgets", "in_scope": False, "reason": "Widgets are out of 1.0",
+     "paths": {"ios": ["src/ios/AgentWidget/"]}, "screens": []},
 ]}
 
 
@@ -45,7 +45,7 @@ def use(path, platform, family="colours", line=1, **extra):
 
 SWEEP = {"commit": "abc", "totals": {}, "uses": [
     use(IOS, "ios", "sheets-dialogs", pattern="sheet"), use(KT, "android", "menus"), use(THEME, "ios"),
-    use(WATCH, "ios", "sheets-dialogs", scope="not-in-1.0"),
+    use(WIDGET, "ios", "sheets-dialogs", scope="not-in-1.0"),
 ]}
 
 
@@ -54,7 +54,7 @@ class CheckCoverageManifest(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
-        for rel in (IOS, KT, THEME, WATCH):
+        for rel in (IOS, KT, THEME, WIDGET):
             self.write(rel, "// source\n")
         self.manifest = copy.deepcopy(MANIFEST)
         self.sweep = copy.deepcopy(SWEEP)
@@ -100,7 +100,7 @@ class CheckCoverageManifest(unittest.TestCase):
 
     def test_out_of_scope_surface_needs_a_reason(self):
         del self.manifest["surfaces"][2]["reason"]
-        self.assert_fails("watch")
+        self.assert_fails("widgets")
 
     def test_unreachable_screen_needs_a_reason(self):
         for value in (True, "", "  "):

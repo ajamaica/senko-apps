@@ -144,7 +144,7 @@ source files exits 2. There is no baseline: the ratchet (`baseline.json`, `check
 clean-up reached zero (Task 17d).
 
 Scope: `.swift` under `src/ios` and `.kt` under `src/android/app/src/main`, except the style files, the iOS test targets
-(`src/ios/<Target>Tests/`) and the surfaces not in 1.0 (Watch, widgets and Live Activities, share extensions, Android
+(`src/ios/<Target>Tests/`) and the surfaces not in 1.0 (widgets and Live Activities, share extensions, Android
 widget providers: `OUT_OF_SCOPE` in `check_style.py`). Comment lines and string contents are skipped.
 
 **Style files** are listed in `scripts/style/style-files.txt` (globs, `#` comments): `src/ios/SenkoStyle/Tokens/**`,

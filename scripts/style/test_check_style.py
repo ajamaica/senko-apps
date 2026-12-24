@@ -204,11 +204,17 @@ class CheckStyle(unittest.TestCase):
 
     def test_surfaces_not_in_1_0_are_skipped(self):
         text = "let c = Color(red: 1, green: 0, blue: 0)\nx.cornerRadius(8)\nSlider(value: $v)\n"
-        for rel in ("src/ios/SenkoWatch/A.swift", "src/ios/AgentWidget/A.swift", "src/ios/ShareExtension/A.swift",
+        for rel in ("src/ios/SenkoWatchUITests/A.swift", "src/ios/AgentWidget/A.swift", "src/ios/ShareExtension/A.swift",
                     "src/ios/ShareActions/A.swift"):
             self.write(rel, text)
         self.write(f"{APP}/widget/A.kt", "val c = Color.Red\nval s = RoundedCornerShape(12.dp)\n")
         self.assertEqual(self.run_check().returncode, 0)
+
+    def test_watch_is_in_scope(self):
+        self.write("src/ios/SenkoWatch/A.swift", "x.cornerRadius(8)\n")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("src/ios/SenkoWatch/A.swift:1: radius:", result.stdout)
 
     def test_app_clip_stays_in_scope(self):
         self.write("src/ios/SenkoClip/A.swift", "x.cornerRadius(8)\n")
@@ -910,7 +916,7 @@ class FollowupRules(unittest.TestCase):
         self.write("src/ios/SenkoStyle/Components/SenkoFitText.swift", "extension View {\n"
                    "    func senkoFit(_ s: SenkoFitScale?) -> some View { minimumScaleFactor(s?.factor ?? 1) }\n"
                    "    func b() -> some View { self.minimumScaleFactor(0.7) }\n}\n")
-        for rel in ("src/ios/SenkoWatch/Reply.swift", "src/ios/AgentWidget/Tasks.swift", "src/ios/SenkoTests/FitTests.swift"):
+        for rel in ("src/ios/AgentWidget/Tasks.swift", "src/ios/SenkoTests/FitTests.swift"):
             self.write(rel, "Text(a).minimumScaleFactor(0.7)\n")
         self.assertEqual(self.run_check().returncode, 0, self.run_check().stdout)
         self.write("scripts/style/excused-paths.txt", "src/ios/Linux/**\n")
@@ -948,7 +954,7 @@ class FollowupRules(unittest.TestCase):
                                "    size: 20\n)\n")
         self.style_files()
         self.write("src/ios/SenkoStyle/Components/SenkoMark.swift", "static let lockup = SenkoMark.image(size: 56)\n")
-        self.write("src/ios/SenkoWatch/Mark.swift", "SenkoMark.image(size: 20)\n")
+        self.write("src/ios/AgentWidget/Mark.swift", "SenkoMark.image(size: 20)\n")
         self.write(IOS, "let a = 1\n")
         self.assertEqual(self.run_check().returncode, 0, self.run_check().stdout)
 

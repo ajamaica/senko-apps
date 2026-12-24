@@ -100,7 +100,7 @@ class Sweep(unittest.TestCase):
         self.assertEqual(data["uses"], [])
 
     def test_out_of_scope_targets_are_tagged(self):
-        paths = ["src/ios/SenkoWatch/SenkoWatchApp.swift", "src/ios/AgentWidget/W.swift",
+        paths = ["src/ios/SenkoWatchUITests/T.swift", "src/ios/AgentWidget/W.swift",
                  "src/ios/ShareExtension/S.swift", "src/ios/ShareActions/S.swift"]
         for rel in paths:
             self.write(rel, "struct S: ButtonStyle {}\n")

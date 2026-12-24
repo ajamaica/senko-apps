@@ -40,7 +40,8 @@ from families import NOT_IN_1_0  # noqa: E402  (the out-of-scope prefixes; sweep
 
 REPO = Path(__file__).resolve().parents[2]
 # duo-outer is the phone-sized iOS capture; there is no separate iphone key.
-DEVICES = {"ios": ("ipad", "duo-outer", "duo-inner"), "android": ("phone", "tablet")}
+# watch is the Watch app, which is always dark and has no samples.
+DEVICES = {"ios": ("ipad", "duo-outer", "duo-inner", "watch"), "android": ("phone", "tablet")}
 STATES = ("populated", "empty", "loading", "error", "selected", "keyboard")
 APPEARANCES = ("light", "dark")
 SAMPLES = ("largest-text", "rtl")

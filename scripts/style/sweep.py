@@ -14,7 +14,7 @@ families.py order keeps the hit (the specific literal pattern is listed before t
 Comments (`//` to end of line, `/* */` anywhere, block comments across lines) are masked before matching; a declaration
 line is a `declares` hit only (the family's `uses` on it are dropped); Kotlin `*-composable` declarations need
 `@Composable` on the same line or within three lines above.
-Hits under families.NOT_IN_1_0 (Watch, widgets, extensions) are listed with scope "not-in-1.0" and left out of
+Hits under families.NOT_IN_1_0 (widgets, extensions) are listed with scope "not-in-1.0" and left out of
 the totals. `symbol` is the nearest enclosing top-level declaration (or the declared name for a `declares` hit).
 """
 import argparse
