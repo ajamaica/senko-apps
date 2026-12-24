@@ -513,7 +513,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
         search.typeText("gridcraft-calc")
-        let entry = any(app, "licenses.entry.gridcraft-calc 0.5.0")
+        let entry = any(app, "licenses.entry.gridcraft-calc 0.20.0")
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         settle(0.5)
         shot("5-licenses-search")

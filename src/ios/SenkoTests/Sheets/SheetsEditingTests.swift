@@ -741,8 +741,9 @@ final class SheetsEditingTests: XCTestCase {
         await reopened.close()
     }
 
-    /// A duplicate of a 31-character name keeps to the limit: the engine shortens the name before " (2)".
-    func testADuplicateOfALongNameShortensTheCopyName() async throws {
+    /// A duplicate of a sheet with a 31-character name gets a name that fits: GridCraft shortens the
+    /// original's name to make room for " (2)".
+    func testADuplicateOfALongNameGetsANameThatFits() async throws {
         let (model, _) = try await blankModel()
         let long = String(repeating: "N", count: 31)
         let renamed = await model.renameSheet(0, to: long)

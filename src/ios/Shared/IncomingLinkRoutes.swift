@@ -22,6 +22,9 @@ extension Notification.Name {
             case "/prompt": if let text = query("text") { QuickActionRouter.shared.openPrompt(text) }
             default: break
             }
+        case "group":
+            // An invitation to a group chat: the join sheet shows who invited and asks before joining.
+            if let code = PeopleChatInviteCode.find(in: url.absoluteString) { pending.pendingGroupInvite = code }
         case "share": shareCoordinator.raisePendingShare()
         case "views": if url.path == "/alarm" { pending.showAlarmList = true }
         case "open_terminal":

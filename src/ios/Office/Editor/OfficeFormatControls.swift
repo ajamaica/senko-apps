@@ -15,6 +15,8 @@ struct OfficeFormatControls {
         /// A paragraph style of the gallery; nil is Normal.
         case style(String?)
         case table(OfficeEditorModel.TableCommand)
+        /// A tool of DocsTools, by its id.
+        case tool(String)
     }
 
     let model: OfficeEditorModel
@@ -31,12 +33,28 @@ struct OfficeFormatControls {
             [[.font, .size], [.bold, .italic, .underline, .strike, .superscript, .subscript], [.highlight, .color, .clear],
              [.alignLeft, .alignCenter, .alignRight, .justify], [.bullets, .numbering, .outdent, .indent]]
         case .insert:
-            [[.insertTable, .photo] + (hasCamera ? [.camera] : []) + [.files, .pageBreak]]
+            [[.insertTable, .photo] + (hasCamera ? [.camera] : []) + [.files, .pageBreak], tools(.insert, model)]
         case .styles:
             [model.availableStyles.map { .style($0.id) }]
         case .table:
-            [OfficeTableCommands.inserts.map { .table($0.command) }, OfficeTableCommands.deletes.map { .table($0.command) }]
+            [OfficeTableCommands.inserts.map { .table($0.command) }, OfficeTableCommands.deletes.map { .table($0.command) },
+             tools(.table, model)].filter { !$0.isEmpty }
+        case .layout:
+            // The text tools too (effects, underline color, emphasis mark): Home's row is full with the sheet's controls.
+            // One group on each of these tabs: what doesn't fit goes to More tool by tool, not a whole group at once.
+            [tools(.layout, model) + tools(.home, model)]
+        case .review:
+            [tools(.review, model)]
+        case .view:
+            // The two view switches, then the tools of the view that is on.
+            [tools(.view, model)]
+        case .context:
+            [tools(.context, model)]
         }
+    }
+
+    static func tools(_ group: DocsToolGroup, _ model: OfficeEditorModel) -> [Item] {
+        model.tools(group).map { .tool($0.id) }
     }
 
     /// The item's accessibility identifier: the sheet's own, and `office.ribbon.table.…` for the
@@ -68,6 +86,7 @@ struct OfficeFormatControls {
         case .files: "office.insert.files"
         case .pageBreak: "office.insert.pagebreak"
         case .style(let id): "office.format.style.\(id ?? "Normal")"
+        case .tool(let id): OfficeToolCell.identifier(id)
         case .table(let command):
             "office.ribbon.table." + ((OfficeTableCommands.inserts + OfficeTableCommands.deletes).first { $0.command == command }?.id
                 .replacingOccurrences(of: "office.table.", with: "") ?? "\(command)")
@@ -168,6 +187,8 @@ struct OfficeFormatControls {
             insertButton(AppLocalized("Page Break"), symbol: "rectangle.split.1x2", item, style: style) { model.insertPageBreak() }
         case .style(let id): styleButton(id, style: style)
         case .table(let command): tableButton(command)
+        case .tool(let id):
+            if let tool = DocsTools.tool(id, model.toolInput) { OfficeToolCell(model: model, tool: tool, style: style) }
         }
     }
 

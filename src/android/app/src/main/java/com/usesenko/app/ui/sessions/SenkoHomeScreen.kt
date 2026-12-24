@@ -162,6 +162,8 @@ fun SessionListScreen(
                 client.ensureGuestSession(manualRetry = retry)
                 installManagedModels(providerRepository, client.bootstrap())
             }
+            // The first launch makes the Senko session here, after the app came to the front.
+            if (client.signedIn) com.usesenko.app.peoplechat.PeopleChatStore.get(context).start()
         } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled
         } catch (_: Exception) {
             setupError = context.getString(R.string.home_setup_error)
@@ -364,6 +366,7 @@ fun SessionListScreen(
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s4, Alignment.End),
                                         verticalAlignment = Alignment.CenterVertically) {
+                                        com.usesenko.app.ui.peoplechat.PeopleChatHomeEntry()
                                         SenkoIconButton(Icons.Outlined.MicNone, stringResource(R.string.voice_input_picker_title),
                                             { start("", voice = true) }, enabled = canStart, iconSize = SenkoIconSize.large)
                                         SenkoCircleButton(Icons.AutoMirrored.Outlined.ArrowForward, startTaskDescription,
@@ -498,6 +501,7 @@ private fun HistoryGrip(expanded: Boolean, collapsedHeight: androidx.compose.ui.
                 Icon(painterResource(R.drawable.home_history), null, Modifier.size(SenkoIconSize.control), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(stringResource(R.string.history), style = SenkoType.body.copy(lineHeight = lineHeight),
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                com.usesenko.app.ui.peoplechat.PeopleChatUnreadDot()
             }
             if (preview != null) Text(preview, Modifier.padding(horizontal = SenkoSpace.s24), style = SenkoType.footnote,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,

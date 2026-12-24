@@ -40,9 +40,10 @@ final class OfficePageViewTests: XCTestCase {
         let orientation = try JSONSerialization.data(withJSONObject: [
             "id": "layout.orientation", "params": ["value": width > height ? "landscape" : "portrait"],
         ])
-        _ = try await engine.run(orientation, revision: 1)
+        // An orientation the section already has changes nothing, so the revision stays: follow the answer's.
+        let turned = try await engine.run(orientation, revision: 1).revision
         let command = try JSONSerialization.data(withJSONObject: ["id": "layout.size", "params": ["width": width, "height": height]])
-        _ = try await engine.run(command, revision: 2)
+        _ = try await engine.run(command, revision: turned)
         let bytes = try await engine.save(as: "docx").bytes
         try await engine.close()
         return bytes

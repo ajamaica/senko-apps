@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="people_chat_new">แชตกลุ่มใหม่</string>
+    <string name="people_chat_title_fallback">แชตกลุ่ม</string>
+    <string name="people_chat_intro">แชตกับคนอื่นได้สูงสุด 8 คน ทุกคนจะได้ชื่อแมวและรูปแมวสำหรับแชตนี้โดยเฉพาะ และใครก็ถาม Senko ได้</string>
+    <string name="people_chat_invitation_link">ลิงก์คำเชิญ</string>
+    <string name="people_chat_not_a_link">นี่ไม่ใช่ลิงก์คำเชิญของ Senko</string>
+    <string name="people_chat_name">ชื่อ</string>
+    <string name="people_chat_name_help">ไม่บังคับ ทุกคนในแชตเปลี่ยนได้</string>
+    <string name="people_chat_continue">ดำเนินการต่อ</string>
+    <string name="people_chat_start_new_instead">เริ่มแชตใหม่แทน</string>
+    <string name="people_chat_start">เริ่มแชตกลุ่ม</string>
+    <string name="people_chat_join_with_link">เข้าร่วมด้วยลิงก์</string>
+    <string name="people_chat_join_title">เข้าร่วมแชตกลุ่ม</string>
+    <string name="people_chat_server_note">เซิร์ฟเวอร์เก็บข้อความไว้เพื่อให้ทุกคนอ่านได้ ข้อความไม่ได้เข้ารหัสจากต้นทางถึงปลายทาง</string>
+    <string name="people_chat_join">เข้าร่วมแชต</string>
+    <plurals name="people_chat_people_count">
+        <item quantity="other">%1$d คน</item>
+    </plurals>
+    <plurals name="people_chat_hours">
+        <item quantity="other">%1$d ชั่วโมง</item>
+    </plurals>
+    <plurals name="people_chat_minutes">
+        <item quantity="other">%1$d นาที</item>
+    </plurals>
+    <string name="people_chat_link_works_for">ลิงก์ใช้ได้อีก %1$s</string>
+    <string name="people_chat_invited_by">เชิญโดย %1$s</string>
+    <string name="people_chat_your_name">ชื่อของคุณในแชตนี้</string>
+    <string name="people_chat_your_name_help">ใช้เฉพาะแชตนี้ คนอื่นจะไม่เห็นบัญชีของคุณ</string>
+    <string name="people_chat_another_cat">แมวตัวอื่น</string>
+    <string name="people_chat_invite_people">เชิญคนอื่น</string>
+    <string name="people_chat_invite_body">ทุกคนที่มีลิงก์นี้เข้าร่วมได้ภายใน %1$s ข้างหน้า แชตหนึ่งรองรับได้สูงสุด 8 คน</string>
+    <string name="people_chat_share_link">แชร์ลิงก์</string>
+    <string name="people_chat_share_message">มาเข้าร่วมแชตกลุ่มของฉันใน Senko ลิงก์ใช้ได้ 24 ชั่วโมง</string>
+    <string name="people_chat_copy_link">คัดลอกลิงก์</string>
+    <string name="people_chat_link_copied">คัดลอกลิงก์แล้ว</string>
+    <string name="people_chat_earlier_link">ลิงก์ที่สร้างไว้ก่อนหน้านี้ยังใช้ได้อีก %1$s ลิงก์ไม่สามารถแสดงซ้ำได้ และลิงก์ใหม่จะทำให้ลิงก์เดิมใช้ไม่ได้</string>
+    <string name="people_chat_make_link_body">สร้างลิงก์แล้วส่งให้คนที่คุณอยากให้มาอยู่ที่นี่ ลิงก์ใช้ได้ 24 ชั่วโมง</string>
+    <string name="people_chat_make_link">สร้างลิงก์</string>
+    <string name="people_chat_make_new_link">สร้างลิงก์ใหม่</string>
+    <string name="people_chat_people_of">%1$d จาก 8 คน</string>
+    <string name="people_chat_save">บันทึก</string>
+    <string name="people_chat_leave">ออกจากแชต</string>
+    <string name="people_chat_leave_title">ออกจากแชตกลุ่มนี้ไหม</string>
+    <string name="people_chat_leave_body">คุณจะไม่ได้รับข้อความจากแชตนี้อีก หากคุณเป็นคนสุดท้ายที่นี่ แชตและข้อความจะถูกลบ</string>
+    <string name="people_chat_remove_title">นำ %1$s ออกไหม</string>
+    <string name="people_chat_remove">นำออก</string>
+    <string name="people_chat_remove_body">ลิงก์คำเชิญจะใช้ไม่ได้ด้วย คนนี้จึงกลับมาด้วยลิงก์นั้นไม่ได้</string>
+    <string name="people_chat_you">คุณ</string>
+    <string name="people_chat_you_started">คุณ · เป็นผู้เริ่มแชต</string>
+    <string name="people_chat_started">ผู้เริ่มแชต</string>
+    <string name="people_chat_people_in_chat">คนในแชตนี้</string>
+    <string name="people_chat_empty_body">แชร์ลิงก์ที่ใช้ได้ 24 ชั่วโมง ที่นี่แชตได้สูงสุด 8 คน แต่ละคนมีชื่อแมวและรูปแมวสำหรับแชตนี้โดยเฉพาะ</string>
+    <string name="people_chat_earlier_messages">ข้อความก่อนหน้า</string>
+    <string name="people_chat_senko_working">Senko กำลังทำงานให้ %1$s…</string>
+    <string name="people_chat_typing">%1$s กำลังพิมพ์…</string>
+    <string name="people_chat_several_typing">หลายคนกำลังพิมพ์…</string>
+    <string name="people_chat_message_everyone">ส่งข้อความถึงทุกคน…</string>
+    <string name="people_chat_someone_left">คนที่ออกไปแล้ว</string>
+    <string name="people_chat_asked_by">ถามโดย %1$s</string>
+    <string name="people_chat_not_sent">ส่งไม่สำเร็จ</string>
+    <string name="people_chat_try_again">ลองอีกครั้ง</string>
+    <string name="people_chat_delete">ลบ</string>
+    <string name="people_chat_you_said">คุณ: %1$s</string>
+    <string name="people_chat_unread">ข้อความแชตกลุ่มที่ยังไม่ได้อ่าน</string>
+    <string name="people_chat_error_invite_invalid">คำเชิญนี้ใช้ไม่ได้แล้ว โปรดขอลิงก์ใหม่</string>
+    <string name="people_chat_error_chat_full">แชตกลุ่มนี้เต็มแล้ว แชตกลุ่มหนึ่งรองรับได้ 8 คน</string>
+    <string name="people_chat_error_chat_limit">คุณอยู่ในแชตกลุ่ม 50 กลุ่มแล้ว ออกจากกลุ่มหนึ่งก่อนเพื่อเข้าร่วมกลุ่มอื่น</string>
+    <string name="people_chat_error_name_taken">มีคนในแชตนี้ใช้ชื่อนั้นแล้ว</string>
+    <string name="people_chat_error_invalid_name">ใช้ชื่อยาว 1 ถึง 40 อักขระ</string>
+    <string name="people_chat_error_invalid_title">ใช้ชื่อแชตยาว 1 ถึง 60 อักขระในบรรทัดเดียว</string>
+    <string name="people_chat_error_slow_down">เร็วเกินไป รอสักครู่แล้วลองอีกครั้ง</string>
+    <string name="people_chat_error_not_allowed">เฉพาะคนที่เริ่มแชตเท่านั้นที่ทำได้</string>
+    <string name="people_chat_error_gone">แชตกลุ่มนี้ไม่มีอยู่แล้ว</string>
+    <string name="people_chat_error_unreachable">ติดต่อ Senko ไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+</resources>

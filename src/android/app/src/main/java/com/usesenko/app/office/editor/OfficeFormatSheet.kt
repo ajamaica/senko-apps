@@ -95,6 +95,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
+import com.usesenko.app.office.docs.editor.DocsToolGroup
 import com.usesenko.app.office.docs.editor.DocsListKind
 import com.usesenko.app.office.core.OfficeCommand
 import com.usesenko.app.office.core.OfficeLayout
@@ -173,7 +174,8 @@ private fun OfficeFormatContent(model: OfficeEditorModel, onDismiss: () -> Unit,
             when (tab) {
                 0 -> HomeTab(model, panel = onTop == null)
                 1 -> InsertTab(model, panel = onTop == null, onDismiss)
-                else -> StylesTab(model)
+                2 -> StylesTab(model)
+                else -> OfficeToolSections(model)
             }
         }
     }
@@ -215,11 +217,12 @@ private fun Header(model: OfficeEditorModel, tab: Int, onTab: (Int) -> Unit, onD
 /** Wide enough for the tabs' labels beside the header's five buttons. */
 private val HEADER_ONE_ROW_WIDTH = 420.dp
 
-/** The sheet's three tabs: Home, Insert and Styles (the ribbon adds Table in a cell). */
+/** The sheet's four tabs: Home, Insert, Styles and More (the ribbon adds Table in a cell). */
 private val SHEET_TABS = listOf(
     R.string.office_format_home to "office.format.tab.home",
     R.string.office_format_insert to "office.format.tab.insert",
     R.string.office_format_styles to "office.format.tab.styles",
+    R.string.office_more to "office.format.tab.more",
 )
 
 @Composable
@@ -265,6 +268,7 @@ private fun HomeTab(model: OfficeEditorModel, panel: Boolean = false) {
             }
         }
         if (FormatItem.Clear in colors) FormatItemContent(FormatItem.Clear, model, ribbon = false)
+        for (tool in model.tools(DocsToolGroup.HOME)) OfficeToolCell(tool, model, ribbon = false)
     }
 }
 
@@ -280,14 +284,17 @@ private fun HomeTab(model: OfficeEditorModel, panel: Boolean = false) {
 private fun InsertTab(model: OfficeEditorModel, panel: Boolean, onDismiss: () -> Unit) {
     val camera = rememberHasCamera()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (item in formatGroups(RibbonTab.INSERT, model, camera).flatten()) {
-            FormatItemContent(item, model, ribbon = false, onDismiss = if (panel) null else onDismiss)
-        }
-        // The Table tab's commands show here while the caret is in a table (the ribbon has them as its Table tab).
+        // The Table tab's commands show here while the caret is in a table (the ribbon has them as its Table tab):
+        // first, since they are what the caret's place calls for and the list below is long.
         if (model.tableTabAvailable) {
             Text(stringResource(R.string.office_table), color = Ink, style = SenkoType.emphasis(SenkoType.body),
-                modifier = Modifier.padding(top = 8.dp).testTag("office.insert.table"))
+                modifier = Modifier.testTag("office.insert.table"))
             for (item in formatGroups(RibbonTab.TABLE, model).flatten()) FormatItemContent(item, model, ribbon = false)
+            Text(stringResource(R.string.office_format_insert), color = Ink, style = SenkoType.emphasis(SenkoType.body),
+                modifier = Modifier.padding(top = 8.dp))
+        }
+        for (item in formatGroups(RibbonTab.INSERT, model, camera).flatten()) {
+            FormatItemContent(item, model, ribbon = false, onDismiss = if (panel) null else onDismiss)
         }
     }
 }

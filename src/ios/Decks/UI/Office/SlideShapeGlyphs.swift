@@ -27,7 +27,7 @@ extension SlideShapeGlyph {
         "rtTriangle": Outline(box: CGRect(x: 0, y: 0, width: 100, height: 100), fill: "M 0 0 L 0 100 L 100 100 Z", stroke: "M 0 0 L 0 100 L 100 100 Z", evenOdd: false),
         "parallelogram": Outline(box: CGRect(x: 0, y: 0, width: 140, height: 100), fill: "M 0 100 L 25 0 L 140 0 L 115 100 Z", stroke: "M 0 100 L 25 0 L 140 0 L 115 100 Z", evenOdd: false),
         "trapezoid": Outline(box: CGRect(x: 0, y: 0, width: 140, height: 100), fill: "M 0 100 L 25 0 L 115 0 L 140 100 Z", stroke: "M 0 100 L 25 0 L 115 0 L 140 100 Z", evenOdd: false),
-        "nonIsoscelesTrapezoid": Outline(box: CGRect(x: 0, y: 0, width: 140, height: 100), fill: "M 0 100 L 25 0 L 115 0 L 140 100 Z", stroke: "M 0 100 L 25 0 L 115 0 L 140 100 Z", evenOdd: false),
+        "nonIsoscelesTrapezoid": Outline(box: CGRect(x: 0, y: 0, width: 140, height: 100), fill: "M 0 100 L 40 0 L 130 0 L 140 100 Z", stroke: "M 0 100 L 40 0 L 130 0 L 140 100 Z", evenOdd: false),
         "diamond": Outline(box: CGRect(x: 0, y: 0, width: 100, height: 100), fill: "M 50 0 L 100 50 L 50 100 L 0 50 Z", stroke: "M 50 0 L 100 50 L 50 100 L 0 50 Z", evenOdd: false),
         "pentagon": Outline(box: CGRect(x: 0, y: 0, width: 100, height: 100), fill: "M 50 0 L 100 38.2 L 80.9 100 L 19.1 100 L 0 38.2 Z", stroke: "M 50 0 L 100 38.2 L 80.9 100 L 19.1 100 L 0 38.2 Z", evenOdd: false),
         "hexagon": Outline(box: CGRect(x: 0, y: 0, width: 100, height: 100), fill: "M 0 50 L 25 0 L 75 0 L 100 50 L 75 100 L 25 100 Z", stroke: "M 0 50 L 25 0 L 75 0 L 100 50 L 75 100 L 25 100 Z", evenOdd: false),

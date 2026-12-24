@@ -16,7 +16,7 @@ final class DocsConformanceTests: XCTestCase {
         let file = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let request = Data(try XCTUnwrap(file["request"] as? String).utf8)
         let cases = try XCTUnwrap(file["cases"] as? [[String: Any]])
-        XCTAssertEqual(cases.count, 82)
+        XCTAssertEqual(cases.count, 120)
         for item in cases {
             let name = item["name"] as? String ?? "?"
             let expected = try XCTUnwrap(item["expect"] as? NSDictionary, name)

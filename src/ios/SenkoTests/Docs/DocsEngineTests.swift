@@ -33,7 +33,7 @@ final class DocsEngineTests: XCTestCase {
 
     func testVersionNamesThePinnedWordCraft() async throws {
         let version = try object(try await DocsEngine.version())
-        XCTAssertEqual(version["wordcraft"] as? String, "30993ffb3f3ec710e0a285865e4de731518687ae")
+        XCTAssertEqual(version["wordcraft"] as? String, "e059dd7ec2d5477a367195d7789ad085a39a8368")
     }
 
     /// Work submitted from the main actor, or from a high-priority task, runs on the Docs queue
