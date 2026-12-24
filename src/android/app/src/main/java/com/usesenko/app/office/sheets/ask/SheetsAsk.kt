@@ -66,7 +66,8 @@ object SheetsAsk {
           data.sortAscending|sortDescending {range, column?}  data.sort {range, header?, keys}
           data.filter {range}  data.clearFilter {}  data.validation {range, type, ...}
           formulas.defineName {name, refersTo, scope?}  formulas.deleteName {name, scope?}
-          review.newComment|newNote {cell, text, author?}
+          review.newComment|newNote {cell, text, author?}  (replaces the cell's comment or note)
+          insert.link {cell, target: "https://...", "mailto:..." or "Sheet2!A1", text?, remove?}
           home.rowHeight {rows, height}  home.columnWidth {cols, width}  (sizes in points times 4/3)
           home.autofitRowHeight {rows}  home.autofitColumnWidth {cols}
           selection.set {range}  cell.get {cell}  selection.stats {}  history.list {}

@@ -875,43 +875,43 @@ Source: https://crates.io/api/v1/crates/grep-searcher/0.1.17/download
 License texts: 0f96a83840e1, 7e12e5df4bae
 
 gridcraft-calc 0.5.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 11 patches
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
 License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
 gridcraft-chart 0.5.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 11 patches
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
 License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
 gridcraft-core 0.5.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 11 patches
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
 License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
 gridcraft-engine 0.5.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 11 patches
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
 License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
 gridcraft-formula 0.5.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 11 patches
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
 License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
 gridcraft-functions 0.5.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 11 patches
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
 License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
 gridcraft-model 0.5.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 11 patches
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
 License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
 gridcraft-numfmt 0.5.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 11 patches
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
 License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
 gridcraft-pdf 0.5.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 11 patches
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
 License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
 gridcraft-xlsx 0.5.0 (MIT OR Apache-2.0)
-Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 11 patches
+Source: https://github.com/storytold/gridcraft, commit fb3737aa0308114dc14afd1dc4960a939bc34eed, modified by Senko's 24 patches
 License texts: 56b465eebb50, 7c948d5b5663, a6cba85bc92e, a87109bbb1ad
 
 group 0.14.0 (MIT/Apache-2.0)
