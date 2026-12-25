@@ -23,8 +23,14 @@ final class SenkoLiveTextModel {
     private(set) var shown: [UUID: String] = [:]
     /// Settled language of the visible text; translation waits for it so iOS can offer the right download.
     private(set) var sourceLanguage: Locale.Language?
+    /// The language the user said the text is in, or nil to detect it.
+    private(set) var chosenSource: Locale.Language?
     private(set) var target = Locale.Language(identifier: "en")
     var selected: SenkoLiveTextItem?
+    /// The last online translation didn't arrive (no connection, no model ready).
+    private(set) var onlineFailed = false
+    /// Lines in the cache came from Senko's model and not from the device.
+    private(set) var usedOnline = false
     #if !targetEnvironment(macCatalyst)
     @ObservationIgnored weak var scanner: DataScannerViewController?
     #endif
@@ -75,11 +81,37 @@ final class SenkoLiveTextModel {
     func setTarget(_ language: Locale.Language) {
         guard language.minimalIdentifier != target.minimalIdentifier else { return }
         target = language
+        onlineFailed = false
+        usedOnline = false
         translations.removeAll()
         shown.removeAll()
         attempted.removeAll()
         pending.removeAll()
         enqueueVisible()
+    }
+
+    /// The language the text is in, as the user chose it, or nil to go back to detecting it.
+    func setSource(_ language: Locale.Language?) {
+        guard language?.minimalIdentifier != chosenSource?.minimalIdentifier else { return }
+        chosenSource = language
+        sourceLanguage = language
+        vote = CameraLanguageVote()
+        detectedText = ""
+        onlineFailed = false
+        usedOnline = false
+        translations.removeAll()
+        shown.removeAll()
+        attempted.removeAll()
+        pending.removeAll()
+        enqueueVisible()
+    }
+
+    /// A new scanner starts with nothing in view: the lines its predecessor tracked are not its own.
+    func clearItems() {
+        guard !items.isEmpty || selected != nil else { return }
+        items = []
+        selected = nil
+        refreshShown()
     }
 
     /// Runs for the lifetime of a `.translationTask`; newest lines translate first.
@@ -128,6 +160,46 @@ final class SenkoLiveTextModel {
         }
     }
 
+    /// Translates the lines in view with Senko's model while the device can't (`CameraTranslationGate.translatesOnline`).
+    /// Runs for the lifetime of its task. Lines are sent a batch at a time, the newest first, after a moment for the
+    /// scanner to settle on their text; what the camera has already left behind is dropped and asked for again only if
+    /// it comes back into view. `translate` answers in the order it was given, with an empty string for a line it skipped.
+    func runOnlineTranslations(_ translate: ([String], Locale.Language) async throws -> [String]) async {
+        let language = target
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        wake = continuation
+        continuation.yield()
+        defer { continuation.finish() }
+        for await _ in stream {
+            while !Task.isCancelled, !pending.isEmpty {
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled, language.minimalIdentifier == target.minimalIdentifier else { return }
+                let visible = Set(items.compactMap { $0.isBarcode ? nil : CameraLiveText.translationKey($0.text) })
+                let batch = Array(pending.reversed().filter(visible.contains).prefix(CameraLiveText.onlineBatch))
+                attempted.subtract(Set(pending).subtracting(batch))
+                pending.removeAll()
+                guard !batch.isEmpty else { continue }
+                do {
+                    let results = try await translate(batch, language)
+                    guard language.minimalIdentifier == target.minimalIdentifier else { return }
+                    for (key, text) in zip(batch, results) where !text.isEmpty { translations[key] = text }
+                    onlineFailed = false
+                    usedOnline = true
+                    refreshShown()
+                } catch {
+                    guard language.minimalIdentifier == target.minimalIdentifier else { return }
+                    // Asked for again the next time the scanner reports them.
+                    attempted.subtract(batch)
+                    if Task.isCancelled { return }
+                    onlineFailed = true
+                    try? await Task.sleep(for: .seconds(3))
+                    enqueueVisible()
+                }
+            }
+            if Task.isCancelled { return }
+        }
+    }
+
     private static func isUnsupported(_ error: Error) -> Bool {
         switch error {
         case TranslationError.unsupportedLanguagePairing, TranslationError.unsupportedSourceLanguage,
@@ -150,10 +222,11 @@ final class SenkoLiveTextModel {
 
     /// Detects the dominant language of the visible text, settling before switching.
     private func detectSourceLanguage() {
+        guard chosenSource == nil else { return }
         let text = items.filter { !$0.isBarcode }.map(\.text).joined(separator: "\n")
         guard text != detectedText else { return }
         detectedText = text
-        guard text.count >= 12 else { return }
+        guard CameraLiveText.enoughToDetect(text) else { return }
         let recognizer = NLLanguageRecognizer()
         recognizer.processString(text)
         guard let best = recognizer.languageHypotheses(withMaximum: 1).max(by: { $0.value < $1.value }),
@@ -197,23 +270,29 @@ final class SenkoLiveTextModel {
 #if targetEnvironment(macCatalyst)
 struct SenkoLiveTextScanner: View {
     let model: SenkoLiveTextModel
+    var languages: [String] = []
     let onUnavailable: (String) -> Void
     static var isAvailable: Bool { false }
+    static var recognitionLanguages: [String] { [] }
     var body: some View { EmptyView() }
 }
 #else
 /// Full-screen live text camera. Highlights and translations are drawn by SwiftUI overlays.
 struct SenkoLiveTextScanner: UIViewControllerRepresentable {
     let model: SenkoLiveTextModel
+    /// The languages to look for, in the scanner's own identifiers; empty for the phone's own languages. A scanner is
+    /// made for one list: give the view a new identity to change it.
+    var languages: [String] = []
     let onUnavailable: (String) -> Void
 
     static var isAvailable: Bool { DataScannerViewController.isSupported && DataScannerViewController.isAvailable }
+    static var recognitionLanguages: [String] { DataScannerViewController.supportedTextRecognitionLanguages }
 
     func makeCoordinator() -> Coordinator { Coordinator(model: model, onUnavailable: onUnavailable) }
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let scanner = DataScannerViewController(
-            recognizedDataTypes: [.text(), .barcode(symbologies: [.qr, .aztec, .dataMatrix, .ean13, .upce])],
+            recognizedDataTypes: [.text(languages: languages), .barcode(symbologies: [.qr, .aztec, .dataMatrix, .ean13, .upce])],
             qualityLevel: .accurate, recognizesMultipleItems: true,
             isHighFrameRateTrackingEnabled: true, isPinchToZoomEnabled: true,
             isGuidanceEnabled: false, isHighlightingEnabled: false)
@@ -248,6 +327,7 @@ struct SenkoLiveTextScanner: UIViewControllerRepresentable {
                 for _ in 0..<20 {
                     guard let scanner, !Task.isCancelled else { return }
                     if scanner.view.window != nil {
+                        model.clearItems()
                         do { try scanner.startScanning() } catch { onUnavailable("Live text couldn’t start. Take a photo instead.") }
                         return
                     }
@@ -331,6 +411,16 @@ struct SenkoLiveTextOverlay: View {
             .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
             .rotationEffect(.radians(quad.angle))
             .position(quad.center)
+    }
+}
+
+/// Translation of the lines in view by Senko's model, for what the device can't translate.
+enum CameraOnlineTranslation {
+    @MainActor static func translate(_ lines: [String], into target: Locale.Language) async throws -> [String] {
+        let name = Locale(identifier: "en").localizedString(forIdentifier: target.minimalIdentifier) ?? target.minimalIdentifier
+        let reply = try await VoiceWorkspaceAI.complete(CameraLiveText.numbered(lines),
+                                                        instruction: CameraLiveText.onlineInstruction(target: name))
+        return CameraLiveText.parseNumbered(reply, count: lines.count)
     }
 }
 

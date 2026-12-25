@@ -151,9 +151,13 @@ final class CameraTaskTests: XCTestCase {
     func testTranslationGateNotice() {
         let pair = CameraLanguagePair(source: "es", target: "en")
         func notice(_ readiness: CameraTranslationReadiness, downloading: CameraLanguagePair? = nil, same: Bool = false,
-                    visible: CameraLanguagePair? = pair) -> CameraTranslationGate.Notice? {
-            CameraTranslationGate.notice(visible: visible, sameLanguage: same, readiness: readiness, downloading: downloading)
+                    visible: CameraLanguagePair? = pair, onlineFailed: Bool = true) -> CameraTranslationGate.Notice? {
+            CameraTranslationGate.notice(visible: visible, sameLanguage: same, readiness: readiness, downloading: downloading,
+                                         onlineFailed: onlineFailed)
         }
+        XCTAssertNil(notice(.needsDownload, onlineFailed: false), "translated online: no download is asked for")
+        XCTAssertNil(notice(.unsupported, onlineFailed: false))
+        XCTAssertEqual(notice(.ready, same: true, onlineFailed: false), .alreadyInTarget)
         XCTAssertNil(notice(.ready))
         XCTAssertNil(notice(.unknown), "nothing flashes while the pair is being checked")
         XCTAssertEqual(notice(.needsDownload), .needsDownload)
@@ -247,5 +251,58 @@ final class CameraTaskTests: XCTestCase {
         CGImageDestinationAddImage(destination, image, [kCGImagePropertyOrientation: orientation, kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 19.4]] as CFDictionary)
         XCTAssertTrue(CGImageDestinationFinalize(destination))
         return data as Data
+    }
+
+    /// What the device can't translate goes to Senko's model: a pair not downloaded or not supported, and text whose
+    /// language hasn't settled. A ready pair stays on the device.
+    func testTranslationGateTranslatesOnlineWhatTheDeviceCannot() {
+        let pair = CameraLanguagePair(source: "ja", target: "en")
+        func online(_ readiness: CameraTranslationReadiness, visible: CameraLanguagePair? = pair, same: Bool = false,
+                    downloading: CameraLanguagePair? = nil, live: Bool = true) -> Bool {
+            CameraTranslationGate.translatesOnline(visible: visible, sameLanguage: same, readiness: readiness,
+                                                   downloading: downloading, live: live)
+        }
+        XCTAssertTrue(online(.needsDownload))
+        XCTAssertTrue(online(.unsupported))
+        XCTAssertTrue(online(.unknown, visible: nil), "no language settled: the model needs only the target")
+        XCTAssertFalse(online(.ready))
+        XCTAssertFalse(online(.unknown), "the pair is still being checked")
+        XCTAssertFalse(online(.needsDownload, same: true))
+        XCTAssertFalse(online(.needsDownload, downloading: pair))
+        XCTAssertFalse(online(.needsDownload, live: false))
+    }
+
+    func testOnlineTranslationLinesAreNumberedAndParsedBack() {
+        XCTAssertEqual(CameraLiveText.numbered(["出口", "非常口"]), "1: 出口\n2: 非常口")
+        XCTAssertEqual(CameraLiveText.parseNumbered("1: Exit\n2: Emergency exit", count: 2), ["Exit", "Emergency exit"])
+        XCTAssertEqual(CameraLiveText.parseNumbered("Here you go:\n2. Emergency exit\n 1) Exit\n3: extra", count: 2),
+                       ["Exit", "Emergency exit"])
+        XCTAssertEqual(CameraLiveText.parseNumbered("1: Open 10:00 to 22:00", count: 2), ["Open 10:00 to 22:00", ""])
+        XCTAssertEqual(CameraLiveText.parseNumbered("", count: 0), [])
+    }
+
+    func testShortDenseScriptTextIsEnoughToDetect() {
+        XCTAssertTrue(CameraLiveText.enoughToDetect("出口"))
+        XCTAssertTrue(CameraLiveText.enoughToDetect("ラーメン"))
+        XCTAssertTrue(CameraLiveText.enoughToDetect("화장실"))
+        XCTAssertFalse(CameraLiveText.enoughToDetect("口"))
+        XCTAssertFalse(CameraLiveText.enoughToDetect("Exit"))
+        XCTAssertTrue(CameraLiveText.enoughToDetect("Salida de emergencia"))
+    }
+
+    func testScannerLooksForTheChosenLanguageOrEveryLanguage() {
+        let supported = ["en-US", "fr-FR", "es-ES", "zh-Hans", "zh-Hant", "ja-JP", "ko-KR"]
+        XCTAssertEqual(CameraLiveText.recognitionIdentifier(for: Locale.Language(identifier: "ja"), in: supported), "ja-JP")
+        XCTAssertEqual(CameraLiveText.recognitionIdentifier(for: Locale.Language(identifier: "zh-TW"), in: supported), "zh-Hant")
+        XCTAssertNil(CameraLiveText.recognitionIdentifier(for: Locale.Language(identifier: "hi"), in: supported))
+        XCTAssertEqual(CameraLiveText.recognitionLanguages(source: Locale.Language(identifier: "ja"), preferred: ["es-MX", "en"],
+                                                           supported: supported), ["ja-JP"])
+        // Nothing chosen: the phone's own languages first, then the rest, so Japanese is read on a Spanish phone.
+        XCTAssertEqual(CameraLiveText.recognitionLanguages(source: nil, preferred: ["es-MX", "en", "hi"], supported: supported),
+                       ["es-ES", "en-US", "fr-FR", "zh-Hans", "zh-Hant", "ja-JP", "ko-KR"])
+        // A chosen language the scanner can't read falls back to everything it can.
+        XCTAssertEqual(CameraLiveText.recognitionLanguages(source: Locale.Language(identifier: "hi"), preferred: [], supported: supported),
+                       supported)
+        XCTAssertEqual(CameraLiveText.recognitionLanguages(source: nil, preferred: ["es"], supported: []), [])
     }
 }
