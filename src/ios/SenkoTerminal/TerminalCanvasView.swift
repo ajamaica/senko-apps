@@ -42,8 +42,9 @@ struct TerminalCanvasView: UIViewRepresentable {
 /// does not scroll: it holds the window of lines near the viewport and sits at
 /// their position in the document, so the text system only ever sees those
 /// lines. It is a ghost: its text is transparent, it gives the drawn lines
-/// selection, copy and links, and it is brought up to date only when a touch,
-/// Select All or a cleared selection needs it (`syncGhost`).
+/// selection, copy, links and accessibility, and it is brought up to date only
+/// when a touch, Select All, a cleared selection or assistive technology needs
+/// it (`syncGhost`). Without Metal the text is visible and follows the output.
 final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecognizerDelegate {
     static let padding: CGFloat = 16
     /// Bounds must hold still this long before a new grid size is reported,
@@ -54,7 +55,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     let scrollView = UIScrollView()
     let textView = TerminalTextView()
     private let metrics = TerminalCellMetrics.shared
-    private let document = TerminalTextDocument(styler: TerminalTextStyler(ghost: true))
+    private var document = TerminalTextDocument(styler: TerminalTextStyler(ghost: true))
 
     var emulator: TerminalEmulator {
         didSet { if emulator !== oldValue { bind() } }
@@ -83,16 +84,26 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     /// still until it turns out to be a scroll or lifts.
     private(set) var isHeldByTouch = false
 
+    /// The grid cannot be drawn, so the text view shows its text instead and
+    /// follows the output itself, without a cursor.
+    private(set) var usesTextFallback = false
+
+    private let isAssistiveTechnologyRunning: @MainActor () -> Bool
     private let makeRenderer: @MainActor (CGFloat) -> TerminalGridDrawing?
     /// Made for the first window, whose screen gives the scale.
     private var renderer: TerminalGridDrawing?
     private var displayLink: CADisplayLink?
     /// Something changed since the last frame.
     private var needsFrame = true
+    /// Frames in a row a renderer may skip before the host stops trying.
+    static let maxSkippedFrames = 30
+    private var skippedFrames = 0
     /// The scale may have changed while in the background.
     private var owesScale = false
     /// `shown` was replaced since the ghost was last updated from it.
     private var isGhostBehind = true
+    private var lastGhostSyncEnd: CFTimeInterval = 0
+    private var lastGhostSyncCost: CFTimeInterval = 0
     private var hadSelection = false
     private var versionObserver: AnyCancellable?
     private var hasRendered = false
@@ -103,6 +114,10 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     private var isRendering = false
     /// Frames handed to the renderer, for checking that bursts coalesce.
     private(set) var renderCount = 0
+    /// Times the ghost was brought up to date, for checking that an idle one is left alone.
+    private(set) var ghostSyncCount = 0
+    /// Frames are being asked for.
+    var isTicking: Bool { displayLink?.isPaused == false }
     private var containerCols = 0
     private var lastLayoutSize: CGSize = .zero
     private var lastReportedSize: (cols: Int, rows: Int)?
@@ -120,9 +135,14 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
 
     init(emulator: TerminalEmulator, notifications: NotificationCenter = .default,
          isInBackground: Bool = UIApplication.shared.applicationState == .background,
+         forcesTextRenderer: Bool = UserDefaults.standard.string(forKey: "terminalRenderer") == "text",
+         isAssistiveTechnologyRunning: @escaping @MainActor () -> Bool = {
+             UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+         },
          makeRenderer: @escaping @MainActor (CGFloat) -> TerminalGridDrawing? = { TerminalGridRenderer(scale: $0) }) {
         self.emulator = emulator
         shown = TerminalGridSnapshot(emulator)
+        self.isAssistiveTechnologyRunning = isAssistiveTechnologyRunning
         self.makeRenderer = makeRenderer
         self.isInBackground = isInBackground
         super.init(frame: .zero)
@@ -147,6 +167,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         textView.textContainerInset = UIEdgeInsets(top: 0, left: Self.padding, bottom: 0, right: Self.padding)
         textView.delegate = self
         textView.onSelectAll = { [weak self] in self?.loadWholeDocument() }
+        textView.onAccessibilityQuery = { [weak self] in self?.syncGhost() }
         scrollView.addSubview(textView)
 
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap))
@@ -165,6 +186,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         scrollView.panGestureRecognizer.addTarget(self, action: #selector(handlePan))
 
         registerForTraitChanges([UITraitDisplayScale.self]) { (view: Self, _: UITraitCollection) in view.adoptScale() }
+        if forcesTextRenderer { fallBackToText() }
         observeApp(notifications)
         bind()
     }
@@ -193,6 +215,9 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         on(UIApplication.didEnterBackgroundNotification) { $0.appLeft() }
         on(UIApplication.willEnterForegroundNotification) { $0.appReturned() }
         on(UIApplication.didBecomeActiveNotification) { $0.appReturned(); $0.followsOnReturn = false }
+        // Turned on, assistive technology needs text the ghost may not have yet.
+        on(UIAccessibility.voiceOverStatusDidChangeNotification) { $0.markDirty() }
+        on(UIAccessibility.switchControlStatusDidChangeNotification) { $0.markDirty() }
     }
 
     private func appLeft() {
@@ -226,7 +251,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     }
 
     /// Runs only while the view is in a window. It pauses itself on the first
-    /// tick with nothing to draw.
+    /// tick with nothing to draw and no text to bring up to date.
     private func startDisplayLink() {
         let link = CADisplayLink(target: TerminalFrameTick { [weak self] in self?.tick() },
                                  selector: #selector(TerminalFrameTick.tick))
@@ -241,11 +266,14 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     }
 
     private func tick() {
-        if needsFrame, !isInBackground {
-            renderNow()
-        } else {
+        guard !isInBackground, needsFrame || owesGhostSync else {
             displayLink?.isPaused = true
+            return
         }
+        // Visible text is the frame, so the two wait together: scrolling to
+        // lines the text does not have yet would show a gap.
+        if needsFrame, !usesTextFallback || isGhostSyncDue { renderNow() }
+        if owesGhostSync, isGhostSyncDue { syncGhost() }
     }
 
     /// While text is selected the screen holds still, so the selection keeps
@@ -259,6 +287,11 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
 
     func renderNow() {
         guard !isRendering, !isInBackground else { return }
+        drawFrame()
+        if usesTextFallback { syncGhost() }
+    }
+
+    private func drawFrame() {
         isRendering = true
         defer { isRendering = false }
         if !isFrozen { showLatest() }
@@ -270,8 +303,15 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         let frame = TerminalGridFrame(snapshot: shown, top: top.isFinite ? top : 0, padding: Self.padding,
                                       showsCursor: emulator.scrollOffset < 1, links: [])
         renderCount += 1
-        // A skipped frame is tried again on the next tick.
-        needsFrame = !renderer.draw(frame, in: layer)
+        if renderer.draw(frame, in: layer) {
+            skippedFrames = 0
+        } else {
+            // Tried again on the next tick, but not for ever: after enough
+            // tries the next change asks again.
+            skippedFrames += 1
+            needsFrame = skippedFrames < Self.maxSkippedFrames
+            if !needsFrame { skippedFrames = 0 }
+        }
     }
 
     private func showLatest() {
@@ -306,9 +346,10 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         owesScale = isInBackground
         guard let window, !isInBackground else { return }
         let scale = window.screen.scale
-        if renderer == nil {
+        if renderer == nil, !usesTextFallback {
             renderer = makeRenderer(scale)
             gridView.metalLayer.device = renderer?.device
+            if renderer == nil { fallBackToText() }
         }
         renderer?.setScale(scale)
         gridView.metalLayer.contentsScale = scale
@@ -316,12 +357,45 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         markDirty()
     }
 
+    /// Shows the text view's own text in place of the grid.
+    private func fallBackToText() {
+        usesTextFallback = true
+        gridView.isHidden = true
+        document = TerminalTextDocument(styler: TerminalTextStyler())
+        isGhostBehind = true
+        textView.showText()
+    }
+
     // MARK: Ghost
 
+    /// Shortest time between two syncs that keep the ghost current, so a flood
+    /// of output spends the main thread on parsing and input. Slow syncs are
+    /// spaced further apart, but never so far that the text looks stuck.
+    static func ghostSyncInterval(lastCost: TimeInterval) -> TimeInterval {
+        min(max(1.0 / 60, 3 * lastCost), 0.25)
+    }
+
+    private var isGhostSyncDue: Bool {
+        CACurrentMediaTime() - lastGhostSyncEnd >= Self.ghostSyncInterval(lastCost: lastGhostSyncCost)
+    }
+
+    /// The text has to follow the screen and has not caught up yet.
+    private var owesGhostSync: Bool {
+        isGhostBehind && !isFrozenBySelection && (usesTextFallback || isAssistiveTechnologyRunning())
+    }
+
     /// Brings the text view up to date with the lines on screen. A selection
-    /// means it already is: they have not changed since.
+    /// means it already is: they have not changed since. Cheap when nothing
+    /// changed, and does nothing when the edits below make UIKit ask for the
+    /// text again.
     func syncGhost() {
         guard !isRendering, !isFrozenBySelection, !isInBackground else { return }
+        guard isGhostBehind else {
+            // A layout may have uncovered lines outside the window.
+            keepWindowOnViewport()
+            return
+        }
+        let started = CACurrentMediaTime()
         // These edits change the text view's selection; that must not start another one.
         isRendering = true
         defer { isRendering = false }
@@ -337,6 +411,9 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         syncDocumentGeometry()
         // Following can show lines far above the grid: with an empty screen the cursor's row is at the bottom.
         keepWindowOnViewport()
+        ghostSyncCount += 1
+        lastGhostSyncEnd = CACurrentMediaTime()
+        lastGhostSyncCost = lastGhostSyncEnd - started
     }
 
     private func updateDocument(_ storage: NSTextStorage, follow: Bool) {
@@ -606,6 +683,8 @@ final class TerminalTextView: UITextView {
     var onPaste: ((Data) -> Void)?
     /// Runs before Select All, so the text can hold everything to select.
     var onSelectAll: (() -> Void)?
+    /// Runs before assistive technology reads the text, so it can be brought up to date.
+    var onAccessibilityQuery: (() -> Void)?
 
     /// TextKit 1: every line has the fixed cell height, so line positions are
     /// exact, and edits at the end lay out only what changed.
@@ -636,6 +715,37 @@ final class TerminalTextView: UITextView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// Makes the view opaque and its links look like links, for text that is
+    /// itself what the user sees.
+    func showText() {
+        backgroundColor = TerminalPalette.defaultBackground
+        linkTextAttributes = [
+            .foregroundColor: TerminalPalette.selectionTint,
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
+        ]
+    }
+
+    override var accessibilityValue: String? {
+        get {
+            onAccessibilityQuery?()
+            return super.accessibilityValue
+        }
+        set { super.accessibilityValue = newValue }
+    }
+
+    override var accessibilityElements: [Any]? {
+        get {
+            onAccessibilityQuery?()
+            return super.accessibilityElements
+        }
+        set { super.accessibilityElements = newValue }
+    }
+
+    override func accessibilityElementCount() -> Int {
+        onAccessibilityQuery?()
+        return super.accessibilityElementCount()
+    }
 
     /// The edit menu offers Copy, Select All and, with text on the pasteboard, Paste.
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {

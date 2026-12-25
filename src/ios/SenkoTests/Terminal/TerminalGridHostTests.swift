@@ -34,12 +34,16 @@ final class TerminalGridHostTests: XCTestCase {
 
     /// A canvas in a window, settled, with the frames drawn so far.
     private func makeCanvas(_ emulator: TerminalEmulator, isInBackground: Bool = false,
-                            height: CGFloat = 300) async throws -> (UIWindow, TerminalCanvasHostView) {
+                            height: CGFloat = 300, forcesTextRenderer: Bool = false,
+                            isAssisted: @escaping @MainActor () -> Bool = { false },
+                            makeRenderer: (@MainActor (CGFloat) -> TerminalGridDrawing?)? = nil) async throws -> (UIWindow, TerminalCanvasHostView) {
         try await host.waitForScene()
         addTeardownBlock { @MainActor [host] in host.tearDown() }
         let window = host.host(Color.clear, width: 390, height: 600)
         let canvas = TerminalCanvasHostView(emulator: emulator, notifications: app, isInBackground: isInBackground,
-                                            makeRenderer: { [renderer] _ in renderer })
+                                            forcesTextRenderer: forcesTextRenderer,
+                                            isAssistiveTechnologyRunning: isAssisted,
+                                            makeRenderer: makeRenderer ?? { [renderer] _ in renderer })
         canvas.frame = CGRect(x: 0, y: 0, width: 300, height: height)
         window.addSubview(canvas)
         host.settle(window, 0.2)
@@ -182,6 +186,28 @@ final class TerminalGridHostTests: XCTestCase {
         XCTAssertTrue(shows("late", renderer.frames.last?.snapshot))
         host.settle(window, 0.1)
         XCTAssertEqual(renderer.frames.count, drawn, "and only until it is taken")
+    }
+
+    /// A renderer that never gets a drawable must not keep the display link running for good.
+    func testFramesThatAreNeverTakenAreGivenUpUntilTheNextChange() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        renderer.takesFrames = false
+        var before = renderer.frames.count
+        feed(emulator, "lost")
+        host.settle(window, 1.5)
+        XCTAssertEqual(renderer.frames.count, before + 30)
+        XCTAssertFalse(canvas.isTicking)
+
+        before = renderer.frames.count
+        feed(emulator, "!")
+        host.settle(window, 1.5)
+        XCTAssertEqual(renderer.frames.count, before + 30, "the next change gets as many tries")
+        renderer.takesFrames = true
+        feed(emulator, "?")
+        host.settle(window, 0.2)
+        XCTAssertEqual(renderer.frames.count, before + 31)
+        XCTAssertTrue(shows("lost!?", renderer.frames.last?.snapshot))
     }
 
     func testFramesWithoutARendererAreNotCounted() async throws {
@@ -503,5 +529,178 @@ final class TerminalGridHostTests: XCTestCase {
         host.settle(window, 0.1)
         XCTAssertEqual(TerminalTextStyler.text(of: canvas.shown.line(840)), line)
         XCTAssertEqual(renderer.frames.last?.top ?? 0, 16 + 840 * metrics.cellHeight, accuracy: 1)
+    }
+
+    // MARK: Text fallback
+
+    private func foregroundAlpha(_ canvas: TerminalCanvasHostView, at text: String) throws -> CGFloat {
+        let storage = canvas.textView.textStorage
+        let range = (storage.string as NSString).range(of: text)
+        guard range.location != NSNotFound else { XCTFail("\(text) is not in the text"); return -1 }
+        let colour = storage.attribute(.foregroundColor, at: range.location, effectiveRange: nil) as? UIColor
+        return try XCTUnwrap(colour).cgColor.alpha
+    }
+
+    func testNoRendererFallsBackToVisibleText() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator, makeRenderer: { _ in nil })
+        XCTAssertTrue(canvas.usesTextFallback)
+        XCTAssertTrue(canvas.gridView.isHidden)
+        XCTAssertEqual(canvas.textView.backgroundColor, TerminalPalette.defaultBackground)
+        feedRows(emulator, 100)
+        host.settle(window, 0.6)
+        let text = canvas.textView
+        XCTAssertTrue(text.textStorage.string.contains("row 99"))
+        XCTAssertEqual(try foregroundAlpha(canvas, at: "row 99"), 1)
+        XCTAssertTrue(canvas.isAtBottom)
+        XCTAssertTrue(text.frame.intersects(canvas.scrollView.bounds), "the text is where the screen looks")
+        XCTAssertFalse(canvas.isTicking, "and nothing runs once it is shown")
+        canvas.scrollView.setContentOffset(.zero, animated: false)
+        host.settle(window, 0.3)
+        XCTAssertTrue(text.textStorage.string.hasPrefix("row 0 "))
+    }
+
+    func testDefaultsKeyForcesTextFallback() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        var made = 0
+        let (window, canvas) = try await makeCanvas(emulator, forcesTextRenderer: true, makeRenderer: { [renderer] _ in
+            made += 1
+            return renderer
+        })
+        feed(emulator, "visible")
+        host.settle(window, 0.4)
+        XCTAssertTrue(canvas.usesTextFallback)
+        XCTAssertEqual(made, 0, "Metal is not set up")
+        XCTAssertEqual(renderer.frames.count, 0)
+        XCTAssertEqual(try foregroundAlpha(canvas, at: "visible"), 1)
+
+        let defaults = UserDefaults.standard, key = "terminalRenderer", old = defaults.object(forKey: key)
+        defer { defaults.set(old, forKey: key) }
+        defaults.set("text", forKey: key)
+        XCTAssertTrue(TerminalCanvasHostView(emulator: emulator).usesTextFallback)
+        defaults.set("metal", forKey: key)
+        XCTAssertFalse(TerminalCanvasHostView(emulator: emulator).usesTextFallback)
+        defaults.removeObject(forKey: key)
+        XCTAssertFalse(TerminalCanvasHostView(emulator: emulator).usesTextFallback)
+    }
+
+    func testTextFallbackHoldsStillForATouchAndASelection() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator, forcesTextRenderer: true)
+        let text = canvas.textView
+        feed(emulator, "first")
+        host.settle(window, 0.4)
+        canvas.touchDown()
+        feed(emulator, "\r\nsecond")
+        host.settle(window, 0.4)
+        XCTAssertFalse(text.textStorage.string.contains("second"))
+        text.selectedRange = NSRange(location: 0, length: 5)
+        canvas.touchEnded()
+        host.settle(window, 0.4)
+        XCTAssertFalse(text.textStorage.string.contains("second"))
+        XCTAssertFalse(canvas.isTicking)
+        text.selectedRange = NSRange(location: 0, length: 0)
+        host.settle(window, 0.4)
+        XCTAssertTrue(text.textStorage.string.contains("second"))
+    }
+
+    func testTextFallbackStaysStillInTheBackground() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator, forcesTextRenderer: true)
+        app.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        let syncs = canvas.ghostSyncCount
+        feed(emulator, "hidden")
+        app.post(name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil)
+        _ = canvas.textView.accessibilityValue
+        host.settle(window, 0.3)
+        XCTAssertEqual(canvas.ghostSyncCount, syncs)
+        XCTAssertFalse(canvas.isTicking)
+        app.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        host.settle(window, 0.4)
+        XCTAssertTrue(canvas.textView.textStorage.string.contains("hidden"))
+    }
+
+    // MARK: Assistive technology
+
+    func testAccessibilityQuerySyncsTheGhost() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        let text = canvas.textView
+        let queries: [(String, () -> Void)] = [
+            ("value", { _ = text.accessibilityValue }),
+            ("count", { _ = text.accessibilityElementCount() }),
+            ("elements", { _ = text.accessibilityElements }),
+        ]
+        for (name, query) in queries {
+            feed(emulator, "\r\n\(name)")
+            host.settle(window, 0.2)
+            XCTAssertFalse(text.textStorage.string.contains(name), "idle until asked")
+            query()
+            XCTAssertEqual(text.textStorage.string, lines(canvas.shown).joined(separator: "\n"))
+            XCTAssertTrue(text.textStorage.string.contains(name))
+        }
+        feed(emulator, "\r\nlast")
+        host.settle(window, 0.2)
+        XCTAssertEqual(text.accessibilityValue, lines(canvas.shown).joined(separator: "\n"))
+        XCTAssertTrue(text.accessibilityValue?.contains("last") == true)
+
+        let syncs = canvas.ghostSyncCount
+        for (_, query) in queries { query() }
+        XCTAssertEqual(canvas.ghostSyncCount, syncs, "nothing changed, nothing to do")
+
+        // While the picture is held, a query reads what is on screen.
+        canvas.touchDown()
+        feed(emulator, "\r\nlater")
+        host.settle(window, 0.1)
+        XCTAssertTrue(text.accessibilityValue?.contains("last") == true)
+        XCTAssertFalse(text.textStorage.string.contains("later"))
+        text.selectedRange = NSRange(location: 0, length: 2)
+        canvas.touchEnded()
+        host.settle(window, 0.1)
+        _ = text.accessibilityValue
+        XCTAssertFalse(text.textStorage.string.contains("later"))
+        XCTAssertEqual(text.selectedRange, NSRange(location: 0, length: 2))
+    }
+
+    @MainActor private final class Assistive { var isRunning = true }
+
+    func testAssistiveModeKeepsTheGhostCurrent() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let assistive = Assistive()
+        let (window, canvas) = try await makeCanvas(emulator, isAssisted: { assistive.isRunning })
+        let text = canvas.textView.textStorage
+        for i in 0..<20 {
+            feedRows(emulator, 10, name: "burst \(i) row")
+            host.settle(window, 0.02)
+        }
+        host.settle(window, 0.6)
+        XCTAssertTrue(text.string.contains("burst 19 row 9"))
+        XCTAssertEqual(try foregroundAlpha(canvas, at: "burst 19 row 9"), 0, "the grid is what is seen")
+        XCTAssertFalse(canvas.isTicking, "the owed sync happened and frames stop")
+
+        // Turned off, the ghost is idle again; turned on, it catches up without any output.
+        assistive.isRunning = false
+        feed(emulator, "unread")
+        host.settle(window, 0.4)
+        XCTAssertFalse(text.string.contains("unread"))
+        for name in [UIAccessibility.voiceOverStatusDidChangeNotification,
+                     UIAccessibility.switchControlStatusDidChangeNotification] {
+            assistive.isRunning = false
+            feed(emulator, "\r\nunread")
+            host.settle(window, 0.4)
+            let old = text.string
+            assistive.isRunning = true
+            app.post(name: name, object: nil)
+            host.settle(window, 0.4)
+            XCTAssertNotEqual(text.string, old)
+            XCTAssertEqual(text.string, lines(canvas.shown).suffix(canvas.textView.textStorage.string
+                .components(separatedBy: "\n").count).joined(separator: "\n"))
+        }
+    }
+
+    func testSyncsAreSpacedByTheirCost() {
+        XCTAssertEqual(TerminalCanvasHostView.ghostSyncInterval(lastCost: 0), 1.0 / 60)
+        XCTAssertEqual(TerminalCanvasHostView.ghostSyncInterval(lastCost: 0.02), 0.06, accuracy: 0.0001)
+        XCTAssertEqual(TerminalCanvasHostView.ghostSyncInterval(lastCost: 2), 0.25)
     }
 }
