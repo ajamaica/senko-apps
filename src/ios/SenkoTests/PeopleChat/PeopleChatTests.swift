@@ -36,6 +36,34 @@ import XCTest
         XCTAssertEqual(PeopleChatSenko.posted(String(repeating: "a", count: 9000)).count, PeopleChatSenko.answerLength)
     }
 
+    func testAnAnswerKeepsOnlyCardsThatDrawWhatIsWrittenInThem() {
+        let cards: Set<String> = ["table", "home", "artifact", "weather"]
+        let answer = "Here:\n```table\n{\"columns\":[\"a\"]}\n```\n```home\n{\"x\":1}\n```\nand ![a cat](https://example.com/c.png) plus\n```swift\nlet a = 1\n```\n~~~artifact\n{}\n~~~\nend"
+        let shared = PeopleChatSenko.shareable(answer, cards: cards)
+        XCTAssertTrue(shared.contains("```table\n{\"columns\":[\"a\"]}\n```"))
+        XCTAssertTrue(shared.contains("```swift\nlet a = 1\n```"))
+        XCTAssertFalse(shared.contains("home"))
+        XCTAssertFalse(shared.contains("artifact"))
+        XCTAssertFalse(shared.contains("example.com"))
+        XCTAssertTrue(shared.contains("and a cat plus"))
+        XCTAssertTrue(shared.hasSuffix("end"))
+        XCTAssertTrue(PeopleChatSenko.cardLanguages.isSubset(of: PeopleChatSenko.knownCards))
+    }
+
+    func testWhatSenkoDoesIsShownOnlyWhileItRunsAndNeverPosted() async throws {
+        let senko = PeopleChatFixtureSenko()
+        senko.thinks = .milliseconds(200)
+        let store = store(senko: senko)
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        await store.show(id)
+        store.send("@senko when should we leave?", in: id)
+        try await waitUntil { store.senkoSteps[id]?.count == 2 }
+        try await waitUntil { !store.senkoWorking.contains(id) }
+        XCTAssertNil(store.senkoSteps[id])
+        XCTAssertFalse(store.messages[id]?.contains { $0.text.contains("calendar") } ?? true)
+    }
+
     func testCallingSenkoPostsTheQuestionThenItsAnswer() async throws {
         let senko = PeopleChatFixtureSenko()
         senko.thinks = .milliseconds(50)
@@ -97,6 +125,7 @@ import XCTest
         let last = try XCTUnwrap(store.messages[id]?.last)
         XCTAssertEqual(last.known, .senko)
         XCTAssertFalse(last.text.contains("Saturday"))
+        XCTAssertNil(store.senkoSteps[id])
     }
 
     // MARK: Shapes

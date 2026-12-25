@@ -152,6 +152,8 @@ struct PeopleChatScreen: View {
             .defaultScrollAnchor(.bottom)
             .onChange(of: messages.last?.id) { _, _ in withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
             .onChange(of: waiting.count) { _, _ in withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
+            // The private steps card takes room from the list: the newest message stays in view.
+            .onChange(of: store.senkoSteps[chatID]?.count) { _, _ in withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
         }
     }
 
@@ -174,6 +176,8 @@ struct PeopleChatScreen: View {
             .accessibilityIdentifier("People chat Senko notice")
         }
         if store.senkoWorking.contains(chatID) {
+            // What Senko is doing: only this person sees it, since it can show their own files and commands.
+            if let steps = store.senkoSteps[chatID], !steps.isEmpty { PeopleChatSenkoSteps(steps: steps) }
             HStack(spacing: SenkoSpace.s8) {
                 SenkoMark.image(size: .inline).foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
                 Text("Senko is working for you…").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
@@ -248,6 +252,41 @@ struct PeopleChatScreen: View {
     }
 }
 
+/// What Senko has done so far for the person who asked. Drawn on their phone only.
+struct PeopleChatSenkoSteps: View {
+    let steps: [PeopleChatSenkoStep]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            Label("Only you see this", systemImage: "lock").senkoType(.caption, emphasis: true)
+                .foregroundStyle(SenkoColor.secondary)
+            ForEach(steps.suffix(4)) { step in row(step) }
+        }
+        .padding(SenkoSpace.s12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .senkoCard()
+        .padding(.horizontal, SenkoSpace.s16).padding(.bottom, SenkoSpace.s8)
+        .accessibilityIdentifier("People chat Senko steps")
+    }
+
+    private func symbol(_ state: PeopleChatSenkoStep.State) -> String {
+        switch state {
+        case .running: "circle.dotted"
+        case .done: "checkmark"
+        case .failed: "xmark"
+        }
+    }
+
+    private func row(_ step: PeopleChatSenkoStep) -> some View {
+        let tone: Color = step.state == .failed ? SenkoColor.error : SenkoColor.secondary
+        return HStack(alignment: .firstTextBaseline, spacing: SenkoSpace.s8) {
+            Image(systemName: symbol(step.state)).senkoIcon(SenkoIconSize.inline).foregroundStyle(tone)
+                .accessibilityHidden(true)
+            Text(verbatim: step.title).senkoType(.caption).foregroundStyle(SenkoColor.ink).lineLimit(2)
+        }
+    }
+}
+
 /// One stored message, drawn by its kind.
 struct PeopleChatMessageRow: View {
     let message: PeopleChatMessage
@@ -316,8 +355,8 @@ struct PeopleChatMessageRow: View {
         return answer
     }
 
-    /// Senko's answer, posted by the phone of the person who asked. Only its text is drawn: cards from other people's
-    /// phones are not shown until each card type is checked as safe to show.
+    /// Senko's answer, posted by the phone of the person who asked: its text, and the cards that only draw what is
+    /// written in them (`PeopleChatSenko.cardLanguages`). Pictures stay as their words.
     private var senko: some View {
         VStack(alignment: .leading, spacing: SenkoSpace.s8) {
             HStack(spacing: SenkoSpace.s8) {
@@ -327,9 +366,8 @@ struct PeopleChatMessageRow: View {
                     Text("asked by \(sender.name)").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 }
             }
-            Text(Self.answer(message.text)).senkoType(.body).foregroundStyle(SenkoColor.ink)
-                .tint(SenkoColor.ember)
-                .textSelection(.enabled)
+            // The chat's own answer text, with the cards an answer may carry to other phones.
+            SelectableMarkdownView(markdown: PeopleChatSenko.shareable(message.text, cards: PeopleChatSenko.knownCards))
                 .fixedSize(horizontal: false, vertical: true)
                 // Another person's phone wrote this: only web links open.
                 .environment(\.openURL, OpenURLAction { url in

@@ -51,12 +51,20 @@ enum PeopleChatLaunch {
 #if DEBUG
 /// Senko with sample data: it thinks for a moment, then answers the same thing.
 @MainActor final class PeopleChatFixtureSenko: PeopleChatSenkoRunning {
-    var outcome = PeopleChatSenkoOutcome.answer("Saturday looks best: **dry until 4 pm**, then light rain. Leave by 9 to beat the queue at the ferry.")
+    var outcome = PeopleChatSenkoOutcome.answer("""
+        Saturday looks best: **dry until 4 pm**, then light rain. Leave by 9 to beat the queue at the ferry.
+
+        ```table
+        {"title":"Saturday","columns":["Time","Sky","Rain"],"rows":[["9:00","Sunny","0%"],["13:00","Cloudy","10%"],["16:00","Light rain","60%"]]}
+        ```
+        """)
     var thinks: Duration = .seconds(3)
     private(set) var requests: [(request: String, context: String)] = []
 
-    func answer(request: String, context: String) async -> PeopleChatSenkoOutcome {
+    func answer(request: String, context: String, progress: @escaping @MainActor ([PeopleChatSenkoStep]) -> Void) async -> PeopleChatSenkoOutcome {
         requests.append((request, context))
+        progress([PeopleChatSenkoStep(id: "1", title: "Read your calendar for Saturday", state: .done),
+                  PeopleChatSenkoStep(id: "2", title: "Check the weather in Annecy", state: .running)])
         do { try await Task.sleep(for: thinks) } catch { return .failed }
         return outcome
     }

@@ -80614,6 +80614,17 @@
         }
       }
     },
+    "Only you see this" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only you see this"
+          }
+        }
+      }
+    },
     "Your profile" : {
       "extractionState" : "manual",
       "localizations" : {

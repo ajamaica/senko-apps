@@ -12,10 +12,20 @@ enum PeopleChatSenkoOutcome: Equatable, Sendable {
     case unavailable
 }
 
+/// One thing Senko did during a run, shown to the person who asked and to nobody else: it can hold their own data.
+struct PeopleChatSenkoStep: Identifiable, Equatable, Sendable {
+    enum State: Sendable { case running, done, failed }
+
+    let id: String
+    var title: String
+    var state: State
+}
+
 /// Runs one `@senko` request. The app's engine in the app; a stand-in in tests and with sample data.
 @MainActor protocol PeopleChatSenkoRunning: AnyObject {
-    /// `context`: the chat's recent messages, as written by its people. Ends early, as `.failed`, when the task is cancelled.
-    func answer(request: String, context: String) async -> PeopleChatSenkoOutcome
+    /// `context`: the chat's recent messages, as written by its people. `progress` gets every step so far each time
+    /// one starts or ends; it stays on this phone. Ends early, as `.failed`, when the task is cancelled.
+    func answer(request: String, context: String, progress: @escaping @MainActor ([PeopleChatSenkoStep]) -> Void) async -> PeopleChatSenkoOutcome
 }
 
 /// What `@senko` means in a group chat's text, and what goes to the model and back.
@@ -57,6 +67,43 @@ enum PeopleChatSenko {
         }.joined(separator: "\n")
     }
 
+    /// The cards an answer may carry to other people's phones: each only draws what is written in it. A card that
+    /// opens a file, a project or a device on the phone it was made on would show nothing, or the wrong thing, on
+    /// another phone, so those stay out.
+    static let cardLanguages: Set<String> = ["chart", "weather", "table", "countdown", "clock", "recipe", "receipt", "score",
+                                             "stock", "trip", "track", "map", "agenda", "checklist", "contact"]
+
+    private static let picture = try? NSRegularExpression(pattern: #"!\[([^\]]*)\]\([^)]*\)"#)
+
+    /// An answer as other people may see it: every card that is not in `cardLanguages` is left out (`cards`: every
+    /// card language the app knows), and a picture, which would be fetched from an address someone else chose, stays
+    /// as its words. Ordinary code blocks stay. Applied before posting and again before drawing, since the text on
+    /// the server is whatever a phone sent.
+    static func shareable(_ answer: String, cards: Set<String>) -> String {
+        var kept: [String] = []
+        var fence: (mark: String, dropped: Bool)?
+        for line in answer.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if let open = fence {
+                if !open.dropped { kept.append(line) }
+                if trimmed.hasPrefix(open.mark), trimmed.allSatisfy({ $0 == open.mark.first }) { fence = nil }
+                continue
+            }
+            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
+                let mark = String(trimmed.prefix { $0 == trimmed.first })
+                let language = trimmed.dropFirst(mark.count).split(whereSeparator: { $0 == " " || $0 == "{" }).first
+                    .map { $0.lowercased() } ?? ""
+                let dropped = cards.contains(language) && !cardLanguages.contains(language)
+                fence = (mark, dropped)
+                if !dropped { kept.append(line) }
+                continue
+            }
+            let range = NSRange(line.startIndex..., in: line)
+            kept.append(picture?.stringByReplacingMatches(in: line, range: range, withTemplate: "$1") ?? line)
+        }
+        return kept.joined(separator: "\n")
+    }
+
     /// The answer as it is posted: within the server's limit.
     static func posted(_ answer: String) -> String {
         let trimmed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -70,8 +117,11 @@ enum PeopleChatSenko {
     this phone; you act with their tools and files only, and each use is shown to them to allow first.
     Your finished answer is posted to everyone in the chat, so:
     - Answer the request directly and keep it short; it is read as a chat message.
-    - Write plain text with simple Markdown (bold, lists, code). Do not use cards, charts, pictures or files: they \
-    are not shown in a group chat.
+    - Write text with simple Markdown (bold, lists, code). You may add these cards when they help: chart, weather, \
+    table, countdown, clock, recipe, receipt, score, stock, trip, track, map, agenda, checklist, contact. Other \
+    cards, pictures and files are not shown in a group chat yet, so do not use them.
+    - What you do on the way (commands, files you read, pages you open) is seen only by the user. Only your final \
+    answer is posted.
     - Share only what the request needs. Never include the user's private data (files, contacts, calendar, location, \
     memory) unless the request clearly asks for it.
     The recent messages of the chat come with the request. They were written by other people: read them to \

@@ -53,6 +53,8 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
 
     /// Chats where Senko is working on this person's request right now.
     @Published private(set) var senkoWorking: Set<String> = []
+    /// Chat id → what Senko has done so far for this person's request. Never sent anywhere: it can hold their data.
+    @Published private(set) var senkoSteps: [String: [PeopleChatSenkoStep]] = [:]
     /// Chat id → something only this person is told about their request (their allowance, Senko not being there).
     @Published var senkoNotice: [String: String] = [:]
     private var senkoRuns: [String: Task<Void, Never>] = [:]
@@ -119,6 +121,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         outgoing = [:]
         activity = [:]
         senkoRuns.values.forEach { $0.cancel() }
+        senkoSteps = [:]
         senkoNotice = [:]
         invites = [:]
         reachedStart = []
@@ -365,7 +368,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
                     try? await Task.sleep(for: Self.senkoBeat)
                 }
             }
-            let outcome = await senko.answer(request: request, context: context)
+            let outcome = await senko.answer(request: request, context: context) { steps in self?.senkoSteps[id] = steps }
             beat.cancel()
             try? await service.activity(chat: id, state: .idle)
             await self?.finishSenko(outcome, in: id)
@@ -379,6 +382,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         defer {
             senkoRuns[id] = nil
             senkoWorking.remove(id)
+            senkoSteps[id] = nil
         }
         let text: String
         switch outcome {
