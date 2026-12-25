@@ -217,6 +217,8 @@ internal fun MessageMenuEntry(item: MessageMenuItem, onClick: () -> Unit) {
  *
  * @param allFileNames image names first (one per [imageUris] entry), then file names.
  * @param nonImageUris the files' URIs, in the same order as their names.
+ * @param alignment the side the tiles sit on: the end for the person's own message, the start for someone else's
+ *   (a group chat).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -224,13 +226,14 @@ internal fun UserAttachmentList(
     imageUris: List<Uri>,
     allFileNames: List<String>,
     nonImageUris: List<Uri> = emptyList(),
+    alignment: Alignment.Horizontal = Alignment.End,
     onPreviewFile: (Uri, String) -> Unit = { _, _ -> },
 ) {
     val tiles = UserAttachments.of(imageUris, allFileNames, nonImageUris)
     var viewerStart by remember { mutableStateOf<Int?>(null) }
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+        horizontalArrangement = Arrangement.spacedBy(6.dp, alignment),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         tiles.images.forEachIndexed { index, image ->

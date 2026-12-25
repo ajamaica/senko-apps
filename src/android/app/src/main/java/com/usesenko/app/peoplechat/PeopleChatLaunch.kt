@@ -105,12 +105,14 @@ internal class PeopleChatFixture(private val now: () -> Long = System::currentTi
             message(1, "event", null, "Juniper Paws joined", 190),
             message(2, "event", null, "Biscuit Mittens joined", 188),
             message(3, "text", "m-2", "Are we still on for Saturday? I can drive if we leave before 9.", 64),
-            message(4, "text", "m-me", "Yes! Leaving at 8:30 works. I'll bring coffee for everyone.", 61),
+            message(4, "text", "m-me", "Yes! Leaving at 8:30 works. I'll bring coffee for everyone.", 61,
+                listOf(PeopleChatFile("f-flask", "flask.png", "image/png", 96_256))),
             message(5, "text", "m-3", "Perfect. Does anyone know how long the lake trail is?", 58),
             message(6, "senko", "m-3", "**Lake trail** is a 7.4 km loop with about 210 m of climbing. Most people finish in 2 to 2.5 hours.\n\n" +
                 "- Start at the north car park: it fills by 10:00\n- The east side has the shade\n- Water tap at the halfway hut", 57,
                 listOf(PeopleChatFile("f-map", "lake-trail.png", "image/png", 184_320), PeopleChatFile("f-route", "lake-trail.gpx", "application/gpx+xml", 24_576))),
-            message(7, "text", "m-2", "Great, so we're back for lunch. I'll book the table for 1:30.", 12),
+            message(7, "text", "m-2", "Great, so we're back for lunch. I'll book the table for 1:30.", 12,
+                listOf(PeopleChatFile("f-table", "terrace.png", "image/png", 142_336), PeopleChatFile("f-menu", "lunch-menu.pdf", "application/pdf", 61_440))),
             message(8, "text", "m-4", "Count me in 🙌", 3),
         )
         val supper = PeopleChatMessage("supper-1", 1, "text", "s-2", "Who's bringing dessert on Friday?", at(1500))

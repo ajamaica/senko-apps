@@ -70,6 +70,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.usesenko.app.peoplechat.PeopleChatFile
 import com.usesenko.app.ui.chat.asPreviewItem
+import com.usesenko.app.ui.chat.UserAttachmentList
 import com.usesenko.app.ui.chat.messages.FileGlyph
 import com.usesenko.app.ui.chat.messages.MessageIcons
 import com.usesenko.app.ui.components.ImageGalleryItem
@@ -77,6 +78,7 @@ import com.usesenko.app.ui.components.ImageGalleryViewer
 import com.usesenko.app.ui.sandbox.FileItem
 import com.usesenko.app.ui.sandbox.FilePreviewScreen
 import java.io.File
+import android.net.Uri
 import com.usesenko.app.R
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -379,8 +381,8 @@ private fun PeopleChatSenkoRun(run: ChatMessage) {
 }
 
 /**
- * The pictures and files a message carries. Each is read from the server once, by people in the chat only.
- * A picture opens large; a file opens in the app's own preview.
+ * The pictures and files a Senko answer carries, in its card. Each is read from the server once, by people in the
+ * chat only. A picture opens large; a file opens in the app's own preview.
  */
 @Composable
 private fun PeopleChatAnswerFiles(chatId: String, files: List<PeopleChatFile>, store: PeopleChatStore) {
@@ -475,12 +477,12 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
         message.isText && sender?.you == true -> {
             val spoken = stringResource(R.string.people_chat_you_said, message.text)
             Column(Modifier.fillMaxWidth().padding(start = SenkoSpace.s32 + SenkoSpace.s16, top = top),
-                horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+                horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s6)) {
+                PeopleChatCarried(message, chat, store, Alignment.End)
                 // A message of pictures or files only has no words to draw.
                 if (message.text.isNotEmpty()) Box(Modifier.semantics { contentDescription = spoken }) {
                     PeopleChatBubble(message.text, ChatColors.userBubble, Modifier.clearAndSetSemantics { }, names)
                 }
-                PeopleChatCarried(message, chat, store)
             }
         }
         message.isText -> Row(
@@ -493,19 +495,51 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
                 if (startsRun) Text(sender?.name ?: stringResource(R.string.people_chat_someone_left),
                     style = SenkoType.emphasis(SenkoType.caption), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (message.text.isNotEmpty()) PeopleChatBubble(message.text, MaterialTheme.colorScheme.surfaceContainer, names = names)
-                PeopleChatCarried(message, chat, store)
+                Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s6)) {
+                    PeopleChatCarried(message, chat, store, Alignment.Start)
+                    if (message.text.isNotEmpty()) PeopleChatBubble(message.text, MaterialTheme.colorScheme.surfaceContainer, names = names)
+                }
             }
         }
     }
 }
 
-/** The pictures and files a person's message carries, under its words. */
+/**
+ * The pictures and files a person's message carries, as the regular chat draws a sent message's: its tiles, above
+ * the words, with its picture viewer. Pictures are read from the server as the row shows; any other file when it is
+ * opened.
+ */
 @Composable
-private fun PeopleChatCarried(message: PeopleChatMessage, chat: PeopleChat?, store: PeopleChatStore?) {
+private fun PeopleChatCarried(message: PeopleChatMessage, chat: PeopleChat?, store: PeopleChatStore?, alignment: Alignment.Horizontal) {
     if (message.files.isEmpty() || store == null || chat == null) return
-    Box(Modifier.widthIn(max = SenkoSpace.s32 * 8)) { PeopleChatAnswerFiles(chat.id, message.files, store) }
+    val pictures = remember(message.files) { message.files.filter { it.isPicture } }
+    val others = remember(message.files) { message.files.filterNot { it.isPicture } }
+    val scope = rememberCoroutineScope()
+    var opened by remember { mutableStateOf<FileItem?>(null) }
+    val local by produceState(emptyMap<String, File>(), chat.id, pictures) {
+        pictures.forEach { file -> store.localFile(chat.id, file)?.let { value = value + (file.id to it) } }
+    }
+    UserAttachmentList(
+        // A picture still on its way is its empty tile.
+        imageUris = pictures.map { local[it.id]?.let(Uri::fromFile) ?: Uri.EMPTY },
+        allFileNames = pictures.map { it.name } + others.map { it.name },
+        nonImageUris = others.map { Uri.fromParts(CARRIED_FILE, it.id, null) },
+        alignment = alignment,
+        onPreviewFile = { uri, _ ->
+            others.firstOrNull { it.id == uri.schemeSpecificPart }?.let { file ->
+                scope.launch { store.localFile(chat.id, file)?.let { opened = it.asPreviewItem(file.name) } }
+            }
+        },
+    )
+    opened?.let { item ->
+        Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            FilePreviewScreen(item, onBack = { opened = null })
+        }
+    }
 }
+
+/** Names a file of a message to its tile; the file itself is read when the tile is opened. */
+private const val CARRIED_FILE = "people-chat-file"
 
 /** A person's words in a bubble, on the text's own reading side. Plain text only: nothing in it loads or opens. */
 @Composable
