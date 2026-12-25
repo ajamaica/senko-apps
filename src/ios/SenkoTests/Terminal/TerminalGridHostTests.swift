@@ -315,6 +315,54 @@ final class TerminalGridHostTests: XCTestCase {
         XCTAssertTrue(canvas.textView.textStorage.string.components(separatedBy: "\n").contains(line))
     }
 
+    // MARK: Links
+
+    func testFramesCarryLinksForVisibleLinesOnly() async throws {
+        let emulator = TerminalEmulator(cols: 30, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        feed(emulator, "http://old.test\r\n")
+        feedRows(emulator, 100)
+        feed(emulator, "http://new.test")
+        host.settle(window, 0.2)
+        let end = canvas.shown.contentEndLine
+        XCTAssertEqual(renderer.frames.last?.links, [TerminalGridLink(line: end, columns: 0..<15)])
+
+        canvas.scrollView.setContentOffset(.zero, animated: false)
+        host.settle(window, 0.1)
+        XCTAssertEqual(renderer.frames.last?.links, [TerminalGridLink(line: 0, columns: 0..<15)])
+
+        // Held, the lines stay, so a scroll inside one row has nothing to look for again.
+        canvas.touchDown()
+        let row = 16 + 3 * metrics.cellHeight // the top of line 3
+        canvas.scrollView.setContentOffset(CGPoint(x: 0, y: row + 1), animated: false)
+        canvas.renderNow()
+        let scans = canvas.linkScanCount, drawn = renderer.frames.count
+        canvas.scrollView.setContentOffset(CGPoint(x: 0, y: row + 2), animated: false)
+        canvas.renderNow()
+        canvas.scrollView.setContentOffset(CGPoint(x: 0, y: row + 3), animated: false)
+        canvas.renderNow()
+        XCTAssertGreaterThan(renderer.frames.count, drawn + 1)
+        XCTAssertEqual(canvas.linkScanCount, scans)
+        XCTAssertEqual(renderer.frames.last?.links, [], "line 0 is scrolled off")
+    }
+
+    /// A tap reaches the ghost, which opens the link its own text carries.
+    func testTapOnALinkOpensItAfterTouchDownSync() async throws {
+        let emulator = TerminalEmulator(cols: 40, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        feed(emulator, "open https://example.com/page now")
+        host.settle(window, 0.2)
+        canvas.touchDown()
+        let storage = canvas.textView.textStorage
+        let range = (storage.string as NSString).range(of: "https://example.com/page")
+        XCTAssertNotEqual(range.location, NSNotFound)
+        var found = NSRange()
+        let value = storage.attribute(.link, at: range.location, longestEffectiveRange: &found,
+                                      in: NSRange(location: 0, length: storage.length))
+        XCTAssertEqual(value as? URL, URL(string: "https://example.com/page"))
+        XCTAssertEqual(found, range)
+    }
+
     // MARK: Hold
 
     func testTouchDownSyncsTheGhostAndHoldsThePicture() async throws {

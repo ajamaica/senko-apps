@@ -80,6 +80,12 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     /// The lines the grid last drew. The ghost is only ever filled from here,
     /// so a selection is always made on what is on screen.
     private(set) var shown: TerminalGridSnapshot
+    /// Counts the times `shown` was replaced.
+    private var shownCount = 0
+    /// The links of the last frame, and the lines they were found on.
+    private var linkCache: (lines: Range<Int>, shownCount: Int, links: [TerminalGridLink])?
+    /// Times lines were searched for links, for checking that frames reuse the result.
+    private(set) var linkScanCount = 0
     /// A finger is down and may be starting a selection: the picture holds
     /// still until it turns out to be a scroll or lifts.
     private(set) var isHeldByTouch = false
@@ -299,9 +305,10 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         needsFrame = false
         let layer = gridView.metalLayer
         guard let renderer, layer.drawableSize.width > 0, layer.drawableSize.height > 0 else { return }
-        let top = scrollView.contentOffset.y
-        let frame = TerminalGridFrame(snapshot: shown, top: top.isFinite ? top : 0, padding: Self.padding,
-                                      showsCursor: emulator.scrollOffset < 1, links: [])
+        let offset = scrollView.contentOffset.y
+        let top = offset.isFinite ? offset : 0
+        let frame = TerminalGridFrame(snapshot: shown, top: top, padding: Self.padding,
+                                      showsCursor: emulator.scrollOffset < 1, links: links(from: top))
         renderCount += 1
         if renderer.draw(frame, in: layer) {
             skippedFrames = 0
@@ -312,6 +319,18 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
             needsFrame = skippedFrames < Self.maxSkippedFrames
             if !needsFrame { skippedFrames = 0 }
         }
+    }
+
+    /// The links on the lines a frame scrolled to `top` draws.
+    private func links(from top: CGFloat) -> [TerminalGridLink] {
+        let rows = TerminalGridRenderer.visibleRows(top: top, padding: Self.padding, viewHeight: bounds.height,
+                                                    cellHeight: metrics.cellHeight)
+        let lines = (rows.firstLine..<rows.firstLine + rows.rowCount).clamped(to: 0..<shown.lineCount)
+        if let linkCache, linkCache.lines == lines, linkCache.shownCount == shownCount { return linkCache.links }
+        let links = TerminalGridLinks.links(in: shown, lines: lines)
+        linkCache = (lines, shownCount, links)
+        linkScanCount += 1
+        return links
     }
 
     private func showLatest() {
@@ -325,6 +344,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         let follow = followsOutput
         let dropped = snapshot.linesDropped(since: shown) ?? shown.linesDropped(since: snapshot).map { -$0 } ?? 0
         shown = snapshot
+        shownCount += 1
         contentEndLine = snapshot.contentEndLine
         hasRendered = true
         syncContentSize()
