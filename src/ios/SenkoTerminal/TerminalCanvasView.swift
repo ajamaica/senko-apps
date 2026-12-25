@@ -80,10 +80,20 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     /// The lines the grid last drew. The ghost is only ever filled from here,
     /// so a selection is always made on what is on screen.
     private(set) var shown: TerminalGridSnapshot
+    /// The emulator's version when `shown` was taken from it. Nil when the
+    /// next unfrozen frame has to take a new one whatever the version.
+    private var shownVersion: UInt64?
     /// Counts the times `shown` was replaced.
     private var shownCount = 0
     /// The links of the last frame, and the lines they were found on.
     private var linkCache: (lines: Range<Int>, shownCount: Int, links: [TerminalGridLink])?
+    /// Shortest time between two searches for links in changing output.
+    static let linkScanInterval: TimeInterval = 0.1
+    /// What the pacing of those searches reads the time from.
+    var linkClock: () -> TimeInterval = { CACurrentMediaTime() }
+    private var lastLinkScan: (time: TimeInterval, shownCount: Int)?
+    /// The last frame left its links out; one with them is still to be drawn.
+    private var owesLinks = false
     /// Times lines were searched for links, for checking that frames reuse the result.
     private(set) var linkScanCount = 0
     /// A finger is down and may be starting a selection: the picture holds
@@ -201,6 +211,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     private func bind() {
+        shownVersion = nil // another emulator's versions say nothing about this one
         versionObserver = emulator.$version.sink { [weak self] _ in
             MainActor.assumeIsolated {
                 // Frozen, output changes nothing on screen; the end of the freeze asks for a frame.
@@ -272,10 +283,12 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     }
 
     private func tick() {
-        guard !isInBackground, needsFrame || owesGhostSync else {
+        guard !isInBackground, needsFrame || owesGhostSync || owesLinks else {
             displayLink?.isPaused = true
             return
         }
+        // The link keeps running until the frame with the links can be drawn.
+        if owesLinks, isLinkScanDue { needsFrame = true }
         // Visible text is the frame, so the two wait together: scrolling to
         // lines the text does not have yet would show a gap.
         if needsFrame, !usesTextFallback || isGhostSyncDue { renderNow() }
@@ -300,9 +313,13 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     private func drawFrame() {
         isRendering = true
         defer { isRendering = false }
-        if !isFrozen { showLatest() }
+        if !isFrozen {
+            // A scroll or a layout alone keeps the lines, and with them what was found on them.
+            if emulator.version != shownVersion { showLatest() } else { show(shown) }
+        }
         // Only now: following the output scrolls, which asks for a frame.
         needsFrame = false
+        owesLinks = false
         let layer = gridView.metalLayer
         guard let renderer, layer.drawableSize.width > 0, layer.drawableSize.height > 0 else { return }
         let offset = scrollView.contentOffset.y
@@ -327,13 +344,28 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
                                                     cellHeight: metrics.cellHeight)
         let lines = (rows.firstLine..<rows.firstLine + rows.rowCount).clamped(to: 0..<shown.lineCount)
         if let linkCache, linkCache.lines == lines, linkCache.shownCount == shownCount { return linkCache.links }
-        let links = TerminalGridLinks.links(in: shown, lines: lines)
+        var links: [TerminalGridLink] = []
+        if TerminalGridLinks.mayHoldLinks(in: shown, lines: lines) {
+            // Output in full flow is searched now and then, not on every frame.
+            if let lastLinkScan, lastLinkScan.shownCount != shownCount, !isLinkScanDue {
+                owesLinks = true
+                return []
+            }
+            links = TerminalGridLinks.links(in: shown, lines: lines)
+            lastLinkScan = (linkClock(), shownCount)
+            linkScanCount += 1
+        }
         linkCache = (lines, shownCount, links)
-        linkScanCount += 1
         return links
     }
 
+    private var isLinkScanDue: Bool {
+        lastLinkScan.map { linkClock() - $0.time >= Self.linkScanInterval } ?? true
+    }
+
     private func showLatest() {
+        shownVersion = emulator.version
+        shownCount += 1
         show(TerminalGridSnapshot(emulator))
         isGhostBehind = true
     }
@@ -344,7 +376,6 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         let follow = followsOutput
         let dropped = snapshot.linesDropped(since: shown) ?? shown.linesDropped(since: snapshot).map { -$0 } ?? 0
         shown = snapshot
-        shownCount += 1
         contentEndLine = snapshot.contentEndLine
         hasRendered = true
         syncContentSize()
@@ -449,6 +480,9 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         isRendering = true
         defer { isRendering = false }
         show(snapshot)
+        // Older lines than the emulator's: taken again once the selection is gone.
+        shownVersion = nil
+        shownCount += 1
         isGhostBehind = false
         syncDocumentGeometry()
         keepWindowOnViewport()

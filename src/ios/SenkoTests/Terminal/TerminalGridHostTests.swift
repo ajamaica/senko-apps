@@ -330,20 +330,71 @@ final class TerminalGridHostTests: XCTestCase {
         canvas.scrollView.setContentOffset(.zero, animated: false)
         host.settle(window, 0.1)
         XCTAssertEqual(renderer.frames.last?.links, [TerminalGridLink(line: 0, columns: 0..<15)])
+    }
 
-        // Held, the lines stay, so a scroll inside one row has nothing to look for again.
-        canvas.touchDown()
-        let row = 16 + 3 * metrics.cellHeight // the top of line 3
-        canvas.scrollView.setContentOffset(CGPoint(x: 0, y: row + 1), animated: false)
-        canvas.renderNow()
+    func testScrollingWithoutOutputSearchesOnlyNewLines() async throws {
+        let emulator = TerminalEmulator(cols: 30, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        feedRows(emulator, 100, name: "http://a.test/")
+        host.settle(window, 0.2)
+
+        func scroll(toLine line: Int, plus points: CGFloat) {
+            let y = 16 + CGFloat(line) * metrics.cellHeight + points
+            canvas.scrollView.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+            canvas.renderNow()
+        }
+        scroll(toLine: 3, plus: 1)
         let scans = canvas.linkScanCount, drawn = renderer.frames.count
-        canvas.scrollView.setContentOffset(CGPoint(x: 0, y: row + 2), animated: false)
-        canvas.renderNow()
-        canvas.scrollView.setContentOffset(CGPoint(x: 0, y: row + 3), animated: false)
-        canvas.renderNow()
+        scroll(toLine: 3, plus: 2)
+        scroll(toLine: 3, plus: 3)
         XCTAssertGreaterThan(renderer.frames.count, drawn + 1)
+        XCTAssertEqual(canvas.linkScanCount, scans, "the same lines")
+        XCTAssertEqual(renderer.frames.last?.links.first?.line, 3)
+        scroll(toLine: 40, plus: 1)
+        host.settle(window, 0.2)
+        XCTAssertEqual(canvas.linkScanCount, scans + 1, "new lines, searched once and at once")
+        XCTAssertEqual(renderer.frames.last?.links.first?.line, 40)
+    }
+
+    func testOutputInFullFlowIsSearchedOnceAnInterval() async throws {
+        let emulator = TerminalEmulator(cols: 30, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        var time = CACurrentMediaTime() + 1000
+        canvas.linkClock = { time }
+        feed(emulator, "http://a.test\r\n")
+        canvas.renderNow()
+        let scans = canvas.linkScanCount
+        XCTAssertEqual(renderer.frames.last?.links.count, 1)
+
+        for i in 0..<20 {
+            time += 0.001
+            feed(emulator, "\(i) ")
+            canvas.renderNow()
+            XCTAssertEqual(renderer.frames.last?.links, [])
+        }
+        host.settle(window, 0.1)
+        XCTAssertEqual(canvas.linkScanCount, scans, "not before the interval has passed")
+        XCTAssertTrue(canvas.isTicking, "a frame with the links is still owed")
+
+        time += TerminalCanvasHostView.linkScanInterval
+        host.settle(window, 0.2)
+        XCTAssertEqual(canvas.linkScanCount, scans + 1)
+        XCTAssertEqual(renderer.frames.last?.links, [TerminalGridLink(line: 0, columns: 0..<13)])
+        XCTAssertFalse(canvas.isTicking)
+    }
+
+    func testOutputWithoutHTTPNeverReachesTheDetector() async throws {
+        let emulator = TerminalEmulator(cols: 30, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        let runs = TerminalGridLinks.detectorRuns, scans = canvas.linkScanCount
+        for i in 0..<10 {
+            feed(emulator, "h t t p www.x.com \(i)\r\n")
+            canvas.renderNow()
+        }
+        host.settle(window, 0.2)
+        XCTAssertEqual(TerminalGridLinks.detectorRuns, runs)
         XCTAssertEqual(canvas.linkScanCount, scans)
-        XCTAssertEqual(renderer.frames.last?.links, [], "line 0 is scrolled off")
+        XCTAssertFalse(canvas.isTicking, "and no frame is owed")
     }
 
     /// A tap reaches the ghost, which opens the link its own text carries.
