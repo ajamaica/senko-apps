@@ -270,9 +270,13 @@ workflows:
         - connection: api_key
         - ipa_path: $BITRISE_IPA_PATH
         - platform: ios
+    # Only main commits that can change this platform's app; a commit for the
+    # other platform or for docs keeps the previous store build.
     triggers:
       push:
       - branch: main
+        changed_files:
+          regex: '^(src/ios/|src/shared(/|$)|deps/|scripts/|fastlane/|Gemfile)'
   release_store:
     summary: 'Published GitHub release: original icons, TestFlight and metadata.'
     before_run:
