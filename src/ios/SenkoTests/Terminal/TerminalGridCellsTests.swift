@@ -118,10 +118,24 @@ final class TerminalGridCellsTests: XCTestCase {
     func testCursorOnAWideTrailerIsItsOwnCellAfterTheWideOne() {
         let cells = build("\u{1B}[41m中\u{1B}[1;2H")
         XCTAssertEqual(cells.map(\.col), [0, 1])
-        XCTAssertEqual(cells.map(\.flags), [2 | TerminalGridFlag.hasGlyph, 1 | TerminalGridFlag.cursorBlock])
+        XCTAssertEqual(cells.map(\.flags), [
+            2 | TerminalGridFlag.hasGlyph,
+            1 | TerminalGridFlag.hasGlyph | TerminalGridFlag.cursorBlock | TerminalGridFlag.rightHalf,
+        ])
+        XCTAssertEqual(cells.map(\.atlasX), [7, 7])
+        XCTAssertEqual(cells.map(\.atlasY), [9, 9])
+        XCTAssertEqual(cells.map(\.foreground), [foreground, foreground])
         XCTAssertEqual(cells.map(\.background), Array(repeating: TerminalGridCells.pack(TerminalPalette.colors[1]),
                                                       count: 2))
-        XCTAssertEqual(slotCalls, [SlotCall(character: "中", face: 0, width: 2)])
+        XCTAssertEqual(slotCalls, Array(repeating: SlotCall(character: "中", face: 0, width: 2), count: 2))
+    }
+
+    func testCursorOnTheRightHalfOfABlankWideCharacterHasNoGlyph() {
+        let emulator = emulator("中\u{1B}[1;2H")
+        emulator.activeBuffer.grid[0][0].character = " "
+        let cells = build(TerminalGridSnapshot(emulator))
+        XCTAssertEqual(cells.map(\.flags), [2, 1 | TerminalGridFlag.cursorBlock])
+        XCTAssertTrue(slotCalls.isEmpty)
     }
 
     func testBlankCellsEmitNothingButBackgroundSpacesDo() {

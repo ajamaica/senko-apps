@@ -40,6 +40,8 @@ enum TerminalGridFlag {
     static let cursorBlock: UInt32 = 128
     static let cursorUnderline: UInt32 = 256
     static let cursorBar: UInt32 = 512
+    /// The cell shows the right half of the wide glyph in its slot.
+    static let rightHalf: UInt32 = 1024
 }
 
 /// Turns a snapshot's lines into the cells the grid renderer draws, with the
@@ -74,11 +76,13 @@ enum TerminalGridCells {
             let cursorCol = index == cursorLine ? snapshot.cursorCol : nil
             let lineLinks = links.filter { $0.line == index }
 
-            for (col, cell) in line.enumerated() {
+            for (col, lineCell) in line.enumerated() {
                 let isCursor = col == cursorCol
+                if lineCell.isWideTrailer, !isCursor { continue }
                 // On a wide character's right half the cursor is a cell of its
-                // own, drawn over the character.
-                if cell.isWideTrailer, !isCursor { continue }
+                // own, drawn over the character with that half of its glyph.
+                let isRightHalf = lineCell.isWideTrailer && col > 0 && line[col - 1].width == 2
+                let cell = isRightHalf ? line[col - 1] : lineCell
                 let isLink = lineLinks.contains { $0.columns.contains(col) }
                 if cell == .blank, !isCursor, !isLink { continue }
 
@@ -90,13 +94,14 @@ enum TerminalGridCells {
                 if attributes.contains(.hidden) { foreground = background }
                 if attributes.contains(.dim) { foreground = average(foreground, background) }
 
-                var flags = UInt32(max(cell.width, 1)) & TerminalGridFlag.widthMask
+                var flags = UInt32(isRightHalf ? 1 : max(cell.width, 1)) & TerminalGridFlag.widthMask
                 var glyph = TerminalAtlasSlot.blank
                 if cell.character != " " {
                     let face = (bold ? 1 : 0) | (attributes.contains(.italic) ? 2 : 0)
                     glyph = slot(cell.character, face, Int(cell.width))
                     flags |= TerminalGridFlag.hasGlyph
                     if glyph.isColour { flags |= TerminalGridFlag.colourGlyph }
+                    if isRightHalf { flags |= TerminalGridFlag.rightHalf }
                 }
                 if attributes.contains(.underline) { flags |= TerminalGridFlag.underline }
                 if attributes.contains(.strikethrough) { flags |= TerminalGridFlag.strikethrough }

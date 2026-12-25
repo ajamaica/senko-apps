@@ -31,6 +31,7 @@ constant uint link = 64;
 constant uint cursorBlock = 128;
 constant uint cursorUnderline = 256;
 constant uint cursorBar = 512;
+constant uint rightHalf = 1024;
 
 struct CellFragment {
     float4 position [[position]];
@@ -57,6 +58,9 @@ vertex CellFragment cell_vertex(uint vertexIndex [[vertex_id]], uint cellIndex [
     CellFragment out;
     out.position = float4(pixel.x / uniforms.viewport.x * 2 - 1, 1 - pixel.y / uniforms.viewport.y * 2, 0, 1);
     out.atlas = float2(cell.atlas) + local;
+    if (cell.flags & rightHalf) {
+        out.atlas.x += uniforms.cell.x;
+    }
     out.local = local;
     out.foreground = unpack(cell.foreground);
     out.background = unpack(cell.background);

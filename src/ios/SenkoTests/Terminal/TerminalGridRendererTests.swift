@@ -153,6 +153,19 @@ final class TerminalGridRendererTests: XCTestCase {
         XCTAssertEqual(bar.columns(of: background, 0, 0), Array(4..<bar.cellWidth))
     }
 
+    func testCursorOnAWideGlyphsRightHalfKeepsItsInk() throws {
+        let plain = try draw(frame("\u{4E2D}"))
+        for (shape, name) in [("4", "underline"), ("6", "bar")] {
+            let picture = try draw(frame("\u{4E2D}\u{1B}[\(shape) q\u{1B}[1;2H", showsCursor: true))
+            XCTAssertTrue(picture.cell(1, 0).contains(white), name)
+            XCTAssertTrue(picture.cell(1, 0).contains { isClose($0, foreground, within: 2) }, name)
+            // Outside the cursor nothing differs from the glyph without one.
+            let isUnchanged = zip(picture.cell(1, 0), plain.cell(1, 0)).allSatisfy { $0 == white || $0 == $1 }
+            XCTAssertTrue(isUnchanged, name)
+            XCTAssertTrue(picture.cell(0, 0) == plain.cell(0, 0), name)
+        }
+    }
+
     func testUnderlineStrikethroughAndLinkRows() throws {
         let picture = try draw(frame("\u{1B}[4;31m \u{1B}[0;9;32m ",
                                      links: [TerminalGridLink(line: 1, columns: 0..<1)]))
