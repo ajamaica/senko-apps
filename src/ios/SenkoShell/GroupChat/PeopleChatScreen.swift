@@ -137,10 +137,17 @@ struct PeopleChatScreen: View {
                             .id(message.id)
                     }
                     ForEach(waiting) { item in
-                        PeopleChatOutgoingRow(item: item,
+                        PeopleChatOutgoingRow(item: item, names: chat?.members.map(\.name) ?? [],
                                               retry: { store.retry(item, in: chatID) },
                                               discard: { store.discard(item, in: chatID) })
                             .id(item.id.uuidString)
+                    }
+                    // What Senko is doing, in the flow of the chat: only this person sees it, since it can show their
+                    // own files and commands.
+                    if store.senkoWorking.contains(chatID), let run = store.senkoRun[chatID] {
+                        PeopleChatSenkoRun(message: run.reply, model: run.model) {
+                            withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+                        }
                     }
                     Color.clear.frame(height: SenkoSpace.s8).id(Self.bottom)
                 }
@@ -152,8 +159,6 @@ struct PeopleChatScreen: View {
             .defaultScrollAnchor(.bottom)
             .onChange(of: messages.last?.id) { _, _ in withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
             .onChange(of: waiting.count) { _, _ in withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
-            // The private steps card takes room from the list: the newest message stays in view.
-            .onChange(of: store.senkoSteps[chatID]?.count) { _, _ in withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
         }
     }
 
@@ -176,8 +181,6 @@ struct PeopleChatScreen: View {
             .accessibilityIdentifier("People chat Senko notice")
         }
         if store.senkoWorking.contains(chatID) {
-            // What Senko is doing: only this person sees it, since it can show their own files and commands.
-            if let steps = store.senkoSteps[chatID], !steps.isEmpty { PeopleChatSenkoSteps(steps: steps) }
             HStack(spacing: SenkoSpace.s8) {
                 SenkoMark.image(size: .inline).foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
                 Text("Senko is working for you…").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
@@ -252,38 +255,33 @@ struct PeopleChatScreen: View {
     }
 }
 
-/// What Senko has done so far for the person who asked. Drawn on their phone only.
-struct PeopleChatSenkoSteps: View {
-    let steps: [PeopleChatSenkoStep]
+/// Senko at work for the person who asked, drawn as any Senko chat draws a reply in progress (its thinking, tool rows
+/// and words). On their phone only: nothing of it is posted.
+struct PeopleChatSenkoRun: View {
+    @ObservedObject var message: ChatMessage
+    /// The run's own chat model: the tool rows read it, as they do in a Senko chat.
+    let model: AIChatViewModel
+    /// The run grew: the list keeps its end in view.
+    let grew: () -> Void
+    @State private var detail: AssistantBlock?
 
     var body: some View {
         VStack(alignment: .leading, spacing: SenkoSpace.s8) {
             Label("Only you see this", systemImage: "lock").senkoType(.caption, emphasis: true)
                 .foregroundStyle(SenkoColor.secondary)
-            ForEach(steps.suffix(4)) { step in row(step) }
+            ForEach(message.blocks) { block in
+                AssistantBlockView(block: block, message: message, isActiveMessage: true, detailBlock: $detail)
+            }
         }
         .padding(SenkoSpace.s12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .senkoCard()
-        .padding(.horizontal, SenkoSpace.s16).padding(.bottom, SenkoSpace.s8)
-        .accessibilityIdentifier("People chat Senko steps")
-    }
-
-    private func symbol(_ state: PeopleChatSenkoStep.State) -> String {
-        switch state {
-        case .running: "circle.dotted"
-        case .done: "checkmark"
-        case .failed: "xmark"
-        }
-    }
-
-    private func row(_ step: PeopleChatSenkoStep) -> some View {
-        let tone: Color = step.state == .failed ? SenkoColor.error : SenkoColor.secondary
-        return HStack(alignment: .firstTextBaseline, spacing: SenkoSpace.s8) {
-            Image(systemName: symbol(step.state)).senkoIcon(SenkoIconSize.inline).foregroundStyle(tone)
-                .accessibilityHidden(true)
-            Text(verbatim: step.title).senkoType(.caption).foregroundStyle(SenkoColor.ink).lineLimit(2)
-        }
+        .padding(.top, SenkoSpace.s12)
+        .environmentObject(model)
+        .environment(\.chatSessionId, model.sessionId)
+        .accessibilityIdentifier("People chat Senko run")
+        .onAppear(perform: grew)
+        .onChange(of: message.blocks.count) { _, _ in grew() }
     }
 }
 
@@ -295,6 +293,7 @@ struct PeopleChatMessageRow: View {
     let startsRun: Bool
 
     private var sender: PeopleChatMember? { chat?.member(message.sender) }
+    private var names: [String] { chat?.members.map(\.name) ?? [] }
     private var mine: Bool { sender?.isYou ?? false }
 
     var body: some View {
@@ -314,7 +313,7 @@ struct PeopleChatMessageRow: View {
     }
 
     private var own: some View {
-        PeopleChatBubbleText(text: message.text, fill: ChatColors.userBubble)
+        PeopleChatBubbleText(text: message.text, fill: ChatColors.userBubble, names: names)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.leading, SenkoSpace.s32 + SenkoSpace.s16)
             .padding(.top, startsRun ? SenkoSpace.s12 : SenkoSpace.s4)
@@ -333,7 +332,7 @@ struct PeopleChatMessageRow: View {
                     Text(verbatim: sender?.name ?? AppLocalized("Someone who left"))
                         .senkoType(.caption, emphasis: true).foregroundStyle(SenkoColor.secondary)
                 }
-                PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface)
+                PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface, names: names)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -386,10 +385,23 @@ struct PeopleChatMessageRow: View {
 struct PeopleChatBubbleText: View {
     let text: String
     let fill: Color
+    /// The chat's people: "@" and one of their names, or "@senko", is drawn in bold.
+    var names: [String] = []
+
+    /// The words as written, with who is called in bold. Nothing else in them is read as formatting.
+    private var words: AttributedString {
+        var words = AttributedString(text)
+        for mention in PeopleChatSenko.mentions(in: text, names: names) {
+            guard let from = AttributedString.Index(mention.lowerBound, within: words),
+                  let to = AttributedString.Index(mention.upperBound, within: words) else { continue }
+            words[from..<to].inlinePresentationIntent = .stronglyEmphasized
+        }
+        return words
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: SenkoRadius.lg, style: .continuous)
-        Text(verbatim: text).senkoType(.body).foregroundStyle(SenkoColor.ink)
+        Text(words).senkoType(.body).foregroundStyle(SenkoColor.ink)
             .readsInOwnDirection(text)
             .textSelection(.enabled)
             .padding(.horizontal, SenkoSpace.s14).padding(.vertical, SenkoSpace.s10)
@@ -401,12 +413,13 @@ struct PeopleChatBubbleText: View {
 /// A message on its way, or one that did not get through.
 struct PeopleChatOutgoingRow: View {
     let item: PeopleChatOutgoing
+    var names: [String] = []
     let retry: () -> Void
     let discard: () -> Void
 
     var body: some View {
         VStack(alignment: .trailing, spacing: SenkoSpace.s4) {
-            PeopleChatBubbleText(text: item.text, fill: ChatColors.userBubble)
+            PeopleChatBubbleText(text: item.text, fill: ChatColors.userBubble, names: names)
                 .opacity(item.failed ? 1 : SenkoOpacity.disabled)
             if item.failed {
                 HStack(spacing: SenkoSpace.s8) {

@@ -18,6 +18,15 @@ import XCTest
         }
     }
 
+    func testSenkoAndPeopleCalledWithAnAtSignAreFound() {
+        let names = ["Juniper Paws", "Juniper", "Pepper Socks"]
+        func found(_ text: String) -> [String] { PeopleChatSenko.mentions(in: text, names: names).map { String(text[$0]) } }
+        XCTAssertEqual(found("@senko and @juniper paws, see @Pepper Socks!"), ["@senko", "@juniper paws", "@Pepper Socks"])
+        XCTAssertEqual(found("@Juniper said hi"), ["@Juniper"])
+        XCTAssertEqual(found("mail me@senko.computer, @Junipers, @@senko, @nobody"), [])
+        XCTAssertEqual(found("@"), [])
+    }
+
     func testSenkoReadsTheRecentMessagesWithNamesAndNoEvents() async throws {
         let store = store()
         try await store.refresh()
@@ -27,8 +36,18 @@ import XCTest
         let context = PeopleChatSenko.context(held, chat: store.chat(id), upTo: (held.last?.seq ?? 0) + 1)
         XCTAssertTrue(context.contains("Juniper Paws: "))
         XCTAssertTrue(context.contains("Senko (asked by "))
-        XCTAssertEqual(context.split(separator: "\n").count, held.filter { $0.known == .text || $0.known == .senko }.count)
-        XCTAssertEqual(PeopleChatSenko.context(held, chat: store.chat(id), upTo: 1), "")
+        XCTAssertEqual(context.split(separator: "\n").count, held.filter { $0.known == .text || $0.known == .senko }.count + 2)
+        XCTAssertTrue(context.contains("All its messages before the request, oldest first:"))
+        XCTAssertTrue(context.contains("(the user of this phone, who called you)"))
+        XCTAssertTrue(context.hasPrefix("This group chat is named \""))
+        XCTAssertTrue(PeopleChatSenko.context(held, chat: store.chat(id), upTo: 1).hasSuffix("Nothing was written in it before the request."))
+        // A chat longer than the room for it keeps its newest messages.
+        let long = (1...20).map { PeopleChatMessage(id: "m\($0)", seq: $0, kind: "text", sender: held.first?.sender, text: "\($0) " + String(repeating: "x", count: 7990), createdAt: nil) }
+        let cut = PeopleChatSenko.context(long, chat: store.chat(id), upTo: 21)
+        XCTAssertTrue(cut.contains("older ones are left out"))
+        XCTAssertTrue(cut.contains(": 20 x"))
+        XCTAssertFalse(cut.contains(": 1 x"))
+        XCTAssertLessThan(cut.count, PeopleChatSenko.contextLength + 500)
     }
 
     func testALongAnswerIsCutToTheServersLimit() {
@@ -58,9 +77,9 @@ import XCTest
         let id = PeopleChatFixture.tripID
         await store.show(id)
         store.send("@senko when should we leave?", in: id)
-        try await waitUntil { store.senkoSteps[id]?.count == 2 }
+        try await waitUntil { store.senkoRun[id]?.reply.blocks.count == 2 }
         try await waitUntil { !store.senkoWorking.contains(id) }
-        XCTAssertNil(store.senkoSteps[id])
+        XCTAssertNil(store.senkoRun[id])
         XCTAssertFalse(store.messages[id]?.contains { $0.text.contains("calendar") } ?? true)
     }
 
@@ -125,7 +144,7 @@ import XCTest
         let last = try XCTUnwrap(store.messages[id]?.last)
         XCTAssertEqual(last.known, .senko)
         XCTAssertFalse(last.text.contains("Saturday"))
-        XCTAssertNil(store.senkoSteps[id])
+        XCTAssertNil(store.senkoRun[id])
     }
 
     // MARK: Shapes

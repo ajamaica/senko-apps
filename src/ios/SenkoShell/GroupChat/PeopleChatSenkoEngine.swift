@@ -5,7 +5,7 @@ import Foundation
 @MainActor final class PeopleChatSenkoEngine: PeopleChatSenkoRunning {
     private static let managedGroup = "senko-managed-default"
 
-    func answer(request: String, context: String, progress: @escaping @MainActor ([PeopleChatSenkoStep]) -> Void) async -> PeopleChatSenkoOutcome {
+    func answer(request: String, context: String, progress: @escaping @MainActor (PeopleChatSenkoLive) -> Void) async -> PeopleChatSenkoOutcome {
         let model = ViewModelCache.shared.createDraft()
         let host = Host(context: context)
         model.suppressGeneralCompletionNotification = true
@@ -20,7 +20,7 @@ import Foundation
     }
 
     private func run(_ model: AIChatViewModel, session: String, request: String,
-                     progress: @escaping @MainActor ([PeopleChatSenkoStep]) -> Void) async -> PeopleChatSenkoOutcome {
+                     progress: @escaping @MainActor (PeopleChatSenkoLive) -> Void) async -> PeopleChatSenkoOutcome {
         guard bindSenkoModel(session), model.resolveCurrentEntry()?.providerInstanceId == SenkoManaged.instanceID else {
             return .unavailable
         }
@@ -59,37 +59,18 @@ import Foundation
 
     private final class Watch { var allowanceReached = false }
 
-    /// Tells `progress` the run's steps until cancelled.
-    private static func report(_ model: AIChatViewModel, to progress: @escaping @MainActor ([PeopleChatSenkoStep]) -> Void) -> Task<Void, Never> {
+    /// Hands `progress` the run's reply (its thinking, tool rows and words) as soon as there is one, and again if the
+    /// run starts another, until cancelled. The reply draws its own changes.
+    private static func report(_ model: AIChatViewModel, to progress: @escaping @MainActor (PeopleChatSenkoLive) -> Void) -> Task<Void, Never> {
         Task { @MainActor in
+            var told: ChatMessage?
             while !Task.isCancelled {
-                progress(steps(model))
-                try? await Task.sleep(for: .milliseconds(400))
+                if let reply = model.messages.last(where: { $0.role == .assistant }), reply !== told {
+                    told = reply
+                    progress(PeopleChatSenkoLive(reply: reply, model: model))
+                }
+                try? await Task.sleep(for: .milliseconds(200))
             }
-        }
-    }
-
-    /// The run's tool calls so far, in order.
-    private static func steps(_ model: AIChatViewModel) -> [PeopleChatSenkoStep] {
-        guard let reply = model.messages.last(where: { $0.role == .assistant }) else { return [] }
-        return reply.blocks.compactMap { block in
-            guard let id = block.toolUseId, let status = block.toolStatus else { return nil }
-            let detail: String
-            switch block.kind {
-            case .shellTool(let command): detail = command
-            case .browserTool(let action): detail = block.browserURL ?? action
-            case .memoryTool(let action): detail = action
-            case .fileReadTool(let path), .fileWriteTool(let path), .fileEditTool(let path), .readImageTool(let path): detail = path
-            case .text, .thinking, .info: return nil
-            }
-            let title = (block.toolSummary ?? detail).trimmingCharacters(in: .whitespacesAndNewlines)
-            let state: PeopleChatSenkoStep.State
-            switch status {
-            case .running: state = .running
-            case .success: state = .done
-            default: state = .failed
-            }
-            return PeopleChatSenkoStep(id: id + "/" + block.id.uuidString, title: String(title.prefix(200)), state: state)
         }
     }
 

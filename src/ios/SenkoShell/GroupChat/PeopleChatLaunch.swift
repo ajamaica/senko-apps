@@ -61,10 +61,12 @@ enum PeopleChatLaunch {
     var thinks: Duration = .seconds(3)
     private(set) var requests: [(request: String, context: String)] = []
 
-    func answer(request: String, context: String, progress: @escaping @MainActor ([PeopleChatSenkoStep]) -> Void) async -> PeopleChatSenkoOutcome {
+    func answer(request: String, context: String, progress: @escaping @MainActor (PeopleChatSenkoLive) -> Void) async -> PeopleChatSenkoOutcome {
         requests.append((request, context))
-        progress([PeopleChatSenkoStep(id: "1", title: "Read your calendar for Saturday", state: .done),
-                  PeopleChatSenkoStep(id: "2", title: "Check the weather in Annecy", state: .running)])
+        progress(PeopleChatSenkoLive(reply: ChatMessage(role: .assistant, content: "", blocks: [
+            AssistantBlock(kind: .shellTool(command: "calendar list --day saturday"), content: "", toolStatus: .success, toolUseId: "1"),
+            AssistantBlock(kind: .shellTool(command: "weather Annecy --day saturday"), content: "", toolStatus: .running, toolUseId: "2"),
+        ]), model: AIChatViewModel()))
         do { try await Task.sleep(for: thinks) } catch { return .failed }
         return outcome
     }

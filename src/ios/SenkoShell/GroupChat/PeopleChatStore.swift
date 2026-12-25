@@ -54,7 +54,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     /// Chats where Senko is working on this person's request right now.
     @Published private(set) var senkoWorking: Set<String> = []
     /// Chat id → what Senko has done so far for this person's request. Never sent anywhere: it can hold their data.
-    @Published private(set) var senkoSteps: [String: [PeopleChatSenkoStep]] = [:]
+    @Published private(set) var senkoRun: [String: PeopleChatSenkoLive] = [:]
     /// Chat id → something only this person is told about their request (their allowance, Senko not being there).
     @Published var senkoNotice: [String: String] = [:]
     private var senkoRuns: [String: Task<Void, Never>] = [:]
@@ -121,7 +121,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         outgoing = [:]
         activity = [:]
         senkoRuns.values.forEach { $0.cancel() }
-        senkoSteps = [:]
+        senkoRun = [:]
         senkoNotice = [:]
         invites = [:]
         reachedStart = []
@@ -350,6 +350,19 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
 
     static let senkoBeat: Duration = .seconds(4)
 
+    /// The chat as Senko is told about it, after loading the earlier messages this phone has not shown yet.
+    private func wholeChat(_ id: String, upTo seq: Int) async -> String {
+        var pages = 0
+        while !reachedStart.contains(id), pages < PeopleChatSenko.contextPages,
+              (messages[id] ?? []).reduce(0, { $0 + $1.text.count }) < PeopleChatSenko.contextLength {
+            pages += 1
+            let held = messages[id]?.count ?? 0
+            await loadEarlier(id)
+            if (messages[id]?.count ?? 0) == held { break }
+        }
+        return PeopleChatSenko.context(messages[id] ?? [], chat: chat(id), upTo: seq)
+    }
+
     /// The person called Senko: it runs on this phone, and only its finished answer is posted.
     private func askSenko(_ request: String, asked: PeopleChatMessage, in id: String) {
         guard let senko else { return }
@@ -359,8 +372,9 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         }
         senkoNotice[id] = nil
         senkoWorking.insert(id)
-        let context = PeopleChatSenko.context(messages[id] ?? [], chat: chat(id), upTo: asked.seq)
         senkoRuns[id] = Task { [weak self, service] in
+            // Senko reads the whole chat, not only the part this phone has shown so far.
+            let context = await self?.wholeChat(id, upTo: asked.seq) ?? ""
             // The others' "Senko is working for …" line fades by itself: it is said again while the run lasts.
             let beat = Task {
                 while !Task.isCancelled {
@@ -368,7 +382,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
                     try? await Task.sleep(for: Self.senkoBeat)
                 }
             }
-            let outcome = await senko.answer(request: request, context: context) { steps in self?.senkoSteps[id] = steps }
+            let outcome = await senko.answer(request: request, context: context) { reply in self?.senkoRun[id] = reply }
             beat.cancel()
             try? await service.activity(chat: id, state: .idle)
             await self?.finishSenko(outcome, in: id)
@@ -382,7 +396,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         defer {
             senkoRuns[id] = nil
             senkoWorking.remove(id)
-            senkoSteps[id] = nil
+            senkoRun[id] = nil
         }
         let text: String
         switch outcome {
