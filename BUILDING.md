@@ -254,7 +254,7 @@ Bitrise runs, per platform:
 
 | Platform | Workflow | What it runs |
 |---|---|---|
-| iOS | `run_tests` | Prepares the simulator dependencies, then `xcode-test` on the `Senko` scheme with `-only-testing:SenkoTests` on the latest iOS simulator. It runs on pull requests that change iOS code, shared code, `deps/` or CI tooling. |
+| iOS | `run_tests` | Prepares the simulator dependencies, builds the `Senko` scheme once, then runs `SenkoTests` split over two simulators at the same time (`scripts/ci/ios_unit_tests.py`). A failed test is tried up to three times, and one that passed only on a retry is listed at the end of the log. It runs on pull requests that change iOS code, shared code, `deps/` or CI tooling. |
 | iOS | `run_ui_tests` | The `SenkoUITests` suite (`-only-testing:SenkoUITests`). It is started by hand because it takes more than an hour. |
 | iOS | `archive_and_export_app` | Prepares device dependencies, archives a Release build and uploads it to TestFlight, on every push to `main`. |
 | Android | `run_tests` | Prepares the native dependencies, then debug unit tests (`android-unit-test`) and lint (`android-lint`) for the `app` module. It runs on pull requests that change Android code, shared code or CI tooling. |
