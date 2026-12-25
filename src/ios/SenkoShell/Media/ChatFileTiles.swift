@@ -33,11 +33,30 @@ struct AsyncCacheURLImageTile: View {
     }
 }
 
+/// A sent picture or video that is a file on this phone, drawn as the chat's own sent tile. `file` is nil until it
+/// is here (a group chat reads it from its server): the tile then shows the empty state.
+struct SentLocalMediaTile: View {
+    let id: String
+    let file: URL?
+    let tileSize: CGFloat
+    let video: Bool
+    let onTap: () -> Void
+    var body: some View {
+        Button(action: onTap) {
+            ChatAttachmentThumbnail(source: id, localFile: file, size: tileSize, video: video, sent: true, resolvesSource: false).id(id)
+        }.buttonStyle(.plain)
+    }
+}
+
 private struct ChatAttachmentThumbnail: View {
     let source: String
     let localFile: URL?
     let size: CGFloat
     let video: Bool
+    /// A sent tile carries the hairline and shadow; one still waiting in the queue does not.
+    let sent: Bool
+    /// False where the source is only a name, never a chat link to look up.
+    let resolvesSource: Bool
     @State private var loaded: (key: String, image: UIImage)?
     /// The chat that shows this tile. Views hosted outside the SwiftUI tree get no environment
     /// value, so they keep the chat that was active when they were made.
@@ -45,13 +64,17 @@ private struct ChatAttachmentThumbnail: View {
     @State private var fallbackSessionID: String?
     private var sessionID: String? { chatSessionId ?? fallbackSessionID }
 
-    init(source: String, localFile: URL?, size: CGFloat, video: Bool) {
+    /// `sent` nil: a tile named by its chat link is a sent one, a tile given its file is a queued one.
+    init(source: String, localFile: URL?, size: CGFloat, video: Bool, sent: Bool? = nil,
+         resolvesSource: Bool = true) {
         self.source = source; self.localFile = localFile; self.size = size; self.video = video
+        self.sent = sent ?? (localFile == nil); self.resolvesSource = resolvesSource
         _fallbackSessionID = State(wrappedValue: AIChatViewModel.activeSessionId)
     }
 
     var body: some View {
-        let request = ChatAttachmentLoadRequest(source: source, localFile: localFile, video: video, sessionID: sessionID)
+        let request = ChatAttachmentLoadRequest(source: source, localFile: localFile, video: video, sessionID: sessionID,
+                                                resolvesSource: resolvesSource)
         let identity = request.cacheKey
         let image = loaded?.key == identity ? loaded?.image : NativeMediaImageCache.shared.image(for: identity)
         ZStack(alignment: .bottomLeading) {
@@ -74,9 +97,9 @@ private struct ChatAttachmentThumbnail: View {
         // style: exception (Camera and media overlays: photo and video tiles in messages)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         // style: exception (Camera and media overlays: photo and video tiles in messages)
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.black.opacity(image != nil && localFile == nil ? 0.08 : 0), lineWidth: 0.5))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.black.opacity(image != nil && sent ? 0.08 : 0), lineWidth: 0.5))
         // style: exception (Camera and media overlays: photo and video tiles in messages)
-        .shadow(color: .black.opacity(image != nil && localFile == nil ? 0.08 : 0), radius: 2, y: 1)
+        .shadow(color: .black.opacity(image != nil && sent ? 0.08 : 0), radius: 2, y: 1)
         .task(id: request) {
             if let hit = NativeMediaImageCache.shared.image(for: identity) { loaded = (identity, hit); return }
             let result = await Task.detached(priority: .utility) { request.decode() }.value
@@ -95,9 +118,11 @@ struct ChatAttachmentLoadRequest: Hashable, Sendable {
     let cacheKey: String
     let video: Bool
 
-    init(source: String, localFile: URL?, video: Bool, sessionID: String? = AIChatViewModel.activeSessionId) {
+    /// `resolvesSource` false: the source is only a name, never a chat link to look up.
+    init(source: String, localFile: URL?, video: Bool, sessionID: String? = AIChatViewModel.activeSessionId,
+         resolvesSource: Bool = true) {
         self.video = video
-        let resolved = localFile ?? URL(string: source).flatMap { resolveSenkoFileURLCached(url: $0, sessionID: sessionID) }
+        let resolved = localFile ?? (resolvesSource ? URL(string: source).flatMap { resolveSenkoFileURLCached(url: $0, sessionID: sessionID) } : nil)
         fileURL = resolved
         let stamp = localFile == nil ? resolved.flatMap(chatFileFingerprint) : nil
         cacheKey = "attachment-\(video ? "video" : "image"):\(source)|\(resolved?.absoluteString ?? "missing")|\(stamp ?? "")"

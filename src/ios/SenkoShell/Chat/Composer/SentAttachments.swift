@@ -89,6 +89,71 @@ enum SentAttachmentGallery {
     }
 }
 
+/// A sent message's attachments that are files on this phone rather than chat links: a group chat's, which it reads
+/// from its server. The tiles, their order and their spacing are `UserAttachmentList`'s; the owner says what a tap opens.
+struct SentLocalAttachment: Identifiable, Equatable {
+    let id: String
+    let fileName: String
+    let kind: InputAttachment.Kind
+    /// Nil until the file is on this phone.
+    let file: URL?
+}
+
+struct SentLocalAttachmentList: View {
+    let attachments: [SentLocalAttachment]
+    /// Trailing under the person's own message, leading under someone else's.
+    var edge: AttachmentTileFlow.Edge = .trailing
+    let open: (SentLocalAttachment) -> Void
+
+    var body: some View {
+        AttachmentTileFlow(edge: edge, spacing: UserAttachmentTileMetrics.gap,
+                           lineSpacing: UserAttachmentTileMetrics.gap, fillsWidth: false) {
+            ForEach(attachments) { attachment in
+                Group {
+                    if attachment.kind == .document {
+                        Button { open(attachment) } label: { SentFileTileLabel(fileName: attachment.fileName) }
+                            .buttonStyle(.plain)
+                    } else {
+                        SentLocalMediaTile(id: attachment.id, file: attachment.file, tileSize: UserAttachmentTileMetrics.tile,
+                                           video: attachment.kind == .video) { open(attachment) }
+                    }
+                }
+                .accessibilityLabel(Text(verbatim: attachment.fileName))
+            }
+        }
+    }
+}
+
+/// A sent file's tile: its icon over its name.
+struct SentFileTileLabel: View {
+    let fileName: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Image(systemName: AttachmentFileIcon.symbol(forFileName: fileName))
+                // style: exception (Chat content: attachment tiles in a sent message)
+                .font(.system(size: 20))
+                .foregroundStyle(ChatColors.secondaryText)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+            Text(verbatim: fileName)
+                // style: exception (Chat content: attachment tiles in a sent message)
+                .font(.system(size: 9))
+                .foregroundStyle(ChatColors.primaryText)
+                .lineLimit(2)
+                .truncationMode(.middle)
+                .multilineTextAlignment(.center)
+                .frame(maxHeight: .infinity, alignment: .top)
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 6)
+        .frame(width: UserAttachmentTileMetrics.tile, height: UserAttachmentTileMetrics.tile)
+        // style: exception (Chat content: attachment tiles in a sent message)
+        .background(ChatColors.secondaryBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        // style: exception (Chat content: attachment tiles in a sent message)
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+
 /// A sent file: its icon over its name. A tap opens its link; an HTML page can
 /// also be added to the Home Screen.
 private struct SentFileTile: View {
@@ -103,28 +168,7 @@ private struct SentFileTile: View {
         Button {
             if let url = URL(string: meta.senkoURL) { openURL(url) }
         } label: {
-            VStack(spacing: 2) {
-                Image(systemName: AttachmentFileIcon.symbol(forFileName: meta.fileName))
-                    // style: exception (Chat content: attachment tiles in a sent message)
-                    .font(.system(size: 20))
-                    .foregroundStyle(ChatColors.secondaryText)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                Text(verbatim: meta.fileName)
-                    // style: exception (Chat content: attachment tiles in a sent message)
-                    .font(.system(size: 9))
-                    .foregroundStyle(ChatColors.primaryText)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                    .multilineTextAlignment(.center)
-                    .frame(maxHeight: .infinity, alignment: .top)
-            }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 6)
-            .frame(width: UserAttachmentTileMetrics.tile, height: UserAttachmentTileMetrics.tile)
-            // style: exception (Chat content: attachment tiles in a sent message)
-            .background(ChatColors.secondaryBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            // style: exception (Chat content: attachment tiles in a sent message)
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            SentFileTileLabel(fileName: meta.fileName)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: meta.fileName))

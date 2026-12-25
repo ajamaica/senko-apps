@@ -36,10 +36,10 @@ struct PeopleChatPresentation: ViewModifier {
             .onAppear {
                 guard isTarget else { return }
                 #if DEBUG
-                switch PeopleChatLaunch.takeScreen("new", "join", "chat", "people", "invite", "profile", "senko") {
+                switch PeopleChatLaunch.takeScreen("new", "join", "chat", "people", "invite", "profile", "senko", "attach") {
                 case "new": store.route = .new
                 case "join": store.route = .join(code: PeopleChatFixture.inviteCode)
-                case "chat", "people", "invite", "profile", "senko": store.route = .chat(id: PeopleChatFixture.tripID)
+                case "chat", "people", "invite", "profile", "senko", "attach": store.route = .chat(id: PeopleChatFixture.tripID)
                 default: break
                 }
                 #endif

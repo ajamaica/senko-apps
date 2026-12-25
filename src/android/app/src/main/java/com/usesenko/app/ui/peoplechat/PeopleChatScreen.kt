@@ -70,6 +70,8 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.usesenko.app.peoplechat.PeopleChatFile
 import com.usesenko.app.ui.chat.asPreviewItem
+import com.usesenko.app.ui.chat.UserAttachmentList
+import com.usesenko.app.ui.chat.TypingIndicator
 import com.usesenko.app.ui.chat.messages.FileGlyph
 import com.usesenko.app.ui.chat.messages.MessageIcons
 import com.usesenko.app.ui.components.ImageGalleryItem
@@ -77,6 +79,7 @@ import com.usesenko.app.ui.components.ImageGalleryViewer
 import com.usesenko.app.ui.sandbox.FileItem
 import com.usesenko.app.ui.sandbox.FilePreviewScreen
 import java.io.File
+import android.net.Uri
 import com.usesenko.app.R
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -187,7 +190,7 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
                 }
                 else -> PeopleChatTranscript(
                     chatId, chat, messages, waiting, chatId !in state.reachedStart, store,
-                    run = state.senkoRun[chatId]?.takeIf { chatId in state.senkoWorking },
+                    run = state.senkoRun[chatId]?.takeIf { chatId in state.senkoWorking }, working = chatId in state.senkoWorking,
                 )
             }
         }
@@ -209,21 +212,8 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
                 SenkoIconButton(Icons.Outlined.Close, stringResource(R.string.people_chat_senko_dismiss), { store.dismissSenkoNotice(chatId) })
             }
         }
-        if (chatId in state.senkoWorking) Row(
-            Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth().padding(horizontal = SenkoSpace.s20).padding(bottom = SenkoSpace.s4)
-                .testTag("people-chat.senko-working"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
-        ) {
-            SenkoMark(SenkoIconSize.inline)
-            Text(
-                stringResource(R.string.people_chat_senko_working_you), Modifier.weight(1f),
-                style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            SenkoActionButton(
-                stringResource(R.string.people_chat_senko_stop), Icons.Outlined.Stop, { store.stopSenko(chatId) },
-                kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact,
-            )
-        } else PeopleChatText.doing(state.activity[chatId].orEmpty(), chat)?.let { doing ->
+        // Senko at work shows in the messages, and the send button stops it, as in the regular chat.
+        PeopleChatText.doing(state.activity[chatId].orEmpty(), chat)?.let { doing ->
             Text(
                 PeopleChatText.doingText(resources, doing), style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth()
@@ -243,6 +233,7 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
             },
             // Starts the message with the mention, once.
             onAskSenko = { if (!PeopleChatSenko.calls(draft)) draft = PeopleChatSenko.MENTION + " " + draft },
+            working = chatId in state.senkoWorking, onStop = { store.stopSenko(chatId) },
         )
     }
     if (showingInvite) PeopleChatInviteSheet(chatId, store) { showingInvite = false }
@@ -252,7 +243,7 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
 @Composable
 private fun PeopleChatTranscript(
     chatId: String, chat: PeopleChat?, messages: List<PeopleChatMessage>, waiting: List<PeopleChatOutgoing>,
-    hasEarlier: Boolean, store: PeopleChatStore, run: ChatMessage?,
+    hasEarlier: Boolean, store: PeopleChatStore, run: ChatMessage?, working: Boolean,
 ) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -314,14 +305,19 @@ private fun PeopleChatTranscript(
         }
         // What Senko is doing, in the flow of the chat: only this person sees it, since it can show their own files
         // and commands.
-        if (run != null) item(key = "senko-run") {
-            Box(Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth()) { PeopleChatSenkoRun(run) }
+        if (working) item(key = "senko-run") {
+            Box(Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth()) {
+                // Before the run has anything to show: the regular chat's working line.
+                PeopleChatSenkoRunCard { if (run != null) AssistantMessageView(run) else TypingIndicator() }
+            }
         }
     }
 }
 
 @Composable
-private fun PeopleChatComposer(draft: String, onChange: (String) -> Unit, onSend: () -> Unit, onAskSenko: () -> Unit) {
+private fun PeopleChatComposer(
+    draft: String, onChange: (String) -> Unit, onSend: () -> Unit, onAskSenko: () -> Unit, working: Boolean, onStop: () -> Unit,
+) {
     val canSend = draft.isNotBlank()
     val interactions = remember { MutableInteractionSource() }
     val scale = rememberChatInputFontScale()
@@ -351,20 +347,21 @@ private fun PeopleChatComposer(draft: String, onChange: (String) -> Unit, onSend
             SenkoIconButton(
                 stringResource(R.string.people_chat_ask_senko), onAskSenko, modifier = Modifier.testTag("people-chat.ask-senko"),
             ) { SenkoMark(SenkoIconSize.large) }
+            // With nothing to send while Senko works, the button stops it, as the regular chat's does.
             ComposerSendButton(
-                if (canSend) ComposerSendState.SEND else ComposerSendState.SEND_DISABLED, onSend = onSend, onStop = {},
-                modifier = Modifier.testTag("people-chat.send"),
+                when { canSend -> ComposerSendState.SEND; working -> ComposerSendState.STOP; else -> ComposerSendState.SEND_DISABLED },
+                onSend = onSend, onStop = onStop, modifier = Modifier.testTag("people-chat.send"),
             )
         }
     }
 }
 
 /**
- * Senko at work for the person who asked, drawn as any Senko chat draws a reply in progress (its thinking, tool rows
- * and words). On their phone only: nothing of it is posted.
+ * Senko at work for the person who asked, in the flow of the messages: the regular chat's reply in progress (its
+ * thinking, tool rows, words and working line). On their phone only: nothing of it is posted.
  */
 @Composable
-private fun PeopleChatSenkoRun(run: ChatMessage) {
+private fun PeopleChatSenkoRunCard(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(top = SenkoSpace.s12).senkoCard().padding(SenkoSpace.s12).testTag("people-chat.senko-run"),
         verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
@@ -374,13 +371,13 @@ private fun PeopleChatSenkoRun(run: ChatMessage) {
             Text(stringResource(R.string.people_chat_senko_only_you), style = SenkoType.emphasis(SenkoType.caption),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        AssistantMessageView(run)
+        content()
     }
 }
 
 /**
- * The pictures and files a message carries. Each is read from the server once, by people in the chat only.
- * A picture opens large; a file opens in the app's own preview.
+ * The pictures and files a Senko answer carries, in its card. Each is read from the server once, by people in the
+ * chat only. A picture opens large; a file opens in the app's own preview.
  */
 @Composable
 private fun PeopleChatAnswerFiles(chatId: String, files: List<PeopleChatFile>, store: PeopleChatStore) {
@@ -475,12 +472,12 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
         message.isText && sender?.you == true -> {
             val spoken = stringResource(R.string.people_chat_you_said, message.text)
             Column(Modifier.fillMaxWidth().padding(start = SenkoSpace.s32 + SenkoSpace.s16, top = top),
-                horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+                horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s6)) {
+                PeopleChatCarried(message, chat, store, Alignment.End)
                 // A message of pictures or files only has no words to draw.
                 if (message.text.isNotEmpty()) Box(Modifier.semantics { contentDescription = spoken }) {
                     PeopleChatBubble(message.text, ChatColors.userBubble, Modifier.clearAndSetSemantics { }, names)
                 }
-                PeopleChatCarried(message, chat, store)
             }
         }
         message.isText -> Row(
@@ -493,19 +490,51 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
                 if (startsRun) Text(sender?.name ?: stringResource(R.string.people_chat_someone_left),
                     style = SenkoType.emphasis(SenkoType.caption), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (message.text.isNotEmpty()) PeopleChatBubble(message.text, MaterialTheme.colorScheme.surfaceContainer, names = names)
-                PeopleChatCarried(message, chat, store)
+                Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s6)) {
+                    PeopleChatCarried(message, chat, store, Alignment.Start)
+                    if (message.text.isNotEmpty()) PeopleChatBubble(message.text, MaterialTheme.colorScheme.surfaceContainer, names = names)
+                }
             }
         }
     }
 }
 
-/** The pictures and files a person's message carries, under its words. */
+/**
+ * The pictures and files a person's message carries, as the regular chat draws a sent message's: its tiles, above
+ * the words, with its picture viewer. Pictures are read from the server as the row shows; any other file when it is
+ * opened.
+ */
 @Composable
-private fun PeopleChatCarried(message: PeopleChatMessage, chat: PeopleChat?, store: PeopleChatStore?) {
+private fun PeopleChatCarried(message: PeopleChatMessage, chat: PeopleChat?, store: PeopleChatStore?, alignment: Alignment.Horizontal) {
     if (message.files.isEmpty() || store == null || chat == null) return
-    Box(Modifier.widthIn(max = SenkoSpace.s32 * 8)) { PeopleChatAnswerFiles(chat.id, message.files, store) }
+    val pictures = remember(message.files) { message.files.filter { it.isPicture } }
+    val others = remember(message.files) { message.files.filterNot { it.isPicture } }
+    val scope = rememberCoroutineScope()
+    var opened by remember { mutableStateOf<FileItem?>(null) }
+    val local by produceState(emptyMap<String, File>(), chat.id, pictures) {
+        pictures.forEach { file -> store.localFile(chat.id, file)?.let { value = value + (file.id to it) } }
+    }
+    UserAttachmentList(
+        // A picture still on its way is its empty tile.
+        imageUris = pictures.map { local[it.id]?.let(Uri::fromFile) ?: Uri.EMPTY },
+        allFileNames = pictures.map { it.name } + others.map { it.name },
+        nonImageUris = others.map { Uri.fromParts(CARRIED_FILE, it.id, null) },
+        alignment = alignment,
+        onPreviewFile = { uri, _ ->
+            others.firstOrNull { it.id == uri.schemeSpecificPart }?.let { file ->
+                scope.launch { store.localFile(chat.id, file)?.let { opened = it.asPreviewItem(file.name) } }
+            }
+        },
+    )
+    opened?.let { item ->
+        Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            FilePreviewScreen(item, onBack = { opened = null })
+        }
+    }
 }
+
+/** Names a file of a message to its tile; the file itself is read when the tile is opened. */
+private const val CARRIED_FILE = "people-chat-file"
 
 /** A person's words in a bubble, on the text's own reading side. Plain text only: nothing in it loads or opens. */
 @Composable

@@ -496,6 +496,38 @@ import XCTest
         XCTAssertEqual(store.chat(id)?.members.count, 3)
     }
 
+    func testALargePictureIsMadeSmallerBeforeItIsSent() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("people-chat-slim-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        // A picture with detail in every pixel, as a camera's is: flat colour would already be small.
+        let width = 3000, height = 2000
+        var noise = [UInt8](repeating: 0, count: width * height * 4)
+        var seed: UInt32 = 7
+        for index in noise.indices { seed = seed &* 1_664_525 &+ 1_013_904_223; noise[index] = UInt8(truncatingIfNeeded: seed >> 16) }
+        let context = try XCTUnwrap(CGContext(data: &noise, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let large = UIImage(cgImage: try XCTUnwrap(context.makeImage()))
+        let photo = folder.appendingPathComponent("photo.jpg"), notes = folder.appendingPathComponent("notes.txt")
+        let original = try XCTUnwrap(large.jpegData(compressionQuality: 0.95))
+        try original.write(to: photo)
+        try Data([4]).write(to: notes)
+
+        let slim = PeopleChatSenko.slimmed(PeopleChatSenkoFile(name: "photo.jpg", mime: "image/jpeg", url: photo))
+        XCTAssertEqual(slim.name, "photo.jpg")
+        XCTAssertEqual(slim.mime, "image/jpeg")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: photo.path))
+        let sent = try Data(contentsOf: slim.url)
+        XCTAssertLessThan(sent.count, original.count)
+        let size = try XCTUnwrap(UIImage(data: sent)?.cgImage)
+        XCTAssertEqual(max(size.width, size.height), 2048)
+        // Already small enough: a second pass leaves it alone.
+        XCTAssertEqual(PeopleChatSenko.slimmed(slim), slim)
+        // Anything that is not a still picture goes as it is.
+        let file = PeopleChatSenkoFile(name: "notes.txt", mime: "text/plain", url: notes)
+        XCTAssertEqual(PeopleChatSenko.slimmed(file), file)
+    }
+
     private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
         for _ in 0..<200 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(condition())

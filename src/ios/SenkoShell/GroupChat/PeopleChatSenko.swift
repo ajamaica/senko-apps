@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 /// How a `@senko` request in a group chat ended on the phone of the person who asked.
 /// A picture or file of the answer, copied aside on this phone until it is sent. The person agreed to share it.
@@ -127,6 +128,32 @@ enum PeopleChatSenko {
     /// How many pictures and files one answer may carry, and how large each may be (the server's limits).
     static let maxFiles = 4
     static let maxFileBytes = 10 * 1024 * 1024
+
+    /// A picture goes up no larger than the gallery draws it: a library original is several megabytes and took a
+    /// long time to send.
+    static let sentPictureEdge: CGFloat = 2048
+    static let sentPictureQuality: CGFloat = 0.8
+    /// Still pictures that are made smaller before they are sent. An animated one (GIF) goes as it is.
+    static let slimmedPictures: Set<String> = ["image/jpeg", "image/png", "image/heic", "image/heif", "image/webp", "image/tiff", "image/bmp"]
+
+    private static let slimSuffix = "-sent.jpg"
+
+    static func isSlimmedPicture(_ mime: String) -> Bool { slimmedPictures.contains(mime) }
+
+    /// The picture as it is sent: a JPEG beside the original, which is removed. The file comes back as it was when it
+    /// is not such a picture, has see-through parts (a JPEG has none), cannot be read, or would not get smaller.
+    nonisolated static func slimmed(_ file: PeopleChatSenkoFile) -> PeopleChatSenkoFile {
+        // One it already made (a retry) is not made again: each pass would lose a little more.
+        guard isSlimmedPicture(file.mime), !file.url.lastPathComponent.hasSuffix(slimSuffix), let original = try? Data(contentsOf: file.url, options: .mappedIfSafe),
+              let drawn = downsampleImageData(original, maxPixelSize: sentPictureEdge), let pixels = drawn.cgImage,
+              [.none, .noneSkipFirst, .noneSkipLast].contains(pixels.alphaInfo),
+              let bytes = drawn.jpegData(compressionQuality: sentPictureQuality), bytes.count < original.count else { return file }
+        let slim = file.url.deletingLastPathComponent()
+            .appendingPathComponent(file.url.deletingPathExtension().lastPathComponent + slimSuffix)
+        guard (try? bytes.write(to: slim, options: .atomic)) != nil else { return file }
+        try? FileManager.default.removeItem(at: file.url)
+        return PeopleChatSenkoFile(name: (file.name as NSString).deletingPathExtension + ".jpg", mime: "image/jpeg", url: slim)
+    }
 
     /// Something on this phone the answer points at: `![a map](senko://attachments/map.png)` or
     /// `[plan.pdf](senko://workspace/plan.pdf)`.

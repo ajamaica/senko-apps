@@ -21,9 +21,9 @@ struct PeopleChatScreen: View {
     /// in a Senko chat. Nothing else of it is used.
     @StateObject private var picked = AIChatViewModel()
     @State private var gridHeight: CGFloat = 0
-    @State private var choosingPhotos = false
+    /// The regular chat's own picker state: its "Add attachment" sheet, then the camera, the library or Files.
+    @State private var sheets = ChatPresentation()
     @State private var photos: [PhotosPickerItem] = []
-    @State private var choosingFiles = false
 
     init(chatID: String, store: PeopleChatStore = .shared, close: @escaping () -> Void) {
         self.chatID = chatID
@@ -59,22 +59,13 @@ struct PeopleChatScreen: View {
             .background(SenkoColor.paper)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: SenkoSpace.s0) {
-                        SenkoNavigationTitle(title: title)
-                        if let online = chat?.othersOnline, online > 0 {
-                            Text("\(online) online").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                                .accessibilityIdentifier("People chat online")
-                        }
-                    }
-                }.sharedBackgroundVisibility(.hidden)
-                ToolbarItemGroup(placement: .topBarLeading) {
-                    if !sideRail { inviteAction; peopleAction }
-                }
+                ToolbarItem(placement: .principal) { titleButton }
             }
             .senkoSheetClose(accessibilityID: "People chat close", action: close)
-            .sideRailActions(sideRail, topInset: railStep) { inviteAction; peopleAction }
             .tracksSideRail($sideRail)
+            // With the side rail the bar holds only the title, which floats over the messages as a bubble: the bar
+            // itself draws nothing, as in the regular chat.
+            .modifier(PeopleChatFloatingTitleBar(floating: sideRail))
         }
         .tint(SenkoColor.ember).foregroundStyle(SenkoColor.ink)
         // Links and pictures in a group chat never resolve against the person's own private chat.
@@ -85,6 +76,7 @@ struct PeopleChatScreen: View {
             #if DEBUG
             if ["people", "profile"].contains(PeopleChatLaunch.requestedScreen), !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingPeople = true }
             if PeopleChatLaunch.requestedScreen == "invite", !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingInvite = true }
+            if PeopleChatLaunch.requestedScreen == "attach", !Self.openedRequestedSheet { Self.openedRequestedSheet = true; sheets.attachmentMenu = true }
             if PeopleChatLaunch.requestedScreen == "senko", !Self.openedRequestedSheet {
                 Self.openedRequestedSheet = true
                 store.send("@senko when should we leave on Saturday?", in: chatID)
@@ -94,14 +86,21 @@ struct PeopleChatScreen: View {
         .onDisappear { store.hide(chatID) }
         .onChange(of: draft) { _, text in store.typed(in: chatID, empty: text.isEmpty) }
         .onReceive(NotificationCenter.default.publisher(for: .dismissAllImmersivePresentations)) { _ in close() }
-        .photosPicker(isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: PeopleChatSenko.maxFiles,
+        // The native picker opens only after the sheet has gone, as in the regular chat.
+        .sheet(isPresented: $sheets.attachmentMenu, onDismiss: { sheets.openPendingSource() }) {
+            SenkoAttachmentSourceSheet { sheets.choose($0) }
+        }
+        .fullScreenCover(isPresented: $sheets.camera) {
+            CameraPicker { picked.addImageAttachment($0) }.ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $sheets.photoPicker, selection: $photos, maxSelectionCount: PeopleChatSenko.maxFiles,
                       matching: .any(of: [.images, .videos]))
         .onChange(of: photos) { _, items in
             guard !items.isEmpty else { return }
             picked.addPickedMedia(items)
             photos = []
         }
-        .fileImporter(isPresented: $choosingFiles, allowedContentTypes: EditorChatComposer.fileTypes,
+        .fileImporter(isPresented: $sheets.documentPicker, allowedContentTypes: EditorChatComposer.fileTypes,
                       allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { for url in urls { picked.addFileAttachment(from: url) } }
         }
@@ -116,16 +115,29 @@ struct PeopleChatScreen: View {
         if let shown = chat?.shownTitle { Text(verbatim: shown) } else { Text("Group chat") }
     }
 
-    private var inviteAction: some View {
-        Button { showingInvite = true } label: { SenkoCircleLabel(symbol: "square.and.arrow.up") }
-            .buttonStyle(.plain).accessibilityLabel("Invite people")
-            .accessibilityIdentifier("People chat invite")
-    }
-
-    private var peopleAction: some View {
-        Button { showingPeople = true } label: { SenkoCircleLabel(symbol: "person.2") }
-            .buttonStyle(.plain).accessibilityLabel("People in this chat")
-            .accessibilityIdentifier("People chat people")
+    /// The regular chat's title pill: the chat's name over a second line (there, the model; here, who is online). It
+    /// opens the one sheet with everything about the chat: its people, the invitation, its name, the person's cat.
+    private var titleButton: some View {
+        Button { showingPeople = true } label: {
+            VStack(spacing: SenkoSpace.s2) {
+                HStack(spacing: SenkoSpace.s4) {
+                    title.senkoType(.headline).lineLimit(1).truncationMode(.tail)
+                    Image(systemName: "chevron.down").senkoIcon(SenkoIconSize.small).accessibilityHidden(true)
+                }
+                // Who is writing, or Senko at work for someone, shows here as it happens; otherwise who is online.
+                Group {
+                    if let line = Self.activityText(store.activity[chatID] ?? [:], chat: chat) { Text(verbatim: line) }
+                    else if let online = chat?.othersOnline, online > 0 { Text("\(online) online") } else { Text("Group chat") }
+                }
+                .senkoType(.caption).foregroundStyle(SenkoColor.secondary).lineLimit(1)
+                .accessibilityIdentifier("People chat online")
+            }
+            .foregroundStyle(SenkoColor.ink)
+            .modifier(SenkoNavigationPicker(floating: sideRail))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("People, invitation and settings"))
+        .accessibilityIdentifier("People chat people")
     }
 
     private var emptyState: some View {
@@ -167,9 +179,13 @@ struct PeopleChatScreen: View {
                     }
                     // What Senko is doing, in the flow of the chat: only this person sees it, since it can show their
                     // own files and commands.
-                    if store.senkoWorking.contains(chatID), let run = store.senkoRun[chatID] {
-                        PeopleChatSenkoRun(message: run.reply, model: run.model) {
-                            withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+                    if store.senkoWorking.contains(chatID) {
+                        let grew = { withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
+                        if let run = store.senkoRun[chatID] {
+                            PeopleChatSenkoRun(message: run.reply, model: run.model, grew: grew)
+                        } else {
+                            // Before the run has anything to show: the regular chat's working line.
+                            PeopleChatSenkoRunCard { TypingIndicator() }.onAppear(perform: grew)
                         }
                     }
                     Color.clear.frame(height: SenkoSpace.s8).id(Self.bottom)
@@ -192,7 +208,7 @@ struct PeopleChatScreen: View {
         earlier.known == .text && later.known == .text && earlier.sender == later.sender
     }
 
-    /// "Juniper Paws is typing…", or who Senko is working for.
+    /// Something only this person is told about their Senko request.
     @ViewBuilder private var activityLine: some View {
         if let notice = store.senkoNotice[chatID] {
             HStack(spacing: SenkoSpace.s8) {
@@ -203,25 +219,9 @@ struct PeopleChatScreen: View {
             .padding(.leading, SenkoSpace.s20).padding(.trailing, SenkoSpace.s8)
             .accessibilityIdentifier("People chat Senko notice")
         }
-        if store.senkoWorking.contains(chatID) {
-            HStack(spacing: SenkoSpace.s8) {
-                SenkoMark.image(size: .inline).foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
-                Text("Senko is working for you…").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button { store.stopSenko(in: chatID) } label: { Label("Stop", systemImage: "stop.fill") }
-                    .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
-            }
-            .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s4)
-            .transition(.opacity)
-            .accessibilityIdentifier("People chat Senko working")
-        } else if let line = Self.activityText(store.activity[chatID] ?? [:], chat: chat) {
-            Text(verbatim: line).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s4)
-                .transition(.opacity)
-                .accessibilityIdentifier("People chat activity")
-        }
     }
+
+    /// "Juniper Paws is typing…", or who Senko is working for: the second line of the title.
 
     static func activityText(_ states: [String: PeopleChatActivity], chat: PeopleChat?) -> String? {
         let named = states.compactMap { id, state in chat?.member(id).map { (name: $0.name, state: state) } }
@@ -245,12 +245,14 @@ struct PeopleChatScreen: View {
         !picked.hasLoadingAttachments && (hasWords || picked.attachments.contains { $0.loadState == .ready })
     }
 
+    private static func mime(of file: InputAttachment) -> String {
+        UTType(filenameExtension: file.cacheURL.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+    }
+
     private func send() {
         guard canSend else { return }
         let files = picked.attachments.filter { $0.loadState == .ready }.map { file in
-            PeopleChatSenkoFile(name: file.fileName,
-                                mime: UTType(filenameExtension: file.cacheURL.pathExtension)?.preferredMIMEType ?? "application/octet-stream",
-                                url: file.cacheURL)
+            PeopleChatSenkoFile(name: file.fileName, mime: Self.mime(of: file), url: file.cacheURL)
         }
         // The store owns the copies from here; the holder only forgets them.
         store.send(draft, files: files, in: chatID)
@@ -268,6 +270,8 @@ struct PeopleChatScreen: View {
                 return
             }
             guard file.loadState == .ready else { continue }
+            // A picture is made smaller before it is sent, so its size now is not what goes up.
+            if file.kind == .image, PeopleChatSenko.isSlimmedPicture(Self.mime(of: file)) { continue }
             let size = (try? file.cacheURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
             if size > PeopleChatSenko.maxFileBytes {
                 picked.removeAttachment(file)
@@ -312,27 +316,57 @@ struct PeopleChatScreen: View {
                                                                    loadingVideos: picked.loadingVideoCount))
                     .padding(.bottom, SenkoSpace.s10)),
             leading: AnyView(HStack(spacing: ComposerMetrics.rowSpacing) {
-                // The Ask Senko panel's + (photo library or a file), as that composer has it.
-                Menu {
-                    Button { choosingPhotos = true } label: { Label("Photos & videos", systemImage: "photo.on.rectangle") }
-                    Button { choosingFiles = true } label: { Label("Choose file", systemImage: "doc") }
-                } label: {
-                    ComposerCircleButton.circle(systemImage: "plus")
+                // The regular chat's +: its "Add attachment" sheet (camera, photo library or a file).
+                ComposerCircleButton(systemImage: "plus", label: Text("Add attachment"), id: "People chat attach") {
+                    focused = false
+                    sheets.pendingSource = nil
+                    sheets.attachmentMenu = true
                 }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Add attachment"))
-                .accessibilityIdentifier("People chat attach")
                 SenkoIconButton(label: Text("Ask Senko")) { callSenko() } glyph: {
                     SenkoMark.image(size: .large).foregroundStyle(SenkoColor.ember)
                 }
                 .accessibilityIdentifier("People chat ask Senko")
             }),
-            trailing: AnyView(ComposerSendButton(state: .send(enabled: canSend), sendID: "People chat send",
-                                                 onSend: send, onStop: {})))
+            // With nothing to send while Senko works, the button stops it, as the regular chat's does.
+            trailing: AnyView(ComposerSendButton(state: store.senkoWorking.contains(chatID) && !canSend ? .stop : .send(enabled: canSend),
+                                                 sendID: "People chat send", stopID: "People chat stop",
+                                                 onSend: send, onStop: { store.stopSenko(in: chatID) })))
             .modifier(ComposerSurface())
             .frame(maxWidth: OfficeLayout.listMaxWidth)
             .padding(.horizontal, SenkoSpace.s12).padding(.bottom, SenkoSpace.s8)
+    }
+}
+
+/// Hides the navigation bar's own background while its title floats as a bubble (the regular chat's
+/// `NavBarStyleModifier` does the same for its bar).
+private struct PeopleChatFloatingTitleBar: ViewModifier {
+    let floating: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            // The messages' own edge effect would draw the same band the bar's background does.
+            content.toolbarBackgroundVisibility(floating ? .hidden : .visible, for: .navigationBar)
+                .scrollEdgeEffectHidden(floating, for: .top)
+        } else {
+            content
+        }
+    }
+}
+
+/// The card a private Senko run sits in, in the flow of the messages.
+struct PeopleChatSenkoRunCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            Label("Only you see this", systemImage: "lock").senkoType(.caption, emphasis: true)
+                .foregroundStyle(SenkoColor.secondary)
+            content
+        }
+        .padding(SenkoSpace.s12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .senkoCard()
+        .padding(.top, SenkoSpace.s12)
     }
 }
 
@@ -347,17 +381,13 @@ struct PeopleChatSenkoRun: View {
     @State private var detail: AssistantBlock?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
-            Label("Only you see this", systemImage: "lock").senkoType(.caption, emphasis: true)
-                .foregroundStyle(SenkoColor.secondary)
+        PeopleChatSenkoRunCard {
             ForEach(message.blocks) { block in
                 AssistantBlockView(block: block, message: message, isActiveMessage: true, detailBlock: $detail)
             }
+            // The regular chat's working line, under the same conditions as its reply in progress.
+            if message.shouldShowTypingIndicator { TypingIndicator() }
         }
-        .padding(SenkoSpace.s12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .senkoCard()
-        .padding(.top, SenkoSpace.s12)
         .environmentObject(model)
         .environment(\.chatSessionId, model.sessionId)
         .accessibilityIdentifier("People chat Senko run")
@@ -366,11 +396,9 @@ struct PeopleChatSenkoRun: View {
     }
 }
 
-/// The pictures and files a message carries. Each is read from the server once, by people in the chat only.
-/// A picture opens large; a file opens in the app's own preview.
+/// The pictures and files a Senko answer carries, in its card. Each is read from the server once, by people in the
+/// chat only. A picture opens large; a file opens in the app's own preview.
 struct PeopleChatAnswerFiles: View {
-    /// How wide they are under a person's bubble (a Senko answer's fill its card).
-    static let bubbleWidth: CGFloat = SenkoSpace.s32 * 8
     let chatID: String
     let files: [PeopleChatFile]
     let store: PeopleChatStore
@@ -463,6 +491,77 @@ struct PeopleChatFileTile: View {
     }
 }
 
+/// The pictures and files a person's message carries, as the regular chat draws a sent message's: its tiles, above
+/// the words, with its gallery, player and preview. Pictures and videos are read from the server as the row shows;
+/// any other file when it is opened.
+struct PeopleChatSentFiles: View {
+    let chatID: String
+    let files: [PeopleChatFile]
+    let store: PeopleChatStore
+    var edge: AttachmentTileFlow.Edge = .trailing
+    @State private var local: [String: URL] = [:]
+    @State private var gallery: GalleryPresentation?
+    @State private var video: URL?
+    @State private var document: URL?
+
+    static func kind(of file: PeopleChatFile) -> InputAttachment.Kind {
+        file.isPicture ? .image : file.mime.hasPrefix("video/") ? .video : .document
+    }
+
+    private var tiles: [SentLocalAttachment] {
+        files.map { SentLocalAttachment(id: "people-chat-file:\(chatID)/\($0.id)", fileName: $0.name,
+                                        kind: Self.kind(of: $0), file: local[$0.id]) }
+    }
+
+    var body: some View {
+        SentLocalAttachmentList(attachments: tiles, edge: edge) { tile in
+            guard let file = files.first(where: { tile.id.hasSuffix("/\($0.id)") }) else { return }
+            open(file)
+        }
+        .task(id: files.map(\.id)) {
+            for file in files where Self.kind(of: file) != .document {
+                if let kept = await store.localFile(chat: chatID, file: file) { local[file.id] = kept }
+            }
+        }
+        .fullScreenCover(item: $gallery) { MessageImageGallery(items: $0.items, startIndex: $0.startIndex) }
+        .fullScreenCover(item: $video) { SenkoVideoFullscreenPlayer(fileURL: $0) }
+        .sheet(item: $document) { SenkoDocumentPreviewView(fileURL: $0) }
+    }
+
+    private func open(_ file: PeopleChatFile) {
+        switch Self.kind(of: file) {
+        case .image: openGallery(at: file)
+        case .video: Task { video = await store.localFile(chat: chatID, file: file) }
+        case .document: Task { document = await store.localFile(chat: chatID, file: file) }
+        }
+    }
+
+    /// The gallery over this message's pictures, from the tapped one.
+    private func openGallery(at file: PeopleChatFile) {
+        let pictures = files.filter(\.isPicture)
+        let chatID = chatID, store = store
+        let items = pictures.map { picture in
+            GalleryItem(id: "people-chat-file:\(chatID)/\(picture.id)", title: picture.name) {
+                await Self.page(of: picture, chatID: chatID, store: store)
+            }
+        }
+        gallery = GalleryPresentation(items: items, startIndex: pictures.firstIndex { $0.id == file.id } ?? 0)
+    }
+
+    /// One gallery page, at the size the regular chat's gallery draws.
+    private static func page(of file: PeopleChatFile, chatID: String, store: PeopleChatStore) async -> UIImage? {
+        let cacheKey = "gallery:people-chat-file:\(chatID)/\(file.id)"
+        if let hit = NativeMediaImageCache.shared.image(for: cacheKey) { return hit }
+        guard let kept = await store.localFile(chat: chatID, file: file) else { return nil }
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let data = try? Data(contentsOf: kept) else { return nil }
+            return downsampleImageData(data, maxPixelSize: 2048)
+        }.value
+        if let image { NativeMediaImageCache.shared.set(image, for: cacheKey) }
+        return image
+    }
+}
+
 /// One stored message, drawn by its kind.
 struct PeopleChatMessageRow: View {
     let message: PeopleChatMessage
@@ -492,22 +591,22 @@ struct PeopleChatMessageRow: View {
             .frame(maxWidth: .infinity).padding(.vertical, SenkoSpace.s8)
     }
 
-    /// The pictures and files a person's message carries, under its words.
-    @ViewBuilder private var carried: some View {
+    /// The pictures and files a person's message carries, above its words as in the regular chat.
+    @ViewBuilder private func carried(_ edge: AttachmentTileFlow.Edge) -> some View {
         if let store, let chat, let files = message.files, !files.isEmpty {
-            PeopleChatAnswerFiles(chatID: chat.id, files: files, store: store).frame(maxWidth: PeopleChatAnswerFiles.bubbleWidth)
+            PeopleChatSentFiles(chatID: chat.id, files: files, store: store, edge: edge)
         }
     }
 
     private var own: some View {
-        VStack(alignment: .trailing, spacing: SenkoSpace.s4) {
+        VStack(alignment: .trailing, spacing: UserAttachmentTileMetrics.vStackSpacing) {
+            carried(.trailing)
             // A message of pictures or files only has no words to draw.
             if !message.text.isEmpty {
                 PeopleChatBubbleText(text: message.text, fill: ChatColors.userBubble, names: names)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(Text("You: \(message.text)"))
             }
-            carried
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, SenkoSpace.s32 + SenkoSpace.s16)
@@ -525,8 +624,10 @@ struct PeopleChatMessageRow: View {
                     Text(verbatim: sender?.name ?? AppLocalized("Someone who left"))
                         .senkoType(.caption, emphasis: true).foregroundStyle(SenkoColor.secondary)
                 }
-                if !message.text.isEmpty { PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface, names: names) }
-                carried
+                VStack(alignment: .leading, spacing: UserAttachmentTileMetrics.vStackSpacing) {
+                    carried(.leading)
+                    if !message.text.isEmpty { PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface, names: names) }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -597,14 +698,28 @@ struct PeopleChatBubbleText: View {
         return words
     }
 
+    @ObservedObject private var fontSettings = FontSettings.shared
+
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: SenkoRadius.lg, style: .continuous)
-        Text(words).senkoType(.body).foregroundStyle(SenkoColor.ink)
+        // style: exception (Chat content: message rows)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .circular)
+        Text(words)
+            // The regular chat's message size, with the person's text size setting.
+            // style: exception (Chat content: message rows)
+            .font(.system(size: fontSettings.scaledMessage(16.5)))
+            .foregroundStyle(ChatColors.primaryText)
             .readsInOwnDirection(text)
-            .textSelection(.enabled)
             .padding(.horizontal, SenkoSpace.s14).padding(.vertical, SenkoSpace.s10)
             .background(shape.fill(fill))
-            .overlay { shape.strokeBorder(ChatColors.toolBorder, lineWidth: SenkoBorder.regular).allowsHitTesting(false) }
+            // style: exception (Chat content: message rows)
+            .overlay { shape.strokeBorder(ChatColors.toolBorder, lineWidth: 1).allowsHitTesting(false) }
+            .contentShape(.contextMenuPreview, shape)
+            // The regular chat's long press: copy the message.
+            .contextMenu {
+                Button { UIPasteboard.general.string = text } label: { Label(AppLocalized("Copy"), systemImage: "doc.on.doc") }
+            } preview: {
+                MessageContextMenuPreview(text: text)
+            }
     }
 }
 
@@ -615,18 +730,24 @@ struct PeopleChatOutgoingRow: View {
     let retry: () -> Void
     let discard: () -> Void
 
+    /// The message's files as the composer's own kind, each with the same identity every time the row is drawn.
+    private var waiting: [InputAttachment] {
+        item.files.enumerated().map { index, file in
+            var id = item.id.uuid
+            id.15 &+= UInt8(truncatingIfNeeded: index + 1)
+            let kind = PeopleChatSentFiles.kind(of: PeopleChatFile(id: "", name: file.name, mime: file.mime, size: 0))
+            return InputAttachment(id: UUID(uuid: id), fileName: file.name, cacheURL: file.url, kind: kind)
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .trailing, spacing: SenkoSpace.s4) {
-            Group {
-                if !item.text.isEmpty { PeopleChatBubbleText(text: item.text, fill: ChatColors.userBubble, names: names) }
-                // What it carries, by name: the pictures draw once the message is stored.
-                ForEach(item.files, id: \.url) { file in
-                    let size = (try? file.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-                    PeopleChatFileTile(file: PeopleChatFile(id: file.url.path, name: file.name, mime: file.mime, size: size)) {}
-                        .frame(maxWidth: PeopleChatAnswerFiles.bubbleWidth).allowsHitTesting(false)
-                }
+        VStack(alignment: .trailing, spacing: UserAttachmentTileMetrics.vStackSpacing) {
+            // What it carries, as the regular chat draws a message still waiting to go.
+            if !item.files.isEmpty { QueuedAttachmentPreview(attachments: waiting) }
+            if !item.text.isEmpty {
+                PeopleChatBubbleText(text: item.text, fill: ChatColors.userBubble, names: names)
+                    .opacity(item.failed ? 1 : SenkoOpacity.disabled)
             }
-            .opacity(item.failed ? 1 : SenkoOpacity.disabled)
             if item.failed {
                 HStack(spacing: SenkoSpace.s8) {
                     Text("Not sent").senkoType(.caption).foregroundStyle(SenkoColor.error)
