@@ -116,6 +116,7 @@ import com.usesenko.app.ui.components.SenkoEmptyState
 import com.usesenko.app.ui.components.SenkoMark
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.components.SenkoSpinner
+import com.usesenko.app.ui.components.SenkoNavigationPicker
 import com.usesenko.app.ui.components.senkoCard
 import com.usesenko.app.ui.direction.ReadsInOwnDirection
 import com.usesenko.app.ui.direction.withContentDirection
@@ -161,22 +162,28 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         SenkoNavigationBar(
+            // The regular chat's title pill: the chat's name over a second line (there, the model; here, who is writing
+            // or online). It opens the one sheet with everything about the chat.
             title = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(chat?.shownTitle ?: stringResource(R.string.people_chat_title_fallback), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
-                    val online = chat?.othersOnline ?: 0
-                    if (online > 0) Text(stringResource(R.string.people_chat_online_count, online), style = SenkoType.caption,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.testTag("people-chat.online"))
+                SenkoNavigationPicker(onClick = { showingPeople = true }) {
+                    Column(Modifier.testTag("people-chat.people"), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(chat?.shownTitle ?: stringResource(R.string.people_chat_title_fallback), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = SenkoType.headline, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
+                        val online = chat?.othersOnline ?: 0
+                        val doing = PeopleChatText.doing(state.activity[chatId].orEmpty(), chat)
+                        Text(
+                            when {
+                                doing != null -> PeopleChatText.doingText(resources, doing)
+                                online > 0 -> stringResource(R.string.people_chat_online_count, online)
+                                else -> stringResource(R.string.people_chat_title_fallback)
+                            },
+                            style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("people-chat.online"),
+                        )
+                    }
                 }
             },
             navigationIcon = { SenkoCloseButton(onClose, Modifier.testTag("people-chat.close")) },
-            actions = {
-                SenkoCircleButton(Icons.Outlined.Share, stringResource(R.string.people_chat_invite_people), { showingInvite = true },
-                    Modifier.testTag("people-chat.invite"))
-                SenkoCircleButton(Icons.Outlined.Group, stringResource(R.string.people_chat_people_in_chat), { showingPeople = true },
-                    Modifier.testTag("people-chat.people"))
-            },
         )
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
@@ -211,14 +218,6 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
                 )
                 SenkoIconButton(Icons.Outlined.Close, stringResource(R.string.people_chat_senko_dismiss), { store.dismissSenkoNotice(chatId) })
             }
-        }
-        // Senko at work shows in the messages, and the send button stops it, as in the regular chat.
-        PeopleChatText.doing(state.activity[chatId].orEmpty(), chat)?.let { doing ->
-            Text(
-                PeopleChatText.doingText(resources, doing), style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth()
-                    .padding(horizontal = SenkoSpace.s20).padding(bottom = SenkoSpace.s4).testTag("people-chat.activity"),
-            )
         }
         PeopleChatComposer(
             draft,
