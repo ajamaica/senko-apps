@@ -92,6 +92,29 @@ The Android column is `MaterialTheme.colorScheme` (the `androidRole` map in `tok
 iOS: `SenkoColor.<name>`. Android: `LocalSenkoPalette.current.<name>`. Identity colours are not default
 backgrounds; Home's tiles and working surfaces stay neutral in both appearances.
 
+### Colour themes
+A person picks a colour theme in Settings › Appearance › Theme, beside System / Light / Dark. A theme replaces
+colour roles and nothing else: type, spacing, radius and components are the same in every theme. **Senko** is the
+tables above and the default. The others are in `src/style/themes.json`, which the token tests on both platforms
+read:
+
+| Theme | Character | Light paper / ink / ember | Dark paper / ink / ember |
+| --- | --- | --- | --- |
+| Blossom | soft rose paper, berry accent | #FFF5F7 / #3A1F2B / #C2185B | #24161D / #FBE9EF / #FF9EC0 |
+| Terminal | green-grey desk, one signal green | #F3F5F2 / #16201B / #0B6B34 | #0D1110 / #DCE8E1 / #4ADE80 |
+
+A theme names `paper`, `surface`, `raised`, `ink`, `secondary`, `ember`, `onEmber`, `line`, `sage`, `lilac`,
+`peach`, `sand` and `promo`. Status and overlay tokens are shared. Token names do not change with the theme: in
+Terminal, `ember` is green.
+
+- Call sites do not change. iOS: `SenkoColor.<name>` draws in `SenkoAppTheme.current` (`SenkoColor.themeHex`).
+  Android: `SenkoTheme` provides the chosen theme's Material scheme and palettes (`ui/theme/SenkoAppTheme.kt`).
+- A new theme: add it to `themes.json` and to both platforms, with text at 4.5:1 or better on `paper`, `surface`
+  and `raised` in both appearances, and `onEmber` on `ember`.
+- Content palettes with their own colours (the terminal, code syntax, media overlays), the app icon, the launch
+  screen, widgets and the Watch do not follow the theme. The Senko mark in the app is drawn in `ember`, so it takes
+  the theme's accent.
+
 ### Type
 All roles are Manrope and scale with both the system text size and Senko's own text size (Settings ›
 Appearance): on iOS through Dynamic Type and `.appFontScale()`, on Android through `sp` and the `fontScale`

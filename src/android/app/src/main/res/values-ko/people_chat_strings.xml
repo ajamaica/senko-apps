@@ -55,7 +55,25 @@
     <string name="people_chat_senko_working">Senko가 %1$s 님의 요청을 처리 중…</string>
     <string name="people_chat_typing">%1$s 님이 입력 중…</string>
     <string name="people_chat_several_typing">여러 명이 입력 중…</string>
-    <string name="people_chat_message_everyone">모두에게 메시지 보내기…</string>
+    <string name="people_chat_message_everyone">모두에게 메시지 보내기, 또는 @senko…</string>
+    <string name="people_chat_ask_senko">Senko에게 묻기</string>
+    <string name="people_chat_senko_working_you">Senko가 내 요청을 처리 중…</string>
+    <string name="people_chat_senko_stop">중지</string>
+    <string name="people_chat_senko_only_you">나만 볼 수 있어요</string>
+    <string name="people_chat_senko_dismiss">닫기</string>
+    <string name="people_chat_senko_busy">Senko가 아직 이전 요청을 처리하고 있습니다.</string>
+    <string name="people_chat_senko_failed">Senko가 이 요청을 끝내지 못했습니다.</string>
+    <string name="people_chat_senko_allowance">Senko 한도를 모두 사용해서 아무것도 게시되지 않았습니다.</string>
+    <string name="people_chat_senko_unavailable">지금 이 휴대전화에서 Senko를 사용할 수 없어서 아무것도 게시되지 않았습니다.</string>
+    <string name="people_chat_senko_not_posted">Senko의 답변을 게시하지 못했습니다. 연결을 확인하고 다시 물어보세요.</string>
+    <string name="people_chat_senko_allow_title">그룹 채팅을 위해 Senko가 이 작업을 하도록 허용할까요?</string>
+    <string name="people_chat_senko_allow_detail">Senko는 허용한 경우에만 내 항목을 사용합니다. 답변은 채팅의 모든 사람에게 게시됩니다.</string>
+    <string name="people_chat_senko_tool_command">명령 실행</string>
+    <string name="people_chat_senko_tool_read">파일 읽기</string>
+    <string name="people_chat_senko_tool_change">파일 변경</string>
+    <string name="people_chat_senko_tool_browser">브라우저 사용</string>
+    <string name="people_chat_senko_tool_picture">사진 보기</string>
+    <string name="people_chat_senko_tool_memory">내 메모리 사용</string>
     <string name="people_chat_someone_left">나간 사람</string>
     <string name="people_chat_asked_by">%1$s 님이 질문함</string>
     <string name="people_chat_not_sent">전송되지 않음</string>
@@ -79,4 +97,6 @@
     <string name="people_chat_edit_profile">내 프로필 편집</string>
     <string name="people_chat_new_link_note">새 링크를 만들면 이 링크는 꺼집니다.</string>
     <string name="people_chat_name_change_help">채팅의 누구나 바꿀 수 있습니다.</string>
+    <string name="people_chat_senko_share_title">그룹 채팅에 공유할까요?</string>
+    <string name="people_chat_senko_share_detail">채팅의 모든 사람이 열 수 있습니다.</string>
 </resources>

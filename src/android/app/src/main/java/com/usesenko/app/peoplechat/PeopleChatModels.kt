@@ -13,10 +13,21 @@ import org.json.JSONObject
 data class PeopleChatMember(val id: String, val name: String, /** "<tint>-<fur>", drawn by PeopleCatPicture. */ val cat: String, val you: Boolean = false,
     /** Whether they have the app open right now. */ val online: Boolean = false)
 
+/** A picture or file a Senko answer carries. Name and type come from the phone that sent it: shown, never trusted. */
+data class PeopleChatFile(val id: String, val name: String, val mime: String, val size: Long) {
+    /** Drawn in the answer; anything else is a tile to open. */
+    val isPicture: Boolean get() = mime in PICTURES
+
+    companion object {
+        val PICTURES = setOf("image/png", "image/jpeg", "image/webp", "image/gif", "image/heic")
+    }
+}
+
 data class PeopleChatMessage(
     val id: String, val seq: Int, val kind: String,
     /** A member id; null for an event the server wrote. */
     val sender: String?, val text: String, val createdAt: Long? = null,
+    val files: List<PeopleChatFile> = emptyList(),
 ) {
     val isText get() = kind == KIND_TEXT
     val isSenko get() = kind == KIND_SENKO
@@ -92,8 +103,14 @@ internal object PeopleChatJson {
 
     fun message(json: JSONObject) = PeopleChatMessage(
         json.getString("id"), json.getInt("seq"), json.getString("kind"), json.text("sender"),
-        json.text("text").orEmpty(), time(json.text("created_at")),
+        json.text("text").orEmpty(), time(json.text("created_at")), files(json.optJSONArray("files")),
     )
+
+    fun file(json: JSONObject) = PeopleChatFile(json.getString("id"), json.text("name") ?: "file", json.text("mime") ?: "application/octet-stream", json.optLong("size"))
+
+    /** Unreadable entries are left out: the answer's words still show. */
+    private fun files(array: JSONArray?): List<PeopleChatFile> =
+        if (array == null) emptyList() else (0 until array.length()).mapNotNull { at -> array.optJSONObject(at)?.let { runCatching { file(it) }.getOrNull() } }
 
     fun chat(json: JSONObject) = PeopleChat(
         json.getString("id"), json.text("title"), json.text("created_by"), time(json.text("created_at")),

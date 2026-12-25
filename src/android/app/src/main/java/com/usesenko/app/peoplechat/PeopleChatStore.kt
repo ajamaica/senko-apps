@@ -1,11 +1,13 @@
 package com.usesenko.app.peoplechat
 
 import android.content.Context
+import com.usesenko.app.ui.chat.ChatMessage
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the group chat screens show over the app: one of these at a time. */
 sealed interface PeopleChatRoute {
@@ -45,6 +48,9 @@ class PeopleChatStore internal constructor(
     private val scope: CoroutineScope,
     private val saved: PeopleChatSaved,
     private val now: () -> Long = System::currentTimeMillis,
+    private val senko: PeopleChatSenkoRunner? = null,
+    /** Where files read from the server are kept on this phone. Null: none are read. */
+    private val files: java.io.File? = null,
 ) {
     data class State(
         /** False until the server has answered the list once: the Home icon and the rows stay hidden while off. */
@@ -59,6 +65,12 @@ class PeopleChatStore internal constructor(
         val reachedStart: Set<String> = emptySet(),
         val invites: Map<String, PeopleChatHeldInvite> = emptyMap(),
         val route: PeopleChatRoute? = null,
+        /** Chats where Senko is working on this person's request right now. */
+        val senkoWorking: Set<String> = emptySet(),
+        /** Chat id → something only this person is told about their request. */
+        val senkoNotice: Map<String, PeopleChatSenkoNotice> = emptyMap(),
+        /** Chat id → the reply Senko is working on for this person's request. Never sent anywhere: it can hold their data. */
+        val senkoRun: Map<String, ChatMessage> = emptyMap(),
     ) {
         fun chat(id: String): PeopleChat? = chats.firstOrNull { it.id == id }
         val unreadChats: Int get() = chats.count { it.hasUnread }
@@ -73,6 +85,7 @@ class PeopleChatStore internal constructor(
     private var streamRun = 0
     private val activityExpiry = mutableMapOf<String, Job>()
     private val lastTyping = mutableMapOf<String, Long>()
+    private val senkoRuns = mutableMapOf<String, Job>()
     /** The chat on screen: its new messages are read as they arrive. */
     var visibleChat: String? = null
         private set
@@ -111,6 +124,8 @@ class PeopleChatStore internal constructor(
             activityExpiry.values.forEach(Job::cancel)
             activityExpiry.clear()
             lastTyping.clear()
+            senkoRuns.values.toList().forEach(Job::cancel)
+            senkoRuns.clear()
             held.value = State(available = current.available)
         }
     }
@@ -329,10 +344,99 @@ class PeopleChatStore internal constructor(
 
     private suspend fun deliver(item: PeopleChatOutgoing, id: String) {
         // The same client id on a retry: the server keeps one copy.
-        val stored = attempt { service.send(id, item.id, item.text) }
+        val stored = attempt { service.send(id, item.id, PeopleChatMessage.KIND_TEXT, item.text) }
         if (stored == null) { setFailed(item.id, id, true); return }
         received(stored, id)
         discard(item, id)
+        PeopleChatSenko.request(item.text)?.let { askSenko(it, stored, id) }
+    }
+
+    /** The person called Senko: it runs on this phone, and only its finished answer is posted. */
+    private fun askSenko(request: String, asked: PeopleChatMessage, id: String) {
+        val runner = senko ?: return
+        if (senkoRuns[id] != null) { notice(id, PeopleChatSenkoNotice.Busy); return }
+        change { it.copy(senkoWorking = it.senkoWorking + id, senkoNotice = it.senkoNotice - id) }
+        senkoRuns[id] = scope.launch {
+            // Senko reads the whole chat, not only the part this phone has shown so far.
+            var pages = 0
+            while (id !in current.reachedStart && pages++ < PeopleChatSenko.CONTEXT_PAGES &&
+                current.messages[id].orEmpty().sumOf { it.text.length } < PeopleChatSenko.CONTEXT_LENGTH
+            ) {
+                val held = current.messages[id].orEmpty().size
+                loadEarlier(id)
+                if (current.messages[id].orEmpty().size == held) break
+            }
+            val context = PeopleChatSenko.context(current.messages[id].orEmpty(), current.chat(id), asked.seq)
+            // The others' "Senko is working for …" line fades by itself: it is said again while the run lasts.
+            val beat = launch {
+                while (isActive) {
+                    quietly { service.activity(id, PeopleChatActivity.Senko) }
+                    delay(SENKO_BEAT_MS)
+                }
+            }
+            val outcome = try {
+                runner.answer(request, context) { reply -> change { it.copy(senkoRun = it.senkoRun + (id to reply)) } }
+            } catch (stopped: CancellationException) {
+                PeopleChatSenkoOutcome.Failed
+            } finally {
+                beat.cancel()
+            }
+            // A stopped run still tells the chat: what follows must not be cut short with it.
+            withContext(NonCancellable) {
+                quietly { service.activity(id, PeopleChatActivity.Idle) }
+                finishSenko(outcome, runner, id)
+                senkoRuns.remove(id)
+                change { it.copy(senkoWorking = it.senkoWorking - id, senkoRun = it.senkoRun - id) }
+            }
+        }
+    }
+
+    /** The person stopped their request: the run ends and the chat is told Senko did not finish. */
+    fun stopSenko(id: String) { senkoRuns[id]?.cancel() }
+
+    fun dismissSenkoNotice(id: String) = change { it.copy(senkoNotice = it.senkoNotice - id) }
+
+    private fun notice(id: String, notice: PeopleChatSenkoNotice) = change { it.copy(senkoNotice = it.senkoNotice + (id to notice)) }
+
+    private suspend fun finishSenko(outcome: PeopleChatSenkoOutcome, runner: PeopleChatSenkoRunner, id: String) {
+        val text = when (outcome) {
+            is PeopleChatSenkoOutcome.Answer -> PeopleChatSenko.posted(outcome.text)
+            PeopleChatSenkoOutcome.Failed -> runner.couldNotFinish
+            PeopleChatSenkoOutcome.Allowance -> return notice(id, PeopleChatSenkoNotice.Allowance)
+            PeopleChatSenkoOutcome.Unavailable -> return notice(id, PeopleChatSenkoNotice.Unavailable)
+        }
+        val carried = (outcome as? PeopleChatSenkoOutcome.Answer)?.files.orEmpty()
+        try {
+            // A file that cannot be sent is left out: the words still arrive.
+            val sent = carried.mapNotNull { file ->
+                (attempt { service.upload(id, file.name, file.mime, file.file) } ?: attempt { service.upload(id, file.name, file.mime, file.file) })?.id
+            }
+            // The same client id on each try: the server keeps one copy.
+            val client = UUID.randomUUID()
+            repeat(SENKO_POST_TRIES) { tried ->
+                if (tried > 0) delay(SENKO_POST_WAIT_MS)
+                attempt { service.send(id, client, PeopleChatMessage.KIND_SENKO, text, sent) }?.let { stored ->
+                    received(stored, id)
+                    return
+                }
+            }
+            notice(id, PeopleChatSenkoNotice.NotPosted)
+        } finally {
+            carried.forEach { runCatching { it.file.delete() } }
+        }
+    }
+
+    /**
+     * A file of a chat's message on this phone, read from the server the first time. Null when it cannot be read
+     * now. The name on disk is the sender's, cleaned: it is only ever a name inside this chat's own folder.
+     */
+    suspend fun localFile(chat: String, file: PeopleChatFile): java.io.File? {
+        val root = files ?: return null
+        if (!SAFE_ID.matches(chat) || !SAFE_ID.matches(file.id)) return null
+        val name = file.name.replace(Regex("""[\\/\u0000-\u001f]"""), "_").trim('.', ' ').take(80).ifEmpty { "file" }
+        val kept = java.io.File(root, "$chat/${file.id}/$name")
+        if (kept.isFile) return kept
+        return attempt { service.download(chat, file.id, kept) }?.let { kept.takeIf(java.io.File::isFile) }
     }
 
     /** The person is writing: the others see it, at most one signal every few seconds. */
@@ -435,9 +539,13 @@ class PeopleChatStore internal constructor(
 
     companion object {
         const val PAGE_SIZE = 50
+        private val SAFE_ID = Regex("[A-Za-z0-9-]{1,64}")
         private const val CATCH_UP_SIZE = 100
         const val TYPING_LIFE_MS = 6_000L
         const val TYPING_EVERY_MS = 4_000L
+        const val SENKO_BEAT_MS = 4_000L
+        private const val SENKO_POST_TRIES = 3
+        private const val SENKO_POST_WAIT_MS = 2_000L
         private const val FIRST_WAIT_MS = 2_000L
         private const val LONGEST_WAIT_MS = 30_000L
         private const val PREFERENCES = "people_chat"
@@ -456,11 +564,14 @@ class PeopleChatStore internal constructor(
                 PeopleChatStore(
                     PeopleChatLaunch.service(app),
                     CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-                    object : PeopleChatSaved {
+                    saved = object : PeopleChatSaved {
                         override var available: Boolean
                             get() = preferences.getBoolean(AVAILABLE_KEY, false)
                             set(value) = preferences.edit().putBoolean(AVAILABLE_KEY, value).apply()
                     },
+                    senko = PeopleChatLaunch.senko(app),
+                    // Under the folder other apps can be handed files from, for "Open with".
+                    files = java.io.File(app.cacheDir, "shared/people-chat"),
                 ).also { instance = it }
             }
         }

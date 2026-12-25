@@ -491,6 +491,13 @@ class ChatViewModel(
     internal var currentModel: LLMModel? = null
 
     /**
+     * Asked before every tool call of this chat, whatever the person saved for that tool (a group chat's Senko run:
+     * the answer goes to other people, so each use of the person's things is theirs to allow). False: the call is
+     * refused and the model is told so. Null (every other chat): no extra question. iOS twin: `toolApproval`.
+     */
+    var toolApproval: (suspend (name: String, argsJson: String) -> Boolean)? = null
+
+    /**
      * Tests and the debug playground (iOS agentProviderOverride): when set, a send, retry or resume runs on the
      * provider this returns for the chat's resolved model entry (null when none is resolved) instead of
      * [currentProvider], so replies can be scripted. Nothing in the app sets it.

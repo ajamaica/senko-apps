@@ -76,6 +76,10 @@ struct PeopleChatScreen: View {
             #if DEBUG
             if ["people", "profile"].contains(PeopleChatLaunch.requestedScreen), !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingPeople = true }
             if PeopleChatLaunch.requestedScreen == "invite", !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingInvite = true }
+            if PeopleChatLaunch.requestedScreen == "senko", !Self.openedRequestedSheet {
+                Self.openedRequestedSheet = true
+                store.send("@senko when should we leave on Saturday?", in: chatID)
+            }
             #endif
         }
         .onDisappear { store.hide(chatID) }
@@ -129,14 +133,22 @@ struct PeopleChatScreen: View {
                     }
                     ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                         PeopleChatMessageRow(message: message, chat: chat,
-                                             startsRun: index == 0 || !Self.sameRun(messages[index - 1], message))
+                                             startsRun: index == 0 || !Self.sameRun(messages[index - 1], message),
+                                             store: store)
                             .id(message.id)
                     }
                     ForEach(waiting) { item in
-                        PeopleChatOutgoingRow(item: item,
+                        PeopleChatOutgoingRow(item: item, names: chat?.members.map(\.name) ?? [],
                                               retry: { store.retry(item, in: chatID) },
                                               discard: { store.discard(item, in: chatID) })
                             .id(item.id.uuidString)
+                    }
+                    // What Senko is doing, in the flow of the chat: only this person sees it, since it can show their
+                    // own files and commands.
+                    if store.senkoWorking.contains(chatID), let run = store.senkoRun[chatID] {
+                        PeopleChatSenkoRun(message: run.reply, model: run.model) {
+                            withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+                        }
                     }
                     Color.clear.frame(height: SenkoSpace.s8).id(Self.bottom)
                 }
@@ -160,7 +172,27 @@ struct PeopleChatScreen: View {
 
     /// "Juniper Paws is typing…", or who Senko is working for.
     @ViewBuilder private var activityLine: some View {
-        if let line = Self.activityText(store.activity[chatID] ?? [:], chat: chat) {
+        if let notice = store.senkoNotice[chatID] {
+            HStack(spacing: SenkoSpace.s8) {
+                Text(verbatim: notice).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                SenkoIconButton("xmark", label: "Dismiss") { store.senkoNotice[chatID] = nil }
+            }
+            .padding(.leading, SenkoSpace.s20).padding(.trailing, SenkoSpace.s8)
+            .accessibilityIdentifier("People chat Senko notice")
+        }
+        if store.senkoWorking.contains(chatID) {
+            HStack(spacing: SenkoSpace.s8) {
+                SenkoMark.image(size: .inline).foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                Text("Senko is working for you…").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button { store.stopSenko(in: chatID) } label: { Label("Stop", systemImage: "stop.fill") }
+                    .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+            }
+            .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s4)
+            .transition(.opacity)
+            .accessibilityIdentifier("People chat Senko working")
+        } else if let line = Self.activityText(store.activity[chatID] ?? [:], chat: chat) {
             Text(verbatim: line).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s4)
@@ -193,24 +225,159 @@ struct PeopleChatScreen: View {
         draft = ""
     }
 
+    /// Starts the message with the mention, once.
+    private func callSenko() {
+        if !PeopleChatSenko.calls(draft) { draft = PeopleChatSenko.mention + " " + draft }
+        focused = true
+    }
+
     private var composer: some View {
         ChatComposerBox(
             attachments: nil,
             field: AnyView(
                 PastableTextView(text: $draft, isFocused: $focused, hasSelection: $hasSelection,
                                  isScrollable: $scrollable, isAtScrollBottom: $atScrollBottom,
-                                 placeholder: AppLocalized("Message everyone…"),
+                                 placeholder: AppLocalized("Message everyone, or @senko…"),
                                  onPasteImage: { _ in }, onPasteFile: { _ in },
                                  accessibilityIdentifier: "People chat field",
                                  accessibilityLabel: AppLocalized("Message"))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, SenkoSpace.s16).padding(.top, SenkoSpace.s12).padding(.bottom, SenkoSpace.s10)),
-            leading: AnyView(EmptyView()),
+            leading: AnyView(
+                SenkoIconButton(label: Text("Ask Senko")) { callSenko() } glyph: {
+                    SenkoMark.image(size: .large).foregroundStyle(SenkoColor.ember)
+                }
+                .accessibilityIdentifier("People chat ask Senko")),
             trailing: AnyView(ComposerSendButton(state: .send(enabled: canSend), sendID: "People chat send",
                                                  onSend: send, onStop: {})))
             .modifier(ComposerSurface())
             .frame(maxWidth: OfficeLayout.listMaxWidth)
             .padding(.horizontal, SenkoSpace.s12).padding(.bottom, SenkoSpace.s8)
+    }
+}
+
+/// Senko at work for the person who asked, drawn as any Senko chat draws a reply in progress (its thinking, tool rows
+/// and words). On their phone only: nothing of it is posted.
+struct PeopleChatSenkoRun: View {
+    @ObservedObject var message: ChatMessage
+    /// The run's own chat model: the tool rows read it, as they do in a Senko chat.
+    let model: AIChatViewModel
+    /// The run grew: the list keeps its end in view.
+    let grew: () -> Void
+    @State private var detail: AssistantBlock?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            Label("Only you see this", systemImage: "lock").senkoType(.caption, emphasis: true)
+                .foregroundStyle(SenkoColor.secondary)
+            ForEach(message.blocks) { block in
+                AssistantBlockView(block: block, message: message, isActiveMessage: true, detailBlock: $detail)
+            }
+        }
+        .padding(SenkoSpace.s12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .senkoCard()
+        .padding(.top, SenkoSpace.s12)
+        .environmentObject(model)
+        .environment(\.chatSessionId, model.sessionId)
+        .accessibilityIdentifier("People chat Senko run")
+        .onAppear(perform: grew)
+        .onChange(of: message.blocks.count) { _, _ in grew() }
+    }
+}
+
+/// The pictures and files a Senko answer carries. Each is read from the server once, by people in the chat only.
+/// A picture opens large; a file opens in the app's own preview.
+struct PeopleChatAnswerFiles: View {
+    let chatID: String
+    let files: [PeopleChatFile]
+    let store: PeopleChatStore
+    @State private var picture: URL?
+    @State private var document: URL?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            ForEach(files.filter(\.isPicture)) { file in
+                PeopleChatAnswerPicture(chatID: chatID, file: file, store: store) { picture = $0 }
+            }
+            ForEach(files.filter { !$0.isPicture }) { file in
+                PeopleChatFileTile(file: file) {
+                    Task { document = await store.localFile(chat: chatID, file: file) }
+                }
+            }
+        }
+        .fullScreenCover(item: $picture) { SenkoImageFilePreviewView(fileURL: $0) }
+        .sheet(item: $document) { SenkoDocumentPreviewView(fileURL: $0) }
+    }
+}
+
+/// One picture of an answer, drawn once it is on this phone.
+struct PeopleChatAnswerPicture: View {
+    let chatID: String
+    let file: PeopleChatFile
+    let store: PeopleChatStore
+    let open: (URL) -> Void
+    @State private var image: UIImage?
+    @State private var url: URL?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let image, let url {
+                Button { open(url) } label: {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: SenkoRadius.md, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: file.name))
+                .accessibilityIdentifier("People chat answer picture")
+            } else if failed {
+                // It could not be read: the tile tries again.
+                PeopleChatFileTile(file: file) { Task { await load() } }
+            } else {
+                RoundedRectangle(cornerRadius: SenkoRadius.md, style: .continuous).fill(SenkoColor.surface)
+                    .frame(maxWidth: .infinity).frame(height: SenkoSpace.s32 * 4)
+            }
+        }
+        .task(id: file.id) { await load() }
+    }
+
+    private func load() async {
+        failed = false
+        guard let kept = await store.localFile(chat: chatID, file: file) else { failed = true; return }
+        let drawn = await Task.detached(priority: .userInitiated) {
+            (try? Data(contentsOf: kept)).flatMap { downsampleImageData($0) }
+        }.value
+        guard let drawn else { failed = true; return }
+        url = kept
+        image = drawn
+    }
+}
+
+/// One file of an answer: what it is called and how large it is.
+struct PeopleChatFileTile: View {
+    let file: PeopleChatFile
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: SenkoSpace.s12) {
+                Image(systemName: AttachmentFileIcon.symbol(forFileName: file.name)).senkoIcon(SenkoIconSize.inline)
+                    .foregroundStyle(SenkoColor.secondary).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: SenkoSpace.s2) {
+                    Text(verbatim: file.name).senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.ink).lineLimit(1)
+                    Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(file.size), countStyle: .file))
+                        .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(SenkoSpace.s12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .senkoCard()
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("People chat answer file")
     }
 }
 
@@ -220,8 +387,11 @@ struct PeopleChatMessageRow: View {
     let chat: PeopleChat?
     /// The first of a run from one person: it carries the name and the picture.
     let startsRun: Bool
+    /// Reads the files an answer carries. Nil: they are not drawn.
+    var store: PeopleChatStore?
 
     private var sender: PeopleChatMember? { chat?.member(message.sender) }
+    private var names: [String] { chat?.members.map(\.name) ?? [] }
     private var mine: Bool { sender?.isYou ?? false }
 
     var body: some View {
@@ -241,7 +411,7 @@ struct PeopleChatMessageRow: View {
     }
 
     private var own: some View {
-        PeopleChatBubbleText(text: message.text, fill: ChatColors.userBubble)
+        PeopleChatBubbleText(text: message.text, fill: ChatColors.userBubble, names: names)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .padding(.leading, SenkoSpace.s32 + SenkoSpace.s16)
             .padding(.top, startsRun ? SenkoSpace.s12 : SenkoSpace.s4)
@@ -260,7 +430,7 @@ struct PeopleChatMessageRow: View {
                     Text(verbatim: sender?.name ?? AppLocalized("Someone who left"))
                         .senkoType(.caption, emphasis: true).foregroundStyle(SenkoColor.secondary)
                 }
-                PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface)
+                PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface, names: names)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -282,8 +452,8 @@ struct PeopleChatMessageRow: View {
         return answer
     }
 
-    /// Senko's answer, posted by the phone of the person who asked. Only its text is drawn: cards from other people's
-    /// phones are not shown until each card type is checked as safe to show.
+    /// Senko's answer, posted by the phone of the person who asked: its text, and the cards that only draw what is
+    /// written in them (`PeopleChatSenko.cardLanguages`). Pictures stay as their words.
     private var senko: some View {
         VStack(alignment: .leading, spacing: SenkoSpace.s8) {
             HStack(spacing: SenkoSpace.s8) {
@@ -293,14 +463,16 @@ struct PeopleChatMessageRow: View {
                     Text("asked by \(sender.name)").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 }
             }
-            Text(Self.answer(message.text)).senkoType(.body).foregroundStyle(SenkoColor.ink)
-                .tint(SenkoColor.ember)
-                .textSelection(.enabled)
+            // The chat's own answer text, with the cards an answer may carry to other phones.
+            SelectableMarkdownView(markdown: PeopleChatSenko.shareable(message.text, cards: PeopleChatSenko.knownCards))
                 .fixedSize(horizontal: false, vertical: true)
                 // Another person's phone wrote this: only web links open.
                 .environment(\.openURL, OpenURLAction { url in
                     ["http", "https"].contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded
                 })
+            if let store, let chat, let files = message.files, !files.isEmpty {
+                PeopleChatAnswerFiles(chatID: chat.id, files: files, store: store)
+            }
         }
         .padding(SenkoSpace.s14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -314,10 +486,23 @@ struct PeopleChatMessageRow: View {
 struct PeopleChatBubbleText: View {
     let text: String
     let fill: Color
+    /// The chat's people: "@" and one of their names, or "@senko", is drawn in bold.
+    var names: [String] = []
+
+    /// The words as written, with who is called in bold. Nothing else in them is read as formatting.
+    private var words: AttributedString {
+        var words = AttributedString(text)
+        for mention in PeopleChatSenko.mentions(in: text, names: names) {
+            guard let from = AttributedString.Index(mention.lowerBound, within: words),
+                  let to = AttributedString.Index(mention.upperBound, within: words) else { continue }
+            words[from..<to].inlinePresentationIntent = .stronglyEmphasized
+        }
+        return words
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: SenkoRadius.lg, style: .continuous)
-        Text(verbatim: text).senkoType(.body).foregroundStyle(SenkoColor.ink)
+        Text(words).senkoType(.body).foregroundStyle(SenkoColor.ink)
             .readsInOwnDirection(text)
             .textSelection(.enabled)
             .padding(.horizontal, SenkoSpace.s14).padding(.vertical, SenkoSpace.s10)
@@ -329,12 +514,13 @@ struct PeopleChatBubbleText: View {
 /// A message on its way, or one that did not get through.
 struct PeopleChatOutgoingRow: View {
     let item: PeopleChatOutgoing
+    var names: [String] = []
     let retry: () -> Void
     let discard: () -> Void
 
     var body: some View {
         VStack(alignment: .trailing, spacing: SenkoSpace.s4) {
-            PeopleChatBubbleText(text: item.text, fill: ChatColors.userBubble)
+            PeopleChatBubbleText(text: item.text, fill: ChatColors.userBubble, names: names)
                 .opacity(item.failed ? 1 : SenkoOpacity.disabled)
             if item.failed {
                 HStack(spacing: SenkoSpace.s8) {

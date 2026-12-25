@@ -1,5 +1,6 @@
 package com.usesenko.app.peoplechat
 
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -32,7 +33,12 @@ interface PeopleChatService {
     suspend fun inviteLife(chat: String): Int
     suspend fun preview(code: String): PeopleChatInvitePreview
     suspend fun join(code: String, name: String?, cat: String?): PeopleChat
-    suspend fun send(chat: String, clientId: UUID, text: String): PeopleChatMessage
+    /** [files]: ids of this person's uploads the message carries (a Senko answer only). */
+    suspend fun send(chat: String, clientId: UUID, kind: String, text: String, files: List<String> = emptyList()): PeopleChatMessage
+    /** Keeps [file] on the server for a message of [chat] to carry. */
+    suspend fun upload(chat: String, name: String, mime: String, file: File): PeopleChatFile
+    /** Writes a file of [chat] to [into]. Only people in the chat can read it. */
+    suspend fun download(chat: String, file: String, into: File)
     suspend fun messages(chat: String, after: Int?, before: Int?, limit: Int): PeopleChatPage
     suspend fun read(chat: String, seq: Int)
     suspend fun activity(chat: String, state: PeopleChatActivity)
@@ -46,6 +52,10 @@ internal class PeopleChatReply(val status: Int, val body: String)
 internal interface PeopleChatTransport {
     /** Null means no reply at all: offline, timed out, or no Senko session. */
     suspend fun send(method: String, path: String, body: JSONObject?): PeopleChatReply?
+    /** Sends [file] as the whole body. */
+    suspend fun upload(path: String, mime: String, file: File): PeopleChatReply?
+    /** Writes the answer's bytes to [into]; a refusal comes back with its body and writes nothing. */
+    suspend fun download(path: String, into: File): PeopleChatReply?
     /** The lines of a streamed answer. Fails with [PeopleChatException] when the server refuses. */
     fun lines(path: String): Flow<String>
 }
@@ -64,9 +74,19 @@ internal class PeopleChatBackend(private val transport: PeopleChatTransport) : P
     override suspend fun preview(code: String) = PeopleChatJson.preview(call("POST", "/v1/chats/invites/preview", body("code" to code)))
     override suspend fun join(code: String, name: String?, cat: String?) =
         PeopleChatJson.chat(call("POST", "/v1/chats/join", body("code" to code, "name" to name, "cat" to cat)))
-    override suspend fun send(chat: String, clientId: UUID, text: String) = PeopleChatJson.message(
-        call("POST", "/v1/chats/$chat/messages", body("client_id" to clientId.toString(), "kind" to "text", "text" to text)),
+    override suspend fun send(chat: String, clientId: UUID, kind: String, text: String, files: List<String>) = PeopleChatJson.message(
+        call("POST", "/v1/chats/$chat/messages", body("client_id" to clientId.toString(), "kind" to kind, "text" to text).apply {
+            if (files.isNotEmpty()) put("files", org.json.JSONArray(files))
+        }),
     )
+    override suspend fun upload(chat: String, name: String, mime: String, file: File): PeopleChatFile {
+        val path = "/v1/chats/$chat/files?name=" + java.net.URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        return PeopleChatJson.file(read(transport.upload(path, mime, file)))
+    }
+    override suspend fun download(chat: String, file: String, into: File) {
+        val reply = transport.download("/v1/chats/$chat/files/$file", into) ?: throw PeopleChatException.unavailable()
+        if (reply.status !in 200..299) throw refusal(reply)
+    }
     override suspend fun messages(chat: String, after: Int?, before: Int?, limit: Int): PeopleChatPage {
         val query = listOfNotNull("limit=$limit", after?.let { "after=$it" }, before?.let { "before=$it" }).joinToString("&")
         return PeopleChatJson.page(call("GET", "/v1/chats/$chat/messages?$query"))
@@ -84,8 +104,10 @@ internal class PeopleChatBackend(private val transport: PeopleChatTransport) : P
     /** A JSON body from the values that are set. */
     private fun body(vararg fields: Pair<String, String?>) = JSONObject().apply { fields.forEach { (key, value) -> if (value != null) put(key, value) } }
 
-    private suspend fun call(method: String, path: String, body: JSONObject? = null): JSONObject {
-        val reply = transport.send(method, path, body) ?: throw PeopleChatException.unavailable()
+    private suspend fun call(method: String, path: String, body: JSONObject? = null): JSONObject = read(transport.send(method, path, body))
+
+    private fun read(answer: PeopleChatReply?): JSONObject {
+        val reply = answer ?: throw PeopleChatException.unavailable()
         if (reply.status !in 200..299) throw refusal(reply)
         if (reply.body.isBlank()) return JSONObject()
         return try { JSONObject(reply.body) } catch (error: CancellationException) { throw error } catch (_: Exception) {

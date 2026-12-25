@@ -24,8 +24,6 @@ data class SenkoIdentityPalette(
 
 private val DayIdentity = SenkoPaletteDay.let { SenkoIdentityPalette(it.sage, it.lilac, it.peach, it.sand) }
 
-private val NightIdentity = SenkoPaletteNight.let { SenkoIdentityPalette(it.sage, it.lilac, it.peach, it.sand) }
-
 internal val DayScheme = lightColorScheme(
     background = Color(0xFFF7F3E9),
     onBackground = Color(0xFF332F27),
@@ -168,17 +166,19 @@ fun senkoAppDarkTheme(): Boolean {
 fun SenkoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     fontScale: Float = 1f,
+    theme: SenkoAppTheme = senkoAppTheme(),
     content: @Composable () -> Unit,
 ) {
+    val colors = themeColors(theme, darkTheme)
     CompositionLocalProvider(
-        LocalChatPalette provides if (darkTheme) DarkChatPalette else LightChatPalette,
-        LocalSenkoIdentity provides if (darkTheme) NightIdentity else DayIdentity,
-        LocalSenkoPalette provides if (darkTheme) SenkoPaletteNight else SenkoPaletteDay,
+        LocalChatPalette provides colors.chat,
+        LocalSenkoIdentity provides colors.identity,
+        LocalSenkoPalette provides colors.palette,
         LocalReduceMotion provides rememberReduceMotion(),
         LocalSenkoTextScale provides fontScale,
     ) {
         MaterialTheme(
-            colorScheme = if (darkTheme) NightScheme else DayScheme,
+            colorScheme = colors.scheme,
             typography = typographyAtScale(fontScale),
             shapes = ThemeShapes,
             content = content,

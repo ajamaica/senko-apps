@@ -55,7 +55,25 @@
     <string name="people_chat_senko_working">Senkoが%1$sさんの依頼に対応中…</string>
     <string name="people_chat_typing">%1$sさんが入力中…</string>
     <string name="people_chat_several_typing">複数の人が入力中…</string>
-    <string name="people_chat_message_everyone">全員にメッセージ…</string>
+    <string name="people_chat_message_everyone">全員にメッセージ、または@senko…</string>
+    <string name="people_chat_ask_senko">Senkoに質問</string>
+    <string name="people_chat_senko_working_you">Senkoがあなたの依頼に対応中…</string>
+    <string name="people_chat_senko_stop">停止</string>
+    <string name="people_chat_senko_only_you">あなただけに表示されます</string>
+    <string name="people_chat_senko_dismiss">閉じる</string>
+    <string name="people_chat_senko_busy">Senkoは前回の依頼にまだ対応中です。</string>
+    <string name="people_chat_senko_failed">Senkoはこの依頼を完了できませんでした。</string>
+    <string name="people_chat_senko_allowance">Senkoの残高を使い切ったため、何も投稿されませんでした。</string>
+    <string name="people_chat_senko_unavailable">現在このスマートフォンではSenkoを利用できないため、何も投稿されませんでした。</string>
+    <string name="people_chat_senko_not_posted">Senkoの回答を投稿できませんでした。接続を確認して、もう一度質問してください。</string>
+    <string name="people_chat_senko_allow_title">グループチャットのために、Senkoにこの操作を許可しますか？</string>
+    <string name="people_chat_senko_allow_detail">Senkoは、あなたが許可したときだけあなたのデータを使います。回答はチャットの全員に投稿されます。</string>
+    <string name="people_chat_senko_tool_command">コマンドを実行</string>
+    <string name="people_chat_senko_tool_read">ファイルを読み取る</string>
+    <string name="people_chat_senko_tool_change">ファイルを変更</string>
+    <string name="people_chat_senko_tool_browser">ブラウザを使用</string>
+    <string name="people_chat_senko_tool_picture">画像を見る</string>
+    <string name="people_chat_senko_tool_memory">あなたのメモリを使用</string>
     <string name="people_chat_someone_left">退出した人</string>
     <string name="people_chat_asked_by">%1$sさんの質問</string>
     <string name="people_chat_not_sent">未送信</string>
@@ -79,4 +97,6 @@
     <string name="people_chat_edit_profile">プロフィールを編集</string>
     <string name="people_chat_new_link_note">新しいリンクを作ると、このリンクは使えなくなります。</string>
     <string name="people_chat_name_change_help">チャットの誰でも変更できます。</string>
+    <string name="people_chat_senko_share_title">グループチャットに共有しますか？</string>
+    <string name="people_chat_senko_share_detail">チャットの全員が開けるようになります。</string>
 </resources>

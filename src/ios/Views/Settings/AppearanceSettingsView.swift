@@ -190,9 +190,66 @@ private struct SteppedTrack: View {
     }
 }
 
+/// The colour themes as tiles. Each tile is drawn in its own theme's colours, whichever theme is chosen.
+private struct ColorThemePicker: View {
+    let selected: SenkoAppTheme
+    let columns: Int
+    let select: (SenkoAppTheme) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: SenkoSpace.s8), count: columns), spacing: SenkoSpace.s8) {
+            ForEach(SenkoAppTheme.allCases) { theme in
+                let isSelected = theme == selected
+                Button { select(theme) } label: {
+                    VStack(spacing: SenkoSpace.s8) {
+                        swatch(theme)
+                        // A proper name: the same in every language.
+                        Text(verbatim: theme.name)
+                            .senkoType(.micro, emphasis: isSelected)
+                            .foregroundStyle(isSelected ? SenkoColor.ember : SenkoColor.ink)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(SenkoSpace.s8)
+                    .background(SenkoColor.surface, in: RoundedRectangle(cornerRadius: SenkoRadius.md))
+                    .overlay(RoundedRectangle(cornerRadius: SenkoRadius.md).strokeBorder(
+                        isSelected ? SenkoColor.ember : SenkoColor.line,
+                        lineWidth: isSelected ? SenkoBorder.strong : SenkoBorder.regular))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: theme.name))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .accessibilityIdentifier("appearance.colorTheme.\(theme.rawValue)")
+            }
+        }
+        .padding(.vertical, SenkoSpace.s4)
+    }
+
+    /// A small page in the theme: its canvas, a card on it, a line of text and the accent.
+    private func swatch(_ theme: SenkoAppTheme) -> some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s6) {
+            Capsule().fill(SenkoColor.preview("ink", in: theme))
+                .frame(width: SenkoSpace.s32, height: SenkoSpace.s4)
+            Capsule().fill(SenkoColor.preview("ember", in: theme))
+                .frame(width: SenkoSpace.s20, height: SenkoSpace.s8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(SenkoSpace.s8)
+        .background(SenkoColor.preview("surface", in: theme), in: RoundedRectangle(cornerRadius: SenkoRadius.xs))
+        .overlay(RoundedRectangle(cornerRadius: SenkoRadius.xs)
+            .strokeBorder(SenkoColor.preview("line", in: theme), lineWidth: SenkoBorder.regular))
+        .padding(SenkoSpace.s8)
+        .background(SenkoColor.preview("paper", in: theme), in: RoundedRectangle(cornerRadius: SenkoRadius.sm))
+        .overlay(RoundedRectangle(cornerRadius: SenkoRadius.sm)
+            .strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular))
+        .accessibilityHidden(true)
+    }
+}
+
 struct AppearanceSettingsView: View {
     @AppStorage("appearanceMode") private var appearanceMode: Int = 0
     @AppStorage("appIconMode") private var appIconMode: Int = 0
+    @AppStorage(SenkoAppTheme.defaultsKey) private var colorTheme: Int = 0
     @AppStorage("appLanguage") private var appLanguage: String = ""
     @AppStorage(SenkoMascotStore.enabledKey) private var showMascot = true
     @ObservedObject private var fontSettings: FontSettings
@@ -207,6 +264,7 @@ struct AppearanceSettingsView: View {
     init(adapter: AppearanceSettingsAdapter) {
         _appearanceMode = AppStorage(wrappedValue: 0, "appearanceMode", store: adapter.defaults)
         _appIconMode = AppStorage(wrappedValue: 0, "appIconMode", store: adapter.defaults)
+        _colorTheme = AppStorage(wrappedValue: 0, SenkoAppTheme.defaultsKey, store: adapter.defaults)
         _appLanguage = AppStorage(wrappedValue: "", "appLanguage", store: adapter.defaults)
         _showMascot = AppStorage(wrappedValue: true, SenkoMascotStore.enabledKey, store: adapter.defaults)
         _fontSettings = ObservedObject(wrappedValue: adapter.fonts)
@@ -238,6 +296,10 @@ struct AppearanceSettingsView: View {
                 .pickerStyle(.segmented)
                 .frame(minHeight: 48)
 
+                ColorThemePicker(selected: SenkoAppTheme(rawValue: colorTheme) ?? .senko,
+                                 columns: typeSize.isAccessibilitySize ? 1 : SenkoAppTheme.allCases.count) {
+                    model.selectColorTheme($0)
+                }
             } header: {
                 Text("Theme")
             } footer: {

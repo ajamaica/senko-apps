@@ -120,7 +120,7 @@ class CodeHiddenTest {
             assertEquals("the line once", 2, full.split(codeLine).size)
             assertEquals("the machines line once", 2, full.split(machinesLine).size)
             assertEquals(SystemPromptText.base(memory, code = false), full.replace(codeLine + machinesLine, ""))
-            assertTrue("after the Images inspection line", full.contains("save back automatically in the batch.\n$codeLine$machinesLine- senko-docs"))
+            assertTrue("after the Images line", full.contains("editable text. Paste the returned card exactly.\n$codeLine$machinesLine- senko-docs"))
             assertFalse("a Code conversation never hears of it", SystemPromptText.codeConversationBase().contains("senko-machines"))
         }
         assertEquals(appsLineToday.replace("senko-videos (video editing).", "senko-videos (video editing), senko-code (code projects), senko-machines (the user's build machines)."),

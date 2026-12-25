@@ -33,10 +33,15 @@ class PeopleChatStoreTest {
             failing?.let { throw it }
             return inner.chats()
         }
-        override suspend fun send(chat: String, clientId: UUID, text: String): PeopleChatMessage {
+        var failUploads = 0
+        override suspend fun send(chat: String, clientId: UUID, kind: String, text: String, files: List<String>): PeopleChatMessage {
             sends += clientId
             if (failSends) throw PeopleChatException.unavailable()
-            return inner.send(chat, clientId, text)
+            return inner.send(chat, clientId, kind, text, files)
+        }
+        override suspend fun upload(chat: String, name: String, mime: String, file: java.io.File): PeopleChatFile {
+            if (failUploads-- > 0) throw PeopleChatException.unavailable()
+            return inner.upload(chat, name, mime, file)
         }
         var readDelay = 0L
         override suspend fun read(chat: String, seq: Int) {
@@ -54,9 +59,215 @@ class PeopleChatStoreTest {
 
     private val trip = PeopleChatFixture.TRIP_ID
 
-    private fun TestScope.world(saved: Saved = Saved(), prepare: (Server) -> Unit = {}): Pair<PeopleChatStore, Server> {
+    private fun TestScope.world(
+        saved: Saved = Saved(), senko: PeopleChatSenkoRunner? = null, prepare: (Server) -> Unit = {},
+    ): Pair<PeopleChatStore, Server> {
         val server = Server(PeopleChatFixture { testScheduler.currentTime + 1_000_000_000L }).also(prepare)
-        return PeopleChatStore(server, backgroundScope, saved) { testScheduler.currentTime } to server
+        return PeopleChatStore(server, backgroundScope, saved, { testScheduler.currentTime }, senko) to server
+    }
+
+    private suspend fun TestScope.opened(senko: PeopleChatSenkoRunner): Pair<PeopleChatStore, Server> {
+        val world = world(senko = senko)
+        world.first.start()
+        runCurrent()
+        world.first.show(trip)
+        runCurrent()
+        return world
+    }
+
+    @Test fun `only a mention with a request calls senko`() {
+        assertEquals("what's the weather on Saturday?", PeopleChatSenko.request("@senko what's the weather on Saturday?"))
+        assertEquals("Can you check, , when the ferry leaves", PeopleChatSenko.request("Can you check, @Senko, when the ferry leaves"))
+        for (text in listOf("@senko", "  @SENKO  ", "ask senko", "mail me@senko.computer", "@senkoish idea", "@@senko hi")) {
+            assertNull(text, PeopleChatSenko.request(text))
+        }
+        assertEquals(PeopleChatSenko.ANSWER_LENGTH, PeopleChatSenko.posted("a".repeat(9000)).length)
+        assertTrue(PeopleChatSenko.runsAnotherModel("shell_execute", "{\"command\":\"senko-model-use list\"}"))
+        assertFalse(PeopleChatSenko.runsAnotherModel("shell_execute", "{\"command\":\"ls\"}"))
+    }
+
+    @Test fun `senko is told the chat, its people and all its messages`() {
+        val me = PeopleChatMember("a", "Maple Whiskers", "sage-ginger", true)
+        val chat = PeopleChat("c", "Annecy", "a", null, listOf(me, PeopleChatMember("b", "Juniper Paws", "lilac-grey")))
+        fun text(seq: Int, sender: String, words: String) = PeopleChatMessage("m$seq", seq, PeopleChatMessage.KIND_TEXT, sender, words)
+        val few = (1..60).map { text(it, if (it % 2 == 0) "a" else "b", "message $it") }
+        val context = PeopleChatSenko.context(few, chat, 61)
+        assertTrue(context.startsWith("This group chat is named \"Annecy\". The people in it: Maple Whiskers (the user of this phone, who called you), Juniper Paws."))
+        assertTrue(context.contains("All its messages before the request, oldest first:"))
+        assertEquals(60, context.lines().count { it.contains(": message ") })
+        assertTrue(PeopleChatSenko.context(emptyList(), chat.copy(title = null), 1).contains("has no name"))
+        assertTrue(PeopleChatSenko.context(emptyList(), chat, 1).endsWith("Nothing was written in it before the request."))
+        // A chat longer than the room for it keeps its newest messages.
+        val long = (1..20).map { text(it, "b", "$it " + "x".repeat(7990)) }
+        val cut = PeopleChatSenko.context(long, chat, 21)
+        assertTrue(cut.contains("older ones are left out"))
+        assertTrue(cut.contains("Juniper Paws: 20 x"))
+        assertFalse(cut.contains("Juniper Paws: 1 x"))
+        assertTrue(cut.length < PeopleChatSenko.CONTEXT_LENGTH + 500)
+    }
+
+    @Test fun `an answer's pictures and files are sent with it and then removed from this phone`() = runTest {
+        val folder = java.nio.file.Files.createTempDirectory("answer").toFile()
+        val map = java.io.File(folder, "map.png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val plan = java.io.File(folder, "plan.pdf").apply { writeBytes(byteArrayOf(4, 5)) }
+        val lost = java.io.File(folder, "lost.txt").apply { writeBytes(byteArrayOf(6)) }
+        val senko = PeopleChatFixtureSenko(thinksMs = 100, outcome = PeopleChatSenkoOutcome.Answer("Here you go.", listOf(
+            PeopleChatSenkoFile("map.png", "image/png", map), PeopleChatSenkoFile("lost.txt", "text/plain", lost),
+            PeopleChatSenkoFile("plan.pdf", "application/pdf", plan),
+        )))
+        val (store, server) = opened(senko)
+        store.send("@senko share the plan", trip)
+        runCurrent()
+        advanceTimeBy(100)
+        runCurrent()
+        val answer = store.now.messages.getValue(trip).last()
+        assertEquals("senko", answer.kind)
+        assertEquals(listOf("map.png", "lost.txt", "plan.pdf"), answer.files.map { it.name })
+        assertTrue(answer.files.first().isPicture)
+        assertFalse(answer.files.last().isPicture)
+        assertFalse(map.exists() || plan.exists() || lost.exists())
+        folder.deleteRecursively()
+    }
+
+    @Test fun `a file that cannot be sent is left out of the answer`() = runTest {
+        val folder = java.nio.file.Files.createTempDirectory("answer").toFile()
+        val map = java.io.File(folder, "map.png").apply { writeBytes(byteArrayOf(1)) }
+        val plan = java.io.File(folder, "plan.pdf").apply { writeBytes(byteArrayOf(2)) }
+        val senko = PeopleChatFixtureSenko(thinksMs = 100, outcome = PeopleChatSenkoOutcome.Answer("Here.", listOf(
+            PeopleChatSenkoFile("map.png", "image/png", map), PeopleChatSenkoFile("plan.pdf", "application/pdf", plan),
+        )))
+        val (store, server) = opened(senko)
+        server.failUploads = 2
+        store.send("@senko share", trip)
+        advanceTimeBy(200)
+        runCurrent()
+        val answer = store.now.messages.getValue(trip).last()
+        assertEquals(listOf("plan.pdf"), answer.files.map { it.name })
+        assertEquals("Here.", answer.text)
+        folder.deleteRecursively()
+    }
+
+    @Test fun `what an answer points at on this phone is found and taken out of its words`() {
+        val answer = "Map: ![the lake](senko://attachments/lake%20map.png) and [plan.pdf](senko://workspace/plan.pdf), see [site](https://example.com) ![x](https://a/b.png) ![the lake](senko://attachments/lake%20map.png)"
+        val found = PeopleChatSenko.references(answer)
+        assertEquals(listOf("senko://attachments/lake%20map.png", "senko://workspace/plan.pdf"), found.map { it.url })
+        assertEquals(listOf(true, false), found.map { it.picture })
+        assertEquals(
+            "Map:  and plan.pdf, see [site](https://example.com) ![x](https://a/b.png) ",
+            PeopleChatSenko.withoutReferences(answer, found.map { it.url }.toSet()),
+        )
+        // Not shared: the words stay, the pointer into this phone goes.
+        assertEquals("![a](senko://x/y.png) [b](senko://x/z)".let { PeopleChatSenko.withoutReferences(it, emptySet()) }, "a b")
+    }
+
+    @Test fun `a message's files are read from the server once and kept under a safe name`() = runTest {
+        val folder = java.nio.file.Files.createTempDirectory("kept").toFile()
+        val inner = PeopleChatFixture { testScheduler.currentTime }
+        val source = java.io.File(folder, "source").apply { writeBytes(byteArrayOf(9, 9)) }
+        val file = inner.upload(trip, "../../evil/na\\me.png", "image/png", source)
+        val store = PeopleChatStore(inner, backgroundScope, object : PeopleChatSaved { override var available = true }, { testScheduler.currentTime }, files = folder)
+        val kept = store.localFile(trip, file)!!
+        assertTrue(kept.canonicalPath.startsWith(java.io.File(folder, "$trip/${file.id}").canonicalPath))
+        assertEquals(listOf<Byte>(9, 9), kept.readBytes().toList())
+        inner.uploads.clear()
+        assertEquals(kept, store.localFile(trip, file))
+        assertNull(store.localFile(trip, file.copy(id = "../x")))
+        assertNull(store.localFile("no-such-chat", file.copy(id = "other")))
+        folder.deleteRecursively()
+    }
+
+    @Test fun `senko and people called with an at sign are found`() {
+        val names = listOf("Juniper Paws", "Juniper", "Pepper Socks")
+        fun found(text: String) = PeopleChatSenko.mentions(text, names).map { text.substring(it) }
+        assertEquals(listOf("@senko", "@juniper paws", "@Pepper Socks"), found("@senko and @juniper paws, see @Pepper Socks!"))
+        assertEquals(listOf("@Juniper"), found("@Juniper said hi"))
+        assertEquals(emptyList<String>(), found("mail me@senko.computer, @Junipers, @@senko, @nobody"))
+        assertEquals(emptyList<String>(), found("@"))
+    }
+
+    @Test fun `an answer keeps only cards that draw what is written in them`() {
+        val cards = setOf("table", "home", "artifact", "weather")
+        val answer = "Here:\n```table\n{\"columns\":[\"a\"]}\n```\n```home\n{\"x\":1}\n```\nand ![a cat](https://example.com/c.png) plus\n```kotlin\nval a = 1\n```\n~~~artifact\n{}\n~~~\nend"
+        val shared = PeopleChatSenko.shareable(answer, cards)
+        assertTrue(shared.contains("```table\n{\"columns\":[\"a\"]}\n```"))
+        assertTrue(shared.contains("```kotlin\nval a = 1\n```"))
+        assertFalse(shared.contains("home"))
+        assertFalse(shared.contains("artifact"))
+        assertFalse(shared.contains("example.com"))
+        assertTrue(shared.contains("and a cat plus"))
+        val pieces = PeopleChatSenko.pieces(answer, cards)
+        assertEquals(listOf("Words", "Card", "Words"), pieces.map { it::class.simpleName })
+        assertEquals(PeopleChatSenko.Piece.Card("table", "{\"columns\":[\"a\"]}"), pieces[1])
+        assertTrue((pieces[2] as PeopleChatSenko.Piece.Words).text.endsWith("end"))
+    }
+
+    @Test fun `what senko does is shown only while it runs and never posted`() = runTest {
+        val (store, _) = opened(PeopleChatFixtureSenko(thinksMs = 200))
+        store.send("@senko when should we leave?", trip)
+        runCurrent()
+        assertEquals(2, store.now.senkoRun[trip]?.toolBlocks?.size)
+        advanceTimeBy(300)
+        runCurrent()
+        assertNull(store.now.senkoRun[trip])
+        assertFalse(store.now.messages.getValue(trip).any { it.text.contains("calendar") })
+    }
+
+    @Test fun `calling senko posts the question then its answer`() = runTest {
+        val senko = PeopleChatFixtureSenko(thinksMs = 50)
+        val (store, server) = opened(senko)
+        store.send("@senko when should we leave?", trip)
+        runCurrent()
+        assertTrue(trip in store.now.senkoWorking)
+        assertEquals("when should we leave?", senko.requests.single().first)
+        assertFalse("the request is not its own context", senko.requests.single().second.contains("when should we leave?"))
+        assertTrue(senko.requests.single().second.contains("Juniper Paws: "))
+        assertTrue(PeopleChatActivity.Senko in server.activity)
+        advanceTimeBy(100)
+        runCurrent()
+        assertFalse(trip in store.now.senkoWorking)
+        val last = store.now.messages.getValue(trip).takeLast(2)
+        assertEquals(listOf("text", "senko"), last.map { it.kind })
+        assertEquals(store.now.chat(trip)?.me?.id, last.last().sender)
+        assertEquals(PeopleChatActivity.Idle, server.activity.last())
+        assertNull(store.now.senkoNotice[trip])
+    }
+
+    @Test fun `a message without the mention runs nothing`() = runTest {
+        val senko = PeopleChatFixtureSenko()
+        val (store, _) = opened(senko)
+        store.send("senko would know", trip)
+        runCurrent()
+        assertTrue(senko.requests.isEmpty())
+        assertFalse(trip in store.now.senkoWorking)
+    }
+
+    @Test fun `a used up allowance is told privately and nothing is posted`() = runTest {
+        val (store, _) = opened(PeopleChatFixtureSenko(PeopleChatSenkoOutcome.Allowance, thinksMs = 20))
+        store.send("@senko plan the day", trip)
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(PeopleChatSenkoNotice.Allowance, store.now.senkoNotice[trip])
+        assertEquals("text", store.now.messages.getValue(trip).last().kind)
+        assertFalse(trip in store.now.senkoWorking)
+        store.dismissSenkoNotice(trip)
+        assertNull(store.now.senkoNotice[trip])
+    }
+
+    @Test fun `one request at a time and a stopped run says senko could not finish`() = runTest {
+        val senko = PeopleChatFixtureSenko(thinksMs = 30_000)
+        val (store, _) = opened(senko)
+        store.send("@senko plan the day", trip)
+        runCurrent()
+        store.send("@senko and the evening", trip)
+        runCurrent()
+        assertEquals(PeopleChatSenkoNotice.Busy, store.now.senkoNotice[trip])
+        assertEquals(1, senko.requests.size)
+        store.stopSenko(trip)
+        runCurrent()
+        assertFalse(trip in store.now.senkoWorking)
+        val last = store.now.messages.getValue(trip).last()
+        assertTrue(last.isSenko)
+        assertEquals(senko.couldNotFinish, last.text)
     }
 
     private val PeopleChatStore.now get() = state.value
@@ -199,8 +410,8 @@ class PeopleChatStoreTest {
         store.start()
         runCurrent()
         store.show(trip)
-        val first = server.send(trip, UUID.randomUUID(), "nine")
-        val second = server.send(trip, UUID.randomUUID(), "ten")
+        val first = server.send(trip, UUID.randomUUID(), "text", "nine")
+        val second = server.send(trip, UUID.randomUUID(), "text", "ten")
         // Only the later one arrives on the stream.
         server.pushed.emit(PeopleChatStreamEvent("message", trip, second))
         runCurrent()

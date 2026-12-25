@@ -337,6 +337,10 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     var forcesNoModel = false
     var toolCallExecutorOverride: ToolCallExecuting?
     #endif
+    /// Asked before every tool call of this chat, whatever the person saved for that tool (a group chat's Senko run:
+    /// the answer goes to other people, so each use of the person's things is theirs to allow). False: the call is
+    /// refused and the model is told so. Nil (every other chat): no extra question.
+    var toolApproval: (@MainActor (_ name: String, _ arguments: [String: Any]) async -> Bool)?
     var intentRun: IntentAgentRun?
     var intentPersistenceTasks: [Task<Void, Never>] = []
     func flushIntentPersistence() async {

@@ -13,7 +13,7 @@ final class CodeHiddenTests: XCTestCase {
         "senko-debug", "senko-config", "senko-sessions-cli", "apple-speak", "ffmpeg", "senko-browser-use", "apple-player",
         "apple-location", "apple-weather", "apple-device", "senko-docs", "senko-images", "senko-sheets", "senko-wait",
         "senko-videos", "senko-slides", "apple-calendar", "apple-reminders", "apple-contacts", "apple-nfc", "apple-sensors",
-        "senko-publish",
+        "senko-publish", "senko-cards",
     ]
 
     /// Today's permission rows (name only; the characterization test pins the rest).
@@ -31,8 +31,8 @@ final class CodeHiddenTests: XCTestCase {
         "stock", "trip", "sense",
     ]
 
-    /// SHA-256 of today's "Native Apple framework tools" section of the full prompt (16,842 characters).
-    private let appleSectionToday = "2a9d3f2942ef8c705cc74cb53d0dac00073dd1ce735986f069eeb1664b666369"
+    /// SHA-256 of today's "Native Apple framework tools" section of the full prompt (9,185 characters).
+    private let appleSectionToday = "e920d952c3509c71cd50df93f70226a9532d989a464ec675d0bf0ac5370dcdc3"
 
     /// Today's apps line of the compact (downloaded model) prompt.
     private let appsLineToday = "Senko apps are commands for shell_execute: senko-docs (Word documents), senko-sheets (spreadsheets), senko-slides (presentations), senko-images (image editing), senko-videos (video editing), senko-wait (pause this chat and resume it later). Run one with --help before first use."

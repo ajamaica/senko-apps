@@ -305,6 +305,7 @@ class SenkoApp : Application(), ImageLoaderFactory {
         NativeOffloadServer.register("senko-sessions-cli", SessionsOffloadHandler(chatRepository))
         NativeOffloadServer.register("senko-scheduled", ScheduledTaskOffloadHandler(this))
         NativeOffloadServer.register("senko-wait", WaitOffloadHandler(this))
+        NativeOffloadServer.register("senko-cards", com.usesenko.app.sandbox.offload.CardsOffloadHandler())
         NativeOffloadServer.register("senko-images", ImagesOffloadHandler(this))
         com.usesenko.app.sandbox.offload.CodeOffloadHandler.register(com.usesenko.app.code.core.CodeFeature.isEnabled, this, NativeOffloadServer::register)
         com.usesenko.app.sandbox.offload.MachinesOffloadHandler.register(com.usesenko.app.code.core.CodeFeature.isEnabled, this, NativeOffloadServer::register)

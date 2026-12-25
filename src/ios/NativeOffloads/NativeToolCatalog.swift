@@ -58,6 +58,7 @@ enum NativeToolCatalog {
         (NFCTool.name, NFCTool.run),
         (SensorsTool.name, SensorsTool.run),
         (PublishTool.name, PublishTool.run),
+        (CardsTool.name, CardsTool.run),
     ]
 
     /// Cancel hooks for tools in `tools`: the guest's `kill` reaches them instead of

@@ -40,6 +40,31 @@ enum PublishTool {
         the app is ready to publish. Exit 4 (cancelled) means the person said no: do not try again
         unless they ask.
 
+        Later deploys of the same folder update the same address without a sheet. The folder must
+        be one app's own folder, not workspace itself and not a whole mount.
+
+        SERVER PART (optional, for data kept on the server and shared between visitors):
+          Add worker.js and senko.app.json, e.g. {"name":"Counter","durable_objects":["Counter"]}.
+          worker.js is one ES module of at most 1 MB. Its default export handles requests under
+          /api/; every other path serves the folder's files. Each class in durable_objects must be
+          exported and extend DurableObject, is bound as env.<ClassName> (so it cannot be named
+          ASSETS), and stores data with this.ctx.storage.sql:
+
+            import { DurableObject } from "cloudflare:workers";
+            export class Counter extends DurableObject {
+              constructor(ctx, env) { super(ctx, env); ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS hits (n INTEGER)"); }
+              add() { this.ctx.storage.sql.exec("INSERT INTO hits VALUES (1)"); return this.ctx.storage.sql.exec("SELECT COUNT(*) AS c FROM hits").one().c; }
+            }
+            export default { async fetch(request, env) { return Response.json({ hits: await env.Counter.get(env.Counter.idFromName("main")).add() }); } };
+
+          worker.js may contain the word `import` only as that single first line, nowhere else, not
+          even in comments or strings. Server code cannot call other sites (no fetch to the
+          internet from the Worker or a Durable Object; the page in the browser still can).
+          The server part cannot run on this phone, so test it published: deploy, open the URL
+          with browser_use, read `senko-publish errors <app>`, fix and deploy again.
+          --delete-class NAME removes a Durable Object class together with its stored data, so
+          ask the person first.
+
         EXAMPLES:
           senko-publish deploy /var/senko/workspace/trip
           senko-publish errors https://trip-planner-abc234.example

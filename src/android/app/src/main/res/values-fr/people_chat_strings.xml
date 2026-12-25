@@ -58,7 +58,25 @@
     <string name="people_chat_senko_working">Senko travaille pour %1$s…</string>
     <string name="people_chat_typing">%1$s écrit…</string>
     <string name="people_chat_several_typing">Plusieurs personnes écrivent…</string>
-    <string name="people_chat_message_everyone">Message à tout le monde…</string>
+    <string name="people_chat_message_everyone">Message à tout le monde, ou @senko…</string>
+    <string name="people_chat_ask_senko">Demander à Senko</string>
+    <string name="people_chat_senko_working_you">Senko travaille pour vous…</string>
+    <string name="people_chat_senko_stop">Arrêter</string>
+    <string name="people_chat_senko_only_you">Vous seul voyez ceci</string>
+    <string name="people_chat_senko_dismiss">Fermer</string>
+    <string name="people_chat_senko_busy">Senko travaille encore sur votre dernière demande.</string>
+    <string name="people_chat_senko_failed">Senko n’a pas pu terminer cette demande.</string>
+    <string name="people_chat_senko_allowance">Vous avez épuisé votre quota Senko : rien n’a été publié.</string>
+    <string name="people_chat_senko_unavailable">Senko n’est pas disponible sur ce téléphone pour le moment : rien n’a été publié.</string>
+    <string name="people_chat_senko_not_posted">La réponse de Senko n’a pas pu être publiée. Vérifiez votre connexion et redemandez.</string>
+    <string name="people_chat_senko_allow_title">Autoriser Senko à faire cela pour la conversation de groupe ?</string>
+    <string name="people_chat_senko_allow_detail">Senko n’utilise vos contenus que si vous l’y autorisez. Sa réponse est publiée pour tous les participants.</string>
+    <string name="people_chat_senko_tool_command">Exécuter une commande</string>
+    <string name="people_chat_senko_tool_read">Lire un fichier</string>
+    <string name="people_chat_senko_tool_change">Modifier un fichier</string>
+    <string name="people_chat_senko_tool_browser">Utiliser le navigateur</string>
+    <string name="people_chat_senko_tool_picture">Regarder une image</string>
+    <string name="people_chat_senko_tool_memory">Utiliser votre mémoire</string>
     <string name="people_chat_someone_left">Une personne partie</string>
     <string name="people_chat_asked_by">à la demande de %1$s</string>
     <string name="people_chat_not_sent">Non envoyé</string>
@@ -82,4 +100,6 @@
     <string name="people_chat_edit_profile">Modifier votre profil</string>
     <string name="people_chat_new_link_note">Un nouveau lien désactive celui-ci.</string>
     <string name="people_chat_name_change_help">Tout le monde dans la discussion peut le modifier.</string>
+    <string name="people_chat_senko_share_title">Partager avec la discussion de groupe ?</string>
+    <string name="people_chat_senko_share_detail">Toutes les personnes de la discussion pourront les ouvrir.</string>
 </resources>

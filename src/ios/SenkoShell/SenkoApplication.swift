@@ -8,6 +8,7 @@ import UIKit
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var share = ShareCoordinator.shared
     @AppStorage("appLanguage") private var language = ""
+    @AppStorage(SenkoAppTheme.defaultsKey) private var colorTheme = 0
     @Environment(\.scenePhase) private var phase
     static let processLaunchedAt = Date()
     #if DEBUG
@@ -40,6 +41,10 @@ import UIKit
         AppDirection.layoutDirection(appLanguage: language, shipsLocalization: AppDirection.shipsLocalization)
     }
 
+    /// A new language or colour theme rebuilds each window's views: text and resolved colours are not re-read
+    /// by views that are already on screen.
+    private var treeIdentity: String { "\(language)|\(colorTheme)" }
+
     var body: some Scene {
         WindowGroup("Senko", for: SenkoWindowRoute.self) { route in
             AppWindowRoot(windowRoute: route, share: share)
@@ -47,7 +52,7 @@ import UIKit
                 #if targetEnvironment(macCatalyst)
                 .textFieldStyle(.plain)
                 #endif
-                .id(language)
+                .id(treeIdentity)
                 .environment(\.locale, language.isEmpty ? .current : Locale(identifier: language))
                 .appDirection(Self.direction(for: language))
                 // At launch `apply` ran before this window's scene connected: give the scene its trait now (none while
@@ -80,7 +85,7 @@ import UIKit
                     #if targetEnvironment(macCatalyst)
                     .textFieldStyle(.plain)
                     #endif
-                    .id(language)
+                    .id(treeIdentity)
                     .environment(\.locale, language.isEmpty ? .current : Locale(identifier: language))
                     .appDirection(Self.direction(for: language))
             }

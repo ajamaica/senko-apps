@@ -83163,6 +83163,50 @@
         }
       }
     },
+    "Senko is working for you…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko is working for you…"
+          }
+        }
+      }
+    },
+    "Message everyone, or @senko…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Message everyone, or @senko…"
+          }
+        }
+      }
+    },
+    "Senko is still working on your last request." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko is still working on your last request."
+          }
+        }
+      }
+    },
+    "Senko couldn't finish this one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko couldn't finish this one."
+          }
+        }
+      }
+    },
     "The current URL will stop working. Services that use it must be updated." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -84160,6 +84204,171 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最多可建立 10 個 Webhook。"
+          }
+        }
+      }
+    },
+    "You've used up your Senko allowance, so nothing was posted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You've used up your Senko allowance, so nothing was posted."
+          }
+        }
+      }
+    },
+    "Senko isn't available on this phone right now, so nothing was posted." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko isn't available on this phone right now, so nothing was posted."
+          }
+        }
+      }
+    },
+    "Senko's answer couldn't be posted. Check your connection and ask again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko's answer couldn't be posted. Check your connection and ask again."
+          }
+        }
+      }
+    },
+    "Allow Senko to do this for the group chat?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Senko to do this for the group chat?"
+          }
+        }
+      }
+    },
+    "Senko uses your things only when you allow it. Its answer is posted to everyone in the chat." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko uses your things only when you allow it. Its answer is posted to everyone in the chat."
+          }
+        }
+      }
+    },
+    "Run a command" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Run a command"
+          }
+        }
+      }
+    },
+    "Read a file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Read a file"
+          }
+        }
+      }
+    },
+    "Change a file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change a file"
+          }
+        }
+      }
+    },
+    "Use the browser" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the browser"
+          }
+        }
+      }
+    },
+    "Look at a picture" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look at a picture"
+          }
+        }
+      }
+    },
+    "Use your memory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use your memory"
+          }
+        }
+      }
+    },
+    "Not allowed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not allowed"
+          }
+        }
+      }
+    },
+    "Only you see this" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only you see this"
+          }
+        }
+      }
+    },
+    "Share with the group chat?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share with the group chat?"
+          }
+        }
+      }
+    },
+    "Everyone in the chat will be able to open them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyone in the chat will be able to open them."
           }
         }
       }

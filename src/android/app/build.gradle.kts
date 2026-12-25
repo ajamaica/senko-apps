@@ -132,6 +132,8 @@ android {
         // Style token unit tests read /tokens.json (the shared Senko Style 1.0 file) from the classpath.
         getByName("test") {
             resources.srcDir(rootProject.file("../shared/style"))
+            // The colour themes (/themes.json), which live in this repository.
+            resources.srcDir(rootProject.file("../style"))
         }
         getByName("androidTest") {
             // Senko Docs editor tests read the shared fixtures and templates from the TEST APK.
