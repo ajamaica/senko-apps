@@ -36,10 +36,10 @@ struct PeopleChatPresentation: ViewModifier {
             .onAppear {
                 guard isTarget else { return }
                 #if DEBUG
-                switch PeopleChatLaunch.takeScreen("new", "join", "chat", "people", "invite", "profile") {
+                switch PeopleChatLaunch.takeScreen("new", "join", "chat", "people", "invite", "profile", "senko") {
                 case "new": store.route = .new
                 case "join": store.route = .join(code: PeopleChatFixture.inviteCode)
-                case "chat", "people", "invite", "profile": store.route = .chat(id: PeopleChatFixture.tripID)
+                case "chat", "people", "invite", "profile", "senko": store.route = .chat(id: PeopleChatFixture.tripID)
                 default: break
                 }
                 #endif
@@ -47,7 +47,7 @@ struct PeopleChatPresentation: ViewModifier {
     }
 }
 
-/// Home's group chat icon in the Ask box: two cats, quieter than the microphone beside it.
+/// Home's group chat icon in the Ask box: two cats, in the colour of the microphone beside it.
 struct PeopleChatHomeEntry: View {
     @ObservedObject var store: PeopleChatStore = .shared
 
@@ -59,7 +59,6 @@ struct PeopleChatHomeEntry: View {
                 Image("HomeGroupChat").renderingMode(.template).resizable().scaledToFit()
                     .frame(width: SenkoIconSize.large, height: SenkoIconSize.large)
                     .fixedSize()
-                    .foregroundStyle(SenkoColor.secondary)
             }
             .accessibilityIdentifier("Home group chat")
         }

@@ -17,6 +17,19 @@ struct PeopleChatMember: Codable, Identifiable, Equatable, Sendable {
     var isOnline: Bool { online ?? false }
 }
 
+/// A picture or file a Senko answer carries. Name and type come from the phone that sent it: shown, never trusted.
+struct PeopleChatFile: Codable, Identifiable, Equatable, Sendable {
+    static let pictures: Set<String> = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/heic"]
+
+    var id: String
+    var name: String
+    var mime: String
+    var size: Int
+
+    /// Drawn in the answer; anything else is a tile to open.
+    var isPicture: Bool { Self.pictures.contains(mime) }
+}
+
 struct PeopleChatMessage: Codable, Identifiable, Equatable, Sendable {
     enum Kind: String, Sendable { case text, senko, event }
 
@@ -27,6 +40,8 @@ struct PeopleChatMessage: Codable, Identifiable, Equatable, Sendable {
     var sender: String?
     var text: String
     var createdAt: String?
+    /// What a Senko answer carries. Missing from an older server.
+    var files: [PeopleChatFile]?
 
     var known: Kind? { Kind(rawValue: kind) }
     var date: Date? { createdAt.flatMap(PeopleChatDates.parse) }

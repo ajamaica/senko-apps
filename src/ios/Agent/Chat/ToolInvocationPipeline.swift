@@ -127,6 +127,11 @@ extension AIChatViewModel {
             let display = AppLocalized("Blocked invalid tool call")
             return await refuse(output, display: display, status: .failed(message: display))
         }
+        if let toolApproval, !(await toolApproval(call.name, arguments)) {
+            let output = "Error: The user did not allow this action, so it was not run. Do not try it again; answer without it, or say what you could not do." // l10n-ok: said to the model
+            let display = AppLocalized("Not allowed")
+            return await refuse(output, display: display, status: .failed(message: display))
+        }
         let serialized = JSONSerialization.isValidJSONObject(arguments)
             ? (try? JSONSerialization.data(withJSONObject: arguments)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}" : "{}"
         var result = InvocationResult()

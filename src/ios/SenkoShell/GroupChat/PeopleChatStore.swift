@@ -28,7 +28,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
 /// The app's group chats: the list, each open chat's messages, and the live stream that keeps both current. Group
 /// chats live on the server; nothing here is saved on the phone.
 @MainActor final class PeopleChatStore: ObservableObject {
-    static let shared = PeopleChatStore(service: PeopleChatLaunch.service)
+    static let shared = PeopleChatStore(service: PeopleChatLaunch.service, senko: PeopleChatLaunch.senko)
 
     static let pageSize = 50
     static let typingLife: Duration = .seconds(6)
@@ -51,6 +51,15 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     /// Links made in this run of the app, with when they stop working. A link cannot be read back from the server.
     private var invites: [String: (invite: PeopleChatInvite, ends: Date)] = [:]
 
+    /// Chats where Senko is working on this person's request right now.
+    @Published private(set) var senkoWorking: Set<String> = []
+    /// Chat id → what Senko has done so far for this person's request. Never sent anywhere: it can hold their data.
+    @Published private(set) var senkoRun: [String: PeopleChatSenkoLive] = [:]
+    /// Chat id → something only this person is told about their request (their allowance, Senko not being there).
+    @Published var senkoNotice: [String: String] = [:]
+    private var senkoRuns: [String: Task<Void, Never>] = [:]
+    private let senko: PeopleChatSenkoRunning?
+
     private let service: PeopleChatService
     private let defaults: UserDefaults
     private var streamTask: Task<Void, Never>?
@@ -61,8 +70,14 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     /// The chat on screen: its new messages are read as they arrive.
     private(set) var visibleChat: String?
 
-    init(service: PeopleChatService, defaults: UserDefaults = .standard) {
+    /// Where files read from the server are kept on this phone.
+    private let filesFolder: URL
+
+    init(service: PeopleChatService, senko: PeopleChatSenkoRunning? = nil, defaults: UserDefaults = .standard,
+         filesFolder: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("people-chat")) {
+        self.filesFolder = filesFolder
         self.service = service
+        self.senko = senko
         self.defaults = defaults
         available = defaults.bool(forKey: Self.availableKey)
     }
@@ -110,6 +125,9 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         messages = [:]
         outgoing = [:]
         activity = [:]
+        senkoRuns.values.forEach { $0.cancel() }
+        senkoRun = [:]
+        senkoNotice = [:]
         invites = [:]
         reachedStart = []
         route = nil
@@ -324,12 +342,122 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     private func deliver(_ item: PeopleChatOutgoing, in id: String) async {
         do {
             // The same client id on a retry: the server keeps one copy.
-            let stored = try await service.send(chat: id, clientID: item.id, text: item.text)
+            let stored = try await service.send(chat: id, clientID: item.id, kind: .text, text: item.text, files: [])
             await received(stored, in: id)
             outgoing[id]?.removeAll { $0.id == item.id }
+            if let request = PeopleChatSenko.request(in: item.text) { askSenko(request, asked: stored, in: id) }
         } catch {
             if let index = outgoing[id]?.firstIndex(where: { $0.id == item.id }) { outgoing[id]?[index].failed = true }
         }
+    }
+
+    // MARK: @senko
+
+    static let senkoBeat: Duration = .seconds(4)
+
+    /// The chat as Senko is told about it, after loading the earlier messages this phone has not shown yet.
+    private func wholeChat(_ id: String, upTo seq: Int) async -> String {
+        var pages = 0
+        while !reachedStart.contains(id), pages < PeopleChatSenko.contextPages,
+              (messages[id] ?? []).reduce(0, { $0 + $1.text.count }) < PeopleChatSenko.contextLength {
+            pages += 1
+            let held = messages[id]?.count ?? 0
+            await loadEarlier(id)
+            if (messages[id]?.count ?? 0) == held { break }
+        }
+        return PeopleChatSenko.context(messages[id] ?? [], chat: chat(id), upTo: seq)
+    }
+
+    /// The person called Senko: it runs on this phone, and only its finished answer is posted.
+    private func askSenko(_ request: String, asked: PeopleChatMessage, in id: String) {
+        guard let senko else { return }
+        guard senkoRuns[id] == nil else {
+            senkoNotice[id] = AppLocalized("Senko is still working on your last request.")
+            return
+        }
+        senkoNotice[id] = nil
+        senkoWorking.insert(id)
+        senkoRuns[id] = Task { [weak self, service] in
+            // Senko reads the whole chat, not only the part this phone has shown so far.
+            let context = await self?.wholeChat(id, upTo: asked.seq) ?? ""
+            // The others' "Senko is working for …" line fades by itself: it is said again while the run lasts.
+            let beat = Task {
+                while !Task.isCancelled {
+                    try? await service.activity(chat: id, state: .senko)
+                    try? await Task.sleep(for: Self.senkoBeat)
+                }
+            }
+            let outcome = await senko.answer(request: request, context: context) { reply in self?.senkoRun[id] = reply }
+            beat.cancel()
+            try? await service.activity(chat: id, state: .idle)
+            await self?.finishSenko(outcome, in: id)
+        }
+    }
+
+    /// The person stopped their request: the run ends and the chat is told Senko did not finish.
+    func stopSenko(in id: String) { senkoRuns[id]?.cancel() }
+
+    private func finishSenko(_ outcome: PeopleChatSenkoOutcome, in id: String) async {
+        defer {
+            senkoRuns[id] = nil
+            senkoWorking.remove(id)
+            senkoRun[id] = nil
+        }
+        let text: String
+        switch outcome {
+        case .answer(let answer, _): text = PeopleChatSenko.posted(answer)
+        case .failed: text = AppLocalized("Senko couldn't finish this one.")
+        case .allowance:
+            senkoNotice[id] = AppLocalized("You've used up your Senko allowance, so nothing was posted.")
+            return
+        case .unavailable:
+            senkoNotice[id] = AppLocalized("Senko isn't available on this phone right now, so nothing was posted.")
+            return
+        }
+        var carried: [PeopleChatSenkoFile] = []
+        if case .answer(_, let files) = outcome { carried = files }
+        defer { for file in carried { try? FileManager.default.removeItem(at: file.url) } }
+        // A file that cannot be sent is left out: the words still arrive.
+        var sent: [String] = []
+        for file in carried {
+            for _ in 0..<2 {
+                if let kept = try? await service.upload(chat: id, name: file.name, mime: file.mime, file: file.url) {
+                    sent.append(kept.id)
+                    break
+                }
+            }
+        }
+        // The same client id on each try: the server keeps one copy.
+        let client = UUID()
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
+            if let stored = try? await service.send(chat: id, clientID: client, kind: .senko, text: text, files: sent) {
+                await received(stored, in: id)
+                return
+            }
+        }
+        senkoNotice[id] = AppLocalized("Senko's answer couldn't be posted. Check your connection and ask again.")
+    }
+
+    /// A file of a chat's message on this phone, read from the server the first time. Nil when it cannot be read now.
+    /// The name on disk is the sender's, cleaned: it is only ever a name inside this chat's own folder.
+    func localFile(chat: String, file: PeopleChatFile) async -> URL? {
+        let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-"))
+        guard !chat.isEmpty, !file.id.isEmpty, chat.count <= 64, file.id.count <= 64,
+              chat.unicodeScalars.allSatisfy(safe.contains), file.id.unicodeScalars.allSatisfy(safe.contains) else { return nil }
+        var name = String(String.UnicodeScalarView(file.name.unicodeScalars.map { scalar in
+            scalar == "/" || scalar == "\\" || scalar.value < 0x20 ? "_" : scalar
+        })).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        name = name.isEmpty ? "file" : String(name.prefix(80))
+        let folder = filesFolder.appendingPathComponent(chat).appendingPathComponent(file.id)
+        let kept = folder.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: kept.path) { return kept }
+        guard let bytes = try? await service.download(chat: chat, file: file.id) else { return nil }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try bytes.write(to: kept, options: .atomic)
+        } catch { return nil }
+        return kept
     }
 
     /// The person is writing: the others see it, at most one signal every few seconds.
