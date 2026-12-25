@@ -66,16 +66,18 @@ final class TerminalGlyphAtlas {
         Array(repeating: [:], count: 4)
     }
 
-    init?(device: MTLDevice, metrics: TerminalCellMetrics = .shared, scale: CGFloat) {
+    /// `side` is the texture's side in pixels.
+    init?(device: MTLDevice, metrics: TerminalCellMetrics = .shared, scale: CGFloat,
+          side: Int = TerminalGlyphAtlas.side) {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .bgra8Unorm, width: Self.side, height: Self.side, mipmapped: false)
+            pixelFormat: .bgra8Unorm, width: side, height: side, mipmapped: false)
         descriptor.usage = .shaderRead
         guard let texture = device.makeTexture(descriptor: descriptor) else { return nil }
         self.texture = texture
         self.metrics = metrics
         self.scale = scale
         (cellWidth, cellHeight) = Self.cellPixels(metrics: metrics, scale: scale)
-        layout = TerminalAtlasLayout(side: Self.side, cellWidth: cellWidth, cellHeight: cellHeight)
+        layout = TerminalAtlasLayout(side: side, cellWidth: cellWidth, cellHeight: cellHeight)
     }
 
     /// The slot holding `character` in `face` (0 regular, 1 bold, 2 italic,
