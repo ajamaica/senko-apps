@@ -15,6 +15,12 @@ final class ChatViewModelHolesTests: XCTestCase {
     private var vm: AIChatViewModel { h.vm }
     private var bag: Set<AnyCancellable> = []
     private var savedMuted = false
+    /// While true, a second of the retry countdown does not pass.
+    private var retryCountdownHeld = false
+    /// While true, the queue's wait after a Stop does not end.
+    private var queueResumeHeld = false
+    /// Set once the queue's task has reached its wait.
+    private var queueResumeWaiting = false
 
     override func setUp() async throws {
         h = AgentLoopHarness()
@@ -169,6 +175,21 @@ final class ChatViewModelHolesTests: XCTestCase {
     // MARK: RF1 — Stop during a retry wait
 
     func testRF1_StopDuringARetryWait_EndsTheCountdownAndTheNextSendWorks() async {
+        // A second of the countdown lasts until Stop has been pressed and then no time at all; a cancelled turn
+        // leaves it by throwing, as it leaves the real second.
+        let savedSleep = AIChatViewModel.retrySleep
+        defer { AIChatViewModel.retrySleep = savedSleep }
+        retryCountdownHeld = true
+        AIChatViewModel.retrySleep = { [weak self] _ in
+            while true {
+                let held = await MainActor.run { self?.retryCountdownHeld ?? false }
+                if !held {
+                    try Task.checkCancellation()
+                    return
+                }
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+        }
         // The first failure is retried at once; the second starts the countdown (3 s).
         h.provider.script(.refuse(Senko.LLMError.transientError(message: "blip")),
                           .refuse(Senko.LLMError.transientError(message: "blip again")))
@@ -179,8 +200,9 @@ final class ChatViewModelHolesTests: XCTestCase {
         XCTAssertEqual(vm.autoRetryAttempt, 0, "Stop clears the retry row at once")
         XCTAssertEqual(vm.autoRetryCountdown, 0)
         XCTAssertFalse(vm.isProcessing)
-        // The first wait is 3 s: were the retry still alive, its request would open inside this window.
-        try? await Task.sleep(nanoseconds: 3_600_000_000)
+        // The countdown now runs out at once: were the retry still alive, its request would open inside this window.
+        retryCountdownHeld = false
+        try? await Task.sleep(nanoseconds: 600_000_000)
         await settle()
         XCTAssertEqual(h.provider.requests.count, 3, "the stopped retry never asks again")
         await check("stopRetryWait", Self.stopRetryWaitGolden)
@@ -1034,6 +1056,25 @@ final class ChatViewModelHolesTests: XCTestCase {
     /// Hole 13: once the queue's task has started it holds the chat, so a
     /// chat let go of during the 200 ms still gets its queue run.
     func testH13_TheQueueResumeKeepsTheChatAliveThroughItsWait() async {
+        // The wait lasts until this test ends it, so both looks at the chat fall inside it however slowly they come.
+        let savedSleep = AIChatViewModel.queueResumeSleep
+        defer {
+            AIChatViewModel.queueResumeSleep = savedSleep
+            queueResumeHeld = false
+        }
+        queueResumeHeld = true
+        queueResumeWaiting = false
+        AIChatViewModel.queueResumeSleep = { [weak self] _ in
+            await MainActor.run {
+                guard let self else { return }
+                self.queueResumeWaiting = true
+            }
+            while true {
+                let stillHeld = await MainActor.run { self?.queueResumeHeld ?? false }
+                if !stillHeld { return }
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+        }
         var chat: AIChatViewModel? = AIChatViewModel()
         chat?.kernelStatus = .booted
         chat?.promptQueue = [QueuedPrompt(text: "waiting", attachments: [])]
@@ -1041,13 +1082,15 @@ final class ChatViewModelHolesTests: XCTestCase {
         let task = chat?.currentTask
         XCTAssertNotNil(task, "Stop started the queue's task")
         chat?.promptQueue.removeAll()
-        // Let the task start (it has not run yet: this test holds the main actor until here).
-        try? await Task.sleep(nanoseconds: 40_000_000)
+        // The task has not run yet (this test holds the main actor until here): wait until it is in its wait.
+        let waiting = await h.waitUntil(timeout: 10) { queueResumeWaiting }
+        XCTAssertTrue(waiting, "the queue's task reached its wait")
         weak var held = chat
         chat = nil
         XCTAssertNotNil(held, "a task that has started keeps the chat alive while it waits")
         try? await Task.sleep(nanoseconds: 40_000_000)
         XCTAssertNotNil(held, "and still does later in the 200 ms")
+        queueResumeHeld = false
         await task?.value
         try? await Task.sleep(nanoseconds: 100_000_000)
         SyncCore.shared.releaseSendHold()

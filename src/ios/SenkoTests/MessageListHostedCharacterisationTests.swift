@@ -47,6 +47,20 @@ final class MessageListHostedCharacterisationTests: XCTestCase {
         out += host.state(label)
     }
 
+    /// An up jump while the list follows the bottom: the animated scroll and
+    /// the bottom pin take turns frame by frame, so the list comes to rest
+    /// anywhere from the bottom itself to a few points above it. It keeps
+    /// following and stays near the bottom either way; whether it rests
+    /// exactly on the bottom is down to frame timing and is not recorded.
+    private func followingJumpStep(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        host.settle(0.7)
+        host.quiesce()
+        let mode = host.coordinator.scrollMode == .autoScrolling ? "auto" : "browse"
+        out += "\(label): mode=\(mode) nearBottom=\(host.vm.isNearBottom)\n"
+        XCTAssertLessThan(host.maxOffset - host.cv.contentOffset.y, MessageListScrollPolicy.nearBottomThreshold,
+                          "\(label): the jump left the list near the bottom", file: file, line: line)
+    }
+
     private func grow(_ block: AssistantBlock, in message: ChatMessage, by text: String) {
         let wasEmpty = block.content.isEmpty
         block.content += text
@@ -210,20 +224,15 @@ final class MessageListHostedCharacterisationTests: XCTestCase {
         host.load(MLFixture.conversation(turns: 6), warm: false)
         let vm = host.vm
         out += host.flags("loaded")
-        // Inside the post-load clamp window the jump's own self-sizing grows
-        // contentSize and the clamp pins it back to the bottom.
+        // Inside the post-load clamp window, still following the bottom: the
+        // jump is pulled back (see `followingJumpStep`).
         vm.forceScrollToTop.send()
-        host.settle(0.7)
-        host.quiesce()
-        out += host.flags("clamped-up")
+        followingJumpStep("clamped-up")
         host.warm()
         out += host.snap("warmed")
-        // Still auto-scrolling: the jump animates while rows self-size and the
-        // content-size observer pins it back (the landing offset races).
+        // Still auto-scrolling with every row measured: pulled back the same way.
         vm.forceScrollToTop.send()
-        host.settle(0.7)
-        host.quiesce()
-        out += host.flags("auto-up")
+        followingJumpStep("auto-up")
         // Once browsing, the walk works.
         drag(to: host.maxOffset - 300)
         step("browsing")
@@ -235,9 +244,7 @@ final class MessageListHostedCharacterisationTests: XCTestCase {
         vm.forceScrollToBottom.send()
         step("down", wait: 0.8)
         vm.forceScrollToTop.send()
-        host.settle(0.7)
-        host.quiesce()
-        out += host.flags("up-after-down")
+        followingJumpStep("up-after-down")
         MLGolden.checkHosted("hostedJumps", out, MLGoldens.hostedJumps, host: host)
     }
 

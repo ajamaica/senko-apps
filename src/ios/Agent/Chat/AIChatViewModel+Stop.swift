@@ -93,6 +93,9 @@ extension AIChatViewModel {
         resumeQueueAfterCancel()
     }
 
+    /// The wait the queue's task gives the stopped turn before it runs.
+    static var queueResumeSleep: (UInt64) async throws -> Void = { try await Task.sleep(nanoseconds: $0) }
+
     /// Runs the queued prompts in a fresh (uncancelled) task once the stopped
     /// one has had 200 ms to clean up. The conversation continues, so the
     /// "Interrupted — Resume" state is cleared rather than left over a live run.
@@ -102,7 +105,7 @@ extension AIChatViewModel {
             // Held from here on, so a chat released during the wait still has its queue run.
             guard let self else { return }
             // The stopped turn gets a moment to finish writing.
-            try? await Task.sleep(nanoseconds: 200_000_000)
+            try? await AIChatViewModel.queueResumeSleep(200_000_000)
             // Cancelled meanwhile (a second Stop, or an edit sent): whoever cancelled owns the chat's state now.
             guard !Task.isCancelled else { return }
             self.isAwaitingQueueResume = false

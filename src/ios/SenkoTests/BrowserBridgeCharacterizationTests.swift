@@ -205,8 +205,9 @@ private final class BrowserBridgeObservation: @unchecked Sendable {
         let id = await mountNew()
         let created = try await run(#"{"action":"new_tab"}"#)
         XCTAssertEqual(created["success"] as? Bool, true)
+        try await loadFixturePage()
         let result = try await run(#"{"action":"screenshot"}"#)
-        XCTAssertEqual(result["success"] as? Bool, true)
+        XCTAssertEqual(result["success"] as? Bool, true, result["text"] as? String ?? "")
         let path = try XCTUnwrap(result["image_path"] as? String)
         XCTAssertNotNil(path.range(of: #"^/var/senko/browser/screenshot_[0-9]{13}\.jpg$"#, options: .regularExpression))
         let name = (path as NSString).lastPathComponent

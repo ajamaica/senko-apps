@@ -101,18 +101,20 @@ final class CodeNavigationTests: XCTestCase {
         let f12 = try XCTUnwrap(keys.first { $0.input == UIKeyCommand.f12 && $0.modifierFlags.isEmpty })
         XCTAssertFalse(f12.attributes.contains(.disabled), "F12 runs now")
         commands.perform(key: f12)
-        let opened = await waitFor { model.active?.path == "lib/util.py" }
+        // The tab shows before the jump ends (open still rescans the folder); its range and Back step come after.
+        let opened = await waitFor { model.active?.path == "lib/util.py" && commands.canRun(.navigateBack) }
         XCTAssertTrue(opened, "one location opens it")
         XCTAssertEqual(model.active?.selections, [CodeSel(anchor: CodePos(line: 0, col: 4), head: CodePos(line: 0, col: 10))],
                        "with its range selected")
         XCTAssertEqual(fake.kinds, ["definition"])
         XCTAssertTrue(commands.canRun(.navigateBack))
         commands.run(.navigateBack)
-        let back = await waitFor { model.active?.path == "app.py" }
+        // Each step moves to the other list in the same turn its caret is set, after its file opened.
+        let back = await waitFor { model.active?.path == "app.py" && commands.canRun(.navigateForward) }
         XCTAssertTrue(back, "Back returns")
         XCTAssertEqual(model.active?.selections.first?.head, CodePos(line: 2, col: 2), "to where the caret was")
         commands.run(.navigateForward)
-        let forward = await waitFor { model.active?.path == "lib/util.py" }
+        let forward = await waitFor { model.active?.path == "lib/util.py" && commands.canRun(.navigateBack) }
         XCTAssertTrue(forward, "and Forward goes there again")
         // ⇧F12 is find references (the shared table).
         XCTAssertEqual(CodeShortcuts.match(key: "f12", modifiers: [.shift], platform: "ios"), .findReferences)
