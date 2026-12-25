@@ -134,6 +134,8 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     private(set) var renderCount = 0
     /// Times the ghost was brought up to date, for checking that an idle one is left alone.
     private(set) var ghostSyncCount = 0
+    /// The frame rates the display link asks for: up to 120 where the screen can.
+    var frameRateRange: CAFrameRateRange { CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) }
     /// Frames are being asked for.
     var isTicking: Bool { displayLink?.isPaused == false }
     private var containerCols = 0
@@ -275,6 +277,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         let link = CADisplayLink(target: TerminalFrameTick { [weak self] in self?.tick() },
                                  selector: #selector(TerminalFrameTick.tick))
         link.isPaused = isInBackground
+        link.preferredFrameRateRange = frameRateRange
         link.add(to: .main, forMode: .common)
         displayLink = link
     }

@@ -1,3 +1,4 @@
+import Metal
 import SwiftUI
 import UIKit
 import XCTest
@@ -605,44 +606,87 @@ final class TerminalRendererTests: XCTestCase {
         XCTAssertLessThan(times[times.count * 95 / 100], 0.050)
     }
 
-    /// P-1 through the container view, with the text system's layout forced
-    /// inside the timing.
-    func testHostedRenderCostWithFullScrollback() async throws {
+    /// P-1 for the grid: what a frame of the Metal renderer costs the main
+    /// thread (cells built, encoded and committed; the GPU is not waited for),
+    /// with a full screen on an 80×40 grid and full scrollback.
+    func testGridFrameCostWithFullScrollback() async throws {
+        guard MTLCreateSystemDefaultDevice() != nil else { throw XCTSkip("no Metal device") }
         let host = ChatScreenHost()
         try await host.waitForScene()
         defer { host.tearDown() }
         let emulator = TerminalEmulator(cols: 80, rows: 40)
-        let (window, canvas) = try XCTUnwrap(hostCanvas(emulator, host, height: 700))
-        for i in 0..<2100 { feed(emulator, "line \(i) " + String(repeating: "x", count: 60) + "\r\n") }
-        let text = canvas.textView
-        func render() {
-            canvas.renderNow()
-            canvas.syncGhost()
-            text.layoutManager.ensureLayout(for: text.textContainer)
-            text.layoutIfNeeded()
-        }
-        let first = Date()
-        render()
-        let initial = Date().timeIntervalSince(first)
-        var times: [TimeInterval] = []
-        for i in 0..<200 {
-            feed(emulator, "update \(i)\r\n")
-            let start = Date()
-            render()
-            times.append(Date().timeIntervalSince(start))
-        }
-        host.settle(window, 0.1)
-        XCTAssertTrue(canvas.isAtBottom)
         let m = TerminalCellMetrics.shared
-        let lines = CGFloat(emulator.activeBuffer.scrollback.count + emulator.rows)
-        XCTAssertEqual(canvas.scrollView.contentSize.height, 16 + lines * m.cellHeight, accuracy: 1, "exact height")
-        times.sort()
-        let median = times[times.count / 2], worst = times.last ?? 0
-        print(String(format: "P-1 hosted: initial %.1f ms, median %.2f ms, worst %.2f ms per update",
-                     initial * 1000, median * 1000, worst * 1000))
-        XCTAssertLessThan(median, 0.008, "an update renders well inside a frame")
-        // Not the worst case: a busy test host can stall any single update.
-        XCTAssertLessThan(times[times.count * 95 / 100], 0.050)
+        // Large enough that all of the grid is drawn.
+        let size = CGSize(width: (80 * m.cellWidth).rounded(.up) + 2 * TerminalCanvasHostView.padding,
+                          height: (40 * m.cellHeight).rounded(.up) + TerminalCanvasHostView.padding)
+        let window = host.host(TerminalCanvasView(emulator: emulator), width: size.width, height: size.height)
+        let canvas = try XCTUnwrap(TerminalKeyInputCharacterizationTests.find(TerminalCanvasHostView.self, in: window))
+        for i in 0..<2100 { feed(emulator, "line \(i) " + String(repeating: "x", count: 60) + "\r\n") }
+        host.settle(window, 0.2)
+        XCTAssertFalse(canvas.usesTextFallback, "the grid is what is timed")
+
+        let patterns: [(name: String, output: (Int) -> String)] = [
+            ("one new line", { "update \($0)\r\n" }),
+            ("100 coloured lines", { frame in (0..<100).map { Self.colouredLine(frame * 100 + $0) }.joined() }),
+            ("full-screen repaint", { Self.repaint($0, cols: 80, rows: 40) }),
+        ]
+        for pattern in patterns {
+            var times: [TimeInterval] = []
+            for frame in 0..<200 {
+                feed(emulator, pattern.output(frame))
+                let drawn = canvas.renderCount
+                let start = CACurrentMediaTime()
+                canvas.renderNow()
+                times.append(CACurrentMediaTime() - start)
+                XCTAssertEqual(canvas.renderCount, drawn + 1, "a frame reached the renderer")
+                // A turn of the run loop gives the drawable back, so the next
+                // frame's time is not spent waiting for the display.
+                host.settle(window, 0.02)
+            }
+            times.sort()
+            let median = times[times.count / 2], p95 = times[times.count * 95 / 100]
+            print(String(format: "P-1 grid: %@: median %.2f ms, 95th %.2f ms, worst %.2f ms per frame",
+                         pattern.name, median * 1000, p95 * 1000, (times.last ?? 0) * 1000))
+            XCTAssertLessThan(median, 0.006, pattern.name)
+            // Not the worst case: a busy test host can stall any single frame.
+            XCTAssertLessThan(p95, 0.050, pattern.name)
+        }
+    }
+
+    /// A build log line with several colours and attributes.
+    private static func colouredLine(_ n: Int) -> String {
+        "\u{1B}[\(31 + n % 6)m[\(n)]\u{1B}[0m \u{1B}[1mCompiling\u{1B}[0m module_\(n % 97) "
+            + "\u{1B}[2m(\(n % 1000) ms)\u{1B}[0m \u{1B}[38;5;\(n % 200 + 20)mabcdefghijklmnopqrstuvwxyz\u{1B}[0m\r\n"
+    }
+
+    /// Every row rewritten in place in short colour runs, the way htop redraws.
+    private static func repaint(_ frame: Int, cols: Int, rows: Int) -> String {
+        var out = ""
+        for row in 0..<rows {
+            out += "\u{1B}[\(row + 1);1H"
+            for (run, column) in stride(from: 0, to: cols, by: 8).enumerated() {
+                let shade = frame + row + run
+                let background = shade % 7 == 0 ? ";4\(run % 8)" : ""
+                out += "\u{1B}[0;\(31 + shade % 6)\(background)m"
+                    + String(repeating: String(shade % 10), count: min(8, cols - column))
+            }
+        }
+        return out + "\u{1B}[0m"
+    }
+
+    // MARK: High refresh rate
+
+    func testDisplayLinkAsksForUpTo120() {
+        let canvas = TerminalCanvasHostView(emulator: TerminalEmulator(cols: 20, rows: 5))
+        let range = canvas.frameRateRange
+        XCTAssertEqual(range.minimum, 60)
+        XCTAssertEqual(range.maximum, 120)
+        XCTAssertEqual(range.preferred, 120)
+    }
+
+    func testInfoPlistAllowsHighFrameRates() {
+        let allowed = Bundle.main.object(forInfoDictionaryKey: "CADisableMinimumFrameDurationOnPhone")
+        XCTAssertEqual(allowed as? Bool, true)
     }
 
     /// Nonisolated: the relay calls `active` on the worker that appends.
