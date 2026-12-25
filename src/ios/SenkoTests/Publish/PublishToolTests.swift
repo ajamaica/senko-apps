@@ -598,7 +598,7 @@ final class PublishToolTests: XCTestCase {
         let prompt = AgentPrompt.base(identity: "", modelCount: 1)
         XCTAssertTrue(prompt.contains("senko-publish deploy <folder>"))
         for rule in ["do not try again unless they ask", "tell the user the app is ready to publish", "never publish unasked",
-                     "show the user a sheet that only they can answer", "Run `senko-publish --help` before the first deploy"] {
+                     "shows the user a sheet that only they can answer", "Run `senko-publish --help` before the first deploy"] {
             XCTAssertTrue(prompt.contains(rule), rule)
         }
         // What the prompt leaves to the help.
