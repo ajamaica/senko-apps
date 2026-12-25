@@ -17,6 +17,7 @@ struct PrefilledAutomationSheet: View {
                 .sideRailActions(sideRail) { closeButton }
                 .tracksSideRail($sideRail)
         }
+        .environment(\.closeSettings, dismiss)
     }
 
     private var closeButton: some View {

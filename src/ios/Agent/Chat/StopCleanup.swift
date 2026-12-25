@@ -59,7 +59,9 @@ enum QueuedTurn {
     static func parts(_ prompts: [QueuedPrompt], attachments: (QueuedPrompt) -> [AgentContentPart]) -> [AgentContentPart] {
         prompts.flatMap { prompt -> [AgentContentPart] in
             var parts: [AgentContentPart] = []
-            if let note = prompt.sourceNote, !prompt.text.isEmpty { parts.append(.text(note)) }
+            let note = prompt.sourceNote
+                ?? WebhookRouter.note(for: prompt.text, fileNames: prompt.attachments.map(\.fileName))
+            if let note, !prompt.text.isEmpty { parts.append(.text(note)) }
             if !prompt.attachments.isEmpty { parts += attachments(prompt) }
             if !prompt.text.isEmpty { parts.append(.text(PromptTags.neutralizeUserText(prompt.text))) }
             return parts

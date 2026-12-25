@@ -24,6 +24,7 @@ enum SettingsDestination: Hashable {
     case mcpServerDetail(serverId: String)
     case buildMachines
     case integrations
+    case automations
 }
 
 struct SettingsNavigationState: Equatable {
@@ -76,6 +77,8 @@ struct SettingsNavigationState: Equatable {
             path = [.buildMachines]
         case .integrations:
             path = [.integrations]
+        case .automations:
+            path = [.automations]
         }
     }
 

@@ -453,6 +453,8 @@ struct SenkoStoredSession: Codable, Sendable {
     var mode: String? = nil
     /// Guest sessions verified by App Attest; nil for sessions created by older versions.
     var attested: Bool? = nil
+    /// A local name for this sign-in, kept across token refreshes; no token or server id.
+    var identity: String? = nil
     var isGuest: Bool { mode == "guest" }
 
     // Preserve access only for the verified first-party domain migrations.
@@ -468,7 +470,7 @@ struct SenkoStoredSession: Codable, Sendable {
         return SenkoStoredSession(accessToken: accessToken, refreshToken: refreshToken,
             expiresAt: expiresAt, backend: destination,
             tokenEndpoint: isGuest ? destination.appendingPathComponent("v1/auth/guest/refresh") : tokenEndpoint,
-            clientID: clientID, mode: mode, attested: attested)
+            clientID: clientID, mode: mode, attested: attested, identity: identity)
     }
 }
 
@@ -495,6 +497,16 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
             try? SenkoSessionKeychain.save(JSONEncoder().encode(migrated))
         }
         return migrated
+    }
+
+    /// Differs between accounts and stays the same while one is signed in; nil when none is.
+    var accountIdentifier: String? {
+        guard var saved = storedSession else { return nil }
+        if let identity = saved.identity { return identity }
+        let identity = UUID().uuidString
+        saved.identity = identity
+        guard let data = try? JSONEncoder().encode(saved), (try? SenkoSessionKeychain.save(data)) != nil else { return nil }
+        return identity
     }
 
     /// Shared by app launch and account views; never create two guest accounts.
@@ -547,6 +559,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
         guard currentGeneration == generation else { throw SenkoAccountError.signInRequired }
         UserDefaults.standard.set(false, forKey: Self.autoConnectDisabledKey)
         isSignedIn = true
+        PushRegistration.shared.refresh()
     }
     private var browser: ASWebAuthenticationSession?
     private var refreshTask: Task<SenkoStoredSession, Error>?
@@ -580,7 +593,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
                 refreshToken: result.refreshToken ?? saved.refreshToken,
                 expiresAt: Date().addingTimeInterval(result.expiresIn), backend: saved.backend,
                 tokenEndpoint: saved.tokenEndpoint, clientID: saved.clientID, mode: saved.mode,
-                attested: result.attested ?? saved.attested)
+                attested: result.attested ?? saved.attested, identity: saved.identity)
             guard generation == currentGeneration else { throw SenkoAccountError.signInRequired }
             // Persist rotated refresh credentials inside the shared task, even if
             // the caller that initiated refresh has since cancelled its request.
@@ -618,7 +631,11 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
         browser?.cancel()
         browser = nil
         SenkoManagedStreams.shared.cancelAll()
+        // Read before the session goes; the removal then runs on its own, so sign-out never waits.
+        let leaving = storedSession.map { WebhookBackend.holding(token: $0.accessToken, base: $0.backend) }
+        Task { await PushRegistration.shared.signedOut(using: leaving) }
         SenkoSessionKeychain.clear()
+        SenkoPurchases.shared.accountChanged()
         SenkoTypeSafe.shared.reset()
         UserDefaults.standard.removeObject(forKey: MCPStore.connectedAppsKey)
         UserDefaults.standard.removeObject(forKey: MCPStore.webToolsKey)
@@ -678,6 +695,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
             expiresAt: Date().addingTimeInterval(result.expiresIn), backend: base, tokenEndpoint: endpoint, clientID: clientID)
         try SenkoSessionKeychain.save(JSONEncoder().encode(session))
         // A signed-in account takes the place of whatever session was there before.
+        SenkoPurchases.shared.accountChanged()
         PublishedAppsHomeStore.shared.accountChanged()
         ChatDirectoryStore.shared.reset()
         do {
@@ -686,6 +704,7 @@ final class SenkoSessionStore: NSObject, ObservableObject, ASWebAuthenticationPr
             try await activate()
             guard generation == currentGeneration else { throw SenkoAccountError.signInRequired }
             isSignedIn = true
+            PushRegistration.shared.refresh()
         } catch { if generation == currentGeneration { signOut() }; throw error }
     }
     func activate() async throws {

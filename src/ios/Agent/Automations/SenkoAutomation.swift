@@ -16,6 +16,25 @@ struct SenkoAutomation: Codable, Identifiable, Equatable {
         var event: PlaceEvent = .arrive
     }
 
+    struct Webhook: Codable, Equatable {
+        /// The server's id.
+        var id: String
+        /// The full URL, kept only on this device.
+        var url: String
+        /// A rename or on/off change the server has not taken yet.
+        var needsSync = false
+        /// The account it belongs to. Nil until a list from the server names it.
+        var owner: String?
+        /// The URL was being replaced and no answer says whether it was.
+        var urlUncertain = false
+
+        /// The URL, only for its own account and only while it is known to work.
+        func shownURL(to accountId: String?) -> String? {
+            guard let owner, owner == accountId, !urlUncertain else { return nil }
+            return url
+        }
+    }
+
     struct Run: Codable, Equatable, Identifiable {
         var id = UUID().uuidString
         var firedAt: Date
@@ -35,10 +54,12 @@ struct SenkoAutomation: Codable, Identifiable, Equatable {
     var enabled = true
     /// Newest first.
     var runs: [Run] = []
+    var webhook: Webhook?
+
+    var hasPrompt: Bool { !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var canSave: Bool {
-        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && hasPrompt
     }
 
     func firesOnPlaceChange(inside: Bool, at date: Date) -> Bool {
@@ -58,17 +79,32 @@ struct SenkoAutomation: Codable, Identifiable, Equatable {
     }
 }
 
+extension SenkoAutomation.Webhook {
+    /// A missing key must not fail: the store drops its whole list on a decoding error.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        url = try values.decode(String.self, forKey: .url)
+        needsSync = try values.decodeIfPresent(Bool.self, forKey: .needsSync) ?? false
+        owner = try values.decodeIfPresent(String.self, forKey: .owner)
+        urlUncertain = try values.decodeIfPresent(Bool.self, forKey: .urlUncertain) ?? false
+    }
+}
+
 /// The message sent to the model. Event text comes from other apps and senders,
-/// so it stays fenced and can't close its own tag. Model-facing English, not localized.
+/// so it stays fenced, can't close its own tag and can't pass for a hidden app note.
+/// Model-facing English, not localized.
 enum AutomationPrompt {
     static let maxEventLength = 4_000
 
     static func build(instructions: String, event: String?, source: String) -> String {
         let text = (event ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return instructions }
-        let safe = text.prefix(maxEventLength)
-            .replacingOccurrences(of: "<external_event", with: "(external_event", options: .caseInsensitive)
-            .replacingOccurrences(of: "</external_event", with: "(/external_event", options: .caseInsensitive)
+        // Counted in scalars: one character can carry any number of combining marks.
+        let excerpt = String(String.UnicodeScalarView(text.unicodeScalars.prefix(maxEventLength)))
+        let safe = WaitPlanner.neutralize(excerpt)
+            .replacingOccurrences(of: "<(?=\\s*/?\\s*external_event)", with: "(",
+                                  options: [.regularExpression, .caseInsensitive])
         return "\(instructions)\n\n<external_event source=\"\(source)\">\n\(safe)\n</external_event>"
     }
 }

@@ -63,7 +63,10 @@ import UIKit
                     AppDirection.apply(Self.direction(for: value))
                 }
                 .onChange(of: phase) { _, value in
-                    if value == .active { Task { await SenkoPurchases.shared.recover() } }
+                    if value == .active {
+                        Task { await SenkoPurchases.shared.recover() }
+                        PushRegistration.shared.refresh()
+                    }
                     #if DEBUG
                     SceneLifecycle.shared.handle(value, share: share) { debugServer.restartIfDead(port: 8321) }
                     #else

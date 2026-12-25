@@ -4,14 +4,19 @@ import SwiftUI
 
 struct AutomationsView: View {
     @ObservedObject private var store = AutomationStore.shared
+    @State private var webhooks = WebhookEditorModel()
+    @State private var orphans: [RemoteWebhook] = []
+    @State private var adopted: SenkoAutomation?
+
+    private var subscribed: Bool { WebhookEditorModel.isSubscriber(SenkoPurchases.shared.account) }
 
     var body: some View {
         List {
             Section {
                 ForEach(store.automations) { automation in
                     NavigationLink { AutomationEditorView(automation: automation) } label: {
-                        SenkoSettingsRowLabel(verbatim: automation.name, detail: summary(automation),
-                                              symbol: automation.place == nil ? "bolt" : "mappin.and.ellipse")
+                        SenkoSettingsRowLabel(verbatim: automation.name, detail: Self.summary(automation),
+                                              symbol: symbol(automation))
                     }
                 }
                 NavigationLink { AutomationEditorView(automation: SenkoAutomation()) } label: {
@@ -20,6 +25,8 @@ struct AutomationsView: View {
             } footer: {
                 Text("Senko runs these on its own and sends you the result.")
             }.listRowBackground(SenkoColor.surface)
+
+            WebhookOrphansSection(model: webhooks, orphans: $orphans) { adopted = $0 }
 
             Section {
                 Label("Time of Day: runs at the time you pick.", systemImage: "clock")
@@ -35,10 +42,23 @@ struct AutomationsView: View {
         }
         .senkoSettingsChrome().tint(SenkoColor.ember)
         .senkoNavigationTitle(Text("Automations"))
+        .navigationDestination(isPresented: Binding(get: { adopted != nil }, set: { if !$0 { adopted = nil } })) {
+            if let adopted { AutomationEditorView(automation: adopted) }
+        }
+        // Every appearance: the account may have changed since the last one.
+        .task { await SenkoPurchases.shared.load() }
+        .task(id: subscribed) { orphans = await webhooks.orphans() }
     }
 
-    private func summary(_ automation: SenkoAutomation) -> String {
+    private func symbol(_ automation: SenkoAutomation) -> String {
+        if automation.webhook != nil { return "link" }
+        return automation.place == nil ? "bolt" : "mappin.and.ellipse"
+    }
+
+    static func summary(_ automation: SenkoAutomation) -> String {
+        guard automation.hasPrompt else { return AppLocalized("Needs a prompt") }
         guard automation.enabled else { return String(localized: "Off") }
+        if automation.webhook != nil { return AppLocalized("From a webhook") }
         guard let place = automation.place else { return String(localized: "From Shortcuts") }
         return place.event == .arrive ? String(localized: "When you arrive at \(place.name)") : String(localized: "When you leave \(place.name)")
     }
@@ -58,12 +78,20 @@ struct AutomationEditorView: View {
     @State private var pendingPlace = false
     @State private var showsScheduleStep = false
     @State private var event: SenkoAutomation.PlaceEvent
+    @State private var webhooks = WebhookEditorModel()
+    @State private var wantsWebhook: Bool
+    /// Which switch asked to drop a saved URL, while that is being confirmed.
+    @State private var removal: Removal?
+    private enum Removal { case webhookOff, place }
+    private var savedWebhook: SenkoAutomation.Webhook? { store.automation(id: draft.id)?.webhook }
+    private var subscribed: Bool { WebhookEditorModel.isSubscriber(SenkoPurchases.shared.account) }
     private var isSaved: Bool { store.automation(id: draft.id) != nil }
     private var showsPlace: Bool { draft.place != nil || pendingPlace }
 
     init(automation: SenkoAutomation) {
         _draft = State(initialValue: automation)
         _event = State(initialValue: automation.place?.event ?? .arrive)
+        _wantsWebhook = State(initialValue: automation.webhook != nil)
     }
 
     var body: some View {
@@ -90,10 +118,8 @@ struct AutomationEditorView: View {
             .listRowBackground(SenkoColor.surface)
 
             Section {
-                Toggle("Run at a place", isOn: Binding(get: { showsPlace }, set: { on in
-                    pendingPlace = on
-                    if !on { draft.place = nil; address = ""; placeError = nil }
-                }))
+                Toggle("Run at a place", isOn: Binding(get: { showsPlace }, set: { setPlace($0) }))
+                    .disabled(webhooks.working)
                 if showsPlace { placeRows }
             } footer: {
                 Text("Leave this off to run from a Shortcuts trigger, like a time of day or a notification.")
@@ -101,9 +127,14 @@ struct AutomationEditorView: View {
             .disabled(showsScheduleStep)
             .listRowBackground(SenkoColor.surface)
 
+            if !showsScheduleStep {
+                WebhookSection(model: webhooks, automation: store.automation(id: draft.id), subscribed: subscribed,
+                               isOn: Binding(get: { wantsWebhook }, set: { setWebhook($0) }))
+            }
+
             if isSaved, !showsScheduleStep {
                 Section {
-                    Button { runNow() } label: { SenkoSettingsRowLabel(title: "Run now", symbol: "play", color: SenkoColor.ember) }.disabled(!draft.canSave)
+                    Button { runNow() } label: { SenkoSettingsRowLabel(title: "Run now", symbol: "play", color: SenkoColor.ember) }.disabled(!canSave)
                     Button(role: .destructive) { confirmDelete = true } label: {
                         SenkoSettingsRowLabel(title: "Delete automation", symbol: "trash", color: SenkoColor.error)
                     }
@@ -131,8 +162,41 @@ struct AutomationEditorView: View {
         }
         .tracksSideRail($sideRail)
         .confirmationDialog("Delete \(draft.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { store.delete(id: draft.id); dismiss() }
+            Button("Delete", role: .destructive) {
+                Task { if await webhooks.delete(draft) { dismiss() } }
+            }
         }
+        .confirmationDialog("Remove this webhook URL?", isPresented: Binding(
+            get: { removal != nil }, set: { if !$0 { removal = nil } }
+        ), titleVisibility: .visible, presenting: removal) { removal in
+            Button(role: .destructive) { drop(for: removal) } label: { Label("Remove URL", systemImage: "trash") }
+        } message: { _ in
+            Text("The current URL will stop working. Services that use it must be updated.")
+        }
+        .task { await SenkoPurchases.shared.load() }
+        .task(id: subscribed) {
+            await webhooks.syncPending()
+            await webhooks.loadEvents(for: draft)
+        }
+        .onChange(of: savedWebhook?.id) { Task { await webhooks.loadEvents(for: draft) } }
+    }
+
+    private func setPlace(_ on: Bool) {
+        if on, wantsWebhook, savedWebhook != nil { removal = .place; return }
+        pendingPlace = on
+        if on { wantsWebhook = false } else { draft.place = nil; address = ""; placeError = nil }
+    }
+
+    private func setWebhook(_ on: Bool) {
+        if !on, savedWebhook != nil { removal = .webhookOff; return }
+        wantsWebhook = on
+        if on { pendingPlace = false; draft.place = nil; address = ""; placeError = nil }
+    }
+
+    /// The URL itself is removed on Save.
+    private func drop(for removal: Removal) {
+        wantsWebhook = false
+        if removal == .place { pendingPlace = true }
     }
 
     @ViewBuilder private var confirmButton: some View {
@@ -148,7 +212,11 @@ struct AutomationEditorView: View {
         return ok ? "checkmark.circle" : "exclamationmark.circle"
     }
 
-    private var canSave: Bool { draft.canSave && (!pendingPlace || draft.place != nil) }
+    /// Without a subscription there is no URL to create.
+    private var canSave: Bool {
+        draft.canSave && (!pendingPlace || draft.place != nil) && !webhooks.working
+            && (!wantsWebhook || subscribed || savedWebhook != nil)
+    }
 
     @ViewBuilder private var placeRows: some View {
         Picker("When", selection: eventBinding) {
@@ -187,7 +255,11 @@ struct AutomationEditorView: View {
         }.allowsHitTesting(false).accessibilityLabel(place.name)
     }
 
+    /// A lookup can finish after the place switch was turned off again; its answer is then dropped.
+    private var awaitsPlace: Bool { showsPlace && !wantsWebhook }
+
     private func set(name: String, at coordinate: CLLocationCoordinate2D) {
+        guard awaitsPlace else { return }
         let radius = draft.place?.radius ?? 200
         draft.place = .init(name: name, latitude: coordinate.latitude, longitude: coordinate.longitude, radius: radius, event: event)
         placeError = nil
@@ -202,7 +274,7 @@ struct AutomationEditorView: View {
             defer { locating = false }
             if let item = try? await request.mapItems.first {
                 set(name: item.name ?? query, at: item.location.coordinate)
-            } else {
+            } else if awaitsPlace {
                 placeError = String(localized: "Couldn't find that place.")
             }
         }
@@ -222,6 +294,7 @@ struct AutomationEditorView: View {
                     if update.authorizationDenied { break }
                 }
             } catch {}
+            guard awaitsPlace else { return }
             placeError = String(localized: "Couldn't get your location. Check Location access in Settings.")
         }
     }
@@ -234,21 +307,29 @@ struct AutomationEditorView: View {
         }
     }
 
-    private func save() {
+    private func save() async -> SenkoAutomation? {
         draft.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        store.save(draft)
+        guard let saved = await webhooks.save(draft, wantsWebhook: wantsWebhook) else { return nil }
+        draft.webhook = saved.webhook
+        return saved
     }
 
-    /// A new automation with no place runs from Shortcuts, so its first save offers that step before closing.
+    /// A new automation with no trigger of its own runs from Shortcuts, so its first save offers that step before
+    /// closing. A new webhook keeps the editor open so its URL can be copied.
     private func saveAndFinish() {
         let isNew = !isSaved
-        save()
-        if isNew, draft.place == nil { showsScheduleStep = true } else { dismiss() }
+        let hadWebhook = savedWebhook != nil
+        Task {
+            guard let saved = await save() else { return }
+            if saved.webhook != nil, !hadWebhook { return }
+            if isNew, saved.place == nil { showsScheduleStep = true } else { dismiss() }
+        }
     }
 
     private func runNow() {
-        save()
-        let automation = draft
-        AutomationRunner.start(automation, event: nil, source: "manual")
+        Task {
+            guard let automation = await save() else { return }
+            AutomationRunner.start(automation, event: nil, source: "manual")
+        }
     }
 }

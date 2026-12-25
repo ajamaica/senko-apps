@@ -1016,6 +1016,8 @@ struct StyleGalleryView: View {
         case .SideRail:
             section("SideRail", "SideRail", caption: "On the Duo's outer display, a screen's close and top icons sit in the rail, drawn as this circle.") {
                 Image(systemName: "xmark").sideRailCircle()
+                Button {} label: { Image(systemName: "checkmark") }.disabled(true).sideRailCircle()
+                    .accessibilityLabel("Save")
             }
         }
     }

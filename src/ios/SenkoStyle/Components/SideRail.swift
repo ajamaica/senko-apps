@@ -154,14 +154,21 @@ private struct SideRailSlotReader: UIViewRepresentable {
 
 extension View {
     /// An icon in iPhone Duo's side rail, drawn like the bar item the system moves there (the editors' ✕): a 48 pt
-    /// glass circle with an ink glyph. Every rail circle uses it, so the system's and Senko's own match in size and
-    /// colour.
+    /// glass circle with an ink glyph, dimmed while its button is disabled. Every rail circle uses it, so the
+    /// system's and Senko's own match in size and colour.
     func sideRailCircle() -> some View {
         font(.system(size: SenkoIconSize.rail, weight: .medium))
-            .foregroundStyle(SenkoColor.ink)
+            .foregroundStyle(SideRailInk())
             .frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
             .glassEffect(.regular, in: Circle())
             .contentShape(Circle())
+    }
+}
+
+/// Resolved where the glyph is drawn: `sideRailCircle` is applied outside the button that is disabled.
+private struct SideRailInk: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> Color {
+        SenkoColor.ink.opacity(environment.isEnabled ? 1 : SenkoOpacity.disabled)
     }
 }
 

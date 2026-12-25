@@ -565,6 +565,18 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertNotEqual(try render(true), try render(false))
     }
 
+    /// A rail icon whose button is disabled draws dimmed (the editor's Save until there is something to save).
+    @MainActor func testDisabledSideRailCircleDims() throws {
+        func render(_ enabled: Bool) throws -> Data {
+            let circle = Button {} label: { Image(systemName: "checkmark") }
+                .disabled(!enabled).sideRailCircle().environment(\.colorScheme, .light)
+            let renderer = ImageRenderer(content: circle)
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        XCTAssertNotEqual(try render(true), try render(false))
+    }
+
     /// At the accessibility sizes the Settings row's glyph sits above its title, so the title has the row's full width;
     /// below them it sits beside.
     func testSettingsRowPutsTheGlyphAboveAtAccessibilitySizes() {
