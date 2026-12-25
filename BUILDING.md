@@ -267,12 +267,16 @@ source.
 To run the same suites locally:
 
 ```sh
-xcodebuild -project src/ios/Senko.xcodeproj -scheme Senko \
-  -destination 'platform=iOS Simulator,name=<your simulator>' \
-  -only-testing:SenkoTests test
+scripts/ios/run_tests.sh '<your simulator>'                    # all of SenkoTests
+scripts/ios/run_tests.sh '<your simulator>' ChatStoreTests     # chosen classes or tests
 
 cd src/android && ./gradlew :app:testDebugUnitTest :app:lintDebug
 ```
+
+`scripts/ios/run_tests.sh` runs `xcodebuild test` with `-collect-test-diagnostics never`
+and prints the failures and the totals. Pass that flag yourself when you call
+`xcodebuild test` directly: without it `xcodebuild` can wait 600 seconds after the last
+test for simulator diagnostics that never arrive, before it exits.
 
 ## Generated and ignored files
 

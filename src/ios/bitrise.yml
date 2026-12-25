@@ -62,7 +62,7 @@ workflows:
         - project_path: $BITRISE_PROJECT_PATH
         - scheme: $BITRISE_SCHEME
         - destination: platform=iOS Simulator,name=Bitrise iOS default,OS=latest
-        - xcodebuild_options: -parallel-testing-enabled NO -only-testing:SenkoTests
+        - xcodebuild_options: -parallel-testing-enabled NO -collect-test-diagnostics never -only-testing:SenkoTests
         - test_repetition_mode: none
         - cache_level: none
     after_run:
@@ -87,7 +87,7 @@ workflows:
         - project_path: $BITRISE_PROJECT_PATH
         - scheme: $BITRISE_SCHEME
         - destination: platform=iOS Simulator,name=Bitrise iOS default,OS=latest
-        - xcodebuild_options: -parallel-testing-enabled NO -only-testing:SenkoUITests
+        - xcodebuild_options: -parallel-testing-enabled NO -collect-test-diagnostics never -only-testing:SenkoUITests
         - test_repetition_mode: none
         - cache_level: none
     after_run:
