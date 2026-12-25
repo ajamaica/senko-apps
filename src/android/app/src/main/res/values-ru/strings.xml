@@ -2352,10 +2352,12 @@
     <string name="camera_action_call">Позвонить</string>
     <string name="camera_action_map">Карта</string>
     <string name="camera_translate_into_value">Перевести на: %1$s</string>
-    <string name="camera_translation_download_prompt">Скачать %1$s для перевода на устройстве? Будет использован мобильный трафик.</string>
-    <string name="camera_translation_download">Скачать</string>
     <string name="camera_translation_downloading">Скачивание %1$s для перевода на устройстве…</string>
     <string name="camera_translation_download_error">Не удалось скачать язык для перевода. Проверьте подключение и попробуйте ещё раз.</string>
+    <string name="camera_translate_from_value">Перевести с: %1$s</string>
+    <string name="camera_detect_language">Определить язык</string>
+    <string name="camera_translation_offline_download">Загрузить для работы офлайн</string>
+    <string name="camera_translation_online_error">Не удалось перевести. Проверьте подключение и повторите попытку.</string>
     <string name="camera_ar_find_surfaces">Медленно перемещайте телефон, чтобы найти поверхности.</string>
     <string name="camera_ar_find_surface">Медленно перемещайте телефон, чтобы найти поверхность.</string>
     <string name="camera_ar_slow_down">Помедленнее.</string>

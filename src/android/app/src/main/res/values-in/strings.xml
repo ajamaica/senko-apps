@@ -2337,10 +2337,12 @@
     <string name="camera_action_call">Telepon</string>
     <string name="camera_action_map">Peta</string>
     <string name="camera_translate_into_value">Terjemahkan ke %1$s</string>
-    <string name="camera_translation_download_prompt">Unduh %1$s untuk terjemahan di perangkat? Ini menggunakan data seluler.</string>
-    <string name="camera_translation_download">Unduh</string>
     <string name="camera_translation_downloading">Mengunduh %1$s untuk terjemahan di perangkat…</string>
     <string name="camera_translation_download_error">Tidak dapat mengunduh bahasa untuk terjemahan. Periksa koneksi Anda dan coba lagi.</string>
+    <string name="camera_translate_from_value">Terjemahkan dari: %1$s</string>
+    <string name="camera_detect_language">Deteksi bahasa</string>
+    <string name="camera_translation_offline_download">Unduh untuk penggunaan offline</string>
+    <string name="camera_translation_online_error">Tidak dapat menerjemahkan. Periksa koneksi Anda dan coba lagi.</string>
     <string name="camera_ar_find_surfaces">Gerakkan ponsel perlahan untuk menemukan permukaan.</string>
     <string name="camera_ar_find_surface">Gerakkan ponsel perlahan untuk menemukan permukaan.</string>
     <string name="camera_ar_slow_down">Pelan-pelan.</string>

@@ -2338,10 +2338,12 @@
     <string name="camera_action_call">Ligar</string>
     <string name="camera_action_map">Mapa</string>
     <string name="camera_translate_into_value">Traduzir para %1$s</string>
-    <string name="camera_translation_download_prompt">Baixar %1$s para tradução no aparelho? Isso usa dados móveis.</string>
-    <string name="camera_translation_download">Baixar</string>
     <string name="camera_translation_downloading">Baixando %1$s para tradução no aparelho…</string>
     <string name="camera_translation_download_error">Não foi possível baixar o idioma para tradução. Verifique sua conexão e tente novamente.</string>
+    <string name="camera_translate_from_value">Traduzir do: %1$s</string>
+    <string name="camera_detect_language">Detectar idioma</string>
+    <string name="camera_translation_offline_download">Baixar para usar offline</string>
+    <string name="camera_translation_online_error">Não foi possível traduzir. Verifique sua conexão e tente de novo.</string>
     <string name="camera_ar_find_surfaces">Mova o celular devagar para encontrar superfícies.</string>
     <string name="camera_ar_find_surface">Mova o celular devagar para encontrar uma superfície.</string>
     <string name="camera_ar_slow_down">Mais devagar.</string>

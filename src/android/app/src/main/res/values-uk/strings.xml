@@ -2104,10 +2104,12 @@
     <string name="camera_action_call">Подзвонити</string>
     <string name="camera_action_map">Карта</string>
     <string name="camera_translate_into_value">Перекласти: %1$s</string>
-    <string name="camera_translation_download_prompt">Завантажити %1$s для перекладу на пристрої? Буде використано мобільні дані.</string>
-    <string name="camera_translation_download">Завантажити</string>
     <string name="camera_translation_downloading">Завантаження %1$s для перекладу на пристрої…</string>
     <string name="camera_translation_download_error">Не вдалося завантажити мову для перекладу. Перевірте з’єднання й повторіть спробу.</string>
+    <string name="camera_translate_from_value">Перекласти з: %1$s</string>
+    <string name="camera_detect_language">Визначити мову</string>
+    <string name="camera_translation_offline_download">Завантажити для роботи офлайн</string>
+    <string name="camera_translation_online_error">Не вдалося перекласти. Перевірте з’єднання й повторіть спробу.</string>
     <string name="camera_ar_find_surfaces">Повільно рухайте телефон, щоб знайти поверхні.</string>
     <string name="camera_ar_find_surface">Повільно рухайте телефон, щоб знайти поверхню.</string>
     <string name="camera_ar_slow_down">Повільніше.</string>

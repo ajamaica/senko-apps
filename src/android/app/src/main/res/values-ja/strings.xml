@@ -2331,10 +2331,12 @@
     <string name="camera_action_call">電話</string>
     <string name="camera_action_map">地図</string>
     <string name="camera_translate_into_value">%1$sに翻訳</string>
-    <string name="camera_translation_download_prompt">デバイス上で翻訳するために%1$sをダウンロードしますか？モバイルデータを使用します。</string>
-    <string name="camera_translation_download">ダウンロード</string>
     <string name="camera_translation_downloading">デバイス上での翻訳用に%1$sをダウンロード中…</string>
     <string name="camera_translation_download_error">翻訳用の言語をダウンロードできませんでした。接続を確認してもう一度お試しください。</string>
+    <string name="camera_translate_from_value">翻訳元の言語: %1$s</string>
+    <string name="camera_detect_language">言語を検出</string>
+    <string name="camera_translation_offline_download">オフライン用にダウンロード</string>
+    <string name="camera_translation_online_error">翻訳できませんでした。接続を確認して、もう一度お試しください。</string>
     <string name="camera_ar_find_surfaces">スマートフォンをゆっくり動かして平面を検出してください。</string>
     <string name="camera_ar_find_surface">スマートフォンをゆっくり動かして平面を検出してください。</string>
     <string name="camera_ar_slow_down">もっとゆっくり動かしてください。</string>

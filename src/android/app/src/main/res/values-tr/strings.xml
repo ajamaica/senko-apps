@@ -2336,10 +2336,12 @@
     <string name="camera_action_call">Ara</string>
     <string name="camera_action_map">Harita</string>
     <string name="camera_translate_into_value">Hedef dil: %1$s</string>
-    <string name="camera_translation_download_prompt">Cihaz üzerinde çeviri için %1$s indirilsin mi? Mobil veri kullanılır.</string>
-    <string name="camera_translation_download">İndir</string>
     <string name="camera_translation_downloading">Cihaz üzerinde çeviri için %1$s indiriliyor…</string>
     <string name="camera_translation_download_error">Çeviri için dil indirilemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="camera_translate_from_value">Şu dilden çevir: %1$s</string>
+    <string name="camera_detect_language">Dili algıla</string>
+    <string name="camera_translation_offline_download">Çevrimdışı kullanım için indir</string>
+    <string name="camera_translation_online_error">Çevrilemedi. Bağlantınızı kontrol edip tekrar deneyin.</string>
     <string name="camera_ar_find_surfaces">Yüzeyleri bulmak için telefonunuzu yavaşça hareket ettirin.</string>
     <string name="camera_ar_find_surface">Bir yüzey bulmak için telefonunuzu yavaşça hareket ettirin.</string>
     <string name="camera_ar_slow_down">Yavaşlayın.</string>

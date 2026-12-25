@@ -76,9 +76,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.text.TextRecognition
-import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import com.usesenko.app.SenkoApp
+import com.usesenko.app.ui.voice.senkoComplete
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material.icons.outlined.Photo
@@ -120,6 +120,8 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
     var photo by remember { mutableStateOf<CameraPhoto?>(null) }
     var question by rememberSaveable { mutableStateOf("") }
     var target by remember { mutableStateOf(prefs.getString("translationTarget", null) ?: CameraLiveTranslator.defaultTarget()) }
+    /** The language the text is in, when the user chose it; null to detect it. */
+    var source by remember { mutableStateOf(prefs.getString("translationSource", null)) }
     var language by rememberSaveable { mutableStateOf(CameraLiveTranslator.displayName(target)) }
     var metric by remember { mutableStateOf(prefs.getBoolean("measureMetric", Locale.getDefault().country !in setOf("US", "LR", "MM"))) }
     var text by remember { mutableStateOf("") }
@@ -165,7 +167,12 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
     var original by remember { mutableStateOf(false) }
     var photoRuler by rememberSaveable { mutableStateOf(false) }
     var previewView by remember { mutableStateOf<PreviewView?>(null) }
-    val translator = remember { CameraLiveTranslator(context) }
+    val translator = remember {
+        val app = context.applicationContext as SenkoApp
+        CameraLiveTranslator { batch, into ->
+            CameraLiveText.parseNumbered(senkoComplete(app, CameraLiveText.numbered(batch), CameraLiveText.onlineInstruction(into)), batch.size)
+        }
+    }
     val languages = remember { CameraLiveTranslator.languages() }
     val arModel = remember { ArMeasureModel() }
     val arSupport = rememberArSupport()
@@ -232,7 +239,7 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
         onDispose { state.removeObserver(observer) }
     }
     // One analyzer at a time: subject and QR hints for Ask, text lines for Read and Translate.
-    DisposableEffect(cameraLive, ready, mode) {
+    DisposableEffect(cameraLive, ready, mode, source) {
         lines = emptyList(); selected = null
         if (!cameraLive || !ready) return@DisposableEffect onDispose { }
         // The last subject stays available to the review's suggestions; a new live session starts fresh.
@@ -245,22 +252,22 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
                 analyzer::close
             }
             textMode -> {
-                val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                controller.setImageAnalysisAnalyzer(analysisExecutor, MlKitAnalyzer(listOf(recognizer), ImageAnalysis.COORDINATE_SYSTEM_VIEW_REFERENCED, main) { result ->
-                    val recognized = result.getValue(recognizer) ?: return@MlKitAnalyzer
-                    lines = recognized.cameraLines()
+                // Translate reads the chosen language's script, or every script: a sign abroad isn't in the phone's own.
+                val readers = (if (mode == CameraMode.TRANSLATE) CameraScript.forTranslate(source) else listOf(CameraScript.LATIN)).map { it.reader() }
+                controller.setImageAnalysisAnalyzer(analysisExecutor, MlKitAnalyzer(readers, ImageAnalysis.COORDINATE_SYSTEM_VIEW_REFERENCED, main) { result ->
+                    lines = CameraLiveText.richest(readers.map { result.getValue(it)?.cameraLines() ?: emptyList() })
                     selected = selected?.let { chosen -> lines.firstOrNull { it.text == chosen.text } ?: chosen }
                 })
-                recognizer::close
+                ({ readers.forEach { it.close() } })
             }
             else -> ({})
         }
         onDispose { controller.clearImageAnalysisAnalyzer(); release() }
     }
-    LaunchedEffect(liveActive && mode == CameraMode.TRANSLATE, target) {
+    LaunchedEffect(liveActive && mode == CameraMode.TRANSLATE, target, source) {
         if (!(liveActive && mode == CameraMode.TRANSLATE)) return@LaunchedEffect
-        // Cached translations survive mode switches; a new target language starts over.
-        if (translator.target != target) translator.reset(target)
+        // Cached translations survive mode switches; a new target or source language starts over.
+        if (translator.target != target || translator.chosenSource != source) translator.reset(target, source)
         translator.run()
     }
     LaunchedEffect(lines, mode) { if (mode == CameraMode.TRANSLATE) translator.submit(lines) }
@@ -346,13 +353,12 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
     LaunchedEffect(photo) {
         val shot = photo ?: return@LaunchedEffect
         reading = true
-        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
-            text = recognizer.process(InputImage.fromBitmap(shot.bitmap, 0)).await().text
+            text = readPhotoText(shot.bitmap, if (mode == CameraMode.TRANSLATE) CameraScript.forTranslate(source) else listOf(CameraScript.LATIN))
             if (text.isBlank()) ocrMessage = R.string.camera_no_text
         } catch (cancelled: CancellationException) { throw cancelled
         } catch (_: Exception) { ocrMessage = R.string.camera_ocr_error
-        } finally { reading = false; recognizer.close() }
+        } finally { reading = false }
     }
     val estimate = current?.let { photoEstimate(points, it.bitmap.width, it.bitmap.height, reference.trim().replace(',', '.').toDoubleOrNull() ?: 0.0) }
     val measurement = estimate?.let { String.format(Locale.getDefault(), "%.1f", it) }
@@ -379,22 +385,59 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
         prefs.edit().putString("translationTarget", tag).apply()
     }
 
+    fun selectSource(tag: String?) {
+        if (tag != source) {
+            liveTranslation = null
+            original = false
+        }
+        source = tag
+        prefs.edit().apply { if (tag == null) remove("translationSource") else putString("translationSource", tag) }.apply()
+    }
+
+    /** Both ends of the translation, each with its own menu: with only the target on screen it read as either end. */
     @Composable fun LanguagePill() {
-        var open by remember { mutableStateOf(false) }
-        val source = translator.sourceLanguage?.takeIf { it != target }
+        var fromOpen by remember { mutableStateOf(false) }
+        var intoOpen by remember { mutableStateOf(false) }
+        // The chosen language, or the detected one once a line has settled it.
+        val sourceName = (source ?: translator.sourceLanguage)?.let { CameraLiveTranslator.displayName(it) } ?: stringResource(R.string.camera_detect_language)
         val targetName = CameraLiveTranslator.displayName(target)
-        val description = stringResource(R.string.camera_translate_into_value, targetName)
-        Box {
-            GlassPill(listOfNotNull(source?.let { CameraLiveTranslator.displayName(it) + " →" }, targetName).joinToString(" "), { open = true },
-                Modifier.semantics { contentDescription = description }, icon = if (source == null) Icons.Outlined.Translate else null, trailing = Icons.Outlined.ExpandMore)
-            // The camera window is dark (NightScheme) in both appearances, so the Style menu reads as the dark menu there.
-            // 112 dp is the old Material menu's minimum: the language names set the width, as before (126 dp in English).
-            SenkoMenu(open, { open = false }, Modifier.heightIn(max = 420.dp), minWidth = 112.dp, alignEnd = true) {
-                languages.forEach { tag ->
-                    SenkoMenuItem(CameraLiveTranslator.displayName(tag), onClick = {
-                        open = false
-                        selectLanguage(tag)
-                    }, selected = tag == target, check = SenkoMenuCheck.Trailing)
+        val fromDescription = stringResource(R.string.camera_translate_from_value, sourceName)
+        val intoDescription = stringResource(R.string.camera_translate_into_value, targetName)
+        val offer = translator.downloadable.takeIf { translator.downloading == null }
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f, fill = false)) {
+                GlassPill(sourceName, { fromOpen = true }, Modifier.semantics { contentDescription = fromDescription }, trailing = Icons.Outlined.ExpandMore)
+                // The camera window is dark (NightScheme) in both appearances, so the Style menu reads as the dark menu there.
+                // 112 dp is the old Material menu's minimum: the language names set the width, as before (126 dp in English).
+                SenkoMenu(fromOpen, { fromOpen = false }, Modifier.heightIn(max = 420.dp), minWidth = 112.dp) {
+                    // Never asked of the user: without it the lines go to Senko's model, which needs a connection.
+                    if (offer != null) SenkoMenuItem(stringResource(R.string.camera_translation_offline_download), onClick = {
+                        fromOpen = false
+                        translator.download(offer)
+                    }, icon = Icons.Outlined.Download)
+                    SenkoMenuItem(stringResource(R.string.camera_detect_language), onClick = {
+                        fromOpen = false
+                        selectSource(null)
+                    }, selected = source == null, check = SenkoMenuCheck.Trailing)
+                    languages.forEach { tag ->
+                        SenkoMenuItem(CameraLiveTranslator.displayName(tag), onClick = {
+                            fromOpen = false
+                            selectSource(tag)
+                        }, selected = tag == source, check = SenkoMenuCheck.Trailing)
+                    }
+                }
+            }
+            // style: exception (Camera and media overlays: the arrow between the two language pills over the viewfinder)
+            Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(SenkoIconSize.inline), tint = Color.White)
+            Box(Modifier.weight(1f, fill = false)) {
+                GlassPill(targetName, { intoOpen = true }, Modifier.semantics { contentDescription = intoDescription }, trailing = Icons.Outlined.ExpandMore)
+                SenkoMenu(intoOpen, { intoOpen = false }, Modifier.heightIn(max = 420.dp), minWidth = 112.dp, alignEnd = true) {
+                    languages.forEach { tag ->
+                        SenkoMenuItem(CameraLiveTranslator.displayName(tag), onClick = {
+                            intoOpen = false
+                            selectLanguage(tag)
+                        }, selected = tag == target, check = SenkoMenuCheck.Trailing)
+                    }
                 }
             }
         }
@@ -402,11 +445,9 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
 
     @Composable fun LiveStatus() {
         val downloading = translator.downloading.takeIf { cameraLive && mode == CameraMode.TRANSLATE }
-        val consent = translator.awaitingConsent.takeIf { cameraLive && mode == CameraMode.TRANSLATE }
         val message = when {
             error != null -> stringResource(error!!)
             arLive -> arModel.frame.hint?.let { stringResource(it) }
-            consent != null -> stringResource(R.string.camera_translation_download_prompt, CameraLiveTranslator.displayName(consent))
             downloading != null -> stringResource(R.string.camera_translation_downloading, CameraLiveTranslator.displayName(downloading))
             cameraLive && mode == CameraMode.TRANSLATE -> translator.problem?.let { stringResource(it) }
             else -> null
@@ -419,7 +460,6 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
             }
             when {
                 error != null && permission && !capturing && !loading -> GlassPill(stringResource(R.string.camera_retry), { error = null; retry++ }, icon = Icons.Outlined.Refresh)
-                consent != null -> GlassPill(stringResource(R.string.camera_translation_download), translator::allowDownload, filled = true, icon = Icons.Outlined.Download)
                 translator.problem != null && downloading == null -> GlassPill(stringResource(R.string.retry), translator::retry, icon = Icons.Outlined.Refresh)
             }
         }

@@ -2090,10 +2090,12 @@
     <string name="camera_action_call">Bel</string>
     <string name="camera_action_map">Kaart</string>
     <string name="camera_translate_into_value">Vertaal naar het %1$s</string>
-    <string name="camera_translation_download_prompt">%1$s downloaden voor vertaling op het apparaat? Dit gebruikt mobiele data.</string>
-    <string name="camera_translation_download">Download</string>
     <string name="camera_translation_downloading">%1$s downloaden voor vertaling op het apparaat…</string>
     <string name="camera_translation_download_error">Kan de taal voor vertaling niet downloaden. Controleer je verbinding en probeer het opnieuw.</string>
+    <string name="camera_translate_from_value">Vertalen uit: %1$s</string>
+    <string name="camera_detect_language">Taal herkennen</string>
+    <string name="camera_translation_offline_download">Downloaden voor offline gebruik</string>
+    <string name="camera_translation_online_error">Kan niet vertalen. Controleer je verbinding en probeer het opnieuw.</string>
     <string name="camera_ar_find_surfaces">Beweeg je telefoon langzaam om oppervlakken te vinden.</string>
     <string name="camera_ar_find_surface">Beweeg je telefoon langzaam om een oppervlak te vinden.</string>
     <string name="camera_ar_slow_down">Langzamer.</string>

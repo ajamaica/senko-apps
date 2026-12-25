@@ -2341,10 +2341,12 @@
     <string name="camera_action_call">Sună</string>
     <string name="camera_action_map">Hartă</string>
     <string name="camera_translate_into_value">Tradu în %1$s</string>
-    <string name="camera_translation_download_prompt">Descarci %1$s pentru traducere pe dispozitiv? Se folosesc date mobile.</string>
-    <string name="camera_translation_download">Descarcă</string>
     <string name="camera_translation_downloading">Se descarcă %1$s pentru traducere pe dispozitiv…</string>
     <string name="camera_translation_download_error">Limba pentru traducere nu a putut fi descărcată. Verifică conexiunea și încearcă din nou.</string>
+    <string name="camera_translate_from_value">Tradu din: %1$s</string>
+    <string name="camera_detect_language">Detectează limba</string>
+    <string name="camera_translation_offline_download">Descarcă pentru utilizare offline</string>
+    <string name="camera_translation_online_error">Nu s-a putut traduce. Verifică conexiunea și încearcă din nou.</string>
     <string name="camera_ar_find_surfaces">Mișcă telefonul încet pentru a găsi suprafețe.</string>
     <string name="camera_ar_find_surface">Mișcă telefonul încet pentru a găsi o suprafață.</string>
     <string name="camera_ar_slow_down">Mai încet.</string>

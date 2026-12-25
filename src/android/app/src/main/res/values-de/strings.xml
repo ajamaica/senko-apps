@@ -2337,10 +2337,12 @@
     <string name="camera_action_call">Anrufen</string>
     <string name="camera_action_map">Karte</string>
     <string name="camera_translate_into_value">In %1$s übersetzen</string>
-    <string name="camera_translation_download_prompt">%1$s für die Übersetzung auf dem Gerät herunterladen? Dabei werden mobile Daten verwendet.</string>
-    <string name="camera_translation_download">Herunterladen</string>
     <string name="camera_translation_downloading">%1$s wird für die Übersetzung auf dem Gerät heruntergeladen…</string>
     <string name="camera_translation_download_error">Die Sprache für die Übersetzung konnte nicht heruntergeladen werden. Prüfe deine Verbindung und versuche es erneut.</string>
+    <string name="camera_translate_from_value">Übersetzen aus: %1$s</string>
+    <string name="camera_detect_language">Sprache erkennen</string>
+    <string name="camera_translation_offline_download">Für Offline-Nutzung laden</string>
+    <string name="camera_translation_online_error">Übersetzung fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut.</string>
     <string name="camera_ar_find_surfaces">Bewege dein Telefon langsam, um Flächen zu finden.</string>
     <string name="camera_ar_find_surface">Bewege dein Telefon langsam, um eine Fläche zu finden.</string>
     <string name="camera_ar_slow_down">Langsamer.</string>
