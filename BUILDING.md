@@ -217,8 +217,9 @@ cd src/android
 ./gradlew :app:assembleDebug
 ```
 
-Before each build type compiles, Gradle's `buildCoreNative` tasks run
-`deps/build_senko_core_android.sh aarch64-linux-android`. That script builds
+Before a build type's native libraries are packaged, Gradle's `buildCoreNative` tasks run
+`deps/build_senko_core_android.sh aarch64-linux-android` (in CI they run before anything
+compiles). Compiling Kotlin and running JVM unit tests locally don't run them. That script builds
 `libsenko_core_jni.so` (senko-core plus every engine's JNI shim) with NDK
 28.0.12433566 and copies it into the build's generated `jniLibs` folder. Debug builds
 use the `fast` Rust profile and release builds use `release`. Set
