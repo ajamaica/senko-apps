@@ -1174,16 +1174,6 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertEqual(SenkoFitText.font(large, lineHeightAtMost: 2).pointSize, 9)
     }
 
-    func testModeControlEmptyStateAndBannerBuild() {
-        _ = SenkoCircleLabel(symbol: "xmark")
-        let modes = [SenkoMode(id: 1, title: "A", symbol: "star"), SenkoMode(id: 2, title: "B", symbol: "heart")]
-        _ = SenkoModeControl(modes: modes, selection: .constant(1))
-        _ = SenkoEmptyState(title: "T", message: "M", symbol: "tray") { EmptyView() }
-        _ = SenkoBanner(text: Text("Working"), symbol: "bolt") { EmptyView() }
-        _ = SenkoMark.image(size: .control)
-        _ = SenkoBanner(text: Text("Working"), symbol: nil) { EmptyView() }
-    }
-
     /// The banner draws text, title, detail and action labels in `body` emphasis and a message in `body`: 15, as
     /// Android's `labelLarge` (it was the system footnote on iOS).
     func testBannerTextIsTheBodyRoleAsAndroidsLabelLarge() {

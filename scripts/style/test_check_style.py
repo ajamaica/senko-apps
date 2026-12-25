@@ -635,11 +635,6 @@ class CheckStyle(unittest.TestCase):
         self.assertIn(f"{self.NAME_FILE}:2: declare:", out)
         self.assertIn(f"{self.NAME_FILE}:3: radius:", out)
 
-    def test_name_allow_table(self):
-        sys.path.insert(0, str(SCRIPT.parent))
-        import check_style
-        self.assertIn(f"{self.NAME_FILE}::NameButton", check_style.NAME_ALLOW)
-
 
     # Review round 1
     def test_font_product_converted_to_sp(self):

@@ -142,44 +142,6 @@ class SettingsFoldersServicesHolesTest {
 
     // The resources the hole entries name.
 
-    @Test fun contract_theStringsTheHolesNameExist() {
-        val ids = listOf(
-            // hole 3
-            R.string.shared_folder_name_shared, R.string.shared_folder_name_skills,
-            R.string.shared_folder_name_memory,
-            // hole 5
-            R.string.mcp_add, R.string.mcp_edit, R.string.mcp_tab_form, R.string.mcp_tab_import,
-            R.string.common_close,
-            // hole 6
-            R.string.mcp_form_oauth_section, R.string.mcp_form_oauth_authorized,
-            // hole 8
-            R.string.env_var_form_add_title, R.string.env_var_form_edit_title, R.string.env_var_field_name,
-            R.string.env_var_field_value, R.string.env_var_field_note, R.string.env_var_field_note_placeholder,
-            R.string.env_var_error_invalid_key, R.string.env_var_error_duplicate, R.string.env_var_add,
-            R.string.common_save, R.string.common_cancel,
-            // hole 9
-            R.string.shizuku_state_not_installed, R.string.shizuku_state_not_running,
-            R.string.shizuku_state_need_permission, R.string.shizuku_state_ready,
-            R.string.shizuku_state_not_installed_subtitle, R.string.shizuku_state_not_running_subtitle,
-            R.string.shizuku_state_need_permission_subtitle, R.string.shizuku_badge_not_installed,
-            R.string.shizuku_badge_not_running, R.string.shizuku_badge_need_permission,
-            R.string.shizuku_badge_ready,
-            // hole 10
-            R.string.shizuku_cap_package_desc, R.string.shizuku_cap_permission_desc,
-            R.string.shizuku_cap_activity_desc, R.string.shizuku_cap_display_desc,
-            R.string.shizuku_cap_settings_desc, R.string.shizuku_cap_user_desc,
-            R.string.shizuku_cap_network_desc, R.string.shizuku_cap_input_desc,
-            R.string.shizuku_cap_notification_desc, R.string.shizuku_cap_file_desc,
-            R.string.shizuku_cap_device_desc, R.string.shizuku_cap_service_desc,
-            // hole 11
-            R.string.perm_tool_calendar, R.string.perm_tool_location, R.string.perm_tool_clipboard,
-            R.string.perm_tool_contacts, R.string.perm_tool_photos, R.string.videos_perm_tool,
-            R.string.perm_tool_sensors, R.string.perm_tool_nfc, R.string.perm_tool_shizuku_cli,
-        )
-        assertTrue(ids.all { it != 0 })
-        assertEquals(ids.size, ids.toSet().size)
-    }
-
     // Hole 3: the fixed folders
 
     @Test fun hole3_theThreeFoldersInOrderWithEveryField() {

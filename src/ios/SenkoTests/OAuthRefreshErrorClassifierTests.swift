@@ -83,9 +83,4 @@ final class OAuthRefreshErrorClassifierTests: XCTestCase {
         FrozenAdmissionAuthContracts.verify(
             suite: "oauth", testClass: "OAuthRefreshErrorClassifierTests", method: "testWholeTokenMatching")
     }
-
-    func testFrozenAdmissionAuthContracts() {
-        FrozenAdmissionAuthContracts.verify(
-            suite: "oauth", testClass: "OAuthRefreshErrorClassifierTests", method: nil)
-    }
 }

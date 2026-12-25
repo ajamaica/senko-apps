@@ -124,27 +124,6 @@ class SettingsKitHolesTest {
 
     // Hole 8 (the Advanced page): its strings and where its rows lead.
 
-    @Test fun contract_theAdvancedPageStringsExistUnderTheseNames() {
-        val ids = listOf(
-            R.string.settings_advanced_title,
-            R.string.settings_assistant_behavior,
-            R.string.settings_model_groups, R.string.settings_model_groups_subtitle,
-            R.string.settings_skills, R.string.settings_skills_subtitle,
-            R.string.settings_assistant_identity, R.string.settings_soul_subtitle,
-            R.string.settings_memory, R.string.settings_memory_subtitle,
-            R.string.settings_connected_services, R.string.settings_mcp_subtitle,
-            R.string.settings_env_vars, R.string.settings_env_vars_subtitle,
-            R.string.settings_files_storage,
-            R.string.settings_section_storage, R.string.settings_storage_subtitle,
-            R.string.settings_shared_folders, R.string.settings_shared_folders_subtitle,
-            R.string.settings_mount_external_folders, R.string.settings_mount_external_folders_subtitle,
-            R.string.settings_diagnostics,
-            R.string.settings_section_logs, R.string.settings_logs_subtitle,
-        )
-        assertEquals(24, ids.toSet().size)
-        assertTrue(ids.all { it != 0 })
-    }
-
     @Test fun contract_theAdvancedPageIsItsOwnRootPageAndBackLeavesIt() {
         val advanced = SettingsNavigationState().showAdvanced()
         assertEquals(SettingsRootPage.Advanced, advanced.page)

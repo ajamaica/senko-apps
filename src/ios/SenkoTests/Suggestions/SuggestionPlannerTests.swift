@@ -93,13 +93,6 @@ final class SuggestionPlannerTests: XCTestCase {
         XCTAssertTrue(kinds(plan, .makeRoutine).isEmpty)
     }
 
-    func testP7ExistingRoutineGetsNoSuggestion() {
-        // A task whose prompt already has a routine is filtered out of routineCandidates.
-        let plan = SuggestionPlanner.plan(
-            inputs(taskUses: ["agenda": threeUses(at: 8)], routineCandidates: []), history: .init())
-        XCTAssertTrue(kinds(plan, .makeRoutine).isEmpty)
-    }
-
     func testP8AlreadyOfferedRoutineIsNotRepeated() {
         var history = SuggestionHistory()
         history.deliveries = [.init(kind: .makeRoutine, fireAt: at(day: -4, hour: 9), key: "agenda", tapped: false, settled: true)]

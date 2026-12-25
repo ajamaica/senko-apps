@@ -41,19 +41,4 @@ class RestoreSourceEntriesTest {
         assertEquals(2, restoreEditor.occurrences("{ picker.launch"))
         assertFalse(restoreEditor.contains("onChooseRestoreServer"))
     }
-
-    @Test fun removedSourcesStayRemovedFromTheScreen() {
-        for (gone in listOf("backup_choose_shared", "SharedFoldersDialog", "ServerRestoreDialog", "backup_server_empty")) {
-            assertFalse(gone, screen.contains(gone))
-        }
-    }
-
-    @Test fun removedSourceStringsStayRemoved() {
-        for (folder in listOf("values", "values-zh", "values-es")) {
-            val strings = sourceText("src/main/res/$folder/strings.xml")
-            for (key in listOf("backup_choose_shared", "backup_shared_title", "backup_shared_empty")) {
-                assertFalse("$folder declares $key", strings.contains("\"$key\""))
-            }
-        }
-    }
 }

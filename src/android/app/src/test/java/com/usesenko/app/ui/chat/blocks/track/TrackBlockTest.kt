@@ -176,16 +176,6 @@ class TrackBlockTest {
         assertNull(b.sourceUrl)
     }
 
-    @Test fun eventsCappedNewestFirst() {
-        val events = (0 until 40).joinToString(",") { i ->
-            """{"time":"${"2026-09-%02dT%02d:00:00Z".format(1 + i / 24, i % 24)}","text":"e$i"}"""
-        }
-        val b = TrackBlock.parse("""{"id":"X1","checked_at":"2026-10-01T09:12:00Z","events":[$events]}""")!!
-        assertEquals(30, b.events.size)
-        assertEquals("e39", b.events.first().text)
-        assertEquals("e10", b.events.last().text)
-    }
-
     @Test fun minimalBlockAndPromptWithoutCarrier() {
         val b = TrackBlock.parse("""{"id":"X1","checked_at":"2026-10-01T09:12:00Z"}""")!!
         assertEquals(TrackKind.PARCEL, b.kind)

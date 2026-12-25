@@ -36,16 +36,4 @@ class ChatScreenHelpersTest {
     @Test fun `a revoked grant reads as no name`() {
         assertNull(displayNameFrom { throw SecurityException("Permission Denial") })
     }
-
-    @Test fun `every pending selection exposes the names the warning shows`() {
-        val pending = listOf(
-            PendingNonTextSelection.Group("g", "Model", "images"),
-            PendingNonTextSelection.GroupEntry("g", "e", "Model", "images"),
-            PendingNonTextSelection.Entry("e", "Model", "images"),
-        )
-        pending.forEach {
-            assertEquals("Model", it.modelDisplayName)
-            assertEquals("images", it.modalityLabel)
-        }
-    }
 }

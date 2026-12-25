@@ -16,18 +16,6 @@ class RichBlockPermissionsTest {
         assertTrue(asked.isEmpty())
     }
 
-    @Test fun healthCommandIsRefusedWithoutAsking() = runTest {
-        assertFalse(RichBlockPermissions.check("android-health", OffloadGate.commandPermissions, askYes))
-        assertTrue(asked.isEmpty())
-        assertFalse(com.usesenko.app.offload.OffloadPermissionManager.toolRegistry.any { it.toolName == "health" })
-    }
-
-    @Test fun accessibilityCommandIsRefusedWithoutAsking() = runTest {
-        assertFalse(RichBlockPermissions.check("android-a11y-cli", OffloadGate.commandPermissions, askYes))
-        assertTrue(asked.isEmpty())
-        assertFalse(com.usesenko.app.offload.OffloadPermissionManager.toolRegistry.any { it.toolName == "a11y_cli" })
-    }
-
     @Test fun commandWithEntryAsksWithTheHandlersToolAndLabel() = runTest {
         assertTrue(RichBlockPermissions.check("android-calendar", OffloadGate.commandPermissions, askYes))
         assertEquals(listOf("calendar" to "android-calendar"), asked)

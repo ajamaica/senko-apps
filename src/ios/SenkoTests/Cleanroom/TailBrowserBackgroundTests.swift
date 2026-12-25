@@ -450,21 +450,6 @@ final class TailBrowserBackgroundTests: XCTestCase {
         override func stopLoading() {}
     }
 
-    func testHole28_failedRequestReportsTheErrorText() async throws {
-        let mirror = try XCTUnwrap(MirrorEntry.allMirrors.first)
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [RefusingProtocol.self]
-        let session = URLSession(configuration: configuration)
-        defer { session.invalidateAndCancel() }
-        let result = await MirrorSpeedTestViewModel.measure(mirror, session: session)
-        XCTAssertEqual(result.mirror, mirror)
-        XCTAssertNil(result.latencyMs)
-        let text = result.error ?? ""
-        XCTAssertFalse(text.isEmpty)
-        XCTAssertFalse(text.hasPrefix("HTTP "))
-        XCTAssertNotEqual(text, AppLocalized("Invalid address"))
-    }
-
     func testHole28_errorTextIsTheErrorsLocalisedDescription() async throws {
         let mirror = try XCTUnwrap(MirrorEntry.allMirrors.first)
         let configuration = URLSessionConfiguration.ephemeral

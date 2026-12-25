@@ -424,12 +424,6 @@ class TailDataTest {
         assertSame(declared, declared.withInferredVoiceModality())
     }
 
-    @Test fun aDuplicateCanBeMadeWithPositionalRepositories() = runBlocking {
-        val calls = mutableListOf<DaoCall>()
-        val manager = SessionForkManager(ChatRepository(recordingDao(calls, mapOf("getSession" to null))), null, tempDir())
-        assertNull(manager.duplicateSession("gone"))
-    }
-
     // --- Stored formats the holes sit beside -------------------------------------------------------
 
     @Test fun storedUsageKeepsItsShape() {

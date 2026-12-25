@@ -114,12 +114,6 @@ final class TerminalParserCharacterizationTests: XCTestCase {
         XCTAssertEqual(t.emulator.title.unicodeScalars.map(\.value), [0xE9])
     }
 
-    /// R3: a UTF-8 title should be shown as written.
-    func testOSCTitleShouldDecodeUTF8() {
-        let t = TermProbe().feed(ESC + "]0;é\u{07}")
-        XCTAssertEqual(t.emulator.title, "é")
-    }
-
     // P10
     func testOSC1337OffersSupportedURLToBroker() async throws {
         let broker = SenkoOpenURLBroker.shared

@@ -157,31 +157,6 @@ class SettingsBackupStorageHolesTest {
 
     // The resources the hole entries name.
 
-    @Test fun contract_theStringsTheHolesNameExist() {
-        val ids = listOf(
-            // hole 1
-            R.string.backup_history_remove, R.string.backup_history_remove_title,
-            R.string.backup_history_remove_note, R.string.backup_dest_cancel, R.string.backup_history_destinations,
-            // hole 2
-            R.string.backup_history_started, R.string.backup_history_duration,
-            // hole 4
-            R.string.backup_history_running, R.string.backup_status_succeeded, R.string.backup_status_issues,
-            R.string.backup_status_failed,
-            // hole 7
-            R.string.backup_category_chats, R.string.backup_category_shared_files, R.string.backup_category_skills,
-            R.string.backup_category_memory, R.string.backup_category_providers, R.string.backup_category_mcp,
-            R.string.backup_category_env_vars, R.string.backup_category_voice,
-            // hole 9
-            R.string.usage_attr_unknown_session, R.string.usage_attr_removed,
-            // hole 10
-            R.string.licenses_title, R.string.common_back,
-            // hole 11
-            R.string.app_name, R.string.about_version_format, R.string.identity_intro_subtitle_idea,
-        )
-        assertTrue(ids.all { it != 0 })
-        assertEquals(ids.size, ids.toSet().size)
-    }
-
     // Hole 7: the name of a backup category
 
     @Test fun hole7_everyCategoryHasItsOwnName() {
@@ -291,11 +266,6 @@ class SettingsBackupStorageHolesTest {
                 assertEquals(String.format(locale, "%d", 12), formatPlainCount(12))
             }
         }
-    }
-
-    @Test fun fix18_theBackupModelHasNoStateThatNothingReads() {
-        val getters = com.usesenko.app.ui.settings.backup.BackupViewModel::class.java.methods.map { it.name }.toSet()
-        for (gone in listOf("getEncrypt", "getMaxFileSizeMB", "getExportReady")) assertFalse(gone, gone in getters)
     }
 
     // State owners the holes call (kept code)

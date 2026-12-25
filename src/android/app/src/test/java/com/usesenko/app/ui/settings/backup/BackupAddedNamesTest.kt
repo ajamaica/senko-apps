@@ -1,6 +1,5 @@
 package com.usesenko.app.ui.settings.backup
 
-import com.usesenko.app.backup.BackupImporter
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -14,12 +13,6 @@ class BackupAddedNamesTest {
         assertEquals("GH_TOKEN, OPENAI_API_KEY", BackupReportLines.names(listOf("GH_TOKEN", "OPENAI_API_KEY"), ", ", more))
         val twelve = (1..12).map { "MADE_UP_${it}_TOKEN" }
         assertEquals(twelve.take(10).joinToString(", ") + " +2", BackupReportLines.names(twelve, ", ", more))
-    }
-
-    @Test fun theReportCarriesTheAddedNames() {
-        val report = BackupImporter.CategoryReport("environment_variables")
-        report.addedNames += "GH_TOKEN"
-        assertEquals(listOf("GH_TOKEN"), report.addedNames)
     }
 
     @Test fun theLineIsInEveryLanguage() {

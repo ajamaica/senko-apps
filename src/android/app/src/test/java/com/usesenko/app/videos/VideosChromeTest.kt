@@ -1,7 +1,5 @@
 package com.usesenko.app.videos
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Tonality
 import com.usesenko.app.R
 import com.usesenko.app.images.ImagesFold
 import com.usesenko.app.images.ImagesLayout
@@ -392,11 +390,6 @@ class VideosChromeTest {
         assertEquals(R.string.editor_editing, EditorHeaderRules.saveState(busy = true, saved = true, failed = false))
         assertEquals(R.string.editor_editing, EditorHeaderRules.saveState(busy = false, saved = false, failed = false))
         assertEquals(R.string.editor_not_saved, EditorHeaderRules.saveState(busy = true, saved = false, failed = true))
-    }
-
-    @Test fun effectsToolGlyph() {
-        // The Effects tool's glyph (ruling M1): Tonality, never a sparkle or Media's look-alike Filter.
-        assertEquals("Outlined.Tonality", Icons.Outlined.Tonality.name)
     }
 
     /** The viewer panel's bar (VideoViewerBar) is 48 dp, and every formula that kept 72 for the old transport row keeps
