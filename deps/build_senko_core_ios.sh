@@ -93,10 +93,18 @@ if [ "$BUILT" = 1 ]; then core_prebuilt_store "$KEY" "$ARCHIVE"; fi
 DEST="$ROOT/deps/senko-core/$INSTALL"
 mkdir -p "$DEST"
 # Copy only a changed archive: a fresh mtime makes Xcode relink the app on every build.
-if cmp -s "$ARCHIVE" "$DEST/libsenko_core.a"; then
+# The stamp names the cached archive that was installed and the installed file's size and
+# mtime. While all three still match, the archive (about 500 MB) is not read again to compare.
+STAMP="$DEST/.libsenko_core.a.installed"
+installed_as() { echo "$KEY $(stat -f '%z %m' "$DEST/libsenko_core.a" 2>/dev/null || true)"; }
+if [ -n "$KEY" ] && [ "$BUILT" = 0 ] && [ -f "$DEST/libsenko_core.a" ] \
+    && [ "$(cat "$STAMP" 2>/dev/null || true)" = "$(installed_as)" ]; then
+    echo "Up to date: $DEST/libsenko_core.a"
+elif cmp -s "$ARCHIVE" "$DEST/libsenko_core.a"; then
     echo "Up to date: $DEST/libsenko_core.a"
 else
     core_copy "$ARCHIVE" "$DEST/.libsenko_core.a.tmp"
     mv -f "$DEST/.libsenko_core.a.tmp" "$DEST/libsenko_core.a"
     echo "Installed $DEST/libsenko_core.a"
 fi
+if [ -n "$KEY" ]; then installed_as > "$STAMP"; else rm -f "$STAMP"; fi

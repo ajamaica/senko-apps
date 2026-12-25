@@ -96,15 +96,31 @@ fi
 # sections dropped, read-only data in the executable segment (one fewer segment), and any
 # linker warning is an error.
 LINK_FLAGS="-Wl,--build-id=sha1 -Wl,--gc-sections -Wl,--no-rosegment -Wl,--fatal-warnings -Wl,-z,max-page-size=16384"
-# $SHIMS and $LINK_FLAGS are split on purpose; the repository path has no spaces.
-# --exclude-libs hides the Rust archive's symbols, so the library exports only the shims.
-# -lz: libgit2 (Code's clone, through libz-sys) uses the system zlib, which every API level has.
-"$CLANG" -shared -fPIC -Wall -Wextra -Werror -Wl,--no-undefined -Wl,--exclude-libs,ALL $LINK_FLAGS \
-    -I"$INCLUDE" $SHIMS "$ARCHIVE" -landroid -lmediandk -ldl -lm -llog -lz -o "$OUT/libsenko_core_jni.so"
-"$BIN/llvm-strip" --strip-unneeded "$OUT/libsenko_core_jni.so"
-EXPORTED=$("$BIN/llvm-nm" -D --defined-only "$OUT/libsenko_core_jni.so" | awk '{print $3}' | sort)
-[ "$EXPORTED" = "$(printf '%s\n' $ENTRIES | sort)" ] \
-    || { echo "libsenko_core_jni.so must export exactly: $ENTRIES; it exports: $EXPORTED" >&2; exit 1; }
+# The link takes several seconds, so it is skipped while nothing it reads has changed. The stamp
+# names the cached archive, a digest of this script, the shims, the headers and the link settings,
+# and the library's size and mtime; the target directory is shared between worktrees, so a library
+# linked from another worktree's shims does not match. A freshly compiled archive always links.
+STAMP="$OUT/libsenko_core_jni.so.linked"
+linked_as() {
+    LINK_INPUTS=$( { echo "$CLANG $LINK_FLAGS $ENTRIES"; cat "$0" $SHIMS; find "$INCLUDE" -type f | LC_ALL=C sort | xargs cat; } | core_sum | cut -c1-64)
+    echo "$KEY $LINK_INPUTS $(stat -f '%z %m' "$OUT/libsenko_core_jni.so" 2>/dev/null || stat -c '%s %Y' "$OUT/libsenko_core_jni.so" 2>/dev/null || true)"
+}
+if [ -n "$KEY" ] && [ "$BUILT" = 0 ] && [ -f "$OUT/libsenko_core_jni.so" ] \
+    && [ "$(cat "$STAMP" 2>/dev/null || true)" = "$(linked_as)" ]; then
+    echo "Up to date: $OUT/libsenko_core_jni.so" >&2
+else
+    rm -f "$STAMP"
+    # $SHIMS and $LINK_FLAGS are split on purpose; the repository path has no spaces.
+    # --exclude-libs hides the Rust archive's symbols, so the library exports only the shims.
+    # -lz: libgit2 (Code's clone, through libz-sys) uses the system zlib, which every API level has.
+    "$CLANG" -shared -fPIC -Wall -Wextra -Werror -Wl,--no-undefined -Wl,--exclude-libs,ALL $LINK_FLAGS \
+        -I"$INCLUDE" $SHIMS "$ARCHIVE" -landroid -lmediandk -ldl -lm -llog -lz -o "$OUT/libsenko_core_jni.so"
+    "$BIN/llvm-strip" --strip-unneeded "$OUT/libsenko_core_jni.so"
+    EXPORTED=$("$BIN/llvm-nm" -D --defined-only "$OUT/libsenko_core_jni.so" | awk '{print $3}' | sort)
+    [ "$EXPORTED" = "$(printf '%s\n' $ENTRIES | sort)" ] \
+        || { echo "libsenko_core_jni.so must export exactly: $ENTRIES; it exports: $EXPORTED" >&2; exit 1; }
+    if [ -n "$KEY" ]; then linked_as > "$STAMP"; fi
+fi
 if [ "${SENKO_CORE_C_HARNESS:-}" = 1 ]; then
     "$CLANG" -Wall -Wextra -Werror $LINK_FLAGS -I"$INCLUDE" \
         "$ROOT/src/shared/core/tests/harness.c" "$ARCHIVE" -landroid -lmediandk -ldl -lm -llog -lz -o "$OUT/senko-core-c-harness"
