@@ -33,9 +33,13 @@ workflows:
         - connection: 'off'
         - update_fastlane: 'false'
         - verbose_log: 'no'
+    # Only main commits that can change this platform's app; a commit for the
+    # other platform or for docs keeps the previous store build.
     triggers:
       push:
       - branch: main
+        changed_files:
+          regex: '^(src/android/|src/shared(/|$)|assets/|deps/|scripts/|fastlane/|Gemfile)'
   _play_upload_guard:
     steps:
     - script@1:

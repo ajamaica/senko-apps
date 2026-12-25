@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -187,9 +188,15 @@ class BuildTests(unittest.TestCase):
                         self.assertNotIn("run_ui_tests", workflow.get(hook, []))
             self.assertCountEqual(triggers, expected)
             for name in expected:
-                self.assertEqual(
-                    workflows[name]["triggers"]["push"], [{"branch": "main"}]
-                )
+                (push,) = workflows[name]["triggers"]["push"]
+                self.assertEqual(push["branch"], "main")
+                changed = re.compile(push["changed_files"]["regex"])
+                self.assertTrue(changed.search(f"src/{platform}/bitrise.yml"))
+                self.assertTrue(changed.search("src/shared"))
+                self.assertTrue(changed.search("scripts/ci/set_build_number.py"))
+                other = "android" if platform == "ios" else "ios"
+                self.assertFalse(changed.search(f"src/{other}/bitrise.yml"))
+                self.assertFalse(changed.search("docs/design/senko-style.md"))
             self.assertEqual(
                 workflows["release_store"]["before_run"][0], "_release_mode"
             )
