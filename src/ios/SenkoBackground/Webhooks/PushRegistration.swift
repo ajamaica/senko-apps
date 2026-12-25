@@ -43,7 +43,8 @@ import os
 
     /// Asks the system for the token, which arrives at `received(token:)`.
     func refresh() {
-        guard hasWebhooks() else { return }
+        // Signed out, the automations are still here; registering would bring the old account's events back.
+        guard hasWebhooks(), account() != nil else { return }
         register()
     }
 
@@ -63,11 +64,12 @@ import os
     }
 
     /// Stops the leaving account's notifications. The phone stops listening first, since an expired
-    /// session cannot remove the token; `refresh` registers again. The token is forgotten
+    /// session cannot remove the token; `refresh` registers again. A phone that never needed a token
+    /// keeps its registration, which iCloud sync's silent pushes use. The token is forgotten
     /// whether or not the backend answers. `leaving` carries that account's own credentials, for
     /// a caller that clears the session without waiting.
     func signedOut(using leaving: WebhookBackend? = nil) async {
-        unregister()
+        if uploaded != nil || hasWebhooks() { unregister() }
         guard let token = uploaded?["token"] else { return }
         defaults.removeObject(forKey: Self.uploadedKey)
         let backend = leaving ?? self.backend

@@ -25,12 +25,18 @@ struct WebhookEvent: Decodable, Sendable, Equatable, Identifiable {
 
 enum WebhookError: Error, Equatable {
     case subscriptionRequired, limitReached, notFound, eventGone, signedOut, offline
+    /// Offline, and the request never left the phone, so the server cannot have acted on it.
+    case notSent
     case server(Int)
 }
 
 /// The `/v1/webhooks` and `/v1/push/devices` endpoints, called with the account's own token.
 struct WebhookBackend: Sendable {
     static let timeout: TimeInterval = 30
+    /// Failures to reach the server at all.
+    private static let unreachable: Set<URLError.Code> = [
+        .notConnectedToInternet, .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed,
+    ]
     static let live = WebhookBackend(dependencies: .live)
 
     /// What the client talks to; tests replace these.
@@ -138,9 +144,10 @@ struct WebhookBackend: Sendable {
                       body: [String: Any]? = nil) async throws -> (data: Data, status: Int) {
         let data: Data
         var status = 0
+        var sending = false
         do {
             try await dependencies.prepareBackend()
-            guard let base = await dependencies.baseURL() else { throw WebhookError.offline }
+            guard let base = await dependencies.baseURL() else { throw WebhookError.notSent }
             var request = URLRequest(url: base.appendingPathComponent(path))
             request.httpMethod = method
             request.timeoutInterval = Self.timeout
@@ -152,7 +159,9 @@ struct WebhookBackend: Sendable {
             for forceRefresh in [false, true] {
                 let token = try await dependencies.accessToken(forceRefresh)
                 request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+                sending = true
                 let (answer, response) = try await dependencies.send(request)
+                sending = false
                 received = answer
                 status = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if status != 401 { break }
@@ -168,7 +177,8 @@ struct WebhookBackend: Sendable {
             throw WebhookError.server(code)
         } catch {
             // `URLError`, or no backend to talk to: either way nobody answered.
-            throw WebhookError.offline
+            let neverConnected = (error as? URLError).map { Self.unreachable.contains($0.code) } ?? false
+            throw sending && !neverConnected ? WebhookError.offline : .notSent
         }
         guard (200..<300).contains(status) else { throw Self.refusal(status, data) }
         return (data, status)

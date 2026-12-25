@@ -431,6 +431,30 @@ final class WebhookEditorModelTests: XCTestCase {
         XCTAssertEqual(model.shownURL(of: stored(automation)!.webhook!), "https://api.example/hooks/new")
     }
 
+    func testARegenerateThatNeverLeftKeepsTheURL() async {
+        let automation = saved()
+        let server = ScriptedWebhookServer([.error(URLError(.notConnectedToInternet))])
+        let model = model(server)
+
+        _ = await model.regenerate(automation)
+
+        XCTAssertEqual(stored(automation)?.webhook?.urlUncertain, false)
+        XCTAssertEqual(model.shownURL(of: stored(automation)!.webhook!), "https://api.example/hooks/old")
+        XCTAssertEqual(model.message, offline)
+    }
+
+    func testAnEarlierDoubtSurvivesARegenerateThatNeverLeft() async {
+        let automation = saved()
+        let server = ScriptedWebhookServer([.error(URLError(.networkConnectionLost)),
+                                            .error(URLError(.cannotConnectToHost))])
+        let model = model(server)
+
+        _ = await model.regenerate(automation)
+        _ = await model.regenerate(automation)
+
+        XCTAssertEqual(stored(automation)?.webhook?.urlUncertain, true)
+    }
+
     func testARefusedRegenerateKeepsTheURL() async {
         for (status, code) in [(402, "subscription_required"), (409, "webhook_limit"), (429, "rate_limited")] {
             let automation = saved()

@@ -187,10 +187,10 @@ import UserNotifications
         store.save(automation)
     }
 
-    /// The answers that say the old URL still works.
+    /// The failures that leave the old URL working.
     private static func refusedUnchanged(_ error: WebhookError) -> Bool {
         switch error {
-        case .subscriptionRequired, .limitReached, .signedOut, .server(429): true
+        case .subscriptionRequired, .limitReached, .signedOut, .notSent, .server(429): true
         case .notFound, .eventGone, .offline, .server: false
         }
     }
@@ -279,7 +279,7 @@ import UserNotifications
         switch error {
         case .subscriptionRequired: AppLocalized("Webhooks need a Senko subscription.")
         case .limitReached: AppLocalized("You can have up to 10 webhooks.")
-        case .offline, .signedOut: AppLocalized("Connect to the internet to change a webhook.")
+        case .offline, .notSent, .signedOut: AppLocalized("Connect to the internet to change a webhook.")
         case .notFound, .eventGone, .server: AppLocalized("That did not work. Try again.")
         }
     }

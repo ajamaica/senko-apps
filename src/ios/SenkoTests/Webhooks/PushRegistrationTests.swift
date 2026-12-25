@@ -98,15 +98,36 @@ final class PushRegistrationTests: XCTestCase {
     }
 
     /// An expired session cannot remove the token from the server, so the phone stops listening itself.
-    func testSigningOutStopsNotificationsWhetherOrNotAnythingWasUploaded() async {
+    func testSigningOutStopsNotificationsForAnUploadedToken() async {
         let server = ScriptedWebhookServer([.reply(204, nil), .failure(401, "unauthorized"), .failure(401, "unauthorized")])
-        let push = registration(server)
-        await push.signedOut()
-        XCTAssertEqual(unregistered, 1)
-        XCTAssertEqual(server.requests.count, 0)
+        let push = registration(server, hasWebhooks: false)
         await push.received(token: Data([0x01]))
         await push.signedOut()
-        XCTAssertEqual(unregistered, 2)
+        XCTAssertEqual(unregistered, 1)
+    }
+
+    /// The upload may have failed or still be on its way.
+    func testSigningOutStopsNotificationsForAPhoneWithWebhooks() async {
+        let server = ScriptedWebhookServer([])
+        await registration(server).signedOut()
+        XCTAssertEqual(unregistered, 1)
+        XCTAssertEqual(server.requests.count, 0)
+    }
+
+    /// iCloud sync uses silent pushes, so a phone that never needed a webhook token is left alone.
+    func testSigningOutLeavesAPhoneWithoutWebhooksRegistered() async {
+        let server = ScriptedWebhookServer([])
+        await registration(server, hasWebhooks: false).signedOut()
+        XCTAssertEqual(unregistered, 0)
+    }
+
+    /// The old account's automations stay, and the app refreshes on every return to the foreground.
+    func testASignedOutPhoneDoesNotRegisterAgain() {
+        account = nil
+        let push = registration(ScriptedWebhookServer([]))
+        push.refresh()
+        XCTAssertEqual(asked, 0)
+        account = "second"
         push.refresh()
         XCTAssertEqual(asked, 1)
     }

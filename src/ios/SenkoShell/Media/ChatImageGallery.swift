@@ -115,6 +115,8 @@ private struct GalleryImageControls: View {
                 Label(title, systemImage: icon).labelStyle(.iconOnly).font(.system(size: 20, weight: .semibold))
                     .frame(width: 48, height: 48).background(.ultraThinMaterial, in: Circle())
             }
-        }.disabled(!enabled).opacity(enabled ? 1 : 0.45)
+        }.disabled(!enabled)
+            // The rail circle dims itself.
+            .opacity(enabled || inSideRail ? 1 : 0.45)
     }
 }

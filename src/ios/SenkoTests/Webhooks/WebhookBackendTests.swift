@@ -127,7 +127,11 @@ final class WebhookBackendTests: XCTestCase {
             (.reply(404, nil), .notFound),
             (.reply(500, nil), .server(500)),
             (.reply(200, ["unexpected": true]), .server(200)),
-            (.error(URLError(.notConnectedToInternet)), .offline),
+            (.error(URLError(.notConnectedToInternet)), .notSent),
+            (.error(URLError(.cannotFindHost)), .notSent),
+            (.error(URLError(.cannotConnectToHost)), .notSent),
+            (.error(URLError(.dnsLookupFailed)), .notSent),
+            (.error(URLError(.networkConnectionLost)), .offline),
             (.error(URLError(.timedOut)), .offline),
         ]
         for (step, expected) in cases {
@@ -159,11 +163,11 @@ final class WebhookBackendTests: XCTestCase {
         XCTAssertEqual(server.requests.count, 0)
     }
 
-    func testARefreshWithoutANetworkIsOffline() async {
+    func testAFailureBeforeSendingNeverLeftThePhone() async {
         let server = ScriptedWebhookServer([])
-        server.tokenError = URLError(.notConnectedToInternet)
+        server.tokenError = URLError(.timedOut)
         let error = await thrown { _ = try await server.backend.list() }
-        XCTAssertEqual(error, .offline)
+        XCTAssertEqual(error, .notSent)
         XCTAssertEqual(server.requests.count, 0)
     }
 
