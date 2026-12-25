@@ -19,6 +19,9 @@ import com.usesenko.app.suggestions.SuggestionRoute
 import com.usesenko.app.suggestions.SuggestionTap
 import com.usesenko.app.ui.navigation.Routes
 import com.usesenko.app.ui.scheduled.TaskEditorPrefill
+import com.usesenko.app.webhooks.WebhookNotices
+import com.usesenko.app.webhooks.WebhookRoute
+import com.usesenko.app.webhooks.WebhookTap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -52,6 +55,11 @@ internal object MainDeepLinks {
             scope.launch { followSuggestion(SuggestionTap.resolve(context, action), open) }
             return
         }
+        if (action is DeepLinkAction.Webhook) {
+            // A link from anywhere, so never trusted: only an event this phone was pushed runs.
+            scope.launch { followWebhook(WebhookTap.resolve(context, action.webhookId, action.eventId, trusted = false), open) }
+            return
+        }
         follow(action, open = open, showAlarms = { showAlarms(context) },
             joinGroupChat = { com.usesenko.app.peoplechat.PeopleChatStore.get(context).openInvite(it) })
     }
@@ -69,9 +77,11 @@ internal object MainDeepLinks {
         showAlarms: () -> Unit,
         suggestion: (DeepLinkAction.Suggestion) -> SuggestionRoute = { SuggestionRoute.Home },
         joinGroupChat: (String) -> Unit = {},
+        webhook: (DeepLinkAction.Webhook) -> WebhookRoute = { WebhookRoute.Ignore },
     ) {
         when (action) {
             is DeepLinkAction.Suggestion -> followSuggestion(suggestion(action), open)
+            is DeepLinkAction.Webhook -> followWebhook(webhook(action), open)
             is DeepLinkAction.OpenTerminal ->
                 open(Routes.terminal(action.initCommand), LinkStack.PUSH)
             is DeepLinkAction.OpenSession ->
@@ -114,6 +124,19 @@ internal object MainDeepLinks {
                 open(Routes.scheduledTaskEdit(), LinkStack.PUSH)
             }
             SuggestionRoute.Home -> open(Routes.SESSION_LIST, LinkStack.HOME)
+        }
+    }
+
+    /** Inline, so the cold start's suspending navigation can be [open]. */
+    internal inline fun followWebhook(route: WebhookRoute, open: (String, LinkStack) -> Unit) {
+        when (route) {
+            is WebhookRoute.Session -> open(Routes.chat(route.sessionId), LinkStack.SAVED_CHAT)
+            is WebhookRoute.Draft -> open(route.route, LinkStack.DRAFT)
+            is WebhookRoute.Notice -> {
+                WebhookNotices.show(route.kind)
+                open(Routes.SCHEDULED_TASKS, LinkStack.SINGLE_TOP)
+            }
+            WebhookRoute.Ignore -> Unit
         }
     }
 

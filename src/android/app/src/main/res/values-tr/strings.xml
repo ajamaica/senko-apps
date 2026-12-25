@@ -2820,4 +2820,43 @@
     <string name="voice_summary">Özet</string>
     <string name="voice_more_for">%1$s için diğer</string>
     <string name="voice_delete_note_confirm_title">“%1$s” silinsin mi?</string>
+
+    <string name="webhook_new_event">Yeni olay</string>
+    <string name="webhook_channel_name">Webhook olayları</string>
+    <string name="webhook_channel_description">Bir hizmet webhook\'larınızdan birine veri gönderdi.</string>
+
+    <string name="webhooks_title">Webhook\'lar</string>
+    <string name="webhook_add">Webhook ekle</string>
+    <string name="webhook_url_label">Webhook URL\'si</string>
+    <string name="webhook_copy_url">URL\'yi kopyala</string>
+    <string name="webhook_regenerate">URL\'yi yeniden oluştur</string>
+    <string name="webhook_regenerate_title">Bu URL yeniden oluşturulsun mu?</string>
+    <string name="webhook_regenerate_body">Geçerli URL artık çalışmayacak. Onu kullanan hizmetlerin güncellenmesi gerekir.</string>
+    <string name="webhook_delete_title">Bu webhook silinsin mi?</string>
+    <string name="webhook_delete_body">Bu URL\'ye veri gönderen hizmetler artık Senko\'ya ulaşamayacak.</string>
+    <string name="webhook_recent_events">Son olaylar</string>
+    <string name="webhook_event_unopened">Yeni</string>
+    <string name="webhook_event_opened">Sohbet açıldı</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">%d olay daha</item>
+        <item quantity="other">%d olay daha</item>
+    </plurals>
+    <string name="webhook_events_failed">Olaylar yüklenemedi.</string>
+    <string name="webhook_save_for_url">Bu webhook\'un URL\'sini almak için kaydedin.</string>
+    <string name="webhook_needs_subscription">Webhook\'lar için Senko aboneliği gerekir.</string>
+    <string name="webhook_see_plans">Senko planlarını gör</string>
+    <string name="webhook_notifications_off">Bildirimler kapalı, bu yüzden olaylar yalnızca burada görünür.</string>
+    <string name="webhook_needs_prompt">İstem gerekli</string>
+    <string name="webhook_add_prompt">Buraya istem ekle</string>
+    <string name="webhook_waiting_sync">Eşitleme bekleniyor</string>
+    <string name="webhook_limit">En fazla 10 webhook\'unuz olabilir.</string>
+    <string name="webhook_offline">Bir webhook\'u değiştirmek için internete bağlanın.</string>
+    <string name="webhook_change_failed">Webhook değiştirilemedi. Yeniden deneyin.</string>
+    <string name="webhook_notice_offline">Senko sunucuya ulaşamadı. Olay hâlâ kendi webhook\'unun altında listeleniyor.</string>
+    <string name="webhook_notice_signed_out">Bu olayı açmak için Senko\'da oturum açın.</string>
+    <string name="webhook_notice_expired">Bu olay artık saklanmıyor.</string>
+    <string name="webhook_notice_off">Bu webhook kapalı.</string>
+    <string name="webhook_notice_no_prompt">Bu webhook\'un bu telefonda istemi yok.</string>
+
+    <string name="webhook_notifications_unavailable">Senko’nun bu sürümü olayları size bildiremez. Olaylar yalnızca burada görünür.</string>
 </resources>

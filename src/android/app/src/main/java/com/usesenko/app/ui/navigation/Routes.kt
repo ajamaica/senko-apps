@@ -65,6 +65,7 @@ object Routes {
     const val SCHEDULED_TASKS = "scheduled_tasks"
     const val SCHEDULED_TASK_EDIT = "scheduled_tasks/edit?taskId={taskId}"
     const val SCHEDULED_TASK_RUNS = "scheduled_tasks/runs/{taskId}"
+    const val WEBHOOK_TASK_EDIT = "scheduled_tasks/webhook?taskId={taskId}"
 
     fun chat(sessionId: String): String = "chat/$sessionId"
     fun providerDetail(instanceId: String): String = "provider/$instanceId"
@@ -98,6 +99,9 @@ object Routes {
     // Preserve the raw task identifier, including an explicitly empty value.
     fun scheduledTaskEdit(taskId: String? = null): String =
         if (taskId == null) "scheduled_tasks/edit" else "scheduled_tasks/edit?taskId=$taskId"
+
+    fun webhookTaskEdit(taskId: String? = null): String =
+        if (taskId == null) "scheduled_tasks/webhook" else "scheduled_tasks/webhook?taskId=$taskId"
 
     private fun queryRoute(path: String, vararg parameters: Pair<String, String?>): String {
         val query = parameters.mapNotNull { (name, value) ->

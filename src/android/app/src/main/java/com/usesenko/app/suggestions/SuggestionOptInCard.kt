@@ -127,7 +127,7 @@ internal fun rememberSuggestionTurnOn(onDone: () -> Unit): () -> Unit {
     }
 }
 
-private const val PERMISSION_PREFS = "permission_welcome"
+internal const val PERMISSION_PREFS = "permission_welcome"
 
 /** Shows nothing, and takes no space, until [SuggestionOptIn.showsCard] says so. */
 @OptIn(ExperimentalLayoutApi::class)

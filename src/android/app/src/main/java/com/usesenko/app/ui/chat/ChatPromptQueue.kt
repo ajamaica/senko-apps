@@ -10,6 +10,7 @@ import com.usesenko.app.data.model.LLMMessage
 import com.usesenko.app.provider.LLMProvider
 import com.usesenko.app.ui.chat.ChatViewModel.Companion.TAG
 import com.usesenko.app.ui.chat.engine.send.UserTurnParts
+import com.usesenko.app.webhooks.WebhookPrompt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -32,7 +33,11 @@ fun ChatViewModel.enqueuePrompt(text: String) {
     val attachments = _attachments.value
     if (trimmed.isEmpty() && attachments.isEmpty()) return
     val id = "queued_${System.currentTimeMillis()}_${Random.nextInt(0, 1_000_000)}"
-    _promptQueue.update { it + QueuedPrompt(id, trimmed, attachments) }
+    // The note belongs to the text in the composer, so it queues with it.
+    val note = pendingTurnSourceNote
+    pendingTurnSourceNote = null
+    recordWebhookTurn(note, activeSessionId)
+    _promptQueue.update { it + QueuedPrompt(id, trimmed, attachments, note) }
     val (images, others) = attachments.partition { it.isImage }
     _messages.update {
         it + ChatMessage(
@@ -61,6 +66,8 @@ fun ChatViewModel.withdrawQueuedMessage(messageId: String) {
 /** A batch of queued prompts as one turn: the joined text, the prepared files and the model-facing parts. */
 private class QueuedTurn(
     val joined: String,
+    /** [joined] without the hidden notes, for the bubble. */
+    val shown: String,
     val prepared: ChatViewModel.PreparedAttachments,
     val parts: List<AgentContentPart>,
 )
@@ -68,7 +75,11 @@ private class QueuedTurn(
 /** Prepares [batch]'s attachments and parts in session [sid]. */
 private fun ChatViewModel.queuedTurn(batch: List<QueuedPrompt>, sid: String): QueuedTurn {
     val prepared = prepareUserAttachments(batch.flatMap { it.attachments }, sid)
-    val texts = batch.map { PromptTags.neutralizeUserText(it.text) }
+    val safe = batch.map { PromptTags.neutralizeUserText(it.text) }
+    val texts = batch.zip(safe) { prompt, text ->
+        val note = WebhookPrompt.noteFor(prompt.sourceNote, prompt.text, prompt.attachments.map { it.fileName })
+        TurnSourceNote.model(note, text)
+    }
     val parts = UserTurnParts.build(
         texts,
         prepared.imageParts,
@@ -76,7 +87,7 @@ private fun ChatViewModel.queuedTurn(batch: List<QueuedPrompt>, sid: String): Qu
         prepared.attachedFilesXml,
         ::visionPlaceholderFor,
     )
-    return QueuedTurn(UserTurnParts.joinQueued(texts), prepared, parts)
+    return QueuedTurn(UserTurnParts.joinQueued(texts), UserTurnParts.joinQueued(safe), prepared, parts)
 }
 
 /**
@@ -147,7 +158,7 @@ internal suspend fun ChatViewModel.injectQueuedPromptsAsNewTurn(
             it + ChatMessage(
                 id = rowId,
                 role = "user",
-                content = turn.joined,
+                content = turn.shown,
                 imageUris = turn.prepared.imageUris,
                 attachmentNames = turn.prepared.attachmentNames,
                 attachmentUris = turn.prepared.nonImageUris,

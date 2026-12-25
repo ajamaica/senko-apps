@@ -157,6 +157,7 @@ class SenkoApp : Application(), ImageLoaderFactory {
         }
         CrashFrequencyDetector.checkAtLaunch(this)
         if (CrashFrequencyDetector.isSafeMode()) return
+        com.usesenko.app.webhooks.push.PushSetup.start(this)
 
         AppLogger.init(this)
         LaunchCycleBeacon.recordLaunch(this)
@@ -368,6 +369,10 @@ class SenkoApp : Application(), ImageLoaderFactory {
                 backgroundTaskNotifier.cancelAllCompletedNotifications()
                 reconcileInterruptedChats()
                 replanSuggestions()
+                // Catches up a push registration that failed or whose token has changed.
+                safelyInBackground("Push registration") {
+                    com.usesenko.app.webhooks.push.PushSetup.sync(this@SenkoApp)
+                }
                 // A grant can be revoked in system settings while the app is away.
                 safelyInBackground("Connected-folder refresh") {
                     SandboxKernel.refreshConnectedFolders(this@SenkoApp, storeChanged = false)

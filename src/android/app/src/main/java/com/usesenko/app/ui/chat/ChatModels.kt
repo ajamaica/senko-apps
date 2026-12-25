@@ -55,6 +55,8 @@ data class QueuedPrompt(
     val id: String,
     val text: String,
     val attachments: List<InputAttachment> = emptyList(),
+    /** A hidden note that goes to the model with [text] (`TurnSourceNote`). */
+    val sourceNote: String? = null,
 )
 
 enum class ToolBlockStatus { STREAMING, PENDING, RUNNING, SUCCESS, FAILED, CANCELLED, TIMEOUT }

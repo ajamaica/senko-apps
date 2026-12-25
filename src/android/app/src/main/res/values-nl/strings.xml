@@ -3350,4 +3350,43 @@
     <string name="voice_summary">Samenvatting</string>
     <string name="voice_more_for">Meer voor %1$s</string>
     <string name="voice_delete_note_confirm_title">“%1$s” verwijderen?</string>
+
+    <string name="webhook_new_event">Nieuwe gebeurtenis</string>
+    <string name="webhook_channel_name">Webhookgebeurtenissen</string>
+    <string name="webhook_channel_description">Een dienst heeft iets naar een van je webhooks gestuurd.</string>
+
+    <string name="webhooks_title">Webhooks</string>
+    <string name="webhook_add">Webhook toevoegen</string>
+    <string name="webhook_url_label">Webhook-URL</string>
+    <string name="webhook_copy_url">URL kopiëren</string>
+    <string name="webhook_regenerate">URL opnieuw genereren</string>
+    <string name="webhook_regenerate_title">Deze URL opnieuw genereren?</string>
+    <string name="webhook_regenerate_body">De huidige URL werkt dan niet meer. Diensten die hem gebruiken moeten worden bijgewerkt.</string>
+    <string name="webhook_delete_title">Deze webhook verwijderen?</string>
+    <string name="webhook_delete_body">Diensten die naar deze URL sturen, bereiken Senko dan niet meer.</string>
+    <string name="webhook_recent_events">Recente gebeurtenissen</string>
+    <string name="webhook_event_unopened">Nieuw</string>
+    <string name="webhook_event_opened">Chat geopend</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">Nog %d gebeurtenis</item>
+        <item quantity="other">Nog %d gebeurtenissen</item>
+    </plurals>
+    <string name="webhook_events_failed">Kan gebeurtenissen niet laden.</string>
+    <string name="webhook_save_for_url">Sla op om de URL van deze webhook te krijgen.</string>
+    <string name="webhook_needs_subscription">Voor webhooks is een Senko-abonnement nodig.</string>
+    <string name="webhook_see_plans">Senko-abonnementen bekijken</string>
+    <string name="webhook_notifications_off">Meldingen staan uit, dus gebeurtenissen verschijnen alleen hier.</string>
+    <string name="webhook_needs_prompt">Prompt nodig</string>
+    <string name="webhook_add_prompt">Hier een prompt toevoegen</string>
+    <string name="webhook_waiting_sync">Wacht op synchronisatie</string>
+    <string name="webhook_limit">Je kunt maximaal 10 webhooks hebben.</string>
+    <string name="webhook_offline">Maak verbinding met internet om een webhook te wijzigen.</string>
+    <string name="webhook_change_failed">Kan de webhook niet wijzigen. Probeer het opnieuw.</string>
+    <string name="webhook_notice_offline">Senko kon de server niet bereiken. De gebeurtenis staat nog onder de bijbehorende webhook.</string>
+    <string name="webhook_notice_signed_out">Log in bij Senko om deze gebeurtenis te openen.</string>
+    <string name="webhook_notice_expired">Deze gebeurtenis wordt niet meer bewaard.</string>
+    <string name="webhook_notice_off">Deze webhook staat uit.</string>
+    <string name="webhook_notice_no_prompt">Deze webhook heeft geen prompt op deze telefoon.</string>
+
+    <string name="webhook_notifications_unavailable">Deze versie van Senko kan je niet over gebeurtenissen informeren. Ze verschijnen alleen hier.</string>
 </resources>

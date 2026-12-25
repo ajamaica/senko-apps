@@ -2810,4 +2810,42 @@
     <string name="voice_summary">概要</string>
     <string name="voice_more_for">%1$s 的更多操作</string>
     <string name="voice_delete_note_confirm_title">删除“%1$s”？</string>
+
+    <string name="webhook_new_event">新事件</string>
+    <string name="webhook_channel_name">Webhook 事件</string>
+    <string name="webhook_channel_description">有服务向你的某个 Webhook 发送了数据。</string>
+
+    <string name="webhooks_title">Webhook</string>
+    <string name="webhook_add">添加 Webhook</string>
+    <string name="webhook_url_label">Webhook 网址</string>
+    <string name="webhook_copy_url">复制网址</string>
+    <string name="webhook_regenerate">重新生成网址</string>
+    <string name="webhook_regenerate_title">要重新生成此网址吗？</string>
+    <string name="webhook_regenerate_body">当前网址将失效。使用它的服务需要更新。</string>
+    <string name="webhook_delete_title">要删除此 Webhook 吗？</string>
+    <string name="webhook_delete_body">向此网址发送数据的服务将无法再连接到 Senko。</string>
+    <string name="webhook_recent_events">最近的事件</string>
+    <string name="webhook_event_unopened">新</string>
+    <string name="webhook_event_opened">已打开聊天</string>
+    <plurals name="webhook_more_events">
+        <item quantity="other">另有 %d 个事件</item>
+    </plurals>
+    <string name="webhook_events_failed">无法加载事件。</string>
+    <string name="webhook_save_for_url">保存后即可获得此 Webhook 的网址。</string>
+    <string name="webhook_needs_subscription">使用 Webhook 需要订阅 Senko。</string>
+    <string name="webhook_see_plans">查看 Senko 方案</string>
+    <string name="webhook_notifications_off">通知已关闭，事件只会显示在这里。</string>
+    <string name="webhook_needs_prompt">需要提示词</string>
+    <string name="webhook_add_prompt">在此添加提示词</string>
+    <string name="webhook_waiting_sync">等待同步</string>
+    <string name="webhook_limit">最多可拥有 10 个 Webhook。</string>
+    <string name="webhook_offline">请连接到互联网后再更改 Webhook。</string>
+    <string name="webhook_change_failed">无法更改 Webhook。请重试。</string>
+    <string name="webhook_notice_offline">Senko 无法连接服务器。该事件仍列在它的 Webhook 下。</string>
+    <string name="webhook_notice_signed_out">登录 Senko 后即可打开此事件。</string>
+    <string name="webhook_notice_expired">此事件已不再保存。</string>
+    <string name="webhook_notice_off">此 Webhook 已关闭。</string>
+    <string name="webhook_notice_no_prompt">此手机上的这个 Webhook 没有提示词。</string>
+
+    <string name="webhook_notifications_unavailable">此版本的 Senko 无法就事件向你发送通知。事件只会显示在这里。</string>
 </resources>

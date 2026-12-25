@@ -75,6 +75,7 @@ import com.usesenko.app.ui.preview.RecordProfiles
 import com.usesenko.app.ui.chat.screen.ChatLinks
 import com.usesenko.app.ui.chat.screen.ChatScreenGates
 import com.usesenko.app.ui.chat.screen.DraftIntake
+import com.usesenko.app.webhooks.WebhookOrigin
 import com.usesenko.app.ui.theme.ChatColors
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoMotion
@@ -367,6 +368,8 @@ private fun ChatMovedDraftIntake(sessionId: String, viewModel: ChatViewModel) {
         val transfer = ChatViewModelStore.consumePendingTransfer(sessionId) ?: return@LaunchedEffect
         AppLogger.info("ChatScreen", "[MoveTo] draining transfer into session=$sessionId text=${transfer.inputText.length}ch attachments=${transfer.attachments.size}")
         transfer.source?.let { viewModel.pendingSource = it }
+        // Kept until its turn is sent: at once here, or later when the person sends.
+        transfer.webhookEventId?.let { viewModel.pendingWebhook = WebhookOrigin(it, transfer.webhookTaskId, transfer.sourceNote) }
         // Held behind App Lock: a locked app only fills the composer, and nothing runs before unlock.
         var unlocked = false
         AppLock.whenUnlocked { unlocked = true }
@@ -375,12 +378,19 @@ private fun ChatMovedDraftIntake(sessionId: String, viewModel: ChatViewModel) {
             withTimeoutOrNull(MODEL_WAIT_MS) { while (viewModel.currentProvider == null) delay(100) }
         }
         if (DraftIntake.sendsOnArrival(transfer.sendOnArrival, viewModel.currentProvider != null, unlocked)) {
-            viewModel.sendMessage(transfer.inputText)
+            DraftIntake.sendSteps(transfer.attachments, transfer.sourceNote, transfer.inputText).forEach { step ->
+                when (step) {
+                    is DraftIntake.SendStep.Attach -> viewModel.addAttachment(step.attachment)
+                    is DraftIntake.SendStep.Note -> viewModel.pendingTurnSourceNote = step.note
+                    is DraftIntake.SendStep.Send -> viewModel.sendMessage(step.text)
+                }
+            }
             return@LaunchedEffect
         }
         viewModel.clearAttachments()
         DraftIntake.withMovedText(viewModel.inputText.value, transfer.inputText)?.let(viewModel::setInputText)
         transfer.attachments.forEach(viewModel::addAttachment)
+        transfer.sourceNote?.let { viewModel.pendingTurnSourceNote = it }
         viewModel.markShareInjected()
         if (transfer.fromOutside) viewModel.markDraftFromOutside()
     }

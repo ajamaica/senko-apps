@@ -21,6 +21,17 @@ val customizationProperties = Properties().apply {
 fun customizationValue(key: String): String =
     customizationProperties.getProperty(key, "").replace("\"", "\\\"")
 
+// Firebase values for event pushes, from app/firebase.properties (private, see the
+// .example file) or else the environment. Without all four, push stays off.
+val firebaseProperties = Properties().apply {
+    val source = rootProject.file("app/firebase.properties")
+    if (source.exists()) source.inputStream().use { load(it) }
+}
+
+fun firebaseValue(key: String): String =
+    firebaseProperties.getProperty(key, "").ifBlank { System.getenv(key).orEmpty() }
+        .trim().replace("\\", "\\\\").replace("\"", "\\\"")
+
 android {
     namespace = "com.usesenko.app"
     // 36 is needed to compile against the Android 16 live update notification
@@ -51,6 +62,10 @@ android {
         // Internal build marker (InternalBuild.kt). Unset in store builds.
         // Senko Code has its own availability switch and is included in both.
         buildConfigField("boolean", "SENKO_INTERNAL", (customizationValue("SENKO_INTERNAL_BUILD") == "1").toString())
+
+        for (name in listOf("FCM_PROJECT_ID", "FCM_APP_ID", "FCM_API_KEY", "FCM_SENDER_ID")) {
+            buildConfigField("String", name, "\"${firebaseValue("SENKO_$name")}\"")
+        }
 
         ndk {
             abiFilters += listOf("arm64-v8a")
@@ -309,6 +324,8 @@ dependencies {
     implementation("com.android.billingclient:billing-ktx:8.3.0")
     // Proves managed guest accounts come from this Play-distributed app.
     implementation("com.google.android.play:integrity:1.4.0")
+    // Event pushes for webhooks. Initialised by hand (PushSetup), without the google-services plugin.
+    implementation("com.google.firebase:firebase-messaging:26.0.3")
     // Compose BOM
     val composeBom = platform("androidx.compose:compose-bom:2025.09.00")
     implementation(composeBom)

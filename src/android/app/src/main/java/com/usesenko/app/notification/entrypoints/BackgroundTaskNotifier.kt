@@ -13,6 +13,7 @@ import com.usesenko.app.data.repository.BackgroundSettingsRepository
 import com.usesenko.app.data.repository.ChatRepository
 import com.usesenko.app.i18n.LocaleWrap
 import com.usesenko.app.logging.AppLogger
+import com.usesenko.app.suggestions.SessionSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -24,7 +25,17 @@ class BackgroundTaskNotifier(
     private val backgroundSettings: BackgroundSettingsRepository,
     private val isAppForeground: () -> Boolean,
 ) {
-    companion object { const val CHANNEL_ID = "senko_task_completed" }
+    companion object {
+        const val CHANNEL_ID = "senko_task_completed"
+
+        /**
+         * The chat title a notification may show; null for the default one. A webhook's chat is titled from a
+         * message that holds what an outside service posted, so it stays off the lock screen. Only webhooks start
+         * automation chats on Android.
+         */
+        internal fun shownTitle(title: String?, source: String?): String? =
+            title?.takeIf { it.isNotBlank() && source != SessionSource.AUTOMATION }
+    }
     private val work = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init { NotificationChannels.ensure(context, NotificationChannels.taskCompleted) }
@@ -35,7 +46,7 @@ class BackgroundTaskNotifier(
             try {
                 val strings = LocaleWrap.wrap(context)
                 val session = chatRepository.getSession(sessionId)
-                val name = session?.title?.takeIf(String::isNotBlank)
+                val name = shownTitle(session?.title, session?.source)
                     ?: strings.getString(R.string.notif_task_completed_default_title)
                 val manager = NotificationManagerCompat.from(context)
                 if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU && !manager.areNotificationsEnabled()) return@launch

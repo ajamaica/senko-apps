@@ -237,6 +237,9 @@ workflows:
     summary: Build and sign a production AAB with the Senko upload key.
     description: Manually triggered. Requires the Android keystore and metadata in Bitrise Code signing. Exports
       the signed AAB; does not upload to Google Play.
+      Event pushes are built in when the secrets SENKO_FCM_PROJECT_ID, SENKO_FCM_APP_ID,
+      SENKO_FCM_API_KEY and SENKO_FCM_SENDER_ID exist; Gradle reads them from the
+      environment. Pull-request builds do not get them and build without push.
     envs:
     - VARIANT: release
     - SENKO_UPLOAD_CERT_SHA256: 63:F4:B7:96:26:F5:30:D8:05:F4:DB:51:A6:E3:AE:30:E6:E1:26:C0:54:13:27:2E:07:6E:D9:CE:DF:27:31:53
