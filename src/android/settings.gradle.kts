@@ -16,5 +16,14 @@ dependencyResolutionManagement {
     }
 }
 
+// The build cache is for developer machines, where many checkouts build the
+// same sources. CI saves ~/.gradle between builds; storing task output there
+// would only grow that archive.
+buildCache {
+    local {
+        isEnabled = System.getenv("CI") == null
+    }
+}
+
 rootProject.name = "Senko"
 include(":app")
