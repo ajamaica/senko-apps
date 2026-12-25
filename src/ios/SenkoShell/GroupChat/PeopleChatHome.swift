@@ -105,7 +105,8 @@ struct PeopleChatHistoryRow: View {
     /// "Juniper Paws: See you there", or how many people while nothing has been said.
     static func preview(_ chat: PeopleChat) -> String {
         guard let last = chat.lastMessage else { return AppLocalized("\(chat.members.count) people") }
-        let line = last.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        // A message that is only pictures or files reads as the first one's name.
+        let line = last.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? last.files?.first?.name ?? ""
         if last.known == .senko { return "Senko: \(line)" }
         guard let sender = chat.member(last.sender) else { return line }
         return sender.isYou ? AppLocalized("You: \(line)") : "\(sender.name): \(line)"

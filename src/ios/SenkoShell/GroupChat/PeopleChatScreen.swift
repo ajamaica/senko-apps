@@ -1,4 +1,6 @@
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// One group chat: everyone's messages, the server's event lines, Senko's answers, and the composer.
 struct PeopleChatScreen: View {
@@ -15,6 +17,13 @@ struct PeopleChatScreen: View {
     @State private var showingPeople = false
     @State private var loadingEarlier = false
     @State private var sideRail = WindowMetrics.hasSideRail()
+    /// The chat's own attachment holder: pictures and files picked for the next message, added, drawn and removed as
+    /// in a Senko chat. Nothing else of it is used.
+    @StateObject private var picked = AIChatViewModel()
+    @State private var gridHeight: CGFloat = 0
+    @State private var choosingPhotos = false
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var choosingFiles = false
 
     init(chatID: String, store: PeopleChatStore = .shared, close: @escaping () -> Void) {
         self.chatID = chatID
@@ -85,6 +94,19 @@ struct PeopleChatScreen: View {
         .onDisappear { store.hide(chatID) }
         .onChange(of: draft) { _, text in store.typed(in: chatID, empty: text.isEmpty) }
         .onReceive(NotificationCenter.default.publisher(for: .dismissAllImmersivePresentations)) { _ in close() }
+        .photosPicker(isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: PeopleChatSenko.maxFiles,
+                      matching: .any(of: [.images, .videos]))
+        .onChange(of: photos) { _, items in
+            guard !items.isEmpty else { return }
+            picked.addPickedMedia(items)
+            photos = []
+        }
+        .fileImporter(isPresented: $choosingFiles, allowedContentTypes: EditorChatComposer.fileTypes,
+                      allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { for url in urls { picked.addFileAttachment(from: url) } }
+        }
+        // After the change is in place: the holder publishes before it stores.
+        .onReceive(picked.$attachments) { _ in Task { @MainActor in keepWithinLimits() } }
         .sheet(isPresented: $showingInvite) { PeopleChatInviteSheet(chatID: chatID, store: store) }
         .sheet(isPresented: $showingPeople) { PeopleChatPeopleSheet(chatID: chatID, store: store) }
         .accessibilityIdentifier("People chat screen")
@@ -217,12 +239,43 @@ struct PeopleChatScreen: View {
 
     // MARK: Composer
 
-    private var canSend: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var hasWords: Bool { !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Words or a ready file, and nothing still being read from the library.
+    private var canSend: Bool {
+        !picked.hasLoadingAttachments && (hasWords || picked.attachments.contains { $0.loadState == .ready })
+    }
 
     private func send() {
         guard canSend else { return }
-        store.send(draft, in: chatID)
+        let files = picked.attachments.filter { $0.loadState == .ready }.map { file in
+            PeopleChatSenkoFile(name: file.fileName,
+                                mime: UTType(filenameExtension: file.cacheURL.pathExtension)?.preferredMIMEType ?? "application/octet-stream",
+                                url: file.cacheURL)
+        }
+        // The store owns the copies from here; the holder only forgets them.
+        store.send(draft, files: files, in: chatID)
+        picked.clearAttachments()
         draft = ""
+    }
+
+    /// A message carries what the server takes: a few files, none too large. What is over is taken back out, and the
+    /// person is told why.
+    private func keepWithinLimits() {
+        for (index, file) in picked.attachments.enumerated() {
+            if index >= PeopleChatSenko.maxFiles {
+                picked.removeAttachment(file)
+                store.senkoNotice[chatID] = AppLocalized("A message can carry up to \(PeopleChatSenko.maxFiles) pictures or files.")
+                return
+            }
+            guard file.loadState == .ready else { continue }
+            let size = (try? file.cacheURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            if size > PeopleChatSenko.maxFileBytes {
+                picked.removeAttachment(file)
+                let limit = ByteCountFormatter.string(fromByteCount: Int64(PeopleChatSenko.maxFileBytes), countStyle: .file)
+                store.senkoNotice[chatID] = AppLocalized("\(file.fileName) is too large to send here. The limit is \(limit).")
+                return
+            }
+        }
     }
 
     /// Starts the message with the mention, once.
@@ -231,23 +284,50 @@ struct PeopleChatScreen: View {
         focused = true
     }
 
+    /// The picked pictures and files, as the chat's composer draws them.
+    private var attachmentStrip: AnyView? {
+        guard !picked.attachments.isEmpty || picked.loadingVideoCount > 0 else { return nil }
+        return AnyView(ComposerAttachmentStrip(
+            attachments: picked.attachments, loadingVideoCount: picked.loadingVideoCount, gridHeight: $gridHeight,
+            onRemove: { picked.removeAttachment($0) },
+            onMove: { from, to in withSenkoAnimation(.standard) { picked.moveAttachment(fromID: from, toID: to) } }
+        ))
+    }
+
+    /// The chat composer's own parts: attachment tiles, the field, then + and Ask Senko, and send.
     private var composer: some View {
         ChatComposerBox(
-            attachments: nil,
+            attachments: attachmentStrip,
             field: AnyView(
                 PastableTextView(text: $draft, isFocused: $focused, hasSelection: $hasSelection,
                                  isScrollable: $scrollable, isAtScrollBottom: $atScrollBottom,
                                  placeholder: AppLocalized("Message everyone, or @senko…"),
-                                 onPasteImage: { _ in }, onPasteFile: { _ in },
+                                 onPasteImage: { picked.addImageAttachment($0) },
+                                 onPasteFile: { picked.addFileAttachment(from: $0) },
                                  accessibilityIdentifier: "People chat field",
                                  accessibilityLabel: AppLocalized("Message"))
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.horizontal, SenkoSpace.s16).padding(.top, SenkoSpace.s12).padding(.bottom, SenkoSpace.s10)),
-            leading: AnyView(
+                    .padding(.horizontal, SenkoSpace.s16)
+                    .padding(.top, ChatLayoutRules.fieldTopPadding(hasAttachments: !picked.attachments.isEmpty,
+                                                                   loadingVideos: picked.loadingVideoCount))
+                    .padding(.bottom, SenkoSpace.s10)),
+            leading: AnyView(HStack(spacing: ComposerMetrics.rowSpacing) {
+                // The Ask Senko panel's + (photo library or a file), as that composer has it.
+                Menu {
+                    Button { choosingPhotos = true } label: { Label("Photos & videos", systemImage: "photo.on.rectangle") }
+                    Button { choosingFiles = true } label: { Label("Choose file", systemImage: "doc") }
+                } label: {
+                    ComposerCircleButton.circle(systemImage: "plus")
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Add attachment"))
+                .accessibilityIdentifier("People chat attach")
                 SenkoIconButton(label: Text("Ask Senko")) { callSenko() } glyph: {
                     SenkoMark.image(size: .large).foregroundStyle(SenkoColor.ember)
                 }
-                .accessibilityIdentifier("People chat ask Senko")),
+                .accessibilityIdentifier("People chat ask Senko")
+            }),
             trailing: AnyView(ComposerSendButton(state: .send(enabled: canSend), sendID: "People chat send",
                                                  onSend: send, onStop: {})))
             .modifier(ComposerSurface())
@@ -286,9 +366,11 @@ struct PeopleChatSenkoRun: View {
     }
 }
 
-/// The pictures and files a Senko answer carries. Each is read from the server once, by people in the chat only.
+/// The pictures and files a message carries. Each is read from the server once, by people in the chat only.
 /// A picture opens large; a file opens in the app's own preview.
 struct PeopleChatAnswerFiles: View {
+    /// How wide they are under a person's bubble (a Senko answer's fill its card).
+    static let bubbleWidth: CGFloat = SenkoSpace.s32 * 8
     let chatID: String
     let files: [PeopleChatFile]
     let store: PeopleChatStore
@@ -410,13 +492,26 @@ struct PeopleChatMessageRow: View {
             .frame(maxWidth: .infinity).padding(.vertical, SenkoSpace.s8)
     }
 
+    /// The pictures and files a person's message carries, under its words.
+    @ViewBuilder private var carried: some View {
+        if let store, let chat, let files = message.files, !files.isEmpty {
+            PeopleChatAnswerFiles(chatID: chat.id, files: files, store: store).frame(maxWidth: PeopleChatAnswerFiles.bubbleWidth)
+        }
+    }
+
     private var own: some View {
-        PeopleChatBubbleText(text: message.text, fill: ChatColors.userBubble, names: names)
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.leading, SenkoSpace.s32 + SenkoSpace.s16)
-            .padding(.top, startsRun ? SenkoSpace.s12 : SenkoSpace.s4)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text("You: \(message.text)"))
+        VStack(alignment: .trailing, spacing: SenkoSpace.s4) {
+            // A message of pictures or files only has no words to draw.
+            if !message.text.isEmpty {
+                PeopleChatBubbleText(text: message.text, fill: ChatColors.userBubble, names: names)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(Text("You: \(message.text)"))
+            }
+            carried
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.leading, SenkoSpace.s32 + SenkoSpace.s16)
+        .padding(.top, startsRun ? SenkoSpace.s12 : SenkoSpace.s4)
     }
 
     private var theirs: some View {
@@ -430,13 +525,15 @@ struct PeopleChatMessageRow: View {
                     Text(verbatim: sender?.name ?? AppLocalized("Someone who left"))
                         .senkoType(.caption, emphasis: true).foregroundStyle(SenkoColor.secondary)
                 }
-                PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface, names: names)
+                if !message.text.isEmpty { PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface, names: names) }
+                carried
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.trailing, SenkoSpace.s32)
         .padding(.top, startsRun ? SenkoSpace.s12 : SenkoSpace.s4)
-        .accessibilityElement(children: .combine)
+        // The files stay their own buttons.
+        .accessibilityElement(children: message.files?.isEmpty == false ? .contain : .combine)
     }
 
     /// The answer's text with its emphasis, code and links, and nothing that loads: this text came from another
@@ -520,8 +617,16 @@ struct PeopleChatOutgoingRow: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: SenkoSpace.s4) {
-            PeopleChatBubbleText(text: item.text, fill: ChatColors.userBubble, names: names)
-                .opacity(item.failed ? 1 : SenkoOpacity.disabled)
+            Group {
+                if !item.text.isEmpty { PeopleChatBubbleText(text: item.text, fill: ChatColors.userBubble, names: names) }
+                // What it carries, by name: the pictures draw once the message is stored.
+                ForEach(item.files, id: \.url) { file in
+                    let size = (try? file.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+                    PeopleChatFileTile(file: PeopleChatFile(id: file.url.path, name: file.name, mime: file.mime, size: size)) {}
+                        .frame(maxWidth: PeopleChatAnswerFiles.bubbleWidth).allowsHitTesting(false)
+                }
+            }
+            .opacity(item.failed ? 1 : SenkoOpacity.disabled)
             if item.failed {
                 HStack(spacing: SenkoSpace.s8) {
                     Text("Not sent").senkoType(.caption).foregroundStyle(SenkoColor.error)

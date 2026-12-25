@@ -20,6 +20,10 @@ enum PeopleChatRoute: Identifiable, Equatable {
 struct PeopleChatOutgoing: Identifiable, Equatable {
     let id: UUID
     var text: String
+    /// Pictures and files the message carries, copied aside on this phone until it is sent.
+    var files: [PeopleChatSenkoFile] = []
+    /// The server's id for each file already kept there, by where it is on this phone: a retry sends the rest only.
+    var kept: [URL: String] = [:]
     /// The chat's last message when this was written; the stored copy has a later one.
     var afterSeq: Int
     var failed = false
@@ -320,10 +324,11 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         try? await service.read(chat: id, seq: seq)
     }
 
-    func send(_ text: String, in id: String) {
+    /// `files`: copies this store now owns. They are removed from this phone once sent, or when the message is discarded.
+    func send(_ text: String, files: [PeopleChatSenkoFile] = [], in id: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        let item = PeopleChatOutgoing(id: UUID(), text: trimmed, afterSeq: chat(id)?.lastSeq ?? 0)
+        guard !trimmed.isEmpty || !files.isEmpty else { return }
+        let item = PeopleChatOutgoing(id: UUID(), text: trimmed, files: files, afterSeq: chat(id)?.lastSeq ?? 0)
         outgoing[id, default: []].append(item)
         lastTyping[id] = nil
         Task { await deliver(item, in: id) }
@@ -332,22 +337,34 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     func retry(_ item: PeopleChatOutgoing, in id: String) {
         guard let index = outgoing[id]?.firstIndex(where: { $0.id == item.id }) else { return }
         outgoing[id]?[index].failed = false
-        Task { await deliver(item, in: id) }
+        // The store's own copy: it knows which files the server already has.
+        if let current = outgoing[id]?[index] { Task { await deliver(current, in: id) } }
     }
 
     func discard(_ item: PeopleChatOutgoing, in id: String) {
         outgoing[id]?.removeAll { $0.id == item.id }
+        for file in item.files { try? FileManager.default.removeItem(at: file.url) }
     }
 
     private func deliver(_ item: PeopleChatOutgoing, in id: String) async {
         do {
+            var kept = item.kept
+            for file in item.files where kept[file.url] == nil {
+                kept[file.url] = try await service.upload(chat: id, name: file.name, mime: file.mime, file: file.url).id
+                if let index = outgoing[id]?.firstIndex(where: { $0.id == item.id }) { outgoing[id]?[index].kept = kept }
+            }
             // The same client id on a retry: the server keeps one copy.
-            let stored = try await service.send(chat: id, clientID: item.id, kind: .text, text: item.text, files: [])
+            let stored = try await service.send(chat: id, clientID: item.id, kind: .text, text: item.text,
+                                                files: item.files.compactMap { kept[$0.url] })
             await received(stored, in: id)
             outgoing[id]?.removeAll { $0.id == item.id }
+            for file in item.files { try? FileManager.default.removeItem(at: file.url) }
             if let request = PeopleChatSenko.request(in: item.text) { askSenko(request, asked: stored, in: id) }
         } catch {
-            if let index = outgoing[id]?.firstIndex(where: { $0.id == item.id }) { outgoing[id]?[index].failed = true }
+            guard let index = outgoing[id]?.firstIndex(where: { $0.id == item.id }) else { return }
+            outgoing[id]?[index].failed = true
+            // The server no longer has a file it kept for this message (it drops unused ones): the next try sends all.
+            if (error as? PeopleChatError)?.code == "invalid_files" { outgoing[id]?[index].kept = [:] }
         }
     }
 

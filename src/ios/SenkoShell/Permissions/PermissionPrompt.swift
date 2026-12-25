@@ -20,6 +20,13 @@ enum OffloadPermissionPresentation: Identifiable {
         case .confirmation(let c): return "confirmation-" + c.id
         }
     }
+
+    /// A card with text to read before answering opens at full height, so that text is on screen from the start and
+    /// Allow does not wait for a scroll the person cannot see they need.
+    var opensWhole: Bool {
+        if case .confirmation(let confirmation) = self { return confirmation.code != nil }
+        return false
+    }
 }
 
 struct OffloadPermissionWindowRoot: View {
@@ -37,7 +44,7 @@ struct OffloadPermissionWindowRoot: View {
                     case .confirmation(let confirmation): ActionConfirmationContent(confirmation: confirmation)
                     }
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents(item.opensWhole ? [.large] : [.medium, .large])
                 .interactiveDismissDisabled()
             }
     }

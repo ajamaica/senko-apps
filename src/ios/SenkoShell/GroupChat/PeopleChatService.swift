@@ -25,7 +25,7 @@ protocol PeopleChatService: Sendable {
     func inviteLife(chat: String) async throws -> Int
     func preview(code: String) async throws -> PeopleChatInvitePreview
     func join(code: String, name: String?, cat: String?) async throws -> PeopleChat
-    /// `files`: ids of this person's uploads the message carries (a Senko answer only).
+    /// `files`: ids of this person's uploads the message carries.
     func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String, files: [String]) async throws -> PeopleChatMessage
     /// Keeps a file on the server for a message of the chat to carry.
     func upload(chat: String, name: String, mime: String, file: URL) async throws -> PeopleChatFile

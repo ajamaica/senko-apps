@@ -54,7 +54,8 @@ internal object PeopleChatText {
     /** "Juniper Paws: See you there", or how many people while nothing has been said. */
     fun historyPreview(resources: Resources, chat: PeopleChat): String {
         val last = chat.lastMessage ?: return people(resources, chat.members.size)
-        val line = last.text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim()
+        // A message that is only pictures or files reads as the first one's name.
+        val line = last.text.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: last.files.firstOrNull()?.name.orEmpty()
         if (last.isSenko) return "Senko: $line"
         val sender = chat.member(last.sender) ?: return line
         return if (sender.you) resources.getString(R.string.people_chat_you_said, line) else "${sender.name}: $line"

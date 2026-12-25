@@ -382,6 +382,44 @@ import XCTest
         XCTAssertTrue(answer.runs.allSatisfy { $0.imageURL == nil }, "a picture address is never loaded")
     }
 
+    func testAPersonsPicturesAndFilesAreSentWithTheirMessageAndThenRemovedFromThisPhone() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let photo = folder.appendingPathComponent("photo.jpg"), notes = folder.appendingPathComponent("notes.txt")
+        try Data([1, 2, 3]).write(to: photo)
+        try Data([4]).write(to: notes)
+        let store = store()
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        await store.show(id)
+        // No words: the files alone are a message.
+        store.send("  ", files: [PeopleChatSenkoFile(name: "photo.jpg", mime: "image/jpeg", url: photo),
+                                 PeopleChatSenkoFile(name: "notes.txt", mime: "text/plain", url: notes)], in: id)
+        XCTAssertEqual(store.outgoing[id]?.first?.files.map(\.name), ["photo.jpg", "notes.txt"])
+        try await waitUntil { store.outgoing[id]?.isEmpty ?? true }
+        let sent = try XCTUnwrap(store.messages[id]?.last)
+        XCTAssertEqual(sent.kind, "text")
+        XCTAssertEqual(sent.text, "")
+        XCTAssertEqual(sent.files?.map(\.name), ["photo.jpg", "notes.txt"])
+        XCTAssertEqual(sent.files?.map(\.isPicture), [true, false])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: photo.path) || FileManager.default.fileExists(atPath: notes.path))
+        let chat = try XCTUnwrap(store.chat(id))
+        XCTAssertEqual(PeopleChatHistoryRow.preview(chat), "You: photo.jpg")
+    }
+
+    func testDiscardingAFailedMessageRemovesItsFilesFromThisPhone() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".txt")
+        try Data([1]).write(to: file)
+        let store = store(SwitchedOffService())
+        store.send("look", files: [PeopleChatSenkoFile(name: "a.txt", mime: "text/plain", url: file)], in: "c1")
+        try await waitUntil { store.outgoing["c1"]?.first?.failed == true }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "kept for another try")
+        let item = try XCTUnwrap(store.outgoing["c1"]?.first)
+        store.discard(item, in: "c1")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
     func testAFailedSendStaysAndCanBeDiscarded() async throws {
         let store = store(SwitchedOffService())
         store.send("hello", in: "c1")
