@@ -66,6 +66,8 @@ final class TerminalGlyphAtlasTests: XCTestCase {
         let atlas = try atlas()
         XCTAssertTrue(atlas.slot(for: "\u{1F600}", face: 0, width: 2).isColour)
         XCTAssertTrue(atlas.slot(for: "\u{2764}\u{FE0F}", face: 0, width: 2).isColour)
+        // No emoji presentation by default, but only the colour font draws it.
+        XCTAssertTrue(atlas.slot(for: "\u{1F5D1}", face: 0, width: 1).isColour)
         XCTAssertFalse(atlas.slot(for: "A", face: 0, width: 1).isColour)
         XCTAssertFalse(atlas.slot(for: "\u{4E00}", face: 0, width: 2).isColour)
     }
@@ -85,13 +87,53 @@ final class TerminalGlyphAtlasTests: XCTestCase {
     func testFullAtlasResetsAndKeepsServingCorrectSlots() throws {
         let atlas = try atlas(scale: 3)
         let slots = (TerminalGlyphAtlas.side / atlas.cellWidth) * (TerminalGlyphAtlas.side / atlas.cellHeight)
+        let kept: [(character: Character, width: Int)] = [("A", 1), ("\u{3042}", 2)]
+        for glyph in kept { _ = atlas.slot(for: glyph.character, face: 0, width: glyph.width) }
         XCTAssertEqual(atlas.generation, 0)
+
+        // The cells handed out since the last reset.
+        var taken = Set<String>()
+        func cells(_ slot: TerminalAtlasSlot, _ width: Int) -> Set<String> {
+            Set((0..<width).map { "\(Int(slot.x) + $0 * atlas.cellWidth),\(slot.y)" })
+        }
         for offset in 0...slots {
             let character = Character(try XCTUnwrap(Unicode.Scalar(0x4E00 + offset)))
-            XCTAssertNotEqual(atlas.slot(for: character, face: 0, width: 2), .blank)
+            let generation = atlas.generation
+            let slot = atlas.slot(for: character, face: 0, width: 2)
+            XCTAssertNotEqual(slot, .blank)
+            if atlas.generation != generation { taken = [] }
+            taken.formUnion(cells(slot, 2))
         }
         XCTAssertGreaterThan(atlas.generation, 0)
-        XCTAssertEqual(atlas.slot(for: "A", face: 0, width: 1), atlas.slot(for: "A", face: 0, width: 1))
+
+        // Asked for again, they must not land on a slot something else now holds.
+        for glyph in kept {
+            let slot = atlas.slot(for: glyph.character, face: 0, width: glyph.width)
+            XCTAssertNotEqual(slot, .blank)
+            XCTAssertTrue(taken.isDisjoint(with: cells(slot, glyph.width)), "\(glyph.character)")
+            taken.formUnion(cells(slot, glyph.width))
+            XCTAssertEqual(atlas.slot(for: glyph.character, face: 0, width: glyph.width), slot)
+        }
+    }
+
+    func testTextureHoldsTheRasterisedGlyphAtItsSlot() throws {
+        let atlas = try atlas()
+        // Fill the first row's start so the glyphs read back are away from the origin.
+        _ = atlas.slot(for: "x", face: 0, width: 1)
+        for (character, face, width) in [(Character("g"), 1, 1), (Character("\u{4E00}"), 0, 2)] {
+            let slot = atlas.slot(for: character, face: face, width: width)
+            let pixelsWide = width * atlas.cellWidth
+            var read = [UInt8](repeating: 0, count: pixelsWide * atlas.cellHeight * 4)
+            read.withUnsafeMutableBytes { bytes in
+                guard let base = bytes.baseAddress else { return }
+                atlas.texture.getBytes(base, bytesPerRow: pixelsWide * 4,
+                                       from: MTLRegionMake2D(Int(slot.x), Int(slot.y),
+                                                             pixelsWide, atlas.cellHeight),
+                                       mipmapLevel: 0)
+            }
+            XCTAssertEqual(read, TerminalGlyphAtlas.rasterise(character, face: face, span: width,
+                                                              metrics: .shared, scale: 2))
+        }
     }
 
     func testScaleSetsPixelCellSize() throws {

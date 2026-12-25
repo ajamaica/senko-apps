@@ -96,10 +96,23 @@ final class TerminalGlyphAtlas {
     /// Glyph pixels as drawn (BGRA), rows top to bottom.
     static func rasterise(_ character: Character, face: Int, span: Int,
                           metrics: TerminalCellMetrics, scale: CGFloat) -> [UInt8] {
+        draw(character, face: face, span: span, metrics: metrics, scale: scale).pixels
+    }
+
+    /// `rasterise`, and whether the font Core Text picked draws in its own
+    /// colours. Text-style emoji fall back to such a font too.
+    private static func draw(_ character: Character, face: Int, span: Int, metrics: TerminalCellMetrics,
+                             scale: CGFloat) -> (pixels: [UInt8], isColour: Bool) {
         let cell = cellPixels(metrics: metrics, scale: scale)
         let pixelsWide = span * cell.width
         var pixels = [UInt8](repeating: 0, count: pixelsWide * cell.height * 4)
         let font = metrics.font(bold: face & 1 != 0, italic: face & 2 != 0)
+        let text = NSAttributedString(string: String(character), attributes: [
+            .font: font,
+            // style: exception (Markdown and code: the glyph mask the terminal shader tints with the cell colour)
+            .foregroundColor: UIColor.white,
+        ])
+        let line = CTLineCreateWithAttributedString(text)
         pixels.withUnsafeMutableBytes { bytes in
             guard let context = CGContext(
                 data: bytes.baseAddress, width: pixelsWide, height: cell.height, bitsPerComponent: 8,
@@ -107,16 +120,20 @@ final class TerminalGlyphAtlas {
                 bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
             else { return }
             context.scaleBy(x: scale, y: scale)
-            let text = NSAttributedString(string: String(character), attributes: [
-                .font: font,
-                // style: exception (Markdown and code: the glyph mask the terminal shader tints with the cell colour)
-                .foregroundColor: UIColor.white,
-            ])
             let lineHeight = font.ascender - font.descender + font.leading
             context.textPosition = CGPoint(x: 0, y: -font.descender + (metrics.cellHeight - lineHeight) / 2)
-            CTLineDraw(CTLineCreateWithAttributedString(text), context)
+            CTLineDraw(line, context)
         }
-        return pixels
+        return (pixels, usesColourFont(line))
+    }
+
+    private static func usesColourFont(_ line: CTLine) -> Bool {
+        let runs = CTLineGetGlyphRuns(line) as? [CTRun] ?? []
+        return runs.contains { run in
+            let attributes = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any]
+            guard let font = attributes?[.font] as? UIFont else { return false }
+            return CTFontGetSymbolicTraits(font as CTFont).contains(.traitColorGlyphs)
+        }
     }
 
     private static func cellPixels(metrics: TerminalCellMetrics, scale: CGFloat) -> (width: Int, height: Int) {
@@ -133,15 +150,12 @@ final class TerminalGlyphAtlas {
         }
         guard let origin else { return .blank }
 
-        let pixels = Self.rasterise(character, face: face, span: span, metrics: metrics, scale: scale)
+        let (pixels, isColour) = Self.draw(character, face: face, span: span, metrics: metrics, scale: scale)
         let pixelsWide = span * cellWidth
         pixels.withUnsafeBytes { bytes in
             guard let base = bytes.baseAddress else { return }
             texture.replace(region: MTLRegionMake2D(origin.x, origin.y, pixelsWide, cellHeight),
                             mipmapLevel: 0, withBytes: base, bytesPerRow: pixelsWide * 4)
-        }
-        let isColour = character.unicodeScalars.contains {
-            $0.properties.isEmojiPresentation || $0.value == 0xFE0F
         }
         return TerminalAtlasSlot(x: UInt16(origin.x), y: UInt16(origin.y), isColour: isColour)
     }
