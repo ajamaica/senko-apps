@@ -59,22 +59,13 @@ struct PeopleChatScreen: View {
             .background(SenkoColor.paper)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: SenkoSpace.s0) {
-                        SenkoNavigationTitle(title: title)
-                        if let online = chat?.othersOnline, online > 0 {
-                            Text("\(online) online").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                                .accessibilityIdentifier("People chat online")
-                        }
-                    }
-                }.sharedBackgroundVisibility(.hidden)
-                ToolbarItemGroup(placement: .topBarLeading) {
-                    if !sideRail { inviteAction; peopleAction }
-                }
+                ToolbarItem(placement: .principal) { titleButton }
             }
             .senkoSheetClose(accessibilityID: "People chat close", action: close)
-            .sideRailActions(sideRail, topInset: railStep) { inviteAction; peopleAction }
             .tracksSideRail($sideRail)
+            // With the side rail the bar holds only the title, which floats over the messages as a bubble: the bar
+            // itself draws nothing, as in the regular chat.
+            .modifier(PeopleChatFloatingTitleBar(floating: sideRail))
         }
         .tint(SenkoColor.ember).foregroundStyle(SenkoColor.ink)
         // Links and pictures in a group chat never resolve against the person's own private chat.
@@ -124,16 +115,29 @@ struct PeopleChatScreen: View {
         if let shown = chat?.shownTitle { Text(verbatim: shown) } else { Text("Group chat") }
     }
 
-    private var inviteAction: some View {
-        Button { showingInvite = true } label: { SenkoCircleLabel(symbol: "square.and.arrow.up") }
-            .buttonStyle(.plain).accessibilityLabel("Invite people")
-            .accessibilityIdentifier("People chat invite")
-    }
-
-    private var peopleAction: some View {
-        Button { showingPeople = true } label: { SenkoCircleLabel(symbol: "person.2") }
-            .buttonStyle(.plain).accessibilityLabel("People in this chat")
-            .accessibilityIdentifier("People chat people")
+    /// The regular chat's title pill: the chat's name over a second line (there, the model; here, who is online). It
+    /// opens the one sheet with everything about the chat: its people, the invitation, its name, the person's cat.
+    private var titleButton: some View {
+        Button { showingPeople = true } label: {
+            VStack(spacing: SenkoSpace.s2) {
+                HStack(spacing: SenkoSpace.s4) {
+                    title.senkoType(.headline).lineLimit(1).truncationMode(.tail)
+                    Image(systemName: "chevron.down").senkoIcon(SenkoIconSize.small).accessibilityHidden(true)
+                }
+                // Who is writing, or Senko at work for someone, shows here as it happens; otherwise who is online.
+                Group {
+                    if let line = Self.activityText(store.activity[chatID] ?? [:], chat: chat) { Text(verbatim: line) }
+                    else if let online = chat?.othersOnline, online > 0 { Text("\(online) online") } else { Text("Group chat") }
+                }
+                .senkoType(.caption).foregroundStyle(SenkoColor.secondary).lineLimit(1)
+                .accessibilityIdentifier("People chat online")
+            }
+            .foregroundStyle(SenkoColor.ink)
+            .modifier(SenkoNavigationPicker(floating: sideRail))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("People, invitation and settings"))
+        .accessibilityIdentifier("People chat people")
     }
 
     private var emptyState: some View {
@@ -204,7 +208,7 @@ struct PeopleChatScreen: View {
         earlier.known == .text && later.known == .text && earlier.sender == later.sender
     }
 
-    /// "Juniper Paws is typing…", or who Senko is working for.
+    /// Something only this person is told about their Senko request.
     @ViewBuilder private var activityLine: some View {
         if let notice = store.senkoNotice[chatID] {
             HStack(spacing: SenkoSpace.s8) {
@@ -215,15 +219,9 @@ struct PeopleChatScreen: View {
             .padding(.leading, SenkoSpace.s20).padding(.trailing, SenkoSpace.s8)
             .accessibilityIdentifier("People chat Senko notice")
         }
-        // Senko at work shows in the messages, and the send button stops it, as in the regular chat.
-        if let line = Self.activityText(store.activity[chatID] ?? [:], chat: chat) {
-            Text(verbatim: line).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s4)
-                .transition(.opacity)
-                .accessibilityIdentifier("People chat activity")
-        }
     }
+
+    /// "Juniper Paws is typing…", or who Senko is working for: the second line of the title.
 
     static func activityText(_ states: [String: PeopleChatActivity], chat: PeopleChat?) -> String? {
         let named = states.compactMap { id, state in chat?.member(id).map { (name: $0.name, state: state) } }
@@ -336,6 +334,22 @@ struct PeopleChatScreen: View {
             .modifier(ComposerSurface())
             .frame(maxWidth: OfficeLayout.listMaxWidth)
             .padding(.horizontal, SenkoSpace.s12).padding(.bottom, SenkoSpace.s8)
+    }
+}
+
+/// Hides the navigation bar's own background while its title floats as a bubble (the regular chat's
+/// `NavBarStyleModifier` does the same for its bar).
+private struct PeopleChatFloatingTitleBar: ViewModifier {
+    let floating: Bool
+
+    func body(content: Content) -> some View {
+        if #available(iOS 26, *) {
+            // The messages' own edge effect would draw the same band the bar's background does.
+            content.toolbarBackgroundVisibility(floating ? .hidden : .visible, for: .navigationBar)
+                .scrollEdgeEffectHidden(floating, for: .top)
+        } else {
+            content
+        }
     }
 }
 
@@ -684,14 +698,28 @@ struct PeopleChatBubbleText: View {
         return words
     }
 
+    @ObservedObject private var fontSettings = FontSettings.shared
+
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: SenkoRadius.lg, style: .continuous)
-        Text(words).senkoType(.body).foregroundStyle(SenkoColor.ink)
+        // style: exception (Chat content: message rows)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .circular)
+        Text(words)
+            // The regular chat's message size, with the person's text size setting.
+            // style: exception (Chat content: message rows)
+            .font(.system(size: fontSettings.scaledMessage(16.5)))
+            .foregroundStyle(ChatColors.primaryText)
             .readsInOwnDirection(text)
-            .textSelection(.enabled)
             .padding(.horizontal, SenkoSpace.s14).padding(.vertical, SenkoSpace.s10)
             .background(shape.fill(fill))
-            .overlay { shape.strokeBorder(ChatColors.toolBorder, lineWidth: SenkoBorder.regular).allowsHitTesting(false) }
+            // style: exception (Chat content: message rows)
+            .overlay { shape.strokeBorder(ChatColors.toolBorder, lineWidth: 1).allowsHitTesting(false) }
+            .contentShape(.contextMenuPreview, shape)
+            // The regular chat's long press: copy the message.
+            .contextMenu {
+                Button { UIPasteboard.general.string = text } label: { Label(AppLocalized("Copy"), systemImage: "doc.on.doc") }
+            } preview: {
+                MessageContextMenuPreview(text: text)
+            }
     }
 }
 
