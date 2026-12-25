@@ -78,6 +78,20 @@ struct SenkoCameraTaskView: View {
     private var arSummary: String? { capturedRuler?.summary(metric: metric) }
     @AppStorage("cameraTranslationLanguage") private var translationLanguage = Locale.current.localizedString(forLanguageCode: Locale.current.language.languageCode?.identifier ?? "en") ?? "English"
     @AppStorage("cameraTranslationTarget") private var translationTarget = Locale.current.language.languageCode?.identifier ?? "en"
+    /// The language the text is in, when the user chose it; empty to detect it.
+    @AppStorage("cameraTranslationSource") private var translationSource = ""
+    private var chosenSource: Locale.Language? { translationSource.isEmpty ? nil : Locale.Language(identifier: translationSource) }
+    /// What the live scanner looks for: in Translate, the chosen language or every language it reads.
+    private var scannerLanguages: [String] {
+        guard mode == .translate else { return [] }
+        return CameraLiveText.recognitionLanguages(source: chosenSource, preferred: Locale.preferredLanguages,
+                                                   supported: SenkoLiveTextScanner.recognitionLanguages)
+    }
+    /// The languages the scanner reads and the device translates.
+    private var sourceLanguages: [Locale.Language] {
+        let readable = SenkoLiveTextScanner.recognitionLanguages
+        return translationLanguages.filter { CameraLiveText.recognitionIdentifier(for: $0, in: readable) != nil }
+    }
     @AppStorage("cameraMeasureMetric") private var metric = Locale.current.measurementSystem == .metric
 
     private enum LiveBackend { case capture, liveText, augmentedReality }
@@ -105,9 +119,15 @@ struct SenkoCameraTaskView: View {
     }
     private var translationNotice: CameraTranslationGate.Notice? {
         guard translating else { return nil }
-        return CameraTranslationGate.notice(visible: liveText.items.isEmpty ? nil : liveText.pair,
+        return CameraTranslationGate.notice(visible: liveText.items.isEmpty && chosenSource == nil ? nil : liveText.pair,
                                             sameLanguage: liveText.alreadyInTarget, readiness: translationReadiness,
-                                            downloading: downloadingPair)
+                                            downloading: downloadingPair, onlineFailed: liveText.onlineFailed)
+    }
+    /// Senko's model translates what the device can't, with nothing to download.
+    private var translatesOnline: Bool {
+        CameraTranslationGate.translatesOnline(
+            visible: translating ? liveText.pair : nil, sameLanguage: liveText.alreadyInTarget,
+            readiness: translationReadiness, downloading: downloadingPair, live: translating && liveActive)
     }
 
     private var textMode: Bool { mode == .read || mode == .translate }
@@ -138,6 +158,7 @@ struct SenkoCameraTaskView: View {
         .onAppear {
             visible = true; zoomPresets = presets(); arMeasure.metric = metric
             liveText.setTarget(Locale.Language(identifier: translationTarget))
+            liveText.setSource(chosenSource)
         }
         .onDisappear {
             visible = false
@@ -170,6 +191,11 @@ struct SenkoCameraTaskView: View {
             liveText.setTarget(Locale.Language(identifier: target))
             translationLanguage = SenkoTranslationLanguages.displayName(Locale.Language(identifier: target))
         }
+        .onChange(of: translationSource) { _, _ in
+            liveTranslation = nil
+            showsOriginalText = false
+            liveText.setSource(chosenSource)
+        }
         .translationTask(translationConfiguration) { session in
             // Only the user's Download asks the system for its sheet; a ready pair translates without one.
             let download = downloadingPair
@@ -177,6 +203,12 @@ struct SenkoCameraTaskView: View {
             await liveText.runTranslations(session, for: pair, prepare: download != nil) { result in
                 if download == liveText.pair { translationReadiness = result }
                 downloadingPair = nil
+            }
+        }
+        .task(id: translatesOnline ? translationTarget : nil) {
+            guard translatesOnline else { return }
+            await liveText.runOnlineTranslations { lines, language in
+                try await CameraOnlineTranslation.translate(lines, into: language)
             }
         }
         .task(id: translating ? liveText.pair : nil) {
@@ -281,12 +313,13 @@ struct SenkoCameraTaskView: View {
                         .senkoAnimation(.emphasized, value: cameraReady)
                 }
             case .liveText:
-                SenkoLiveTextScanner(model: liveText) { message in
+                SenkoLiveTextScanner(model: liveText, languages: scannerLanguages) { message in
                     liveTextFailed = true
                     error = message
                 }
                 .overlay { SenkoLiveTextOverlay(model: liveText, translating: mode == .translate && !showsOriginalText) }
-                .id(previewID)
+                // A scanner looks for the languages it was made with.
+                .id("\(previewID) \(scannerLanguages.joined(separator: ","))")
             case .augmentedReality:
                 SenkoARMeasureView(model: arMeasure).id(previewID)
             }
@@ -402,46 +435,75 @@ struct SenkoCameraTaskView: View {
         }
     }
 
+    /// Both ends of the translation, always shown: with only the target on screen it read as either end.
     private func languageMenu(compact: Bool) -> some View {
         let target = Locale.Language(identifier: translationTarget)
+        // The chosen language, or the detected one once it settles.
+        let source = liveText.sourceLanguage
+        let sourceName = source.map { SenkoTranslationLanguages.displayName($0) } ?? String(localized: "Detect language")
         return Menu {
-            Picker("Translate into", selection: $translationTarget) {
+            Picker(selection: $translationSource) {
+                Text("Detect language").tag("")
+                ForEach(sourceLanguages, id: \.minimalIdentifier) { language in
+                    Text(SenkoTranslationLanguages.displayName(language)).tag(language.minimalIdentifier)
+                }
+            } label: {
+                Label("Translate from", systemImage: "text.viewfinder")
+            }.pickerStyle(.menu)
+            Picker(selection: $translationTarget) {
                 ForEach(translationLanguages, id: \.minimalIdentifier) { language in
                     Text(SenkoTranslationLanguages.displayName(language)).tag(language.minimalIdentifier)
+                }
+            } label: {
+                Label("Translate into", systemImage: "translate")
+            }.pickerStyle(.menu)
+            if translationReadiness == .needsDownload, downloadingPair == nil, let pair = liveText.pair {
+                // Never asked of the user: without it the lines go to Senko's model, which needs a connection.
+                Button { downloadingPair = pair } label: {
+                    Label("Download for offline use", systemImage: "arrow.down.circle")
                 }
             }
         } label: {
             if compact {
-                // The rail is too narrow for the language name: the icon with the target's short code under it.
+                // The rail is too narrow for language names: the icon with the two short codes under it.
                 VStack(spacing: 2) {
                     CameraCircleLabel(symbol: "translate")
-                    Text((target.languageCode?.identifier ?? translationTarget).uppercased())
-                        .font(SenkoType.micro.font())
-                        // style: exception (Camera and media overlays: the target-language code shrinks to fit the narrow camera rail)
-                        .lineLimit(1).minimumScaleFactor(0.7)
-                        // On its own dark chip: readable over a bright page as well as a dark scene.
-                        .padding(.horizontal, 6).padding(.vertical, 1)
-                        // style: exception (Camera and media overlays: the target-language chip over the live viewfinder)
-                        .background(.black.opacity(0.45), in: Capsule())
+                    HStack(spacing: 2) {
+                        if let source {
+                            Text(Self.shortCode(source))
+                        } else {
+                            Image(systemName: "text.viewfinder")
+                        }
+                        Image(systemName: "arrow.forward")
+                        Text(Self.shortCode(target))
+                    }
+                    .font(SenkoType.micro.font())
+                    // style: exception (Camera and media overlays: the language codes shrink to fit the narrow camera rail)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    // On its own dark chip: readable over a bright page as well as a dark scene.
+                    .padding(.horizontal, 6).padding(.vertical, 1)
+                    // style: exception (Camera and media overlays: the language chip over the live viewfinder)
+                    .background(.black.opacity(0.45), in: Capsule())
                 }
             } else {
                 HStack(spacing: 6) {
-                    if let source = liveText.sourceLanguage, !liveText.alreadyInTarget {
-                        Text(SenkoTranslationLanguages.displayName(source))
-                        // style: exception (Camera and media overlays: the target-language chip over the live viewfinder)
-                        Image(systemName: "arrow.forward").font(.caption.weight(.bold)).accessibilityHidden(true)
-                    } else {
-                        Image(systemName: "translate").accessibilityHidden(true)
-                    }
+                    Text(sourceName)
+                    // style: exception (Camera and media overlays: the language chip over the live viewfinder)
+                    Image(systemName: "arrow.forward").font(.caption.weight(.bold)).accessibilityHidden(true)
                     Text(SenkoTranslationLanguages.displayName(target))
-                    // style: exception (Camera and media overlays: the target-language chip over the live viewfinder)
+                    // style: exception (Camera and media overlays: the language chip over the live viewfinder)
                     Image(systemName: "chevron.down").font(.caption.weight(.bold)).accessibilityHidden(true)
                 }
+                .lineLimit(1)
                 .cameraPill()
             }
         }
-        .accessibilityLabel("Translate into \(SenkoTranslationLanguages.displayName(target))")
+        .accessibilityLabel("Translate from \(sourceName) into \(SenkoTranslationLanguages.displayName(target))")
         .accessibilityIdentifier("camera.liveLanguage")
+    }
+
+    private static func shortCode(_ language: Locale.Language) -> String {
+        (language.languageCode?.identifier ?? language.minimalIdentifier).uppercased()
     }
 
     @ViewBuilder private var liveStatus: some View {
@@ -497,7 +559,10 @@ struct SenkoCameraTaskView: View {
                 } else if let notice = translationNotice {
                     translationNoticeCard(notice)
                 } else {
-                    liveCaption(liveText.items.isEmpty ? mode.liveHint : nil, count: liveText.textLines.count)
+                    // Lines in view that couldn't be sent for translation: say so, and not a count of lines.
+                    liveCaption(liveText.items.isEmpty ? mode.liveHint
+                                : translatesOnline && liveText.onlineFailed ? "Couldn’t translate. Check your connection and try again." : nil,
+                                count: liveText.textLines.count, online: translatesOnline && liveText.usedOnline)
                 }
             }
             .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: translationNotice)
@@ -563,11 +628,12 @@ struct SenkoCameraTaskView: View {
         .accessibilityIdentifier("camera.translateNotice")
     }
 
-    private func liveCaption(_ hint: String?, count: Int?) -> some View {
-        Group {
+    private func liveCaption(_ hint: String?, count: Int?, online: Bool = false) -> some View {
+        HStack(spacing: 6) {
             if let hint {
                 Text(LocalizedStringKey(hint))
             } else if let count {
+                if online { Image(systemName: "cloud").accessibilityLabel("Translated online") }
                 Text("^[\(count) line](inflect: true) of text")
             }
         }
