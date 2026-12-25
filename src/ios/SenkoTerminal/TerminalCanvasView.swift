@@ -139,6 +139,9 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     private var hadSelection = false
     private var versionObserver: AnyCancellable?
     private var hasRendered = false
+    /// Output was not followed because a finger was on the scroll view: the
+    /// offset that counted as the bottom then. At or past it, following resumes.
+    private var owedFollow: CGFloat?
     /// Last document line with something to show: the cursor's row or the
     /// lowest row drawn on, whichever is lower. Following keeps this line in
     /// view; on a short screen it can be far above the grid's last row.
@@ -425,6 +428,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     /// the scroll position with it.
     private func show(_ snapshot: TerminalGridSnapshot) {
         let follow = followsOutput
+        let oldBottom = followOffsetY
         let dropped = snapshot.linesDropped(since: shown) ?? shown.linesDropped(since: snapshot).map { -$0 } ?? 0
         // Read first: a new content size can move it.
         let before = scrollView.contentOffset.y
@@ -435,6 +439,8 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         // Under a finger the position is the user's: no following, and no
         // pulling a rubber band back.
         let isTracked = isScrollTracking(scrollView)
+        // Remembered on the same text as old lines fall off the front.
+        owedFollow = follow && isTracked ? (owedFollow ?? oldBottom) - CGFloat(dropped) * metrics.cellHeight : nil
         if follow, !isTracked {
             scrollToBottom()
         } else {
@@ -631,12 +637,22 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     }
 
     /// Whether new output scrolls into view, decided before it is shown.
-    private var followsOutput: Bool { !hasRendered || followsOnReturn || isAtBottom }
+    private var followsOutput: Bool { !hasRendered || followsOnReturn || isAtBottom || isPastOwedFollow }
+
+    private var isPastOwedFollow: Bool { owedFollow.map { scrollView.contentOffset.y >= $0 - 2 } ?? false }
+
+    /// The finger is gone: follows what arrived under it, unless it left the bottom.
+    private func settleOwedFollow() {
+        let follows = isPastOwedFollow
+        owedFollow = nil
+        if follows { scrollToBottom() }
+    }
 
     /// Following the output: the content's last line is in view.
     var isAtBottom: Bool { scrollView.contentOffset.y >= followOffsetY - 2 }
 
     func scrollToBottom() {
+        owedFollow = nil
         scrollView.setContentOffset(CGPoint(x: 0, y: followOffsetY), animated: false)
     }
 
@@ -648,6 +664,15 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         }
         markDirty()
         if hasRendered, !isRendering, !isInBackground { keepWindowOnViewport() }
+    }
+
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        // A rubber band still has to come back.
+        if scrollView === self.scrollView, !decelerate { settleOwedFollow() }
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        if scrollView === self.scrollView { settleOwedFollow() }
     }
 
     func textViewDidChangeSelection(_ textView: UITextView) {

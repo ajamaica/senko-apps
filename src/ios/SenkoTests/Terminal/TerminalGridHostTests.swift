@@ -367,6 +367,76 @@ final class TerminalGridHostTests: XCTestCase {
         XCTAssertTrue(canvas.isAtBottom)
     }
 
+    /// A canvas at the bottom of some output, with a finger the test puts on and takes off.
+    private func makeTrackedCanvas(_ emulator: TerminalEmulator, rows: Int,
+                                   isTracking: @escaping () -> Bool) async throws -> (UIWindow, TerminalCanvasHostView) {
+        let (window, canvas) = try await makeCanvas(emulator)
+        feedRows(emulator, rows)
+        host.settle(window, 0.2)
+        canvas.isScrollTracking = { _ in isTracking() }
+        return (window, canvas)
+    }
+
+    func testOutputIsFollowedAgainAfterAFingerLiftsAtTheBottom() async throws {
+        // With full scrollback old lines are dropped under the finger too.
+        for rows in [100, TerminalEmulator.scrollbackLimit + 50] {
+            let emulator = TerminalEmulator(cols: 20, rows: 10)
+            var isTracking = false
+            let (window, canvas) = try await makeTrackedCanvas(emulator, rows: rows) { isTracking }
+            isTracking = true
+            feedRows(emulator, 5, name: "under")
+            host.settle(window, 0.2)
+            feedRows(emulator, 5, name: "still")
+            host.settle(window, 0.2)
+            XCTAssertFalse(canvas.isAtBottom, "the finger holds the position")
+            isTracking = false
+            feed(emulator, "after\r\n")
+            host.settle(window, 0.2)
+            XCTAssertTrue(canvas.isAtBottom, "\(rows) rows")
+        }
+    }
+
+    func testADragEndingAtTheBottomFollowsOutputThatHasStopped() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 10)
+        var isTracking = false
+        let (window, canvas) = try await makeTrackedCanvas(emulator, rows: 100) { isTracking }
+        for decelerates in [false, true] {
+            isTracking = true
+            feedRows(emulator, 5, name: "under")
+            host.settle(window, 0.2)
+            isTracking = false
+            canvas.scrollViewDidEndDragging(canvas.scrollView, willDecelerate: decelerates)
+            if decelerates {
+                XCTAssertFalse(canvas.isAtBottom, "not before the bounce is over")
+                canvas.scrollViewDidEndDecelerating(canvas.scrollView)
+            }
+            XCTAssertTrue(canvas.isAtBottom)
+        }
+    }
+
+    func testDraggingAwayDuringOutputDoesNotJumpBack() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 10)
+        var isTracking = false
+        let (window, canvas) = try await makeTrackedCanvas(emulator, rows: 100) { isTracking }
+        let bottom = canvas.scrollView.contentOffset.y
+        for endsWithOutput in [false, true] {
+            canvas.scrollToBottom()
+            isTracking = true
+            feedRows(emulator, 5, name: "under")
+            host.settle(window, 0.2)
+            canvas.scrollView.setContentOffset(CGPoint(x: 0, y: bottom - 100), animated: false)
+            if endsWithOutput {
+                feedRows(emulator, 5, name: "still")
+                host.settle(window, 0.2)
+            }
+            isTracking = false
+            canvas.scrollViewDidEndDragging(canvas.scrollView, willDecelerate: false)
+            feed(emulator, "after\r\n")
+            host.settle(window, 0.2)
+            XCTAssertEqual(canvas.scrollView.contentOffset.y, bottom - 100, accuracy: 0.5)
+        }
+    }
+
     // MARK: The ghost text view
 
     func testAColumnChangeWidensTheGhostWhenScrollingMovesItsWindow() async throws {
