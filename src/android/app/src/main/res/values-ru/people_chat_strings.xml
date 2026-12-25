@@ -68,6 +68,7 @@
     <string name="people_chat_ask_senko">Спросить Senko</string>
     <string name="people_chat_senko_working_you">Senko работает по вашему запросу…</string>
     <string name="people_chat_senko_stop">Остановить</string>
+    <string name="people_chat_senko_only_you">Это видите только вы</string>
     <string name="people_chat_senko_dismiss">Закрыть</string>
     <string name="people_chat_senko_busy">Senko ещё работает над вашим прошлым запросом.</string>
     <string name="people_chat_senko_failed">Senko не удалось завершить этот запрос.</string>

@@ -62,6 +62,7 @@
     <string name="people_chat_ask_senko">Senko से पूछें</string>
     <string name="people_chat_senko_working_you">Senko आपके लिए काम कर रहा है…</string>
     <string name="people_chat_senko_stop">रोकें</string>
+    <string name="people_chat_senko_only_you">यह केवल आपको दिखता है</string>
     <string name="people_chat_senko_dismiss">बंद करें</string>
     <string name="people_chat_senko_busy">Senko अभी आपके पिछले अनुरोध पर काम कर रहा है।</string>
     <string name="people_chat_senko_failed">Senko इसे पूरा नहीं कर सका।</string>

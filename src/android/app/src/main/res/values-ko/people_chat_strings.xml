@@ -59,6 +59,7 @@
     <string name="people_chat_ask_senko">Senko에게 묻기</string>
     <string name="people_chat_senko_working_you">Senko가 내 요청을 처리 중…</string>
     <string name="people_chat_senko_stop">중지</string>
+    <string name="people_chat_senko_only_you">나만 볼 수 있어요</string>
     <string name="people_chat_senko_dismiss">닫기</string>
     <string name="people_chat_senko_busy">Senko가 아직 이전 요청을 처리하고 있습니다.</string>
     <string name="people_chat_senko_failed">Senko가 이 요청을 끝내지 못했습니다.</string>

@@ -9,7 +9,9 @@ import com.usesenko.app.data.model.AgentToolDefinition
 import com.usesenko.app.managed.SenkoAllowanceNotice
 import com.usesenko.app.managed.SenkoApiClient
 import com.usesenko.app.offload.OffloadPermissionManager
+import com.usesenko.app.ui.chat.ChatMessage
 import com.usesenko.app.ui.chat.ChatViewModel
+import com.usesenko.app.ui.chat.blocks.RichBlockRegistry
 import com.usesenko.app.ui.chat.attach
 import com.usesenko.app.ui.chat.cancelStream
 import com.usesenko.app.ui.chat.detach
@@ -38,7 +40,9 @@ import kotlinx.coroutines.withTimeout
 internal class PeopleChatSenkoEngine(private val app: SenkoApp) : PeopleChatSenkoRunner {
     override val couldNotFinish: String get() = app.getString(R.string.people_chat_senko_failed)
 
-    override suspend fun answer(request: String, context: String): PeopleChatSenkoOutcome = withContext(Dispatchers.Main.immediate) {
+    override suspend fun answer(
+        request: String, context: String, progress: (ChatMessage) -> Unit,
+    ): PeopleChatSenkoOutcome = withContext(Dispatchers.Main.immediate) {
         if (!SenkoApiClient.get(app).signedIn) return@withContext PeopleChatSenkoOutcome.Unavailable
         val store = ViewModelStore()
         // The chat holds its host weakly: this keeps it for the run.
@@ -70,14 +74,18 @@ internal class PeopleChatSenkoEngine(private val app: SenkoApp) : PeopleChatSenk
             coroutineScope {
                 val watch = launch(start = CoroutineStart.UNDISPATCHED) { SenkoAllowanceNotice.events.collect { allowanceReached = true } }
                 chat.sendMessage(request)
+                // What Senko does on the way, for this person only.
+                val steps = launch { chat.messages.collect { all -> all.lastOrNull { it.role == "assistant" }?.let(progress) } }
                 if (chat.isStreaming.value) chat.isStreaming.first { !it }
                 delay(ALLOWANCE_SETTLE_MS)
+                steps.cancel()
                 watch.cancel()
             }
             if (allowanceReached) return@withContext PeopleChatSenkoOutcome.Allowance
             val reply = chat.messages.value.lastOrNull { it.role == "assistant" }
             if (reply == null || reply.error != null || chat.error.value != null) return@withContext PeopleChatSenkoOutcome.Failed
-            reply.content.trim().ifEmpty { null }?.let(PeopleChatSenkoOutcome::Answer) ?: PeopleChatSenkoOutcome.Failed
+            PeopleChatSenko.shareable(reply.content, RichBlockRegistry.languages).trim().ifEmpty { null }
+                ?.let(PeopleChatSenkoOutcome::Answer) ?: PeopleChatSenkoOutcome.Failed
         } catch (late: TimeoutCancellationException) {
             PeopleChatSenkoOutcome.Failed
         } finally {

@@ -62,6 +62,7 @@
     <string name="people_chat_ask_senko">Senko\'ya sor</string>
     <string name="people_chat_senko_working_you">Senko sizin için çalışıyor…</string>
     <string name="people_chat_senko_stop">Durdur</string>
+    <string name="people_chat_senko_only_you">Bunu yalnızca siz görürsünüz</string>
     <string name="people_chat_senko_dismiss">Kapat</string>
     <string name="people_chat_senko_busy">Senko hâlâ son isteğiniz üzerinde çalışıyor.</string>
     <string name="people_chat_senko_failed">Senko bunu tamamlayamadı.</string>

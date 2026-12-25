@@ -62,6 +62,7 @@
     <string name="people_chat_ask_senko">Magtanong kay Senko</string>
     <string name="people_chat_senko_working_you">Gumagawa si Senko para sa iyo…</string>
     <string name="people_chat_senko_stop">Ihinto</string>
+    <string name="people_chat_senko_only_you">Ikaw lang ang nakakakita nito</string>
     <string name="people_chat_senko_dismiss">Isara</string>
     <string name="people_chat_senko_busy">Ginagawa pa ni Senko ang huli mong kahilingan.</string>
     <string name="people_chat_senko_failed">Hindi ito natapos ni Senko.</string>

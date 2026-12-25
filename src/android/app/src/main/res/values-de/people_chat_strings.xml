@@ -62,6 +62,7 @@
     <string name="people_chat_ask_senko">Senko fragen</string>
     <string name="people_chat_senko_working_you">Senko arbeitet für dich …</string>
     <string name="people_chat_senko_stop">Stoppen</string>
+    <string name="people_chat_senko_only_you">Nur du siehst das</string>
     <string name="people_chat_senko_dismiss">Schließen</string>
     <string name="people_chat_senko_busy">Senko arbeitet noch an deiner letzten Anfrage.</string>
     <string name="people_chat_senko_failed">Senko konnte das nicht abschließen.</string>

@@ -59,6 +59,7 @@
     <string name="people_chat_ask_senko">Hỏi Senko</string>
     <string name="people_chat_senko_working_you">Senko đang làm việc cho bạn…</string>
     <string name="people_chat_senko_stop">Dừng</string>
+    <string name="people_chat_senko_only_you">Chỉ bạn thấy nội dung này</string>
     <string name="people_chat_senko_dismiss">Bỏ qua</string>
     <string name="people_chat_senko_busy">Senko vẫn đang xử lý yêu cầu trước của bạn.</string>
     <string name="people_chat_senko_failed">Senko không thể hoàn thành yêu cầu này.</string>

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -61,7 +62,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import com.usesenko.app.peoplechat.PeopleChat
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.Icon
+import com.usesenko.app.ui.chat.AssistantMessageView
+import com.usesenko.app.ui.chat.ChatMessage
+import com.usesenko.app.ui.chat.blocks.RichBlockRegistry
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Stop
 import com.usesenko.app.peoplechat.PeopleChatSenko
@@ -160,7 +169,10 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
                 ) {
                     SenkoActionButton(stringResource(R.string.people_chat_invite_people), Icons.Outlined.Share, { showingInvite = true })
                 }
-                else -> PeopleChatTranscript(chatId, chat, messages, waiting, chatId !in state.reachedStart, store)
+                else -> PeopleChatTranscript(
+                    chatId, chat, messages, waiting, chatId !in state.reachedStart, store,
+                    run = state.senkoRun[chatId]?.takeIf { chatId in state.senkoWorking },
+                )
             }
         }
         state.senkoNotice[chatId]?.let { notice ->
@@ -224,7 +236,7 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
 @Composable
 private fun PeopleChatTranscript(
     chatId: String, chat: PeopleChat?, messages: List<PeopleChatMessage>, waiting: List<PeopleChatOutgoing>,
-    hasEarlier: Boolean, store: PeopleChatStore,
+    hasEarlier: Boolean, store: PeopleChatStore, run: ChatMessage?,
 ) {
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -234,13 +246,13 @@ private fun PeopleChatTranscript(
     // Someone reading earlier messages is left where they are, unless the new message is their own.
     val sending = waiting.size
     var sent by remember(chatId) { mutableStateOf(sending) }
-    LaunchedEffect(messages.lastOrNull()?.id, sending) {
-        val last = messages.size + waiting.size - 1 + if (hasEarlier) 1 else 0
+    LaunchedEffect(messages.lastOrNull()?.id, sending, run?.toolBlocks?.size) {
+        val last = messages.size + waiting.size - 1 + (if (hasEarlier) 1 else 0) + if (run == null) 0 else 1
         if (last < 0) return@LaunchedEffect
         val atEnd = !list.canScrollForward || (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= list.layoutInfo.totalItemsCount - 3
         when {
             !placed -> list.scrollToItem(last)
-            atEnd || sending > sent -> list.animateScrollToItem(last)
+            atEnd || sending > sent || run != null -> list.animateScrollToItem(last)
         }
         sent = sending
         placed = true
@@ -284,6 +296,11 @@ private fun PeopleChatTranscript(
                 PeopleChatOutgoingRow(item, retry = { store.retry(item, chatId) }, discard = { store.discard(item, chatId) })
             }
         }
+        // What Senko is doing, in the flow of the chat: only this person sees it, since it can show their own files
+        // and commands.
+        if (run != null) item(key = "senko-run") {
+            Box(Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth()) { PeopleChatSenkoRun(run) }
+        }
     }
 }
 
@@ -326,10 +343,30 @@ private fun PeopleChatComposer(draft: String, onChange: (String) -> Unit, onSend
     }
 }
 
+/**
+ * Senko at work for the person who asked, drawn as any Senko chat draws a reply in progress (its thinking, tool rows
+ * and words). On their phone only: nothing of it is posted.
+ */
+@Composable
+private fun PeopleChatSenkoRun(run: ChatMessage) {
+    Column(
+        Modifier.fillMaxWidth().padding(top = SenkoSpace.s12).senkoCard().padding(SenkoSpace.s12).testTag("people-chat.senko-run"),
+        verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+            Icon(Icons.Outlined.Lock, null, Modifier.size(SenkoIconSize.inline), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.people_chat_senko_only_you), style = SenkoType.emphasis(SenkoType.caption),
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        AssistantMessageView(run)
+    }
+}
+
 /** One stored message, drawn by its kind. A kind this version does not know (a newer app's) draws nothing. */
 @Composable
 internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?, startsRun: Boolean) {
     val sender = chat?.member(message.sender)
+    val names = remember(chat?.members) { chat?.members.orEmpty().map { it.name } }
     val top = if (startsRun) SenkoSpace.s12 else SenkoSpace.s4
     when {
         message.isEvent -> Text(
@@ -346,16 +383,25 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
                 if (sender != null) Text(stringResource(R.string.people_chat_asked_by, sender.name), style = SenkoType.caption,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            // Only the answer's text is drawn: cards from other people's phones are not shown.
-            SelectionContainer {
-                Text(PeopleChatText.answer(message.text), style = SenkoType.body.withContentDirection(), color = MaterialTheme.colorScheme.onSurface)
+            // The answer's words, and the cards that only draw what is written in them. Nothing in the words loads or opens.
+            val pieces = remember(message.text) { PeopleChatSenko.pieces(message.text, RichBlockRegistry.languages) }
+            pieces.forEach { piece ->
+                when (piece) {
+                    is PeopleChatSenko.Piece.Words -> SelectionContainer {
+                        Text(PeopleChatText.answer(piece.text), style = SenkoType.body.withContentDirection(), color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    is PeopleChatSenko.Piece.Card -> {
+                        val renderer = RichBlockRegistry.renderer(piece.language)
+                        if (renderer != null && RichBlockRegistry.accepts(renderer, piece.body)) renderer.Render(piece.body)
+                    }
+                }
             }
         }
         message.isText && sender?.you == true -> {
             val spoken = stringResource(R.string.people_chat_you_said, message.text)
             Box(Modifier.fillMaxWidth().padding(start = SenkoSpace.s32 + SenkoSpace.s16, top = top).semantics { contentDescription = spoken },
                 contentAlignment = Alignment.CenterEnd) {
-                PeopleChatBubble(message.text, ChatColors.userBubble, Modifier.clearAndSetSemantics { })
+                PeopleChatBubble(message.text, ChatColors.userBubble, Modifier.clearAndSetSemantics { }, names)
             }
         }
         message.isText -> Row(
@@ -367,7 +413,7 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
                 if (startsRun) Text(sender?.name ?: stringResource(R.string.people_chat_someone_left),
                     style = SenkoType.emphasis(SenkoType.caption), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                PeopleChatBubble(message.text, MaterialTheme.colorScheme.surfaceContainer)
+                PeopleChatBubble(message.text, MaterialTheme.colorScheme.surfaceContainer, names = names)
             }
         }
     }
@@ -375,12 +421,19 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
 
 /** A person's words in a bubble, on the text's own reading side. Plain text only: nothing in it loads or opens. */
 @Composable
-private fun PeopleChatBubble(text: String, fill: Color, modifier: Modifier = Modifier) {
+private fun PeopleChatBubble(text: String, fill: Color, modifier: Modifier = Modifier, names: List<String> = emptyList()) {
     val shape = RoundedCornerShape(SenkoRadius.lg)
     ReadsInOwnDirection(text) {
         SelectionContainer(modifier) {
+            // The words as written, with who is called ("@senko", "@Juniper Paws") in bold.
+            val words = remember(text, names) {
+                buildAnnotatedString {
+                    append(text)
+                    PeopleChatSenko.mentions(text, names).forEach { addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), it.first, it.last + 1) }
+                }
+            }
             Text(
-                text, style = SenkoType.body.withContentDirection(), color = MaterialTheme.colorScheme.onSurface,
+                words, style = SenkoType.body.withContentDirection(), color = MaterialTheme.colorScheme.onSurface,
                 // The regular chat's message bubble: its corner, outline and padding.
                 modifier = Modifier.background(fill, shape).border(SenkoBorder.regular, ChatColors.toolBorder, shape)
                     .padding(horizontal = SenkoSpace.s14, vertical = SenkoSpace.s8),

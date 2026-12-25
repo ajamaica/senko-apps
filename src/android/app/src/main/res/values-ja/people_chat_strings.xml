@@ -59,6 +59,7 @@
     <string name="people_chat_ask_senko">Senkoに質問</string>
     <string name="people_chat_senko_working_you">Senkoがあなたの依頼に対応中…</string>
     <string name="people_chat_senko_stop">停止</string>
+    <string name="people_chat_senko_only_you">あなただけに表示されます</string>
     <string name="people_chat_senko_dismiss">閉じる</string>
     <string name="people_chat_senko_busy">Senkoは前回の依頼にまだ対応中です。</string>
     <string name="people_chat_senko_failed">Senkoはこの依頼を完了できませんでした。</string>

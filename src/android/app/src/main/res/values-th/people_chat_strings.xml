@@ -59,6 +59,7 @@
     <string name="people_chat_ask_senko">ถาม Senko</string>
     <string name="people_chat_senko_working_you">Senko กำลังทำงานให้คุณ…</string>
     <string name="people_chat_senko_stop">หยุด</string>
+    <string name="people_chat_senko_only_you">มีเพียงคุณที่เห็นสิ่งนี้</string>
     <string name="people_chat_senko_dismiss">ปิด</string>
     <string name="people_chat_senko_busy">Senko ยังทำงานตามคำขอล่าสุดของคุณอยู่</string>
     <string name="people_chat_senko_failed">Senko ทำรายการนี้ไม่สำเร็จ</string>

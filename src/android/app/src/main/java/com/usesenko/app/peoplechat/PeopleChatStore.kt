@@ -1,6 +1,7 @@
 package com.usesenko.app.peoplechat
 
 import android.content.Context
+import com.usesenko.app.ui.chat.ChatMessage
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +67,8 @@ class PeopleChatStore internal constructor(
         val senkoWorking: Set<String> = emptySet(),
         /** Chat id → something only this person is told about their request. */
         val senkoNotice: Map<String, PeopleChatSenkoNotice> = emptyMap(),
+        /** Chat id → the reply Senko is working on for this person's request. Never sent anywhere: it can hold their data. */
+        val senkoRun: Map<String, ChatMessage> = emptyMap(),
     ) {
         fun chat(id: String): PeopleChat? = chats.firstOrNull { it.id == id }
         val unreadChats: Int get() = chats.count { it.hasUnread }
@@ -351,8 +354,17 @@ class PeopleChatStore internal constructor(
         val runner = senko ?: return
         if (senkoRuns[id] != null) { notice(id, PeopleChatSenkoNotice.Busy); return }
         change { it.copy(senkoWorking = it.senkoWorking + id, senkoNotice = it.senkoNotice - id) }
-        val context = PeopleChatSenko.context(current.messages[id].orEmpty(), current.chat(id), asked.seq)
         senkoRuns[id] = scope.launch {
+            // Senko reads the whole chat, not only the part this phone has shown so far.
+            var pages = 0
+            while (id !in current.reachedStart && pages++ < PeopleChatSenko.CONTEXT_PAGES &&
+                current.messages[id].orEmpty().sumOf { it.text.length } < PeopleChatSenko.CONTEXT_LENGTH
+            ) {
+                val held = current.messages[id].orEmpty().size
+                loadEarlier(id)
+                if (current.messages[id].orEmpty().size == held) break
+            }
+            val context = PeopleChatSenko.context(current.messages[id].orEmpty(), current.chat(id), asked.seq)
             // The others' "Senko is working for …" line fades by itself: it is said again while the run lasts.
             val beat = launch {
                 while (isActive) {
@@ -361,7 +373,7 @@ class PeopleChatStore internal constructor(
                 }
             }
             val outcome = try {
-                runner.answer(request, context)
+                runner.answer(request, context) { reply -> change { it.copy(senkoRun = it.senkoRun + (id to reply)) } }
             } catch (stopped: CancellationException) {
                 PeopleChatSenkoOutcome.Failed
             } finally {
@@ -372,7 +384,7 @@ class PeopleChatStore internal constructor(
                 quietly { service.activity(id, PeopleChatActivity.Idle) }
                 finishSenko(outcome, runner, id)
                 senkoRuns.remove(id)
-                change { it.copy(senkoWorking = it.senkoWorking - id) }
+                change { it.copy(senkoWorking = it.senkoWorking - id, senkoRun = it.senkoRun - id) }
             }
         }
     }

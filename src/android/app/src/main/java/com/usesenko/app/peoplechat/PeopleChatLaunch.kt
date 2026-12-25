@@ -1,6 +1,9 @@
 package com.usesenko.app.peoplechat
 
 import android.content.Context
+import com.usesenko.app.ui.chat.AssistantBlock
+import com.usesenko.app.ui.chat.ChatMessage
+import com.usesenko.app.ui.chat.ToolBlockStatus
 import android.content.Intent
 import com.usesenko.app.BuildConfig
 import com.usesenko.app.managed.SenkoApiClient
@@ -57,15 +60,23 @@ internal object PeopleChatLaunch {
 /** Senko with sample data: it thinks for a moment, then answers the same thing. */
 internal class PeopleChatFixtureSenko(
     var outcome: PeopleChatSenkoOutcome = PeopleChatSenkoOutcome.Answer(
-        "Saturday looks best: **dry until 4 pm**, then light rain. Leave by 9 to beat the queue at the ferry.",
+        "Saturday looks best: **dry until 4 pm**, then light rain. Leave by 9 to beat the queue at the ferry.\n\n```table\n" +
+            "{\"title\":\"Saturday\",\"columns\":[\"Time\",\"Sky\",\"Rain\"],\"rows\":[[\"9:00\",\"Sunny\",\"0%\"],[\"13:00\",\"Cloudy\",\"10%\"],[\"16:00\",\"Light rain\",\"60%\"]]}\n```",
     ),
     var thinksMs: Long = 3_000L,
 ) : PeopleChatSenkoRunner {
     val requests = mutableListOf<Pair<String, String>>()
     override val couldNotFinish = "Senko couldn't finish this one."
 
-    override suspend fun answer(request: String, context: String): PeopleChatSenkoOutcome {
+    override suspend fun answer(request: String, context: String, progress: (ChatMessage) -> Unit): PeopleChatSenkoOutcome {
         requests += request to context
+        progress(ChatMessage(
+            id = "fixture-senko-run", role = "assistant", content = "", isStreaming = true,
+            toolBlocks = listOf(
+                AssistantBlock("1", "tool_use", toolStatus = ToolBlockStatus.SUCCESS, toolTitle = "android-calendar list --day saturday", toolName = "shell_execute"),
+                AssistantBlock("2", "tool_use", toolStatus = ToolBlockStatus.RUNNING, toolTitle = "weather Annecy --day saturday", toolName = "shell_execute"),
+            ),
+        ))
         kotlinx.coroutines.delay(thinksMs)
         return outcome
     }

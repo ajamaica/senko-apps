@@ -70,6 +70,7 @@
     <string name="people_chat_ask_senko">Ask Senko</string>
     <string name="people_chat_senko_working_you">Senko is working for you…</string>
     <string name="people_chat_senko_stop">Stop</string>
+    <string name="people_chat_senko_only_you">Only you see this</string>
     <string name="people_chat_senko_dismiss">Dismiss</string>
     <string name="people_chat_senko_busy">Senko is still working on your last request.</string>
     <string name="people_chat_senko_failed">Senko couldn\'t finish this one.</string>

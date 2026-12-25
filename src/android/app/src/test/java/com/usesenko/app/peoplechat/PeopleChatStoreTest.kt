@@ -81,6 +81,62 @@ class PeopleChatStoreTest {
         assertFalse(PeopleChatSenko.runsAnotherModel("shell_execute", "{\"command\":\"ls\"}"))
     }
 
+    @Test fun `senko is told the chat, its people and all its messages`() {
+        val me = PeopleChatMember("a", "Maple Whiskers", "sage-ginger", true)
+        val chat = PeopleChat("c", "Annecy", "a", null, listOf(me, PeopleChatMember("b", "Juniper Paws", "lilac-grey")))
+        fun text(seq: Int, sender: String, words: String) = PeopleChatMessage("m$seq", seq, PeopleChatMessage.KIND_TEXT, sender, words)
+        val few = (1..60).map { text(it, if (it % 2 == 0) "a" else "b", "message $it") }
+        val context = PeopleChatSenko.context(few, chat, 61)
+        assertTrue(context.startsWith("This group chat is named \"Annecy\". The people in it: Maple Whiskers (the user of this phone, who called you), Juniper Paws."))
+        assertTrue(context.contains("All its messages before the request, oldest first:"))
+        assertEquals(60, context.lines().count { it.contains(": message ") })
+        assertTrue(PeopleChatSenko.context(emptyList(), chat.copy(title = null), 1).contains("has no name"))
+        assertTrue(PeopleChatSenko.context(emptyList(), chat, 1).endsWith("Nothing was written in it before the request."))
+        // A chat longer than the room for it keeps its newest messages.
+        val long = (1..20).map { text(it, "b", "$it " + "x".repeat(7990)) }
+        val cut = PeopleChatSenko.context(long, chat, 21)
+        assertTrue(cut.contains("older ones are left out"))
+        assertTrue(cut.contains("Juniper Paws: 20 x"))
+        assertFalse(cut.contains("Juniper Paws: 1 x"))
+        assertTrue(cut.length < PeopleChatSenko.CONTEXT_LENGTH + 500)
+    }
+
+    @Test fun `senko and people called with an at sign are found`() {
+        val names = listOf("Juniper Paws", "Juniper", "Pepper Socks")
+        fun found(text: String) = PeopleChatSenko.mentions(text, names).map { text.substring(it) }
+        assertEquals(listOf("@senko", "@juniper paws", "@Pepper Socks"), found("@senko and @juniper paws, see @Pepper Socks!"))
+        assertEquals(listOf("@Juniper"), found("@Juniper said hi"))
+        assertEquals(emptyList<String>(), found("mail me@senko.computer, @Junipers, @@senko, @nobody"))
+        assertEquals(emptyList<String>(), found("@"))
+    }
+
+    @Test fun `an answer keeps only cards that draw what is written in them`() {
+        val cards = setOf("table", "home", "artifact", "weather")
+        val answer = "Here:\n```table\n{\"columns\":[\"a\"]}\n```\n```home\n{\"x\":1}\n```\nand ![a cat](https://example.com/c.png) plus\n```kotlin\nval a = 1\n```\n~~~artifact\n{}\n~~~\nend"
+        val shared = PeopleChatSenko.shareable(answer, cards)
+        assertTrue(shared.contains("```table\n{\"columns\":[\"a\"]}\n```"))
+        assertTrue(shared.contains("```kotlin\nval a = 1\n```"))
+        assertFalse(shared.contains("home"))
+        assertFalse(shared.contains("artifact"))
+        assertFalse(shared.contains("example.com"))
+        assertTrue(shared.contains("and a cat plus"))
+        val pieces = PeopleChatSenko.pieces(answer, cards)
+        assertEquals(listOf("Words", "Card", "Words"), pieces.map { it::class.simpleName })
+        assertEquals(PeopleChatSenko.Piece.Card("table", "{\"columns\":[\"a\"]}"), pieces[1])
+        assertTrue((pieces[2] as PeopleChatSenko.Piece.Words).text.endsWith("end"))
+    }
+
+    @Test fun `what senko does is shown only while it runs and never posted`() = runTest {
+        val (store, _) = opened(PeopleChatFixtureSenko(thinksMs = 200))
+        store.send("@senko when should we leave?", trip)
+        runCurrent()
+        assertEquals(2, store.now.senkoRun[trip]?.toolBlocks?.size)
+        advanceTimeBy(300)
+        runCurrent()
+        assertNull(store.now.senkoRun[trip])
+        assertFalse(store.now.messages.getValue(trip).any { it.text.contains("calendar") })
+    }
+
     @Test fun `calling senko posts the question then its answer`() = runTest {
         val senko = PeopleChatFixtureSenko(thinksMs = 50)
         val (store, server) = opened(senko)

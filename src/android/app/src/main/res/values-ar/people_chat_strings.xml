@@ -74,6 +74,7 @@
     <string name="people_chat_ask_senko">اسأل Senko</string>
     <string name="people_chat_senko_working_you">Senko يعمل على طلبك…</string>
     <string name="people_chat_senko_stop">إيقاف</string>
+    <string name="people_chat_senko_only_you">أنت فقط ترى هذا</string>
     <string name="people_chat_senko_dismiss">إغلاق</string>
     <string name="people_chat_senko_busy">ما زال Senko يعمل على طلبك الأخير.</string>
     <string name="people_chat_senko_failed">لم يتمكن Senko من إكمال هذا الطلب.</string>

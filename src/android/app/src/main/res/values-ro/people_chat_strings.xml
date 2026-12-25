@@ -65,6 +65,7 @@
     <string name="people_chat_ask_senko">Întreabă-l pe Senko</string>
     <string name="people_chat_senko_working_you">Senko lucrează pentru tine…</string>
     <string name="people_chat_senko_stop">Oprește</string>
+    <string name="people_chat_senko_only_you">Doar tu vezi asta</string>
     <string name="people_chat_senko_dismiss">Închide</string>
     <string name="people_chat_senko_busy">Senko încă lucrează la ultima ta solicitare.</string>
     <string name="people_chat_senko_failed">Senko nu a putut termina de data aceasta.</string>
