@@ -347,6 +347,14 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     }
 
     private func deliver(_ item: PeopleChatOutgoing, in id: String) async {
+        var item = item
+        // Pictures go up smaller, made so off the main thread. A retry finds them already done.
+        let files = item.files
+        let slim = await Task.detached(priority: .userInitiated) { files.map(PeopleChatSenko.slimmed) }.value
+        if slim != files {
+            item.files = slim
+            if let index = outgoing[id]?.firstIndex(where: { $0.id == item.id }) { outgoing[id]?[index].files = slim }
+        }
         do {
             var kept = item.kept
             for file in item.files where kept[file.url] == nil {

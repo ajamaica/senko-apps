@@ -175,9 +175,13 @@ struct PeopleChatScreen: View {
                     }
                     // What Senko is doing, in the flow of the chat: only this person sees it, since it can show their
                     // own files and commands.
-                    if store.senkoWorking.contains(chatID), let run = store.senkoRun[chatID] {
-                        PeopleChatSenkoRun(message: run.reply, model: run.model) {
-                            withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) }
+                    if store.senkoWorking.contains(chatID) {
+                        let grew = { withSenkoAnimation(.standard) { proxy.scrollTo(Self.bottom, anchor: .bottom) } }
+                        if let run = store.senkoRun[chatID] {
+                            PeopleChatSenkoRun(message: run.reply, model: run.model, grew: grew)
+                        } else {
+                            // Before the run has anything to show: the regular chat's working line.
+                            PeopleChatSenkoRunCard { TypingIndicator() }.onAppear(perform: grew)
                         }
                     }
                     Color.clear.frame(height: SenkoSpace.s8).id(Self.bottom)
@@ -211,18 +215,8 @@ struct PeopleChatScreen: View {
             .padding(.leading, SenkoSpace.s20).padding(.trailing, SenkoSpace.s8)
             .accessibilityIdentifier("People chat Senko notice")
         }
-        if store.senkoWorking.contains(chatID) {
-            HStack(spacing: SenkoSpace.s8) {
-                SenkoMark.image(size: .inline).foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
-                Text("Senko is working for you…").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button { store.stopSenko(in: chatID) } label: { Label("Stop", systemImage: "stop.fill") }
-                    .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
-            }
-            .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s4)
-            .transition(.opacity)
-            .accessibilityIdentifier("People chat Senko working")
-        } else if let line = Self.activityText(store.activity[chatID] ?? [:], chat: chat) {
+        // Senko at work shows in the messages, and the send button stops it, as in the regular chat.
+        if let line = Self.activityText(store.activity[chatID] ?? [:], chat: chat) {
             Text(verbatim: line).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, SenkoSpace.s20).padding(.bottom, SenkoSpace.s4)
@@ -253,12 +247,14 @@ struct PeopleChatScreen: View {
         !picked.hasLoadingAttachments && (hasWords || picked.attachments.contains { $0.loadState == .ready })
     }
 
+    private static func mime(of file: InputAttachment) -> String {
+        UTType(filenameExtension: file.cacheURL.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+    }
+
     private func send() {
         guard canSend else { return }
         let files = picked.attachments.filter { $0.loadState == .ready }.map { file in
-            PeopleChatSenkoFile(name: file.fileName,
-                                mime: UTType(filenameExtension: file.cacheURL.pathExtension)?.preferredMIMEType ?? "application/octet-stream",
-                                url: file.cacheURL)
+            PeopleChatSenkoFile(name: file.fileName, mime: Self.mime(of: file), url: file.cacheURL)
         }
         // The store owns the copies from here; the holder only forgets them.
         store.send(draft, files: files, in: chatID)
@@ -276,6 +272,8 @@ struct PeopleChatScreen: View {
                 return
             }
             guard file.loadState == .ready else { continue }
+            // A picture is made smaller before it is sent, so its size now is not what goes up.
+            if file.kind == .image, PeopleChatSenko.isSlimmedPicture(Self.mime(of: file)) { continue }
             let size = (try? file.cacheURL.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
             if size > PeopleChatSenko.maxFileBytes {
                 picked.removeAttachment(file)
@@ -331,11 +329,30 @@ struct PeopleChatScreen: View {
                 }
                 .accessibilityIdentifier("People chat ask Senko")
             }),
-            trailing: AnyView(ComposerSendButton(state: .send(enabled: canSend), sendID: "People chat send",
-                                                 onSend: send, onStop: {})))
+            // With nothing to send while Senko works, the button stops it, as the regular chat's does.
+            trailing: AnyView(ComposerSendButton(state: store.senkoWorking.contains(chatID) && !canSend ? .stop : .send(enabled: canSend),
+                                                 sendID: "People chat send", stopID: "People chat stop",
+                                                 onSend: send, onStop: { store.stopSenko(in: chatID) })))
             .modifier(ComposerSurface())
             .frame(maxWidth: OfficeLayout.listMaxWidth)
             .padding(.horizontal, SenkoSpace.s12).padding(.bottom, SenkoSpace.s8)
+    }
+}
+
+/// The card a private Senko run sits in, in the flow of the messages.
+struct PeopleChatSenkoRunCard<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            Label("Only you see this", systemImage: "lock").senkoType(.caption, emphasis: true)
+                .foregroundStyle(SenkoColor.secondary)
+            content
+        }
+        .padding(SenkoSpace.s12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .senkoCard()
+        .padding(.top, SenkoSpace.s12)
     }
 }
 
@@ -350,17 +367,13 @@ struct PeopleChatSenkoRun: View {
     @State private var detail: AssistantBlock?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
-            Label("Only you see this", systemImage: "lock").senkoType(.caption, emphasis: true)
-                .foregroundStyle(SenkoColor.secondary)
+        PeopleChatSenkoRunCard {
             ForEach(message.blocks) { block in
                 AssistantBlockView(block: block, message: message, isActiveMessage: true, detailBlock: $detail)
             }
+            // The regular chat's working line, under the same conditions as its reply in progress.
+            if message.shouldShowTypingIndicator { TypingIndicator() }
         }
-        .padding(SenkoSpace.s12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .senkoCard()
-        .padding(.top, SenkoSpace.s12)
         .environmentObject(model)
         .environment(\.chatSessionId, model.sessionId)
         .accessibilityIdentifier("People chat Senko run")
