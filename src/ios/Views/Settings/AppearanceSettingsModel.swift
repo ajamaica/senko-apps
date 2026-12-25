@@ -26,12 +26,9 @@ final class AppearanceSettingsModel: ObservableObject {
         }
     }
     func selectTheme(_ mode: Int) { adapter.defaults.set(mode, forKey: "appearanceMode") }
-    /// The windows rebuild their views to take the new colours, as they do for a language, so the same marker
-    /// brings the person back to this page.
+    /// Views that are on screen take the new colours where they are: nothing is rebuilt, so this page stays open.
     func selectColorTheme(_ theme: SenkoAppTheme) {
         guard theme != colorTheme else { return }
-        adapter.defaults.set("appearance", forKey: "pendingSettingsReopen")
-        adapter.suspendForRemount()
         adapter.applyColorTheme(theme)
         adapter.defaults.set(theme.rawValue, forKey: SenkoAppTheme.defaultsKey)
     }

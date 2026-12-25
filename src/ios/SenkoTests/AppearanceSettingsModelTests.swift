@@ -77,7 +77,7 @@ final class AppearanceSettingsModelTests: XCTestCase {
         XCTAssertEqual(d.integer(forKey: "appearanceMode"), 1)
         XCTAssertEqual(make(d).themeMode, 1)
     }
-    func testColourThemeIsStoredAppliedAndReopensAppearance() {
+    func testColourThemeIsStoredAndAppliedWithoutReopeningAppearance() {
         let d = store()
         var events: [String] = []
         let model = AppearanceSettingsModel(adapter: AppearanceSettingsAdapter(
@@ -91,10 +91,11 @@ final class AppearanceSettingsModelTests: XCTestCase {
         model.selectColorTheme(.senko)
         XCTAssertEqual(events, [])
         model.selectColorTheme(.terminal)
-        // Colours switch before the stored value changes, because that change is what rebuilds the views.
-        XCTAssertEqual(events, ["suspend", "apply:2:stored:0"])
+        // Colours switch before the stored value changes, because that change is what makes the windows draw again.
+        // Nothing is rebuilt, so no chat is held and Settings is not asked to open again.
+        XCTAssertEqual(events, ["apply:2:stored:0"])
         XCTAssertEqual(d.integer(forKey: SenkoAppTheme.defaultsKey), 2)
-        XCTAssertEqual(d.string(forKey: "pendingSettingsReopen"), "appearance")
+        XCTAssertNil(d.string(forKey: "pendingSettingsReopen"))
         XCTAssertEqual(model.colorTheme, .terminal)
         d.set(99, forKey: SenkoAppTheme.defaultsKey)
         XCTAssertEqual(model.colorTheme, .senko)

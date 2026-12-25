@@ -8,7 +8,6 @@ import UIKit
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var share = ShareCoordinator.shared
     @AppStorage("appLanguage") private var language = ""
-    @AppStorage(SenkoAppTheme.defaultsKey) private var colorTheme = 0
     @Environment(\.scenePhase) private var phase
     static let processLaunchedAt = Date()
     #if DEBUG
@@ -41,9 +40,8 @@ import UIKit
         AppDirection.layoutDirection(appLanguage: language, shipsLocalization: AppDirection.shipsLocalization)
     }
 
-    /// A new language or colour theme rebuilds each window's views: text and resolved colours are not re-read
-    /// by views that are already on screen.
-    private var treeIdentity: String { "\(language)|\(colorTheme)" }
+    /// A new language rebuilds each window's views: text is not re-read by views that are already on screen.
+    private var treeIdentity: String { language }
 
     var body: some Scene {
         WindowGroup("Senko", for: SenkoWindowRoute.self) { route in

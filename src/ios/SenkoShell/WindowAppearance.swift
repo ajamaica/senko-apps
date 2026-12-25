@@ -26,6 +26,14 @@ struct SenkoThemeTrait: UITraitDefinition {
     private static func carry(_ theme: Int, on window: UIWindow) {
         if window.traitOverrides.contains(SenkoThemeTrait.self), window.traitOverrides[SenkoThemeTrait.self] == theme { return }
         window.traitOverrides[SenkoThemeTrait.self] = theme
+        redraw(window)
+    }
+
+    /// For light and dark UIKit draws every view again by itself. For this trait it does not: a label, or a view
+    /// that draws its own content, keeps the old theme's colours until something else makes it draw.
+    private static func redraw(_ view: UIView) {
+        view.setNeedsDisplay()
+        for child in view.subviews { redraw(child) }
     }
 
     static func applyToAllWindows() {

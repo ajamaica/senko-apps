@@ -204,7 +204,7 @@ final class CodeTextView: UIScrollView, UITextInput, UIGestureRecognizerDelegate
         accessibilityTraits = []
         accessibilityCustomRotors = [linesRotor()]
         registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: CodeTextView, _) in view.fontChanged() }
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: CodeTextView, _) in view.documentChanged() }
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, SenkoThemeTrait.self]) { (view: CodeTextView, _) in view.documentChanged() }
     }
 
     required init?(coder: NSCoder) { fatalError("not used from a coder") }
