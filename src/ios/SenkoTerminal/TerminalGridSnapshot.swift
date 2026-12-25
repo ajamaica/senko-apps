@@ -34,6 +34,23 @@ struct TerminalGridSnapshot {
     /// The document line of the grid's first row.
     var gridStartLine: Int { scrollback.count }
 
+    /// Lines the buffer dropped from its front since `earlier` was taken;
+    /// every document line moved up by this many. Nil when this one does not
+    /// continue it: another buffer, or a scrollback cleared in between.
+    func linesDropped(since earlier: TerminalGridSnapshot) -> Int? {
+        guard source == earlier.source, scrollbackGeneration == earlier.scrollbackGeneration,
+              scrollbackHeadIndex >= earlier.scrollbackHeadIndex else { return nil }
+        return scrollbackHeadIndex - earlier.scrollbackHeadIndex
+    }
+
+    /// The document line of the cursor or of the lowest grid row holding
+    /// anything, whichever is lower.
+    var contentEndLine: Int {
+        let cursor = min(max(cursorRow, 0), max(grid.count - 1, 0))
+        let last = grid.lastIndex { row in row.contains { $0 != .blank } } ?? 0
+        return gridStartLine + max(cursor, last)
+    }
+
     /// Document line `index`, in `0..<lineCount`.
     func line(_ index: Int) -> [TerminalCell] {
         index < scrollback.count ? scrollback[index] : grid[index - scrollback.count]
