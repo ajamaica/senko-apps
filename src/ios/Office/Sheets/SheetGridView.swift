@@ -235,8 +235,8 @@ final class SheetGridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDele
         // The grid and its column/row headers read left to right in every language (the app forces each UIView's
         // direction through the appearance proxy; this wins over it).
         keepsLeftToRight()
-        // Headers follow light and dark mode; cells stay on white.
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: SheetGridView, _) in
+        // Headers follow light and dark mode and the colour theme; cells stay on white.
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, SenkoThemeTrait.self]) { (view: SheetGridView, _) in
             view.applyPaletteBackground()
             view.relayout(redrawAll: true)
             view.onAppearanceChange()

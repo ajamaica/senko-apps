@@ -30,7 +30,6 @@ struct ContentView: View {
     @AppStorage("launchScreen") private var launchScreen = 3
     @AppStorage("cloudSync.v2.enabled") private var iCloudSyncEnabled = false
     @AppStorage("appLanguage") private var appLanguage = ""
-    @AppStorage(SenkoAppTheme.defaultsKey) private var colorTheme = 0
     @State private var searchRequest = 0
     /// The sync note the root is showing, if any.
     @State private var syncNote: SenkoPassingNote.ID?
@@ -190,7 +189,6 @@ struct ContentView: View {
                 else if covered { holdLayout() }
             }
             .onChange(of: appLanguage) { _ in ViewModelCache.shared.suspendAllForTreeRemount() }
-            .onChange(of: colorTheme) { _ in ViewModelCache.shared.suspendAllForTreeRemount() }
             .onChange(of: scenePhase) { phaseChanged($0) }
     }
 

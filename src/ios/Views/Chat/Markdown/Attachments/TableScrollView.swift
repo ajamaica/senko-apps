@@ -14,7 +14,7 @@ final class TableScrollView: UIScrollView, UIScrollViewDelegate {
     override init(frame: CGRect) {
         super.init(frame: frame)
         delegate = self
-        registerForTraitChanges(UITraitCollection.systemTraitsAffectingColorAppearance) { (view: TableScrollView, _: UITraitCollection) in
+        registerForTraitChanges(UITraitCollection.systemTraitsAffectingColorAppearance + [SenkoThemeTrait.self]) { (view: TableScrollView, _: UITraitCollection) in
             view.applyBorderColorForCurrentTraits()
         }
     }
