@@ -16,9 +16,12 @@ final class RecordingRenderer: TerminalGridDrawing {
     func setScale(_ scale: CGFloat) { scales.append(scale) }
     /// Whether frames are taken; a real renderer skips one when it gets no drawable.
     var takesFrames = true
+    /// Runs inside every draw, to let a test's clock pass the time a draw takes.
+    var onDraw: () -> Void = {}
 
     func draw(_ frame: TerminalGridFrame, in layer: CAMetalLayer) -> Bool {
         frames.append(frame)
+        onDraw()
         return takesFrames
     }
 }
@@ -56,6 +59,13 @@ final class TerminalGridHostTests: XCTestCase {
 
     private func feedRows(_ emulator: TerminalEmulator, _ count: Int, name: String = "row") {
         feed(emulator, (0..<count).map { "\(name) \($0)\r\n" }.joined())
+    }
+
+    /// Runs frames until the display link pauses itself; a busy machine gives
+    /// fewer ticks a second, so there is no fixed time for a number of them.
+    private func settleUntilIdle(_ window: UIWindow, _ canvas: TerminalCanvasHostView) {
+        let deadline = Date().addingTimeInterval(10)
+        repeat { host.settle(window, 0.1) } while canvas.isTicking && Date() < deadline
     }
 
     private func lines(_ snapshot: TerminalGridSnapshot) -> [String] {
@@ -195,13 +205,13 @@ final class TerminalGridHostTests: XCTestCase {
         renderer.takesFrames = false
         var before = renderer.frames.count
         feed(emulator, "lost")
-        host.settle(window, 1.5)
+        settleUntilIdle(window, canvas)
         XCTAssertEqual(renderer.frames.count, before + 30)
         XCTAssertFalse(canvas.isTicking)
 
         before = renderer.frames.count
         feed(emulator, "!")
-        host.settle(window, 1.5)
+        settleUntilIdle(window, canvas)
         XCTAssertEqual(renderer.frames.count, before + 30, "the next change gets as many tries")
         renderer.takesFrames = true
         feed(emulator, "?")
@@ -245,7 +255,137 @@ final class TerminalGridHostTests: XCTestCase {
         XCTAssertNil(gone, "the display link does not keep the view")
     }
 
+    func testASlowFailedDrawIsNotRetriedForASecond() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        var time = 100.0
+        canvas.drawClock = { time }
+        renderer.onDraw = { time += 0.5 } // as long as waiting for a drawable that does not come
+        renderer.takesFrames = false
+        var before = renderer.frames.count
+        feed(emulator, "lost")
+        host.settle(window, 0.3)
+        feed(emulator, "!")
+        host.settle(window, 0.3)
+        XCTAssertEqual(renderer.frames.count, before + 1, "held back, output or not")
+
+        time += 1.1
+        settleUntilIdle(window, canvas)
+        XCTAssertEqual(renderer.frames.count, before + 2, "tried once more, then given up")
+        XCTAssertFalse(canvas.isTicking)
+
+        before = renderer.frames.count
+        renderer.onDraw = {}
+        renderer.takesFrames = true
+        feed(emulator, "?")
+        host.settle(window, 0.3)
+        XCTAssertEqual(renderer.frames.count, before, "the next change waits out the second too")
+        time += 1.1
+        settleUntilIdle(window, canvas)
+        XCTAssertEqual(renderer.frames.count, before + 1)
+        XCTAssertTrue(shows("lost!?", renderer.frames.last?.snapshot))
+    }
+
+    func testABackgroundSceneDrawsNothingUntilItReturns() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        var isAway = true
+        canvas.isSceneInBackground = { isAway }
+        let drawn = renderer.frames.count
+        feed(emulator, "hidden")
+        host.settle(window, 0.2)
+        canvas.renderNow()
+        XCTAssertEqual(renderer.frames.count, drawn)
+        XCTAssertFalse(canvas.isTicking)
+
+        isAway = false
+        app.post(name: UIScene.willEnterForegroundNotification, object: nil)
+        host.settle(window, 0.2)
+        XCTAssertEqual(renderer.frames.count, drawn, "another scene's return")
+        app.post(name: UIScene.willEnterForegroundNotification, object: window.windowScene)
+        host.settle(window, 0.2)
+        XCTAssertGreaterThan(renderer.frames.count, drawn)
+        XCTAssertTrue(shows("hidden", renderer.frames.last?.snapshot))
+    }
+
+    // MARK: The scroll position
+
+    /// A cleared screen on a short view: the followed line is the cursor's, with
+    /// the grid's empty rows still below it to scroll to.
+    func testScrollingWithoutOutputLeavesTheScrollPositionAlone() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 40)
+        let (window, canvas) = try await makeCanvas(emulator)
+        feedRows(emulator, 100)
+        feed(emulator, "\u{1B}[H\u{1B}[2J")
+        host.settle(window, 0.2)
+        let follow = canvas.scrollView.contentOffset.y
+        XCTAssertGreaterThan(follow, 100)
+
+        for y in [follow - 1, follow + 40, -30] {
+            let drawn = renderer.frames.count
+            canvas.scrollView.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+            host.settle(window, 0.2)
+            XCTAssertGreaterThan(renderer.frames.count, drawn, "the scroll is drawn")
+            XCTAssertEqual(canvas.scrollView.contentOffset.y, y, accuracy: 0.5)
+        }
+
+        canvas.scrollToBottom()
+        feed(emulator, String(repeating: "\r\n", count: 5) + "new")
+        host.settle(window, 0.2)
+        XCTAssertGreaterThan(canvas.scrollView.contentOffset.y, follow, "output at the bottom is still followed")
+        XCTAssertTrue(canvas.isAtBottom)
+    }
+
+    func testOutputDoesNotMoveAFingerOnTheScrollViewExceptWithItsText() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 10)
+        let (window, canvas) = try await makeCanvas(emulator)
+        feedRows(emulator, 100)
+        host.settle(window, 0.2)
+        var isTracking = true
+        canvas.isScrollTracking = { _ in isTracking }
+        let bottom = canvas.scrollView.contentOffset.y
+
+        for y in [bottom, bottom + 40, -30] {
+            canvas.scrollView.setContentOffset(CGPoint(x: 0, y: y), animated: false)
+            feed(emulator, "more\r\n")
+            host.settle(window, 0.2)
+            XCTAssertEqual(canvas.scrollView.contentOffset.y, y, accuracy: 0.5)
+        }
+
+        feedRows(emulator, TerminalEmulator.scrollbackLimit)
+        host.settle(window, 0.2)
+        canvas.scrollView.setContentOffset(CGPoint(x: 0, y: 16 + 900 * metrics.cellHeight), animated: false)
+        feedRows(emulator, 60)
+        host.settle(window, 0.2)
+        XCTAssertEqual(canvas.scrollView.contentOffset.y, 16 + 840 * metrics.cellHeight, accuracy: 1,
+                       "it stays on its text as old lines are dropped")
+
+        isTracking = false
+        canvas.scrollToBottom()
+        feed(emulator, "after\r\n")
+        host.settle(window, 0.2)
+        XCTAssertTrue(canvas.isAtBottom)
+    }
+
     // MARK: The ghost text view
+
+    func testAColumnChangeWidensTheGhostWhenScrollingMovesItsWindow() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        feedRows(emulator, 500)
+        host.settle(window, 0.2)
+        canvas.syncGhost()
+        // More columns than the view's own width would give the text.
+        emulator.resize(cols: 60, rows: 5)
+        host.settle(window, 0.2)
+        let syncs = canvas.ghostSyncCount
+        canvas.scrollView.setContentOffset(.zero, animated: false)
+        XCTAssertEqual(canvas.ghostSyncCount, syncs, "only the window moved")
+        XCTAssertTrue(canvas.textView.textStorage.string.hasPrefix("row 0"))
+        XCTAssertEqual(canvas.textView.textContainer.size.width, 61 * metrics.cellWidth, accuracy: 0.01)
+        host.settle(window, 0.2)
+        XCTAssertEqual(canvas.textView.textContainer.size.width, 61 * metrics.cellWidth, accuracy: 0.01)
+    }
 
     func testGhostIsIdleWhileOutputFlows() async throws {
         let emulator = TerminalEmulator(cols: 20, rows: 5)
@@ -447,8 +587,8 @@ final class TerminalGridHostTests: XCTestCase {
         XCTAssertFalse(canvas.isTicking, "and no frame is owed")
     }
 
-    /// A tap reaches the ghost, which opens the link its own text carries.
-    func testTapOnALinkOpensItAfterTouchDownSync() async throws {
+    /// A tap reaches the ghost, which can only open a link its own text carries.
+    func testTouchDownSyncPutsTheLinkOnTheGhostText() async throws {
         let emulator = TerminalEmulator(cols: 40, rows: 5)
         let (window, canvas) = try await makeCanvas(emulator)
         feed(emulator, "open https://example.com/page now")
