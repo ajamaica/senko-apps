@@ -2118,10 +2118,12 @@
     <string name="camera_action_call">اتصال</string>
     <string name="camera_action_map">الخريطة</string>
     <string name="camera_translate_into_value">الترجمة إلى %1$s</string>
-    <string name="camera_translation_download_prompt">هل تريد تنزيل %1$s للترجمة على الجهاز؟ يستهلك ذلك بيانات الجوال.</string>
-    <string name="camera_translation_download">تنزيل</string>
     <string name="camera_translation_downloading">جارٍ تنزيل %1$s للترجمة على الجهاز…</string>
     <string name="camera_translation_download_error">تعذّر تنزيل اللغة للترجمة. تحقق من الاتصال وأعد المحاولة.</string>
+    <string name="camera_translate_from_value">الترجمة من: %1$s</string>
+    <string name="camera_detect_language">اكتشاف اللغة</string>
+    <string name="camera_translation_offline_download">تنزيل للاستخدام دون اتصال</string>
+    <string name="camera_translation_online_error">تعذّرت الترجمة. تحقق من اتصالك وأعِد المحاولة.</string>
     <string name="camera_ar_find_surfaces">حرّك هاتفك ببطء للعثور على أسطح.</string>
     <string name="camera_ar_find_surface">حرّك هاتفك ببطء للعثور على سطح.</string>
     <string name="camera_ar_slow_down">أبطئ الحركة.</string>

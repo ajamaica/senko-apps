@@ -2097,10 +2097,12 @@
     <string name="camera_action_call">Chiama</string>
     <string name="camera_action_map">Mappa</string>
     <string name="camera_translate_into_value">Traduci in %1$s</string>
-    <string name="camera_translation_download_prompt">Scaricare %1$s per la traduzione sul dispositivo? Usa dati mobili.</string>
-    <string name="camera_translation_download">Scarica</string>
     <string name="camera_translation_downloading">Download di %1$s per la traduzione sul dispositivo…</string>
     <string name="camera_translation_download_error">Impossibile scaricare la lingua per la traduzione. Controlla la connessione e riprova.</string>
+    <string name="camera_translate_from_value">Traduci da: %1$s</string>
+    <string name="camera_detect_language">Rileva lingua</string>
+    <string name="camera_translation_offline_download">Scarica per l’uso offline</string>
+    <string name="camera_translation_online_error">Impossibile tradurre. Controlla la connessione e riprova.</string>
     <string name="camera_ar_find_surfaces">Muovi lentamente il telefono per trovare delle superfici.</string>
     <string name="camera_ar_find_surface">Muovi lentamente il telefono per trovare una superficie.</string>
     <string name="camera_ar_slow_down">Rallenta.</string>

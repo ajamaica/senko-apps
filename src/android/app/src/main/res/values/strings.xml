@@ -2284,10 +2284,12 @@
     <string name="camera_action_call">Call</string>
     <string name="camera_action_map">Map</string>
     <string name="camera_translate_into_value">Translate into %1$s</string>
-    <string name="camera_translation_download_prompt">Download %1$s for on-device translation? It uses mobile data.</string>
-    <string name="camera_translation_download">Download</string>
     <string name="camera_translation_downloading">Downloading %1$s for on-device translation…</string>
     <string name="camera_translation_download_error">Couldn’t download the language for translation. Check your connection and try again.</string>
+    <string name="camera_translate_from_value">Translate from: %1$s</string>
+    <string name="camera_detect_language">Detect language</string>
+    <string name="camera_translation_offline_download">Download for offline use</string>
+    <string name="camera_translation_online_error">Couldn’t translate. Check your connection and try again.</string>
     <string name="camera_ar_find_surfaces">Move your phone slowly to find surfaces.</string>
     <string name="camera_ar_find_surface">Move your phone slowly to find a surface.</string>
     <string name="camera_ar_slow_down">Slow down.</string>

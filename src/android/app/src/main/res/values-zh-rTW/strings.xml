@@ -2329,10 +2329,12 @@
     <string name="camera_action_call">撥打</string>
     <string name="camera_action_map">地圖</string>
     <string name="camera_translate_into_value">翻譯成%1$s</string>
-    <string name="camera_translation_download_prompt">要下載%1$s以便在裝置上翻譯嗎？這會使用行動數據。</string>
-    <string name="camera_translation_download">下載</string>
     <string name="camera_translation_downloading">正在下載%1$s以便在裝置上翻譯…</string>
     <string name="camera_translation_download_error">無法下載翻譯所需的語言。請檢查連線後再試一次。</string>
+    <string name="camera_translate_from_value">來源語言: %1$s</string>
+    <string name="camera_detect_language">偵測語言</string>
+    <string name="camera_translation_offline_download">下載以供離線使用</string>
+    <string name="camera_translation_online_error">無法翻譯。請檢查網路連線後再試一次。</string>
     <string name="camera_ar_find_surfaces">緩慢移動手機以尋找平面。</string>
     <string name="camera_ar_find_surface">緩慢移動手機以尋找一個平面。</string>
     <string name="camera_ar_slow_down">請放慢速度。</string>

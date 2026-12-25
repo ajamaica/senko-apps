@@ -2350,10 +2350,12 @@
     <string name="camera_action_call">Zadzwoń</string>
     <string name="camera_action_map">Mapa</string>
     <string name="camera_translate_into_value">Przetłumacz na: %1$s</string>
-    <string name="camera_translation_download_prompt">Pobrać %1$s do tłumaczenia na urządzeniu? Zostaną użyte dane mobilne.</string>
-    <string name="camera_translation_download">Pobierz</string>
     <string name="camera_translation_downloading">Pobieranie %1$s do tłumaczenia na urządzeniu…</string>
     <string name="camera_translation_download_error">Nie udało się pobrać języka do tłumaczenia. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="camera_translate_from_value">Tłumacz z: %1$s</string>
+    <string name="camera_detect_language">Wykryj język</string>
+    <string name="camera_translation_offline_download">Pobierz do użytku offline</string>
+    <string name="camera_translation_online_error">Nie udało się przetłumaczyć. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="camera_ar_find_surfaces">Powoli poruszaj telefonem, aby znaleźć powierzchnie.</string>
     <string name="camera_ar_find_surface">Powoli poruszaj telefonem, aby znaleźć powierzchnię.</string>
     <string name="camera_ar_slow_down">Zwolnij.</string>

@@ -2332,10 +2332,12 @@
     <string name="camera_action_call">โทร</string>
     <string name="camera_action_map">แผนที่</string>
     <string name="camera_translate_into_value">แปลเป็น%1$s</string>
-    <string name="camera_translation_download_prompt">ดาวน์โหลด%1$sสำหรับการแปลบนอุปกรณ์ไหม การดาวน์โหลดจะใช้อินเทอร์เน็ตมือถือ</string>
-    <string name="camera_translation_download">ดาวน์โหลด</string>
     <string name="camera_translation_downloading">กำลังดาวน์โหลด%1$sสำหรับการแปลบนอุปกรณ์…</string>
     <string name="camera_translation_download_error">ไม่สามารถดาวน์โหลดภาษาสำหรับการแปลได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
+    <string name="camera_translate_from_value">แปลจาก: %1$s</string>
+    <string name="camera_detect_language">ตรวจหาภาษา</string>
+    <string name="camera_translation_offline_download">ดาวน์โหลดเพื่อใช้แบบออฟไลน์</string>
+    <string name="camera_translation_online_error">แปลไม่ได้ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง</string>
     <string name="camera_ar_find_surfaces">ค่อยๆ เคลื่อนโทรศัพท์เพื่อค้นหาพื้นผิว</string>
     <string name="camera_ar_find_surface">ค่อยๆ เคลื่อนโทรศัพท์เพื่อค้นหาพื้นผิวหนึ่ง</string>
     <string name="camera_ar_slow_down">ช้าลงหน่อย</string>

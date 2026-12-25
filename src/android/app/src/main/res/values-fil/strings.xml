@@ -2333,10 +2333,12 @@
     <string name="camera_action_call">Tawagan</string>
     <string name="camera_action_map">Mapa</string>
     <string name="camera_translate_into_value">Isalin sa %1$s</string>
-    <string name="camera_translation_download_prompt">I-download ang %1$s para sa pagsasalin sa device? Gagamit ito ng mobile data.</string>
-    <string name="camera_translation_download">I-download</string>
     <string name="camera_translation_downloading">Dina-download ang %1$s para sa pagsasalin sa device…</string>
     <string name="camera_translation_download_error">Hindi ma-download ang wika para sa pagsasalin. Tingnan ang iyong koneksyon at subukan muli.</string>
+    <string name="camera_translate_from_value">Isalin mula sa: %1$s</string>
+    <string name="camera_detect_language">Tukuyin ang wika</string>
+    <string name="camera_translation_offline_download">I-download para magamit offline</string>
+    <string name="camera_translation_online_error">Hindi maisalin. Suriin ang koneksyon mo at subukan ulit.</string>
     <string name="camera_ar_find_surfaces">Dahan-dahang igalaw ang phone para makahanap ng mga surface.</string>
     <string name="camera_ar_find_surface">Dahan-dahang igalaw ang phone para makahanap ng surface.</string>
     <string name="camera_ar_slow_down">Dahan-dahan lang.</string>

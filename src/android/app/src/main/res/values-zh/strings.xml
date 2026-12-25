@@ -2330,10 +2330,12 @@
     <string name="camera_action_call">拨打</string>
     <string name="camera_action_map">地图</string>
     <string name="camera_translate_into_value">翻译为%1$s</string>
-    <string name="camera_translation_download_prompt">要下载%1$s以便在设备上翻译吗？这将使用移动数据。</string>
-    <string name="camera_translation_download">下载</string>
     <string name="camera_translation_downloading">正在下载%1$s以便在设备上翻译…</string>
     <string name="camera_translation_download_error">无法下载翻译所需的语言。请检查连接后重试。</string>
+    <string name="camera_translate_from_value">源语言: %1$s</string>
+    <string name="camera_detect_language">检测语言</string>
+    <string name="camera_translation_offline_download">下载以便离线使用</string>
+    <string name="camera_translation_online_error">无法翻译。请检查网络连接后重试。</string>
     <string name="camera_ar_find_surfaces">缓慢移动手机以查找平面。</string>
     <string name="camera_ar_find_surface">缓慢移动手机以查找一个平面。</string>
     <string name="camera_ar_slow_down">请放慢速度。</string>

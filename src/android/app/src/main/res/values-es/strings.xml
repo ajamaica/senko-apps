@@ -2339,10 +2339,12 @@
     <string name="camera_action_call">Llamar</string>
     <string name="camera_action_map">Mapa</string>
     <string name="camera_translate_into_value">Traducir a %1$s</string>
-    <string name="camera_translation_download_prompt">¿Descargar %1$s para traducir en el dispositivo? Usa datos móviles.</string>
-    <string name="camera_translation_download">Descargar</string>
     <string name="camera_translation_downloading">Descargando %1$s para traducir en el dispositivo…</string>
     <string name="camera_translation_download_error">No se pudo descargar el idioma para la traducción. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="camera_translate_from_value">Traducir del: %1$s</string>
+    <string name="camera_detect_language">Detectar idioma</string>
+    <string name="camera_translation_offline_download">Descargar para usar sin conexión</string>
+    <string name="camera_translation_online_error">No se pudo traducir. Comprueba tu conexión e inténtalo de nuevo.</string>
     <string name="camera_ar_find_surfaces">Mueve el teléfono despacio para encontrar superficies.</string>
     <string name="camera_ar_find_surface">Mueve el teléfono despacio para encontrar una superficie.</string>
     <string name="camera_ar_slow_down">Más despacio.</string>

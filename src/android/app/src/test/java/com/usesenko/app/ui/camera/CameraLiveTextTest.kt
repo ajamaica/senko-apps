@@ -58,4 +58,30 @@ class CameraLiveTextTest {
         assertEquals("2", cameraZoomLabel(2f))
         assertEquals("1.4", cameraZoomLabel(1.42f))
     }
+
+    @Test fun onlineTranslationLinesAreNumberedAndParsedBack() {
+        assertEquals("1: 出口\n2: 非常口", CameraLiveText.numbered(listOf("出口", "非常口")))
+        assertEquals(listOf("Exit", "Emergency exit"), CameraLiveText.parseNumbered("1: Exit\n2: Emergency exit", 2))
+        assertEquals(listOf("Exit", "Emergency exit"), CameraLiveText.parseNumbered("Here you go:\n2. Emergency exit\n 1) Exit\n3: extra", 2))
+        assertEquals(listOf("Open 10:00 to 22:00", ""), CameraLiveText.parseNumbered("1: Open 10:00 to 22:00", 2))
+        assertEquals(emptyList<String>(), CameraLiveText.parseNumbered("", 0))
+    }
+
+    @Test fun theReaderThatReadTheMostLettersIsShown() {
+        fun lines(vararg text: String) = text.map { CameraTextLine(CameraQuad(p(0, 0), p(50, 0), p(50, 20), p(0, 20)), it) }
+        val latin = lines("HO"); val japanese = lines("出口はこちら")
+        assertEquals(japanese, CameraLiveText.richest(listOf(latin, japanese, emptyList())))
+        // Latin text reads the same to every reader: the first, the Latin one, keeps it.
+        assertEquals(lines("Exit"), CameraLiveText.richest(listOf(lines("Exit"), lines("Exit"))))
+        assertEquals(emptyList<CameraTextLine>(), CameraLiveText.richest(emptyList()))
+    }
+
+    @Test fun translateReadsTheChosenScriptOrEveryScript() {
+        assertEquals(listOf(CameraScript.JAPANESE), CameraScript.forTranslate("ja"))
+        assertEquals(listOf(CameraScript.CHINESE), CameraScript.forTranslate("zh"))
+        assertEquals(listOf(CameraScript.DEVANAGARI), CameraScript.forTranslate("hi"))
+        assertEquals(listOf(CameraScript.LATIN), CameraScript.forTranslate("es"))
+        assertEquals(CameraScript.entries, CameraScript.forTranslate(null))
+        assertEquals(CameraScript.LATIN, CameraScript.forTranslate(null).first())
+    }
 }

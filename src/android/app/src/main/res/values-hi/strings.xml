@@ -2090,10 +2090,12 @@
     <string name="camera_action_call">कॉल करें</string>
     <string name="camera_action_map">मैप</string>
     <string name="camera_translate_into_value">%1$s में अनुवाद करें</string>
-    <string name="camera_translation_download_prompt">डिवाइस पर अनुवाद के लिए %1$s डाउनलोड करें? इसमें मोबाइल डेटा खर्च होगा।</string>
-    <string name="camera_translation_download">डाउनलोड करें</string>
     <string name="camera_translation_downloading">डिवाइस पर अनुवाद के लिए %1$s डाउनलोड हो रही है…</string>
     <string name="camera_translation_download_error">अनुवाद के लिए भाषा डाउनलोड नहीं हो सकी। अपना कनेक्शन जाँचें और फिर से कोशिश करें।</string>
+    <string name="camera_translate_from_value">इस भाषा से अनुवाद करें: %1$s</string>
+    <string name="camera_detect_language">भाषा पहचानें</string>
+    <string name="camera_translation_offline_download">ऑफ़लाइन उपयोग के लिए डाउनलोड करें</string>
+    <string name="camera_translation_online_error">अनुवाद नहीं हो सका। अपना कनेक्शन जाँचें और फिर कोशिश करें।</string>
     <string name="camera_ar_find_surfaces">सतहें ढूँढने के लिए अपना फ़ोन धीरे-धीरे घुमाएँ।</string>
     <string name="camera_ar_find_surface">सतह ढूँढने के लिए अपना फ़ोन धीरे-धीरे घुमाएँ।</string>
     <string name="camera_ar_slow_down">धीरे चलें।</string>

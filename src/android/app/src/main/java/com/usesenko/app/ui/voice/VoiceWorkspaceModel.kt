@@ -492,23 +492,7 @@ internal class VoiceWorkspaceModel(
         }
     }
 
-    private suspend fun complete(text: String, instruction: String): String {
-        val repository = app.providerRepository
-        val entry = repository.agentLoopEntries(null).firstOrNull { it.model.outputModalities?.contains("text") != false }
-            ?: throw IllegalStateException(app.getString(R.string.voice_not_ready))
-        val instance = repository.instance(entry.providerInstanceId)
-            ?: throw IllegalStateException(app.getString(R.string.voice_not_ready))
-        val key = repository.usableApiKey(instance)
-            ?: throw IllegalStateException(app.getString(R.string.voice_not_ready))
-        val provider = ProviderFactory.create(instance, key, entry.model, app)
-        val response = provider.sendMessage(
-            messages = listOf(LLMMessage(LLMMessage.Role.USER, text)),
-            systemPrompt = instruction,
-            maxTokens = minOf(4096, entry.model.maxOutputTokens ?: 4096),
-        ).text
-        require(response.isNotBlank()) { app.getString(R.string.voice_no_response) }
-        return response
-    }
+    private suspend fun complete(text: String, instruction: String): String = senkoComplete(app, text, instruction)
 
     private fun displayName(tag: String) = Locale.forLanguageTag(tag).getDisplayName(Locale.ENGLISH).ifBlank { tag }
 
@@ -623,6 +607,25 @@ internal class VoiceWorkspaceModel(
         chatStore.clear()
         scope.cancel()
     }
+}
+
+/** One answer from the model chats use, outside any chat: Voice's online translation and notes, the camera's live lines. */
+internal suspend fun senkoComplete(app: SenkoApp, text: String, instruction: String): String {
+    val repository = app.providerRepository
+    val entry = repository.agentLoopEntries(null).firstOrNull { it.model.outputModalities?.contains("text") != false }
+        ?: throw IllegalStateException(app.getString(R.string.voice_not_ready))
+    val instance = repository.instance(entry.providerInstanceId)
+        ?: throw IllegalStateException(app.getString(R.string.voice_not_ready))
+    val key = repository.usableApiKey(instance)
+        ?: throw IllegalStateException(app.getString(R.string.voice_not_ready))
+    val provider = ProviderFactory.create(instance, key, entry.model, app)
+    val response = provider.sendMessage(
+        messages = listOf(LLMMessage(LLMMessage.Role.USER, text)),
+        systemPrompt = instruction,
+        maxTokens = minOf(4096, entry.model.maxOutputTokens ?: 4096),
+    ).text
+    require(response.isNotBlank()) { app.getString(R.string.voice_no_response) }
+    return response
 }
 
 internal object VoicePrompts {

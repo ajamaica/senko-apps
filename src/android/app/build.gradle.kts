@@ -442,9 +442,15 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.5.3")
     implementation("androidx.camera:camera-view:1.5.3")
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Translate reads signs in scripts the Latin model can't: one bundled model a script.
+    implementation("com.google.mlkit:text-recognition-japanese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
+    implementation("com.google.mlkit:text-recognition-korean:16.0.1")
+    implementation("com.google.mlkit:text-recognition-devanagari:16.0.1")
     // Live camera modes: MlKitAnalyzer maps results into PreviewView coordinates;
-    // bundled labeling and barcode models work offline. Translation downloads
-    // per-language models on demand, and language ID picks the source per line.
+    // bundled labeling and barcode models work offline. Translation uses a
+    // per-language model only when it is on the device (Senko's model translates
+    // otherwise), and language ID picks the source per line.
     implementation("androidx.camera:camera-mlkit-vision:1.5.3")
     implementation("com.google.mlkit:image-labeling:17.0.9")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")

@@ -2083,10 +2083,12 @@
     <string name="camera_action_call">Gọi</string>
     <string name="camera_action_map">Bản đồ</string>
     <string name="camera_translate_into_value">Dịch sang %1$s</string>
-    <string name="camera_translation_download_prompt">Tải về %1$s để dịch trên thiết bị? Thao tác này dùng dữ liệu di động.</string>
-    <string name="camera_translation_download">Tải về</string>
     <string name="camera_translation_downloading">Đang tải về %1$s để dịch trên thiết bị…</string>
     <string name="camera_translation_download_error">Không thể tải về ngôn ngữ để dịch. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="camera_translate_from_value">Dịch từ: %1$s</string>
+    <string name="camera_detect_language">Phát hiện ngôn ngữ</string>
+    <string name="camera_translation_offline_download">Tải về để dùng ngoại tuyến</string>
+    <string name="camera_translation_online_error">Không thể dịch. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="camera_ar_find_surfaces">Di chuyển điện thoại từ từ để tìm các bề mặt.</string>
     <string name="camera_ar_find_surface">Di chuyển điện thoại từ từ để tìm một bề mặt.</string>
     <string name="camera_ar_slow_down">Chậm lại.</string>
