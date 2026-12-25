@@ -366,11 +366,9 @@ struct PeopleChatSenkoRun: View {
     }
 }
 
-/// The pictures and files a message carries. Each is read from the server once, by people in the chat only.
-/// A picture opens large; a file opens in the app's own preview.
+/// The pictures and files a Senko answer carries, in its card. Each is read from the server once, by people in the
+/// chat only. A picture opens large; a file opens in the app's own preview.
 struct PeopleChatAnswerFiles: View {
-    /// How wide they are under a person's bubble (a Senko answer's fill its card).
-    static let bubbleWidth: CGFloat = SenkoSpace.s32 * 8
     let chatID: String
     let files: [PeopleChatFile]
     let store: PeopleChatStore
@@ -463,6 +461,77 @@ struct PeopleChatFileTile: View {
     }
 }
 
+/// The pictures and files a person's message carries, as the regular chat draws a sent message's: its tiles, above
+/// the words, with its gallery, player and preview. Pictures and videos are read from the server as the row shows;
+/// any other file when it is opened.
+struct PeopleChatSentFiles: View {
+    let chatID: String
+    let files: [PeopleChatFile]
+    let store: PeopleChatStore
+    var edge: AttachmentTileFlow.Edge = .trailing
+    @State private var local: [String: URL] = [:]
+    @State private var gallery: GalleryPresentation?
+    @State private var video: URL?
+    @State private var document: URL?
+
+    static func kind(of file: PeopleChatFile) -> InputAttachment.Kind {
+        file.isPicture ? .image : file.mime.hasPrefix("video/") ? .video : .document
+    }
+
+    private var tiles: [SentLocalAttachment] {
+        files.map { SentLocalAttachment(id: "people-chat-file:\(chatID)/\($0.id)", fileName: $0.name,
+                                        kind: Self.kind(of: $0), file: local[$0.id]) }
+    }
+
+    var body: some View {
+        SentLocalAttachmentList(attachments: tiles, edge: edge) { tile in
+            guard let file = files.first(where: { tile.id.hasSuffix("/\($0.id)") }) else { return }
+            open(file)
+        }
+        .task(id: files.map(\.id)) {
+            for file in files where Self.kind(of: file) != .document {
+                if let kept = await store.localFile(chat: chatID, file: file) { local[file.id] = kept }
+            }
+        }
+        .fullScreenCover(item: $gallery) { MessageImageGallery(items: $0.items, startIndex: $0.startIndex) }
+        .fullScreenCover(item: $video) { SenkoVideoFullscreenPlayer(fileURL: $0) }
+        .sheet(item: $document) { SenkoDocumentPreviewView(fileURL: $0) }
+    }
+
+    private func open(_ file: PeopleChatFile) {
+        switch Self.kind(of: file) {
+        case .image: openGallery(at: file)
+        case .video: Task { video = await store.localFile(chat: chatID, file: file) }
+        case .document: Task { document = await store.localFile(chat: chatID, file: file) }
+        }
+    }
+
+    /// The gallery over this message's pictures, from the tapped one.
+    private func openGallery(at file: PeopleChatFile) {
+        let pictures = files.filter(\.isPicture)
+        let chatID = chatID, store = store
+        let items = pictures.map { picture in
+            GalleryItem(id: "people-chat-file:\(chatID)/\(picture.id)", title: picture.name) {
+                await Self.page(of: picture, chatID: chatID, store: store)
+            }
+        }
+        gallery = GalleryPresentation(items: items, startIndex: pictures.firstIndex { $0.id == file.id } ?? 0)
+    }
+
+    /// One gallery page, at the size the regular chat's gallery draws.
+    private static func page(of file: PeopleChatFile, chatID: String, store: PeopleChatStore) async -> UIImage? {
+        let cacheKey = "gallery:people-chat-file:\(chatID)/\(file.id)"
+        if let hit = NativeMediaImageCache.shared.image(for: cacheKey) { return hit }
+        guard let kept = await store.localFile(chat: chatID, file: file) else { return nil }
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let data = try? Data(contentsOf: kept) else { return nil }
+            return downsampleImageData(data, maxPixelSize: 2048)
+        }.value
+        if let image { NativeMediaImageCache.shared.set(image, for: cacheKey) }
+        return image
+    }
+}
+
 /// One stored message, drawn by its kind.
 struct PeopleChatMessageRow: View {
     let message: PeopleChatMessage
@@ -492,22 +561,22 @@ struct PeopleChatMessageRow: View {
             .frame(maxWidth: .infinity).padding(.vertical, SenkoSpace.s8)
     }
 
-    /// The pictures and files a person's message carries, under its words.
-    @ViewBuilder private var carried: some View {
+    /// The pictures and files a person's message carries, above its words as in the regular chat.
+    @ViewBuilder private func carried(_ edge: AttachmentTileFlow.Edge) -> some View {
         if let store, let chat, let files = message.files, !files.isEmpty {
-            PeopleChatAnswerFiles(chatID: chat.id, files: files, store: store).frame(maxWidth: PeopleChatAnswerFiles.bubbleWidth)
+            PeopleChatSentFiles(chatID: chat.id, files: files, store: store, edge: edge)
         }
     }
 
     private var own: some View {
-        VStack(alignment: .trailing, spacing: SenkoSpace.s4) {
+        VStack(alignment: .trailing, spacing: UserAttachmentTileMetrics.vStackSpacing) {
+            carried(.trailing)
             // A message of pictures or files only has no words to draw.
             if !message.text.isEmpty {
                 PeopleChatBubbleText(text: message.text, fill: ChatColors.userBubble, names: names)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(Text("You: \(message.text)"))
             }
-            carried
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, SenkoSpace.s32 + SenkoSpace.s16)
@@ -525,8 +594,10 @@ struct PeopleChatMessageRow: View {
                     Text(verbatim: sender?.name ?? AppLocalized("Someone who left"))
                         .senkoType(.caption, emphasis: true).foregroundStyle(SenkoColor.secondary)
                 }
-                if !message.text.isEmpty { PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface, names: names) }
-                carried
+                VStack(alignment: .leading, spacing: UserAttachmentTileMetrics.vStackSpacing) {
+                    carried(.leading)
+                    if !message.text.isEmpty { PeopleChatBubbleText(text: message.text, fill: SenkoColor.surface, names: names) }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -615,18 +686,24 @@ struct PeopleChatOutgoingRow: View {
     let retry: () -> Void
     let discard: () -> Void
 
+    /// The message's files as the composer's own kind, each with the same identity every time the row is drawn.
+    private var waiting: [InputAttachment] {
+        item.files.enumerated().map { index, file in
+            var id = item.id.uuid
+            id.15 &+= UInt8(truncatingIfNeeded: index + 1)
+            let kind = PeopleChatSentFiles.kind(of: PeopleChatFile(id: "", name: file.name, mime: file.mime, size: 0))
+            return InputAttachment(id: UUID(uuid: id), fileName: file.name, cacheURL: file.url, kind: kind)
+        }
+    }
+
     var body: some View {
-        VStack(alignment: .trailing, spacing: SenkoSpace.s4) {
-            Group {
-                if !item.text.isEmpty { PeopleChatBubbleText(text: item.text, fill: ChatColors.userBubble, names: names) }
-                // What it carries, by name: the pictures draw once the message is stored.
-                ForEach(item.files, id: \.url) { file in
-                    let size = (try? file.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-                    PeopleChatFileTile(file: PeopleChatFile(id: file.url.path, name: file.name, mime: file.mime, size: size)) {}
-                        .frame(maxWidth: PeopleChatAnswerFiles.bubbleWidth).allowsHitTesting(false)
-                }
+        VStack(alignment: .trailing, spacing: UserAttachmentTileMetrics.vStackSpacing) {
+            // What it carries, as the regular chat draws a message still waiting to go.
+            if !item.files.isEmpty { QueuedAttachmentPreview(attachments: waiting) }
+            if !item.text.isEmpty {
+                PeopleChatBubbleText(text: item.text, fill: ChatColors.userBubble, names: names)
+                    .opacity(item.failed ? 1 : SenkoOpacity.disabled)
             }
-            .opacity(item.failed ? 1 : SenkoOpacity.disabled)
             if item.failed {
                 HStack(spacing: SenkoSpace.s8) {
                     Text("Not sent").senkoType(.caption).foregroundStyle(SenkoColor.error)
