@@ -21,9 +21,9 @@ struct PeopleChatScreen: View {
     /// in a Senko chat. Nothing else of it is used.
     @StateObject private var picked = AIChatViewModel()
     @State private var gridHeight: CGFloat = 0
-    @State private var choosingPhotos = false
+    /// The regular chat's own picker state: its "Add attachment" sheet, then the camera, the library or Files.
+    @State private var sheets = ChatPresentation()
     @State private var photos: [PhotosPickerItem] = []
-    @State private var choosingFiles = false
 
     init(chatID: String, store: PeopleChatStore = .shared, close: @escaping () -> Void) {
         self.chatID = chatID
@@ -85,6 +85,7 @@ struct PeopleChatScreen: View {
             #if DEBUG
             if ["people", "profile"].contains(PeopleChatLaunch.requestedScreen), !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingPeople = true }
             if PeopleChatLaunch.requestedScreen == "invite", !Self.openedRequestedSheet { Self.openedRequestedSheet = true; showingInvite = true }
+            if PeopleChatLaunch.requestedScreen == "attach", !Self.openedRequestedSheet { Self.openedRequestedSheet = true; sheets.attachmentMenu = true }
             if PeopleChatLaunch.requestedScreen == "senko", !Self.openedRequestedSheet {
                 Self.openedRequestedSheet = true
                 store.send("@senko when should we leave on Saturday?", in: chatID)
@@ -94,14 +95,21 @@ struct PeopleChatScreen: View {
         .onDisappear { store.hide(chatID) }
         .onChange(of: draft) { _, text in store.typed(in: chatID, empty: text.isEmpty) }
         .onReceive(NotificationCenter.default.publisher(for: .dismissAllImmersivePresentations)) { _ in close() }
-        .photosPicker(isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: PeopleChatSenko.maxFiles,
+        // The native picker opens only after the sheet has gone, as in the regular chat.
+        .sheet(isPresented: $sheets.attachmentMenu, onDismiss: { sheets.openPendingSource() }) {
+            SenkoAttachmentSourceSheet { sheets.choose($0) }
+        }
+        .fullScreenCover(isPresented: $sheets.camera) {
+            CameraPicker { picked.addImageAttachment($0) }.ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $sheets.photoPicker, selection: $photos, maxSelectionCount: PeopleChatSenko.maxFiles,
                       matching: .any(of: [.images, .videos]))
         .onChange(of: photos) { _, items in
             guard !items.isEmpty else { return }
             picked.addPickedMedia(items)
             photos = []
         }
-        .fileImporter(isPresented: $choosingFiles, allowedContentTypes: EditorChatComposer.fileTypes,
+        .fileImporter(isPresented: $sheets.documentPicker, allowedContentTypes: EditorChatComposer.fileTypes,
                       allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { for url in urls { picked.addFileAttachment(from: url) } }
         }
@@ -312,17 +320,12 @@ struct PeopleChatScreen: View {
                                                                    loadingVideos: picked.loadingVideoCount))
                     .padding(.bottom, SenkoSpace.s10)),
             leading: AnyView(HStack(spacing: ComposerMetrics.rowSpacing) {
-                // The Ask Senko panel's + (photo library or a file), as that composer has it.
-                Menu {
-                    Button { choosingPhotos = true } label: { Label("Photos & videos", systemImage: "photo.on.rectangle") }
-                    Button { choosingFiles = true } label: { Label("Choose file", systemImage: "doc") }
-                } label: {
-                    ComposerCircleButton.circle(systemImage: "plus")
+                // The regular chat's +: its "Add attachment" sheet (camera, photo library or a file).
+                ComposerCircleButton(systemImage: "plus", label: Text("Add attachment"), id: "People chat attach") {
+                    focused = false
+                    sheets.pendingSource = nil
+                    sheets.attachmentMenu = true
                 }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Add attachment"))
-                .accessibilityIdentifier("People chat attach")
                 SenkoIconButton(label: Text("Ask Senko")) { callSenko() } glyph: {
                     SenkoMark.image(size: .large).foregroundStyle(SenkoColor.ember)
                 }
