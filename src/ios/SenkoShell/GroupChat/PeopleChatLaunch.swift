@@ -1,4 +1,6 @@
 import Foundation
+import SwiftUI
+import UIKit
 
 /// Which server the store talks to: the real one, or (debug builds, on request) a canned one for screenshots and tests
 /// of the screens.
@@ -88,8 +90,9 @@ actor PeopleChatFixture: PeopleChatService {
         let juniper = PeopleChatMember(id: "m-2", name: "Juniper Paws", cat: "lilac-grey", you: false, online: true)
         let biscuit = PeopleChatMember(id: "m-3", name: "Biscuit Mittens", cat: "peach-cream", you: false, online: true)
         let pepper = PeopleChatMember(id: "m-4", name: "Pepper Socks", cat: "sand-black", you: false)
-        func message(_ seq: Int, _ kind: String, _ sender: String?, _ text: String, _ minutes: Double) -> PeopleChatMessage {
-            PeopleChatMessage(id: "trip-\(seq)", seq: seq, kind: kind, sender: sender, text: text, createdAt: at(minutes))
+        func message(_ seq: Int, _ kind: String, _ sender: String?, _ text: String, _ minutes: Double,
+                     files: [PeopleChatFile]? = nil) -> PeopleChatMessage {
+            PeopleChatMessage(id: "trip-\(seq)", seq: seq, kind: kind, sender: sender, text: text, createdAt: at(minutes), files: files)
         }
         let trip = [
             message(1, "event", nil, "Juniper Paws joined", 190),
@@ -97,7 +100,9 @@ actor PeopleChatFixture: PeopleChatService {
             message(3, "text", "m-2", "Are we still on for Saturday? I can drive if we leave before 9.", 64),
             message(4, "text", "m-me", "Yes! Leaving at 8:30 works. I'll bring coffee for everyone.", 61),
             message(5, "text", "m-3", "Perfect. Does anyone know how long the lake trail is?", 58),
-            message(6, "senko", "m-3", "**Lake trail** is a 7.4 km loop with about 210 m of climbing. Most people finish in 2 to 2.5 hours.\n\n- Start at the north car park: it fills by 10:00\n- The east side has the shade\n- Water tap at the halfway hut", 57),
+            message(6, "senko", "m-3", "**Lake trail** is a 7.4 km loop with about 210 m of climbing. Most people finish in 2 to 2.5 hours.\n\n- Start at the north car park: it fills by 10:00\n- The east side has the shade\n- Water tap at the halfway hut", 57,
+                    files: [PeopleChatFile(id: "f-map", name: "lake-trail.png", mime: "image/png", size: 184_320),
+                            PeopleChatFile(id: "f-route", name: "lake-trail.gpx", mime: "application/gpx+xml", size: 24_576)]),
             message(7, "text", "m-2", "Great, so we're back for lunch. I'll book the table for 1:30.", 12),
             message(8, "text", "m-4", "Count me in 🙌", 3),
         ]
@@ -121,11 +126,15 @@ actor PeopleChatFixture: PeopleChatService {
 
     private func emit(_ event: PeopleChatStreamEvent) { for listener in listeners.values { listener.yield(event) } }
 
-    private func append(_ kind: String, sender: String?, text: String, to id: String) throws -> PeopleChatMessage {
+    /// Uploads by id: what was sent, for the tests to read.
+    private(set) var uploads: [String: (file: PeopleChatFile, bytes: Data)] = [:]
+
+    private func append(_ kind: String, sender: String?, text: String, to id: String,
+                        files: [PeopleChatFile]? = nil) throws -> PeopleChatMessage {
         let at = try index(id)
         let seq = chats[at].lastSeq + 1
         let message = PeopleChatMessage(id: UUID().uuidString, seq: seq, kind: kind, sender: sender, text: text,
-                                        createdAt: ISO8601DateFormatter().string(from: Date()))
+                                        createdAt: ISO8601DateFormatter().string(from: Date()), files: files)
         messages[id, default: []].append(message)
         chats[at].lastSeq = seq
         if kind != "event" { chats[at].lastMessage = message }
@@ -206,9 +215,27 @@ actor PeopleChatFixture: PeopleChatService {
         return chats[try index(chat.id)]
     }
 
-    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String) async throws -> PeopleChatMessage {
+    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String, files: [String]) async throws -> PeopleChatMessage {
         let at = try index(chat)
-        return try append(kind.rawValue, sender: chats[at].me?.id, text: text, to: chat)
+        let carried = try files.map { id -> PeopleChatFile in
+            guard let kept = uploads[id] else { throw PeopleChatError(code: "invalid_files", status: 400) }
+            return kept.file
+        }
+        return try append(kind.rawValue, sender: chats[at].me?.id, text: text, to: chat, files: carried.isEmpty ? nil : carried)
+    }
+
+    func upload(chat: String, name: String, mime: String, file: URL) async throws -> PeopleChatFile {
+        _ = try index(chat)
+        let bytes = try Data(contentsOf: file)
+        let kept = PeopleChatFile(id: UUID().uuidString.lowercased(), name: name, mime: mime, size: bytes.count)
+        uploads[kept.id] = (kept, bytes)
+        return kept
+    }
+
+    func download(chat: String, file: String) async throws -> Data {
+        _ = try index(chat)
+        if let kept = uploads[file] { return kept.bytes }
+        return await PeopleChatFixturePicture.png()
     }
 
     func messages(chat: String, after: Int?, before: Int?, limit: Int) async throws -> PeopleChatPage {
@@ -245,3 +272,22 @@ actor PeopleChatFixture: PeopleChatService {
     }
 }
 #endif
+
+/// A drawn stand-in for the sample chat's picture: a lake, a shore and a trail. Only the screens ask for it.
+@MainActor enum PeopleChatFixturePicture {
+    static func png() -> Data {
+        UIGraphicsImageRenderer(size: CGSize(width: 960, height: 540)).pngData { context in
+            UIColor(SenkoColor.raised).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 960, height: 540))
+            UIColor(SenkoColor.line).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 140, y: 120, width: 680, height: 320)).fill()
+            UIColor(SenkoColor.secondary).setFill()
+            UIBezierPath(ovalIn: CGRect(x: 220, y: 170, width: 520, height: 220)).fill()
+            let trail = UIBezierPath(ovalIn: CGRect(x: 180, y: 145, width: 600, height: 270))
+            trail.lineWidth = 8
+            trail.setLineDash([22, 16], count: 2, phase: 0)
+            UIColor(SenkoColor.ember).setStroke()
+            trail.stroke()
+        }
+    }
+}

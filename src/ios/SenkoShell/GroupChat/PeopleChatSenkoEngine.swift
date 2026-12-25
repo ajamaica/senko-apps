@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 
 /// A `@senko` request run by the app's own chat engine, on this phone: Senko's own model only, the person's tools
 /// with a question before every use, and nothing of the run kept in their chats.
@@ -52,9 +53,14 @@ import Foundation
               let reply = model.messages.last(where: { $0.role == .assistant && !$0.isInternalBridge }),
               reply.error == nil else { return .failed }
         let text = reply.blocks.filter { $0.kind == .text }.map(\.content).joined(separator: "\n")
-        let shared = PeopleChatSenko.shareable(text, cards: PeopleChatSenko.knownCards)
+        // Before the run's chat is deleted: the answer's pictures and files are copied aside, if the person agrees.
+        let files = await Self.share(text, session: session)
+        let words = PeopleChatSenko.withoutReferences(text, shared: Set(files.map(\.address)))
+        var shared = PeopleChatSenko.shareable(words, cards: PeopleChatSenko.knownCards)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return shared.isEmpty ? .failed : .answer(shared)
+        // Only files: the message still needs words.
+        if shared.isEmpty { shared = files.map(\.file.name).joined(separator: ", ") }
+        return shared.isEmpty ? .failed : .answer(shared, files: files.map(\.file))
     }
 
     private final class Watch { var allowanceReached = false }
@@ -83,6 +89,39 @@ import Foundation
         store.setBinding(SessionModelBinding(sessionId: session,
                                              primarySource: .group(groupId: group.id, resolvedEntryId: entry)), for: session)
         return true
+    }
+
+    /// The pictures and files the answer points at, with the address it used for each: found on this phone, shown to
+    /// the person by name, and copied aside only when they agree. A file that is missing, empty or too large is left
+    /// out.
+    private static func share(_ answer: String, session: String) async -> [(address: String, file: PeopleChatSenkoFile)] {
+        var found: [(address: String, url: URL)] = []
+        for reference in PeopleChatSenko.references(in: answer) where found.count < PeopleChatSenko.maxFiles {
+            guard let link = URL(string: reference.url), let url = resolveSenkoFileURL(url: link, sessionID: session),
+                  let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
+                  values.isRegularFile == true, let size = values.fileSize,
+                  size > 0, size <= PeopleChatSenko.maxFileBytes else { continue }
+            found.append((reference.url, url))
+        }
+        guard !found.isEmpty else { return [] }
+        let card = ActionConfirmation(
+            title: AppLocalized("Share with the group chat?"), app: AppLocalized("Group chat"),
+            subject: found.map(\.url.lastPathComponent).joined(separator: ", "),
+            detail: AppLocalized("Everyone in the chat will be able to open them."), icon: "person.2", code: nil)
+        guard await OffloadPermissionManager.shared.confirm(card) == .allowed else { return [] }
+        let outbox = FileManager.default.temporaryDirectory.appendingPathComponent("people-chat-outbox/\(UUID().uuidString)")
+        var copied: [(address: String, file: PeopleChatSenkoFile)] = []
+        for (index, item) in found.enumerated() {
+            let folder = outbox.appendingPathComponent(String(index))
+            let copy = folder.appendingPathComponent(item.url.lastPathComponent)
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try FileManager.default.copyItem(at: item.url, to: copy)
+            } catch { continue }
+            let mime = UTType(filenameExtension: item.url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+            copied.append((item.address, PeopleChatSenkoFile(name: item.url.lastPathComponent, mime: mime, url: copy)))
+        }
+        return copied
     }
 
     /// Asks before one tool call. Saved choices do not count here.

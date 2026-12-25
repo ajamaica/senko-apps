@@ -133,7 +133,8 @@ struct PeopleChatScreen: View {
                     }
                     ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                         PeopleChatMessageRow(message: message, chat: chat,
-                                             startsRun: index == 0 || !Self.sameRun(messages[index - 1], message))
+                                             startsRun: index == 0 || !Self.sameRun(messages[index - 1], message),
+                                             store: store)
                             .id(message.id)
                     }
                     ForEach(waiting) { item in
@@ -285,12 +286,109 @@ struct PeopleChatSenkoRun: View {
     }
 }
 
+/// The pictures and files a Senko answer carries. Each is read from the server once, by people in the chat only.
+/// A picture opens large; a file opens in the app's own preview.
+struct PeopleChatAnswerFiles: View {
+    let chatID: String
+    let files: [PeopleChatFile]
+    let store: PeopleChatStore
+    @State private var picture: URL?
+    @State private var document: URL?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            ForEach(files.filter(\.isPicture)) { file in
+                PeopleChatAnswerPicture(chatID: chatID, file: file, store: store) { picture = $0 }
+            }
+            ForEach(files.filter { !$0.isPicture }) { file in
+                PeopleChatFileTile(file: file) {
+                    Task { document = await store.localFile(chat: chatID, file: file) }
+                }
+            }
+        }
+        .fullScreenCover(item: $picture) { SenkoImageFilePreviewView(fileURL: $0) }
+        .sheet(item: $document) { SenkoDocumentPreviewView(fileURL: $0) }
+    }
+}
+
+/// One picture of an answer, drawn once it is on this phone.
+struct PeopleChatAnswerPicture: View {
+    let chatID: String
+    let file: PeopleChatFile
+    let store: PeopleChatStore
+    let open: (URL) -> Void
+    @State private var image: UIImage?
+    @State private var url: URL?
+    @State private var failed = false
+
+    var body: some View {
+        Group {
+            if let image, let url {
+                Button { open(url) } label: {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .frame(maxWidth: .infinity)
+                        .clipShape(RoundedRectangle(cornerRadius: SenkoRadius.md, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(verbatim: file.name))
+                .accessibilityIdentifier("People chat answer picture")
+            } else if failed {
+                // It could not be read: the tile tries again.
+                PeopleChatFileTile(file: file) { Task { await load() } }
+            } else {
+                RoundedRectangle(cornerRadius: SenkoRadius.md, style: .continuous).fill(SenkoColor.surface)
+                    .frame(maxWidth: .infinity).frame(height: SenkoSpace.s32 * 4)
+            }
+        }
+        .task(id: file.id) { await load() }
+    }
+
+    private func load() async {
+        failed = false
+        guard let kept = await store.localFile(chat: chatID, file: file) else { failed = true; return }
+        let drawn = await Task.detached(priority: .userInitiated) {
+            (try? Data(contentsOf: kept)).flatMap { downsampleImageData($0) }
+        }.value
+        guard let drawn else { failed = true; return }
+        url = kept
+        image = drawn
+    }
+}
+
+/// One file of an answer: what it is called and how large it is.
+struct PeopleChatFileTile: View {
+    let file: PeopleChatFile
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: SenkoSpace.s12) {
+                Image(systemName: AttachmentFileIcon.symbol(forFileName: file.name)).senkoIcon(SenkoIconSize.inline)
+                    .foregroundStyle(SenkoColor.secondary).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: SenkoSpace.s2) {
+                    Text(verbatim: file.name).senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.ink).lineLimit(1)
+                    Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(file.size), countStyle: .file))
+                        .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(SenkoSpace.s12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .senkoCard()
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("People chat answer file")
+    }
+}
+
 /// One stored message, drawn by its kind.
 struct PeopleChatMessageRow: View {
     let message: PeopleChatMessage
     let chat: PeopleChat?
     /// The first of a run from one person: it carries the name and the picture.
     let startsRun: Bool
+    /// Reads the files an answer carries. Nil: they are not drawn.
+    var store: PeopleChatStore?
 
     private var sender: PeopleChatMember? { chat?.member(message.sender) }
     private var names: [String] { chat?.members.map(\.name) ?? [] }
@@ -372,6 +470,9 @@ struct PeopleChatMessageRow: View {
                 .environment(\.openURL, OpenURLAction { url in
                     ["http", "https"].contains(url.scheme?.lowercased() ?? "") ? .systemAction : .discarded
                 })
+            if let store, let chat, let files = message.files, !files.isEmpty {
+                PeopleChatAnswerFiles(chatID: chat.id, files: files, store: store)
+            }
         }
         .padding(SenkoSpace.s14)
         .frame(maxWidth: .infinity, alignment: .leading)

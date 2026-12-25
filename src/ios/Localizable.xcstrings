@@ -80625,6 +80625,28 @@
         }
       }
     },
+    "Share with the group chat?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share with the group chat?"
+          }
+        }
+      }
+    },
+    "Everyone in the chat will be able to open them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everyone in the chat will be able to open them."
+          }
+        }
+      }
+    },
     "Your profile" : {
       "extractionState" : "manual",
       "localizations" : {

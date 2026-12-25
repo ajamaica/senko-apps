@@ -3,9 +3,11 @@ import XCTest
 
 /// Group chat: the server's shapes, invitation links, History's order and the store's handling of live events.
 @MainActor final class PeopleChatTests: XCTestCase {
-    private func store(_ service: PeopleChatService = PeopleChatFixture(), senko: PeopleChatSenkoRunning? = nil) -> PeopleChatStore {
+    private func store(_ service: PeopleChatService = PeopleChatFixture(), senko: PeopleChatSenkoRunning? = nil,
+                       files: URL? = nil) -> PeopleChatStore {
         let defaults = UserDefaults(suiteName: "people-chat-tests-\(UUID().uuidString)")!
-        return PeopleChatStore(service: service, senko: senko, defaults: defaults)
+        let folder = files ?? FileManager.default.temporaryDirectory.appendingPathComponent("people-chat-tests-\(UUID().uuidString)")
+        return PeopleChatStore(service: service, senko: senko, defaults: defaults, filesFolder: folder)
     }
 
     // MARK: @senko
@@ -16,6 +18,64 @@ import XCTest
         for text in ["@senko", "  @SENKO  ", "ask senko", "mail me@senko.computer", "@senkoish idea", "@@senko hi"] {
             XCTAssertNil(PeopleChatSenko.request(in: text), text)
         }
+    }
+
+    func testAnAnswersPicturesAndFilesAreSentWithItAndThenRemovedFromThisPhone() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let map = folder.appendingPathComponent("map.png"), plan = folder.appendingPathComponent("plan.pdf")
+        try Data([1, 2, 3]).write(to: map)
+        try Data([4, 5]).write(to: plan)
+        let senko = PeopleChatFixtureSenko()
+        senko.thinks = .milliseconds(50)
+        senko.outcome = .answer("Here you go.", files: [PeopleChatSenkoFile(name: "map.png", mime: "image/png", url: map),
+                                                        PeopleChatSenkoFile(name: "plan.pdf", mime: "application/pdf", url: plan)])
+        let store = store(senko: senko, files: folder.appendingPathComponent("kept"))
+        try await store.refresh()
+        let id = PeopleChatFixture.tripID
+        await store.show(id)
+        store.send("@senko share the plan", in: id)
+        try await waitUntil { store.messages[id]?.last?.kind == "senko" }
+        let answer = try XCTUnwrap(store.messages[id]?.last)
+        XCTAssertEqual(answer.files?.map(\.name), ["map.png", "plan.pdf"])
+        XCTAssertEqual(answer.files?.map(\.isPicture), [true, false])
+        XCTAssertEqual(answer.text, "Here you go.")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: map.path) || FileManager.default.fileExists(atPath: plan.path))
+        // Read back once, kept under this chat's own folder.
+        let file = try XCTUnwrap(answer.files?.first)
+        let read = await store.localFile(chat: id, file: file)
+        let kept = try XCTUnwrap(read)
+        XCTAssertEqual(try Data(contentsOf: kept), Data([1, 2, 3]))
+        XCTAssertTrue(kept.path.hasPrefix(folder.appendingPathComponent("kept").appendingPathComponent(id).path))
+        var odd = file
+        odd.id = "../x"
+        let refused = await store.localFile(chat: id, file: odd)
+        XCTAssertNil(refused)
+        var named = file
+        named.name = "../../evil/na\\me.png"
+        let cleaned = await store.localFile(chat: id, file: named)
+        let safe = try XCTUnwrap(cleaned)
+        XCTAssertEqual(safe.deletingLastPathComponent().lastPathComponent, file.id)
+    }
+
+    func testWhatAnAnswerPointsAtOnThisPhoneIsFoundAndTakenOutOfItsWords() {
+        let answer = "Map: ![the lake](senko://attachments/lake%20map.png) and [plan.pdf](senko://workspace/plan.pdf), see [site](https://example.com) ![x](https://a/b.png) ![the lake](senko://attachments/lake%20map.png)"
+        let found = PeopleChatSenko.references(in: answer)
+        XCTAssertEqual(found.map(\.url), ["senko://attachments/lake%20map.png", "senko://workspace/plan.pdf"])
+        XCTAssertEqual(found.map(\.picture), [true, false])
+        XCTAssertEqual(PeopleChatSenko.withoutReferences(answer, shared: Set(found.map(\.url))),
+                       "Map:  and plan.pdf, see [site](https://example.com) ![x](https://a/b.png) ")
+        // Not shared: the words stay, the pointer into this phone goes.
+        XCTAssertEqual(PeopleChatSenko.withoutReferences("![a](senko://x/y.png) [b](senko://x/z)", shared: []), "a b")
+    }
+
+    func testAMessageListsTheFilesItCarries() throws {
+        let json = #"{"id":"m","seq":2,"kind":"senko","sender":"a","text":"x","files":[{"id":"f1","name":"a.png","mime":"image/png","size":3}]}"#
+        let message = try PeopleChatBackend.decode(PeopleChatMessage.self, Data(json.utf8))
+        XCTAssertEqual(message.files, [PeopleChatFile(id: "f1", name: "a.png", mime: "image/png", size: 3)])
+        let old = try PeopleChatBackend.decode(PeopleChatMessage.self, Data(#"{"id":"m","seq":2,"kind":"text","sender":"a","text":"x"}"#.utf8))
+        XCTAssertNil(old.files)
     }
 
     func testSenkoAndPeopleCalledWithAnAtSignAreFound() {
@@ -417,7 +477,9 @@ private struct SwitchedOffService: PeopleChatService {
     func inviteLife(chat: String) async throws -> Int { throw off }
     func preview(code: String) async throws -> PeopleChatInvitePreview { throw off }
     func join(code: String, name: String?, cat: String?) async throws -> PeopleChat { throw off }
-    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String) async throws -> PeopleChatMessage { throw off }
+    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String, files: [String]) async throws -> PeopleChatMessage { throw off }
+    func upload(chat: String, name: String, mime: String, file: URL) async throws -> PeopleChatFile { throw off }
+    func download(chat: String, file: String) async throws -> Data { throw off }
     func messages(chat: String, after: Int?, before: Int?, limit: Int) async throws -> PeopleChatPage { throw off }
     func read(chat: String, seq: Int) async throws { throw off }
     func activity(chat: String, state: PeopleChatActivity) async throws { throw off }

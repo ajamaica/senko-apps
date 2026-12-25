@@ -70,7 +70,12 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     /// The chat on screen: its new messages are read as they arrive.
     private(set) var visibleChat: String?
 
-    init(service: PeopleChatService, senko: PeopleChatSenkoRunning? = nil, defaults: UserDefaults = .standard) {
+    /// Where files read from the server are kept on this phone.
+    private let filesFolder: URL
+
+    init(service: PeopleChatService, senko: PeopleChatSenkoRunning? = nil, defaults: UserDefaults = .standard,
+         filesFolder: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("people-chat")) {
+        self.filesFolder = filesFolder
         self.service = service
         self.senko = senko
         self.defaults = defaults
@@ -337,7 +342,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
     private func deliver(_ item: PeopleChatOutgoing, in id: String) async {
         do {
             // The same client id on a retry: the server keeps one copy.
-            let stored = try await service.send(chat: id, clientID: item.id, kind: .text, text: item.text)
+            let stored = try await service.send(chat: id, clientID: item.id, kind: .text, text: item.text, files: [])
             await received(stored, in: id)
             outgoing[id]?.removeAll { $0.id == item.id }
             if let request = PeopleChatSenko.request(in: item.text) { askSenko(request, asked: stored, in: id) }
@@ -400,7 +405,7 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
         }
         let text: String
         switch outcome {
-        case .answer(let answer): text = PeopleChatSenko.posted(answer)
+        case .answer(let answer, _): text = PeopleChatSenko.posted(answer)
         case .failed: text = AppLocalized("Senko couldn't finish this one.")
         case .allowance:
             senkoNotice[id] = AppLocalized("You've used up your Senko allowance, so nothing was posted.")
@@ -409,16 +414,50 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
             senkoNotice[id] = AppLocalized("Senko isn't available on this phone right now, so nothing was posted.")
             return
         }
+        var carried: [PeopleChatSenkoFile] = []
+        if case .answer(_, let files) = outcome { carried = files }
+        defer { for file in carried { try? FileManager.default.removeItem(at: file.url) } }
+        // A file that cannot be sent is left out: the words still arrive.
+        var sent: [String] = []
+        for file in carried {
+            for _ in 0..<2 {
+                if let kept = try? await service.upload(chat: id, name: file.name, mime: file.mime, file: file.url) {
+                    sent.append(kept.id)
+                    break
+                }
+            }
+        }
         // The same client id on each try: the server keeps one copy.
         let client = UUID()
         for attempt in 0..<3 {
             if attempt > 0 { try? await Task.sleep(for: .seconds(2)) }
-            if let stored = try? await service.send(chat: id, clientID: client, kind: .senko, text: text) {
+            if let stored = try? await service.send(chat: id, clientID: client, kind: .senko, text: text, files: sent) {
                 await received(stored, in: id)
                 return
             }
         }
         senkoNotice[id] = AppLocalized("Senko's answer couldn't be posted. Check your connection and ask again.")
+    }
+
+    /// A file of a chat's message on this phone, read from the server the first time. Nil when it cannot be read now.
+    /// The name on disk is the sender's, cleaned: it is only ever a name inside this chat's own folder.
+    func localFile(chat: String, file: PeopleChatFile) async -> URL? {
+        let safe = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-"))
+        guard !chat.isEmpty, !file.id.isEmpty, chat.count <= 64, file.id.count <= 64,
+              chat.unicodeScalars.allSatisfy(safe.contains), file.id.unicodeScalars.allSatisfy(safe.contains) else { return nil }
+        var name = String(String.UnicodeScalarView(file.name.unicodeScalars.map { scalar in
+            scalar == "/" || scalar == "\\" || scalar.value < 0x20 ? "_" : scalar
+        })).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+        name = name.isEmpty ? "file" : String(name.prefix(80))
+        let folder = filesFolder.appendingPathComponent(chat).appendingPathComponent(file.id)
+        let kept = folder.appendingPathComponent(name)
+        if FileManager.default.fileExists(atPath: kept.path) { return kept }
+        guard let bytes = try? await service.download(chat: chat, file: file.id) else { return nil }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try bytes.write(to: kept, options: .atomic)
+        } catch { return nil }
+        return kept
     }
 
     /// The person is writing: the others see it, at most one signal every few seconds.

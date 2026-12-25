@@ -25,7 +25,12 @@ protocol PeopleChatService: Sendable {
     func inviteLife(chat: String) async throws -> Int
     func preview(code: String) async throws -> PeopleChatInvitePreview
     func join(code: String, name: String?, cat: String?) async throws -> PeopleChat
-    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String) async throws -> PeopleChatMessage
+    /// `files`: ids of this person's uploads the message carries (a Senko answer only).
+    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String, files: [String]) async throws -> PeopleChatMessage
+    /// Keeps a file on the server for a message of the chat to carry.
+    func upload(chat: String, name: String, mime: String, file: URL) async throws -> PeopleChatFile
+    /// A file of the chat. Only people in the chat can read it.
+    func download(chat: String, file: String) async throws -> Data
     func messages(chat: String, after: Int?, before: Int?, limit: Int) async throws -> PeopleChatPage
     func read(chat: String, seq: Int) async throws
     func activity(chat: String, state: PeopleChatActivity) async throws
@@ -36,6 +41,8 @@ protocol PeopleChatService: Sendable {
 /// The real server, reached with the installation's own Senko session (there is no sign-in).
 struct PeopleChatBackend: PeopleChatService {
     static let timeout: TimeInterval = 20
+    /// A file can be 10 MB on a slow link.
+    static let fileTimeout: TimeInterval = 120
 
     struct Dependencies: Sendable {
         var prepareBackend: @MainActor @Sendable () async throws -> Void
@@ -128,9 +135,21 @@ struct PeopleChatBackend: PeopleChatService {
                         await call("POST", "v1/chats/join", body: Self.body(["code": code, "name": name, "cat": cat])))
     }
 
-    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String) async throws -> PeopleChatMessage {
-        let body = Self.body(["client_id": clientID.uuidString.lowercased(), "kind": kind.rawValue, "text": text])
+    func send(chat: String, clientID: UUID, kind: PeopleChatMessage.Kind, text: String, files: [String]) async throws -> PeopleChatMessage {
+        let body = Self.body(["client_id": clientID.uuidString.lowercased(), "kind": kind.rawValue, "text": text,
+                              "files": files.isEmpty ? nil : files])
         return try Self.decode(PeopleChatMessage.self, await call("POST", "v1/chats/\(chat)/messages", body: body))
+    }
+
+    func upload(chat: String, name: String, mime: String, file: URL) async throws -> PeopleChatFile {
+        guard let bytes = try? Data(contentsOf: file) else { throw PeopleChatError(code: "invalid_file", status: 0) }
+        return try Self.decode(PeopleChatFile.self, await call(
+            "POST", "v1/chats/\(chat)/files", query: [URLQueryItem(name: "name", value: name)], body: bytes,
+            contentType: mime, timeout: Self.fileTimeout))
+    }
+
+    func download(chat: String, file: String) async throws -> Data {
+        try await call("GET", "v1/chats/\(chat)/files/\(file)", timeout: Self.fileTimeout)
     }
 
     func messages(chat: String, after: Int?, before: Int?, limit: Int) async throws -> PeopleChatPage {
@@ -200,6 +219,7 @@ struct PeopleChatBackend: PeopleChatService {
     }
 
     private func request(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data? = nil,
+                         contentType: String = "application/json", timeout: TimeInterval = PeopleChatBackend.timeout,
                          refresh: Bool) async throws -> URLRequest {
         do {
             try await dependencies.prepareBackend()
@@ -210,10 +230,10 @@ struct PeopleChatBackend: PeopleChatService {
             guard let url = parts.url else { throw PeopleChatError.unavailable }
             var request = URLRequest(url: url)
             request.httpMethod = method
-            request.timeoutInterval = Self.timeout
+            request.timeoutInterval = timeout
             if let body {
                 request.httpBody = body
-                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.setValue(contentType, forHTTPHeaderField: "Content-Type")
             }
             request.setValue("Bearer " + (try await dependencies.accessToken(refresh)), forHTTPHeaderField: "Authorization")
             return request
@@ -223,21 +243,21 @@ struct PeopleChatBackend: PeopleChatService {
         }
     }
 
-    private func call(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data? = nil) async throws -> Data {
-        var (data, status) = try await once(method, path, query: query, body: body, refresh: false)
+    private func call(_ method: String, _ path: String, query: [URLQueryItem] = [], body: Data? = nil,
+                      contentType: String = "application/json", timeout: TimeInterval = PeopleChatBackend.timeout) async throws -> Data {
+        func once(refresh: Bool) async throws -> (Data, Int) {
+            let request = try await request(method, path, query: query, body: body, contentType: contentType,
+                                            timeout: timeout, refresh: refresh)
+            do {
+                let (data, response) = try await dependencies.send(request)
+                return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+            } catch { throw PeopleChatError.unavailable }
+        }
+        var (data, status) = try await once(refresh: false)
         // A stale session is renewed once.
-        if status == 401 { (data, status) = try await once(method, path, query: query, body: body, refresh: true) }
+        if status == 401 { (data, status) = try await once(refresh: true) }
         guard (200..<300).contains(status) else { throw Self.refusal(data, status: status) }
         return data
-    }
-
-    private func once(_ method: String, _ path: String, query: [URLQueryItem], body: Data?,
-                      refresh: Bool) async throws -> (Data, Int) {
-        let request = try await request(method, path, query: query, body: body, refresh: refresh)
-        do {
-            let (data, response) = try await dependencies.send(request)
-            return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
-        } catch { throw PeopleChatError.unavailable }
     }
 
     static func refusal(_ data: Data, status: Int) -> PeopleChatError {

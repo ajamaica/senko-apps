@@ -1,9 +1,16 @@
 import Foundation
 
 /// How a `@senko` request in a group chat ended on the phone of the person who asked.
+/// A picture or file of the answer, copied aside on this phone until it is sent. The person agreed to share it.
+struct PeopleChatSenkoFile: Equatable, Sendable {
+    var name: String
+    var mime: String
+    var url: URL
+}
+
 enum PeopleChatSenkoOutcome: Equatable, Sendable {
     /// The finished answer, to post to everyone.
-    case answer(String)
+    case answer(String, files: [PeopleChatSenkoFile] = [])
     /// The run failed, was stopped, or said nothing.
     case failed
     /// The person's Senko allowance is used up: they are told, and nothing is posted.
@@ -117,6 +124,48 @@ enum PeopleChatSenko {
     static let cardLanguages: Set<String> = ["chart", "weather", "table", "countdown", "clock", "recipe", "receipt", "score",
                                              "stock", "trip", "track", "map", "agenda", "checklist", "contact"]
 
+    /// How many pictures and files one answer may carry, and how large each may be (the server's limits).
+    static let maxFiles = 4
+    static let maxFileBytes = 10 * 1024 * 1024
+
+    /// Something on this phone the answer points at: `![a map](senko://attachments/map.png)` or
+    /// `[plan.pdf](senko://workspace/plan.pdf)`.
+    struct Reference: Equatable {
+        var url: String
+        var label: String
+        var picture: Bool
+    }
+
+    private static let reference = try? NSRegularExpression(pattern: #"(!?)\[([^\]]*)\]\((senko://[^)\s]+)\)"#)
+
+    /// What the answer points at on this phone, each once, in the order written.
+    static func references(in text: String) -> [Reference] {
+        guard let reference else { return [] }
+        let whole = text as NSString
+        var found: [Reference] = []
+        for match in reference.matches(in: text, range: NSRange(location: 0, length: whole.length)) {
+            let url = whole.substring(with: match.range(at: 3))
+            if found.contains(where: { $0.url == url }) { continue }
+            found.append(Reference(url: url, label: whole.substring(with: match.range(at: 2)),
+                                   picture: match.range(at: 1).length > 0))
+        }
+        return found
+    }
+
+    /// The answer without its pointers into this phone, which mean nothing on another one. A picture in `shared`
+    /// travels as a file, so its place in the words is dropped; anything else leaves its words (a file's name, a
+    /// picture's description).
+    static func withoutReferences(_ text: String, shared: Set<String>) -> String {
+        guard let reference else { return text }
+        var result = text as NSString
+        for match in reference.matches(in: text, range: NSRange(location: 0, length: result.length)).reversed() {
+            let whole = text as NSString
+            let dropped = match.range(at: 1).length > 0 && shared.contains(whole.substring(with: match.range(at: 3)))
+            result = result.replacingCharacters(in: match.range, with: dropped ? "" : whole.substring(with: match.range(at: 2))) as NSString
+        }
+        return result as String
+    }
+
     private static let picture = try? NSRegularExpression(pattern: #"!\[([^\]]*)\]\([^)]*\)"#)
 
     /// An answer as other people may see it: every card that is not in `cardLanguages` is left out (`cards`: every
@@ -163,7 +212,10 @@ enum PeopleChatSenko {
     - Answer the request directly and keep it short; it is read as a chat message.
     - Write text with simple Markdown (bold, lists, code). You may add these cards when they help: chart, weather, \
     table, countdown, clock, recipe, receipt, score, stock, trip, track, map, agenda, checklist, contact. Other \
-    cards, pictures and files are not shown in a group chat yet, so do not use them.
+    cards are not shown in a group chat, so do not use them.
+    - To share a picture or a file you made or found for this request, put it in the answer as you would in any \
+    chat: `![description](senko://attachments/name.png)` for a picture, `[name](senko://workspace/name)` for a file. \
+    At most 4, each under 10 MB. The user is asked before they are sent, and everyone in the chat can then open them.
     - What you do on the way (commands, files you read, pages you open) is seen only by the user. Only your final \
     answer is posted.
     - Share only what the request needs. Never include the user's private data (files, contacts, calendar, location, \
