@@ -379,7 +379,7 @@ private fun PeopleChatSenkoRun(run: ChatMessage) {
 }
 
 /**
- * The pictures and files a Senko answer carries. Each is read from the server once, by people in the chat only.
+ * The pictures and files a message carries. Each is read from the server once, by people in the chat only.
  * A picture opens large; a file opens in the app's own preview.
  */
 @Composable
@@ -474,13 +474,18 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
         }
         message.isText && sender?.you == true -> {
             val spoken = stringResource(R.string.people_chat_you_said, message.text)
-            Box(Modifier.fillMaxWidth().padding(start = SenkoSpace.s32 + SenkoSpace.s16, top = top).semantics { contentDescription = spoken },
-                contentAlignment = Alignment.CenterEnd) {
-                PeopleChatBubble(message.text, ChatColors.userBubble, Modifier.clearAndSetSemantics { }, names)
+            Column(Modifier.fillMaxWidth().padding(start = SenkoSpace.s32 + SenkoSpace.s16, top = top),
+                horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+                // A message of pictures or files only has no words to draw.
+                if (message.text.isNotEmpty()) Box(Modifier.semantics { contentDescription = spoken }) {
+                    PeopleChatBubble(message.text, ChatColors.userBubble, Modifier.clearAndSetSemantics { }, names)
+                }
+                PeopleChatCarried(message, chat, store)
             }
         }
         message.isText -> Row(
-            Modifier.fillMaxWidth().padding(end = SenkoSpace.s32, top = top).semantics(mergeDescendants = true) { },
+            // The files of a message stay their own buttons.
+            Modifier.fillMaxWidth().padding(end = SenkoSpace.s32, top = top).semantics(mergeDescendants = message.files.isEmpty()) { },
             horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
         ) {
             if (startsRun && sender != null) PeopleCatPicture(sender.cat, PeopleCatSize.message, online = sender.online)
@@ -488,10 +493,18 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
                 if (startsRun) Text(sender?.name ?: stringResource(R.string.people_chat_someone_left),
                     style = SenkoType.emphasis(SenkoType.caption), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                PeopleChatBubble(message.text, MaterialTheme.colorScheme.surfaceContainer, names = names)
+                if (message.text.isNotEmpty()) PeopleChatBubble(message.text, MaterialTheme.colorScheme.surfaceContainer, names = names)
+                PeopleChatCarried(message, chat, store)
             }
         }
     }
+}
+
+/** The pictures and files a person's message carries, under its words. */
+@Composable
+private fun PeopleChatCarried(message: PeopleChatMessage, chat: PeopleChat?, store: PeopleChatStore?) {
+    if (message.files.isEmpty() || store == null || chat == null) return
+    Box(Modifier.widthIn(max = SenkoSpace.s32 * 8)) { PeopleChatAnswerFiles(chat.id, message.files, store) }
 }
 
 /** A person's words in a bubble, on the text's own reading side. Plain text only: nothing in it loads or opens. */
