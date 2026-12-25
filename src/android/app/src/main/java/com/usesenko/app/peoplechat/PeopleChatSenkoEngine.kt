@@ -1,5 +1,9 @@
 package com.usesenko.app.peoplechat
 
+import com.usesenko.app.ui.sandbox.PreviewTransfer
+import com.usesenko.app.ui.chat.text.MarkdownMedia
+import com.usesenko.app.sandbox.SandboxKernel
+import java.io.File
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import com.usesenko.app.R
@@ -84,8 +88,13 @@ internal class PeopleChatSenkoEngine(private val app: SenkoApp) : PeopleChatSenk
             if (allowanceReached) return@withContext PeopleChatSenkoOutcome.Allowance
             val reply = chat.messages.value.lastOrNull { it.role == "assistant" }
             if (reply == null || reply.error != null || chat.error.value != null) return@withContext PeopleChatSenkoOutcome.Failed
-            PeopleChatSenko.shareable(reply.content, RichBlockRegistry.languages).trim().ifEmpty { null }
-                ?.let(PeopleChatSenkoOutcome::Answer) ?: PeopleChatSenkoOutcome.Failed
+            // Before the run's chat is deleted: the answer's pictures and files are copied aside, if the person agrees.
+            val shared = share(reply.content, chat.realSessionId)
+            val words = PeopleChatSenko.withoutReferences(reply.content, shared.keys)
+            val text = PeopleChatSenko.shareable(words, RichBlockRegistry.languages).trim()
+                // Only files: the message still needs words.
+                .ifEmpty { shared.values.joinToString(", ") { it.name } }
+            if (text.isEmpty()) PeopleChatSenkoOutcome.Failed else PeopleChatSenkoOutcome.Answer(text, shared.values.toList())
         } catch (late: TimeoutCancellationException) {
             PeopleChatSenkoOutcome.Failed
         } finally {
@@ -98,6 +107,39 @@ internal class PeopleChatSenkoEngine(private val app: SenkoApp) : PeopleChatSenk
                 store.clear()
                 if (session.isNotEmpty()) app.chatRepository.deleteSession(session)
             }
+        }
+    }
+
+    /**
+     * The pictures and files the answer points at, by the address it used: found on this phone, shown to the person
+     * by name, and copied aside only when they agree. A file that is missing, empty or too large is left out.
+     */
+    private suspend fun share(answer: String, session: String): Map<String, PeopleChatSenkoFile> {
+        val found = withContext(Dispatchers.IO) {
+            PeopleChatSenko.references(answer).mapNotNull { reference ->
+                val path = runCatching { MarkdownMedia.senkoPath(reference.url) }.getOrNull() ?: return@mapNotNull null
+                val file = SandboxKernel.resolveHostFileWithoutLinks(session.ifEmpty { null }, MarkdownMedia.sandboxPath(path), app)
+                    ?.takeIf { it.isFile && it.length() in 1..PeopleChatSenko.MAX_FILE_BYTES } ?: return@mapNotNull null
+                reference.url to file
+            }.take(PeopleChatSenko.MAX_FILES)
+        }
+        if (found.isEmpty()) return emptyMap()
+        val card = OffloadPermissionManager.ActionConfirmation(
+            title = app.getString(R.string.people_chat_senko_share_title),
+            app = app.getString(R.string.people_chat_title_fallback),
+            subject = found.joinToString(", ") { it.second.name },
+            detail = app.getString(R.string.people_chat_senko_share_detail),
+        )
+        if (OffloadPermissionManager.confirmAnswer(card) != BrowserConfirmationAnswer.ALLOWED) return emptyMap()
+        return withContext(Dispatchers.IO) {
+            val outbox = File(app.cacheDir, "people-chat-outbox/${UUID.randomUUID()}")
+            found.mapIndexedNotNull { at, (url, file) ->
+                runCatching {
+                    val copy = File(outbox, "$at/${file.name}").also { it.parentFile?.mkdirs() }
+                    file.copyTo(copy, overwrite = true)
+                    url to PeopleChatSenkoFile(file.name, PreviewTransfer.mime(file), copy)
+                }.getOrNull()
+            }.toMap()
         }
     }
 

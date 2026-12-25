@@ -97,4 +97,6 @@
     <string name="people_chat_edit_profile">编辑你的资料</string>
     <string name="people_chat_new_link_note">新链接会让这个链接失效。</string>
     <string name="people_chat_name_change_help">聊天中的任何人都可以更改。</string>
+    <string name="people_chat_senko_share_title">分享到群聊？</string>
+    <string name="people_chat_senko_share_detail">群聊中的所有人都能打开。</string>
 </resources>

@@ -100,4 +100,6 @@
     <string name="people_chat_edit_profile">Je profiel bewerken</string>
     <string name="people_chat_new_link_note">Een nieuwe link schakelt deze uit.</string>
     <string name="people_chat_name_change_help">Iedereen in de chat kan dit wijzigen.</string>
+    <string name="people_chat_senko_share_title">Delen met de groepschat?</string>
+    <string name="people_chat_senko_share_detail">Iedereen in de chat kan ze openen.</string>
 </resources>

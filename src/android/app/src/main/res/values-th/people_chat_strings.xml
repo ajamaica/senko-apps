@@ -97,4 +97,6 @@
     <string name="people_chat_edit_profile">แก้ไขโปรไฟล์ของคุณ</string>
     <string name="people_chat_new_link_note">ลิงก์ใหม่จะปิดลิงก์นี้</string>
     <string name="people_chat_name_change_help">ทุกคนในแชตเปลี่ยนได้</string>
+    <string name="people_chat_senko_share_title">แชร์ไปยังแชตกลุ่มหรือไม่</string>
+    <string name="people_chat_senko_share_detail">ทุกคนในแชตจะเปิดได้</string>
 </resources>

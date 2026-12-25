@@ -49,6 +49,8 @@ class PeopleChatStore internal constructor(
     private val saved: PeopleChatSaved,
     private val now: () -> Long = System::currentTimeMillis,
     private val senko: PeopleChatSenkoRunner? = null,
+    /** Where files read from the server are kept on this phone. Null: none are read. */
+    private val files: java.io.File? = null,
 ) {
     data class State(
         /** False until the server has answered the list once: the Home icon and the rows stay hidden while off. */
@@ -403,16 +405,38 @@ class PeopleChatStore internal constructor(
             PeopleChatSenkoOutcome.Allowance -> return notice(id, PeopleChatSenkoNotice.Allowance)
             PeopleChatSenkoOutcome.Unavailable -> return notice(id, PeopleChatSenkoNotice.Unavailable)
         }
-        // The same client id on each try: the server keeps one copy.
-        val client = UUID.randomUUID()
-        repeat(SENKO_POST_TRIES) { tried ->
-            if (tried > 0) delay(SENKO_POST_WAIT_MS)
-            attempt { service.send(id, client, PeopleChatMessage.KIND_SENKO, text) }?.let { stored ->
-                received(stored, id)
-                return
+        val carried = (outcome as? PeopleChatSenkoOutcome.Answer)?.files.orEmpty()
+        try {
+            // A file that cannot be sent is left out: the words still arrive.
+            val sent = carried.mapNotNull { file ->
+                (attempt { service.upload(id, file.name, file.mime, file.file) } ?: attempt { service.upload(id, file.name, file.mime, file.file) })?.id
             }
+            // The same client id on each try: the server keeps one copy.
+            val client = UUID.randomUUID()
+            repeat(SENKO_POST_TRIES) { tried ->
+                if (tried > 0) delay(SENKO_POST_WAIT_MS)
+                attempt { service.send(id, client, PeopleChatMessage.KIND_SENKO, text, sent) }?.let { stored ->
+                    received(stored, id)
+                    return
+                }
+            }
+            notice(id, PeopleChatSenkoNotice.NotPosted)
+        } finally {
+            carried.forEach { runCatching { it.file.delete() } }
         }
-        notice(id, PeopleChatSenkoNotice.NotPosted)
+    }
+
+    /**
+     * A file of a chat's message on this phone, read from the server the first time. Null when it cannot be read
+     * now. The name on disk is the sender's, cleaned: it is only ever a name inside this chat's own folder.
+     */
+    suspend fun localFile(chat: String, file: PeopleChatFile): java.io.File? {
+        val root = files ?: return null
+        if (!SAFE_ID.matches(chat) || !SAFE_ID.matches(file.id)) return null
+        val name = file.name.replace(Regex("""[\\/\u0000-\u001f]"""), "_").trim('.', ' ').take(80).ifEmpty { "file" }
+        val kept = java.io.File(root, "$chat/${file.id}/$name")
+        if (kept.isFile) return kept
+        return attempt { service.download(chat, file.id, kept) }?.let { kept.takeIf(java.io.File::isFile) }
     }
 
     /** The person is writing: the others see it, at most one signal every few seconds. */
@@ -515,6 +539,7 @@ class PeopleChatStore internal constructor(
 
     companion object {
         const val PAGE_SIZE = 50
+        private val SAFE_ID = Regex("[A-Za-z0-9-]{1,64}")
         private const val CATCH_UP_SIZE = 100
         const val TYPING_LIFE_MS = 6_000L
         const val TYPING_EVERY_MS = 4_000L
@@ -545,6 +570,8 @@ class PeopleChatStore internal constructor(
                             set(value) = preferences.edit().putBoolean(AVAILABLE_KEY, value).apply()
                     },
                     senko = PeopleChatLaunch.senko(app),
+                    // Under the folder other apps can be handed files from, for "Open with".
+                    files = java.io.File(app.cacheDir, "shared/people-chat"),
                 ).also { instance = it }
             }
         }

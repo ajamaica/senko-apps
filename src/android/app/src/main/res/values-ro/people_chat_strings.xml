@@ -103,4 +103,6 @@
     <string name="people_chat_edit_profile">Editează-ți profilul</string>
     <string name="people_chat_new_link_note">Un link nou îl dezactivează pe acesta.</string>
     <string name="people_chat_name_change_help">Oricine din chat îl poate schimba.</string>
+    <string name="people_chat_senko_share_title">Partajezi cu chatul de grup?</string>
+    <string name="people_chat_senko_share_detail">Toți cei din chat le vor putea deschide.</string>
 </resources>

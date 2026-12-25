@@ -33,10 +33,15 @@ class PeopleChatStoreTest {
             failing?.let { throw it }
             return inner.chats()
         }
-        override suspend fun send(chat: String, clientId: UUID, kind: String, text: String): PeopleChatMessage {
+        var failUploads = 0
+        override suspend fun send(chat: String, clientId: UUID, kind: String, text: String, files: List<String>): PeopleChatMessage {
             sends += clientId
             if (failSends) throw PeopleChatException.unavailable()
-            return inner.send(chat, clientId, kind, text)
+            return inner.send(chat, clientId, kind, text, files)
+        }
+        override suspend fun upload(chat: String, name: String, mime: String, file: java.io.File): PeopleChatFile {
+            if (failUploads-- > 0) throw PeopleChatException.unavailable()
+            return inner.upload(chat, name, mime, file)
         }
         var readDelay = 0L
         override suspend fun read(chat: String, seq: Int) {
@@ -99,6 +104,76 @@ class PeopleChatStoreTest {
         assertTrue(cut.contains("Juniper Paws: 20 x"))
         assertFalse(cut.contains("Juniper Paws: 1 x"))
         assertTrue(cut.length < PeopleChatSenko.CONTEXT_LENGTH + 500)
+    }
+
+    @Test fun `an answer's pictures and files are sent with it and then removed from this phone`() = runTest {
+        val folder = java.nio.file.Files.createTempDirectory("answer").toFile()
+        val map = java.io.File(folder, "map.png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val plan = java.io.File(folder, "plan.pdf").apply { writeBytes(byteArrayOf(4, 5)) }
+        val lost = java.io.File(folder, "lost.txt").apply { writeBytes(byteArrayOf(6)) }
+        val senko = PeopleChatFixtureSenko(thinksMs = 100, outcome = PeopleChatSenkoOutcome.Answer("Here you go.", listOf(
+            PeopleChatSenkoFile("map.png", "image/png", map), PeopleChatSenkoFile("lost.txt", "text/plain", lost),
+            PeopleChatSenkoFile("plan.pdf", "application/pdf", plan),
+        )))
+        val (store, server) = opened(senko)
+        store.send("@senko share the plan", trip)
+        runCurrent()
+        advanceTimeBy(100)
+        runCurrent()
+        val answer = store.now.messages.getValue(trip).last()
+        assertEquals("senko", answer.kind)
+        assertEquals(listOf("map.png", "lost.txt", "plan.pdf"), answer.files.map { it.name })
+        assertTrue(answer.files.first().isPicture)
+        assertFalse(answer.files.last().isPicture)
+        assertFalse(map.exists() || plan.exists() || lost.exists())
+        folder.deleteRecursively()
+    }
+
+    @Test fun `a file that cannot be sent is left out of the answer`() = runTest {
+        val folder = java.nio.file.Files.createTempDirectory("answer").toFile()
+        val map = java.io.File(folder, "map.png").apply { writeBytes(byteArrayOf(1)) }
+        val plan = java.io.File(folder, "plan.pdf").apply { writeBytes(byteArrayOf(2)) }
+        val senko = PeopleChatFixtureSenko(thinksMs = 100, outcome = PeopleChatSenkoOutcome.Answer("Here.", listOf(
+            PeopleChatSenkoFile("map.png", "image/png", map), PeopleChatSenkoFile("plan.pdf", "application/pdf", plan),
+        )))
+        val (store, server) = opened(senko)
+        server.failUploads = 2
+        store.send("@senko share", trip)
+        advanceTimeBy(200)
+        runCurrent()
+        val answer = store.now.messages.getValue(trip).last()
+        assertEquals(listOf("plan.pdf"), answer.files.map { it.name })
+        assertEquals("Here.", answer.text)
+        folder.deleteRecursively()
+    }
+
+    @Test fun `what an answer points at on this phone is found and taken out of its words`() {
+        val answer = "Map: ![the lake](senko://attachments/lake%20map.png) and [plan.pdf](senko://workspace/plan.pdf), see [site](https://example.com) ![x](https://a/b.png) ![the lake](senko://attachments/lake%20map.png)"
+        val found = PeopleChatSenko.references(answer)
+        assertEquals(listOf("senko://attachments/lake%20map.png", "senko://workspace/plan.pdf"), found.map { it.url })
+        assertEquals(listOf(true, false), found.map { it.picture })
+        assertEquals(
+            "Map:  and plan.pdf, see [site](https://example.com) ![x](https://a/b.png) ",
+            PeopleChatSenko.withoutReferences(answer, found.map { it.url }.toSet()),
+        )
+        // Not shared: the words stay, the pointer into this phone goes.
+        assertEquals("![a](senko://x/y.png) [b](senko://x/z)".let { PeopleChatSenko.withoutReferences(it, emptySet()) }, "a b")
+    }
+
+    @Test fun `a message's files are read from the server once and kept under a safe name`() = runTest {
+        val folder = java.nio.file.Files.createTempDirectory("kept").toFile()
+        val inner = PeopleChatFixture { testScheduler.currentTime }
+        val source = java.io.File(folder, "source").apply { writeBytes(byteArrayOf(9, 9)) }
+        val file = inner.upload(trip, "../../evil/na\\me.png", "image/png", source)
+        val store = PeopleChatStore(inner, backgroundScope, object : PeopleChatSaved { override var available = true }, { testScheduler.currentTime }, files = folder)
+        val kept = store.localFile(trip, file)!!
+        assertTrue(kept.canonicalPath.startsWith(java.io.File(folder, "$trip/${file.id}").canonicalPath))
+        assertEquals(listOf<Byte>(9, 9), kept.readBytes().toList())
+        inner.uploads.clear()
+        assertEquals(kept, store.localFile(trip, file))
+        assertNull(store.localFile(trip, file.copy(id = "../x")))
+        assertNull(store.localFile("no-such-chat", file.copy(id = "other")))
+        folder.deleteRecursively()
     }
 
     @Test fun `senko and people called with an at sign are found`() {

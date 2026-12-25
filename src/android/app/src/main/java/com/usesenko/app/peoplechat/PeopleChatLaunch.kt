@@ -52,6 +52,8 @@ internal object PeopleChatLaunch {
         val client = SenkoApiClient.get(context)
         return PeopleChatBackend(object : PeopleChatTransport {
             override suspend fun send(method: String, path: String, body: JSONObject?) = client.peopleChatCall(method, path, body)
+            override suspend fun upload(path: String, mime: String, file: java.io.File) = client.peopleChatUpload(path, mime, file)
+            override suspend fun download(path: String, into: java.io.File) = client.peopleChatDownload(path, into)
             override fun lines(path: String) = client.peopleChatLines(path)
         })
     }
@@ -97,8 +99,8 @@ internal class PeopleChatFixture(private val now: () -> Long = System::currentTi
         val juniper = PeopleChatMember("m-2", "Juniper Paws", "lilac-grey", online = true)
         val biscuit = PeopleChatMember("m-3", "Biscuit Mittens", "peach-cream", online = true)
         val pepper = PeopleChatMember("m-4", "Pepper Socks", "sand-black")
-        fun message(seq: Int, kind: String, sender: String?, text: String, minutes: Int) =
-            PeopleChatMessage("trip-$seq", seq, kind, sender, text, at(minutes))
+        fun message(seq: Int, kind: String, sender: String?, text: String, minutes: Int, files: List<PeopleChatFile> = emptyList()) =
+            PeopleChatMessage("trip-$seq", seq, kind, sender, text, at(minutes), files)
         val trip = listOf(
             message(1, "event", null, "Juniper Paws joined", 190),
             message(2, "event", null, "Biscuit Mittens joined", 188),
@@ -106,7 +108,8 @@ internal class PeopleChatFixture(private val now: () -> Long = System::currentTi
             message(4, "text", "m-me", "Yes! Leaving at 8:30 works. I'll bring coffee for everyone.", 61),
             message(5, "text", "m-3", "Perfect. Does anyone know how long the lake trail is?", 58),
             message(6, "senko", "m-3", "**Lake trail** is a 7.4 km loop with about 210 m of climbing. Most people finish in 2 to 2.5 hours.\n\n" +
-                "- Start at the north car park: it fills by 10:00\n- The east side has the shade\n- Water tap at the halfway hut", 57),
+                "- Start at the north car park: it fills by 10:00\n- The east side has the shade\n- Water tap at the halfway hut", 57,
+                listOf(PeopleChatFile("f-map", "lake-trail.png", "image/png", 184_320), PeopleChatFile("f-route", "lake-trail.gpx", "application/gpx+xml", 24_576))),
             message(7, "text", "m-2", "Great, so we're back for lunch. I'll book the table for 1:30.", 12),
             message(8, "text", "m-4", "Count me in 🙌", 3),
         )
@@ -123,9 +126,12 @@ internal class PeopleChatFixture(private val now: () -> Long = System::currentTi
 
     private fun index(id: String): Int = chats.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: throw PeopleChatException("chat_not_found", 404)
 
-    private fun append(kind: String, sender: String?, text: String, id: String): PeopleChatMessage {
+    /** Uploads by id: what was sent, for the tests to read. */
+    val uploads = mutableMapOf<String, Pair<PeopleChatFile, ByteArray>>()
+
+    private fun append(kind: String, sender: String?, text: String, id: String, files: List<PeopleChatFile> = emptyList()): PeopleChatMessage {
         val at = index(id)
-        val message = PeopleChatMessage(UUID.randomUUID().toString(), chats[at].lastSeq + 1, kind, sender, text, now())
+        val message = PeopleChatMessage(UUID.randomUUID().toString(), chats[at].lastSeq + 1, kind, sender, text, now(), files)
         messages.getOrPut(id) { mutableListOf() } += message
         chats[at] = chats[at].copy(lastSeq = message.seq, lastMessage = if (kind == "event") chats[at].lastMessage else message)
         events.tryEmit(PeopleChatStreamEvent("message", id, message))
@@ -186,7 +192,20 @@ internal class PeopleChatFixture(private val now: () -> Long = System::currentTi
         return chats[index(BOOK_ID)]
     }
 
-    override suspend fun send(chat: String, clientId: UUID, kind: String, text: String) = append(kind, chats[index(chat)].me?.id, text, chat)
+    override suspend fun send(chat: String, clientId: UUID, kind: String, text: String, files: List<String>) =
+        append(kind, chats[index(chat)].me?.id, text, chat, files.map { uploads[it]?.first ?: throw PeopleChatException("invalid_files", 400) })
+
+    override suspend fun upload(chat: String, name: String, mime: String, file: java.io.File): PeopleChatFile {
+        index(chat)
+        val bytes = file.readBytes()
+        return PeopleChatFile(UUID.randomUUID().toString(), name, mime, bytes.size.toLong()).also { uploads[it.id] = it to bytes }
+    }
+
+    override suspend fun download(chat: String, file: String, into: java.io.File) {
+        index(chat)
+        into.parentFile?.mkdirs()
+        into.writeBytes(uploads[file]?.second ?: PeopleChatFixturePicture.png())
+    }
 
     override suspend fun messages(chat: String, after: Int?, before: Int?, limit: Int): PeopleChatPage {
         val at = index(chat)
@@ -212,5 +231,25 @@ internal class PeopleChatFixture(private val now: () -> Long = System::currentTi
         const val TRIP_ID = "fixture-trip"
         const val BOOK_ID = "fixture-book"
         const val INVITE_CODE = "g_fixtureInviteCode0000000000000"
+    }
+}
+
+/** A drawn stand-in for the sample chat's picture: a lake, a shore and a trail. Only the screens ask for it. */
+internal object PeopleChatFixturePicture {
+    fun png(): ByteArray {
+        val bitmap = android.graphics.Bitmap.createBitmap(960, 540, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        canvas.drawColor(0xFFE9E1D2.toInt())
+        paint.color = 0xFF9DB7A5.toInt()
+        canvas.drawOval(140f, 120f, 820f, 440f, paint)
+        paint.color = 0xFF7FA3B5.toInt()
+        canvas.drawOval(220f, 170f, 740f, 390f, paint)
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = 8f
+        paint.color = 0xFFB4532A.toInt()
+        paint.pathEffect = android.graphics.DashPathEffect(floatArrayOf(22f, 16f), 0f)
+        canvas.drawOval(180f, 145f, 780f, 415f, paint)
+        return java.io.ByteArrayOutputStream().also { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     }
 }

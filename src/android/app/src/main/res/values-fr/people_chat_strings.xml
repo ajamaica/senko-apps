@@ -100,4 +100,6 @@
     <string name="people_chat_edit_profile">Modifier votre profil</string>
     <string name="people_chat_new_link_note">Un nouveau lien désactive celui-ci.</string>
     <string name="people_chat_name_change_help">Tout le monde dans la discussion peut le modifier.</string>
+    <string name="people_chat_senko_share_title">Partager avec la discussion de groupe ?</string>
+    <string name="people_chat_senko_share_detail">Toutes les personnes de la discussion pourront les ouvrir.</string>
 </resources>

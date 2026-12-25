@@ -100,4 +100,6 @@
     <string name="people_chat_edit_profile">I-edit ang profile mo</string>
     <string name="people_chat_new_link_note">Pinapatay ng bagong link ang link na ito.</string>
     <string name="people_chat_name_change_help">Mababago ito ng sinuman sa chat.</string>
+    <string name="people_chat_senko_share_title">Ibahagi sa group chat?</string>
+    <string name="people_chat_senko_share_detail">Mabubuksan ito ng lahat ng nasa chat.</string>
 </resources>

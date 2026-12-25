@@ -61,6 +61,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
+import com.usesenko.app.peoplechat.PeopleChatFile
+import com.usesenko.app.ui.chat.asPreviewItem
+import com.usesenko.app.ui.chat.messages.FileGlyph
+import com.usesenko.app.ui.chat.messages.MessageIcons
+import com.usesenko.app.ui.components.ImageGalleryItem
+import com.usesenko.app.ui.components.ImageGalleryViewer
+import com.usesenko.app.ui.sandbox.FileItem
+import com.usesenko.app.ui.sandbox.FilePreviewScreen
+import java.io.File
 import com.usesenko.app.R
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -288,7 +304,7 @@ private fun PeopleChatTranscript(
         }
         itemsIndexed(messages, key = { _, message -> message.id }) { index, message ->
             Box(Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth()) {
-                PeopleChatMessageRow(message, chat, startsRun = index == 0 || !PeopleChatText.sameRun(messages[index - 1], message))
+                PeopleChatMessageRow(message, chat, startsRun = index == 0 || !PeopleChatText.sameRun(messages[index - 1], message), store = store)
             }
         }
         items(waiting, key = { it.id.toString() }) { item ->
@@ -362,9 +378,67 @@ private fun PeopleChatSenkoRun(run: ChatMessage) {
     }
 }
 
+/**
+ * The pictures and files a Senko answer carries. Each is read from the server once, by people in the chat only.
+ * A picture opens large; a file opens in the app's own preview.
+ */
+@Composable
+private fun PeopleChatAnswerFiles(chatId: String, files: List<PeopleChatFile>, store: PeopleChatStore) {
+    var shown by remember { mutableStateOf<File?>(null) }
+    var opened by remember { mutableStateOf<FileItem?>(null) }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+        files.filter { it.isPicture }.forEach { file ->
+            // Null: still reading. A picture that cannot be read shows as a tile to try again from.
+            val local by produceState<Result<File>?>(null, chatId, file.id) {
+                value = store.localFile(chatId, file)?.let { Result.success(it) } ?: Result.failure(IllegalStateException())
+            }
+            val picture = local?.getOrNull()
+            when {
+                picture != null -> AsyncImage(
+                    model = picture, contentDescription = file.name, contentScale = ContentScale.FillWidth,
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(SenkoRadius.md)).clickable { shown = picture }
+                        .testTag("people-chat.answer-picture"),
+                )
+                local == null -> Box(
+                    Modifier.fillMaxWidth().heightIn(min = SenkoSpace.s32 * 4).clip(RoundedCornerShape(SenkoRadius.md))
+                        .background(MaterialTheme.colorScheme.surfaceContainer),
+                    contentAlignment = Alignment.Center,
+                ) { SenkoSpinner() }
+                else -> PeopleChatFileTile(file, context) { scope.launch { store.localFile(chatId, file)?.let { shown = it } } }
+            }
+        }
+        files.filterNot { it.isPicture }.forEach { file ->
+            PeopleChatFileTile(file, context) { scope.launch { store.localFile(chatId, file)?.let { opened = it.asPreviewItem(file.name) } } }
+        }
+    }
+    shown?.let { ImageGalleryViewer(listOf(ImageGalleryItem(it)), onDismiss = { shown = null }) }
+    opened?.let { item ->
+        Dialog(onDismissRequest = { opened = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            FilePreviewScreen(item, onBack = { opened = null })
+        }
+    }
+}
+
+/** One file of an answer: what it is called and how large it is. */
+@Composable
+private fun PeopleChatFileTile(file: PeopleChatFile, context: android.content.Context, open: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().senkoCard().clickable(onClick = open).padding(SenkoSpace.s12).testTag("people-chat.answer-file"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s12),
+    ) {
+        Icon(MessageIcons.file(FileGlyph.of(file.name)), null, Modifier.size(SenkoIconSize.inline), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(file.name, style = SenkoType.emphasis(SenkoType.body), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(android.text.format.Formatter.formatShortFileSize(context, file.size), style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 /** One stored message, drawn by its kind. A kind this version does not know (a newer app's) draws nothing. */
 @Composable
-internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?, startsRun: Boolean) {
+internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?, startsRun: Boolean, store: PeopleChatStore? = null) {
     val sender = chat?.member(message.sender)
     val names = remember(chat?.members) { chat?.members.orEmpty().map { it.name } }
     val top = if (startsRun) SenkoSpace.s12 else SenkoSpace.s4
@@ -396,6 +470,7 @@ internal fun PeopleChatMessageRow(message: PeopleChatMessage, chat: PeopleChat?,
                     }
                 }
             }
+            if (message.files.isNotEmpty() && store != null && chat != null) PeopleChatAnswerFiles(chat.id, message.files, store)
         }
         message.isText && sender?.you == true -> {
             val spoken = stringResource(R.string.people_chat_you_said, message.text)

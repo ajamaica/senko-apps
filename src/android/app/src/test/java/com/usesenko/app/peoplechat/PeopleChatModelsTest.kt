@@ -79,10 +79,33 @@ class PeopleChatModelsTest {
             sent += Triple(method, path, body?.toString())
             return reply
         }
+        override suspend fun upload(path: String, mime: String, file: java.io.File): PeopleChatReply? {
+            sent += Triple("UPLOAD", path, mime)
+            return reply
+        }
+        override suspend fun download(path: String, into: java.io.File): PeopleChatReply? {
+            sent += Triple("DOWNLOAD", path, null)
+            return reply
+        }
         override fun lines(path: String): Flow<String> {
             streamed = path
             return flowOf(": hello", """data: {"event":"gone","chat":"c1"}""")
         }
+    }
+
+    @Test fun `files go to the documented routes and a message lists what it carries`() = runBlocking {
+        val wire = Wire(PeopleChatReply(201, """{"id":"f1","name":"a b.png","mime":"image/png","size":3}"""))
+        val backend = PeopleChatBackend(wire)
+        val file = backend.upload("c1", "a b&c.png", "image/png", java.io.File("unused"))
+        assertEquals(PeopleChatFile("f1", "a b.png", "image/png", 3), file)
+        assertEquals(Triple("UPLOAD", "/v1/chats/c1/files?name=a%20b%26c.png", "image/png"), wire.sent.single())
+        wire.reply = PeopleChatReply(404, """{"error":{"code":"file_not_found"}}""")
+        val refused = runCatching { backend.download("c1", "f1", java.io.File("unused")) }.exceptionOrNull() as PeopleChatException
+        assertEquals("file_not_found", refused.code)
+        wire.reply = PeopleChatReply(201, """{"id":"m","seq":2,"kind":"senko","sender":"a","text":"x","files":[{"id":"f1","name":"a.png","mime":"image/png","size":3},{"nope":1}]}""")
+        val sent = backend.send("c1", java.util.UUID.randomUUID(), "senko", "x", listOf("f1"))
+        assertEquals(listOf("f1"), sent.files.map { it.id })
+        assertTrue(wire.sent.last().third!!.contains("\"files\":[\"f1\"]"))
     }
 
     @Test fun `calls go to the documented routes`() = runBlocking {

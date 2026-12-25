@@ -100,4 +100,6 @@
     <string name="people_chat_edit_profile">अपनी प्रोफ़ाइल बदलें</string>
     <string name="people_chat_new_link_note">नया लिंक इस लिंक को बंद कर देता है।</string>
     <string name="people_chat_name_change_help">चैट में कोई भी इसे बदल सकता है।</string>
+    <string name="people_chat_senko_share_title">ग्रुप चैट के साथ साझा करें?</string>
+    <string name="people_chat_senko_share_detail">चैट में मौजूद हर कोई इन्हें खोल सकेगा।</string>
 </resources>

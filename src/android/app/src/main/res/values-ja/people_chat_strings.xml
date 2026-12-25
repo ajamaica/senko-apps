@@ -97,4 +97,6 @@
     <string name="people_chat_edit_profile">プロフィールを編集</string>
     <string name="people_chat_new_link_note">新しいリンクを作ると、このリンクは使えなくなります。</string>
     <string name="people_chat_name_change_help">チャットの誰でも変更できます。</string>
+    <string name="people_chat_senko_share_title">グループチャットに共有しますか？</string>
+    <string name="people_chat_senko_share_detail">チャットの全員が開けるようになります。</string>
 </resources>

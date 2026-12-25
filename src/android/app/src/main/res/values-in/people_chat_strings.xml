@@ -97,4 +97,6 @@
     <string name="people_chat_edit_profile">Edit profil Anda</string>
     <string name="people_chat_new_link_note">Tautan baru menonaktifkan tautan ini.</string>
     <string name="people_chat_name_change_help">Siapa pun di chat dapat mengubahnya.</string>
+    <string name="people_chat_senko_share_title">Bagikan ke obrolan grup?</string>
+    <string name="people_chat_senko_share_detail">Semua orang di obrolan dapat membukanya.</string>
 </resources>
