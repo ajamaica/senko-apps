@@ -15,6 +15,10 @@ app:
       is_expand: false
 workflows:
   upload_play_store:
+    meta:
+      bitrise.io:
+        # The fat-LTO senko-core link no longer fits in the default 16 GB runner.
+        machine_type_id: g2.linux.2medium
     summary: Build and upload each main commit to Play internal testing as a draft.
     description: Numbered icons on main; pristine icons when chained from release_store. Uses the existing Play
       secret and upload keystore.
@@ -246,6 +250,10 @@ workflows:
         - compression_level: 1
         - paths: deps/.cache/core-prebuilt/$SENKO_CACHE_ANDROID_CORE_RELEASE_SUBDIR
   build_release:
+    meta:
+      bitrise.io:
+        # The fat-LTO senko-core link no longer fits in the default 16 GB runner.
+        machine_type_id: g2.linux.2medium
     summary: Build and sign a production AAB with the Senko upload key.
     description: Manually triggered. Requires the Android keystore and metadata in Bitrise Code signing. Exports
       the signed AAB; does not upload to Google Play.
@@ -308,6 +316,10 @@ workflows:
     after_run:
     - _finish
   release_store:
+    meta:
+      bitrise.io:
+        # The fat-LTO senko-core link no longer fits in the default 16 GB runner.
+        machine_type_id: g2.linux.2medium
     summary: 'Published GitHub release: original icons, Play AAB and metadata.'
     before_run:
     - _release_mode
