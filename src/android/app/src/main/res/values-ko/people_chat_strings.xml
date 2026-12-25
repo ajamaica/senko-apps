@@ -99,4 +99,5 @@
     <string name="people_chat_name_change_help">채팅의 누구나 바꿀 수 있습니다.</string>
     <string name="people_chat_senko_share_title">그룹 채팅에 공유할까요?</string>
     <string name="people_chat_senko_share_detail">채팅의 모든 사람이 열 수 있습니다.</string>
+    <string name="people_chat_file_too_large">%1$s은(는) 너무 커서 여기로 보낼 수 없습니다. 한도는 %2$s입니다.</string>
 </resources>

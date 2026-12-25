@@ -49,11 +49,11 @@ internal class ChatPickers(
 private fun Context.granted(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
 
 /** Adds up to [DraftIntake.PICK_LIMIT] picks and says so when more were chosen. */
-private fun addPicked(context: Context, notes: SenkoPassingNoteState, viewModel: ChatViewModel, uris: List<Uri>, toastPlural: Int, describe: (Uri) -> DraftIntake.Picked) {
+private fun addPicked(context: Context, notes: SenkoPassingNoteState, add: (InputAttachment) -> Unit, uris: List<Uri>, toastPlural: Int, describe: (Uri) -> DraftIntake.Picked) {
     if (uris.isEmpty()) return
     for (uri in uris.take(DraftIntake.PICK_LIMIT)) {
         val picked = describe(uri)
-        viewModel.addAttachment(InputAttachment(fileName = picked.fileName, uri = uri, mimeType = picked.mimeType, kind = picked.kind))
+        add(InputAttachment(fileName = picked.fileName, uri = uri, mimeType = picked.mimeType, kind = picked.kind))
     }
     if (DraftIntake.overLimit(uris.size)) {
         notes.show(context.resources.getQuantityString(toastPlural, DraftIntake.PICK_LIMIT, DraftIntake.PICK_LIMIT), Icons.Outlined.Info)
@@ -63,15 +63,32 @@ private fun addPicked(context: Context, notes: SenkoPassingNoteState, viewModel:
 @Composable
 internal fun rememberChatPickers(viewModel: ChatViewModel, sessionId: String): ChatPickers {
     val context = LocalContext.current
+    val pickers = rememberAttachmentPickers(viewModel::addAttachment)
+    // The app icon's "camera chat" quick action opens the camera once, on entering the chat.
+    // The app lock can hold this until after the first composition.
+    val pendingChatAction by DeepLinkCoordinator.pendingChatAction.collectAsState()
+    LaunchedEffect(sessionId, pendingChatAction) {
+        if (pendingChatAction != DeepLinkCoordinator.PendingChatAction(DeepLinkCoordinator.ChatAction.OPEN_CAMERA, sessionId)) return@LaunchedEffect
+        DeepLinkCoordinator.consumePendingChatAction()
+        if (context.granted(Manifest.permission.CAMERA)) pickers.launchCamera() else pickers.cameraPermission.launch(Manifest.permission.CAMERA)
+    }
+    return pickers
+}
+
+/** The same sources for any composer: what is picked goes to [add] (a chat's draft, a group chat's message). */
+@Composable
+internal fun rememberAttachmentPickers(add: (InputAttachment) -> Unit): ChatPickers {
+    val add by androidx.compose.runtime.rememberUpdatedState(add)
+    val context = LocalContext.current
     val notes = LocalSenkoPassingNotes.current
     // Android 13+ photo picker, ACTION_OPEN_DOCUMENT before (iOS PHPicker, 50 items).
     val media = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(maxItems = DraftIntake.PICK_LIMIT)) { uris ->
-        addPicked(context, notes, viewModel, uris, R.plurals.chat_attach_pick_limit_items) { uri ->
+        addPicked(context, notes, { add(it) }, uris, R.plurals.chat_attach_pick_limit_items) { uri ->
             DraftIntake.media(context.contentResolver.getType(uri), null).let { p -> p.copy(fileName = getFileName(context, uri) ?: p.fileName) }
         }
     }
     val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        addPicked(context, notes, viewModel, uris, R.plurals.chat_attach_pick_limit_files) { uri ->
+        addPicked(context, notes, { add(it) }, uris, R.plurals.chat_attach_pick_limit_files) { uri ->
             DraftIntake.file(context.contentResolver.getType(uri), getFileName(context, uri))
         }
     }
@@ -88,7 +105,7 @@ internal fun rememberChatPickers(viewModel: ChatViewModel, sessionId: String): C
         pendingPath = null
         when (DraftIntake.camera(uri != null, file != null, file?.exists() == true, file?.length() ?: 0L)) {
             DraftIntake.CameraOutcome.NOTHING_PENDING -> Unit
-            DraftIntake.CameraOutcome.KEEP -> viewModel.addAttachment(
+            DraftIntake.CameraOutcome.KEEP -> add(
                 InputAttachment(fileName = getFileName(context, uri!!) ?: file!!.name, uri = uri, mimeType = "image/jpeg", kind = InputAttachment.Kind.IMAGE),
             )
             DraftIntake.CameraOutcome.DISCARD -> {
@@ -117,14 +134,6 @@ internal fun rememberChatPickers(viewModel: ChatViewModel, sessionId: String): C
         }
     }
     val cameraPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) launchCamera() }
-    // The app icon's "camera chat" quick action opens the camera once, on entering the chat.
-    // The app lock can hold this until after the first composition.
-    val pendingChatAction by DeepLinkCoordinator.pendingChatAction.collectAsState()
-    LaunchedEffect(sessionId, pendingChatAction) {
-        if (pendingChatAction != DeepLinkCoordinator.PendingChatAction(DeepLinkCoordinator.ChatAction.OPEN_CAMERA, sessionId)) return@LaunchedEffect
-        DeepLinkCoordinator.consumePendingChatAction()
-        if (context.granted(Manifest.permission.CAMERA)) launchCamera() else cameraPermission.launch(Manifest.permission.CAMERA)
-    }
     return ChatPickers(media, files, cameraPermission, launchCamera)
 }
 

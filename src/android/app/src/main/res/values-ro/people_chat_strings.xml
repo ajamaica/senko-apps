@@ -105,4 +105,5 @@
     <string name="people_chat_name_change_help">Oricine din chat îl poate schimba.</string>
     <string name="people_chat_senko_share_title">Partajezi cu chatul de grup?</string>
     <string name="people_chat_senko_share_detail">Toți cei din chat le vor putea deschide.</string>
+    <string name="people_chat_file_too_large">%1$s este prea mare pentru a fi trimis aici. Limita este %2$s.</string>
 </resources>

@@ -112,4 +112,5 @@
     <string name="people_chat_name_change_help">Anyone in the chat can change it.</string>
     <string name="people_chat_senko_share_title">Share with the group chat?</string>
     <string name="people_chat_senko_share_detail">Everyone in the chat will be able to open them.</string>
+    <string name="people_chat_file_too_large">%1$s is too large to send here. The limit is %2$s.</string>
 </resources>

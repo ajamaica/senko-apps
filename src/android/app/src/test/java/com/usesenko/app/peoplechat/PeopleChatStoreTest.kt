@@ -34,6 +34,7 @@ class PeopleChatStoreTest {
             return inner.chats()
         }
         var failUploads = 0
+        var uploaded = mutableListOf<String>()
         override suspend fun send(chat: String, clientId: UUID, kind: String, text: String, files: List<String>): PeopleChatMessage {
             sends += clientId
             if (failSends) throw PeopleChatException.unavailable()
@@ -41,6 +42,7 @@ class PeopleChatStoreTest {
         }
         override suspend fun upload(chat: String, name: String, mime: String, file: java.io.File): PeopleChatFile {
             if (failUploads-- > 0) throw PeopleChatException.unavailable()
+            uploaded += name
             return inner.upload(chat, name, mime, file)
         }
         var readDelay = 0L
@@ -474,6 +476,33 @@ class PeopleChatStoreTest {
         runCurrent()
         store.discard(store.now.outgoing[trip]!!.single(), trip)
         assertTrue(store.now.outgoing[trip]!!.isEmpty())
+    }
+
+    @Test fun `a message's pictures and files go with it and a retry sends only what is missing`() = runTest {
+        val folder = java.nio.file.Files.createTempDirectory("outgoing").toFile()
+        val photo = java.io.File(folder, "photo.png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val notes = java.io.File(folder, "notes.pdf").apply { writeBytes(byteArrayOf(4, 5)) }
+        val (store, server) = world { it.failSends = true }
+        store.start()
+        runCurrent()
+        store.show(trip)
+        store.send("", trip, listOf(PeopleChatSenkoFile("photo.png", "image/png", photo), PeopleChatSenkoFile("notes.pdf", "application/pdf", notes)))
+        runCurrent()
+        val failed = store.now.outgoing[trip]!!.single()
+        assertTrue(failed.failed)
+        assertEquals(2, failed.kept.size)
+        assertTrue(photo.exists() && notes.exists())
+
+        server.failSends = false
+        store.retry(failed, trip)
+        runCurrent()
+        assertTrue(store.now.outgoing[trip]!!.isEmpty())
+        assertEquals(listOf("photo.png", "notes.pdf"), server.uploaded)
+        val stored = store.now.messages.getValue(trip).last()
+        assertEquals("", stored.text)
+        assertEquals(listOf("photo.png", "notes.pdf"), stored.files.map { it.name })
+        assertFalse(photo.exists() || notes.exists())
+        folder.deleteRecursively()
     }
 
     @Test fun `typing tells the others at most every few seconds`() = runTest {
