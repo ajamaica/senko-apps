@@ -34,6 +34,15 @@ Style component exists; extend the Style component instead (with a spec line, a
 gallery state and a test). Exceptions take a marker of a named class with a truthful
 reason. Never rename a declaration or alias a value to get past the check.
 
+# Running iOS tests
+
+Use `scripts/ios/run_tests.sh <simulator> [tests…]`, or pass
+`-collect-test-diagnostics never` to every `xcodebuild test` and
+`test-without-building`. Without the flag, about one run in five stays open for 600
+seconds after the last test while `xcodebuild` waits for simulator diagnostics. When
+you wait on a run started another way, wait for the `Executed N tests` line in its
+log, not for the process to exit.
+
 # Shared Rust build across worktrees
 
 Local senko-core builds share one target directory and one cache of built archives,
