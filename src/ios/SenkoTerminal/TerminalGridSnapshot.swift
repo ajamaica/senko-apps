@@ -3,10 +3,16 @@ import Foundation
 /// The active buffer's lines and cursor at one moment. Later output never
 /// changes it, so it can be drawn while the emulator keeps running.
 struct TerminalGridSnapshot {
-    /// The `TerminalBuffer` it was taken from.
-    let source: ObjectIdentifier
-    let scrollbackHeadIndex: Int
-    let scrollbackGeneration: Int
+    /// Where a snapshot's document lines are counted from. Small enough to
+    /// keep without holding on to the lines.
+    struct Origin {
+        /// The `TerminalBuffer` it was taken from.
+        let source: ObjectIdentifier
+        let scrollbackHeadIndex: Int
+        let scrollbackGeneration: Int
+    }
+
+    let origin: Origin
     let scrollback: [[TerminalCell]]
     let grid: [[TerminalCell]]
     /// Grid coordinates, 0-based.
@@ -18,9 +24,8 @@ struct TerminalGridSnapshot {
     @MainActor
     init(_ emulator: TerminalEmulator) {
         let buffer = emulator.activeBuffer
-        source = ObjectIdentifier(buffer)
-        scrollbackHeadIndex = buffer.scrollbackHeadIndex
-        scrollbackGeneration = buffer.scrollbackGeneration
+        origin = Origin(source: ObjectIdentifier(buffer), scrollbackHeadIndex: buffer.scrollbackHeadIndex,
+                        scrollbackGeneration: buffer.scrollbackGeneration)
         scrollback = buffer.scrollback
         grid = buffer.grid
         cursorRow = buffer.cursorRow
@@ -28,6 +33,10 @@ struct TerminalGridSnapshot {
         cursorShape = emulator.cursorShape
         cursorVisible = emulator.cursorVisible
     }
+
+    var source: ObjectIdentifier { origin.source }
+    var scrollbackHeadIndex: Int { origin.scrollbackHeadIndex }
+    var scrollbackGeneration: Int { origin.scrollbackGeneration }
 
     /// Lines in the document: scrollback, then the grid.
     var lineCount: Int { scrollback.count + grid.count }
@@ -38,6 +47,10 @@ struct TerminalGridSnapshot {
     /// every document line moved up by this many. Nil when this one does not
     /// continue it: another buffer, or a scrollback cleared in between.
     func linesDropped(since earlier: TerminalGridSnapshot) -> Int? {
+        linesDropped(since: earlier.origin)
+    }
+
+    func linesDropped(since earlier: Origin) -> Int? {
         guard source == earlier.source, scrollbackGeneration == earlier.scrollbackGeneration,
               scrollbackHeadIndex >= earlier.scrollbackHeadIndex else { return nil }
         return scrollbackHeadIndex - earlier.scrollbackHeadIndex

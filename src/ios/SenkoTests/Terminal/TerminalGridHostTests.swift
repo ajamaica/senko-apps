@@ -361,6 +361,7 @@ final class TerminalGridHostTests: XCTestCase {
         let (window, canvas) = try await makeCanvas(emulator)
         var time = CACurrentMediaTime() + 1000
         canvas.linkClock = { time }
+        let runs = TerminalGridLinks.detectorRuns
         feed(emulator, "http://a.test\r\n")
         canvas.renderNow()
         let scans = canvas.linkScanCount
@@ -370,10 +371,13 @@ final class TerminalGridHostTests: XCTestCase {
             time += 0.001
             feed(emulator, "\(i) ")
             canvas.renderNow()
-            XCTAssertEqual(renderer.frames.last?.links, [])
+            XCTAssertEqual(renderer.frames.last?.links, [TerminalGridLink(line: 0, columns: 0..<13)],
+                           "kept while its line stays as it was")
         }
         host.settle(window, 0.1)
         XCTAssertEqual(canvas.linkScanCount, scans, "not before the interval has passed")
+        XCTAssertEqual(TerminalGridLinks.detectorRuns, runs + 1)
+        XCTAssertTrue(renderer.frames.suffix(20).allSatisfy { $0.links.map(\.line) == [0] })
         XCTAssertTrue(canvas.isTicking, "a frame with the links is still owed")
 
         time += TerminalCanvasHostView.linkScanInterval
@@ -381,6 +385,52 @@ final class TerminalGridHostTests: XCTestCase {
         XCTAssertEqual(canvas.linkScanCount, scans + 1)
         XCTAssertEqual(renderer.frames.last?.links, [TerminalGridLink(line: 0, columns: 0..<13)])
         XCTAssertFalse(canvas.isTicking)
+    }
+
+    /// A canvas that has just searched `text`, with a clock that stands still, so every later search is put off.
+    private func makePacedCanvas(_ emulator: TerminalEmulator, _ text: String) async throws -> TerminalCanvasHostView {
+        let (_, canvas) = try await makeCanvas(emulator)
+        let time = CACurrentMediaTime() + 1000
+        canvas.linkClock = { time }
+        feed(emulator, text)
+        canvas.renderNow()
+        return canvas
+    }
+
+    func testAnOverwrittenLineLosesItsLinkAtOnce() async throws {
+        let emulator = TerminalEmulator(cols: 30, rows: 5)
+        let canvas = try await makePacedCanvas(emulator, "http://a.test\r\nhttp://b.test")
+        XCTAssertEqual(renderer.frames.last?.links.map(\.line), [0, 1])
+        let scans = canvas.linkScanCount
+        feed(emulator, "\u{1B}[Hplain text   ")
+        canvas.renderNow()
+        XCTAssertEqual(renderer.frames.last?.links, [TerminalGridLink(line: 1, columns: 0..<13)])
+        XCTAssertEqual(canvas.linkScanCount, scans)
+    }
+
+    func testAKeptLinkMovesUpAsOldLinesAreDropped() async throws {
+        let emulator = TerminalEmulator(cols: 30, rows: 5)
+        feedRows(emulator, TerminalEmulator.scrollbackLimit + 50)
+        let canvas = try await makePacedCanvas(emulator, "http://a.test\r\n")
+        let line = try XCTUnwrap(renderer.frames.last?.links.first).line
+        let scans = canvas.linkScanCount
+        feed(emulator, "one\r\ntwo\r\n")
+        canvas.renderNow()
+        XCTAssertEqual(renderer.frames.last?.links, [TerminalGridLink(line: line - 2, columns: 0..<13)])
+        XCTAssertTrue(renderer.frames.last.map { TerminalTextStyler.text(of: $0.snapshot.line(line - 2)) }?
+            .hasPrefix("http://a.test") ?? false)
+        XCTAssertEqual(canvas.linkScanCount, scans)
+    }
+
+    func testAnotherScreenKeepsNoLinks() async throws {
+        let emulator = TerminalEmulator(cols: 30, rows: 5)
+        let canvas = try await makePacedCanvas(emulator, "http://a.test")
+        let scans = canvas.linkScanCount
+        // The same text at the same place, on the alternate screen.
+        feed(emulator, "\u{1B}[?1049h\u{1B}[Hhttp://a.test")
+        canvas.renderNow()
+        XCTAssertEqual(renderer.frames.last?.links, [])
+        XCTAssertEqual(canvas.linkScanCount, scans)
     }
 
     func testOutputWithoutHTTPNeverReachesTheDetector() async throws {

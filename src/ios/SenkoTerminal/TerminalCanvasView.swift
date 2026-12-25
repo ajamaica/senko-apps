@@ -91,8 +91,10 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     static let linkScanInterval: TimeInterval = 0.1
     /// What the pacing of those searches reads the time from.
     var linkClock: () -> TimeInterval = { CACurrentMediaTime() }
-    private var lastLinkScan: (time: TimeInterval, shownCount: Int)?
-    /// The last frame left its links out; one with them is still to be drawn.
+    /// The last search: what it found, and the lines it found it on as they were then.
+    private var lastLinkScan: (time: TimeInterval, shownCount: Int, origin: TerminalGridSnapshot.Origin,
+                               links: [TerminalGridLink], rows: [Int: [TerminalCell]])?
+    /// The last frame's search was put off; one with its result is still to be drawn.
     private var owesLinks = false
     /// Times lines were searched for links, for checking that frames reuse the result.
     private(set) var linkScanCount = 0
@@ -349,14 +351,26 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
             // Output in full flow is searched now and then, not on every frame.
             if let lastLinkScan, lastLinkScan.shownCount != shownCount, !isLinkScanDue {
                 owesLinks = true
-                return []
+                return keptLinks(on: lines)
             }
             links = TerminalGridLinks.links(in: shown, lines: lines)
-            lastLinkScan = (linkClock(), shownCount)
+            let rows = Dictionary(links.map { ($0.line, shown.line($0.line)) }, uniquingKeysWith: { first, _ in first })
+            lastLinkScan = (linkClock(), shownCount, shown.origin, links, rows)
             linkScanCount += 1
         }
         linkCache = (lines, shownCount, links)
         return links
+    }
+
+    /// The last search's links on those of `lines` that still read as they did,
+    /// so underlines stay put while output flows.
+    private func keptLinks(on lines: Range<Int>) -> [TerminalGridLink] {
+        guard let scan = lastLinkScan, let dropped = shown.linesDropped(since: scan.origin) else { return [] }
+        return scan.links.compactMap { link in
+            let line = link.line - dropped
+            guard lines.contains(line), shown.line(line) == scan.rows[link.line] else { return nil }
+            return TerminalGridLink(line: line, columns: link.columns)
+        }
     }
 
     private var isLinkScanDue: Bool {
