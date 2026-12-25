@@ -34,6 +34,7 @@ class PeopleChatStoreTest {
             return inner.chats()
         }
         var failUploads = 0
+        var uploaded = mutableListOf<String>()
         override suspend fun send(chat: String, clientId: UUID, kind: String, text: String, files: List<String>): PeopleChatMessage {
             sends += clientId
             if (failSends) throw PeopleChatException.unavailable()
@@ -41,6 +42,7 @@ class PeopleChatStoreTest {
         }
         override suspend fun upload(chat: String, name: String, mime: String, file: java.io.File): PeopleChatFile {
             if (failUploads-- > 0) throw PeopleChatException.unavailable()
+            uploaded += name
             return inner.upload(chat, name, mime, file)
         }
         var readDelay = 0L
@@ -60,10 +62,11 @@ class PeopleChatStoreTest {
     private val trip = PeopleChatFixture.TRIP_ID
 
     private fun TestScope.world(
-        saved: Saved = Saved(), senko: PeopleChatSenkoRunner? = null, prepare: (Server) -> Unit = {},
+        saved: Saved = Saved(), senko: PeopleChatSenkoRunner? = null,
+        slim: suspend (List<PeopleChatSenkoFile>) -> List<PeopleChatSenkoFile> = { it }, prepare: (Server) -> Unit = {},
     ): Pair<PeopleChatStore, Server> {
         val server = Server(PeopleChatFixture { testScheduler.currentTime + 1_000_000_000L }).also(prepare)
-        return PeopleChatStore(server, backgroundScope, saved, { testScheduler.currentTime }, senko) to server
+        return PeopleChatStore(server, backgroundScope, saved, { testScheduler.currentTime }, senko, slim = slim) to server
     }
 
     private suspend fun TestScope.opened(senko: PeopleChatSenkoRunner): Pair<PeopleChatStore, Server> {
@@ -474,6 +477,40 @@ class PeopleChatStoreTest {
         runCurrent()
         store.discard(store.now.outgoing[trip]!!.single(), trip)
         assertTrue(store.now.outgoing[trip]!!.isEmpty())
+    }
+
+    @Test fun `a message's pictures and files go with it and a retry sends only what is missing`() = runTest {
+        val folder = java.nio.file.Files.createTempDirectory("outgoing").toFile()
+        val photo = java.io.File(folder, "photo.png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        val notes = java.io.File(folder, "notes.pdf").apply { writeBytes(byteArrayOf(4, 5)) }
+        // The picture is made smaller once: the smaller copy is what is sent, kept for a retry, and removed at the end.
+        val small = java.io.File(folder, "photo-sent.jpg")
+        val slim: suspend (List<PeopleChatSenkoFile>) -> List<PeopleChatSenkoFile> = { files ->
+            files.map { file ->
+                if (file.file != photo) file else { photo.delete(); small.writeBytes(byteArrayOf(1)); PeopleChatSenkoFile("photo.jpg", "image/jpeg", small) }
+            }
+        }
+        val (store, server) = world(slim = slim) { it.failSends = true }
+        store.start()
+        runCurrent()
+        store.show(trip)
+        store.send("", trip, listOf(PeopleChatSenkoFile("photo.png", "image/png", photo), PeopleChatSenkoFile("notes.pdf", "application/pdf", notes)))
+        runCurrent()
+        val failed = store.now.outgoing[trip]!!.single()
+        assertTrue(failed.failed)
+        assertEquals(2, failed.kept.size)
+        assertTrue(small.exists() && notes.exists())
+
+        server.failSends = false
+        store.retry(failed, trip)
+        runCurrent()
+        assertTrue(store.now.outgoing[trip]!!.isEmpty())
+        assertEquals(listOf("photo.jpg", "notes.pdf"), server.uploaded)
+        val stored = store.now.messages.getValue(trip).last()
+        assertEquals("", stored.text)
+        assertEquals(listOf("photo.jpg", "notes.pdf"), stored.files.map { it.name })
+        assertFalse(photo.exists() || small.exists() || notes.exists())
+        folder.deleteRecursively()
     }
 
     @Test fun `typing tells the others at most every few seconds`() = runTest {

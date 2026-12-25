@@ -1,5 +1,11 @@
 package com.usesenko.app.ui.peoplechat
 
+import com.usesenko.app.ui.components.SenkoCircleButton
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.foundation.layout.RowScope
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -101,6 +107,29 @@ private fun SheetNote(text: String, error: Boolean = false) {
         color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+/** A few cats standing for "a group", overlapped. */
+@Composable
+private fun PeopleChatCats(cats: List<String>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(-SenkoSpace.s12)) {
+        cats.forEachIndexed { index, cat ->
+            // Each cat keeps a ring of paper, so the overlap reads as three and not one shape.
+            Box(Modifier.zIndex((cats.size - index).toFloat()).background(MaterialTheme.colorScheme.background, CircleShape).padding(SenkoSpace.s2)) {
+                PeopleCatPicture(cat, PeopleCatSize.group)
+            }
+        }
+    }
+}
+
+/** One of the round actions under the chat's name: its icon over what it does. */
+@Composable
+private fun RowScope.PeopleChatSheetAction(label: String, icon: ImageVector, tag: String, onClick: () -> Unit) {
+    Column(Modifier.weight(1f).testTag(tag), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+        SenkoCircleButton(icon, label, onClick)
+        Text(label, style = SenkoType.emphasis(SenkoType.caption), color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
+            maxLines = 2, modifier = Modifier.clearAndSetSemantics { })
+    }
+}
+
 /** What opens a group chat sheet: a few cats or a symbol, centred over a short explanation. */
 @Composable
 private fun PeopleChatSheetIntro(text: String, cats: List<String> = emptyList(), symbol: ImageVector? = null) {
@@ -112,14 +141,7 @@ private fun PeopleChatSheetIntro(text: String, cats: List<String> = emptyList(),
                 Icon(symbol, null, Modifier.size(SenkoIconSize.display), tint = MaterialTheme.colorScheme.primary)
             }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(-SenkoSpace.s12)) {
-                cats.forEachIndexed { index, cat ->
-                    // Each cat keeps a ring of paper, so the overlap reads as three and not one shape.
-                    Box(Modifier.zIndex((cats.size - index).toFloat()).background(MaterialTheme.colorScheme.background, CircleShape).padding(SenkoSpace.s2)) {
-                        PeopleCatPicture(cat, PeopleCatSize.group)
-                    }
-                }
-            }
+            PeopleChatCats(cats)
         }
         Text(text, style = SenkoType.body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
@@ -151,59 +173,38 @@ private fun PeopleChatCatEditor(name: String, onName: (String) -> Unit, cat: Str
     }
 }
 
-/** Starts a group chat, or takes an invitation link someone sent as text. */
+/** Starts a group chat. Joining one is what an invitation link opens, not something to do from here. */
 @Composable
 internal fun PeopleChatNewSheet(store: PeopleChatStore) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var title by rememberSaveable { mutableStateOf("") }
-    var link by rememberSaveable { mutableStateOf("") }
-    var joining by rememberSaveable { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    val code = PeopleChatInviteCode.find(link)
     SenkoSheetScaffold(
         stringResource(R.string.people_chat_new), "people-chat.new-close", { store.present(null) },
+        // One button, held at the foot of the sheet.
         footer = {
-            Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
-                if (joining) {
-                    SenkoActionButton(stringResource(R.string.people_chat_continue), Icons.AutoMirrored.Outlined.ArrowForward,
-                        { code?.let { store.present(PeopleChatRoute.Join(it)) } }, enabled = code != null, fillWidth = true)
-                    SenkoActionButton(stringResource(R.string.people_chat_start_new_instead), Icons.Outlined.Add,
-                        { joining = false; error = null }, kind = SenkoActionKind.Secondary, fillWidth = true)
-                } else {
-                    SenkoActionButton(
-                        stringResource(R.string.people_chat_start), Icons.Outlined.Group,
-                        onClick = {
-                            working = true
-                            error = null
-                            scope.launch {
-                                val failed = failure { store.present(PeopleChatRoute.Chat(store.create(title).id)) }
-                                error = failed?.let { context.getString(PeopleChatText.error(it)) }
-                                working = false
-                            }
-                        },
-                        loading = working, fillWidth = true, modifier = Modifier.testTag("people-chat.create"),
-                    )
-                    SenkoActionButton(stringResource(R.string.people_chat_join_with_link), Icons.Outlined.Link,
-                        { joining = true; error = null }, kind = SenkoActionKind.Secondary, fillWidth = true)
-                }
-            }
+            SenkoActionButton(
+                stringResource(R.string.people_chat_start), Icons.Outlined.Group,
+                onClick = {
+                    if (!working) {
+                        working = true
+                        error = null
+                        scope.launch {
+                            val failed = failure { store.present(PeopleChatRoute.Chat(store.create(title).id)) }
+                            error = failed?.let { context.getString(PeopleChatText.error(it)) }
+                            working = false
+                        }
+                    }
+                },
+                loading = working, fillWidth = true, modifier = Modifier.testTag("people-chat.create"),
+            )
         },
     ) {
         PeopleChatSheetIntro(stringResource(R.string.people_chat_intro), cats = listOf("sage-ginger", "lilac-grey", "peach-cream"))
-        if (joining) {
-            val wrong = link.isNotBlank() && code == null
-            SenkoField(
-                stringResource(R.string.people_chat_invitation_link), link, { link = it },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                isError = wrong, supportingText = if (wrong) stringResource(R.string.people_chat_not_a_link) else null,
-                testTag = "people-chat.link-field",
-            )
-        } else {
-            SenkoField(stringResource(R.string.people_chat_name), title, { title = it.take(PeopleChatInviteCode.TITLE_LENGTH) },
-                supportingText = stringResource(R.string.people_chat_name_help), testTag = "people-chat.title-field")
-        }
+        SenkoField(stringResource(R.string.people_chat_name), title, { title = it.take(PeopleChatInviteCode.TITLE_LENGTH) },
+            supportingText = stringResource(R.string.people_chat_name_help), testTag = "people-chat.title-field")
         error?.let { SheetNote(it, error = true) }
     }
 }
@@ -409,7 +410,10 @@ internal fun PeopleChatInviteSheet(chatId: String, store: PeopleChatStore, onDis
     }
 }
 
-/** The chat's own things: its name, who is in it, and Leave. The person's own cat has its own sheet. */
+/**
+ * Everything about the chat in one sheet, opened from its title: who is in it, the invitation, its name, the person's
+ * own cat, and Leave.
+ */
 @Composable
 internal fun PeopleChatPeopleSheet(chatId: String, store: PeopleChatStore, startOnProfile: Boolean = false, onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -422,6 +426,8 @@ internal fun PeopleChatPeopleSheet(chatId: String, store: PeopleChatStore, start
     var saving by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     var editingProfile by rememberSaveable { mutableStateOf(startOnProfile) }
+    var inviting by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf<PeopleChatMember?>(null) }
 
     // Filled once the chat is known (it may still be loading when the sheet opens).
@@ -438,39 +444,72 @@ internal fun PeopleChatPeopleSheet(chatId: String, store: PeopleChatStore, start
     SenkoSheetScaffold(
         stringResource(R.string.people_chat_title_fallback), "people-chat.people-close", onDismiss,
         footer = {
-            Column(verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
-                if (titleChanged) SenkoActionButton(
-                    stringResource(R.string.people_chat_save), Icons.Outlined.Check,
-                    onClick = {
-                        saving = true
-                        error = null
-                        scope.launch {
-                            val failed = failure { store.rename(chatId, newTitle) }
-                            if (failed == null) title = newTitle else error = context.getString(PeopleChatText.error(failed))
-                            saving = false
-                        }
-                    },
-                    loading = saving, fillWidth = true, modifier = Modifier.testTag("people-chat.save"),
-                )
-                SenkoActionButton(stringResource(R.string.people_chat_leave), Icons.AutoMirrored.Outlined.Logout, { confirmLeave = true },
-                    kind = SenkoActionKind.Destructive, fillWidth = true, modifier = Modifier.testTag("people-chat.leave"))
-            }
+            if (titleChanged) SenkoActionButton(
+                stringResource(R.string.people_chat_save), Icons.Outlined.Check,
+                onClick = {
+                    saving = true
+                    error = null
+                    scope.launch {
+                        val failed = failure { store.rename(chatId, newTitle) }
+                        if (failed == null) { title = newTitle; renaming = false } else error = context.getString(PeopleChatText.error(failed))
+                        saving = false
+                    }
+                },
+                loading = saving, fillWidth = true, modifier = Modifier.testTag("people-chat.save"),
+            )
         },
     ) {
-        SenkoField(stringResource(R.string.people_chat_name), title, { title = it.take(PeopleChatInviteCode.TITLE_LENGTH) },
-            supportingText = stringResource(R.string.people_chat_name_change_help), testTag = "people-chat.rename-field")
-        error?.let { SheetNote(it, error = true) }
-        if (chat != null) {
-            Text(stringResource(R.string.people_chat_people_of, chat.members.size), Modifier.padding(top = SenkoSpace.s8).semantics { heading() },
+        if (chat == null) {
+            Box(Modifier.fillMaxWidth().heightIn(min = SenkoControl.hitArea * 2), contentAlignment = Alignment.Center) { SenkoSpinner() }
+        } else {
+            // Who the chat is: its cats, its name, how many are here.
+            Column(Modifier.fillMaxWidth().padding(vertical = SenkoSpace.s8), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
+                PeopleChatCats(chat.members.take(4).map { it.cat })
+                Text(chat.shownTitle ?: stringResource(R.string.people_chat_title_fallback), Modifier.padding(top = SenkoSpace.s12).semantics { heading() },
+                    style = SenkoType.title, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
+                val count = stringResource(R.string.people_chat_people_of, chat.members.size)
+                Text(
+                    if (chat.othersOnline > 0) "$count · " + stringResource(R.string.people_chat_online_count, chat.othersOnline) else count,
+                    style = SenkoType.footnote, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
+                )
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                PeopleChatSheetAction(stringResource(R.string.people_chat_invite_people), Icons.Outlined.Share, "people-chat.invite") { inviting = true }
+                PeopleChatSheetAction(stringResource(R.string.office_rename), Icons.Outlined.Edit, "people-chat.rename") { renaming = true }
+                PeopleChatSheetAction(stringResource(R.string.people_chat_your_profile), Icons.Outlined.AccountCircle, "people-chat.edit-profile") {
+                    editingProfile = true
+                }
+            }
+            if (renaming) SenkoField(stringResource(R.string.people_chat_name), title, { title = it.take(PeopleChatInviteCode.TITLE_LENGTH) },
+                supportingText = stringResource(R.string.people_chat_name_change_help), testTag = "people-chat.rename-field")
+            error?.let { SheetNote(it, error = true) }
+            Text(stringResource(R.string.people_chat_people_in_chat), Modifier.padding(top = SenkoSpace.s8).semantics { heading() },
                 style = SenkoType.emphasis(SenkoType.caption), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Column(Modifier.fillMaxWidth().senkoCard().padding(horizontal = SenkoSpace.s14)) {
-                chat.members.forEachIndexed { index, member ->
-                    if (index > 0) HorizontalDivider(thickness = SenkoBorder.hairline, color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = SenkoControl.hitArea + SenkoSpace.s12).clickable(role = Role.Button) { inviting = true },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s12),
+                ) {
+                    Box(Modifier.size(PeopleCatSize.row).background(MaterialTheme.colorScheme.primary.copy(alpha = SenkoOpacity.toneFill), CircleShape),
+                        contentAlignment = Alignment.Center) {
+                        Icon(Icons.Outlined.Add, null, Modifier.size(SenkoIconSize.control), tint = MaterialTheme.colorScheme.primary)
+                    }
+                    Text(stringResource(R.string.people_chat_invite_people), style = SenkoType.emphasis(SenkoType.body), color = MaterialTheme.colorScheme.onSurface)
+                }
+                chat.members.forEach { member ->
+                    HorizontalDivider(thickness = SenkoBorder.hairline, color = MaterialTheme.colorScheme.outlineVariant)
                     PeopleChatMemberRow(member, chat, edit = { editingProfile = true }) { removing = member }
                 }
             }
+            // The rare, final choice: after everything else, not held at the foot of the sheet.
+            Box(Modifier.fillMaxWidth().padding(top = SenkoSpace.s16), contentAlignment = Alignment.Center) {
+                SenkoActionButton(stringResource(R.string.people_chat_leave), Icons.AutoMirrored.Outlined.Logout, { confirmLeave = true },
+                    kind = SenkoActionKind.Destructive, size = SenkoActionSize.Compact, modifier = Modifier.testTag("people-chat.leave"))
+            }
         }
     }
+    if (inviting) PeopleChatInviteSheet(chatId, store) { inviting = false }
     if (editingProfile) PeopleChatProfileSheet(chatId, store) { editingProfile = false }
     if (confirmLeave) SenkoDialog(
         stringResource(R.string.people_chat_leave_title), stringResource(R.string.people_chat_leave_body),
@@ -519,8 +558,7 @@ private fun PeopleChatMemberRow(member: PeopleChatMember, chat: PeopleChat, edit
             if (member.online && !member.you) Text(stringResource(R.string.people_chat_online), style = SenkoType.caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (member.you) SenkoIconButton(Icons.Outlined.Edit, stringResource(R.string.people_chat_edit_profile), edit,
-            modifier = Modifier.testTag("people-chat.edit-profile"))
+        if (member.you) SenkoIconButton(Icons.Outlined.Edit, stringResource(R.string.people_chat_edit_profile), edit)
         else if (chat.isMine) SenkoIconButton(
             Icons.Outlined.PersonRemove, stringResource(R.string.people_chat_remove_title, member.name), remove, tone = SenkoIconTone.Error,
         )

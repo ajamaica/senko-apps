@@ -114,4 +114,5 @@
     <string name="people_chat_name_change_help">يمكن لأي شخص في المحادثة تغييره.</string>
     <string name="people_chat_senko_share_title">المشاركة مع المحادثة الجماعية؟</string>
     <string name="people_chat_senko_share_detail">سيتمكن كل من في المحادثة من فتحها.</string>
+    <string name="people_chat_file_too_large">%1$s أكبر من أن يُرسل هنا. الحد الأقصى %2$s.</string>
 </resources>

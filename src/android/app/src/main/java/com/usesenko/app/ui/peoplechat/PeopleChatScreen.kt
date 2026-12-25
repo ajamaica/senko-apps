@@ -1,5 +1,27 @@
 package com.usesenko.app.ui.peoplechat
 
+import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
+import com.usesenko.app.ui.components.SenkoPassingNoteHost
+import androidx.compose.runtime.CompositionLocalProvider
+import android.Manifest
+import android.content.pm.PackageManager
+import android.text.format.Formatter
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Info
+import androidx.core.content.ContextCompat
+import com.usesenko.app.peoplechat.PeopleChatSenkoFile
+import com.usesenko.app.ui.chat.AttachmentChip
+import com.usesenko.app.ui.chat.AttachmentSourceSheet
+import com.usesenko.app.ui.chat.InputAttachment
+import com.usesenko.app.ui.chat.InputCircleButton
+import com.usesenko.app.ui.chat.rememberAttachmentPickers
+import com.usesenko.app.ui.components.LocalSenkoPassingNotes
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -116,6 +138,7 @@ import com.usesenko.app.ui.components.SenkoEmptyState
 import com.usesenko.app.ui.components.SenkoMark
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.components.SenkoSpinner
+import com.usesenko.app.ui.components.SenkoNavigationPicker
 import com.usesenko.app.ui.components.senkoCard
 import com.usesenko.app.ui.direction.ReadsInOwnDirection
 import com.usesenko.app.ui.direction.withContentDirection
@@ -134,6 +157,19 @@ private val PeopleChatMaxWidth = 720.dp
 /** One group chat: everyone's messages, the server's event lines, Senko's answers, and the composer. */
 @Composable
 internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: () -> Unit) {
+    // The screen is its own window, so it hosts its own passing notes, where the regular chat shows its.
+    val notes = rememberSenkoPassingNoteState()
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalSenkoPassingNotes provides notes) { PeopleChatScreenContent(chatId, store, onClose) }
+        SenkoPassingNoteHost(
+            notes,
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = SenkoSpace.s16),
+        )
+    }
+}
+
+@Composable
+private fun PeopleChatScreenContent(chatId: String, store: PeopleChatStore, onClose: () -> Unit) {
     val state by store.state.collectAsState()
     val chat = state.chat(chatId)
     val messages = state.messages[chatId]
@@ -142,7 +178,17 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
     var showingInvite by rememberSaveable { mutableStateOf(false) }
     var showingPeople by rememberSaveable { mutableStateOf(false) }
     var startOnProfile by remember { mutableStateOf(false) }
-    val resources = LocalContext.current.resources
+    val context = LocalContext.current
+    val resources = context.resources
+    val notes = LocalSenkoPassingNotes.current
+    val scope = rememberCoroutineScope()
+    // What the message will carry: the regular chat's own attachments, picked with its own sheet.
+    var attachments by remember(chatId) { mutableStateOf(emptyList<InputAttachment>()) }
+    var choosingSource by remember { mutableStateOf(false) }
+    val pickers = rememberAttachmentPickers { picked ->
+        if (attachments.size < PeopleChatSenko.MAX_FILES) attachments = attachments + picked
+        else notes.show(resources.getQuantityString(R.plurals.chat_attach_pick_limit_items, PeopleChatSenko.MAX_FILES, PeopleChatSenko.MAX_FILES), Icons.Outlined.Info)
+    }
 
     LaunchedEffect(chatId) {
         when (PeopleChatLaunch.takeScreen("people", "invite", "profile", "senko")) {
@@ -161,22 +207,28 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         SenkoNavigationBar(
+            // The regular chat's title pill: the chat's name over a second line (there, the model; here, who is writing
+            // or online). It opens the one sheet with everything about the chat.
             title = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(chat?.shownTitle ?: stringResource(R.string.people_chat_title_fallback), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
-                    val online = chat?.othersOnline ?: 0
-                    if (online > 0) Text(stringResource(R.string.people_chat_online_count, online), style = SenkoType.caption,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.testTag("people-chat.online"))
+                SenkoNavigationPicker(onClick = { showingPeople = true }) {
+                    Column(Modifier.testTag("people-chat.people"), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(chat?.shownTitle ?: stringResource(R.string.people_chat_title_fallback), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = SenkoType.headline, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
+                        val online = chat?.othersOnline ?: 0
+                        val doing = PeopleChatText.doing(state.activity[chatId].orEmpty(), chat)
+                        Text(
+                            when {
+                                doing != null -> PeopleChatText.doingText(resources, doing)
+                                online > 0 -> stringResource(R.string.people_chat_online_count, online)
+                                else -> stringResource(R.string.people_chat_title_fallback)
+                            },
+                            style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("people-chat.online"),
+                        )
+                    }
                 }
             },
             navigationIcon = { SenkoCloseButton(onClose, Modifier.testTag("people-chat.close")) },
-            actions = {
-                SenkoCircleButton(Icons.Outlined.Share, stringResource(R.string.people_chat_invite_people), { showingInvite = true },
-                    Modifier.testTag("people-chat.invite"))
-                SenkoCircleButton(Icons.Outlined.Group, stringResource(R.string.people_chat_people_in_chat), { showingPeople = true },
-                    Modifier.testTag("people-chat.people"))
-            },
         )
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
@@ -212,14 +264,6 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
                 SenkoIconButton(Icons.Outlined.Close, stringResource(R.string.people_chat_senko_dismiss), { store.dismissSenkoNotice(chatId) })
             }
         }
-        // Senko at work shows in the messages, and the send button stops it, as in the regular chat.
-        PeopleChatText.doing(state.activity[chatId].orEmpty(), chat)?.let { doing ->
-            Text(
-                PeopleChatText.doingText(resources, doing), style = SenkoType.caption, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth()
-                    .padding(horizontal = SenkoSpace.s20).padding(bottom = SenkoSpace.s4).testTag("people-chat.activity"),
-            )
-        }
         PeopleChatComposer(
             draft,
             onChange = { typed ->
@@ -228,14 +272,37 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
                 store.typed(chatId, text.isEmpty())
             },
             onSend = {
-                store.send(draft, chatId)
+                val text = draft
+                val picked = attachments
                 draft = ""
+                attachments = emptyList()
+                if (picked.isEmpty()) store.send(text, chatId) else scope.launch {
+                    val (files, tooLarge) = withContext(Dispatchers.IO) { PeopleChatDraftFiles.copy(context, picked) }
+                    tooLarge.firstOrNull()?.let { name ->
+                        notes.show(
+                            resources.getString(R.string.people_chat_file_too_large, name, Formatter.formatShortFileSize(context, PeopleChatSenko.MAX_FILE_BYTES)),
+                            Icons.Outlined.Info,
+                        )
+                    }
+                    store.send(text, chatId, files)
+                }
             },
+            attachments = attachments, onRemove = { removed -> attachments = attachments.filter { it.id != removed.id } },
+            onAttach = { choosingSource = true },
             // Starts the message with the mention, once.
             onAskSenko = { if (!PeopleChatSenko.calls(draft)) draft = PeopleChatSenko.MENTION + " " + draft },
             working = chatId in state.senkoWorking, onStop = { store.stopSenko(chatId) },
         )
     }
+    if (choosingSource) AttachmentSourceSheet(
+        onDismiss = { choosingSource = false },
+        onCamera = {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+            if (granted) pickers.launchCamera() else pickers.cameraPermission.launch(Manifest.permission.CAMERA)
+        },
+        onPhotos = { pickers.media.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
+        onFiles = { pickers.files.launch(arrayOf("*/*")) },
+    )
     if (showingInvite) PeopleChatInviteSheet(chatId, store) { showingInvite = false }
     if (showingPeople) PeopleChatPeopleSheet(chatId, store, startOnProfile) { showingPeople = false; startOnProfile = false }
 }
@@ -317,8 +384,9 @@ private fun PeopleChatTranscript(
 @Composable
 private fun PeopleChatComposer(
     draft: String, onChange: (String) -> Unit, onSend: () -> Unit, onAskSenko: () -> Unit, working: Boolean, onStop: () -> Unit,
+    attachments: List<InputAttachment>, onRemove: (InputAttachment) -> Unit, onAttach: () -> Unit,
 ) {
-    val canSend = draft.isNotBlank()
+    val canSend = draft.isNotBlank() || attachments.isNotEmpty()
     val interactions = remember { MutableInteractionSource() }
     val scale = rememberChatInputFontScale()
     val placeholder = stringResource(R.string.people_chat_message_everyone)
@@ -327,6 +395,12 @@ private fun PeopleChatComposer(
         Modifier.widthIn(max = PeopleChatMaxWidth).fillMaxWidth().padding(horizontal = SenkoSpace.s12).padding(top = SenkoSpace.s8, bottom = SenkoSpace.s8)
             .composerSurface().padding(top = ComposerMetrics.topInset),
     ) {
+        // The regular chat's own tiles for what the message will carry.
+        if (attachments.isNotEmpty()) LazyRow(
+            Modifier.fillMaxWidth().padding(horizontal = ComposerMetrics.gutter), horizontalArrangement = Arrangement.spacedBy(0.dp),
+        ) {
+            items(attachments, key = { it.id }) { attachment -> AttachmentChip(attachment, onRemove = { onRemove(attachment) }) }
+        }
         BasicTextField(
             value = draft, onValueChange = onChange,
             modifier = Modifier.fillMaxWidth().heightIn(min = SenkoSpace.s24).testTag("people-chat.field"),
@@ -342,11 +416,16 @@ private fun PeopleChatComposer(
         )
         Row(
             Modifier.fillMaxWidth().padding(horizontal = ComposerMetrics.gutter, vertical = ComposerMetrics.rowVerticalPadding),
-            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            InputCircleButton(onClick = onAttach, modifier = Modifier.testTag("people-chat.attach")) {
+                Icon(Icons.Default.Add, contentDescription = stringResource(R.string.office_draft_attach),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SenkoIconSize.control))
+            }
             SenkoIconButton(
                 stringResource(R.string.people_chat_ask_senko), onAskSenko, modifier = Modifier.testTag("people-chat.ask-senko"),
             ) { SenkoMark(SenkoIconSize.large) }
+            Spacer(Modifier.weight(1f))
             // With nothing to send while Senko works, the button stops it, as the regular chat's does.
             ComposerSendButton(
                 when { canSend -> ComposerSendState.SEND; working -> ComposerSendState.STOP; else -> ComposerSendState.SEND_DISABLED },
@@ -564,7 +643,18 @@ private fun PeopleChatBubble(text: String, fill: Color, modifier: Modifier = Mod
 private fun PeopleChatOutgoingRow(item: PeopleChatOutgoing, retry: () -> Unit, discard: () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(start = SenkoSpace.s32 + SenkoSpace.s16, top = SenkoSpace.s4),
         horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
-        PeopleChatBubble(item.text, ChatColors.userBubble, Modifier.alpha(if (item.failed) 1f else SenkoOpacity.disabled))
+        val dim = Modifier.alpha(if (item.failed) 1f else SenkoOpacity.disabled)
+        // What it carries, as the regular chat draws a sent message's files: tiles above the words.
+        if (item.files.isNotEmpty()) Box(dim) {
+            val pictures = item.files.filter { it.mime in PeopleChatFile.PICTURES }
+            val others = item.files.filterNot { it.mime in PeopleChatFile.PICTURES }
+            UserAttachmentList(
+                imageUris = pictures.map { Uri.fromFile(it.file) },
+                allFileNames = pictures.map { it.name } + others.map { it.name },
+                nonImageUris = others.map { Uri.fromFile(it.file) },
+            )
+        }
+        if (item.text.isNotEmpty()) PeopleChatBubble(item.text, ChatColors.userBubble, dim)
         if (item.failed) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
             Text(stringResource(R.string.people_chat_not_sent), style = SenkoType.caption, color = MaterialTheme.colorScheme.error)
             SenkoActionButton(stringResource(R.string.people_chat_try_again), Icons.Outlined.Refresh, retry,
@@ -572,5 +662,29 @@ private fun PeopleChatOutgoingRow(item: PeopleChatOutgoing, retry: () -> Unit, d
             SenkoActionButton(stringResource(R.string.people_chat_delete), Icons.Outlined.DeleteOutline, discard,
                 kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
         }
+    }
+}
+
+/** A message's picked pictures and files, copied aside on this phone so they outlast the picker's leave to read them. */
+internal object PeopleChatDraftFiles {
+    /** The copies, and the names of those left out for being over the server's size limit. A picture is made smaller later. */
+    fun copy(context: android.content.Context, picked: List<InputAttachment>): Pair<List<PeopleChatSenkoFile>, List<String>> {
+        val folder = File(context.cacheDir, "people-chat-outgoing/${UUID.randomUUID()}").apply { mkdirs() }
+        val tooLarge = mutableListOf<String>()
+        val files = picked.take(PeopleChatSenko.MAX_FILES).mapIndexedNotNull { index, attachment ->
+            val name = attachment.fileName.replace(Regex("""[\\/\u0000-\u001f]"""), "_").trim('.', ' ').take(80).ifEmpty { "file" }
+            val copy = File(folder, "$index-$name")
+            val read = runCatching {
+                context.contentResolver.openInputStream(attachment.uri)?.use { input -> copy.outputStream().use { input.copyTo(it) } } != null
+            }.getOrDefault(false)
+            when {
+                !read || copy.length() == 0L -> { copy.delete(); null }
+                copy.length() > PeopleChatSenko.MAX_FILE_BYTES && attachment.mimeType !in PeopleChatFile.PICTURES -> {
+                    copy.delete(); tooLarge += attachment.fileName; null
+                }
+                else -> PeopleChatSenkoFile(name, attachment.mimeType, copy)
+            }
+        }
+        return files to tooLarge
     }
 }

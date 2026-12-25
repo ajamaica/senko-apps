@@ -99,4 +99,5 @@
     <string name="people_chat_name_change_help">Siapa pun di chat dapat mengubahnya.</string>
     <string name="people_chat_senko_share_title">Bagikan ke obrolan grup?</string>
     <string name="people_chat_senko_share_detail">Semua orang di obrolan dapat membukanya.</string>
+    <string name="people_chat_file_too_large">%1$s terlalu besar untuk dikirim di sini. Batasnya %2$s.</string>
 </resources>

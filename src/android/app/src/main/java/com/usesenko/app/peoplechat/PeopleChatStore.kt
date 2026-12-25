@@ -27,6 +27,10 @@ sealed interface PeopleChatRoute {
 /** A message the person sent that the server has not confirmed yet. */
 data class PeopleChatOutgoing(
     val id: UUID, val text: String,
+    /** Pictures and files the message carries, copied aside on this phone until it is sent. */
+    val files: List<PeopleChatSenkoFile> = emptyList(),
+    /** The server's id for each file already kept there, by where it is on this phone: a retry sends the rest only. */
+    val kept: Map<String, String> = emptyMap(),
     /** The chat's last message when this was written; the stored copy has a later one. */
     val afterSeq: Int, val failed: Boolean = false,
 )
@@ -51,6 +55,8 @@ class PeopleChatStore internal constructor(
     private val senko: PeopleChatSenkoRunner? = null,
     /** Where files read from the server are kept on this phone. Null: none are read. */
     private val files: java.io.File? = null,
+    /** A message's files as they are sent: its pictures made smaller. */
+    private val slim: suspend (List<PeopleChatSenkoFile>) -> List<PeopleChatSenkoFile> = { it },
 ) {
     data class State(
         /** False until the server has answered the list once: the Home icon and the rows stay hidden while off. */
@@ -321,34 +327,59 @@ class PeopleChatStore internal constructor(
         scope.launch { quietly { service.read(id, seq) } }
     }
 
-    fun send(text: String, id: String) {
+    fun send(text: String, id: String, files: List<PeopleChatSenkoFile> = emptyList()) {
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) return
-        val item = PeopleChatOutgoing(UUID.randomUUID(), trimmed, current.chat(id)?.lastSeq ?: 0)
+        if (trimmed.isEmpty() && files.isEmpty()) return
+        val item = PeopleChatOutgoing(UUID.randomUUID(), trimmed, files, afterSeq = current.chat(id)?.lastSeq ?: 0)
         change { it.copy(outgoing = it.outgoing + (id to (it.outgoing[id].orEmpty() + item))) }
         lastTyping.remove(id)
         scope.launch { deliver(item, id) }
     }
 
     fun retry(item: PeopleChatOutgoing, id: String) {
-        if (current.outgoing[id].orEmpty().none { it.id == item.id }) return
-        setFailed(item.id, id, false)
-        scope.launch { deliver(item, id) }
+        // The store's own copy: it knows which files the server already has.
+        val held = current.outgoing[id].orEmpty().firstOrNull { it.id == item.id } ?: return
+        revise(held.id, id) { it.copy(failed = false) }
+        scope.launch { deliver(held.copy(failed = false), id) }
     }
 
-    fun discard(item: PeopleChatOutgoing, id: String) =
+    fun discard(item: PeopleChatOutgoing, id: String) {
+        val held = current.outgoing[id].orEmpty().firstOrNull { it.id == item.id } ?: item
         change { it.copy(outgoing = it.outgoing + (id to it.outgoing[id].orEmpty().filter { each -> each.id != item.id })) }
+        drop(held.files)
+    }
 
-    private fun setFailed(item: UUID, id: String, failed: Boolean) =
-        change { it.copy(outgoing = it.outgoing + (id to it.outgoing[id].orEmpty().map { each -> if (each.id == item) each.copy(failed = failed) else each })) }
+    /** A message's copies on this phone are done with: they go, and the folder made for them once it is empty. */
+    private fun drop(files: List<PeopleChatSenkoFile>) = files.forEach { runCatching { it.file.delete(); it.file.parentFile?.delete() } }
+
+    private fun revise(item: UUID, id: String, edit: (PeopleChatOutgoing) -> PeopleChatOutgoing) =
+        change { it.copy(outgoing = it.outgoing + (id to it.outgoing[id].orEmpty().map { each -> if (each.id == item) edit(each) else each })) }
 
     private suspend fun deliver(item: PeopleChatOutgoing, id: String) {
-        // The same client id on a retry: the server keeps one copy.
-        val stored = attempt { service.send(id, item.id, PeopleChatMessage.KIND_TEXT, item.text) }
-        if (stored == null) { setFailed(item.id, id, true); return }
-        received(stored, id)
-        discard(item, id)
-        PeopleChatSenko.request(item.text)?.let { askSenko(it, stored, id) }
+        // Pictures go up smaller, made so off the main thread. A retry finds them already done.
+        val files = if (item.files.isEmpty()) item.files else slim(item.files)
+        if (files != item.files) revise(item.id, id) { it.copy(files = files) }
+        var kept = item.kept
+        try {
+            for (file in files) {
+                if (kept[file.file.path] != null) continue
+                kept = kept + (file.file.path to service.upload(id, file.name, file.mime, file.file).id)
+                revise(item.id, id) { it.copy(kept = kept) }
+            }
+            // The same client id on a retry: the server keeps one copy.
+            val stored = service.send(id, item.id, PeopleChatMessage.KIND_TEXT, item.text, files.mapNotNull { kept[it.file.path] })
+            received(stored, id)
+            discard(item, id)
+            // The stored copy may already have taken the waiting one's place: the files sent are named here.
+            drop(files)
+            PeopleChatSenko.request(item.text)?.let { askSenko(it, stored, id) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            // The server no longer has a file it kept for this message (it drops unused ones): the next try sends all.
+            val forgotten = (failure as? PeopleChatException)?.code == "invalid_files"
+            revise(item.id, id) { it.copy(failed = true, kept = if (forgotten) emptyMap() else it.kept) }
+        }
     }
 
     /** The person called Senko: it runs on this phone, and only its finished answer is posted. */
@@ -572,6 +603,7 @@ class PeopleChatStore internal constructor(
                     senko = PeopleChatLaunch.senko(app),
                     // Under the folder other apps can be handed files from, for "Open with".
                     files = java.io.File(app.cacheDir, "shared/people-chat"),
+                    slim = { files -> withContext(Dispatchers.IO) { files.map(PeopleChatPictures::slimmed) } },
                 ).also { instance = it }
             }
         }
