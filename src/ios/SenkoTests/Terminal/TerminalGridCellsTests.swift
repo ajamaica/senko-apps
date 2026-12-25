@@ -83,6 +83,14 @@ final class TerminalGridCellsTests: XCTestCase {
         XCTAssertEqual(slotCalls, [SlotCall(character: "X", face: 1, width: 1)])
     }
 
+    func testBoldLeavesBackgroundsAndBrightColoursAlone() {
+        let cells = build("\u{1B}[1;91;41mX\u{1B}[0;1;38;5;100;42mY", showsCursor: false)
+        XCTAssertEqual(cells.map(\.foreground), [TerminalGridCells.pack(TerminalPalette.colors[9]),
+                                                 TerminalGridCells.pack(TerminalPalette.colors[100])])
+        XCTAssertEqual(cells.map(\.background), [TerminalGridCells.pack(TerminalPalette.colors[1]),
+                                                 TerminalGridCells.pack(TerminalPalette.colors[2])])
+    }
+
     func testItalicPicksItsFaces() {
         _ = build("\u{1B}[3mi\u{1B}[1mj", showsCursor: false)
         XCTAssertEqual(slotCalls.map(\.face), [2, 3])
@@ -107,10 +115,13 @@ final class TerminalGridCellsTests: XCTestCase {
         XCTAssertEqual(slotCalls, [SlotCall(character: "中", face: 0, width: 2)])
     }
 
-    func testCursorOnAWideTrailerMarksTheWideCell() {
-        let cells = build("中\u{1B}[1;2H")
-        XCTAssertEqual(cells.map(\.col), [0])
-        XCTAssertEqual(cells.first.map { $0.flags & cursorFlags }, TerminalGridFlag.cursorBlock)
+    func testCursorOnAWideTrailerIsItsOwnCellAfterTheWideOne() {
+        let cells = build("\u{1B}[41m中\u{1B}[1;2H")
+        XCTAssertEqual(cells.map(\.col), [0, 1])
+        XCTAssertEqual(cells.map(\.flags), [2 | TerminalGridFlag.hasGlyph, 1 | TerminalGridFlag.cursorBlock])
+        XCTAssertEqual(cells.map(\.background), Array(repeating: TerminalGridCells.pack(TerminalPalette.colors[1]),
+                                                      count: 2))
+        XCTAssertEqual(slotCalls, [SlotCall(character: "中", face: 0, width: 2)])
     }
 
     func testBlankCellsEmitNothingButBackgroundSpacesDo() {
@@ -193,5 +204,18 @@ final class TerminalGridCellsTests: XCTestCase {
         XCTAssertEqual(snapshot.scrollback.count, 1)
         XCTAssertEqual(snapshot.scrollbackGeneration, 0)
         XCTAssertEqual(snapshot.cursorShape, .block)
+    }
+
+    func testSnapshotUsesTheAlternateScreenWhenItIsActive() {
+        let emulator = emulator("0\r\n1\r\n2\r\n3")
+        let main = TerminalGridSnapshot(emulator)
+        XCTAssertEqual(main.scrollback.count, 1)
+        feed(emulator, "\u{1B}[?1049h\u{1B}[Halt")
+        let alternate = TerminalGridSnapshot(emulator)
+        XCTAssertEqual(alternate.source, ObjectIdentifier(emulator.activeBuffer))
+        XCTAssertNotEqual(alternate.source, main.source)
+        XCTAssertEqual(alternate.scrollback.count, 0)
+        XCTAssertEqual((0..<alternate.lineCount).map { String(alternate.line($0).map(\.character)) },
+                       ["alt       ", "          ", "          "])
     }
 }

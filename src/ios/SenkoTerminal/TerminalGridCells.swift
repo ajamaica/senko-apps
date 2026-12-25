@@ -71,11 +71,13 @@ enum TerminalGridCells {
             let index = firstLine + row
             guard index >= 0, index < snapshot.lineCount else { continue }
             let line = snapshot.line(index)
-            let cursorCol = index == cursorLine ? cursorColumn(snapshot.cursorCol, in: line) : nil
+            let cursorCol = index == cursorLine ? snapshot.cursorCol : nil
             let lineLinks = links.filter { $0.line == index }
 
             for (col, cell) in line.enumerated() {
                 let isCursor = col == cursorCol
+                // On a wide character's right half the cursor is a cell of its
+                // own, drawn over the character.
                 if cell.isWideTrailer, !isCursor { continue }
                 let isLink = lineLinks.contains { $0.columns.contains(col) }
                 if cell == .blank, !isCursor, !isLink { continue }
@@ -110,12 +112,6 @@ enum TerminalGridCells {
                                               foreground: foreground, background: background, flags: flags))
             }
         }
-    }
-
-    /// A cursor on the right half of a wide character marks the whole character.
-    private static func cursorColumn(_ col: Int, in line: [TerminalCell]) -> Int {
-        guard col > 0, col < line.count, line[col].isWideTrailer, line[col - 1].width == 2 else { return col }
-        return col - 1
     }
 
     private static func cursorFlag(_ shape: CursorShape) -> UInt32 {
