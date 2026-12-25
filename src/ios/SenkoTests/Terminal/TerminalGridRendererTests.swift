@@ -90,6 +90,16 @@ final class TerminalGridRendererTests: XCTestCase {
         }
     }
 
+    /// Whether `cell` is `plain` mixed 50% with white, the block cursor's look.
+    private func isLightened(_ cell: [UInt32], from plain: [UInt32]) -> Bool {
+        zip(cell, plain).allSatisfy { drawn, before in
+            let mixed = [UInt32(0), 8, 16].reduce(255 << 24 as UInt32) { mixed, shift in
+                mixed | ((((before >> shift) & 255) + 255) / 2) << shift
+            }
+            return isClose(drawn, mixed, within: 2)
+        }
+    }
+
     func testVisibleRows() {
         let atTop = TerminalGridRenderer.visibleRows(top: 0, padding: 16, viewHeight: 100, cellHeight: 14)
         XCTAssertEqual(atTop.firstLine, -2)
@@ -153,6 +163,37 @@ final class TerminalGridRendererTests: XCTestCase {
         XCTAssertEqual(bar.columns(of: background, 0, 0), Array(4..<bar.cellWidth))
     }
 
+    func testBlockCursorLightensTheGlyphAndLinesUnderIt() throws {
+        let red = TerminalGridCells.pack(TerminalPalette.colors[1])
+        let plain = try draw(frame("\u{1B}[4;9;31mM"))
+        let picture = try draw(frame("\u{1B}[4;9;31mM\u{1B}[H", showsCursor: true))
+        XCTAssertTrue(plain.cell(0, 0).contains(red))
+        XCTAssertTrue(isLightened(picture.cell(0, 0), from: plain.cell(0, 0)))
+    }
+
+    func testCursorOnAWideGlyphCoversOnlyItsOwnColumn() throws {
+        let plain = try draw(frame("\u{4E2D}"))
+        for col in 0...1 {
+            let block = try draw(frame("\u{4E2D}\u{1B}[1;\(col + 1)H", showsCursor: true))
+            XCTAssertTrue(isLightened(block.cell(col, 0), from: plain.cell(col, 0)), "column \(col)")
+            XCTAssertTrue(block.cell(1 - col, 0) == plain.cell(1 - col, 0), "column \(col)")
+        }
+        let underline = try draw(frame("\u{4E2D}\u{1B}[4 q\u{1B}[H", showsCursor: true))
+        let height = underline.cellHeight
+        XCTAssertEqual(underline.rows(of: white, 0, 0), Array(height - 4..<height))
+        XCTAssertTrue(underline.cell(1, 0) == plain.cell(1, 0))
+    }
+
+    func testColourGlyphKeepsItsOwnColours() throws {
+        let red = try draw(frame("\u{1B}[31m\u{1F600}"))
+        let green = try draw(frame("\u{1B}[32m\u{1F600}"))
+        XCTAssertTrue(red == green, "the foreground does not tint it")
+        // The face is yellow.
+        XCTAssertTrue(red.cell(0, 0).contains { pixel in
+            pixel & 255 > 200 && (pixel >> 8) & 255 > 150 && (pixel >> 16) & 255 < 120
+        })
+    }
+
     func testCursorOnAWideGlyphsRightHalfKeepsItsInk() throws {
         let plain = try draw(frame("\u{4E2D}"))
         for (shape, name) in [("4", "underline"), ("6", "bar")] {
@@ -213,6 +254,17 @@ final class TerminalGridRendererTests: XCTestCase {
         _ = try draw(frame("ABCDEF"), with: renderer)
         let second = frame("AXYZ")
         XCTAssertTrue(try draw(second, with: renderer) == draw(second))
+    }
+
+    func testScaleMustBePositive() throws {
+        let renderer = try renderer()
+        let frame = frame("Mg")
+        let before = try draw(frame, with: renderer)
+        for scale: CGFloat in [0, -1] {
+            XCTAssertNil(TerminalGridRenderer(scale: scale))
+            renderer.setScale(scale)
+            XCTAssertTrue(try draw(frame, with: renderer) == before)
+        }
     }
 
     func testSetScaleRedrawsGlyphsAtTheNewScale() throws {

@@ -15,7 +15,7 @@ struct TerminalGridFrame {
 @MainActor
 protocol TerminalGridDrawing: AnyObject {
     var device: MTLDevice? { get }
-    /// Rebuilds the atlas when the scale changes.
+    /// Rebuilds the atlas when the scale changes; ignores one that is not positive.
     func setScale(_ scale: CGFloat)
     func draw(_ frame: TerminalGridFrame, in layer: CAMetalLayer)
 }
@@ -50,9 +50,9 @@ final class TerminalGridRenderer: TerminalGridDrawing {
     private var nextBuffer = 0
     private let freeBuffers = DispatchSemaphore(value: framesInFlight)
 
-    /// Nil when Metal setup fails. `atlasSide` is the glyph texture's side in pixels.
+    /// Nil when Metal setup fails or `scale` is not positive. `atlasSide` is the glyph texture's side in pixels.
     init?(metrics: TerminalCellMetrics = .shared, scale: CGFloat, atlasSide: Int = TerminalGlyphAtlas.side) {
-        guard let gpu = MTLCreateSystemDefaultDevice(),
+        guard scale > 0, let gpu = MTLCreateSystemDefaultDevice(),
               let queue = gpu.makeCommandQueue(),
               let library = try? gpu.makeDefaultLibrary(bundle: .main),
               let atlas = TerminalGlyphAtlas(device: gpu, metrics: metrics, scale: scale, side: atlasSide)
@@ -81,15 +81,21 @@ final class TerminalGridRenderer: TerminalGridDrawing {
     }
 
     func setScale(_ scale: CGFloat) {
-        guard scale != atlas.scale,
+        guard scale > 0, scale != atlas.scale,
               let atlas = TerminalGlyphAtlas(device: gpu, metrics: metrics, scale: scale, side: atlasSide)
         else { return }
         self.atlas = atlas
     }
 
+    /// `layer` must have this renderer's `device`, the pixel format
+    /// `.bgra8Unorm` and its `drawableSize` set.
     func draw(_ frame: TerminalGridFrame, in layer: CAMetalLayer) {
-        guard let drawable = layer.nextDrawable(),
-              let commands = encode(frame, target: drawable.texture, size: layer.drawableSize) else { return }
+        var drawable: CAMetalDrawable?
+        let commands = encode(frame, size: layer.drawableSize) {
+            drawable = layer.nextDrawable()
+            return drawable?.texture
+        }
+        guard let commands, let drawable else { return }
         commands.present(drawable)
         commands.commit()
     }
@@ -97,30 +103,34 @@ final class TerminalGridRenderer: TerminalGridDrawing {
     /// Same drawing into a texture, for tests; returns when the GPU is done.
     func draw(_ frame: TerminalGridFrame, into texture: MTLTexture) {
         let size = CGSize(width: texture.width, height: texture.height)
-        guard let commands = encode(frame, target: texture, size: size) else { return }
+        guard let commands = encode(frame, size: size, target: { texture }) else { return }
         commands.commit()
         commands.waitUntilCompleted()
     }
 
-    /// Commands that draw `frame` into `target`, `size` pixels large. The
-    /// caller must commit them: that is what frees the instance buffer again.
-    private func encode(_ frame: TerminalGridFrame, target: MTLTexture, size: CGSize) -> MTLCommandBuffer? {
+    /// Commands that draw `frame` into a target `size` pixels large; nil when
+    /// the frame has to be skipped. `target` is asked for last, so a drawable
+    /// is not held while the cells are built. The caller must commit the
+    /// commands: that is what frees the instance buffer again.
+    private func encode(_ frame: TerminalGridFrame, size: CGSize, target: () -> MTLTexture?) -> MTLCommandBuffer? {
         let scale = atlas.scale
         let visible = Self.visibleRows(top: frame.top, padding: frame.padding,
                                        viewHeight: size.height / scale, cellHeight: metrics.cellHeight)
         buildCells(frame, firstLine: visible.firstLine, rowCount: visible.rowCount)
 
+        freeBuffers.wait()
+        var isEncoded = false
+        defer { if !isEncoded { freeBuffers.signal() } }
+        guard let instances = fillBuffer(), let commands = queue.makeCommandBuffer(),
+              let texture = target() else { return nil }
         let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].texture = texture
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor = clearColour
-        guard let commands = queue.makeCommandBuffer(),
-              let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+        guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return nil }
 
-        freeBuffers.wait()
-        commands.addCompletedHandler { @Sendable [freeBuffers] _ in freeBuffers.signal() }
-        if let instances = fillNextBuffer() {
+        if !cells.isEmpty {
             let firstRow = frame.padding + CGFloat(visible.firstLine) * metrics.cellHeight - frame.top
             var uniforms = TerminalGridUniforms(
                 cell: SIMD2(Float(atlas.cellWidth), Float(atlas.cellHeight)),
@@ -136,6 +146,11 @@ final class TerminalGridRenderer: TerminalGridDrawing {
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 6, instanceCount: cells.count)
         }
         encoder.endEncoding()
+        commands.addCompletedHandler { @Sendable [freeBuffers] _ in freeBuffers.signal() }
+        // Only now: a skipped frame must not use up its turn, or the next one
+        // could get a buffer the GPU still reads.
+        nextBuffer = (nextBuffer + 1) % Self.framesInFlight
+        isEncoded = true
         return commands
     }
 
@@ -153,18 +168,16 @@ final class TerminalGridRenderer: TerminalGridDrawing {
     }
 
     /// Copies the cells into the next instance buffer, growing it by doubling.
-    /// Nil when there is nothing to draw.
-    private func fillNextBuffer() -> MTLBuffer? {
-        guard !cells.isEmpty else { return nil }
-        let index = nextBuffer
-        nextBuffer = (index + 1) % Self.framesInFlight
+    /// Nil when the buffer cannot be created.
+    private func fillBuffer() -> MTLBuffer? {
         let needed = cells.count * MemoryLayout<TerminalGridCell>.stride
-        if (cellBuffers[index]?.length ?? 0) < needed {
-            var length = max(cellBuffers[index]?.length ?? 0, 1 << 16)
+        let current = cellBuffers[nextBuffer]?.length ?? 0
+        if current < max(needed, 1) {
+            var length = max(current, 1 << 16)
             while length < needed { length *= 2 }
-            cellBuffers[index] = gpu.makeBuffer(length: length, options: .storageModeShared)
+            cellBuffers[nextBuffer] = gpu.makeBuffer(length: length, options: .storageModeShared)
         }
-        guard let buffer = cellBuffers[index] else { return nil }
+        guard let buffer = cellBuffers[nextBuffer] else { return nil }
         cells.withUnsafeBytes { bytes in
             guard let base = bytes.baseAddress else { return }
             buffer.contents().copyMemory(from: base, byteCount: bytes.count)

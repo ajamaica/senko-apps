@@ -75,9 +75,6 @@ fragment float4 cell_fragment(CellFragment in [[stage_in]],
     float line = max(1.0, uniforms.scale);
     float3 colour = in.background;
 
-    if (in.flags & cursorBlock) {
-        colour = mix(colour, float3(1), 0.5);
-    }
     if (in.flags & hasGlyph) {
         float4 glyph = atlas.read(uint2(in.atlas));
         // Colour glyphs are premultiplied; the others are a mask.
@@ -90,7 +87,12 @@ fragment float4 cell_fragment(CellFragment in [[stage_in]],
     if ((in.flags & strikethrough) && in.local.y >= height * 0.5 && in.local.y < height * 0.5 + line) {
         colour = in.foreground;
     }
-    if ((in.flags & cursorUnderline) && in.local.y >= height - 2 * line) {
+    // The cursor lies over the finished cell, one column wide.
+    bool inFirstColumn = in.local.x < uniforms.cell.x;
+    if ((in.flags & cursorBlock) && inFirstColumn) {
+        colour = mix(colour, float3(1), 0.5);
+    }
+    if ((in.flags & cursorUnderline) && inFirstColumn && in.local.y >= height - 2 * line) {
         colour = float3(1);
     }
     if ((in.flags & cursorBar) && in.local.x < 2 * line) {
