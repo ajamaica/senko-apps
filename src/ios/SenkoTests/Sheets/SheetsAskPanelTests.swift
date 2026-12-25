@@ -347,9 +347,10 @@ final class SheetsAskPanelTests: XCTestCase {
 
     /// Waits (the editor's tasks run on the main actor between the waits) until `done` holds.
     private func wait(_ window: UIWindow, _ what: String, _ done: () -> Bool) async throws {
-        for _ in 0..<200 where !done() {
+        let deadline = Date().addingTimeInterval(30)
+        while !done(), Date() < deadline {
             hosting.settle(window, turns: 1)
-            try await Task.sleep(for: .milliseconds(100))
+            try await Task.sleep(for: .milliseconds(20))
         }
         hosting.settle(window, turns: 4)
         XCTAssertTrue(done(), what)

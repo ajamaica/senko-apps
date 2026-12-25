@@ -64,6 +64,10 @@ final class BrowserPageScriptTests: XCTestCase {
     }
 
     func testMutatingActionsMatchManagerText() async throws {
+        // The settle after each manager action only adds the DOM line, which the comparison leaves out.
+        let savedPoll = BrowserUseManager.settlePollMilliseconds
+        BrowserUseManager.settlePollMilliseconds = 20
+        defer { BrowserUseManager.settlePollMilliseconds = savedPoll }
         let cases: [(String, String, String, Bool)] = [
             (BrowserFixtureHTML.events, ##"{"action":"click","selector":"#target"}"##, BrowserUseJS.click(selector: "#target"), false),
             (BrowserFixtureHTML.events, #"{"action":"click","coordinate_x":20,"coordinate_y":20}"#, BrowserUseJS.clickCoordinate(x: 20, y: 20), false),

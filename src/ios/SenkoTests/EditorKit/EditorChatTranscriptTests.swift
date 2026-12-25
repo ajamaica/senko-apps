@@ -361,7 +361,7 @@ final class EditorChatTranscriptTests: XCTestCase {
         withdraw()
         let gone = await h.waitUntil(timeout: 10) { !self.h.vm.messages.contains { $0.id == message.id } }
         XCTAssertTrue(gone, "Withdraw took the queued message back")
-        h.vm.stopCurrentCommand()
+        h.vm.cancel()
         _ = await h.waitUntil(timeout: 20) { !self.h.vm.isProcessing }
     }
 

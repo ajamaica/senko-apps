@@ -115,10 +115,11 @@ final class IntentAgentRunTests: XCTestCase {
     }
 
     func testRunRemainsDurablePastThirtySeconds() async throws {
-        let run = try IntentAgentRun(directory: directory())
+        let run = try IntentAgentRun(directory: directory(), startedAt: Date().addingTimeInterval(-31))
+        XCTAssertGreaterThan(Date().timeIntervalSince(run.record.startedAt), 30)
         let (key, _) = try run.beginTool(id: "long", name: "shell_execute", args: ["command": "test-fixture"])
         try run.checkpoint("First step saved")
-        try await Task.sleep(for: .seconds(31))
+        try await Task.sleep(for: .milliseconds(100))
         try run.completeTool(key: key, output: "Finished", succeeded: true, cancelled: false)
         let saved = try JSONDecoder().decode(IntentAgentRun.Record.self, from: Data(contentsOf: run.url))
         XCTAssertEqual(saved.id, run.record.id)

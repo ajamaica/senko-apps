@@ -68,9 +68,11 @@ final class ToolLiveSheetCharacterisationTests: XCTestCase {
     }
 
     /// Hosts a sheet state, records its tree under `name` and renders it.
+    /// Recording walks the tree until it stops changing, so the settle before
+    /// it only has to cover the first layout.
     @discardableResult
     private func capture<V: View>(_ name: String, _ view: V, width: CGFloat = 390, height: CGFloat = 844,
-                                  settle: TimeInterval = 0.8) -> UIWindow {
+                                  settle: TimeInterval = 0.2) -> UIWindow {
         let window = host.host(view, width: width, height: height, settleFor: settle)
         record(name, window)
         host.shoot("tool-\(name)", window)
@@ -111,7 +113,7 @@ final class ToolLiveSheetCharacterisationTests: XCTestCase {
 
     func testShellLazyRevealGrowsOnLoadMore() {
         let done = block(.shellTool(command: "seq 1000"), Self.lines(1000), .success, id: "tu-done")
-        let window = capture("lazy-initial", sheet([done]))
+        let window = capture("lazy-initial", sheet([done]), settle: 0.8)
         let more = host.nodes(in: window).first { $0.label.hasPrefix("Load more") }
         transcript += "load-more-label: \(more?.label ?? "none")\n"
         if more != nil {
@@ -265,7 +267,7 @@ final class ToolLiveSheetCharacterisationTests: XCTestCase {
         let bar = FloatingToolBar(toolBlocks: [a, b, c], toolSnapshots: [])
             .padding(.horizontal, 12)
             .frame(maxHeight: .infinity, alignment: .bottom)
-        let window = capture("floating-running-middle", bar)
+        let window = capture("floating-running-middle", bar, settle: 0.8)
         for label in ["Forward", "Back"] where host.node(label, in: window) != nil {
             host.activate(label, in: window, settle: 0.5)
             record("floating-after-\(label)", window)
@@ -274,7 +276,7 @@ final class ToolLiveSheetCharacterisationTests: XCTestCase {
         let plain = FloatingToolBar(toolBlocks: [a], toolSnapshots: [])
             .padding(.horizontal, 12)
             .frame(maxHeight: .infinity, alignment: .bottom)
-        capture("floating-single-no-preview", plain)
+        capture("floating-single-no-preview", plain, settle: 0.8)
         UserDefaults.standard.removeObject(forKey: "toolPreviewEnabled")
         check("toolFloating", ChatScreenGoldens.toolFloating)
     }
@@ -285,7 +287,7 @@ final class ToolLiveSheetCharacterisationTests: XCTestCase {
         let routed = FloatingToolBar(toolBlocks: [a], toolSnapshots: [])
             .environment(\.openSenkoComputer, { opened.append($0) })
             .frame(maxHeight: .infinity, alignment: .bottom)
-        let window = capture("floating-computer", routed)
+        let window = capture("floating-computer", routed, settle: 0.8)
         if host.node("ls", in: window) != nil { host.activate("ls", in: window, settle: 0.8) }
         transcript += "opened computer: \(opened.map { $0 == a.id ? "block" : "other" })\n"
         record("floating-computer-after-tap", window)

@@ -102,7 +102,7 @@ final class StopAndQueueCharacterisationTests: XCTestCase {
             .reply(S.text("Checking.") + S.tool("p1", "char_probe", ["q": 1]) + [S.usage(20, 4), S.toolUse]),
             .stall(S.text("Found ", "it"))
         )
-        await startStalled("second") { vm in vm.messages.last?.blocks.last?.content.contains("it") == true }
+        await startStalled("second") { vm in vm.messages.last?.blocks.last?.content.contains("Found") == true }
         h.vm.cancel()
         await settle()
         await check("stopAfterTool", Self.stopAfterToolGolden)

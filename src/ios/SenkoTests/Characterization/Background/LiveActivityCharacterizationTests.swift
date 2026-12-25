@@ -182,6 +182,10 @@ final class LiveActivityCharacterizationTests: XCTestCase {
 
     func testMarkCompletedCollapsesTheLastMessage() async throws {
         try requireActivities()
+        let throttles = (AgentLiveActivityManager.foregroundThrottle, AgentLiveActivityManager.backgroundThrottle)
+        AgentLiveActivityManager.foregroundThrottle = 0.2
+        AgentLiveActivityManager.backgroundThrottle = 0.2
+        defer { (AgentLiveActivityManager.foregroundThrottle, AgentLiveActivityManager.backgroundThrottle) = throttles }
         let bka = BackgroundKeepAliveManager.shared
         bka.liveActivityPrivacyMode = false
         // Completion updates go through the keep-alive manager, which only
@@ -195,7 +199,7 @@ final class LiveActivityCharacterizationTests: XCTestCase {
         ])
         let long = "  First line\nsecond line " + String(repeating: "x", count: 200)
         AgentLiveActivityManager.shared.markSessionCompleted(sessionId: done, lastMessage: long)
-        // Updates are throttled to one per 3 s in the foreground.
+        // Updates are throttled in the foreground (3 s in the app, shortened here).
         var state = currentState()
         for _ in 0..<100 where state?.sessions.first(where: { $0.sessionId == done })?.isCompleted != true {
             try await Task.sleep(for: .milliseconds(100))

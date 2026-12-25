@@ -364,7 +364,7 @@ extension BrowserUseManager {
         let start = Date()
         var last = 0, previousDelta = Int.max, stableRuns = 0
         while Date().timeIntervalSince(start) < 5, !Task.isCancelled {
-            await BrowserClock.sleep(milliseconds: 500)
+            await BrowserClock.sleep(milliseconds: Self.settlePollMilliseconds)
             guard let count = BrowserResultFormatter.int(await read(BrowserUseJS.domChangeCount(), in: view)),
                   count >= 0 else { break }
             let delta = count - last

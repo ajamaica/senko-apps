@@ -47,8 +47,8 @@ final class IntentAgentRun {
     var progress: Progress?
     private let recovered: Bool
 
-    init(directory: URL = IntentAgentRun.directory) throws {
-        record = Record(id: UUID().uuidString)
+    init(directory: URL = IntentAgentRun.directory, startedAt: Date = Date()) throws {
+        record = Record(id: UUID().uuidString, startedAt: startedAt)
         url = directory.appendingPathComponent(record.id).appendingPathExtension("json")
         recovered = false
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

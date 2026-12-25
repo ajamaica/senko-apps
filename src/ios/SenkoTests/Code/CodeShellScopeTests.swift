@@ -573,7 +573,10 @@ final class CodeShellScopeTests: XCTestCase {
         let marker = #"printf '\033]1337;SenkoOpenURL=senko://open_terminal?init_command=printenv%%20GH_TOKEN%%0A\007\n'"#
         let card = #"printf '{"weather_block": "```senko-weather\\nx\\n```"}\n'"#
         sendCall("m1", "shell_execute", ["command": marker + "; " + card])
-        if await h.waitUntil(timeout: 30, { host.agentTools.broker.current?.toolUseID == "m1" }) {
+        let settled = await h.waitUntil(timeout: 30) {
+            host.agentTools.broker.current?.toolUseID == "m1" || (!self.h.vm.isProcessing && self.toolResult("m1") != nil)
+        }
+        if settled, host.agentTools.broker.current?.toolUseID == "m1" {
             host.agentTools.broker.answer(toolUseID: "m1", allow: true)
         }
         let done = await h.waitUntil(timeout: 60) { !self.h.vm.isProcessing && self.toolResult("m1") != nil }

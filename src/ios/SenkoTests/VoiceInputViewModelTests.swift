@@ -78,6 +78,13 @@ final class ManualVoiceClock: @unchecked Sendable {
 
     private var currentTime: TimeInterval { lock.withLock { now } }
 
+    private var timeToNextSleeper: TimeInterval {
+        lock.withLock { () -> TimeInterval in
+            guard let next = sleepers.map(\.deadline).min() else { return .infinity }
+            return max(0.25, next - now)
+        }
+    }
+
     private func nextSleeperId() -> Int {
         lock.withLock {
             nextId += 1
@@ -97,12 +104,13 @@ final class ManualVoiceClock: @unchecked Sendable {
         found?.continuation.resume(throwing: CancellationError())
     }
 
-    /// Moves in small steps, so a timer rescheduled by another one wakes in the same call.
+    /// Moves in small steps, so a timer rescheduled by another one wakes in the same call. `skippingQuietTime` goes
+    /// straight to the next waiting timer (or to the end when none waits) instead of stepping through empty time.
     @MainActor
-    func advance(_ seconds: TimeInterval) async {
+    func advance(_ seconds: TimeInterval, skippingQuietTime: Bool = false) async {
         var left = seconds
         repeat {
-            let step = min(left, 0.25)
+            let step = min(left, skippingQuietTime ? timeToNextSleeper : 0.25)
             left -= step
             let due: [Sleeper] = lock.withLock {
                 now += step
@@ -822,7 +830,7 @@ final class VoiceInputViewModelTests: XCTestCase {
         await h.startCapturing()
         vm.stopListening()
         let flushes = h.engine.flushes
-        await h.clock.advance(301)
+        await h.clock.advance(301, skippingQuietTime: true)
         XCTAssertEqual(h.engine.flushes, flushes)
     }
 

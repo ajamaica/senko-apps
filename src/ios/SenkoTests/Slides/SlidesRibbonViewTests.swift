@@ -44,13 +44,13 @@ final class SlidesRibbonViewTests: XCTestCase {
     }
 
     /// The fit the row decided in `window` for `tab`, once every one of the tab's tools has been measured and the fit
-    /// is the same across two consecutive settles (the probe must be reset to nil before `window` is hosted, so a
-    /// previous row's value can't pass for this one's).
+    /// is the same a settle apart (the probe must be reset to nil before `window` is hosted, so a previous row's value
+    /// can't pass for this one's). Hosting has settled the window once already, so the first reading is taken as it is.
     private func settledFit(_ window: UIWindow, _ tab: SlideRibbon.Tab, _ label: String) throws -> OfficeRibbonFit.Fit {
         let tools = SlideRibbon.groups(tab).joined().count
         var previous: OfficeRibbonFit.Fit?
-        for _ in 0..<40 {
-            hosting.settle(window)
+        for reading in 0...40 {
+            if reading > 0 { hosting.settle(window) }
             let probe = OfficeRibbonFitProbe.last
             let now = probe?.measured == tools ? probe?.fit : nil
             if let now, now == previous { return now }
