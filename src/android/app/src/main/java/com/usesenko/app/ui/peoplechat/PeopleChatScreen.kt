@@ -1,5 +1,8 @@
 package com.usesenko.app.ui.peoplechat
 
+import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
+import com.usesenko.app.ui.components.SenkoPassingNoteHost
+import androidx.compose.runtime.CompositionLocalProvider
 import android.Manifest
 import android.content.pm.PackageManager
 import android.text.format.Formatter
@@ -154,6 +157,19 @@ private val PeopleChatMaxWidth = 720.dp
 /** One group chat: everyone's messages, the server's event lines, Senko's answers, and the composer. */
 @Composable
 internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: () -> Unit) {
+    // The screen is its own window, so it hosts its own passing notes, where the regular chat shows its.
+    val notes = rememberSenkoPassingNoteState()
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalSenkoPassingNotes provides notes) { PeopleChatScreenContent(chatId, store, onClose) }
+        SenkoPassingNoteHost(
+            notes,
+            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = SenkoSpace.s16),
+        )
+    }
+}
+
+@Composable
+private fun PeopleChatScreenContent(chatId: String, store: PeopleChatStore, onClose: () -> Unit) {
     val state by store.state.collectAsState()
     val chat = state.chat(chatId)
     val messages = state.messages[chatId]
@@ -657,7 +673,7 @@ internal object PeopleChatDraftFiles {
         val tooLarge = mutableListOf<String>()
         val files = picked.take(PeopleChatSenko.MAX_FILES).mapIndexedNotNull { index, attachment ->
             val name = attachment.fileName.replace(Regex("""[\\/\u0000-\u001f]"""), "_").trim('.', ' ').take(80).ifEmpty { "file" }
-            val copy = File(File(folder, index.toString()).apply { mkdirs() }, name)
+            val copy = File(folder, "$index-$name")
             val read = runCatching {
                 context.contentResolver.openInputStream(attachment.uri)?.use { input -> copy.outputStream().use { input.copyTo(it) } } != null
             }.getOrDefault(false)

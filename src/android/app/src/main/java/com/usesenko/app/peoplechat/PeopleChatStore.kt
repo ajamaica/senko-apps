@@ -346,8 +346,11 @@ class PeopleChatStore internal constructor(
     fun discard(item: PeopleChatOutgoing, id: String) {
         val held = current.outgoing[id].orEmpty().firstOrNull { it.id == item.id } ?: item
         change { it.copy(outgoing = it.outgoing + (id to it.outgoing[id].orEmpty().filter { each -> each.id != item.id })) }
-        held.files.forEach { runCatching { it.file.delete() } }
+        drop(held.files)
     }
+
+    /** A message's copies on this phone are done with: they go, and the folder made for them once it is empty. */
+    private fun drop(files: List<PeopleChatSenkoFile>) = files.forEach { runCatching { it.file.delete(); it.file.parentFile?.delete() } }
 
     private fun revise(item: UUID, id: String, edit: (PeopleChatOutgoing) -> PeopleChatOutgoing) =
         change { it.copy(outgoing = it.outgoing + (id to it.outgoing[id].orEmpty().map { each -> if (each.id == item) edit(each) else each })) }
@@ -367,6 +370,8 @@ class PeopleChatStore internal constructor(
             val stored = service.send(id, item.id, PeopleChatMessage.KIND_TEXT, item.text, files.mapNotNull { kept[it.file.path] })
             received(stored, id)
             discard(item, id)
+            // The stored copy may already have taken the waiting one's place: the files sent are named here.
+            drop(files)
             PeopleChatSenko.request(item.text)?.let { askSenko(it, stored, id) }
         } catch (cancelled: CancellationException) {
             throw cancelled

@@ -62,10 +62,11 @@ class PeopleChatStoreTest {
     private val trip = PeopleChatFixture.TRIP_ID
 
     private fun TestScope.world(
-        saved: Saved = Saved(), senko: PeopleChatSenkoRunner? = null, prepare: (Server) -> Unit = {},
+        saved: Saved = Saved(), senko: PeopleChatSenkoRunner? = null,
+        slim: suspend (List<PeopleChatSenkoFile>) -> List<PeopleChatSenkoFile> = { it }, prepare: (Server) -> Unit = {},
     ): Pair<PeopleChatStore, Server> {
         val server = Server(PeopleChatFixture { testScheduler.currentTime + 1_000_000_000L }).also(prepare)
-        return PeopleChatStore(server, backgroundScope, saved, { testScheduler.currentTime }, senko) to server
+        return PeopleChatStore(server, backgroundScope, saved, { testScheduler.currentTime }, senko, slim = slim) to server
     }
 
     private suspend fun TestScope.opened(senko: PeopleChatSenkoRunner): Pair<PeopleChatStore, Server> {
@@ -482,7 +483,14 @@ class PeopleChatStoreTest {
         val folder = java.nio.file.Files.createTempDirectory("outgoing").toFile()
         val photo = java.io.File(folder, "photo.png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         val notes = java.io.File(folder, "notes.pdf").apply { writeBytes(byteArrayOf(4, 5)) }
-        val (store, server) = world { it.failSends = true }
+        // The picture is made smaller once: the smaller copy is what is sent, kept for a retry, and removed at the end.
+        val small = java.io.File(folder, "photo-sent.jpg")
+        val slim: suspend (List<PeopleChatSenkoFile>) -> List<PeopleChatSenkoFile> = { files ->
+            files.map { file ->
+                if (file.file != photo) file else { photo.delete(); small.writeBytes(byteArrayOf(1)); PeopleChatSenkoFile("photo.jpg", "image/jpeg", small) }
+            }
+        }
+        val (store, server) = world(slim = slim) { it.failSends = true }
         store.start()
         runCurrent()
         store.show(trip)
@@ -491,17 +499,17 @@ class PeopleChatStoreTest {
         val failed = store.now.outgoing[trip]!!.single()
         assertTrue(failed.failed)
         assertEquals(2, failed.kept.size)
-        assertTrue(photo.exists() && notes.exists())
+        assertTrue(small.exists() && notes.exists())
 
         server.failSends = false
         store.retry(failed, trip)
         runCurrent()
         assertTrue(store.now.outgoing[trip]!!.isEmpty())
-        assertEquals(listOf("photo.png", "notes.pdf"), server.uploaded)
+        assertEquals(listOf("photo.jpg", "notes.pdf"), server.uploaded)
         val stored = store.now.messages.getValue(trip).last()
         assertEquals("", stored.text)
-        assertEquals(listOf("photo.png", "notes.pdf"), stored.files.map { it.name })
-        assertFalse(photo.exists() || notes.exists())
+        assertEquals(listOf("photo.jpg", "notes.pdf"), stored.files.map { it.name })
+        assertFalse(photo.exists() || small.exists() || notes.exists())
         folder.deleteRecursively()
     }
 
