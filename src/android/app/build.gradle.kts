@@ -242,8 +242,25 @@ android.buildTypes.configureEach {
         environment("SENKO_CORE_JNI_OUTPUT", jniOutput.get().asFile.absolutePath)
         // Always runs: cargo does its own up-to-date checks.
     }
-    tasks.matching { it.name == "pre${taskSuffix}Build" }
-        .configureEach { dependsOn(buildNative) }
+    // Only packaging reads the library. Locally it is built when the native libraries are merged,
+    // so compiling Kotlin and running JVM tests don't run (or queue behind) a core build. CI keeps
+    // building it before anything compiles, so a pull request's test run still proves the core
+    // builds for Android.
+    val coreUsers = if (!providers.environmentVariable("CI").orNull.isNullOrEmpty()) {
+        setOf("pre${taskSuffix}Build")
+    } else {
+        setOf("merge${taskSuffix}JniLibFolders", "merge${taskSuffix}NativeLibs")
+    }
+    tasks.matching { it.name in coreUsers }.configureEach { dependsOn(buildNative) }
+    // The APK never ships without it, whatever ran before.
+    tasks.matching { it.name == "package$taskSuffix" || it.name == "package${taskSuffix}Bundle" }.configureEach {
+        val coreLibrary = jniOutput.map { it.file("arm64-v8a/libsenko_core_jni.so") }
+        doFirst {
+            check(coreLibrary.get().asFile.isFile) {
+                "libsenko_core_jni.so was not built. Run :app:buildCoreNative$taskSuffix."
+            }
+        }
+    }
     buildCoreNative.configure { dependsOn(buildNative) }
 }
 // The Sheets conformance data the instrumented tests read, under assets/sheets/ in the test APK.
