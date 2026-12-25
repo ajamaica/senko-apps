@@ -515,7 +515,8 @@ final class TerminalRendererTests: XCTestCase {
         let window = host.host(Color.clear, width: 390, height: 600)
         let app = NotificationCenter()
         let emulator = TerminalEmulator(cols: 20, rows: 10)
-        let canvas = TerminalCanvasHostView(emulator: emulator, notifications: app, isInBackground: false)
+        let canvas = TerminalCanvasHostView(emulator: emulator, notifications: app, isInBackground: false,
+                                            makeRenderer: { _ in RecordingRenderer() })
         var reports: [Int] = []
         canvas.onResize = { cols, _ in reports.append(cols) }
         canvas.frame = CGRect(x: 0, y: 0, width: 300, height: 300)
@@ -669,7 +670,11 @@ final class TerminalRendererTests: XCTestCase {
         try await host.waitForScene()
         defer { host.tearDown() }
         let emulator = TerminalEmulator(cols: 40, rows: 10)
-        let (window, canvas) = try XCTUnwrap(hostCanvas(emulator, host))
+        // The stand-in renderer: frames are counted with or without a Metal device.
+        let window = host.host(Color.clear, width: 390, height: 600)
+        let canvas = TerminalCanvasHostView(emulator: emulator, makeRenderer: { _ in RecordingRenderer() })
+        canvas.frame = window.bounds
+        window.addSubview(canvas)
         host.settle(window, 0.1)
         var before = canvas.renderCount
         for i in 0..<500 { feed(emulator, "same turn \(i)\r\n") }

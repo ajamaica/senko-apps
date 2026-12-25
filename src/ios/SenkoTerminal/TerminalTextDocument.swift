@@ -28,7 +28,8 @@ final class TerminalTextDocument {
 
     let styler: TerminalTextStyler
 
-    private var snapshot: TerminalGridSnapshot?
+    /// What it was last updated from.
+    private(set) var snapshot: TerminalGridSnapshot?
 
     /// Document lines held in the storage.
     private(set) var window: Range<Int> = 0..<0

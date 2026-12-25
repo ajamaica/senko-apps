@@ -2,6 +2,7 @@ import Metal
 import QuartzCore
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 import XCTest
 @testable import Senko
 
@@ -13,7 +14,13 @@ final class RecordingRenderer: TerminalGridDrawing {
     private(set) var scales: [CGFloat] = []
 
     func setScale(_ scale: CGFloat) { scales.append(scale) }
-    func draw(_ frame: TerminalGridFrame, in layer: CAMetalLayer) { frames.append(frame) }
+    /// Whether frames are taken; a real renderer skips one when it gets no drawable.
+    var takesFrames = true
+
+    func draw(_ frame: TerminalGridFrame, in layer: CAMetalLayer) -> Bool {
+        frames.append(frame)
+        return takesFrames
+    }
 }
 
 /// The terminal screen around the grid: when it draws, which lines it shows,
@@ -26,13 +33,14 @@ final class TerminalGridHostTests: XCTestCase {
     private let metrics = TerminalCellMetrics.shared
 
     /// A canvas in a window, settled, with the frames drawn so far.
-    private func makeCanvas(_ emulator: TerminalEmulator) async throws -> (UIWindow, TerminalCanvasHostView) {
+    private func makeCanvas(_ emulator: TerminalEmulator, isInBackground: Bool = false,
+                            height: CGFloat = 300) async throws -> (UIWindow, TerminalCanvasHostView) {
         try await host.waitForScene()
         addTeardownBlock { @MainActor [host] in host.tearDown() }
         let window = host.host(Color.clear, width: 390, height: 600)
-        let canvas = TerminalCanvasHostView(emulator: emulator, notifications: app, isInBackground: false,
+        let canvas = TerminalCanvasHostView(emulator: emulator, notifications: app, isInBackground: isInBackground,
                                             makeRenderer: { [renderer] _ in renderer })
-        canvas.frame = CGRect(x: 0, y: 0, width: 300, height: 300)
+        canvas.frame = CGRect(x: 0, y: 0, width: 300, height: height)
         window.addSubview(canvas)
         host.settle(window, 0.2)
         return (window, canvas)
@@ -141,6 +149,55 @@ final class TerminalGridHostTests: XCTestCase {
         XCTAssertEqual(canvas.gridView.metalLayer.drawableSize, CGSize(width: 250 * scale, height: 400 * scale))
     }
 
+    func testAScaleChangeInTheBackgroundWaitsForTheReturn() async throws {
+        let (window, canvas) = try await makeCanvas(TerminalEmulator(cols: 20, rows: 5), isInBackground: true)
+        XCTAssertEqual(renderer.scales, [], "no renderer is set up in the background")
+        app.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        host.settle(window, 0.2)
+        XCTAssertEqual(renderer.scales, [window.screen.scale])
+        XCTAssertGreaterThan(renderer.frames.count, 0)
+
+        app.post(name: UIApplication.didEnterBackgroundNotification, object: nil)
+        canvas.traitOverrides.displayScale = window.screen.scale + 1
+        host.settle(window, 0.2)
+        XCTAssertEqual(renderer.scales.count, 1)
+        app.post(name: UIApplication.willEnterForegroundNotification, object: nil)
+        host.settle(window, 0.2)
+        XCTAssertEqual(renderer.scales, [window.screen.scale, window.screen.scale])
+    }
+
+    func testASkippedFrameIsDrawnOnALaterTick() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        renderer.takesFrames = false
+        let before = renderer.frames.count
+        feed(emulator, "late")
+        canvas.renderNow()
+        XCTAssertEqual(renderer.frames.count, before + 1, "not retried at once")
+        host.settle(window, 0.1)
+        XCTAssertGreaterThan(renderer.frames.count, before + 1)
+        renderer.takesFrames = true
+        host.settle(window, 0.1)
+        let drawn = renderer.frames.count
+        XCTAssertTrue(shows("late", renderer.frames.last?.snapshot))
+        host.settle(window, 0.1)
+        XCTAssertEqual(renderer.frames.count, drawn, "and only until it is taken")
+    }
+
+    func testFramesWithoutARendererAreNotCounted() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let (window, counted) = try await makeCanvas(emulator)
+        XCTAssertEqual(counted.renderCount, renderer.frames.count)
+        let bare = TerminalCanvasHostView(emulator: emulator, notifications: app, isInBackground: false,
+                                          makeRenderer: { _ in nil })
+        bare.frame = CGRect(x: 0, y: 0, width: 300, height: 300)
+        window.addSubview(bare)
+        host.settle(window, 0.1)
+        feed(emulator, "x")
+        host.settle(window, 0.1)
+        XCTAssertEqual(bare.renderCount, 0)
+    }
+
     func testARemovedScreenStopsDrawingAndIsFreed() async throws {
         let emulator = TerminalEmulator(cols: 20, rows: 5)
         let (window, _) = try await makeCanvas(emulator)
@@ -215,6 +272,23 @@ final class TerminalGridHostTests: XCTestCase {
         XCTAssertTrue(canvas.hitTest(CGPoint(x: 100, y: 4), with: nil) === canvas.scrollView, "the padding is not text")
     }
 
+    /// A cleared screen keeps its scrollback, so following shows that above
+    /// the cursor's row, far above where the grid starts.
+    func testGhostCoversTheScreenAfterAClear() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 80)
+        let (window, canvas) = try await makeCanvas(emulator, height: 1200)
+        feedRows(emulator, 400)
+        feed(emulator, "\u{1B}[H\u{1B}[2J")
+        host.settle(window, 0.2)
+        XCTAssertTrue(canvas.isAtBottom)
+        canvas.touchDown()
+        let top = Int((canvas.scrollView.contentOffset.y - 16) / metrics.cellHeight)
+        XCTAssertLessThan(top, canvas.shown.gridStartLine - 64, "more scrollback shows than the ghost's own margin")
+        let line = TerminalTextStyler.text(of: canvas.shown.line(top))
+        XCTAssertTrue(line.hasPrefix("row "))
+        XCTAssertTrue(canvas.textView.textStorage.string.components(separatedBy: "\n").contains(line))
+    }
+
     // MARK: Hold
 
     func testTouchDownSyncsTheGhostAndHoldsThePicture() async throws {
@@ -225,6 +299,7 @@ final class TerminalGridHostTests: XCTestCase {
         canvas.touchDown()
         XCTAssertTrue(canvas.isHeldByTouch)
         XCTAssertTrue(canvas.isFrozen)
+        host.settle(window, 0.1)
         let held = lines(canvas.shown), drawn = renderer.frames.count
         let ghost = canvas.textView.textStorage.string
         let ghostLines = ghost.components(separatedBy: "\n")
@@ -233,9 +308,13 @@ final class TerminalGridHostTests: XCTestCase {
 
         feedRows(emulator, 10, name: "later")
         host.settle(window, 0.2)
+        XCTAssertEqual(renderer.frames.count, drawn, "output that is not shown draws nothing")
+        XCTAssertEqual(canvas.textView.textStorage.string, ghost)
+        canvas.scrollView.setContentOffset(CGPoint(x: 0, y: 200), animated: false)
+        host.settle(window, 0.1)
         XCTAssertGreaterThan(renderer.frames.count, drawn)
         for frame in renderer.frames[drawn...] { XCTAssertEqual(lines(frame.snapshot), held) }
-        XCTAssertEqual(canvas.textView.textStorage.string, ghost)
+        XCTAssertEqual(renderer.frames.last?.top, 200)
     }
 
     func testPanReleasesTheHold() async throws {
@@ -285,7 +364,83 @@ final class TerminalGridHostTests: XCTestCase {
         XCTAssertFalse(hold.delaysTouchesEnded)
     }
 
+    private final class FakeTouch: UITouch {
+        var current = UITouch.Phase.began
+        override var phase: UITouch.Phase { current }
+    }
+
+    private final class FakeEvent: UIEvent {
+        var all: Set<UITouch> = []
+        override func touches(for gesture: UIGestureRecognizer) -> Set<UITouch>? { all }
+    }
+
+    func testTheHoldLastsFromTheFirstFingerToTheLast() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 5)
+        let (window, canvas) = try await makeCanvas(emulator)
+        let hold = try XCTUnwrap(canvas.gestureRecognizers?.compactMap { $0 as? TerminalTouchHoldRecognizer }.first)
+        let first = FakeTouch(), second = FakeTouch(), event = FakeEvent()
+        event.all = [first]
+        hold.touchesBegan([first], with: event)
+        XCTAssertTrue(canvas.isHeldByTouch)
+        first.current = .stationary
+        event.all = [first, second]
+        hold.touchesBegan([second], with: event)
+        first.current = .ended
+        hold.touchesEnded([first], with: event)
+        XCTAssertTrue(canvas.isHeldByTouch, "a finger is still down")
+        feed(emulator, "latest")
+        event.all = [second]
+        second.current = .cancelled
+        hold.touchesCancelled([second], with: event)
+        XCTAssertFalse(canvas.isHeldByTouch)
+        host.settle(window, 0.1)
+        XCTAssertTrue(shows("latest", renderer.frames.last?.snapshot))
+
+        // A finger that joins one already scrolling does not hold the picture.
+        first.current = .moved
+        second.current = .began
+        event.all = [first, second]
+        hold.touchesBegan([second], with: event)
+        XCTAssertFalse(canvas.isHeldByTouch)
+    }
+
+    func testTheHoldFollowsTheScrollViewsPan() async throws {
+        let (window, canvas) = try await makeCanvas(TerminalEmulator(cols: 20, rows: 5))
+        let hold = try XCTUnwrap(canvas.gestureRecognizers?.compactMap { $0 as? TerminalTouchHoldRecognizer }.first)
+        hold.onTouchDown?()
+        XCTAssertTrue(canvas.isHeldByTouch)
+        canvas.scrollView.panGestureRecognizer.state = .began
+        host.settle(window, 0.1)
+        XCTAssertFalse(canvas.isHeldByTouch)
+        canvas.scrollView.panGestureRecognizer.state = .cancelled
+        host.settle(window, 0.1)
+    }
+
     // MARK: Selection
+
+    /// A selection made without a touch lands on the ghost as it was left.
+    func testASelectionOnAnOldGhostBringsItsPictureBack() async throws {
+        let emulator = TerminalEmulator(cols: 20, rows: 10)
+        let (window, canvas) = try await makeCanvas(emulator)
+        feedRows(emulator, TerminalEmulator.scrollbackLimit + 20)
+        host.settle(window, 0.2)
+        canvas.syncGhost()
+        let old = lines(canvas.shown), top = canvas.scrollView.contentOffset.y
+        feedRows(emulator, 5, name: "later")
+        host.settle(window, 0.1)
+        XCTAssertTrue(shows("later", renderer.frames.last?.snapshot))
+        let text = canvas.textView
+        text.selectedRange = (text.textStorage.string as NSString).range(of: "row 2015")
+        host.settle(window, 0.1)
+        XCTAssertEqual(lines(canvas.shown), old)
+        let frame = try XCTUnwrap(renderer.frames.last)
+        XCTAssertEqual(lines(frame.snapshot), old)
+        XCTAssertEqual(frame.top, top, accuracy: 1)
+        XCTAssertEqual((text.textStorage.string as NSString).substring(with: text.selectedRange), "row 2015")
+        text.selectedRange = NSRange(location: 0, length: 0)
+        host.settle(window, 0.1)
+        XCTAssertTrue(shows("later", renderer.frames.last?.snapshot))
+    }
 
     func testSelectionKeepsThePictureAndScrollRedrawsFromIt() async throws {
         let emulator = TerminalEmulator(cols: 20, rows: 10)
@@ -299,9 +454,11 @@ final class TerminalGridHostTests: XCTestCase {
         XCTAssertTrue(canvas.isFrozen)
         let held = lines(canvas.shown), top = canvas.scrollView.contentOffset.y
 
-        feedRows(emulator, 10, name: "later")
         host.settle(window, 0.1)
         let drawn = renderer.frames.count
+        feedRows(emulator, 10, name: "later")
+        host.settle(window, 0.1)
+        XCTAssertEqual(renderer.frames.count, drawn, "output that is not shown draws nothing")
         canvas.scrollView.setContentOffset(CGPoint(x: 0, y: 16 + 200 * metrics.cellHeight), animated: false)
         host.settle(window, 0.1)
         XCTAssertGreaterThan(renderer.frames.count, drawn)

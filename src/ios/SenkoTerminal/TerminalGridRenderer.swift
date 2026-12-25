@@ -17,7 +17,9 @@ protocol TerminalGridDrawing: AnyObject {
     var device: MTLDevice? { get }
     /// Rebuilds the atlas when the scale changes; ignores one that is not positive.
     func setScale(_ scale: CGFloat)
-    func draw(_ frame: TerminalGridFrame, in layer: CAMetalLayer)
+    /// False when the frame was skipped (no drawable, for one) and has to be drawn again.
+    @discardableResult
+    func draw(_ frame: TerminalGridFrame, in layer: CAMetalLayer) -> Bool
 }
 
 /// The shader reads the same layout, 32 bytes. Everything is in pixels.
@@ -89,15 +91,17 @@ final class TerminalGridRenderer: TerminalGridDrawing {
 
     /// `layer` must have this renderer's `device`, the pixel format
     /// `.bgra8Unorm` and its `drawableSize` set.
-    func draw(_ frame: TerminalGridFrame, in layer: CAMetalLayer) {
+    @discardableResult
+    func draw(_ frame: TerminalGridFrame, in layer: CAMetalLayer) -> Bool {
         var drawable: CAMetalDrawable?
         let commands = encode(frame, size: layer.drawableSize) {
             drawable = layer.nextDrawable()
             return drawable?.texture
         }
-        guard let commands, let drawable else { return }
+        guard let commands, let drawable else { return false }
         commands.present(drawable)
         commands.commit()
+        return true
     }
 
     /// Same drawing into a texture, for tests; returns when the GPU is done.

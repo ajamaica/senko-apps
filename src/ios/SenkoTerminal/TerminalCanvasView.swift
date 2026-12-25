@@ -89,6 +89,10 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     private var displayLink: CADisplayLink?
     /// Something changed since the last frame.
     private var needsFrame = true
+    /// The scale may have changed while in the background.
+    private var owesScale = false
+    /// `shown` was replaced since the ghost was last updated from it.
+    private var isGhostBehind = true
     private var hadSelection = false
     private var versionObserver: AnyCancellable?
     private var hasRendered = false
@@ -97,7 +101,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     /// view; on a short screen it can be far above the grid's last row.
     private var contentEndLine = 0
     private var isRendering = false
-    /// Frames drawn, for checking that bursts coalesce.
+    /// Frames handed to the renderer, for checking that bursts coalesce.
     private(set) var renderCount = 0
     private var containerCols = 0
     private var lastLayoutSize: CGSize = .zero
@@ -170,7 +174,10 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
 
     private func bind() {
         versionObserver = emulator.$version.sink { [weak self] _ in
-            MainActor.assumeIsolated { self?.markDirty() }
+            MainActor.assumeIsolated {
+                // Frozen, output changes nothing on screen; the end of the freeze asks for a frame.
+                if let self, !self.isFrozen { self.markDirty() }
+            }
         }
         markDirty()
     }
@@ -193,7 +200,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         followsOnReturn = hasRendered && isAtBottom
         isInBackground = true
         displayLink?.isPaused = true
-        isHeldByTouch = false
+        touchEnded()
         // A size measured on the way out may already be a switcher snapshot's.
         resizeTimer?.invalidate()
         resizeTimer = nil
@@ -205,6 +212,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         isInBackground = false
         lastLayoutSize = .zero
         setNeedsLayout()
+        if owesScale { adoptScale() }
         markDirty()
     }
 
@@ -256,21 +264,28 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         if !isFrozen { showLatest() }
         // Only now: following the output scrolls, which asks for a frame.
         needsFrame = false
-        renderCount += 1
         let layer = gridView.metalLayer
         guard let renderer, layer.drawableSize.width > 0, layer.drawableSize.height > 0 else { return }
         let top = scrollView.contentOffset.y
-        renderer.draw(TerminalGridFrame(snapshot: shown, top: top.isFinite ? top : 0, padding: Self.padding,
-                                        showsCursor: emulator.scrollOffset < 1, links: []), in: layer)
+        let frame = TerminalGridFrame(snapshot: shown, top: top.isFinite ? top : 0, padding: Self.padding,
+                                      showsCursor: emulator.scrollOffset < 1, links: [])
+        renderCount += 1
+        // A skipped frame is tried again on the next tick.
+        needsFrame = !renderer.draw(frame, in: layer)
     }
 
-    /// Moves `shown` to the emulator's lines and the scroll position with it.
     private func showLatest() {
+        show(TerminalGridSnapshot(emulator))
+        isGhostBehind = true
+    }
+
+    /// Replaces `shown`, with a later snapshot or an earlier one, and moves
+    /// the scroll position with it.
+    private func show(_ snapshot: TerminalGridSnapshot) {
         let follow = followsOutput
-        let latest = TerminalGridSnapshot(emulator)
-        let dropped = latest.linesDropped(since: shown) ?? 0
-        shown = latest
-        contentEndLine = latest.contentEndLine
+        let dropped = snapshot.linesDropped(since: shown) ?? shown.linesDropped(since: snapshot).map { -$0 } ?? 0
+        shown = snapshot
+        contentEndLine = snapshot.contentEndLine
         hasRendered = true
         syncContentSize()
         if follow {
@@ -285,9 +300,11 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         }
     }
 
-    /// Puts the screen's scale on everything drawn in pixels.
+    /// Puts the screen's scale on everything drawn in pixels. That sets up
+    /// Metal, so in the background it waits for the return.
     private func adoptScale() {
-        guard let window else { return }
+        owesScale = isInBackground
+        guard let window, !isInBackground else { return }
         let scale = window.screen.scale
         if renderer == nil {
             renderer = makeRenderer(scale)
@@ -316,9 +333,29 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
             textView.textContainer.size = CGSize(width: CGFloat(cols + 1) * metrics.cellWidth,
                                                  height: .greatestFiniteMagnitude)
         }
-        editStorage { document.update(from: shown, storage: $0, follow: follow) }
+        editStorage { updateDocument($0, follow: follow) }
         syncDocumentGeometry()
-        if !follow { keepWindowOnViewport() }
+        // Following can show lines far above the grid: with an empty screen the cursor's row is at the bottom.
+        keepWindowOnViewport()
+    }
+
+    private func updateDocument(_ storage: NSTextStorage, follow: Bool) {
+        document.update(from: shown, storage: storage, follow: follow)
+        isGhostBehind = false
+    }
+
+    /// A selection appeared on a ghost that was behind (made without a touch,
+    /// or just after it lifted): the grid goes back to the lines the user
+    /// selected, so the highlight is on them.
+    private func showGhostLines() {
+        guard isGhostBehind, !isInBackground, let snapshot = document.snapshot else { return }
+        isRendering = true
+        defer { isRendering = false }
+        show(snapshot)
+        isGhostBehind = false
+        syncDocumentGeometry()
+        keepWindowOnViewport()
+        markDirty()
     }
 
     private func editStorage(_ edit: (NSTextStorage) -> Void) {
@@ -367,7 +404,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         } else if document.needsMove(for: visible) || document.isOversized {
             editStorage {
                 // The ghost may be behind the lines on screen.
-                document.update(from: shown, storage: $0, follow: false)
+                updateDocument($0, follow: false)
                 document.moveWindow(covering: visible, storage: $0)
             }
             syncDocumentGeometry()
@@ -428,11 +465,15 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     }
 
     func textViewDidChangeSelection(_ textView: UITextView) {
-        let cleared = hadSelection && !isFrozenBySelection
-        hadSelection = isFrozenBySelection
-        guard cleared, !isRendering else { return }
-        syncGhost()
-        markDirty()
+        let hasSelection = isFrozenBySelection
+        guard hasSelection != hadSelection else { return }
+        hadSelection = hasSelection
+        if hasSelection {
+            if !isRendering { showGhostLines() }
+        } else {
+            syncGhost()
+            markDirty()
+        }
     }
 
     // MARK: Size reporting
@@ -453,7 +494,9 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     private func sizeDrawable() {
         guard let scale = window?.screen.scale else { return }
         let size = CGSize(width: bounds.width * scale, height: bounds.height * scale)
-        if gridView.metalLayer.drawableSize != size { gridView.metalLayer.drawableSize = size }
+        guard gridView.metalLayer.drawableSize != size else { return }
+        gridView.metalLayer.drawableSize = size
+        markDirty()
     }
 
     /// A closed screen reports nothing: by then the guest's window size may
@@ -462,7 +505,7 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         super.didMoveToWindow()
         stopDisplayLink()
         guard window != nil else {
-            isHeldByTouch = false
+            touchEnded()
             resizeTimer?.invalidate()
             resizeTimer = nil
             return
