@@ -208,6 +208,18 @@ workflows:
                 exit 1
               fi
             done
+  _release_variant:
+    steps:
+    - script@1:
+        title: Select the release variant
+        inputs:
+        - content: |-
+            #!/bin/bash
+            # build_release sets VARIANT only once its own steps start, after _prepare
+            # has run. Set it here so _prepare computes the release senko-core cache
+            # key and restores the archive instead of building it again.
+            set -euo pipefail
+            envman add --key VARIANT --value release
   _release_core:
     steps:
     - script@1:
@@ -244,6 +256,7 @@ workflows:
     - VARIANT: release
     - SENKO_UPLOAD_CERT_SHA256: 63:F4:B7:96:26:F5:30:D8:05:F4:DB:51:A6:E3:AE:30:E6:E1:26:C0:54:13:27:2E:07:6E:D9:CE:DF:27:31:53
     before_run:
+    - _release_variant
     - _release_signing
     - _prepare
     - _release_core
