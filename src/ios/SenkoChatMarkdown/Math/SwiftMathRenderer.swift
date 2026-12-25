@@ -179,9 +179,13 @@ enum LaTeXNormalizer {
     private static let environments: [(String, String)] = [
         ("align*", "aligned"),
         ("align", "aligned"),
-        ("gather*", "gathered"),
-        ("gather", "gathered"),
+        ("gather*", "gather"),
+        ("gathered", "gather"),
     ]
+
+    /// Environments SwiftMath draws only with exactly two columns; any other count is a
+    /// parse error for the whole formula.
+    private static let twoColumnEnvironments: Set<String> = ["aligned", "split", "eqalign"]
 
     static func normalize(_ latex: String) -> String {
         guard latex.contains("\\") else { return latex }
@@ -221,7 +225,8 @@ enum LaTeXNormalizer {
             }
             i = end
         }
-        return out
+        guard out.contains("\\begin{") else { return out }
+        return String(fitTwoColumnEnvironments(Array(out)))
     }
 
     /// `{align*}` after `\begin` or `\end`, renamed; nil for other environments.
@@ -234,5 +239,134 @@ enum LaTeXNormalizer {
         let name = String(chars[(start + 1)..<close])
         guard let renamed = environments.first(where: { $0.0 == name })?.1 else { return nil }
         return (renamed, close + 1)
+    }
+
+    // MARK: Column counts
+
+    /// Rewrites each complete two-column environment whose rows have one column or more
+    /// than two, innermost first. Environments with two columns, or with no `\end`
+    /// (a formula still streaming in), come back unchanged.
+    private static func fitTwoColumnEnvironments(_ chars: [Character]) -> [Character] {
+        var out: [Character] = []
+        out.reserveCapacity(chars.count)
+        var i = 0
+        while i < chars.count {
+            if let open = environmentTag(in: chars, at: i), open.isBegin,
+               twoColumnEnvironments.contains(open.name),
+               let close = matchingEnd(in: chars, from: open.end) {
+                let body = fitTwoColumnEnvironments(Array(chars[open.end..<close.start]))
+                out += chars[i..<open.end]
+                out += twoColumns(body)
+                out += chars[close.start..<close.end]
+                i = close.end
+                continue
+            }
+            let next = step(in: chars, at: i)
+            out += chars[i..<next]
+            i = next
+        }
+        return out
+    }
+
+    /// The index after the token at `i`: a backslash and the character it escapes, or one
+    /// character. Keeps `\\` and `\&` whole.
+    private static func step(in chars: [Character], at i: Int) -> Int {
+        chars[i] == "\\" && i + 1 < chars.count ? i + 2 : i + 1
+    }
+
+    /// `\begin{name}` or `\end{name}` starting at `i`.
+    private static func environmentTag(in chars: [Character], at i: Int)
+        -> (isBegin: Bool, name: String, end: Int)? {
+        guard chars[i] == "\\" else { return nil }
+        let isBegin: Bool
+        let brace: Int
+        if chars[i...].starts(with: "\\begin{") {
+            (isBegin, brace) = (true, i + 6)
+        } else if chars[i...].starts(with: "\\end{") {
+            (isBegin, brace) = (false, i + 4)
+        } else {
+            return nil
+        }
+        // The same bounded look-ahead as `environment(in:at:)`.
+        guard let close = chars[brace..<min(chars.count, brace + 12)].firstIndex(of: "}") else { return nil }
+        return (isBegin, String(chars[(brace + 1)..<close]), close + 1)
+    }
+
+    /// The `\end{…}` that closes an environment whose body starts at `start`.
+    private static func matchingEnd(in chars: [Character], from start: Int) -> (start: Int, end: Int)? {
+        var depth = 1
+        var i = start
+        while i < chars.count {
+            if let tag = environmentTag(in: chars, at: i) {
+                depth += tag.isBegin ? 1 : -1
+                if depth == 0 { return (i, tag.end) }
+                i = tag.end
+            } else {
+                i = step(in: chars, at: i)
+            }
+        }
+        return nil
+    }
+
+    /// An environment body with exactly two columns. One column gets an empty second one,
+    /// which keeps LaTeX's right alignment. Columns after the second (`a &= b && \text{why}`)
+    /// join the second after a `\qquad`.
+    private static func twoColumns(_ body: [Character]) -> [Character] {
+        var rows = cells(of: body)
+        let columns = rows.map(\.count).max() ?? 0
+        guard columns != 2, columns > 0 else { return body }
+        if columns == 1 {
+            rows[0].append([])
+        } else {
+            let gap = Array("\\qquad ")
+            for index in rows.indices where rows[index].count > 2 {
+                // Columns pair up as in `align`: the gap goes before each new pair only.
+                var second = rows[index][1]
+                var startsPair = false
+                for (offset, extra) in rows[index][2...].enumerated() {
+                    if offset.isMultiple(of: 2) { startsPair = true }
+                    guard !extra.allSatisfy(\.isWhitespace) else { continue }
+                    second += (startsPair ? gap : []) + extra
+                    startsPair = false
+                }
+                rows[index] = [rows[index][0], second]
+            }
+        }
+        return Array(rows.map { $0.joined(separator: "&") }.joined(separator: "\\\\"))
+    }
+
+    /// Splits a body into rows at `\\` and cells at `&`, outside braces and nested environments.
+    private static func cells(of body: [Character]) -> [[[Character]]] {
+        var rows: [[[Character]]] = [[[]]]
+        var braces = 0, nested = 0
+        var i = 0
+        func append(_ piece: ArraySlice<Character>) {
+            rows[rows.count - 1][rows[rows.count - 1].count - 1] += piece
+        }
+        while i < body.count {
+            let outside = braces == 0 && nested == 0
+            if let tag = environmentTag(in: body, at: i) {
+                nested = max(0, nested + (tag.isBegin ? 1 : -1))
+                append(body[i..<tag.end])
+                i = tag.end
+            } else if body[i] == "\\" {
+                let next = step(in: body, at: i)
+                if outside, next == i + 2, body[i + 1] == "\\" {
+                    rows.append([[]])
+                } else {
+                    append(body[i..<next])
+                }
+                i = next
+            } else {
+                switch body[i] {
+                case "&" where outside: rows[rows.count - 1].append([])
+                case "{": braces += 1; append(body[i...i])
+                case "}": braces = max(0, braces - 1); append(body[i...i])
+                default: append(body[i...i])
+                }
+                i += 1
+            }
+        }
+        return rows
     }
 }
