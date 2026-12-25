@@ -58,7 +58,25 @@
     <string name="people_chat_senko_working">Senko, %1$s için çalışıyor…</string>
     <string name="people_chat_typing">%1$s yazıyor…</string>
     <string name="people_chat_several_typing">Birkaç kişi yazıyor…</string>
-    <string name="people_chat_message_everyone">Herkese mesaj yazın…</string>
+    <string name="people_chat_message_everyone">Herkese mesaj yazın veya @senko…</string>
+    <string name="people_chat_ask_senko">Senko\'ya sor</string>
+    <string name="people_chat_senko_working_you">Senko sizin için çalışıyor…</string>
+    <string name="people_chat_senko_stop">Durdur</string>
+    <string name="people_chat_senko_only_you">Bunu yalnızca siz görürsünüz</string>
+    <string name="people_chat_senko_dismiss">Kapat</string>
+    <string name="people_chat_senko_busy">Senko hâlâ son isteğiniz üzerinde çalışıyor.</string>
+    <string name="people_chat_senko_failed">Senko bunu tamamlayamadı.</string>
+    <string name="people_chat_senko_allowance">Senko kullanım hakkınız bitti, bu yüzden hiçbir şey paylaşılmadı.</string>
+    <string name="people_chat_senko_unavailable">Senko şu anda bu telefonda kullanılamıyor, bu yüzden hiçbir şey paylaşılmadı.</string>
+    <string name="people_chat_senko_not_posted">Senko\'nun yanıtı paylaşılamadı. Bağlantınızı kontrol edip tekrar sorun.</string>
+    <string name="people_chat_senko_allow_title">Senko\'nun bunu grup sohbeti için yapmasına izin verilsin mi?</string>
+    <string name="people_chat_senko_allow_detail">Senko, size ait şeyleri yalnızca siz izin verdiğinizde kullanır. Yanıtı sohbetteki herkesle paylaşılır.</string>
+    <string name="people_chat_senko_tool_command">Komut çalıştırma</string>
+    <string name="people_chat_senko_tool_read">Dosya okuma</string>
+    <string name="people_chat_senko_tool_change">Dosya değiştirme</string>
+    <string name="people_chat_senko_tool_browser">Tarayıcıyı kullanma</string>
+    <string name="people_chat_senko_tool_picture">Bir resme bakma</string>
+    <string name="people_chat_senko_tool_memory">Hafızanızı kullanma</string>
     <string name="people_chat_someone_left">Ayrılan biri</string>
     <string name="people_chat_asked_by">soran: %1$s</string>
     <string name="people_chat_not_sent">Gönderilmedi</string>
@@ -82,4 +100,6 @@
     <string name="people_chat_edit_profile">Profilini düzenle</string>
     <string name="people_chat_new_link_note">Yeni bağlantı bunu kapatır.</string>
     <string name="people_chat_name_change_help">Sohbetteki herkes değiştirebilir.</string>
+    <string name="people_chat_senko_share_title">Grup sohbetiyle paylaşılsın mı?</string>
+    <string name="people_chat_senko_share_detail">Sohbetteki herkes bunları açabilecek.</string>
 </resources>

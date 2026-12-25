@@ -26,6 +26,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.asRequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -351,6 +352,50 @@ class SenkoApiClient private constructor(context: Context) {
                 override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
                     val reply = try {
                         response.use { com.usesenko.app.peoplechat.PeopleChatReply(it.code, it.body?.string().orEmpty()) }
+                    } catch (_: java.io.IOException) { null }
+                    if (continuation.isActive) continuation.resume(reply)
+                }
+            })
+        }
+    }
+    /** A file can be 10 MB on a slow link: its own limits, and never sent twice by the client itself. */
+    private val peopleChatFiles by lazy {
+        http.newBuilder().retryOnConnectionFailure(false).writeTimeout(120, TimeUnit.SECONDS).readTimeout(120, TimeUnit.SECONDS)
+            .callTimeout(180, TimeUnit.SECONDS).build()
+    }
+    /** Uploads a file for a group chat message to carry. Null as in [peopleChatCall]. */
+    internal suspend fun peopleChatUpload(path: String, mime: String, file: java.io.File): com.usesenko.app.peoplechat.PeopleChatReply? {
+        val type = runCatching { mime.toMediaType() }.getOrNull() ?: "application/octet-stream".toMediaType()
+        return peopleChatFile(path, "POST", file.asRequestBody(type), null)
+    }
+    /** Reads a group chat file into [into]. A refusal comes back with its body and writes nothing. */
+    internal suspend fun peopleChatDownload(path: String, into: java.io.File): com.usesenko.app.peoplechat.PeopleChatReply? =
+        peopleChatFile(path, "GET", null, into)
+
+    private suspend fun peopleChatFile(path: String, method: String, body: okhttp3.RequestBody?, into: java.io.File?): com.usesenko.app.peoplechat.PeopleChatReply? {
+        if (!configured) return null
+        val token = try { validAccessToken() } catch (e: CancellationException) { throw e } catch (_: Exception) { return null }
+        val request = Request.Builder().url(baseUrl + path).header("Authorization", "Bearer $token").method(method, body).build()
+        return suspendCancellableCoroutine { continuation ->
+            val running = peopleChatFiles.newCall(request)
+            continuation.invokeOnCancellation { running.cancel() }
+            running.enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
+                    if (continuation.isActive) continuation.resume(null)
+                }
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    val reply = try {
+                        response.use {
+                            if (into == null || !it.isSuccessful) com.usesenko.app.peoplechat.PeopleChatReply(it.code, it.body?.string().orEmpty())
+                            else {
+                                // Whole or not at all: a half-written file would be shown as the picture.
+                                val part = java.io.File(into.parentFile, into.name + ".part")
+                                into.parentFile?.mkdirs()
+                                it.body?.byteStream()?.use { bytes -> part.outputStream().use(bytes::copyTo) }
+                                if (!part.renameTo(into)) throw java.io.IOException("not kept")
+                                com.usesenko.app.peoplechat.PeopleChatReply(it.code, "")
+                            }
+                        }
                     } catch (_: java.io.IOException) { null }
                     if (continuation.isActive) continuation.resume(reply)
                 }

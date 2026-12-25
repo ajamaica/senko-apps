@@ -55,7 +55,25 @@
     <string name="people_chat_senko_working">Senko đang làm việc cho %1$s…</string>
     <string name="people_chat_typing">%1$s đang nhập…</string>
     <string name="people_chat_several_typing">Nhiều người đang nhập…</string>
-    <string name="people_chat_message_everyone">Nhắn cho mọi người…</string>
+    <string name="people_chat_message_everyone">Nhắn cho mọi người, hoặc @senko…</string>
+    <string name="people_chat_ask_senko">Hỏi Senko</string>
+    <string name="people_chat_senko_working_you">Senko đang làm việc cho bạn…</string>
+    <string name="people_chat_senko_stop">Dừng</string>
+    <string name="people_chat_senko_only_you">Chỉ bạn thấy nội dung này</string>
+    <string name="people_chat_senko_dismiss">Bỏ qua</string>
+    <string name="people_chat_senko_busy">Senko vẫn đang xử lý yêu cầu trước của bạn.</string>
+    <string name="people_chat_senko_failed">Senko không thể hoàn thành yêu cầu này.</string>
+    <string name="people_chat_senko_allowance">Bạn đã dùng hết hạn mức Senko nên không có gì được đăng.</string>
+    <string name="people_chat_senko_unavailable">Senko hiện không dùng được trên điện thoại này nên không có gì được đăng.</string>
+    <string name="people_chat_senko_not_posted">Không đăng được câu trả lời của Senko. Hãy kiểm tra kết nối và hỏi lại.</string>
+    <string name="people_chat_senko_allow_title">Cho phép Senko làm việc này cho nhóm trò chuyện?</string>
+    <string name="people_chat_senko_allow_detail">Senko chỉ dùng dữ liệu của bạn khi bạn cho phép. Câu trả lời được đăng cho mọi người trong nhóm.</string>
+    <string name="people_chat_senko_tool_command">Chạy lệnh</string>
+    <string name="people_chat_senko_tool_read">Đọc tệp</string>
+    <string name="people_chat_senko_tool_change">Thay đổi tệp</string>
+    <string name="people_chat_senko_tool_browser">Dùng trình duyệt</string>
+    <string name="people_chat_senko_tool_picture">Xem ảnh</string>
+    <string name="people_chat_senko_tool_memory">Dùng bộ nhớ của bạn</string>
     <string name="people_chat_someone_left">Người đã rời nhóm</string>
     <string name="people_chat_asked_by">do %1$s hỏi</string>
     <string name="people_chat_not_sent">Chưa gửi được</string>
@@ -79,4 +97,6 @@
     <string name="people_chat_edit_profile">Sửa hồ sơ của bạn</string>
     <string name="people_chat_new_link_note">Liên kết mới sẽ tắt liên kết này.</string>
     <string name="people_chat_name_change_help">Bất kỳ ai trong cuộc trò chuyện đều có thể đổi.</string>
+    <string name="people_chat_senko_share_title">Chia sẻ với nhóm trò chuyện?</string>
+    <string name="people_chat_senko_share_detail">Mọi người trong nhóm đều có thể mở.</string>
 </resources>

@@ -47,7 +47,6 @@ import com.usesenko.app.ui.sessions.HistoryRowEndSlot
 import com.usesenko.app.ui.sessions.HistoryRowMinHeight
 import com.usesenko.app.ui.components.SenkoBadge
 import com.usesenko.app.ui.components.SenkoIconButton
-import com.usesenko.app.ui.components.SenkoIconTone
 import com.usesenko.app.ui.components.SenkoTone
 import com.usesenko.app.ui.direction.ReadsInOwnDirection
 import com.usesenko.app.ui.direction.withContentDirection
@@ -81,7 +80,7 @@ internal fun PeopleChatHost() {
             "join" -> store.openInvite(PeopleChatFixture.INVITE_CODE)
             "chat" -> store.present(PeopleChatRoute.Chat(PeopleChatFixture.TRIP_ID))
         }
-        if (PeopleChatLaunch.screen in setOf("people", "invite", "profile")) store.present(PeopleChatRoute.Chat(PeopleChatFixture.TRIP_ID))
+        if (PeopleChatLaunch.screen in setOf("people", "invite", "profile", "senko")) store.present(PeopleChatRoute.Chat(PeopleChatFixture.TRIP_ID))
     }
     when (val route = state.route) {
         PeopleChatRoute.New -> PeopleChatNewSheet(store)
@@ -94,7 +93,7 @@ internal fun PeopleChatHost() {
     }
 }
 
-/** Home's group chat icon in the Ask box: two cats, quieter than the microphone beside it and as tall. */
+/** Home's group chat icon in the Ask box: two cats, in the microphone's colour and as tall. */
 @Composable
 internal fun PeopleChatHomeEntry() {
     val context = LocalContext.current
@@ -103,7 +102,7 @@ internal fun PeopleChatHomeEntry() {
     if (!state.available) return
     SenkoIconButton(
         stringResource(R.string.people_chat_new), { store.present(PeopleChatRoute.New) },
-        modifier = Modifier.testTag("home.group-chat"), tone = SenkoIconTone.Muted,
+        modifier = Modifier.testTag("home.group-chat"),
     ) { Icon(painterResource(R.drawable.home_group_chat), null, Modifier.size(SenkoIconSize.large)) }
 }
 

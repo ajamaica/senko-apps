@@ -66,7 +66,25 @@
     <string name="people_chat_senko_working">Senko is working for %1$s…</string>
     <string name="people_chat_typing">%1$s is typing…</string>
     <string name="people_chat_several_typing">Several people are typing…</string>
-    <string name="people_chat_message_everyone">Message everyone…</string>
+    <string name="people_chat_message_everyone">Message everyone, or @senko…</string>
+    <string name="people_chat_ask_senko">Ask Senko</string>
+    <string name="people_chat_senko_working_you">Senko is working for you…</string>
+    <string name="people_chat_senko_stop">Stop</string>
+    <string name="people_chat_senko_only_you">Only you see this</string>
+    <string name="people_chat_senko_dismiss">Dismiss</string>
+    <string name="people_chat_senko_busy">Senko is still working on your last request.</string>
+    <string name="people_chat_senko_failed">Senko couldn\'t finish this one.</string>
+    <string name="people_chat_senko_allowance">You\'ve used up your Senko allowance, so nothing was posted.</string>
+    <string name="people_chat_senko_unavailable">Senko isn\'t available on this phone right now, so nothing was posted.</string>
+    <string name="people_chat_senko_not_posted">Senko\'s answer couldn\'t be posted. Check your connection and ask again.</string>
+    <string name="people_chat_senko_allow_title">Allow Senko to do this for the group chat?</string>
+    <string name="people_chat_senko_allow_detail">Senko uses your things only when you allow it. Its answer is posted to everyone in the chat.</string>
+    <string name="people_chat_senko_tool_command">Run a command</string>
+    <string name="people_chat_senko_tool_read">Read a file</string>
+    <string name="people_chat_senko_tool_change">Change a file</string>
+    <string name="people_chat_senko_tool_browser">Use the browser</string>
+    <string name="people_chat_senko_tool_picture">Look at a picture</string>
+    <string name="people_chat_senko_tool_memory">Use your memory</string>
     <string name="people_chat_someone_left">Someone who left</string>
     <!-- After the word "Senko": who asked Senko for this answer. %1$s is a person's name in the chat. -->
     <string name="people_chat_asked_by">asked by %1$s</string>
@@ -92,4 +110,6 @@
     <string name="people_chat_edit_profile">Edit your profile</string>
     <string name="people_chat_new_link_note">A new link turns this one off.</string>
     <string name="people_chat_name_change_help">Anyone in the chat can change it.</string>
+    <string name="people_chat_senko_share_title">Share with the group chat?</string>
+    <string name="people_chat_senko_share_detail">Everyone in the chat will be able to open them.</string>
 </resources>

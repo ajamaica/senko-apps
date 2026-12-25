@@ -64,7 +64,25 @@
     <string name="people_chat_senko_working">Senko pracuje dla: %1$s…</string>
     <string name="people_chat_typing">%1$s pisze…</string>
     <string name="people_chat_several_typing">Kilka osób pisze…</string>
-    <string name="people_chat_message_everyone">Wiadomość do wszystkich…</string>
+    <string name="people_chat_message_everyone">Wiadomość do wszystkich lub @senko…</string>
+    <string name="people_chat_ask_senko">Zapytaj Senko</string>
+    <string name="people_chat_senko_working_you">Senko pracuje dla Ciebie…</string>
+    <string name="people_chat_senko_stop">Zatrzymaj</string>
+    <string name="people_chat_senko_only_you">Widzisz to tylko Ty</string>
+    <string name="people_chat_senko_dismiss">Zamknij</string>
+    <string name="people_chat_senko_busy">Senko nadal pracuje nad Twoją ostatnią prośbą.</string>
+    <string name="people_chat_senko_failed">Senko nie zdołał tego dokończyć.</string>
+    <string name="people_chat_senko_allowance">Twój limit Senko został wykorzystany, więc nic nie opublikowano.</string>
+    <string name="people_chat_senko_unavailable">Senko nie jest teraz dostępny na tym telefonie, więc nic nie opublikowano.</string>
+    <string name="people_chat_senko_not_posted">Nie udało się opublikować odpowiedzi Senko. Sprawdź połączenie i zapytaj ponownie.</string>
+    <string name="people_chat_senko_allow_title">Pozwolić Senko zrobić to dla czatu grupowego?</string>
+    <string name="people_chat_senko_allow_detail">Senko korzysta z Twoich rzeczy tylko wtedy, gdy na to pozwolisz. Jego odpowiedź zobaczą wszyscy na czacie.</string>
+    <string name="people_chat_senko_tool_command">Uruchomienie polecenia</string>
+    <string name="people_chat_senko_tool_read">Odczytanie pliku</string>
+    <string name="people_chat_senko_tool_change">Zmiana pliku</string>
+    <string name="people_chat_senko_tool_browser">Użycie przeglądarki</string>
+    <string name="people_chat_senko_tool_picture">Obejrzenie obrazu</string>
+    <string name="people_chat_senko_tool_memory">Użycie Twojej pamięci</string>
     <string name="people_chat_someone_left">Osoba, która opuściła czat</string>
     <string name="people_chat_asked_by">pyta: %1$s</string>
     <string name="people_chat_not_sent">Nie wysłano</string>
@@ -88,4 +106,6 @@
     <string name="people_chat_edit_profile">Edytuj swój profil</string>
     <string name="people_chat_new_link_note">Nowy link wyłącza ten.</string>
     <string name="people_chat_name_change_help">Każdy na czacie może to zmienić.</string>
+    <string name="people_chat_senko_share_title">Udostępnić na czacie grupowym?</string>
+    <string name="people_chat_senko_share_detail">Każda osoba na czacie będzie mogła je otworzyć.</string>
 </resources>
