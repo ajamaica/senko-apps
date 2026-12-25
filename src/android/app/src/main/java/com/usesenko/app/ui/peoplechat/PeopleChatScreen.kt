@@ -422,10 +422,10 @@ private fun PeopleChatComposer(
                 Icon(Icons.Default.Add, contentDescription = stringResource(R.string.office_draft_attach),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SenkoIconSize.control))
             }
-            Spacer(Modifier.weight(1f))
             SenkoIconButton(
                 stringResource(R.string.people_chat_ask_senko), onAskSenko, modifier = Modifier.testTag("people-chat.ask-senko"),
             ) { SenkoMark(SenkoIconSize.large) }
+            Spacer(Modifier.weight(1f))
             // With nothing to send while Senko works, the button stops it, as the regular chat's does.
             ComposerSendButton(
                 when { canSend -> ComposerSendState.SEND; working -> ComposerSendState.STOP; else -> ComposerSendState.SEND_DISABLED },
