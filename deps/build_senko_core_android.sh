@@ -103,7 +103,7 @@ LINK_FLAGS="-Wl,--build-id=sha1 -Wl,--gc-sections -Wl,--no-rosegment -Wl,--fatal
 STAMP="$OUT/libsenko_core_jni.so.linked"
 linked_as() {
     LINK_INPUTS=$( { echo "$CLANG $LINK_FLAGS $ENTRIES"; cat "$0" $SHIMS; find "$INCLUDE" -type f | LC_ALL=C sort | xargs cat; } | core_sum | cut -c1-64)
-    echo "$KEY $LINK_INPUTS $(stat -f '%z %m' "$OUT/libsenko_core_jni.so" 2>/dev/null || stat -c '%s %Y' "$OUT/libsenko_core_jni.so" 2>/dev/null || true)"
+    echo "$KEY $LINK_INPUTS $(stat -c '%s %Y' "$OUT/libsenko_core_jni.so" 2>/dev/null || stat -f '%z %m' "$OUT/libsenko_core_jni.so" 2>/dev/null || true)"
 }
 if [ -n "$KEY" ] && [ "$BUILT" = 0 ] && [ -f "$OUT/libsenko_core_jni.so" ] \
     && [ "$(cat "$STAMP" 2>/dev/null || true)" = "$(linked_as)" ]; then
