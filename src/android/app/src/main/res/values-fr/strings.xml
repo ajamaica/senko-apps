@@ -2826,4 +2826,44 @@
     <string name="voice_summary">Résumé</string>
     <string name="voice_more_for">Plus pour %1$s</string>
     <string name="voice_delete_note_confirm_title">Supprimer « %1$s » ?</string>
+
+    <string name="webhook_new_event">Nouvel événement</string>
+    <string name="webhook_channel_name">Événements webhook</string>
+    <string name="webhook_channel_description">Un service a envoyé des données à l\'un de vos webhooks.</string>
+
+    <string name="webhooks_title">Webhooks</string>
+    <string name="webhook_add">Ajouter un webhook</string>
+    <string name="webhook_url_label">URL du webhook</string>
+    <string name="webhook_copy_url">Copier l\'URL</string>
+    <string name="webhook_regenerate">Régénérer l\'URL</string>
+    <string name="webhook_regenerate_title">Régénérer cette URL ?</string>
+    <string name="webhook_regenerate_body">L\'URL actuelle cessera de fonctionner. Les services qui l\'utilisent devront être mis à jour.</string>
+    <string name="webhook_delete_title">Supprimer ce webhook ?</string>
+    <string name="webhook_delete_body">Les services qui envoient des données à cette URL n\'atteindront plus Senko.</string>
+    <string name="webhook_recent_events">Événements récents</string>
+    <string name="webhook_event_unopened">Nouveau</string>
+    <string name="webhook_event_opened">Discussion ouverte</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">%d autre événement</item>
+        <item quantity="many">%d autres événements</item>
+        <item quantity="other">%d autres événements</item>
+    </plurals>
+    <string name="webhook_events_failed">Impossible de charger les événements.</string>
+    <string name="webhook_save_for_url">Enregistrez pour obtenir l\'URL de ce webhook.</string>
+    <string name="webhook_needs_subscription">Les webhooks nécessitent un abonnement Senko.</string>
+    <string name="webhook_see_plans">Voir les forfaits Senko</string>
+    <string name="webhook_notifications_off">Les notifications sont désactivées, les événements n\'apparaîtront donc qu\'ici.</string>
+    <string name="webhook_needs_prompt">Instructions manquantes</string>
+    <string name="webhook_add_prompt">Ajouter des instructions ici</string>
+    <string name="webhook_waiting_sync">En attente de synchronisation</string>
+    <string name="webhook_limit">Vous pouvez avoir jusqu\'à 10 webhooks.</string>
+    <string name="webhook_offline">Connectez-vous à Internet pour modifier un webhook.</string>
+    <string name="webhook_change_failed">Impossible de modifier le webhook. Réessayez.</string>
+    <string name="webhook_notice_offline">Senko n\'a pas pu joindre le serveur. L\'événement reste listé sous son webhook.</string>
+    <string name="webhook_notice_signed_out">Connectez-vous à Senko pour ouvrir cet événement.</string>
+    <string name="webhook_notice_expired">Cet événement n\'est plus conservé.</string>
+    <string name="webhook_notice_off">Ce webhook est désactivé.</string>
+    <string name="webhook_notice_no_prompt">Ce webhook n\'a pas d\'instructions sur ce téléphone.</string>
+
+    <string name="webhook_notifications_unavailable">Cette version de Senko ne peut pas vous avertir des événements. Ils apparaissent uniquement ici.</string>
 </resources>

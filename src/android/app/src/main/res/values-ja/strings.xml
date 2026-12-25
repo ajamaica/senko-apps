@@ -2811,4 +2811,42 @@
     <string name="voice_summary">概要</string>
     <string name="voice_more_for">%1$s のその他の操作</string>
     <string name="voice_delete_note_confirm_title">“%1$s”を削除しますか？</string>
+
+    <string name="webhook_new_event">新しいイベント</string>
+    <string name="webhook_channel_name">Webhookイベント</string>
+    <string name="webhook_channel_description">サービスがWebhookの1つにデータを送信しました。</string>
+
+    <string name="webhooks_title">Webhook</string>
+    <string name="webhook_add">Webhookを追加</string>
+    <string name="webhook_url_label">Webhook URL</string>
+    <string name="webhook_copy_url">URLをコピー</string>
+    <string name="webhook_regenerate">URLを再生成</string>
+    <string name="webhook_regenerate_title">このURLを再生成しますか？</string>
+    <string name="webhook_regenerate_body">現在のURLは使えなくなります。このURLを使っているサービスは更新が必要です。</string>
+    <string name="webhook_delete_title">このWebhookを削除しますか？</string>
+    <string name="webhook_delete_body">このURLに送信しているサービスは、Senkoに届かなくなります。</string>
+    <string name="webhook_recent_events">最近のイベント</string>
+    <string name="webhook_event_unopened">新規</string>
+    <string name="webhook_event_opened">チャットを開封済み</string>
+    <plurals name="webhook_more_events">
+        <item quantity="other">ほかに%d件のイベント</item>
+    </plurals>
+    <string name="webhook_events_failed">イベントを読み込めませんでした。</string>
+    <string name="webhook_save_for_url">保存するとこのWebhookのURLが発行されます。</string>
+    <string name="webhook_needs_subscription">Webhookを使うにはSenkoのサブスクリプションが必要です。</string>
+    <string name="webhook_see_plans">Senkoのプランを見る</string>
+    <string name="webhook_notifications_off">通知がオフのため、イベントはここにのみ表示されます。</string>
+    <string name="webhook_needs_prompt">プロンプトが必要</string>
+    <string name="webhook_add_prompt">ここにプロンプトを追加</string>
+    <string name="webhook_waiting_sync">同期待ち</string>
+    <string name="webhook_limit">Webhookは10個まで作成できます。</string>
+    <string name="webhook_offline">Webhookを変更するにはインターネットに接続してください。</string>
+    <string name="webhook_change_failed">Webhookを変更できませんでした。もう一度お試しください。</string>
+    <string name="webhook_notice_offline">Senkoはサーバーに接続できませんでした。イベントは引き続きそのWebhookに表示されます。</string>
+    <string name="webhook_notice_signed_out">このイベントを開くにはSenkoにサインインしてください。</string>
+    <string name="webhook_notice_expired">このイベントはもう保存されていません。</string>
+    <string name="webhook_notice_off">このWebhookはオフです。</string>
+    <string name="webhook_notice_no_prompt">このWebhookには、このスマートフォンのプロンプトがありません。</string>
+
+    <string name="webhook_notifications_unavailable">このバージョンのSenkoではイベントを通知できません。イベントはここにのみ表示されます。</string>
 </resources>

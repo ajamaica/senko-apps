@@ -31,6 +31,7 @@ import com.usesenko.app.deeplink.DeepLinkCoordinator
 import com.usesenko.app.main.MainDeepLinks
 import com.usesenko.app.suggestions.SuggestionRoute
 import com.usesenko.app.suggestions.SuggestionTap
+import com.usesenko.app.webhooks.WebhookTap
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.scheduled.TaskEditorPrefill
@@ -45,6 +46,7 @@ import com.usesenko.app.ui.scheduled.ScheduledTaskEditScreen
 import com.usesenko.app.ui.scheduled.ScheduledTaskRunsScreen
 import com.usesenko.app.ui.scheduled.ScheduledTasksScreen
 import com.usesenko.app.ui.settings.*
+import com.usesenko.app.ui.webhooks.WebhookTaskEditScreen
 import com.usesenko.app.ui.settings.backup.BackupAndRestoreScreen
 import com.usesenko.app.ui.settings.backup.BackupHistoryDetailScreen
 import com.usesenko.app.ui.onboarding.OnboardingModelSelectionScreen
@@ -163,6 +165,9 @@ fun AppNavigation(
                 }
                 SuggestionRoute.Home -> Unit
             }
+            is DeepLinkAction.Webhook -> MainDeepLinks.followWebhook(
+                WebhookTap.resolve(context, action.webhookId, action.eventId, trusted = false),
+            ) { route, _ -> follow(route) }
             is DeepLinkAction.JoinGroupChat -> com.usesenko.app.peoplechat.PeopleChatStore.get(context).openInvite(action.code)
             else -> Unit
         }
@@ -411,7 +416,11 @@ fun AppNavigation(
             }
         }
         composable(Routes.SCHEDULED_TASKS) {
-            ScheduledTasksScreen(back, { open(Routes.scheduledTaskEdit(it)) }, { open(Routes.scheduledTaskRuns(it)) })
+            ScheduledTasksScreen(back, { open(Routes.scheduledTaskEdit(it)) }, { open(Routes.scheduledTaskRuns(it)) },
+                { open(Routes.webhookTaskEdit(it)) })
+        }
+        composable(Routes.WEBHOOK_TASK_EDIT, arguments = listOf(optionalText("taskId"))) { entry ->
+            WebhookTaskEditScreen(entry.arguments?.getString("taskId"), back, openSession, open)
         }
         composable(Routes.SCHEDULED_TASK_EDIT, arguments = listOf(optionalText("taskId"))) { entry ->
             ScheduledTaskEditScreen(entry.arguments?.getString("taskId"), back, openSession)

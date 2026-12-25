@@ -71,6 +71,7 @@ Package.resolved
 .env.*
 src/ios/Configs/ProviderCustomization.xcconfig
 src/android/app/provider-customization.properties
+src/android/app/firebase.properties
 
 # App Store Connect API keys
 fastlane/.env

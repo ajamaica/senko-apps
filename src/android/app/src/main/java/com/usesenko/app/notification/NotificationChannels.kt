@@ -38,8 +38,9 @@ object NotificationChannels {
     val agentNotifications = Def("senko_agent_notifications", R.string.notif_agent_channel_name, null, NotificationManager.IMPORTANCE_DEFAULT)
 
     val suggestions = Def("senko_suggestions", R.string.channel_suggestions, R.string.channel_suggestions_desc, NotificationManager.IMPORTANCE_DEFAULT)
+    val webhooks = Def("senko_webhooks", R.string.webhook_channel_name, R.string.webhook_channel_description, NotificationManager.IMPORTANCE_HIGH)
 
-    val all: List<Def> = listOf(agentStatus, overlayNudge, taskCompleted, configConfirm, scheduledTasks, alarms, agentNotifications, suggestions)
+    val all: List<Def> = listOf(agentStatus, overlayNudge, taskCompleted, configConfirm, scheduledTasks, alarms, agentNotifications, suggestions, webhooks)
 
     /** Pure decision: (re)create when the channel is missing or its visible text is stale. */
     fun needsUpdate(

@@ -5,8 +5,12 @@ import com.usesenko.app.deeplink.DeepLinkCoordinator
 import com.usesenko.app.suggestions.SessionSource
 import com.usesenko.app.suggestions.SuggestionRoute
 import com.usesenko.app.ui.chat.ChatViewModelStore
+import com.usesenko.app.ui.chat.screen.DraftIntake
 import com.usesenko.app.ui.navigation.Routes
 import com.usesenko.app.ui.scheduled.TaskEditorPrefill
+import com.usesenko.app.webhooks.WebhookNotices
+import com.usesenko.app.webhooks.WebhookOrigin
+import com.usesenko.app.webhooks.WebhookRoute
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -174,4 +178,58 @@ class MainDeepLinksTest {
         assertNull("nothing stashed for any chat", slot.get(ChatViewModelStore))
         assertNull(TaskEditorPrefill.pending)
     }
+
+    @Test fun sendingOnArrivalKeepsAttachmentsAndTheNote() {
+        assertEquals(
+            listOf(DraftIntake.SendStep.Attach("file"), DraftIntake.SendStep.Note("note"), DraftIntake.SendStep.Send("text")),
+            DraftIntake.sendSteps(listOf("file"), "note", "text"),
+        )
+        assertEquals(listOf(DraftIntake.SendStep.Send("text")), DraftIntake.sendSteps(emptyList<String>(), null, "text"))
+    }
+
+    @Test fun aLinkDraftCarriesTheNoteAndTheEventToItsChat() {
+        val route = DeepLinkCoordinator.promptDraftRoute(
+            "run", sendOnArrival = true, source = SessionSource.AUTOMATION,
+            sourceNote = "note", webhookEventId = "event", webhookTaskId = "task",
+        )
+        val transfer = ChatViewModelStore.consumePendingTransfer(route.removePrefix("chat/"))
+        assertEquals(listOf("note", "event", "task"), listOf(transfer?.sourceNote, transfer?.webhookEventId, transfer?.webhookTaskId))
+    }
+
+    @Test fun aMovedDraftTakesItsNoteAndEventWithIt() {
+        val moved = ChatViewModelStore.PendingTransfer.moved(
+            "run", emptyList(), "target", "note", WebhookOrigin("event", "task", "note"),
+        )
+        assertEquals(
+            listOf("run", "target", "note", "event", "task"),
+            listOf(moved.inputText, moved.targetId, moved.sourceNote, moved.webhookEventId, moved.webhookTaskId),
+        )
+        val plain = ChatViewModelStore.PendingTransfer.moved("run", emptyList(), "target", null, null)
+        assertEquals(listOf(null, null, null), listOf(plain.sourceNote, plain.webhookEventId, plain.webhookTaskId))
+    }
+
+    private val webhook = DeepLinkAction.Webhook("hook", "event")
+
+    private fun followWebhook(route: WebhookRoute) =
+        MainDeepLinks.follow(webhook, open = { r, stack -> opened += r to stack }, showAlarms = { alarms++ }, webhook = { route })
+
+    @Test fun anEventTapOpensItsDraftOrItsChat() {
+        followWebhook(WebhookRoute.Draft("chat/__new__x"))
+        followWebhook(WebhookRoute.Session("one"))
+        assertEquals(listOf("chat/__new__x" to LinkStack.DRAFT, Routes.chat("one") to LinkStack.SAVED_CHAT), opened)
+    }
+
+    @Test fun anEventThatCannotRunSaysSoOnTheTasksScreen() {
+        followWebhook(WebhookRoute.Notice(WebhookNotices.Kind.EXPIRED))
+        assertEquals(listOf(Routes.SCHEDULED_TASKS to LinkStack.SINGLE_TOP), opened)
+        assertEquals(WebhookNotices.Kind.EXPIRED, WebhookNotices.take())
+        assertNull(WebhookNotices.take())
+    }
+
+    @Test fun anIgnoredEventLinkDoesNothing() {
+        followWebhook(WebhookRoute.Ignore)
+        assertTrue(opened.isEmpty())
+        assertNull(WebhookNotices.take())
+    }
 }
+

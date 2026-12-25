@@ -57,6 +57,8 @@ import kotlinx.serialization.Serializable
     val mode: String = "oidc",
     /** Guest sessions verified by Play Integrity; null for sessions from older versions. */
     val attested: Boolean? = null,
+    /** A random local name for this session, kept across token refreshes. It is never sent anywhere. */
+    val accountKey: String? = null,
 )
 
 /** Only these verified, first-party origin moves may preserve a stored session. */

@@ -2829,4 +2829,44 @@
     <string name="voice_summary">Rezumat</string>
     <string name="voice_more_for">Mai multe pentru %1$s</string>
     <string name="voice_delete_note_confirm_title">Ștergi „%1$s”?</string>
+
+    <string name="webhook_new_event">Eveniment nou</string>
+    <string name="webhook_channel_name">Evenimente webhook</string>
+    <string name="webhook_channel_description">Un serviciu a trimis date către unul dintre webhook-urile tale.</string>
+
+    <string name="webhooks_title">Webhook-uri</string>
+    <string name="webhook_add">Adaugă un webhook</string>
+    <string name="webhook_url_label">URL webhook</string>
+    <string name="webhook_copy_url">Copiază URL-ul</string>
+    <string name="webhook_regenerate">Regenerează URL-ul</string>
+    <string name="webhook_regenerate_title">Regenerezi acest URL?</string>
+    <string name="webhook_regenerate_body">URL-ul actual nu va mai funcționa. Serviciile care îl folosesc trebuie actualizate.</string>
+    <string name="webhook_delete_title">Ștergi acest webhook?</string>
+    <string name="webhook_delete_body">Serviciile care trimit date la acest URL nu vor mai ajunge la Senko.</string>
+    <string name="webhook_recent_events">Evenimente recente</string>
+    <string name="webhook_event_unopened">Nou</string>
+    <string name="webhook_event_opened">Conversație deschisă</string>
+    <plurals name="webhook_more_events">
+        <item quantity="one">Încă %d eveniment</item>
+        <item quantity="few">Încă %d evenimente</item>
+        <item quantity="other">Încă %d de evenimente</item>
+    </plurals>
+    <string name="webhook_events_failed">Evenimentele nu au putut fi încărcate.</string>
+    <string name="webhook_save_for_url">Salvează pentru a obține URL-ul acestui webhook.</string>
+    <string name="webhook_needs_subscription">Webhook-urile necesită un abonament Senko.</string>
+    <string name="webhook_see_plans">Vezi planurile Senko</string>
+    <string name="webhook_notifications_off">Notificările sunt dezactivate, așa că evenimentele vor apărea doar aici.</string>
+    <string name="webhook_needs_prompt">Necesită instrucțiuni</string>
+    <string name="webhook_add_prompt">Adaugă instrucțiuni aici</string>
+    <string name="webhook_waiting_sync">Se așteaptă sincronizarea</string>
+    <string name="webhook_limit">Poți avea cel mult 10 webhook-uri.</string>
+    <string name="webhook_offline">Conectează-te la internet pentru a modifica un webhook.</string>
+    <string name="webhook_change_failed">Webhook-ul nu a putut fi modificat. Încearcă din nou.</string>
+    <string name="webhook_notice_offline">Senko nu a putut contacta serverul. Evenimentul este încă listat sub webhook-ul său.</string>
+    <string name="webhook_notice_signed_out">Conectează-te la Senko pentru a deschide acest eveniment.</string>
+    <string name="webhook_notice_expired">Acest eveniment nu mai este stocat.</string>
+    <string name="webhook_notice_off">Acest webhook este dezactivat.</string>
+    <string name="webhook_notice_no_prompt">Acest webhook nu are instrucțiuni pe acest telefon.</string>
+
+    <string name="webhook_notifications_unavailable">Această versiune de Senko nu vă poate notifica despre evenimente. Ele apar doar aici.</string>
 </resources>

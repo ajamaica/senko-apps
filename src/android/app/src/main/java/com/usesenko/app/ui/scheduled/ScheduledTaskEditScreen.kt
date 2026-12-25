@@ -295,7 +295,7 @@ private fun EditorActions(
 }
 
 @Composable
-private fun FormSection(@StringRes title: Int, content: @Composable ColumnScope.() -> Unit) = Column(
+internal fun FormSection(@StringRes title: Int, content: @Composable ColumnScope.() -> Unit) = Column(
     verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
 ) {
     Text(stringResource(title), style = MaterialTheme.typography.titleSmall)

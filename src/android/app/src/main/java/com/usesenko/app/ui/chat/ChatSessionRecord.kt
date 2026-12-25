@@ -6,6 +6,8 @@ import com.usesenko.app.sandbox.ExecutionCoordinator
 import com.usesenko.app.ui.chat.ChatViewModel.Companion.TAG
 import com.usesenko.app.ui.chat.engine.lifecycle.DraftResources
 import com.usesenko.app.ui.chat.engine.lifecycle.ModelBinding
+import com.usesenko.app.webhooks.WebhookOpenedStore
+import com.usesenko.app.webhooks.WebhookTaskStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -49,6 +51,12 @@ internal suspend fun ChatViewModel.ensureSession(): String {
         chatRepository.updateSessionBinding(newId, binding.toJson(), modelId)
     }
     return newId
+}
+
+/** Records the pending webhook event against [sessionId] when the turn being sent, with [note], is its draft. */
+internal fun ChatViewModel.recordWebhookTurn(note: String?, sessionId: String) {
+    val origin = pendingWebhook ?: return
+    if (origin.recordIfSent(note, WebhookOpenedStore(context), WebhookTaskStore(context), sessionId)) pendingWebhook = null
 }
 
 /** Hands everything kept under the draft id over to [newId]. */
