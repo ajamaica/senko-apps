@@ -573,6 +573,17 @@
         }
       }
     },
+    "%@ is too large to send here. The limit is %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is too large to send here. The limit is %@."
+          }
+        }
+      }
+    },
     "%@ is typing…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6203,6 +6214,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Senko 之外開始了一次合併。不會使用它的父提交：請捨棄其狀態，然後再提交。"
+          }
+        }
+      }
+    },
+    "A message can carry up to %lld pictures or files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A message can carry up to %lld pictures or files."
           }
         }
       }
