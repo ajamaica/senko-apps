@@ -126,7 +126,7 @@ internal fun ChatTopBar(
                 ChatSpeaker(activeEntryId)
             }
         },
-        navigationIcon = { TopBarNavigationIcon(TopBarNavigation.of(isTwoPane, actions.onToggleSidebar != null, sidebarCollapsed), actions) },
+        navigationIcon = { ChatNavigationIcon(isTwoPane, sidebarCollapsed, actions.onBack, actions.onToggleSidebar) },
         actions = {
             Box {
                 SenkoCircleButton(
@@ -162,18 +162,19 @@ private fun ChatSpeaker(activeEntryId: String?) {
     if (controls) SpokenRepliesSheet(activeEntryId, onDismiss = { controls = false })
 }
 
+/** The leading icon of a chat's bar, the person's own chat or a group chat: back, or the sidebar toggle in two panes. */
 @Composable
-private fun TopBarNavigationIcon(navigation: TopBarNavigation, actions: ChatTopBarActions) {
-    when (navigation) {
+internal fun ChatNavigationIcon(isTwoPane: Boolean, sidebarCollapsed: Boolean, onBack: () -> Unit, onToggleSidebar: (() -> Unit)?) {
+    when (val navigation = TopBarNavigation.of(isTwoPane, onToggleSidebar != null, sidebarCollapsed)) {
         TopBarNavigation.Back -> SenkoCircleButton(
             icon = Icons.AutoMirrored.Filled.ArrowBack,
             description = stringResource(R.string.common_back),
-            onClick = actions.onBack,
+            onClick = onBack,
         )
         // One glyph for both states; the label says what a tap does. The bar is 4 dp taller than the
         // session list's, so the icon is lifted 2 dp onto the list's baseline and drawn at the large
         // icon token (24 dp; it was 28 before Style 1.0) to match the list's icons (T-android-split-toggle-align).
-        is TopBarNavigation.Sidebar -> SenkoIconButton(Icons.Filled.Menu, stringResource(if (navigation.collapsed) R.string.chat_show_sidebar else R.string.chat_hide_sidebar), onClick = { actions.onToggleSidebar?.invoke() }, selected = null, modifier = Modifier.offset(y = (-2).dp), iconSize = SenkoIconSize.large)
+        is TopBarNavigation.Sidebar -> SenkoIconButton(Icons.Filled.Menu, stringResource(if (navigation.collapsed) R.string.chat_show_sidebar else R.string.chat_hide_sidebar), onClick = { onToggleSidebar?.invoke() }, selected = null, modifier = Modifier.offset(y = (-2).dp), iconSize = SenkoIconSize.large)
         TopBarNavigation.Empty -> Unit
     }
 }

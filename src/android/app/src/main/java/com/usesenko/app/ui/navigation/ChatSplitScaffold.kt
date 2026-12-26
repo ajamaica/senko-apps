@@ -132,6 +132,8 @@ fun ChatSplitScaffold(
     LaunchedEffect(shareVersion) {
         if (initialSessionId != null && !showsChat && ShareCoordinator.hasBufferedShare) draft()
     }
+    // A group chat opens in the pane the person's own chats open in.
+    com.usesenko.app.ui.peoplechat.PeopleChatPaneRequests(select)
     val historyState = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize().testTag("chat.split").onPreviewKeyEvent { event ->
         when (ChatPanePolicy.shortcut(event.nativeKeyEvent.keyCode, event.type == KeyEventType.KeyDown, event.isCtrlPressed, event.isMetaPressed)) {
