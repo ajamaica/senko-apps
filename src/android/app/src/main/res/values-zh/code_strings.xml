@@ -401,6 +401,7 @@
     <string name="code_git_commit_first">请先提交。</string>
     <string name="code_git_nothing_to_push">没有可推送的内容。</string>
     <string name="code_git_not_repo_title">不是 Git 仓库</string>
+    <string name="code_git_create_repo">创建仓库</string>
     <string name="code_git_unsafe_title">Code 不会使用此仓库</string>
     <string name="code_git_detached">已分离于 %1$s</string>
     <string name="code_git_no_branch">无分支</string>

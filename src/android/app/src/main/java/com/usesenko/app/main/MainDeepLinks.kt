@@ -82,8 +82,10 @@ internal object MainDeepLinks {
         when (action) {
             is DeepLinkAction.Suggestion -> followSuggestion(suggestion(action), open)
             is DeepLinkAction.Webhook -> followWebhook(webhook(action), open)
-            is DeepLinkAction.OpenTerminal ->
+            is DeepLinkAction.OpenTerminal -> {
+                com.usesenko.app.sandbox.TerminalStartFolder.pending = action.directory
                 open(Routes.terminal(action.initCommand), LinkStack.PUSH)
+            }
             is DeepLinkAction.OpenSession ->
                 open(Routes.chat(action.sessionId), LinkStack.SAVED_CHAT)
             is DeepLinkAction.CreateEnvironmentVariable -> {

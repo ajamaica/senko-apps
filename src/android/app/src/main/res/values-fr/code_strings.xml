@@ -421,6 +421,7 @@
     <string name="code_git_commit_first">Faites d’abord un commit.</string>
     <string name="code_git_nothing_to_push">Rien à pousser.</string>
     <string name="code_git_not_repo_title">Pas un dépôt Git</string>
+    <string name="code_git_create_repo">Créer le dépôt</string>
     <string name="code_git_unsafe_title">Code n’utilisera pas ce dépôt</string>
     <string name="code_git_detached">Détachée à %1$s</string>
     <string name="code_git_no_branch">Aucune branche</string>

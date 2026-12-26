@@ -401,6 +401,7 @@
     <string name="code_git_commit_first">先にコミットしてください。</string>
     <string name="code_git_nothing_to_push">プッシュするものはありません。</string>
     <string name="code_git_not_repo_title">Git リポジトリではありません</string>
+    <string name="code_git_create_repo">リポジトリを作成</string>
     <string name="code_git_unsafe_title">Code はこのリポジトリを使いません</string>
     <string name="code_git_detached">%1$s で切り離し</string>
     <string name="code_git_no_branch">ブランチなし</string>

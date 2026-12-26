@@ -360,6 +360,24 @@ object SandboxKernel {
     /** `code-run-<project id>`: lowercase letters, digits and dashes. */
     internal fun codeRunId(id: String) = id.startsWith("code-run-") && id.length <= 128 && id.all { it in 'a'..'z' || it in '0'..'9' || it == '-' }
 
+    private val hostImportLock = Any()
+    private var lastHostImport = 0L
+
+    /**
+     * Brings what changed in the shared folders outside the runtime into every running shell. Blocking: call it off the
+     * UI thread. Safe to call often: lines sent in a burst (a paste, key repeat) share one walk. A failure is left for
+     * the next command's own refresh to report.
+     */
+    fun importHostChanges() {
+        if (!isBooted || !::runtime.isInitialized) return
+        synchronized(hostImportLock) {
+            if (android.os.SystemClock.elapsedRealtime() - lastHostImport < HOST_IMPORT_GAP_MS) return
+            runCatching { runtime.refreshMounts() }
+            lastHostImport = android.os.SystemClock.elapsedRealtime()
+        }
+    }
+    private const val HOST_IMPORT_GAP_MS = 100L
+
     /** A folder inside Code's library as the runtime sees it, with no `..`, `.` or empty step and no control character. */
     internal fun codeRunRoot(root: String): Boolean {
         val prefix = com.usesenko.app.code.senko.CodeProject.GUEST_LIBRARY

@@ -129,6 +129,9 @@ internal fun CodeFilledAction(label: String, icon: ImageVector, onClick: () -> U
  * MainActivity is single-task, so Code finishes on the way (ON_STOP has saved its files and state; the project reopens
  * where it was).
  */
-fun openCodeTerminal(context: Context) {
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("senko://open_terminal")).setPackage(context.packageName))
+fun openCodeTerminal(context: Context, directory: String? = null) {
+    val link = Uri.parse("senko://open_terminal").buildUpon()
+    // The project's folder in the environment: the shell starts there.
+    if (directory != null) link.appendQueryParameter("directory", directory)
+    context.startActivity(Intent(Intent.ACTION_VIEW, link.build()).setPackage(context.packageName))
 }

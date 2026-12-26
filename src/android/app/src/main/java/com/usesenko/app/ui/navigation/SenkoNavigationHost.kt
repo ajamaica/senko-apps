@@ -152,7 +152,10 @@ fun AppNavigation(
             is DeepLinkAction.OpenSettingsScreen -> follow(action.route)
             DeepLinkAction.OpenPermissionSettings -> follow(Routes.PERMISSIONS)
             is DeepLinkAction.OpenSession -> openSession(action.sessionId)
-            is DeepLinkAction.OpenTerminal -> follow(Routes.terminal(initCommand = action.initCommand))
+            is DeepLinkAction.OpenTerminal -> {
+                com.usesenko.app.sandbox.TerminalStartFolder.pending = action.directory
+                follow(Routes.terminal(initCommand = action.initCommand))
+            }
             is DeepLinkAction.OpenHtmlPreview -> DeepLinkCoordinator.setPendingHtmlPreview(action.sessionId, action.resourcePath, action.title)
             // The app starts at Home as usual; the link resolves off the main thread, then navigates.
             is DeepLinkAction.Suggestion -> when (val route = SuggestionTap.resolve(context, action)) {
@@ -333,7 +336,8 @@ fun AppNavigation(
                 },
                 onDeviceEnvironment = { open(Routes.ROOTFS_MANAGEMENT) },
                 initCommand = entry.arguments?.getString("initCommand"),
-                sessionId = session)
+                sessionId = session,
+                directory = remember { com.usesenko.app.sandbox.TerminalStartFolder.take() }.takeIf { session == null })
         }
         composable(Routes.ENV_VARS) { envVarRepository?.let { EnvironmentVariablesScreen(it, back) } }
         composable(Routes.INTEGRATIONS) {

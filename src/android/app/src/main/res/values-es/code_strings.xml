@@ -421,6 +421,7 @@
     <string name="code_git_commit_first">Haz un commit primero.</string>
     <string name="code_git_nothing_to_push">Nada que enviar.</string>
     <string name="code_git_not_repo_title">No es un repositorio Git</string>
+    <string name="code_git_create_repo">Crear repositorio</string>
     <string name="code_git_unsafe_title">Code no usará este repositorio</string>
     <string name="code_git_detached">Separado en %1$s</string>
     <string name="code_git_no_branch">Sin rama</string>

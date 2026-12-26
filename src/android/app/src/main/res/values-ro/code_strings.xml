@@ -421,6 +421,7 @@
     <string name="code_git_commit_first">Fă mai întâi un commit.</string>
     <string name="code_git_nothing_to_push">Nimic de trimis.</string>
     <string name="code_git_not_repo_title">Nu este un depozit Git</string>
+    <string name="code_git_create_repo">Creează depozitul</string>
     <string name="code_git_unsafe_title">Code nu va folosi acest depozit</string>
     <string name="code_git_detached">Detașat la %1$s</string>
     <string name="code_git_no_branch">Nicio ramură</string>

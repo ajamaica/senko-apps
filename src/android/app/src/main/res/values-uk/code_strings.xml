@@ -431,6 +431,7 @@
     <string name="code_git_commit_first">Спершу зробіть коміт.</string>
     <string name="code_git_nothing_to_push">Нічого надсилати.</string>
     <string name="code_git_not_repo_title">Не репозиторій Git</string>
+    <string name="code_git_create_repo">Створити репозиторій</string>
     <string name="code_git_unsafe_title">Code не використовуватиме цей репозиторій</string>
     <string name="code_git_detached">Від’єднано на %1$s</string>
     <string name="code_git_no_branch">Немає гілки</string>

@@ -9,7 +9,8 @@ sealed class DeepLinkAction {
     data class OpenArtifact(val id: String?) : DeepLinkAction()
     data object OpenShare : DeepLinkAction()
     data object OpenAlarmList : DeepLinkAction()
-    data class OpenTerminal(val initCommand: String?) : DeepLinkAction()
+    /** [directory]: a Code project's folder in the environment, where the shell starts (Code's own Open Terminal). */
+    data class OpenTerminal(val initCommand: String?, val directory: String? = null) : DeepLinkAction()
     data class CreateEnvironmentVariable(val key: String, val value: String, val note: String) : DeepLinkAction()
     data object OpenPermissionSettings : DeepLinkAction()
     data class OpenSession(val sessionId: String) : DeepLinkAction()
@@ -42,7 +43,9 @@ object DeepLinkHandler {
             "group" -> com.usesenko.app.peoplechat.PeopleChatInviteCode.find(pieces.singleOrNull().orEmpty())
                 ?.let(DeepLinkAction::JoinGroupChat) ?: DeepLinkAction.Unknown
             "views" -> if (path == "/alarm") DeepLinkAction.OpenAlarmList else DeepLinkAction.Unknown
-            "open_terminal" -> DeepLinkAction.OpenTerminal(terminalPrefill(uri.getQueryParameter("init_command")))
+            // Only a folder of Code's library is a start folder (it is only ever a `cd`); anything else is dropped.
+            "open_terminal" -> DeepLinkAction.OpenTerminal(terminalPrefill(uri.getQueryParameter("init_command")),
+                uri.getQueryParameter("directory")?.takeIf { com.usesenko.app.sandbox.SandboxKernel.codeRunRoot(it) })
             "session" -> when (pieces.size) {
                 0 -> DeepLinkAction.Unknown
                 1 -> DeepLinkAction.OpenSession(pieces.first())

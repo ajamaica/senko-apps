@@ -149,7 +149,15 @@ struct CodeRestoreNotice: View {
 
 /// The app's Terminal (the kept session Home › Production › Terminal resumes), over the workspace.
 struct CodeTerminalScreen: View {
-    @State private var record = TerminalSessions.shared.mostRecent()
+    @State private var record: TerminalRecord
+
+    /// The project's own terminal, whose shell starts in the project's folder (`directory`, its path in the
+    /// environment). A folder the environment can't reach (one opened from elsewhere) gets the terminal used last.
+    init(title: String?, directory: String?) {
+        let sessions = TerminalSessions.shared
+        _record = State(initialValue: directory.map { sessions.terminal(forProject: title ?? "", directory: $0) }
+                        ?? sessions.mostRecent())
+    }
 
     var body: some View {
         NavigationStack {

@@ -55,8 +55,15 @@ struct CodeGitTab: View {
             .accessibilityIdentifier("code.git.tab")
         case .notRepo:
             SenkoEmptyState(title: "Not a Git repository", message: "This folder has no Git repository of its own.",
-                            symbol: "arrow.triangle.branch") { EmptyView() }
-                .accessibilityIdentifier("code.git.tab")
+                            symbol: "arrow.triangle.branch") {
+                Button { Task { await git.createRepository() } } label: {
+                    Label("Create repository", systemImage: "plus")
+                }
+                .buttonStyle(.senko(.primary))
+                .disabled(git.busy)
+                .accessibilityIdentifier("code.git.create")
+            }
+            .accessibilityIdentifier("code.git.tab")
         case .unsafe(let paths):
             SenkoEmptyState(title: "Code won’t use this repository",
                             message: "Code won’t work on this repository: something in its .git folder isn’t safe to use.",

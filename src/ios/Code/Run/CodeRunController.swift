@@ -46,7 +46,7 @@ final class CodeRunController {
     var localRunsAvailable: Bool { guestRoot != nil }
 
     @ObservationIgnored private let project: CodeProjectID
-    @ObservationIgnored private let title: String
+    @ObservationIgnored let title: String
     @ObservationIgnored private weak var session: CodeSession?
     @ObservationIgnored private let settings: CodeProjectSettingsStore
     @ObservationIgnored private let machines: @MainActor () -> [BuildMachine]

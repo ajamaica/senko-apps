@@ -401,6 +401,7 @@
     <string name="code_git_commit_first">Hãy tạo commit trước.</string>
     <string name="code_git_nothing_to_push">Không có gì để push.</string>
     <string name="code_git_not_repo_title">Không phải kho Git</string>
+    <string name="code_git_create_repo">Tạo kho</string>
     <string name="code_git_unsafe_title">Code sẽ không dùng kho này</string>
     <string name="code_git_detached">Tách rời tại %1$s</string>
     <string name="code_git_no_branch">Không có nhánh</string>

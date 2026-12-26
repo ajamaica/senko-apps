@@ -120,7 +120,8 @@ fun CodeRunTab(run: CodeRunController, onOpenTerminal: () -> Unit, modifier: Mod
     val defaultTarget = if (run.localRunsAvailable) CodeRunTarget.Device else machines.firstOrNull()?.let { CodeRunTarget.Machine(it.id) } ?: CodeRunTarget.Device
 
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        val panelHeight = maxOf(240.dp, maxHeight * 0.45f)
+        // The commands above always keep 200 dp: on a short screen the panel's own minimum would leave them a sliver.
+        val panelHeight = minOf(maxOf(240.dp, maxHeight * 0.45f), maxOf(maxHeight - 200.dp, maxHeight * 0.45f))
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).testTag("code.run.tab")) {
                 Column(Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(horizontal = 16.dp, vertical = 12.dp).align(Alignment.CenterHorizontally),

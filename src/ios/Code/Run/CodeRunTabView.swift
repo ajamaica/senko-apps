@@ -36,7 +36,7 @@ struct CodeRunTab: View {
                 .accessibilityIdentifier("code.run.tab")
                 if run.current != nil {
                     CodeRunOutputPanel(run: run, openMachines: { machinesSheet = true }, again: runAgain)
-                        .frame(height: max(380, proxy.size.height * 0.5))
+                        .frame(height: Self.outputHeight(in: proxy.size.height))
                 }
             }
         }
@@ -52,6 +52,13 @@ struct CodeRunTab: View {
         .sheet(isPresented: $machinesSheet) { CodeRunMachinesSheet() }
         .onChange(of: run.revealed) { _, revealed in if revealed != nil { selected = nil } }
     }
+
+    /// The output panel's height in a tab `height` tall: half the tab, or 380 pt where that is more, but the commands
+    /// above always keep `listRoom` (on a short screen such as the folded Duo's, 380 pt would leave them a sliver).
+    static func outputHeight(in height: CGFloat) -> CGFloat {
+        min(max(380, height * 0.5), max(height - listRoom, height * 0.5))
+    }
+    static let listRoom: CGFloat = 200
 
     private var selectedCommand: CodeRunCommand? {
         let commands = run.commands.commands
@@ -94,7 +101,7 @@ struct CodeRunTab: View {
         .accessibilityIdentifier("code.run.add")
     }
 
-    /// The person's own Terminal (not confined to the project; it is the app's Terminal, as before).
+    /// The project's own terminal: the person's shell, started in the project's folder (not confined to it).
     private func terminalButton(circle: Bool) -> some View {
         Button(action: openTerminal) {
             if circle { SenkoCircleLabel(symbol: "terminal") } else { Label("Open Terminal", systemImage: "terminal") }

@@ -21,6 +21,10 @@ final class SandboxKernel: @unchecked Sendable {
     private var keptTerminals: [String: RustRuntimeProcess] = [:]
     /// One input queue per kept shell: a shell that stops reading must not hold up typing in another.
     private var keptInputQueues: [String: DispatchQueue] = [:]
+    /// When the shared folders were last walked for a terminal line (uptime; under `lock`). Lines sent in a burst (a
+    /// paste, key repeat) share one walk.
+    private var lastHostImport: TimeInterval = 0
+    private static let hostImportGap: TimeInterval = 0.1
     private var terminalGeneration: UInt64 = 0
     private let inputQueue = DispatchQueue(label: "senko.terminal.input")
     private var columns: UInt16 = 80
@@ -458,6 +462,10 @@ final class SandboxKernel: @unchecked Sendable {
     }
     private func write(_ data: Data, to process: RustRuntimeProcess, on queue: DispatchQueue) {
         queue.async {
+            // A line is about to run: it must see the files as they are now. The editor, Files and the other apps change
+            // the shared folders from outside the runtime, and a shell that has stayed open since would otherwise be
+            // refused those files (a replaced file is "stale", a new one is missing).
+            if data.contains(where: { $0 == 0x0D || $0 == 0x0A }) { self.importHostChanges() }
             var offset = 0
             while offset < data.count && process.isAlive {
                 let bytes = data.subdata(in: offset..<min(data.count, offset + 65536))
@@ -466,6 +474,16 @@ final class SandboxKernel: @unchecked Sendable {
                 if count == 0 { Thread.sleep(forTimeInterval: 0.002) }
             }
         }
+    }
+    /// Brings what changed in the shared folders outside the runtime into every running shell. Safe to call from any
+    /// queue, and often: a walk that started less than a moment ago is not repeated.
+    func importHostChanges() {
+        guard isBooted else { return }
+        lock.lock(); defer { lock.unlock() }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastHostImport >= Self.hostImportGap else { return }
+        try? runtime?.refreshMounts()
+        lastHostImport = ProcessInfo.processInfo.systemUptime
     }
     func setTerminalSize(_ columns: Int32, rows: Int32) {
         terminalLock.lock()
@@ -525,7 +543,8 @@ final class SandboxKernel: @unchecked Sendable {
     /// A shell that keeps running after its screen closes, so the person can
     /// come back to it. Several can run at once. Each ends when it exits, when
     /// it is stopped here, or when the environment is rebuilt or restored.
-    func startKeptTerminal(id: String, columns: UInt16, rows: UInt16,
+    /// `directory` (a path inside the environment) is where the shell starts; one that is gone starts as usual.
+    func startKeptTerminal(id: String, directory: String? = nil, columns: UInt16, rows: UInt16,
                            output: @escaping (Data) -> Void, onExit: @escaping () -> Void) throws {
         lock.lock(); defer { lock.unlock() }
         try boot()
@@ -533,7 +552,9 @@ final class SandboxKernel: @unchecked Sendable {
         let scope = RustNativeScope(sessionID: nil, mounts: try mounts(sessionID: nil))
         let env = Self.terminalEnvironment(stateLock.withLock { environment }, sessionID: nil)
         let started = KeptTerminalStart()
-        let process = try runtime!.startProcess(arguments: ["/bin/sh", "-l", "-i"], environment: env, mounts: scope.mounts,
+        // The folder is an argument, never part of the script.
+        let arguments = directory.map { ["/bin/sh", "-c", #"cd -- "$0" 2>/dev/null; exec /bin/sh -l -i"#, $0] } ?? ["/bin/sh", "-l", "-i"]
+        let process = try runtime!.startProcess(arguments: arguments, environment: env, mounts: scope.mounts,
             terminal: (max(1, columns), max(1, rows)), handler: RustNativeRegistry.handler(scope: { scope }), output: { stdout, stderr in
                 if !stdout.isEmpty { output(stdout) }
                 if !stderr.isEmpty { output(stderr) }

@@ -10,6 +10,7 @@ final class TerminalSessionsTests: XCTestCase {
         private let lock = NSLock()
         private var running: [String: (output: @Sendable (Data) -> Void, onExit: @Sendable () -> Void)] = [:]
         private(set) var starts: [String] = []
+        private(set) var directories: [String: String] = [:]
         private(set) var sent: [String: [Data]] = [:]
         private(set) var stopped: [String] = []
         var bootFailure: String?
@@ -17,9 +18,10 @@ final class TerminalSessionsTests: XCTestCase {
         var host: KeptTerminalHost {
             KeptTerminalHost(
                 ensureBooted: { [self] in bootFailure },
-                start: { [self] id, _, _, output, onExit in
+                start: { [self] id, directory, _, _, output, onExit in
                     lock.withLock {
                         guard running[id] == nil else { return }
+                        directories[id] = directory
                         running[id] = (output, onExit); starts.append(id)
                     }
                 },
@@ -77,6 +79,23 @@ final class TerminalSessionsTests: XCTestCase {
 
         let reopened = TerminalSessions(directory: directory, host: fake.host)
         XCTAssertEqual(Set(reopened.records.map(\.title)), ["Terminal", "Terminal 2", "Terminal 3"])
+    }
+
+    func testAProjectKeepsItsOwnTerminalWhoseShellStartsInItsFolder() async throws {
+        let fake = FakeHost()
+        let store = TerminalSessions(directory: directory, host: fake.host)
+        let plain = store.create()
+        let project = store.terminal(forProject: "notes-api", directory: "/var/senko/shared/Code/notes-api")
+        XCTAssertEqual(project.title, "notes-api")
+        XCTAssertEqual(store.terminal(forProject: "renamed", directory: "/var/senko/shared/Code/notes-api").id, project.id)
+        XCTAssertNotEqual(store.terminal(forProject: "other", directory: "/var/senko/shared/Code/other").id, project.id)
+
+        // The folder survives a relaunch and reaches the shell's start; a plain terminal has none.
+        let reopened = TerminalSessions(directory: directory, host: fake.host)
+        let failure = try await XCTUnwrap(reopened.session(for: project.id)).startIfNeeded()
+        let plainFailure = try await XCTUnwrap(reopened.session(for: plain.id)).startIfNeeded()
+        XCTAssertNil(failure); XCTAssertNil(plainFailure)
+        XCTAssertEqual(fake.directories, [project.id: "/var/senko/shared/Code/notes-api"])
     }
 
     func testRenameKeepsANonEmptyNameAndTheListPutsTheLastUsedFirst() {
