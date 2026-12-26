@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// The group chat screens over the app: New and Join as sheets, a chat full screen.
+/// The group chat screens: New and Join as sheets over the app; a chat opens in the app's own navigation, as the
+/// person's chats do (pushed with Back on a phone, in the detail column on a wide window).
 struct PeopleChatPresentation: ViewModifier {
     @ObservedObject var store: PeopleChatStore = .shared
+    @ObservedObject var navigation: RootNavigationState
     /// Whether this window is the one links and Home act on, asked each time (the key window changes).
     let target: () -> Bool
     private var isTarget: Bool { target() }
@@ -12,12 +14,18 @@ struct PeopleChatPresentation: ViewModifier {
                 set: { if $0 == nil, store.route != nil, !isChat { store.route = nil } })
     }
 
-    private var cover: Binding<PeopleChatRoute?> {
-        Binding(get: { isChat && isTarget ? store.route : nil },
-                set: { if $0 == nil, isChat { store.route = nil } })
-    }
+    private var isChat: Bool { store.route?.isChat == true }
 
-    private var isChat: Bool { if case .chat = store.route { true } else { false } }
+    /// The store asked for a chat, or stopped showing one: this window's navigation follows. One group chat shows
+    /// at a time, in the window that was acted on.
+    private func follow(_ route: PeopleChatRoute?) {
+        if case .chat(let id) = route {
+            if isTarget { if navigation.peopleChatID != id { navigation.showPeopleChat(id) } }
+            else if navigation.peopleChatID != id { navigation.closePeopleChat() }
+        } else {
+            navigation.closePeopleChat()
+        }
+    }
 
     func body(content: Content) -> some View {
         content
@@ -28,12 +36,13 @@ struct PeopleChatPresentation: ViewModifier {
                 case .chat: EmptyView()
                 }
             }
-            .fullScreenCover(item: cover, onDismiss: store.dismissed) { route in
-                if case .chat(let id) = route {
-                    PeopleChatScreen(chatID: id, store: store) { store.route = nil }.appFontScale()
-                }
+            .onChange(of: store.route) { _, route in follow(route) }
+            // Back, Home or another chat took the group chat off screen.
+            .onChange(of: navigation.peopleChatID) { was, now in
+                if let was, was != now, store.route == .chat(id: was) { store.route = nil }
             }
             .onAppear {
+                follow(store.route)
                 guard isTarget else { return }
                 #if DEBUG
                 switch PeopleChatLaunch.takeScreen("new", "join", "chat", "people", "invite", "profile", "senko", "attach") {
@@ -139,9 +148,12 @@ enum SenkoHistoryEntry: Identifiable {
     var id: String {
         switch self {
         case .session(let session): session.id
-        case .groupChat(let chat): "people-chat-\(chat.id)"
+        case .groupChat(let chat): Self.groupChatID(chat.id)
         }
     }
+
+    /// A group chat's id among History's rows (the person's own chats use theirs).
+    static func groupChatID(_ id: String) -> String { "people-chat-\(id)" }
 
     /// Pinned chats first, as given; then the rest and the group chats together, newest first. `sessions` keep their
     /// own order among themselves (History's, or the search's).

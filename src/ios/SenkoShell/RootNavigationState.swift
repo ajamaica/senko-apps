@@ -10,6 +10,8 @@ import UIKit
     @Published var isWideLayout = false
     @Published var navigationPath = NavigationPath()
     @Published var currentStackSessionId: String?
+    /// The group chat this window shows, opened as a chat is: pushed on the stack, or in the detail column.
+    @Published var peopleChatID: String?
     @Published var showSearchBar = false
     @Published var searchText = ""
     @Published var searchMatchedIds: Set<String>?
@@ -37,16 +39,41 @@ import UIKit
                 newSessionRealId = nil
                 activeDraftId = nil
             }
+            peopleChatID = nil
             selectedSessionId = id
         } else {
-            var next = pendingBackgroundNavigation?.path ?? navigationPath
+            // A group chat is never left under a chat: Back from the chat leads Home.
+            var next = peopleChatID == nil ? pendingBackgroundNavigation?.path ?? navigationPath : NavigationPath()
             next.append(id)
             currentStackSessionId = id
             commitNavigationPath(next, animated: !DraftSessionID.isDraft(id))
         }
     }
 
-    func commitNavigationPath(_ newPath: NavigationPath, animated: Bool = true) {
+    /// Shows a group chat where a chat would show. On the stack it takes the place of whatever is pushed, so Back
+    /// leads Home.
+    func showPeopleChat(_ id: String) {
+        dismissSearchIfEmptyOnNavigate()
+        if isWideLayout {
+            newSessionRealId = nil
+            activeDraftId = nil
+            selectedSessionId = nil
+            peopleChatID = id
+        } else {
+            currentStackSessionId = nil
+            commitNavigationPath(NavigationPath([PeopleChatDestination(id: id)]), peopleChat: id)
+        }
+    }
+
+    /// The group chat on screen is gone (left, removed, or another screen was asked for): back to Home.
+    func closePeopleChat() {
+        guard peopleChatID != nil else { return }
+        if isWideLayout { peopleChatID = nil } else { commitNavigationPath(NavigationPath()) }
+    }
+
+    /// Every change of the stack goes through here, so a path without a group chat also forgets the one shown.
+    func commitNavigationPath(_ newPath: NavigationPath, animated: Bool = true, peopleChat: String? = nil) {
+        peopleChatID = peopleChat
         switch BackgroundNavigation.commit(animated: animated, state: UIApplication.shared.applicationState,
                                            reduceMotion: UIAccessibility.isReduceMotionEnabled) {
         case .holdUntilActive:
@@ -69,7 +96,7 @@ import UIKit
         case .drop: pendingBackgroundNavigation = nil
         case .apply:
             pendingBackgroundNavigation = nil
-            commitNavigationPath(pending.path, animated: false)
+            commitNavigationPath(pending.path, animated: false, peopleChat: peopleChatID)
         }
     }
 

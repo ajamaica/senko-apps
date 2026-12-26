@@ -2,10 +2,17 @@ import Foundation
 import SwiftUI
 
 /// What the group chat screens show over the app: one of these at a time.
+/// A group chat as a destination of the app's navigation, beside the person's own chats.
+struct PeopleChatDestination: Hashable, Identifiable {
+    let id: String
+}
+
 enum PeopleChatRoute: Identifiable, Equatable {
     case new
     case join(code: String)
     case chat(id: String)
+
+    var isChat: Bool { if case .chat = self { true } else { false } }
 
     var id: String {
         switch self {
@@ -94,7 +101,8 @@ struct PeopleChatOutgoing: Identifiable, Equatable {
 
     /// Shows `next`, after the screen that is up (if any) has closed.
     func present(_ next: PeopleChatRoute) {
-        guard route != nil, route != next else { route = next; return }
+        // Only a sheet has to close first: a chat is a pushed screen, replaced in place.
+        guard let shown = route, shown != next, !shown.isChat else { route = next; return }
         nextRoute = next
         route = nil
     }

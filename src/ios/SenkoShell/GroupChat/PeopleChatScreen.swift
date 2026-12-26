@@ -5,7 +5,6 @@ import UniformTypeIdentifiers
 /// One group chat: everyone's messages, the server's event lines, Senko's answers, and the composer.
 struct PeopleChatScreen: View {
     let chatID: String
-    let close: () -> Void
     @ObservedObject var store: PeopleChatStore
 
     @State private var draft = ""
@@ -25,10 +24,9 @@ struct PeopleChatScreen: View {
     @State private var sheets = ChatPresentation()
     @State private var photos: [PhotosPickerItem] = []
 
-    init(chatID: String, store: PeopleChatStore = .shared, close: @escaping () -> Void) {
+    init(chatID: String, store: PeopleChatStore = .shared) {
         self.chatID = chatID
         self.store = store
-        self.close = close
     }
 
     #if DEBUG
@@ -38,36 +36,32 @@ struct PeopleChatScreen: View {
     private var messages: [PeopleChatMessage] { store.messages[chatID] ?? [] }
     private var waiting: [PeopleChatOutgoing] { store.outgoing[chatID] ?? [] }
     private var isEmpty: Bool { store.messages[chatID] != nil && messages.isEmpty && waiting.isEmpty }
-    /// The rail's slot height and the gap under it, for the icons below the ✕.
-    private var railStep: CGFloat {
-        (WindowMetrics.keyWindow.map { WindowMetrics.sideRailSlot($0).height } ?? SenkoControl.hitArea) + SenkoSpace.s12
-    }
 
+    /// Shown inside the app's navigation, as a chat is: the bar, its Back and the swipe back are the navigation's.
     var body: some View {
-        NavigationStack {
-            VStack(spacing: SenkoSpace.s0) {
-                if store.messages[chatID] == nil {
-                    SenkoSpinner().frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if isEmpty {
-                    emptyState
-                } else {
-                    transcript
-                }
-                activityLine
-                composer
+        VStack(spacing: SenkoSpace.s0) {
+            if store.messages[chatID] == nil {
+                SenkoSpinner().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if isEmpty {
+                emptyState
+            } else {
+                transcript
             }
-            .background(SenkoColor.paper)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .principal) { titleButton }
-            }
-            .senkoSheetClose(accessibilityID: "People chat close", action: close)
-            .tracksSideRail($sideRail)
-            // With the side rail the bar holds only the title, which floats over the messages as a bubble: the bar
-            // itself draws nothing, as in the regular chat.
-            .modifier(PeopleChatFloatingTitleBar(floating: sideRail))
+            activityLine
+            composer
         }
-        .tint(SenkoColor.ember).foregroundStyle(SenkoColor.ink)
+        .background(SenkoColor.paper)
+        .navigationBarTitleDisplayMode(.inline)
+        // Home hides its bar.
+        .toolbar(.visible, for: .navigationBar)
+        .toolbar {
+            ToolbarItem(placement: .principal) { titleButton }
+        }
+        .tracksSideRail($sideRail)
+        // With the side rail the bar holds only the title, which floats over the messages as a bubble: the bar
+        // itself draws nothing, as in the regular chat.
+        .modifier(PeopleChatFloatingTitleBar(floating: sideRail))
+        .foregroundStyle(SenkoColor.ink)
         // Links and pictures in a group chat never resolve against the person's own private chat.
         .environment(\.chatSessionId, "people-chat-\(chatID)")
         .environment(\.chatLinksGated, ChatLinksGate { true })
@@ -85,7 +79,6 @@ struct PeopleChatScreen: View {
         }
         .onDisappear { store.hide(chatID) }
         .onChange(of: draft) { _, text in store.typed(in: chatID, empty: text.isEmpty) }
-        .onReceive(NotificationCenter.default.publisher(for: .dismissAllImmersivePresentations)) { _ in close() }
         // The native picker opens only after the sheet has gone, as in the regular chat.
         .sheet(isPresented: $sheets.attachmentMenu, onDismiss: { sheets.openPendingSource() }) {
             SenkoAttachmentSourceSheet { sheets.choose($0) }
