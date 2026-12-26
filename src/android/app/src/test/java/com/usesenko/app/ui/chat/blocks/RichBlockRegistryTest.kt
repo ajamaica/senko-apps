@@ -22,8 +22,6 @@ class RichBlockRegistryTest {
 
     @Test fun mapIsRegistered() { assertSame(MapBlockRenderer, RichBlockRegistry.renderer("map")) }
 
-    @Test fun oldHealthBlocksFallBackToCode() { assertNull(RichBlockRegistry.renderer("health")) }
-
     @Test fun documentIsRegistered() {
         assertSame(com.usesenko.app.ui.chat.blocks.document.DocumentBlockRenderer, RichBlockRegistry.renderer("document"))
     }

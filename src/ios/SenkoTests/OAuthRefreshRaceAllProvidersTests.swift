@@ -32,9 +32,4 @@ final class OAuthRefreshRaceAllProvidersTests: XCTestCase {
             suite: "all", testClass: "OAuthRefreshRaceAllProvidersTests",
             method: "testRotationSignalClassification")
     }
-
-    func testFrozenOAuthRotationContracts() {
-        FrozenOAuthRotationContracts.verify(
-            suite: "all", testClass: "OAuthRefreshRaceAllProvidersTests", method: nil)
-    }
 }

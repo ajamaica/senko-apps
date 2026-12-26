@@ -78,8 +78,8 @@ final class AgentLiveActivityManager {
     static let userAudioToggleSource = "liveActivityToggle"
     /// Source string of a foreground return; the only source that renews.
     static let foregroundReturnSource = "scenePhase.active"
-    static let foregroundThrottle: TimeInterval = 3
-    static let backgroundThrottle: TimeInterval = 5
+    static var foregroundThrottle: TimeInterval = 3
+    static var backgroundThrottle: TimeInterval = 5
     static let renewSpacing: TimeInterval = 5
     static let renewRetryDelay: TimeInterval = 0.5
 

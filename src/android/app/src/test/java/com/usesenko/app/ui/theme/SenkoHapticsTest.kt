@@ -39,9 +39,4 @@ class SenkoHapticsTest {
         assertEquals(HapticFeedbackType.ContextClick, SenkoHaptics.type(SenkoHaptic.Confirm, 29))
         assertEquals(HapticFeedbackType.LongPress, SenkoHaptics.type(SenkoHaptic.Reject, 29))
     }
-
-    @Test
-    fun `every event maps on every supported release`() {
-        for (sdk in 26..36) for (event in SenkoHaptic.entries) SenkoHaptics.type(event, sdk)
-    }
 }

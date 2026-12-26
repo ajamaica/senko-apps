@@ -358,12 +358,16 @@ struct ChatTransientNote: ViewModifier {
     let notice: String?
     let onExpire: (String) -> Void
 
+    /// How long a notice stays before it clears itself.
+    @MainActor static var lifetimeMilliseconds: UInt64 = 4000
+
     func body(content: Content) -> some View {
-        content
+        let lifetime = Self.lifetimeMilliseconds
+        return content
             .task(id: notice) {
                 guard let shown = notice else { return }
-                SenkoPassingNote.show(shown, systemImage: "info.circle", duration: .milliseconds(4000))
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
+                SenkoPassingNote.show(shown, systemImage: "info.circle", duration: .milliseconds(lifetime))
+                try? await Task.sleep(nanoseconds: lifetime * 1_000_000)
                 guard !Task.isCancelled else { return }
                 onExpire(shown)
             }

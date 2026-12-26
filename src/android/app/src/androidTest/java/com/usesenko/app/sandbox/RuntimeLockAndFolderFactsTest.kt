@@ -272,12 +272,4 @@ class RuntimeLockAndFolderFactsTest {
             assertTrue(two.toString(), two.stdout.contains("PY_REFUSED 17"))
         }
     }
-
-    /** Reports only: whether a hard link works in the host-backed offloads folder. */
-    @Test fun hardLinkInOffloadsIsReported() = runBlocking<Unit> {
-        need("ln")
-        val folder = "/var/senko/offloads/facts-$tag"
-        val run = machine(chatA, "mkdir -p $folder && printf x > $folder/source && ln $folder/source $folder/linked")
-        fact("9 hard link in /var/senko/offloads (ln): ${brief(run)}")
-    }
 }

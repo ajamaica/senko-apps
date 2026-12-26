@@ -37,6 +37,8 @@ final class BrowserUseManager: NSObject, ObservableObject {
     /// `scroll_and_collect` and `wait_for_dom_stable` (both stay under the
     /// pool's 300 s dead ceiling).
     static var longActionDeadline: TimeInterval = 240
+    /// Pause between the post-action settle's DOM polls, in milliseconds.
+    static var settlePollMilliseconds = 500
     /// Tallest full-page screenshot, in CSS px.
     static let fullPageHeightCap = 32_768
     /// Schemes a web view may navigate to; anything else is cancelled (§3.7).

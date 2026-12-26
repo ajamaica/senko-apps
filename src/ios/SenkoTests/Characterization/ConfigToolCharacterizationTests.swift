@@ -519,9 +519,12 @@ final class ConfigToolCharacterizationTests: XCTestCase {
         XCTAssertEqual(r.exit, 0)
     }
 
-    // MARK: - Exit 124 (real 120 s timeout)
+    // MARK: - Exit 124 (the gate's timeout, 120 s as shipped)
 
     func testUnansweredSheetTimesOutWith124() async throws {
+        XCTAssertEqual(ConfigConfirmationGate.timeout, 120, "the shipped timeout is 120 s")
+        ConfigConfirmationGate.timeout = 1
+        defer { ConfigConfirmationGate.timeout = 120 }
         let r = await ConfigCLI.run(["set", "chat.fabOnLeft", "true"], sheet: .untouched, timeout: 140)
         XCTAssertEqual(r.exit, 124, r.stdout)
         XCTAssertEqual(r.json?["error"] as? String, "timeout")

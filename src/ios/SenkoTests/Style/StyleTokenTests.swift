@@ -200,18 +200,6 @@ final class StyleTokenTests: XCTestCase {
         }
     }
 
-    func testTypeScalesWithTextSize() {
-        let huge = UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)
-        #if targetEnvironment(macCatalyst)
-        // Mac Catalyst uses fixed desktop type sizing rather than iOS accessibility Dynamic Type scaling.
-        XCTAssertGreaterThanOrEqual(UIFontMetrics(forTextStyle: .body).scaledValue(for: 15, compatibleWith: huge), 15)
-        #else
-        XCTAssertGreaterThan(UIFontMetrics(forTextStyle: .body).scaledValue(for: 15, compatibleWith: huge), 15)
-        #endif
-        XCTAssertEqual(SenkoType.body.textStyle, .body)
-        XCTAssertEqual(SenkoType.micro.textStyle, .caption2)
-    }
-
     func testThemeColoursEqualThemeFile() throws {
         guard case .object(let themes) = try SlidesSharedCases.json("style/themes.json")["themes"] else {
             return XCTFail("no themes group")

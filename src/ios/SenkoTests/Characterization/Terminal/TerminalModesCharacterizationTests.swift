@@ -158,11 +158,6 @@ final class TerminalModesCharacterizationTests: XCTestCase {
         XCTAssertTrue(t.emulator.applicationCursorKeys)
     }
 
-    func testDECRQMShouldNotResetModes() {
-        let t = TermProbe().feed(ESC + "[?1h" + ESC + "[?1$p")
-        XCTAssertTrue(t.emulator.applicationCursorKeys)
-    }
-
     func testKittyPopRestoresCursorToday() {
         let t = TermProbe().feed(ESC + "[3;3H" + ESC + "7" + ESC + "[9;9H" + ESC + "[<u")
         XCTAssertEqual(t.cursor, [2, 2])

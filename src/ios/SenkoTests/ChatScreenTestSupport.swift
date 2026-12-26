@@ -70,6 +70,7 @@ final class ChatScreenHost {
             XCTFail("no window scene: call waitForScene() first")
             return UIWindow()
         }
+        dismissForeignKeyboard(in: scene)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         window.overrideUserInterfaceStyle = .light
@@ -78,6 +79,37 @@ final class ChatScreenHost {
         windows.append(window)
         settle(window, seconds)
         return window
+    }
+
+    /// The app's own chat can be holding the keyboard when a test starts, and
+    /// a window hosted while it is up keeps the keyboard's safe area inset.
+    /// Text input focused outside this host's windows is resigned, and the
+    /// keyboard has to be reported hidden before the window is made.
+    private func dismissForeignKeyboard(in scene: UIWindowScene) {
+        func firstResponder(in view: UIView) -> UIView? {
+            if view.isFirstResponder { return view }
+            for subview in view.subviews {
+                if let found = firstResponder(in: subview) { return found }
+            }
+            return nil
+        }
+        var held: UIView?
+        for candidate in scene.windows where !windows.contains(where: { $0 === candidate }) {
+            if let found = firstResponder(in: candidate) {
+                held = found
+                break
+            }
+        }
+        guard let held, held is UIKeyInput else { return }
+        let watch = KeyboardWatch()
+        NotificationCenter.default.addObserver(watch, selector: #selector(KeyboardWatch.didHide(_:)),
+                                               name: UIResponder.keyboardDidHideNotification, object: nil)
+        defer { NotificationCenter.default.removeObserver(watch) }
+        held.resignFirstResponder()
+        let end = Date().addingTimeInterval(2)
+        while !watch.hidden && Date() < end {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        }
     }
 
     func settle(_ window: UIWindow, _ seconds: TimeInterval = 0.4) {
@@ -261,6 +293,14 @@ final class ChatScreenHost {
             + " category=\(UIApplication.shared.preferredContentSizeCategory.rawValue)"
             + " mono=\(f(sample.width))x\(f(sample.height)) headline=\(f(headline.width))"
             + " lang=\(Locale.preferredLanguages.first ?? "-")"
+    }
+}
+
+private final class KeyboardWatch: NSObject {
+    var hidden = false
+
+    @objc func didHide(_ notification: Notification) {
+        hidden = true
     }
 }
 

@@ -40,13 +40,30 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    /// Lets main-actor work (SwiftUI updates, tasks hopping back) run, then captures.
-    private func view(_ window: UIWindow) async -> String {
+    /// Lets main-actor work (SwiftUI updates, tasks hopping back) run, then captures;
+    /// the capture itself walks the tree until it stops changing.
+    private func view(_ window: UIWindow, pause: TimeInterval = 0.05, settle: TimeInterval = 0.1) async -> String {
         for _ in 0..<3 {
-            try? await Task.sleep(nanoseconds: 300_000_000)
-            host.settle(window, 0.2)
+            try? await Task.sleep(nanoseconds: UInt64(pause * 1_000_000_000))
+            host.settle(window, settle)
         }
         return transcript(window)
+    }
+
+    private static func hasScrollView(_ view: UIView) -> Bool {
+        view is UIScrollView || view.subviews.contains { hasScrollView($0) }
+    }
+
+    /// Hosts an export preview and waits until its spinner has given way to
+    /// the scrolling content (the file is read off the main thread).
+    private func hostExport(_ sheet: ExportPreviewSheet) async -> UIWindow {
+        let window = host.host(sheet, settleFor: 0.1)
+        let deadline = Date().addingTimeInterval(2.5)
+        while !Self.hasScrollView(window), Date() < deadline {
+            try? await Task.sleep(nanoseconds: 20_000_000)
+            host.settle(window, 0.05)
+        }
+        return window
     }
 
     private func transcript(_ window: UIWindow) -> String {
@@ -67,13 +84,13 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         try await host.waitForScene()
     }
 
-    private func tap(_ label: String, in window: UIWindow) {
+    private func tap(_ label: String, in window: UIWindow, settle: TimeInterval = 0.2) {
         _ = host.dump(window)
         let all = host.nodes(in: window)
         guard let node = all.first(where: { $0.label == label && $0.traits.contains(.button) }) ?? all.first(where: { $0.label == label })
         else { return XCTFail("no \(label)") }
         _ = node.object.accessibilityActivate()
-        host.settle(window, 0.6)
+        host.settle(window, settle)
     }
 
     private func field(_ window: UIWindow) -> UITextField? {
@@ -117,7 +134,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         for (label, info, loading) in cases {
             try await reset()
             log = []
-            let window = host.host(DeleteProbe(info: info, loading: loading, record: record))
+            let window = host.host(DeleteProbe(info: info, loading: loading, record: record), settleFor: 0.2)
             lines.append("== \(label)\n" + (await view(window)))
             tap("Delete", in: window)
             lines.append("tapped Delete: \(log)")
@@ -127,14 +144,14 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
                                       artifacts: [Self.artifact("trip", files: 2), Self.artifact("a.png", folder: "attachments")])
         try await reset()
         log = []
-        var window = host.host(DeleteProbe(info: ticks, loading: false, record: record))
+        var window = host.host(DeleteProbe(info: ticks, loading: false, record: record), settleFor: 0.2)
         tap("trip, 2 files · 2 KB", in: window)
         lines.append("== ticked trip\n" + (await view(window)))
         tap("Delete", in: window)
         lines.append("tapped Delete: \(log)")
         try await reset()
         log = []
-        window = host.host(DeleteProbe(info: ticks, loading: false, record: record))
+        window = host.host(DeleteProbe(info: ticks, loading: false, record: record), settleFor: 0.2)
         tap("Delete all", in: window)
         lines.append("== delete all\n" + (await view(window)))
         tap("Delete", in: window)
@@ -145,12 +162,12 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         log = []
         let session = ChatSession(id: "s1", title: "  Old title ", category: "code", modelId: "m", createdAt: .distantPast, updatedAt: .distantPast)
         window = host.host(NavigationStack { SessionEditSheet(session: session) { [weak self] in self?.log.append("save(\($0.debugDescription), \($1.debugDescription))") } })
-        lines.append("== rename\n" + (await view(window)) + "\nfield=\(field(window)?.text.debugDescription ?? "nil")")
+        lines.append("== rename\n" + (await view(window, pause: 0.3, settle: 0.2)) + "\nfield=\(field(window)?.text.debugDescription ?? "nil")")
         if let f = field(window) { f.text = ""; f.sendActions(for: .editingChanged); f.insertText("   "); host.settle(window, 0.4) }
-        lines.append("== blank\n" + (await view(window)))
-        tap("Save", in: window)
+        lines.append("== blank\n" + (await view(window, pause: 0.3, settle: 0.2)))
+        tap("Save", in: window, settle: 0.6)
         if let f = field(window) { f.text = ""; f.sendActions(for: .editingChanged); f.insertText("  New name  "); host.settle(window, 0.4) }
-        tap("Save", in: window)
+        tap("Save", in: window, settle: 0.6)
         lines.append("saved: \(log)")
         XCTAssertEqual(lines.joined(separator: "\n"), Self.deleteGolden, "golden delete")
     }
@@ -184,7 +201,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         ]
         for (label, file, preview, summary) in cases {
             try await reset()
-            let window = host.host(ExportPreviewSheet(fileURL: file, previewURL: preview, summary: summary), settleFor: 1.0)
+            let window = await hostExport(ExportPreviewSheet(fileURL: file, previewURL: preview, summary: summary))
             let dump = (await view(window)).components(separatedBy: "\n").map { line -> String in
                 line.count > 160 ? String(line.prefix(80)) + "…(\(line.count) chars, ends \(String(line.suffix(20)).debugDescription))" : line
             }.joined(separator: "\n")
@@ -192,11 +209,14 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         }
         try await reset()
         UIPasteboard.general.string = "before"
-        let window = host.host(ExportPreviewSheet(fileURL: zip, previewURL: text, summary: nil), settleFor: 1.0)
+        let window = await hostExport(ExportPreviewSheet(fileURL: zip, previewURL: text, summary: nil))
         tap("Copy", in: window)
         lines.append("copied: \(UIPasteboard.general.string.debugDescription)\n" + transcript(window).components(separatedBy: "\n").filter { $0.contains("Cop") }.joined(separator: "\n"))
-        try? await Task.sleep(nanoseconds: 1_800_000_000)
-        host.settle(window, 0.3)
+        let resetBy = Date().addingTimeInterval(2.1)
+        while host.node("Copy", in: window) == nil, Date() < resetBy {
+            try? await Task.sleep(nanoseconds: 50_000_000)
+            host.settle(window, 0.05)
+        }
         lines.append("after 1.8s: " + (await view(window)).components(separatedBy: "\n").filter { $0.contains("Cop") }.joined(separator: "\n"))
         XCTAssertEqual(lines.joined(separator: "\n"), Self.exportGolden, "golden export")
     }
@@ -205,7 +225,7 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
 
     func testPreferencesEraseAndBanner() async throws {
         var lines: [String] = []
-        let prefs = host.host(NavigationStack { ChatPreferencesSettingsView() }, height: 1600)
+        let prefs = host.host(NavigationStack { ChatPreferencesSettingsView() }, height: 1600, settleFor: 0.2)
         lines.append("== preferences\n" + (await view(prefs)))
         _ = host.dump(prefs)
         if let toggle = host.nodes(in: prefs).first(where: { $0.label == "Group new chats" }) {
@@ -214,16 +234,16 @@ final class SessionSheetsCharacterisationTests: XCTestCase {
         }
         lines.append("auto-grouping stored: \(UserDefaults.standard.bool(forKey: "autoGroupingEnabled"))")
         try await reset()
-        let erase = host.host(NavigationStack { SenkoEraseLocalConversationsView() }, height: 1200)
+        let erase = host.host(NavigationStack { SenkoEraseLocalConversationsView() }, height: 1200, settleFor: 0.2)
         lines.append("== erase, sync off, idle\n" + (await view(erase)))
         try await reset()
         UserDefaults.standard.set(true, forKey: "cloudSync.v2.enabled")
-        let erasingWithSync = host.host(NavigationStack { SenkoEraseLocalConversationsView() }, height: 1200)
+        let erasingWithSync = host.host(NavigationStack { SenkoEraseLocalConversationsView() }, height: 1200, settleFor: 0.2)
         lines.append("== erase, sync on\n" + (await view(erasingWithSync)))
         UserDefaults.standard.set(false, forKey: "cloudSync.v2.enabled")
         try await reset()
         SessionActivityTracker.shared.setActive("cv2b-running", source: "test")
-        let erasingBusy = host.host(NavigationStack { SenkoEraseLocalConversationsView() }, height: 1200)
+        let erasingBusy = host.host(NavigationStack { SenkoEraseLocalConversationsView() }, height: 1200, settleFor: 0.2)
         lines.append("== erase, a task running\n" + (await view(erasingBusy)))
         SessionActivityTracker.shared.setInactive("cv2b-running", source: "test")
         try await reset()

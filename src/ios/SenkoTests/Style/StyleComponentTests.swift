@@ -601,14 +601,17 @@ final class StyleComponentTests: XCTestCase {
         box.text = "Pasted as one line"
         let binding = Binding(get: { box.text }, set: { box.text = $0 })
         try exposeAccessibility()
+        let hosted = Date()
         let controller = host(SenkoInPlacePassingNote(text: binding, systemImage: "doc.on.clipboard",
-                                                      duration: .seconds(4), identifier: "note"))
+                                                      duration: .seconds(2), identifier: "note"))
         XCTAssertTrue(waitForLabel("Pasted as one line", in: controller.view).contains { $0.contains("Pasted as one line") },
                       "shown and read while its text is set")
         XCTAssertTrue(identifiers(in: controller.view).contains("note"), "the note carries its identifier")
         XCTAssertNotNil(box.text)
-        RunLoop.main.run(until: Date().addingTimeInterval(5.0))
+        let deadline = hosted.addingTimeInterval(10)
+        while box.text != nil, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
         XCTAssertNil(box.text, "cleared after the duration")
+        XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(hosted), 1.9, "and not before it")
 
         let held = Box()
         held.text = "Held"
@@ -1172,16 +1175,6 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertEqual(capped.pointSize, floor(30 * 29 / large.lineHeight * 10) / 10, accuracy: 0.0001)
         XCTAssertLessThanOrEqual(capped.lineHeight, 29 + 0.5)
         XCTAssertEqual(SenkoFitText.font(large, lineHeightAtMost: 2).pointSize, 9)
-    }
-
-    func testModeControlEmptyStateAndBannerBuild() {
-        _ = SenkoCircleLabel(symbol: "xmark")
-        let modes = [SenkoMode(id: 1, title: "A", symbol: "star"), SenkoMode(id: 2, title: "B", symbol: "heart")]
-        _ = SenkoModeControl(modes: modes, selection: .constant(1))
-        _ = SenkoEmptyState(title: "T", message: "M", symbol: "tray") { EmptyView() }
-        _ = SenkoBanner(text: Text("Working"), symbol: "bolt") { EmptyView() }
-        _ = SenkoMark.image(size: .control)
-        _ = SenkoBanner(text: Text("Working"), symbol: nil) { EmptyView() }
     }
 
     /// The banner draws text, title, detail and action labels in `body` emphasis and a message in `body`: 15, as

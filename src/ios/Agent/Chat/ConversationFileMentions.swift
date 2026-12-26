@@ -13,6 +13,7 @@ final class FileMentionIndex: ObservableObject {
     private var requestedSession: String?
     private var activeScan: FileMentionScanCancellation?
     private var accumulator = FileMentionScanSnapshot()
+    var now: () -> Date = { Date() }
 
     private init() {}
 
@@ -22,7 +23,7 @@ final class FileMentionIndex: ObservableObject {
 
     func refreshIfNeeded(sessionId: String?) {
         if !entries.isEmpty, requestedSession == sessionId,
-           let requestedAt, Date().timeIntervalSince(requestedAt) < 30 { return }
+           let requestedAt, now().timeIntervalSince(requestedAt) < 30 { return }
         forceRefresh(sessionId: sessionId, keepingEntries: true)
     }
 
@@ -36,7 +37,7 @@ final class FileMentionIndex: ObservableObject {
         activeScan?.cancel()
         let ticket = FileMentionScanCancellation()
         activeScan = ticket
-        requestedAt = Date()
+        requestedAt = now()
         requestedSession = sessionId
         if !keepingEntries || !sameSession { entries = [] }
         accumulator = FileMentionScanSnapshot()

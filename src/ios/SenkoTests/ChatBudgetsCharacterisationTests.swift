@@ -114,6 +114,8 @@ final class ChatBudgetsCharacterisationTests: XCTestCase {
         // The plan is run more than once: dropped images are matched by object identity.
         for round in 1...3 {
             let vm = AIChatViewModel()
+            // The 25 MB budget of every model but Senko's own, whichever model the test host has set up.
+            vm.forcesNoModel = true
             let budgeted = vm.applyRequestImageBudget(history())
             transcript += "## round \(round)\n\(describe(budgeted))\nspilled: \(files(under: scratchSession))\n"
         }

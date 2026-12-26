@@ -25,7 +25,8 @@
     "%lld sheets",
     "Cell %@",
     "Column %@",
-    "Row %@"
+    "Row %@",
+    "Objective: %@"
   ],
   "terms": {
     "Done": {

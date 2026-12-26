@@ -92,8 +92,9 @@ final class SettingsHolesTests: XCTestCase {
             applyLanguage: { events.log.append("apply:\($0 ?? "nil")") })
     }
 
-    private func appearance(_ adapter: AppearanceSettingsAdapter, width: CGFloat = 390, height: CGFloat = 1500) -> UIWindow {
-        host.host(NavigationStack { AppearanceSettingsView(adapter: adapter) }, width: width, height: height, settleFor: 1.0)
+    private func appearance(_ adapter: AppearanceSettingsAdapter, width: CGFloat = 390, height: CGFloat = 1500,
+                            settleFor seconds: TimeInterval = 1.0) -> UIWindow {
+        host.host(NavigationStack { AppearanceSettingsView(adapter: adapter) }, width: width, height: height, settleFor: seconds)
     }
 
     private func nodes(_ window: UIWindow) -> [ChatScreenHost.Node] {
@@ -212,10 +213,25 @@ final class SettingsHolesTests: XCTestCase {
         let window = appearance(adapter(defaults, fonts: fonts))
         for (index, (level, name)) in Self.levels.enumerated() {
             fonts.chatInputScale = level
-            host.settle(window, 0.4)
-            XCTAssertEqual(sliders(window).first?.value, name)
-            let smaller = try XCTUnwrap(buttons("Decrease text size", window).first)
-            let larger = try XCTUnwrap(buttons("Increase text size", window).first)
+            host.settle(window, 0.05)
+            // One walk of the screen serves the three lookups; it is repeated until the row shows the new level.
+            var all: [ChatScreenHost.Node] = []
+            func slider() -> ChatScreenHost.Node? {
+                all.first { $0.traits.contains(.adjustable) && Self.fontRows.contains($0.label) }
+            }
+            func button(_ label: String) -> ChatScreenHost.Node? {
+                all.first { $0.label == label && $0.traits.contains(.button) }
+            }
+            _ = wait(window) {
+                all = self.nodes(window)
+                guard let shown = slider(), let smaller = button("Decrease text size"),
+                      let larger = button("Increase text size") else { return false }
+                let smallerOff = smaller.traits.contains(.notEnabled), largerOff = larger.traits.contains(.notEnabled)
+                return shown.value == name && smallerOff == (index == 0) && largerOff == (index == Self.levels.count - 1)
+            }
+            XCTAssertEqual(slider()?.value, name)
+            let smaller = try XCTUnwrap(button("Decrease text size"))
+            let larger = try XCTUnwrap(button("Increase text size"))
             XCTAssertEqual(smaller.traits.contains(.notEnabled), index == 0, name)
             XCTAssertEqual(larger.traits.contains(.notEnabled), index == Self.levels.count - 1, name)
         }
@@ -230,11 +246,20 @@ final class SettingsHolesTests: XCTestCase {
         let defaults = suite()
         let fonts = FontSettings(defaults: defaults, notificationCenter: NotificationCenter(), systemCategory: .large)
         let window = appearance(adapter(defaults, fonts: fonts))
-        func control() throws -> NSObject { try XCTUnwrap(sliders(window).last).object }
+        /// The control once the screen shows the level the model holds, so its action starts from that level.
+        func control() throws -> NSObject {
+            let name = Self.levels.first { $0.0 == fonts.appBaseScale }?.1
+            var node: ChatScreenHost.Node?
+            _ = wait(window) {
+                node = self.sliders(window).last
+                return node?.value == name
+            }
+            return try XCTUnwrap(node).object
+        }
         var seen: [FontScaleLevel] = []
         for _ in 0..<5 {
             try control().accessibilityIncrement()
-            host.settle(window, 0.3)
+            host.settle(window, 0.05)
             seen.append(fonts.appBaseScale)
         }
         XCTAssertEqual(seen, [.medium, .large, .extraLarge, .extraLarge, .extraLarge])
@@ -242,7 +267,7 @@ final class SettingsHolesTests: XCTestCase {
         seen = []
         for _ in 0..<7 {
             try control().accessibilityDecrement()
-            host.settle(window, 0.3)
+            host.settle(window, 0.05)
             seen.append(fonts.appBaseScale)
         }
         XCTAssertEqual(seen, [.large, .medium, .default, .small, .xSmall, .xSmall, .xSmall])
@@ -311,7 +336,11 @@ final class SettingsHolesTests: XCTestCase {
     func testH1_TheIconChoicesKeepTheirNamesHintsAndOrder() throws {
         let events = Events()
         let window = appearance(adapter(suite(), events: events, icon: { "AppIcon-Dark" }))
-        let choices = nodes(window).filter { ["Senko", "Light", "Dark"].contains($0.label) && $0.traits.contains(.button) && !($0.object is UIView) }
+        // The colour theme tiles above the icons include one named "Senko" too.
+        let choices = nodes(window).filter {
+            ["Senko", "Light", "Dark"].contains($0.label) && $0.traits.contains(.button) && !($0.object is UIView)
+                && !$0.identifier.hasPrefix("appearance.colorTheme.")
+        }
         XCTAssertEqual(choices.map(\.label), ["Senko", "Light", "Dark"])
         XCTAssertEqual(choices.map { $0.object.accessibilityHint ?? "" }, ["Cat mascot", "Always light", "Always dark"])
         XCTAssertEqual(choices.map { $0.traits.contains(.selected) }, [false, false, true])
@@ -330,17 +359,26 @@ final class SettingsHolesTests: XCTestCase {
         let window = appearance(adapter(defaults, events: events), height: 1700)
         XCTAssertTrue(try languageRow(window).object.accessibilityActivate())
         XCTAssertTrue(wait(window) { self.languageButtons(window).count == Self.languages.count }, "the language page opens")
-        XCTAssertEqual(languageButtons(window).map { self.name(of: $0) }, Self.languages.map(\.name))
+        defaults.removeObject(forKey: "pendingSettingsReopen")
+        // The rows read for one check are the ones tapped next: nothing changes in between.
+        var rows = languageButtons(window)
+        XCTAssertEqual(rows.map { self.name(of: $0) }, Self.languages.map(\.name))
         for (index, language) in Self.languages.enumerated().reversed() {
             events.log = []
-            defaults.removeObject(forKey: "pendingSettingsReopen")
-            XCTAssertTrue(languageButtons(window)[index].object.accessibilityActivate())
+            let row = try XCTUnwrap(rows.indices.contains(index) ? rows[index] : nil, language.name)
+            XCTAssertTrue(row.object.accessibilityActivate())
             XCTAssertEqual(events.log, ["suspend", "apply:\(language.code.isEmpty ? "nil" : language.code)"], language.name)
             XCTAssertEqual(defaults.string(forKey: "appLanguage"), language.code, language.name)
             XCTAssertEqual(defaults.string(forKey: "pendingSettingsReopen"), "appearance")
-            host.settle(window, 0.3)
-            let ticked = languageButtons(window).filter { $0.label != self.name(of: $0) || $0.traits.contains(.selected) }
-            XCTAssertEqual(ticked.map { self.name(of: $0) }, [language.name], "the tick follows the stored code")
+            defaults.removeObject(forKey: "pendingSettingsReopen")
+            host.settle(window, 0.05)
+            var ticked: [String] = []
+            _ = wait(window) {
+                rows = self.languageButtons(window)
+                ticked = rows.filter { $0.label != self.name(of: $0) || $0.traits.contains(.selected) }.map { self.name(of: $0) }
+                return ticked == [language.name]
+            }
+            XCTAssertEqual(ticked, [language.name], "the tick follows the stored code")
         }
     }
 
@@ -358,8 +396,13 @@ final class SettingsHolesTests: XCTestCase {
         for (code, name) in [("", "System"), ("ja", "日本語"), ("pt-BR", "Português (Brasil)"), ("xx", "System")] {
             let defaults = suite()
             defaults.set(code, forKey: "appLanguage")
-            let window = appearance(adapter(defaults))
-            let row = try languageRow(window)
+            let window = appearance(adapter(defaults), settleFor: 0.2)
+            var found: ChatScreenHost.Node?
+            _ = wait(window) {
+                found = try? self.languageRow(window)
+                return found.map { ($0.label + " " + $0.value).contains(name) } ?? false
+            }
+            let row = try XCTUnwrap(found, "\(code): no Language row")
             XCTAssertTrue((row.label + " " + row.value).contains(name), "\(code): \(row.label) | \(row.value)")
         }
     }

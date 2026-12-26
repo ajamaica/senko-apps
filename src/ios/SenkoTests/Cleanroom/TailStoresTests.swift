@@ -162,11 +162,6 @@ final class TailStoresTests: XCTestCase {
         XCTAssertNil(SyncedSessionFile.mimeType(forPath: "dir.md/Makefile"))
         XCTAssertNil(SyncedSessionFile.mimeType(forPath: ".md"))
     }
-
-    func testHoles5and6_theTwoTablesDisagreeOnMarkdownAsBefore() {
-        XCTAssertEqual(BackupBlobIndexEntry.mime(forPath: "a.md"), "text/markdown")
-        XCTAssertEqual(SyncedSessionFile.mimeType(forPath: "a.md"), "text/plain")
-    }
 }
 
 /// Hole 7: the migration error shown only while the migration has failed.

@@ -93,26 +93,32 @@ final class GeminiWireCharacterizationTests: XCTestCase {
         let (a, _) = await send(p, messages: [LLMMessage(role: .user, content: "one")], system: nil, max: 10, temperature: nil)
         let (b, _) = await send(p, messages: [LLMMessage(role: .user, content: "two")], system: nil, max: 10, temperature: nil)
         CharGolden.assertEqual(a?.url ?? "", "https://cloudcode-pa.googleapis.com/v1internal:generateContent", "gemini-cloudcode-url")
+        let ja = a?.json ?? [:], jb = b?.json ?? [:]
+        let pid = ja["user_prompt_id"] as? String ?? ""
+        XCTAssertEqual(a?.header("Content-Length"), a.map { String($0.body.count) })
         // Client-Metadata is serialized from a dictionary, so its key order varies per launch.
+        // user_prompt_id is a random number written in hex without padding, so its
+        // length, and with it Content-Length, varies per request.
         let cloudHeaders = headerLines(a).split(separator: "\n").map { line -> String in
+            if line.hasPrefix("content-length: "), let length = Int(line.dropFirst("content-length: ".count)) {
+                return "content-length: \(length - pid.utf8.count) + user_prompt_id"
+            }
             guard line.hasPrefix("client-metadata: ") else { return String(line) }
             return "client-metadata: " + CharWire.canonical(data: Data(line.dropFirst("client-metadata: ".count).utf8))
         }.joined(separator: "\n")
         CharGolden.assertEqual(cloudHeaders, #"""
             authorization: Bearer g-token
             client-metadata: {"ideType":"GEMINI_CLI","platform":"DARWIN_ARM64","pluginType":"GEMINI"}
-            content-length: 273
+            content-length: 260 + user_prompt_id
             content-type: application/json
             user-agent: GeminiCLI/0.30.0/gemini-2.5-pro (darwin; arm64)
             """#, "gemini-cloudcode-headers")
-        let ja = a?.json ?? [:], jb = b?.json ?? [:]
         XCTAssertEqual(CharJSON.sortedKeys(ja), ["model", "project", "request", "user_prompt_id"])
         XCTAssertEqual(ja["project"] as? String, "P")
         XCTAssertEqual(ja["model"] as? String, "gemini-2.5-pro")
         let sa = (ja["request"] as? [String: Any])?["session_id"] as? String
         XCTAssertNotNil(sa)
         XCTAssertEqual(sa, (jb["request"] as? [String: Any])?["session_id"] as? String, "stable per provider instance")
-        let pid = ja["user_prompt_id"] as? String ?? ""
         XCTAssertNotNil(pid.range(of: "^[0-9a-f]{1,13}$", options: .regularExpression), pid)
     }
 

@@ -437,17 +437,22 @@ final class ChatMarkdownImageContractTests: XCTestCase {
         let attachment = image("senko://workspace/never.png", sessionId: session)
         let log = LoadLog()
         attachment.onLoad = { log.note() }
+        XCTAssertEqual(ImageAttachment.retryDelay, 1, "the app waits one second between tries")
+        // The same fifteen tries, a fifth of a second apart.
+        let wait: TimeInterval = 0.2
+        ImageAttachment.retryDelay = wait
+        defer { ImageAttachment.retryDelay = 1 }
         let start = Date()
         attachment.beginLoadingIfNeeded()
         XCTAssertTrue(MediaFixtures.spin(until: 40) { log.count > 0 })
         let elapsed = Date().timeIntervalSince(start)
-        XCTAssertGreaterThan(elapsed, 13.5, "fourteen waits of one second lie between the fifteen tries")
-        XCTAssertLessThan(elapsed, 30)
-        MediaFixtures.spin(1.5)
+        XCTAssertGreaterThan(elapsed, 13.5 * wait, "fourteen waits lie between the fifteen tries")
+        XCTAssertLessThan(elapsed, 30 * wait)
+        MediaFixtures.spin(1.5 * wait)
         XCTAssertEqual(log.count, 1)
         XCTAssertNil(attachment.loadedImage)
         attachment.beginLoadingIfNeeded()
-        MediaFixtures.spin(1.5)
+        MediaFixtures.spin(1.5 * wait)
         XCTAssertEqual(log.count, 1, "used up: later calls do nothing")
     }
 

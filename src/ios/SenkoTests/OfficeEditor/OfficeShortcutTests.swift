@@ -11,6 +11,7 @@ final class OfficeShortcutTests: XCTestCase {
     private var root: URL!
     private var store: DocumentStore!
     private var windows: [UIWindow] = []
+    private var documents: [String: Data] = [:]
 
     override func setUp() async throws {
         try requireEnglishStrings()
@@ -29,9 +30,19 @@ final class OfficeShortcutTests: XCTestCase {
     /// "Para one", "Para two", a 2 × 2 table (A B / C D) and an empty last paragraph.
     private static let fixture = "Para one\n\nPara two\n\n| A | B |\n|---|---|\n| C | D |\n\n"
 
+    /// The `.docx` made from `markdown`, built once per test: every editor a test opens on the same text starts
+    /// from the same bytes, each in a file of its own.
+    private func document(_ markdown: String) async throws -> Data {
+        if let built = documents[markdown] { return built }
+        let built = try await WordCraftTestEditor.docx(markdown: markdown)
+        documents[markdown] = built
+        return built
+    }
+
     /// `markdown` in the editor, its page shown and focused.
     private func open(_ markdown: String) async throws -> (OfficeEditorModel, DocsCanvasView) {
-        let model = try await WordCraftTestEditor.open(markdown, store: store)
+        let url = try store.create(title: "Doc", template: try await document(markdown))
+        let model = try await WordCraftTestEditor.open(url, store: store)
         let (window, canvas) = WordCraftTestEditor.showCanvas(model)
         windows.append(window)
         XCTAssertTrue(canvas.becomeFirstResponder())

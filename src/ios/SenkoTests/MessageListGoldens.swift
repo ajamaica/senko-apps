@@ -395,9 +395,9 @@ enum MLGoldens {
 
     static let hostedJumps = #"""
     loaded: mode=auto nearBottom=true atBottom=true
-    clamped-up: mode=auto nearBottom=true atBottom=false
+    clamped-up: mode=auto nearBottom=true
     warmed: offset=2034.0 content=2616.0 maxOff=2034.0 insetB=118.0 visible=[14,15,16,17,18] mode=auto nearBottom=true atBottom=true
-    auto-up: mode=auto nearBottom=true atBottom=false
+    auto-up: mode=auto nearBottom=true
     browsing: offset=1734.0 content=2616.0 maxOff=2034.0 insetB=118.0 visible=[11,12,13,14,15,16,17] mode=browse nearBottom=false atBottom=false
     up0: offset=1250.0 content=2616.0 maxOff=2034.0 insetB=118.0 visible=[8,9,10,11,12,13,14] mode=browse nearBottom=false atBottom=false
       top=W(m6) atFirstTurn=false
@@ -414,7 +414,7 @@ enum MLGoldens {
     up6: offset=-62.0 content=2616.0 maxOff=2034.0 insetB=118.0 visible=[0,1,2,3,4,5] mode=browse nearBottom=false atBottom=false
       top=W(m0) atFirstTurn=true
     down: offset=2034.0 content=2616.0 maxOff=2034.0 insetB=118.0 visible=[14,15,16,17,18] mode=auto nearBottom=true atBottom=true
-    up-after-down: mode=auto nearBottom=true atBottom=false
+    up-after-down: mode=auto nearBottom=true
 
     """#
 

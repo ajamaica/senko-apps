@@ -34,6 +34,9 @@ import CryptoKit
         _ = try write(AIChatViewModel.senkoBrowserPersistentDir(for: h.sid), "excluded-browser.jpg")
         _ = try write(AIChatViewModel.senkoWorkspacePersistentDir(for: second), "b.txt")
         let index = FileMentionIndex.shared
+        var elapsed: TimeInterval = 0
+        index.now = { Date().addingTimeInterval(elapsed) }
+        defer { index.now = { Date() } }
         var records: [[String: Any]] = []
         func capture(_ stage: String) {
             let entries: [[String: Any]] = index.entries.filter { $0.linuxPath.contains(tag) }.sorted { $0.linuxPath < $1.linuxPath }.map {
@@ -55,7 +58,7 @@ import CryptoKit
         _ = try write(AIChatViewModel.senkoWorkspacePersistentDir(for: h.sid), "new.txt")
         index.refreshIfNeeded(sessionId: h.sid)
         capture("fresh-cache-kept")
-        try await Task.sleep(nanoseconds: 31_000_000_000)
+        elapsed += 31
         index.refreshIfNeeded(sessionId: h.sid)
         capture("expired-cache-keeps-visible-rows")
         await settle()

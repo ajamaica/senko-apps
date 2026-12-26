@@ -51,20 +51,26 @@ workflows:
     - restore-spm-cache@3: {}
   run_tests:
     summary: Build real simulator dependencies and run the Senko unit tests.
-    description: The UI tests are compiled here but run in run_ui_tests, which takes well
-      over an hour on one simulator.
+    description: One build, then the unit tests split over two simulators that run
+      at the same time (scripts/ci/ios_unit_tests.py). A failed test is tried up
+      to three times; one that passed only on a retry is listed at the end of the
+      log. The UI tests run in run_ui_tests, which takes well over an hour.
     before_run:
     - _checkout
     - _prepare_simulator
     steps:
-    - xcode-test@6:
+    - script@1:
+        title: Build and run the unit tests on two simulators
         inputs:
-        - project_path: $BITRISE_PROJECT_PATH
-        - scheme: $BITRISE_SCHEME
-        - destination: platform=iOS Simulator,name=Bitrise iOS default,OS=latest
-        - xcodebuild_options: -parallel-testing-enabled NO -collect-test-diagnostics never -only-testing:SenkoTests
-        - test_repetition_mode: none
-        - cache_level: none
+        - content: |-
+            #!/bin/bash
+            set -euo pipefail
+            status=0
+            python3 scripts/ci/ios_unit_tests.py --shards 2 \
+              --simulator "Bitrise iOS default" \
+              --output "$BITRISE_SOURCE_DIR/build/ios-unit-tests" || status=$?
+            cp "$BITRISE_SOURCE_DIR"/build/ios-unit-tests/shard-*.log "$BITRISE_DEPLOY_DIR"/ 2>/dev/null || true
+            exit "$status"
     after_run:
     - _report_tests
     # Only PRs that touch iOS code, shared assets, or CI tooling; the other

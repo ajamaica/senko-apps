@@ -12,9 +12,18 @@ final class BackgroundCharacterisationTests: XCTestCase {
     private var posted: [String] = []
     private var savedNotifier: ((String, String, String, Bool, Bool) -> Void)!
     private var savedActive: String?
+    private var savedFinisher: ((String, String, Bool) async -> Void)!
+    /// How many runs' ends have got past their Live Activity step (the step before the notification).
+    private var finisherRuns = 0
 
     override func setUp() async throws {
         savedNotifier = AIChatViewModel.completionNotifier
+        savedFinisher = AIChatViewModel.liveActivityFinisher
+        let finisher = AIChatViewModel.liveActivityFinisher
+        AIChatViewModel.liveActivityFinisher = { [weak self] sid, summary, othersRunning in
+            await finisher(sid, summary, othersRunning)
+            await MainActor.run { self?.finisherRuns += 1 }
+        }
         savedActive = AIChatViewModel.activeSessionId
         AIChatViewModel.activeSessionId = "someone-else"
         AIChatViewModel.completionNotifier = { [weak self] title, summary, _, isError, wasBackground in
@@ -26,6 +35,7 @@ final class BackgroundCharacterisationTests: XCTestCase {
 
     override func tearDown() async throws {
         AIChatViewModel.completionNotifier = savedNotifier
+        AIChatViewModel.liveActivityFinisher = savedFinisher
         AIChatViewModel.activeSessionId = savedActive
         if let h {
             h.vm.endBackgroundProcessing()
@@ -63,10 +73,15 @@ final class BackgroundCharacterisationTests: XCTestCase {
         if begin { vm.beginBackgroundProcessing() }
         let began = vm.backgroundTaskID != .invalid
         let live = AIChatViewModel.liveBackgroundTaskCount
+        let ran = finisherRuns
         vm.endBackgroundProcessing()
         let liveAfter = AIChatViewModel.liveBackgroundTaskCount
-        _ = await h.waitUntil(timeout: 2) { !self.posted.isEmpty }
-        try? await Task.sleep(nanoseconds: 200_000_000)
+        // A run that posts is waited for; one that can't (no grant, so no end task; or suppressed, once its end
+        // task is past the Live Activity step) is given the store read the end task makes, then a settle.
+        let quiet = !began || suppress
+        _ = await h.waitUntil(timeout: 2) { !self.posted.isEmpty || (quiet && (!began || self.finisherRuns > ran)) }
+        _ = await ChatStore.shared.getSession(h.sid)
+        if posted.isEmpty { try? await Task.sleep(nanoseconds: 200_000_000) }
         var out = posted.isEmpty ? "not posted" : posted.joined(separator: " | ")
         out += " began=\(began) ended=\(vm.backgroundTaskID == .invalid) liveDelta=\(liveAfter - live)"
         out += " unread=\(unread) baseline=\(vm.lastBadgedAssistantTurnCount) suppress=\(vm.suppressGeneralCompletionNotification)"

@@ -332,20 +332,30 @@ final class ChatScreenCharacterisationTests: XCTestCase {
     /// Fixed after the rewrite (known bug 1 of chat-screens-holes.md): a notice that replaces another gets its
     /// own 4 s and then goes.
     func testReplacedTransientNoticeIsClearedAfterItsOwnFourSeconds() {
+        // The same timeline on a shorter lifetime; the 4 s itself is pinned by ChatScreensHolesTests' H33.
+        let fullLifetime = ChatTransientNote.lifetimeMilliseconds
+        ChatTransientNote.lifetimeMilliseconds = 1500
+        defer { ChatTransientNote.lifetimeMilliseconds = fullLifetime }
         let (id, vm) = viewModel()
         vm.messages = Self.conversation(turns: 1)
         let window = open(id)
         vm.transientNotice = "first"
-        host.settle(window, 2.0)
+        host.settle(window, 0.75)
         vm.transientNotice = "second"
-        host.settle(window, 2.6)
+        host.settle(window, 1.0)
         XCTAssertEqual(vm.transientNotice, "second", "the first notice's timer does not take the second one away")
-        host.settle(window, 2.0)
-        XCTAssertNil(vm.transientNotice, "the second notice goes 4 s after it appeared")
+        settle(window, upTo: 10) { vm.transientNotice == nil }
+        XCTAssertNil(vm.transientNotice, "the second notice goes one lifetime after it appeared")
         vm.transientNotice = nil
         host.settle(window, 0.3)
         vm.transientNotice = "alone"
-        host.settle(window, 4.6)
+        settle(window, upTo: 10) { vm.transientNotice == nil }
         XCTAssertNil(vm.transientNotice)
+    }
+
+    /// Runs the window until `done` holds, or `seconds` pass.
+    private func settle(_ window: UIWindow, upTo seconds: TimeInterval, until done: () -> Bool) {
+        let end = Date().addingTimeInterval(seconds)
+        while !done(), Date() < end { host.settle(window, 0.05) }
     }
 }

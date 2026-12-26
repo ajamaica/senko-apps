@@ -15,11 +15,6 @@ class DisplayBitmapLimitsTest {
     private val cap = DisplayBitmapLimits.MAX_DISPLAY_EDGE_PX
 
     @Test
-    fun `the cap is at most 4096 pixels`() {
-        assertTrue(cap <= 4096)
-    }
-
-    @Test
     fun `the cap is pinned at 4096 pixels`() {
         assertEquals(4096, cap)
     }

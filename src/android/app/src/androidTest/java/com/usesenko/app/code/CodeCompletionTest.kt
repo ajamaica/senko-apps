@@ -542,24 +542,6 @@ class CodeCompletionTest {
         assertTrue("p95 $p95 ms per keystroke", p95 < 16.0)
     }
 
-    /** The same keystrokes with no server (word completion, as before Phase 5's server path): the baseline figure. */
-    @Test fun typingWithoutServerBaseline() {
-        val model = h.workspace(mapOf("app.py" to "\n"), running = false)
-        h.caret(model, 0, 0)
-        val times = ArrayList<Long>()
-        for (c in "print_value_and_more_letters_x") {
-            Thread.sleep(200)
-            times += onMain {
-                val started = System.nanoTime()
-                model.perform(CodeCommand.Insert(c.toString()))
-                System.nanoTime() - started
-            }
-        }
-        times.sort()
-        val p95 = times[(times.size * 95 / 100).coerceAtMost(times.size - 1)] / 1e6
-        android.util.Log.i("CodeIntelPerf", "typingWithoutServer p95=%.2fms max=%.2fms n=%d".format(p95, times.last() / 1e6, times.size))
-    }
-
     /** A tab change that doesn't go through activate (a file opened for the first time, the active tab closed) closes the lists. */
     @Test fun openingAnotherFileClosesTheListAndItsKeys() {
         val model = h.workspace(seed + ("other.py" to "y = 2\n"))

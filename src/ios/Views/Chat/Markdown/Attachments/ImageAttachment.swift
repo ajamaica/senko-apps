@@ -34,10 +34,12 @@ final class ImageAttachment: NSTextAttachment, ChatScopedAttachment {
     /// Tells whether anything happened since a retry was scheduled.
     private var retryTicket = 0
 
+    /// How long a sandbox file that is not there yet is left alone before it is looked for again.
+    nonisolated(unsafe) static var retryDelay: TimeInterval = 1
+
     private enum Limits {
         /// How often one attachment may start a load before it stays as it is.
         static let starts = 15
-        static let retryDelay: TimeInterval = 1
         /// Room around the picture, for its shadow: 6 on each side.
         static let margin: CGFloat = 12
         static let narrowestPicture: CGFloat = 40
@@ -196,7 +198,7 @@ final class ImageAttachment: NSTextAttachment, ChatScopedAttachment {
     private func lookAgainSoon() {
         retryTicket += 1
         let ticket = retryTicket
-        DispatchQueue.main.asyncAfter(deadline: .now() + Limits.retryDelay) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.retryDelay) { [weak self] in
             guard let self, self.retryTicket == ticket else { return }
             self.beginLoadingIfNeeded()
         }

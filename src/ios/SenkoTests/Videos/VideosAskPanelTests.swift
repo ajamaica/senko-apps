@@ -361,6 +361,8 @@ final class VideosAskPanelTests: XCTestCase {
         XCTAssertNil(b.error, "closing window B's project")
         addTeardownBlock { @MainActor in
             b.dropAsk()
+            // A busy editor refuses Done (`perform`): work still running goes first.
+            for _ in 0..<1500 where b.busy { try? await Task.sleep(for: .milliseconds(20)) }
             b.close()
             try? await slidesAskWait(30) { !b.open && !b.busy }
             try? FileManager.default.removeItem(at: VideosWorker.directory().appendingPathComponent(other.uuidString))
@@ -378,7 +380,9 @@ final class VideosAskPanelTests: XCTestCase {
         for (window, editor) in [(windowA, a), (windowB, b)] where coordinator.claim(.videoProject, for: window) {
             editor.openFromChat(other)
         }
-        for _ in 0..<300 where !(b.open && b.projectID == other && b.askOpen) { try await Task.sleep(for: .milliseconds(100)) }
+        // The panel opens partway through the open's refresh (the id is read before the still is rendered): the open has
+        // landed once the editor is free again.
+        for _ in 0..<300 where !(b.open && b.projectID == other && b.askOpen && !b.busy) { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertTrue(b.open, "B opened the project: \(String(describing: b.error))")
         XCTAssertEqual(b.projectID, other)
         XCTAssertTrue(b.askOpen, "with the panel")

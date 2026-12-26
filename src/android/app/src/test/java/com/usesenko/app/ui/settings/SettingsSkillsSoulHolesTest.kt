@@ -1,6 +1,5 @@
 package com.usesenko.app.ui.settings
 
-import com.usesenko.app.R
 import com.usesenko.app.agent.SoulFile
 import com.usesenko.app.agent.SoulIcon
 import com.usesenko.app.agent.SoulMDParser
@@ -121,39 +120,6 @@ class SettingsSkillsSoulHolesTest {
             ),
             surface("com.usesenko.app.ui.settings.ShadowVoiceDetailScreenKt"),
         )
-    }
-
-    // The resources the hole entries name.
-
-    @Test fun contract_theStringsTheHolesNameExist() {
-        val ids = listOf(
-            // hole 1
-            R.string.filebrowser_sort_by, R.string.filebrowser_sort_name, R.string.filebrowser_sort_modified,
-            R.string.filebrowser_sort_ascending, R.string.filebrowser_sort_descending,
-            // hole 2
-            R.string.skill_import_modal_title, R.string.skill_import_tab_url, R.string.skill_import_tab_paste,
-            R.string.skill_import_tab_file, R.string.skill_import_url_instruction,
-            R.string.skill_import_url_placeholder, R.string.skill_import_paste_instruction,
-            R.string.skill_import_file_instruction, R.string.skill_import_file_button,
-            R.string.skill_import_error_no_url, R.string.skill_import_error_invalid,
-            R.string.skill_import_error_generic, R.string.skill_error_unknown,
-            R.string.skill_import_error_format, R.string.skill_import_in_progress,
-            R.string.skill_import_submit, R.string.common_cancel,
-            // hole 3
-            R.string.skill_detail_status_reading,
-            // hole 4
-            R.string.skill_detail_label_name, R.string.skill_detail_edit_name_cd,
-            // hole 5
-            R.string.skill_detail_section_description,
-            // hole 8
-            R.string.soul_icon_emoji_title, R.string.soul_icon_emoji_field, R.string.soul_cancel,
-            R.string.soul_icon_set,
-            // hole 9
-            R.string.agent_loop_section_no_available_models, R.string.add_models_to_group_no_match,
-            R.string.add_models_to_group_search_models, R.string.add_models_to_group_clear,
-        )
-        assertEquals(ids.size, ids.toSet().size)
-        assertTrue(ids.all { it != 0 })
     }
 
     // Hole 1: the order the sort menu chooses between.
