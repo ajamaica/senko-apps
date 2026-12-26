@@ -377,7 +377,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   label (a Done check, a text Done) wraps it in `SenkoJoinedClose { label }`, which shows a cross while joined and
   the label everywhere else, so the pair always reads Close then action.
 - **Surface:** `ownsSurface: false` draws no capsule, for a plain bar item the system puts on its own glass (the
-  editors' bars); the control is then 40 tall.
+  editors' system bars); the control is then 40 tall. The [Office app shell](#office-app-shell) draws its own bar, so
+  there the control keeps its capsule.
 - **States:** the second action dims while disabled. The control does not grow with Dynamic Type, as the circle
   buttons do not.
 - **Not for:** two unrelated actions (use two `SenkoCircleButton`s), more than two halves (use a toolbar), or iPhone
@@ -1135,7 +1136,7 @@ Wide (Duo unfolded, iPad):
 | --- | --- |
 | Phone | One 48 row: ✕, the title (`.bar`), Undo, Redo, Ask Senko. There is no navigation bar above it. |
 | Folded | The side rail holds ✕ in its own circle, then Undo, Redo, Ask Senko. The title is one 44 line (`.line`), leading-aligned. No ⋯ and no Share in the rail. |
-| Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one (Slides' Play). The ribbon follows, with the Ask Senko pill at the end of its tab row. No ⋯, no Share, no Find button. |
+| Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one (Slides' Play). The ribbon follows, with the Ask Senko pill at the end of its tab row. No ⋯, no Share, no Find button. On iPad, where the screen opts in with `opensInWindow`, ✕ is joined with "Open in new window" (`SenkoJoinedControl`) at the bar's leading end, in its own capsule. |
 
 - Close is ✕, labelled "Close", in all three apps and all layouts. There is no ✓ "Done" form. A failed save still
   asks "Close Without Saving".
@@ -1271,7 +1272,7 @@ never a Material default in its place.
 
 | Shell part | iOS | Android |
 | --- | --- | --- |
-| Close | `SenkoCloseButton`; on the rail, the side rail's circle | `SenkoCloseButton` |
+| Close | `SenkoCloseButton`; on iPad, where the screen opts in with `opensInWindow`, joined with "Open in new window" through `SenkoJoinedControl` (`ownsSurface: true`, the editor saving and closing before the window opens); on the rail, the side rail's circle | `SenkoCloseButton` |
 | Undo, Redo, Ask Senko in the bar and rail | `SenkoIconButton`; the Senko mark for Ask Senko; `sideRailActions` and `sideRailCircle` for the rail | `SenkoIconButton`, `SenkoAskButton`; no rail |
 | Title | `SenkoEditorTitle`, `.bar` and `.line` | `SenkoEditorTitle`; the menu-button form is to be added |
 | Ask Senko on wide | `SenkoAskPill` | `SenkoAskButton` with its label |
