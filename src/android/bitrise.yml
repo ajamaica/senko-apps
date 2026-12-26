@@ -239,11 +239,45 @@ workflows:
             # memory. Build it before any Gradle or Kotlin daemon starts; Gradle's
             # buildCoreNativeRelease then finds cargo up to date and only relinks the shims.
             set -euo pipefail
+            # The link needs more than the 15 GiB of memory and 4 GiB of swap of the default
+            # runner and is killed there. Add 20 GiB of swap for the length of this step. A
+            # swap file cannot sit on the container's overlay root, so it goes on a real
+            # filesystem, or behind a loop device.
+            SWAP= LOOP=
+            add_swap() {
+                sudo rm -f "$1"
+                sudo dd if=/dev/zero of="$1" bs=1M count=20480 status=none || return 1
+                sudo chmod 600 "$1" && sudo mkswap "$1" >/dev/null || return 1
+                if sudo swapon "$1"; then SWAP=$1; return 0; fi
+                if LOOP=$(sudo losetup -f --show "$1") && sudo swapon "$LOOP"; then SWAP=$1; return 0; fi
+                if [ -n "$LOOP" ]; then sudo losetup -d "$LOOP" || true; LOOP=; fi
+                sudo rm -f "$1"
+                return 1
+            }
+            if [ "$(awk '/^MemTotal:/ {print int($2 / 1048576)}' /proc/meminfo)" -lt 30 ]; then
+                for dir in /tmp /bitrise "$HOME"; do
+                    [ -d "$dir" ] && [ -w "$dir" ] || continue
+                    if add_swap "$dir/senko-release-core.swap"; then break; fi
+                done
+                if [ -n "$SWAP" ]; then
+                    echo "Added 20 GiB of swap at $SWAP${LOOP:+ through $LOOP}"
+                else
+                    echo "Could not add swap; the release core link may be killed" >&2
+                fi
+            fi
             free -h
+            status=0
             ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.0.12433566" \
             SENKO_CORE_PROFILE=release \
             SENKO_CORE_JNI_OUTPUT="$PWD/$PROJECT_LOCATION/app/build/generated/coreJni/release" \
-                sh deps/build_senko_core_android.sh aarch64-linux-android
+                sh deps/build_senko_core_android.sh aarch64-linux-android || status=$?
+            free -h
+            # Gradle and the Kotlin daemon run next and must not page to disk.
+            if [ -n "$SWAP" ] && sudo swapoff "${LOOP:-$SWAP}"; then
+                if [ -n "$LOOP" ]; then sudo losetup -d "$LOOP" || true; fi
+                sudo rm -f "$SWAP"
+            fi
+            exit "$status"
     - save-cache@1:
         title: Save release senko-core archive cache
         is_skippable: true
