@@ -1,0 +1,142 @@
+import SwiftUI
+import UIKit
+import XCTest
+@testable import Senko
+
+/// The Office app shell's Document menu: the order of its tiles and sections, and renaming from its name field.
+@MainActor
+final class OfficeDocumentMenuTests: XCTestCase {
+    private func row(_ id: String) -> OfficeMenuRow { OfficeMenuRow(id: id, title: "Export", symbol: "doc") {} }
+
+    func testTilesKeepOrderWhenOneIsAbsent() {
+        var m = OfficeDocumentMenu(rename: { _ in }, delete: {}); m.share = {}; m.copy = {}; m.export = [row("pdf")]
+        XCTAssertEqual(m.tiles, [.share, .export, .copy])
+    }
+
+    func testSections() {
+        var m = OfficeDocumentMenu(rename: { _ in }, delete: {})
+        XCTAssertEqual(m.sections, [.name, .document])
+        m.share = {}; m.find = {}; m.appSection = OfficeMenuSection(title: "Review", rows: [row("comments")])
+        XCTAssertEqual(m.sections, [.name, .actions, .view, .app, .document])
+    }
+
+    func testAcceptedName() {
+        XCTAssertNil(OfficeDocumentMenu.acceptedName("   ", current: "Budget"))
+        XCTAssertNil(OfficeDocumentMenu.acceptedName("Budget ", current: "Budget"))
+        XCTAssertEqual(OfficeDocumentMenu.acceptedName(" Plan ", current: "Budget"), "Plan")
+    }
+
+    /// Typing only spaces (or the same name) and pressing Return renames nothing and puts the name back.
+    func testCommittingABlankOrUnchangedNameDoesNotRename() throws {
+        var renamed: [String] = []
+        let menu = OfficeDocumentMenu(rename: { renamed.append($0) }, delete: {})
+        let view = OfficeDocumentMenuView(document: OfficeShellDocument(app: .sheets, name: "Budget", state: "Saved"),
+                                          menu: menu, isPopover: true, dismiss: {})
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
+        window.rootViewController = UIHostingController(rootView: view)
+        window.makeKeyAndVisible()
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        settle(window)
+        let field = try XCTUnwrap(textField(in: window))
+
+        type("   ", into: field)
+        settle(window)
+        XCTAssertEqual(renamed, [])
+        XCTAssertEqual(field.text, "Budget")
+
+        type("Budget ", into: field)
+        settle(window)
+        XCTAssertEqual(renamed, [])
+        XCTAssertEqual(field.text, "Budget")
+
+        // The same steps with a real name do rename, so the checks above are not passing by never committing.
+        type(" Plan ", into: field)
+        settle(window)
+        XCTAssertEqual(renamed, ["Plan"])
+        XCTAssertEqual(field.text, "Plan")
+    }
+
+    /// A row closes the menu first, and its action runs only once the menu has gone.
+    func testARowRunsItsActionAfterTheMenuHasGone() throws {
+        try exposeAccessibility()
+        let log = Log()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
+        window.rootViewController = UIHostingController(rootView: Presenter(log: log))
+        window.makeKeyAndVisible()
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        settle(window)
+        let row = try XCTUnwrap(element("office.menu.preferences", in: window))
+
+        XCTAssertTrue(row.accessibilityActivate())
+        settle(window)
+        XCTAssertEqual(log.events, ["dismiss", "gone", "action"])
+    }
+
+    private final class Log { var events: [String] = [] }
+
+    /// Takes the menu away when it asks to be dismissed.
+    private struct Presenter: View {
+        let log: Log
+        @State private var shown = true
+
+        var body: some View {
+            if shown {
+                OfficeDocumentMenuView(document: OfficeShellDocument(app: .docs, name: "Plan", state: "Saved"),
+                                       menu: menu, isPopover: true,
+                                       dismiss: { log.events.append("dismiss"); shown = false })
+                    .background(Color.clear.onDisappear { log.events.append("gone") })
+            }
+        }
+
+        private var menu: OfficeDocumentMenu {
+            var menu = OfficeDocumentMenu(rename: { _ in }, delete: {})
+            menu.preferences = { log.events.append("action") }
+            return menu
+        }
+    }
+
+    /// Hosted unit tests expose no accessibility nodes without this (as `StyleComponentTests`; tests only).
+    private func exposeAccessibility() throws {
+        let root = ProcessInfo.processInfo.environment["IPHONE_SIMULATOR_ROOT"] ?? ""
+        guard let handle = dlopen(root + "/usr/lib/libAccessibility.dylib", RTLD_LOCAL),
+              let get = dlsym(handle, "_AXSAutomationEnabled"), let set = dlsym(handle, "_AXSSetAutomationEnabled") else {
+            throw XCTSkip("accessibility automation symbols are not available")
+        }
+        let enabled = unsafeBitCast(get, to: (@convention(c) () -> Int32).self)
+        let enable = unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)
+        let previous = enabled()
+        enable(1)
+        addTeardownBlock { enable(previous); dlclose(handle) }
+    }
+
+    /// The accessibility element with `identifier` under `root`.
+    private func element(_ identifier: String, in root: NSObject) -> NSObject? {
+        if root.responds(to: Selector(("accessibilityIdentifier"))),
+           root.value(forKey: "accessibilityIdentifier") as? String == identifier, root.isAccessibilityElement {
+            return root
+        }
+        var children: [Any] = (root as? UIView)?.subviews ?? []
+        children += root.accessibilityElements ?? []
+        let count = root.accessibilityElementCount()
+        if count != NSNotFound { children += (0..<count).compactMap { root.accessibilityElement(at: $0) } }
+        return children.lazy.compactMap { ($0 as? NSObject).flatMap { self.element(identifier, in: $0) } }.first
+    }
+
+    /// Replaces the field's text as typing does, then presses Return.
+    private func type(_ text: String, into field: UITextField) {
+        XCTAssertTrue(field.becomeFirstResponder())
+        field.selectAll(nil)
+        field.insertText(text)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        field.sendActions(for: .primaryActionTriggered)   // Return: what SwiftUI's `onSubmit` listens to
+    }
+
+    private func settle(_ window: UIWindow) {
+        window.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+    }
+
+    private func textField(in view: UIView) -> UITextField? {
+        (view as? UITextField) ?? view.subviews.lazy.compactMap { self.textField(in: $0) }.first
+    }
+}

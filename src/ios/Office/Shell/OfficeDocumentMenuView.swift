@@ -1,0 +1,274 @@
+import SwiftUI
+
+/// The Document menu, opened from the editor's title: a sheet on phone and folded, a popover on wide. Every row and
+/// tile closes the menu and runs once it has gone, so an action can present its own sheet; Zoom and Info work in place.
+/// The name field renames on Return and when the menu closes. `dismiss` must take this view away.
+// style: exception (Style composition: the Office app shell's Document menu (senko-style.md), only Style components)
+struct OfficeDocumentMenuView: View {
+    let document: OfficeShellDocument
+    let menu: OfficeDocumentMenu
+    let isPopover: Bool
+    let dismiss: () -> Void
+
+    @State private var name: String
+    /// The name the document has, as far as this menu knows: a second commit of the same text renames nothing.
+    @State private var current: String
+    /// Delete was chosen: closing must not rename the document being deleted.
+    @State private var deleting = false
+    /// The chosen action, run when the menu has gone.
+    @State private var pending: (() -> Void)?
+    @State private var choosingExport = false
+    @State private var showingInfo = false
+    @FocusState private var editingName: Bool
+
+    init(document: OfficeShellDocument, menu: OfficeDocumentMenu, isPopover: Bool, dismiss: @escaping () -> Void) {
+        self.document = document; self.menu = menu; self.isPopover = isPopover; self.dismiss = dismiss
+        _name = State(initialValue: document.name)
+        _current = State(initialValue: document.name)
+    }
+
+    var body: some View {
+        container
+            .onChange(of: document.name) { _, new in name = new; current = new }
+            .onDisappear {
+                if !deleting { commitName() }
+                let action = pending
+                pending = nil
+                action?()
+            }
+    }
+
+    @ViewBuilder private var container: some View {
+        if isPopover {
+            // The popover takes its content's height, and scrolls when the window has less.
+            ScrollView {
+                SenkoPopoverMenu {
+                    sections
+                        .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s6)
+                        .frame(width: OfficeLayout.sidePanelWidth)
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .fixedSize(horizontal: true, vertical: false)
+            .background(SenkoColor.surface)
+        } else {
+            SenkoSheetScaffold(title: "Document", closeID: "office.menu.close", close: dismiss) {
+                sections
+            } footer: {
+                EmptyView()
+            }
+        }
+    }
+
+    private var sections: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+            ForEach(menu.sections, id: \.self) { kind in
+                switch kind {
+                case .name: nameSection
+                case .actions: tiles
+                case .view: viewSection
+                case .app: appSection
+                case .document: documentSection
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: Name
+
+    private var nameSection: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s6) {
+            HStack(spacing: SenkoSpace.s6) {
+                HStack(spacing: SenkoSpace.s4) {
+                    Image(systemName: document.app.symbol).senkoIcon(SenkoIconSize.small)
+                        .foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                    Text(document.app.name)
+                }
+                Text(verbatim: document.state)
+                    .foregroundStyle(document.stateIsError ? SenkoColor.error : SenkoColor.secondary)
+            }
+            .senkoType(.caption)
+            .foregroundStyle(SenkoColor.secondary)
+            .accessibilityElement(children: .combine)
+            SenkoField("Name", focused: editingName, showsLabel: false) {
+                TextField("Name", text: $name)
+                    .focused($editingName)
+                    .submitLabel(.done)
+                    .onSubmit(commitName)
+                    .accessibilityIdentifier("office.menu.name")
+            }
+        }
+    }
+
+    private func commitName() {
+        guard let accepted = OfficeDocumentMenu.acceptedName(name, current: current) else {
+            name = current
+            return
+        }
+        name = accepted
+        current = accepted
+        menu.rename(accepted)
+    }
+
+    /// Commits a typed name, then closes the menu to run `action`.
+    private func run(_ action: @escaping () -> Void) {
+        commitName()
+        close(then: action)
+    }
+
+    private func close(then action: @escaping () -> Void) {
+        pending = action
+        dismiss()
+    }
+
+    // MARK: Actions
+
+    private var tiles: some View {
+        HStack(spacing: SenkoSpace.s8) {
+            ForEach(menu.tiles, id: \.self) { tile in
+                switch tile {
+                case .share:
+                    SenkoActionTile("Share", symbol: "square.and.arrow.up", id: "office.menu.share") {
+                        if let share = menu.share { run(share) }
+                    }
+                case .export: exportTile
+                case .print:
+                    SenkoActionTile("Print", symbol: "printer", id: "office.menu.print") {
+                        if let print = menu.print { run(print) }
+                    }
+                case .copy:
+                    SenkoActionTile("Copy", symbol: "plus.square.on.square", id: "office.menu.copy") {
+                        if let copy = menu.copy { run(copy) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// One format exports at once; several are chosen from a menu at the tile.
+    private var exportTile: some View {
+        SenkoActionTile("Export", symbol: "arrow.down.doc", id: "office.menu.export") {
+            if menu.export.count == 1 { run(menu.export[0].action) } else { choosingExport = true }
+        }
+        .popover(isPresented: $choosingExport) {
+            SenkoPopoverMenu {
+                ForEach(menu.export) { row in
+                    SenkoPopoverMenuRow(Text(row.title), symbol: row.symbol, tone: row.destructive ? .error : .ink) {
+                        choosingExport = false
+                        run(row.action)
+                    }
+                    .accessibilityIdentifier(row.id)
+                }
+            }
+        }
+    }
+
+    // MARK: Sections
+
+    private var viewSection: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s0) {
+            SenkoSectionHeader(title: "View")
+            if let zoom = menu.zoom { zoomRow(zoom) }
+            ForEach(menu.view) { row in menuRow(row) }
+            if let find = menu.find {
+                menuRow(OfficeMenuRow(id: "office.menu.find", title: "Find and Replace",
+                                      symbol: "magnifyingglass", action: find))
+            }
+        }
+    }
+
+    @ViewBuilder private var appSection: some View {
+        if let section = menu.appSection {
+            VStack(alignment: .leading, spacing: SenkoSpace.s0) {
+                SenkoSectionHeader(title: section.title)
+                ForEach(section.rows) { row in menuRow(row) }
+            }
+        }
+    }
+
+    private var documentSection: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s0) {
+            SenkoSectionHeader(title: "Document")
+            if !menu.info.isEmpty { infoRows }
+            if let preferences = menu.preferences {
+                menuRow(OfficeMenuRow(id: "office.menu.preferences", title: "Preferences", symbol: "gearshape",
+                                      action: preferences))
+            }
+            if let about = menu.about {
+                menuRow(OfficeMenuRow(id: "office.menu.about", title: "About", symbol: "questionmark.circle",
+                                      action: about))
+            }
+            menuRow(OfficeMenuRow(id: "office.menu.delete", title: "Delete", symbol: "trash", destructive: true,
+                                  action: { deleting = true; close(then: menu.delete) }), closesFirst: false)
+        }
+    }
+
+    // MARK: Rows
+
+    /// A row of the menu. `closesFirst` false is for a row whose action closes the menu itself (Delete).
+    private func menuRow(_ row: OfficeMenuRow, closesFirst: Bool = true) -> some View {
+        Button(role: row.destructive ? .destructive : nil) {
+            if closesFirst { run(row.action) } else { row.action() }
+        } label: {
+            HStack(spacing: SenkoSpace.s8) {
+                SenkoSettingsRowLabel(title: row.title, symbol: row.symbol,
+                                      color: row.destructive ? SenkoColor.error : SenkoColor.ink)
+                Spacer(minLength: SenkoSpace.s0)
+                if let value = row.value {
+                    Text(verbatim: value).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                }
+                if row.isOn == true {
+                    Image(systemName: "checkmark").senkoIcon(SenkoIconSize.control)
+                        .foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(row.isOn == true ? .isSelected : [])
+        .accessibilityIdentifier(row.id)
+    }
+
+    private func zoomRow(_ zoom: OfficeZoom) -> some View {
+        HStack(spacing: SenkoSpace.s4) {
+            SenkoSettingsRowLabel(title: "Zoom", symbol: "plus.magnifyingglass")
+            Spacer(minLength: SenkoSpace.s0)
+            SenkoIconButton("minus", label: "Zoom Out", action: zoom.zoomOut)
+                .disabled(!zoom.canZoomOut)
+                .accessibilityIdentifier("office.menu.zoomOut")
+            Text(Double(zoom.percent) / 100, format: .percent)
+                .senkoType(.footnote).monospacedDigit().foregroundStyle(SenkoColor.ink)
+            SenkoIconButton("plus", label: "Zoom In", action: zoom.zoomIn)
+                .disabled(!zoom.canZoomIn)
+                .accessibilityIdentifier("office.menu.zoomIn")
+        }
+    }
+
+    /// Info opens in place: the row, then each label over its value.
+    private var infoRows: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s0) {
+            Button { showingInfo.toggle() } label: {
+                HStack(spacing: SenkoSpace.s8) {
+                    SenkoSettingsRowLabel(title: "Info", symbol: "info.circle")
+                    Spacer(minLength: SenkoSpace.s0)
+                    Image(systemName: showingInfo ? "chevron.up" : "chevron.down").senkoIcon(SenkoIconSize.small)
+                        .foregroundStyle(SenkoColor.secondary).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("office.menu.info")
+            if showingInfo {
+                ForEach(Array(menu.info.enumerated()), id: \.offset) { _, line in
+                    VStack(alignment: .leading, spacing: SenkoSpace.s2) {
+                        Text(line.label).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                        Text(verbatim: line.value).senkoType(.body).foregroundStyle(SenkoColor.ink)
+                    }
+                    .padding(.vertical, SenkoSpace.s4)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+}

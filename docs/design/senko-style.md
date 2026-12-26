@@ -773,7 +773,8 @@ over; the Project 3 clean-up moved their call sites onto it.
 - **Use for:** a section's name over its items, with "View all ›" to the full list (Home's Artifacts and On the web).
 - **Look:** the name in `caption` emphasis `secondary` (a header), then at the trailing end "View all" and a small
   chevron in `caption` emphasis `ember`, small text and not a pill, a 48 touch target; 8 above, 4 below.
-- **iOS:** `SenkoSectionHeader(title:actionID:viewAll:)`.
+- **iOS:** `SenkoSectionHeader(title:actionID:viewAll:)`. Without `viewAll` it is the name alone (the Document menu's
+  sections).
 - **Not for:** a page title or a list's grouped section header (the system's).
 
 ### SenkoSectionEmpty
