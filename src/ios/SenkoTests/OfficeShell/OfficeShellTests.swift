@@ -174,6 +174,55 @@ final class OfficeShellTests: XCTestCase {
         XCTAssertNil(presented("office.menu.preferences"))
     }
 
+    /// A panel body opens the editor's own sheet through `officeShellAfterPanel`: the panel leaves, then the sheet comes.
+    func testAnEditorSheetFromAPanelBodyComesAfterThePanelHasGone() async throws {
+        let log = Log()
+        let window = phone(log)
+        try activate("office.dock.format", in: window)
+        try await wait(window) { self.presented("panel.present") != nil }
+        log.whenRun = { log.runs.append(self.presenter(in: window)?.presentedViewController == nil) }
+        XCTAssertTrue(try XCTUnwrap(presented("panel.present")).accessibilityActivate())
+        XCTAssertEqual(log.runs, [], "it waits while the panel leaves")
+        try await wait(window) { self.presented("editor.sheet") != nil }
+        XCTAssertEqual(log.runs, [true], "once, with nothing presented any more")
+        XCTAssertNil(log.selection)
+        XCTAssertNil(presented("office.panel.close"))
+    }
+
+    /// With no panel sheet up (none open, or the side panel) it runs at once, and the side panel stays.
+    func testAfterPanelRunsAtOnceWithoutASheet() throws {
+        let closed = Log()
+        _ = phone(closed)
+        let closedAction = try XCTUnwrap(closed.afterPanel)
+        closedAction { closed.runs.append(true) }
+        XCTAssertEqual(closed.runs, [true])
+
+        let beside = Log()
+        beside.selection = "format"
+        _ = host(beside, size: CGSize(width: 820, height: 700), sizeClass: .regular, sideRail: false, supportsWide: false)
+        let besideAction = try XCTUnwrap(beside.afterPanel)
+        besideAction { beside.runs.append(true) }
+        XCTAssertEqual(beside.runs, [true])
+        XCTAssertEqual(beside.selection, "format")
+    }
+
+    /// "Open in new window" saves and closes the editor (`leave`) only once the panel's sheet has gone, so an alert about a
+    /// failed save can show. iPhone draws no such button: this is the step the shell puts around the editor's `leave`.
+    func testOpenInNewWindowLeavesAfterThePanelHasGone() async throws {
+        let log = Log()
+        let window = phone(log)
+        try activate("office.dock.format", in: window)
+        try await wait(window) { self.presented("panel.present") != nil }
+        let opens = OfficeShellWindow(route: { nil }, leave: {
+            log.runs.append(self.presenter(in: window)?.presentedViewController == nil)
+            return false
+        }).leaving(after: try XCTUnwrap(log.afterPanel))
+        let left = await opens.leave()
+        XCTAssertFalse(left, "the editor's answer")
+        XCTAssertEqual(log.runs, [true])
+        XCTAssertNil(log.selection)
+    }
+
     /// A window at least 700 wide without the ribbon: the panel is a 320 column beside the content.
     func testAWideWindowWithoutTheRibbonPutsThePanelBeside() throws {
         let log = Log()
@@ -245,6 +294,13 @@ final class OfficeShellTests: XCTestCase {
         /// How many times a canvas was made.
         @ObservationIgnored var canvases = 0
         @ObservationIgnored var events: [String] = []
+        /// The editor's own sheet is up.
+        var sheet = false
+        /// The shell's action, as the canvas slot has it.
+        @ObservationIgnored var afterPanel: OfficeShellAfterPanel?
+        /// One entry per run of an action that waited: whether nothing was presented then.
+        @ObservationIgnored var runs: [Bool] = []
+        @ObservationIgnored var whenRun: () -> Void = {}
     }
 
     /// The canvas: speaks the layout and how many rail tools the shell dropped.
@@ -252,10 +308,11 @@ final class OfficeShellTests: XCTestCase {
         let log: Log
         @Environment(\.officeShellLayout) private var layout
         @Environment(\.officeShellDroppedRailTools) private var dropped
+        @Environment(\.officeShellAfterPanel) private var afterPanel
 
         var body: some View {
             Color.clear
-                .onAppear { log.canvases += 1 }
+                .onAppear { log.canvases += 1; log.afterPanel = afterPanel }
                 .accessibilityElement()
                 .accessibilityLabel(Text(verbatim: "\(layout) \(dropped.count)"))
                 .accessibilityIdentifier("canvas")
@@ -286,7 +343,10 @@ final class OfficeShellTests: XCTestCase {
             } ribbon: {
                 slot("ribbon")
             } panel: { _ in
-                Color.clear.accessibilityElement().accessibilityIdentifier("panel")
+                PanelBody(log: log)
+            }
+            .sheet(isPresented: $log.sheet) {
+                Color.clear.accessibilityElement().accessibilityIdentifier("editor.sheet")
             }
         }
 
@@ -303,6 +363,20 @@ final class OfficeShellTests: XCTestCase {
             var menu = OfficeDocumentMenu(rename: { _ in }, delete: {})
             menu.preferences = { log.events.append("preferences") }
             return menu
+        }
+    }
+
+    /// A group's tools: one of them opens the editor's own sheet.
+    private struct PanelBody: View {
+        let log: Log
+        @Environment(\.officeShellAfterPanel) private var afterPanel
+
+        var body: some View {
+            VStack {
+                Color.clear.accessibilityElement().accessibilityIdentifier("panel")
+                Button { afterPanel { log.whenRun(); log.sheet = true } } label: { Text(verbatim: "Present") }
+                    .accessibilityIdentifier("panel.present")
+            }
         }
     }
 
@@ -364,6 +438,9 @@ final class OfficeShellTests: XCTestCase {
         let windows = hosting.windows.last?.windowScene?.windows ?? []
         return windows.lazy.compactMap { self.hosting.element(id, in: $0) }.first
     }
+
+    /// The controller the shell is in.
+    private func presenter(in window: UIWindow) -> UIViewController? { window.rootViewController }
 
     private func wait(_ window: UIWindow, _ done: () -> Bool, line: UInt = #line) async throws {
         for _ in 0..<60 where !done() {

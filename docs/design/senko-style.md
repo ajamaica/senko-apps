@@ -1244,8 +1244,8 @@ counted as a second place, and Ask Senko stays in the context menus. Docs' Find 
 The shell owns these (`OfficeShellRules`, `OfficeShellRail`); an editor only reports its state.
 
 - The dock hides while the app reports text editing and while Ask Senko is open. Each app passes one `isEditingText`
-  value (Docs page focus; Sheets cell or formula editing; Slides text editing, the notes field included). The rule is
-  editing state, not keyboard frames.
+  value (Docs page focus; Sheets cell or formula editing; Slides text editing, the notes field included; in each, a
+  focused find field). The rule is editing state, not keyboard frames.
 - On phone the document bar always stays.
 - On folded with the keyboard up, the rail keeps ✕ and as many of Undo, Redo, Ask Senko as fit, in that order. What
   does not fit moves to the trailing end of the keyboard bar, Ask Senko first.
@@ -1309,10 +1309,14 @@ the Document menu.
    screen that offers "Open in new window" passes `openInWindow: OfficeShellWindow(route:leave:)`; the shell joins it
    to Close with `opensInWindow`. Draw the Ask Senko panel over or beside the shell, report it in `commands.askOpen`,
    and give it `railTopInset: OfficeShellRail.askPanelTopInset(layout:)`, the layout read from `OfficeShellLayoutKey`.
-7. Give the keyboard bar the app's formatting buttons only; the shell adds the trailing cluster.
-8. Delete the editor's navigation bar items, `sideRailActions`, bottom bars, More menu, hide rules and layout checks.
-9. Check the three layouts (phone, folded, wide) on iOS, with the keyboard up and Ask Senko open, at the largest text
-   size and in right-to-left, and compare them with the gallery's shell states.
+7. Present every sheet, picker, form or alert of the editor through the shell's `\.officeShellAfterPanel` environment
+   action (iOS), read in a slot or a panel body: `afterPanel { showsPicker = true }`. It runs at once when no panel sheet
+   is up; otherwise it closes the panel and runs once the sheet has gone. Never clear the selected group and present in
+   the same update: the new presentation can be dropped. The Document menu's rows already wait.
+8. Give the keyboard bar the app's formatting buttons only; the shell adds the trailing cluster.
+9. Delete the editor's navigation bar items, `sideRailActions`, bottom bars, More menu, hide rules and layout checks.
+10. Check the three layouts (phone, folded, wide) on iOS, with the keyboard up and Ask Senko open, at the largest text
+    size and in right-to-left, and compare them with the gallery's shell states.
 
 ### iPhone Duo side rail (iOS)
 - **Use for:** on the Duo outer display every screen's ✕ and top icons go in the side rail.

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The Office app shell (docs/design/senko-style.md, "Office app shell"): all the chrome around a Docs, Sheets or
 /// Slides editor. The editor fills the slots and draws no bars, rail buttons, dock or More menu of its own; the shell
@@ -7,7 +8,7 @@ import SwiftUI
 /// The shell works out one layout and gives it to the slots (`\.officeShellLayout`) and, for what sits beside the shell,
 /// to `OfficeShellLayoutKey`. The canvas keeps its identity when the layout changes. Ask Senko's panel isn't part of it:
 /// the editor draws it over or beside the shell, with `railTopInset: OfficeShellRail.askPanelTopInset(layout:)`, and
-/// reports it in `commands.askOpen`. Ask Senko's pill in the wide layout is in the editor's `ribbon`.
+/// reports it in `commands.askOpen`. What a slot or a panel body presents goes through `\.officeShellAfterPanel`. Ask Senko's pill in the wide layout is in the editor's `ribbon`.
 struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View, Panel: View>: View {
     private let document: OfficeShellDocument
     private let commands: OfficeShellCommands
@@ -36,6 +37,8 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
     @State private var lastGroup: String?
     /// What waits for the panel's sheet to go: one thing is presented at a time.
     @State private var afterPanel = OfficeFormatQueue()
+    /// Where the shell is, to tell whether something is still presented over it.
+    @State private var host = OfficeShellHost()
 
     private enum MenuForm { case sheet, popover }
     private enum PanelForm { case sheet, side }
@@ -102,7 +105,8 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
         let rail = railTools
         VStack(spacing: 0) {
             OfficeShellBar(layout: layout, document: document, commands: barCommands, action: action,
-                           openInWindow: windowAfterPanel, openMenu: openMenu,
+                           openInWindow: openInWindow?.leaving(after: OfficeShellAfterPanel(perform: leavingPanel)),
+                           openMenu: openMenu,
                            menuPopover: presents(.popover)) { menuView(isPopover: true) }
             if layout == .wide { OfficeShellStrip(line: .bottom) { ribbon } }
             // One structure for every layout, so the canvas keeps its identity when the window folds or turns.
@@ -122,6 +126,9 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
         // Ask Senko's panel rides up on its own keyboard: nothing under it moves.
         .ignoresSafeArea(.keyboard, edges: commands.askOpen ? .bottom : [])
         .background(SenkoColor.paper.ignoresSafeArea())
+        .background(OfficeShellHostReader(host: host))
+        // A slow dismissal: what waits doesn't present over the leaving sheet.
+        .onAppear { afterPanel.sheetStillShown = { [weak host] in host?.isPresenting ?? false } }
         .toolbar(.hidden, for: .navigationBar)
         .sideRailActions(layout == .folded) { OfficeShellRailClose(close: barCommands.close) }
         .sideRailActions(layout == .folded, topInset: OfficeShellRail.toolsTopInset(askOpen: commands.askOpen)) {
@@ -151,6 +158,7 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
         .tint(SenkoColor.ember)
         .environment(\.officeShellLayout, layout)
         .environment(\.officeShellDroppedRailTools, rail.dropped)
+        .environment(\.officeShellAfterPanel, OfficeShellAfterPanel(perform: leavingPanel))
         .preference(key: OfficeShellLayoutKey.self, value: layout)
     }
 
@@ -168,15 +176,6 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
         commands.close = { leavingPanel(self.commands.close) }
         commands.ask = { leavingPanel(self.commands.ask) }
         return commands
-    }
-
-    private var windowAfterPanel: OfficeShellWindow? {
-        openInWindow.map { window in
-            OfficeShellWindow(route: window.route) {
-                selectedGroup = nil
-                return await window.leave()
-            }
-        }
     }
 
     // MARK: Document menu
@@ -221,6 +220,23 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
 struct OfficeShellWindow {
     let route: @MainActor () async -> SenkoAppWindowRoute?
     let leave: @MainActor () async -> Bool
+
+    /// The same, leaving only once the tool panel's sheet has gone: an alert about a failed save can show then.
+    func leaving(after afterPanel: OfficeShellAfterPanel) -> OfficeShellWindow {
+        OfficeShellWindow(route: route) {
+            await withCheckedContinuation { continuation in afterPanel { continuation.resume() } }
+            return await leave()
+        }
+    }
+}
+
+/// Runs an action clear of the tool panel's sheet, for whatever presents something (a picker, a form, an alert) or leaves
+/// the editor: at once when no such sheet is up (the side panel stays open), otherwise the panel closes and the action
+/// runs after the sheet has gone. Outside a shell it runs at once.
+struct OfficeShellAfterPanel {
+    fileprivate var perform: @MainActor (@escaping () -> Void) -> Void = { $0() }
+
+    @MainActor func callAsFunction(_ action: @escaping () -> Void) { perform(action) }
 }
 
 extension EnvironmentValues {
@@ -229,6 +245,8 @@ extension EnvironmentValues {
     /// The rail tools the keyboard covers, set by the shell for its slots: an editor's keyboard bar shows them
     /// (`OfficeKeyboardCluster`).
     @Entry var officeShellDroppedRailTools: [OfficeShellRail.Tool] = []
+    /// Sequences a presentation after the tool panel, set by the shell for its slots and panel bodies.
+    @Entry var officeShellAfterPanel = OfficeShellAfterPanel()
 }
 
 /// The shell's layout, for the editor around it (Ask Senko's panel is placed there).
@@ -257,4 +275,33 @@ private struct OfficeShellStrip<Content: View>: View {
     private var hairline: some View {
         Rectangle().fill(SenkoColor.line).frame(height: SenkoBorder.regular).accessibilityHidden(true)
     }
+}
+
+/// The view controller the shell is in, found from a view of its own.
+@MainActor private final class OfficeShellHost {
+    weak var view: UIView?
+
+    /// Something is presented over the shell's screen, its dismissal included.
+    var isPresenting: Bool {
+        var responder: UIResponder? = view
+        while let next = responder?.next {
+            if let controller = next as? UIViewController { return controller.presentedViewController != nil }
+            responder = next
+        }
+        return false
+    }
+}
+
+private struct OfficeShellHostReader: UIViewRepresentable {
+    let host: OfficeShellHost
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = false
+        host.view = view
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
 }
