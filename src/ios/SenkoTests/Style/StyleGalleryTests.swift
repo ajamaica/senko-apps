@@ -20,10 +20,16 @@ final class StyleGalleryTests: XCTestCase {
             "SenkoModeControl", "SenkoSegmented", "SenkoMenu", "SenkoSliderRow", "SenkoField", "SenkoSearchField",
             "SenkoSheetScaffold", "SenkoAdjustRuler", "senkoQuickEditBar", "SenkoDialog", "SenkoEmptyState", "SenkoSectionEmpty", "SenkoSectionHeader",
             "SenkoSpinner", "SenkoProgressBar", "SenkoBanner", "SenkoPassingNote", "SenkoBadge", "senkoCard",
-            "SenkoChoiceRow", "SenkoRowGlyph", "SenkoMark", "SenkoEditorTitle", "SenkoAskPill", "SenkoPanelHeader", "SenkoFindBar",
+            "SenkoChoiceRow", "SenkoRowGlyph", "SenkoMark", "SenkoEditorTitle", "SenkoActionTile", "SenkoToolDock", "SenkoAskPill", "SenkoPanelHeader", "SenkoFindBar",
             "SenkoToolRow", "SenkoSettingsRow", "SideRail",
         ])
         XCTAssertEqual(StyleGalleryView.Component.allCases.map(\.rawValue), StyleGalleryView.componentNames)
+    }
+
+    /// The Office app shell's states, each drawn by one section.
+    func testGalleryListsTheShellStates() {
+        XCTAssertEqual(StyleGalleryView.shellStateNames,
+                       ["editor-title-bar", "editor-title-line", "action-tile", "tool-dock"])
     }
 
     func testEveryColourAndRoleResolves() {

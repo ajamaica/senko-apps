@@ -4,10 +4,28 @@ import SwiftUI
 // find bar. The page and the grid stay the editor's own. iOS keyboard bars are the system's (`UIToolbar` as the
 // keyboard's input accessory) and panel tabs the system segmented picker, so neither has a drawn component here.
 
-/// An editor's title row: the document's name in `headline` ink, then the app and save state in `caption`
-/// (`secondary`, or `error` when saving failed), the whole row one button (a tap renames). The caller adds the
-/// hint and identifier.
+#if DEBUG
+/// The bounds of the bar and line forms' save state, for tests: it must stay whole while the name truncates.
+struct SenkoEditorTitleStateKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+#endif
+
+/// An editor's title: the document's name in `headline` ink and its save state in `caption` (`secondary`, or `error`
+/// when saving failed), the whole of it one button. `.row` adds the app beside the state and a tap renames; the caller
+/// adds its hint. `.bar` and `.line` are the Office app shell's: a chevron beside the name, no app, the hint
+/// "Document menu". The caller adds the identifier.
 struct SenkoEditorTitle: View {
+    enum Form {
+        /// The name over the app and state, centred.
+        case row
+        /// The document bar: the name over the state, leading, 48 tall.
+        case bar
+        /// Duo folded: name, chevron and state on one line, leading, 44 tall; the name truncates first.
+        case line
+    }
+
     enum App {
         case docs, sheets, slides
         var symbol: String {
@@ -29,10 +47,67 @@ struct SenkoEditorTitle: View {
     let title: String
     let state: String
     var stateIsError = false
+    var form: Form = .row
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        switch form {
+        case .row: row
+        case .bar:
+            menuButton(height: OfficeShellMetrics.bar, largest: .xLarge) {
+                VStack(alignment: .leading, spacing: SenkoSpace.s2) {
+                    nameAndChevron
+                    stateText
+                }
+            }
+        case .line:
+            menuButton(height: OfficeShellMetrics.titleLine, largest: .xxLarge) {
+                HStack(spacing: SenkoSpace.s8) {
+                    nameAndChevron
+                    stateText.layoutPriority(1)
+                }
+            }
+        }
+    }
+
+    /// The bar and line forms: a fixed room, so text stops growing at `largest`, the biggest size that still fits it
+    /// (the large content viewer shows the name beyond that).
+    private func menuButton<Content: View>(height: CGFloat, largest: DynamicTypeSize,
+                                           @ViewBuilder _ content: () -> Content) -> some View {
+        Button(action: action) {
+            content()
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...largest)
+        .accessibilityShowsLargeContentViewer { Text(verbatim: title) }
+        .accessibilityHint(Text("Document menu"))
+    }
+
+    private var nameAndChevron: some View {
+        HStack(spacing: SenkoSpace.s4) {
+            Text(verbatim: title)
+                .senkoType(.headline)
+                .foregroundStyle(SenkoColor.ink)
+                .truncationMode(.middle)
+            Image(systemName: "chevron.down").senkoIcon(SenkoIconSize.small)
+                .foregroundStyle(SenkoColor.secondary).accessibilityHidden(true)
+        }
+    }
+
+    private var stateText: some View {
+        Text(verbatim: state)
+            .senkoType(.caption)
+            .foregroundStyle(stateIsError ? SenkoColor.error : SenkoColor.secondary)
+            #if DEBUG
+            .anchorPreference(key: SenkoEditorTitleStateKey.self, value: .bounds) { $0 }
+            #endif
+    }
+
+    private var row: some View {
         Button(action: action) {
             VStack(spacing: SenkoSpace.s2) {
                 Text(verbatim: title)

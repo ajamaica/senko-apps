@@ -43,6 +43,8 @@ struct StyleGalleryView: View {
         case SenkoRowGlyph
         case SenkoMark
         case SenkoEditorTitle
+        case SenkoActionTile
+        case SenkoToolDock
         case SenkoAskPill
         case SenkoPanelHeader
         case SenkoFindBar
@@ -51,6 +53,15 @@ struct StyleGalleryView: View {
         case SideRail
     }
     static let componentNames = Component.allCases.map(\.rawValue)
+
+    /// The Office app shell's states, each drawn by `shellState`.
+    enum ShellState: String, CaseIterable {
+        case titleBar = "editor-title-bar"
+        case titleLine = "editor-title-line"
+        case actionTile = "action-tile"
+        case toolDock = "tool-dock"
+    }
+    static let shellStateNames = ShellState.allCases.map(\.rawValue)
 
     /// The token sections in gallery order, after the gallery controls. The names and the rendered sections both come
     /// from this type.
@@ -272,6 +283,36 @@ struct StyleGalleryView: View {
         VStack(alignment: .leading, spacing: SenkoSpace.s6) {
             Text(verbatim: name).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
             body()
+        }
+    }
+
+    private func shellState(_ shell: ShellState) -> some View {
+        state(shell.rawValue) {
+            switch shell {
+            case .titleBar:
+                SenkoEditorTitle(title: "Trip budget", state: "Saved", form: .bar) {}
+                SenkoEditorTitle(title: "A trip budget with a very long name for every city", state: "Not saved",
+                                 stateIsError: true, form: .bar) {}
+            case .titleLine:
+                SenkoEditorTitle(title: "Trip budget", state: "Saved", form: .line) {}
+                SenkoEditorTitle(title: "A trip budget with a very long name for every city", state: "Not saved",
+                                 stateIsError: true, form: .line) {}
+            case .actionTile:
+                HStack(spacing: SenkoSpace.s8) {
+                    SenkoActionTile("Share", symbol: "square.and.arrow.up") {}
+                    SenkoActionTile("Export", symbol: "arrow.down.doc") {}
+                    SenkoActionTile("Print", symbol: "printer") {}
+                    SenkoActionTile("Copy", symbol: "plus.square.on.square") {}
+                }
+            case .toolDock:
+                SenkoToolDock(items: [
+                    .init(title: "Format", symbol: "textformat", id: "style-dock-format", selected: true) {},
+                    .init(title: "Cells", symbol: "tablecells", id: "style-dock-cells") {},
+                    .init(title: "Data", symbol: "line.3.horizontal.decrease", id: "style-dock-data", enabled: false) {},
+                    .init(title: "Insert", symbol: "plus", id: "style-dock-insert") {},
+                    .init(title: "Function", symbol: "function", id: "style-dock-function", isAction: true) {},
+                ])
+            }
         }
     }
 
@@ -962,7 +1003,17 @@ struct StyleGalleryView: View {
                     state("local preview") { SenkoPreviewTitle(local: "Launch list") }
                     state("web preview") { SenkoPreviewTitle(host: "studio.example") }
                     SenkoEditorTitle(title: "Trip budget", state: "Not saved", stateIsError: true) {}
+                    shellState(.titleBar)
+                    shellState(.titleLine)
                 }
+            }
+        case .SenkoActionTile:
+            section("SenkoActionTile", "SenkoActionTile", caption: "The Document menu's row of actions.") {
+                shellState(.actionTile)
+            }
+        case .SenkoToolDock:
+            section("SenkoToolDock", "SenkoToolDock", caption: "An editor's tool groups and one action, at the bottom edge.") {
+                shellState(.toolDock)
             }
         case .SenkoAskPill:
             section("SenkoAskPill", "SenkoAskPill", caption: "Ask Senko at the end of an editor's tab row.") {
