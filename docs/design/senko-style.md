@@ -960,9 +960,12 @@ over; the Project 3 clean-up moved their call sites onto it.
   stateIsError, clickLabel, tag, app) { rename }` wraps `SenkoDocumentHeading` in a rename target at least
   48 tall. Centre the filename in `headline` above the app glyph, name and save state in `caption`.
   Use `error` for a failed save. At large sizes allow two title lines and put the state on its own line.
-  Sheets uses the heading alone when the name has no action.
+  Sheets uses the heading alone when the name has no action. The Docs, Sheets and Slides editors take their bars
+  from the [Office app shell](#office-app-shell); there the title is a button that opens the Document menu and does
+  not rename.
 - **Keyboard bar:** `SenkoKeyboardBar(toolsTag, trailing) { tools }`, 12 sides and 6 top and bottom; the tools
-  scroll sideways in their own row and `trailing` (Ask Senko) stays at the end.
+  scroll sideways in their own row and `trailing` (Ask Senko) stays at the end. In the Office app shell the app
+  supplies `tools` and the shell owns `trailing`.
 - **Tools:** `SenkoToolButton(icon, contentDescription, on, onClick, filled, enabled, selectedTrait)`, a 44 tile in a 44 slot (the ribbons'
   fit tables count on it) whose touch target is the 48 minimum, centred over the slot; radius 12, 24 ink glyph, `raised` when off and filled (clear on the keyboard bar), ember at `opacity.toneFill` with an ember glyph
   when on; TalkBack hears On or Off (`on = null` for an action with no state); `selectedTrait` adds the selected state
@@ -1005,21 +1008,38 @@ over; the Project 3 clean-up moved their call sites onto it.
 - **Use for:** the chrome around Docs' and Sheets' content, in `SenkoEditorChrome.swift`. The page and the grid stay
   the editor's own; the keyboard bar (the system `UIToolbar` input accessory) and a panel's tabs (the system segmented
   `Picker`) are system chrome and have no drawn component.
-- **Title:** `SenkoEditorTitle(app:title:state:stateIsError:action:)` centres the filename in `headline` ink.
-  Use a small ember glyph and app name for Docs, Sheets and Slides beside the save state in `caption`
-  (`secondary` or `error`). At accessibility sizes allow two lines of `title` and stack the context in
+- **Title:** `SenkoEditorTitle(app:title:state:stateIsError:form:action:)`. The default form, `.row`, centres the
+  filename in `headline` ink, with a small ember glyph and app name for Docs, Sheets and Slides beside the save state
+  in `caption` (`secondary` or `error`). At accessibility sizes allow two lines of `title` and stack the context in
   `footnote`. The row is one rename button.
+- **Title, `.bar` form:**
+  - Use for: the title in the Office app shell's document bar (iPhone and wide): the name with a small chevron, the
+    save state under it in `caption`, 48 tall. A button, read with the hint "Document menu".
+  - Not for: renaming on tap (the Document menu holds the name field), or a screen with no Document menu.
+  - Replaces: the `.row` form and the navigation bar above it in the Docs, Sheets and Slides editors.
+- **Title, `.line` form:**
+  - Use for: the title line of the Office app shell on Duo folded: name, chevron and save state on one line,
+    leading-aligned, 44 tall. The name truncates before the state. A button, with the same hint.
+  - Not for: a layout where the title shares a bar with buttons (`.bar`).
+  - Replaces: the folded editors' `.row` title.
+- **Action tile:** `SenkoActionTile(title, symbol:, id:, action:)`.
+  - Use for: the Document menu's row of actions (Share, Export, Print, Copy): an ember glyph over the label on
+    `surface` with a `line` border, at least 62 tall.
+  - Not for: a standalone action (`SenkoActionButton`), a list row (`SenkoSettingsRow`) or a large entry drawn by its
+    own label (`SenkoEntryButtonStyle`).
+  - Replaces: the Share and export rows of the editors' More menus.
+- **Tool dock:** `SenkoToolDock(items:)`.
+  - Use for: an editor's tool groups on phones and Duo folded: icon over label, 52 tall, attached to the bottom edge
+    on `paper` with a `line` hairline over it. At most four groups and one action (`isAction`), which sits last and
+    draws in `ember`. A selected item is ember on the tone fill; an unavailable one is `secondary`.
+  - Not for: workspace modes (`SenkoModeControl`), wide windows (the ribbon) or a floating card.
+  - Replaces: `OfficeToolBar` and each editor's own tool bar items.
 - **Ask pill:** `SenkoAskPill(working:action:)`: Ask Senko at the end of an editor's ribbon tab row (Docs, Slides,
   Sheets), the ember Senko mark and "Ask Senko" in ember `body` emphasis on an ember capsule at `opacity.toneFill`, at
   least 44 tall; `working` turns the mark's ring. While the ribbon shows, the editor's bar and Duo's rail have no Ask.
-- **Editor shell (the editors' order):** `OfficeEditorHeader` (Office/Editor) puts the title row on top, then the
-  ribbon: its `OfficeRibbonTabRow` (the tabs from the leading edge at their own width, `SenkoAskPill` at the end), then
-  the tab's tools; the app's own bar (Sheets' formula bar, Slides' canvas tools) and the content follow. Its `surface`
-  runs up behind the navigation bar (the bar has no fill of its own then) and stops at Duo's rail. On Duo the rail holds
-  ✕ on top, then Undo, Redo, the app's one action (Docs Find, Slides Play), Share and More.
 - **Panel header:** `SenkoPanelHeader { tabs } actions: { … }`: the tabs at their own width beside the actions
   (`SenkoIconButton`s with `tone: .ember` for Undo and Redo, `SenkoCloseButton`) while they fit whole, else the actions
-  on a row of their own above full-width tabs.
+  on a row of their own above full-width tabs. In the Office app shell's tool panel the only action is Close.
 - **Find bar:** `SenkoFindBar(query:placeholder:count:focus:ids:onSubmit:onPrevious:onNext:) { trailing } below:
   { … }`: a search well (18 magnifier, `body` query, `footnote` count with monospaced digits) taking the room left,
   previous and next as `SenkoIconButton`s (⌘⇧G, ⌘G), then `trailing` (replace toggle, Done); `below` is the replace
@@ -1039,6 +1059,251 @@ over; the Project 3 clean-up moved their call sites onto it.
   `error` on the tile. Pressed dims the tile to 85%; disabled dims the row to 40%. Photos' panel actions and path
   controls and Videos' curve points; Android's `ImagesPanelAction` tile. Not a capsule action.
 - **Replaces:** Docs' title row and `OfficeFindBar`'s own drawing, the Docs and Sheets format sheets' headers.
+
+### Office app shell
+- **Use for:** the frame of a document editor in Docs, Sheets and Slides, and of any editor added after them.
+  `OfficeShell` (`src/ios/Office/Shell/`) is one container: the editor fills named slots and draws no bars of its own.
+  Every command has one home, the same in all three apps.
+- **Not for:** Photos, Videos, Vectors, Code and the other apps, or the documents list (`OfficeDocumentsView`).
+- **Replaces:** the frame each editor assembled from `OfficeEditorHeader`, `OfficeToolBar` and `OfficeFoldedRail`,
+  with its own rail buttons, More menu, top bar, tool bar items and hide rules.
+
+The shell has no per-app switches: app differences come in through the slots. Phone surfaces are attached to the
+screen's edges, not floating cards, and no bar appears or disappears while reading or scrolling. Everything sits on
+`paper` with `line` hairlines.
+
+#### Zones
+Four zones, top to bottom: the document bar, the app's top strip, the canvas with the app's bottom strip under it, and
+the tool dock. Wide windows have the ribbon under the document bar and no dock.
+
+Phone:
+
+```
++------------------------------------------+
+| X   Name v            Undo  Redo  Ask    |  document bar, 48
+|     Saved                                |
++------------------------------------------+
+| top strip (optional)                     |
++------------------------------------------+
+|                                          |
+| canvas                                   |
+|                                          |
++------------------------------------------+
+| bottom strip (optional)                  |
++------------------------------------------+
+| Group   Group   Group   Group    Action  |  tool dock, 52
++------------------------------------------+
+```
+
+Folded (Duo folded, buttons in the side rail):
+
+```
++------------------------------------+------+
+| Name v  Saved                      | (X)  |  title line, 44
++------------------------------------+      |
+| top strip (optional)               | Undo |
++------------------------------------+ Redo |
+| canvas                             | Ask  |
++------------------------------------+      |
+| bottom strip (optional)            |      |
++------------------------------------+      |
+| Group  Group  Group  Group  Action |      |  tool dock, 52
++------------------------------------+------+
+```
+
+Wide (Duo unfolded, iPad):
+
+```
++---------------------------------------------------------+
+| X   Name v                        Undo  Redo  Action    |  document bar
+|     Saved                                               |
++---------------------------------------------------------+
+| ribbon tabs                                  Ask Senko  |
+| ribbon tools                                            |
++---------------------------------------------------------+
+| top strip (optional)                                    |
++---------------------------------------------------------+
+| canvas                                                  |
++---------------------------------------------------------+
+| bottom strip (optional)                                 |
++---------------------------------------------------------+
+```
+
+**Document bar.** It holds Close, the title, Undo, Redo and Ask Senko; on phones, nothing else.
+
+| Layout | Form |
+| --- | --- |
+| Phone | One 48 row: ✕, the title (`.bar`), Undo, Redo, Ask Senko. There is no navigation bar above it. |
+| Folded | The side rail holds ✕ in its own circle, then Undo, Redo, Ask Senko. The title is one 44 line (`.line`), leading-aligned. No ⋯ and no Share in the rail. |
+| Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one (Slides' Play). The ribbon follows, with the Ask Senko pill at the end of its tab row. No ⋯, no Share, no Find button. |
+
+- Close is ✕, labelled "Close", in all three apps and all layouts. There is no ✓ "Done" form. A failed save still
+  asks "Close Without Saving".
+- The title is one button that opens the Document menu. It does not rename on tap.
+- The save state keeps each app's words. A save error shows in `error` in the same place.
+- At accessibility text sizes the phone bar keeps all five items; the title truncates first.
+
+**Document menu** (`OfficeDocumentMenu`). Opened from the title: a sheet on phone and folded, a popover anchored to the
+title on wide. The sections are in the same order in all three apps; a section with nothing in it is left out.
+
+1. **Name.** A text field under the app name and save state. Editing it renames the document.
+2. **Actions.** Four tiles, Share, Export, Print, Copy; the others keep their order when one is absent.
+   - Share sends the document in its native format (Word, Excel, PowerPoint) through the system share sheet.
+   - Export offers the app's other formats (PDF, Markdown, images, Slides' More Formats and Export Options).
+   - Print opens the system print flow. Docs prints its PDF export; where that is not a small job on a platform, Docs
+     leaves the tile out.
+   - Copy makes a duplicate beside the original. The user stays in the original and sees a `SenkoPassingNote`.
+3. **View.** Zoom (−, value, +), the app's view toggles, then Find and Replace.
+   - Docs shows Zoom in page mode only; the reflowed phone layout has no zoom row. A zoom the user sets overrides the
+     automatic fit until the document is closed and is not remembered.
+   - Docs: Reading View, Outline. Sheets: Gridlines. Slides: the View items (modes, gridlines, guides, ruler,
+     grayscale, notes, object list).
+4. **App section** (optional, one group, named by the app). Slides' is "Review": Comments, Spelling, Accessibility,
+   Compare. Docs and Sheets have none.
+5. **Document.** Info, the app's Preferences, About (Slides), then Delete last, in `error`. Sheets' Info gives the
+   sheet count, modified date and size. An app with no preferences has no Preferences row (Docs and Sheets).
+
+**App strips.** The only chrome an app owns. The shell gives the two slots and draws their hairlines; an empty strip
+has none.
+
+- **Top strip**, under the document bar (on wide, under the ribbon): Sheets' formula bar; Docs' find bar and agent
+  banner while active; Sheets' find bar (`SenkoFindBar`) above the formula bar; Slides' master rail while editing
+  masters.
+- **Bottom strip**, above the dock: Sheets' sheet tabs; Slides' thumbnails, and its notes and object list when shown.
+- Slides' floating canvas tools are Select Multiple and Draw in one capsule over the canvas corner, with no reserved
+  band. Zoom is in the Document menu; pinch still works.
+
+**Tool dock and tool panel.** Phone and folded only; wide uses the ribbon. The dock (`SenkoToolDock`) holds up to four
+tool groups and one optional app action at the trailing end, in `ember`.
+
+| App | Groups | Action |
+| --- | --- | --- |
+| Docs | Format, Insert, Styles, Review | none |
+| Sheets | Format, Cells, Data, Insert | Function (types "=") |
+| Slides | Format, Insert, Design, Animate | Play (from the current slide; long press offers From Start and the Slide Show items) |
+
+- Tapping a group opens the **tool panel** (`OfficeToolPanel`), one shared sheet. Its header is a segmented control of
+  the app's groups, so the group changes without closing, and a close button. No Undo, Redo or Ask Senko.
+- The panel body is the app's content for that group. Docs' Layout tools are a section of Format.
+- Detents: a compact height of 320, the same in the three apps, and large. On a window at least 700 wide that is not
+  using the ribbon, the panel is a 320 side panel.
+- Slides keeps "More Tools…" at the foot of its panels only.
+
+#### Slots
+
+| Slot | Required | Holds |
+| --- | --- | --- |
+| document | yes | app, name, save state and whether it is an error |
+| commands | yes | Close, Undo, Redo (and whether each can run), Ask Senko |
+| menu | yes | the Document menu's rows and actions (`OfficeDocumentMenu`) |
+| canvas | yes | the page, grid or slide |
+| top strip | no | the app's bar under the document bar |
+| bottom strip | no | the app's bar above the dock |
+| groups | no | up to four tool groups, each with its panel body |
+| action | no | one app action, with an optional long-press menu |
+| ribbon | no | the wide layout's ribbon tabs and tools |
+| keyboard tools | no | the app's formatting buttons at the leading end of the keyboard bar |
+
+An editor on the shell may not draw navigation bar items, `sideRailActions`, bottom bars or a More menu. Context menus
+on a selection (grid cell, slide object) and keyboard shortcuts stay.
+
+#### Layout rule
+The shell decides the layout once (`OfficeShellLayout`) and passes it to its slots.
+
+| Case | When |
+| --- | --- |
+| `wide` | the window is at least 600 wide and 480 tall with a regular horizontal size class (Android: at least 600 × 480 dp), and the app's `supportsWide` is true |
+| `folded` | not wide, and the Duo side rail is present |
+| `phone` | everything else |
+
+- A phone in landscape stays on `phone`.
+- An app passes `supportsWide: false` for a state that cannot take the ribbon. Docs does while it is not in page mode,
+  so no ribbon sits over the reflowed canvas.
+- The Mac window takes the wide form as it falls out; it has no rules of its own.
+
+#### Command homes
+
+| Command | Home |
+| --- | --- |
+| Close, Undo, Redo, Ask Senko | Document bar or rail (on wide, Ask Senko is the ribbon's pill) |
+| Share, Export, Print, Copy, Rename | Document menu |
+| Zoom, view options, Find and Replace | Document menu, View |
+| Info, Preferences, About, Delete | Document menu, Document |
+| Formatting and inserting | Tool dock and panel on phone and folded, ribbon on wide |
+| Function, Play | The dock's action on phone and folded; Play is in the bar on wide |
+
+A command is never reachable from two visible places in one layout. Context menus and keyboard shortcuts are not
+counted as a second place, and Ask Senko stays in the context menus. Docs' Find is in the Document menu, not the dock;
+⌘F still opens it.
+
+#### Hide and keyboard rules
+The shell owns these (`OfficeShellRules`, `OfficeShellRail`); an editor only reports its state.
+
+- The dock hides while the app reports text editing and while Ask Senko is open. Each app passes one `isEditingText`
+  value (Docs page focus; Sheets cell or formula editing; Slides text editing, the notes field included). The rule is
+  editing state, not keyboard frames.
+- On phone the document bar always stays.
+- On folded with the keyboard up, the rail keeps ✕ and as many of Undo, Redo, Ask Senko as fit, in that order. What
+  does not fit moves to the trailing end of the keyboard bar, Ask Senko first.
+- The keyboard bar is a shell part (`OfficeKeyboardCluster`): the app fills the leading end with its formatting
+  buttons; the shell owns the trailing cluster (dropped rail items, then Hide keyboard). Sheets has the bar with no
+  app buttons.
+- With Ask Senko open on the rail, the rail shows ✕, the panel's Model and Minimize, then Undo. Tool groups are
+  reached after minimising.
+
+#### Metrics
+Points on iOS, dp on Android.
+
+| Part | Size |
+| --- | --- |
+| Document bar (phone) | 48 |
+| Title line (folded) | 44 |
+| Top strip (formula bar) | 44 |
+| Sheet tabs | 44 |
+| Slide thumbnails strip | 58 folded, 64 phone |
+| Tool dock | 52 |
+| Tool panel compact detent | 320 |
+| Side panel | 320, from a window 700 wide |
+
+#### Components
+The shell draws nothing with raw values. Each part is a Style component; a part with no Android twin gets one added,
+never a Material default in its place.
+
+| Shell part | iOS | Android |
+| --- | --- | --- |
+| Close | `SenkoCloseButton`; on the rail, the side rail's circle | `SenkoCloseButton` |
+| Undo, Redo, Ask Senko in the bar and rail | `SenkoIconButton`; the Senko mark for Ask Senko; `sideRailActions` and `sideRailCircle` for the rail | `SenkoIconButton`, `SenkoAskButton`; no rail |
+| Title | `SenkoEditorTitle`, `.bar` and `.line` | `SenkoEditorTitle`; the menu-button form is to be added |
+| Ask Senko on wide | `SenkoAskPill` | `SenkoAskButton` with its label |
+| Document menu sheet and popover | `SenkoSheetScaffold`, `SenkoPopoverMenu` | `SenkoSheetScaffold`, `SenkoMenu` |
+| Name field | `SenkoField` | `SenkoField` |
+| Section labels | `SenkoSectionHeader` | `SenkoSectionLabel` |
+| Menu rows | `SenkoSettingsRow` with `SenkoRowGlyph` | to be added |
+| Zoom row | `SenkoIconButton` − and + around the value | `SenkoIconButton` − and + around the value |
+| Action tiles | `SenkoActionTile` | to be added |
+| Dock | `SenkoToolDock` | to be added |
+| Tool panel header | `SenkoPanelHeader` with the segmented `Picker` (`SenkoSegmented`), `SenkoCloseButton` | `SenkoPanelHeader` with `SenkoPanelTabs`, `SenkoCloseButton` |
+| Find bar | `SenkoFindBar` | `SenkoFindBar` |
+| Keyboard bar | the editor's keyboard bar (the system input accessory) with `OfficeKeyboardCluster` | `SenkoKeyboardBar` |
+
+**Android** has the same zones and the same command homes, and its implementation follows the iOS one. It has no side
+rail, so it uses the `phone` and `wide` forms; on a hinge it keeps its two-pane layout and uses one of them inside it.
+On the shell the title is the menu button, the ribbon sits below the title on wide, and Sheets has Rename and Delete in
+the Document menu.
+
+#### How to put an editor on the shell
+1. Replace the editor's body with one `OfficeShell`. Keep the page, grid or slide as the `canvas` slot.
+2. Pass the `document` (app, name, save state, error) and the `commands` (Close, Undo, Redo, Ask Senko). Add the app to
+   `SenkoEditorTitle.App` if it is new.
+3. Build its `OfficeDocumentMenu`: rename, the tiles it supports, export formats, zoom, view rows, Find, its app
+   section if it has one, Info and Delete.
+4. Declare up to four tool groups and, at most, one action. Give each group a panel body with no header of its own.
+5. Put the ribbon in the `ribbon` slot, and any bar of the app's own in the top or bottom strip at the metrics above.
+6. Pass one `isEditingText` value, and `supportsWide: false` for any state that cannot take the ribbon.
+7. Give the keyboard bar the app's formatting buttons only; the shell adds the trailing cluster.
+8. Delete the editor's navigation bar items, `sideRailActions`, bottom bars, More menu, hide rules and layout checks.
+9. Check the three layouts (phone, folded, wide) on iOS, with the keyboard up and Ask Senko open, at the largest text
+   size and in right-to-left, and compare them with the gallery's shell states.
 
 ### iPhone Duo side rail (iOS)
 - **Use for:** on the Duo outer display every screen's ✕ and top icons go in the side rail.
