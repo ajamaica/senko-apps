@@ -482,6 +482,34 @@ import XCTest
         XCTAssertEqual(store.route, .chat(id: chat.id))
     }
 
+    func testAChatOnScreenIsReplacedAtOnceByAnotherChat() {
+        let store = store()
+        store.route = .chat(id: PeopleChatFixture.tripID)
+        store.present(.chat(id: "fixture-supper"))
+        XCTAssertEqual(store.route, .chat(id: "fixture-supper"), "a pushed chat has no sheet to wait for")
+    }
+
+    func testAGroupChatOpensInTheNavigationAndAChatTakesItsPlace() {
+        let navigation = RootNavigationState()
+        navigation.currentStackSessionId = "s1"
+        navigation.showPeopleChat("g1")
+        XCTAssertEqual(navigation.peopleChatID, "g1")
+        XCTAssertNil(navigation.currentStackSessionId)
+        navigation.switchToSession("s2")
+        XCTAssertNil(navigation.peopleChatID)
+
+        navigation.isWideLayout = true
+        navigation.selectedSessionId = "s2"
+        navigation.showPeopleChat("g1")
+        XCTAssertEqual(navigation.peopleChatID, "g1")
+        XCTAssertNil(navigation.selectedSessionId, "the detail column shows the group chat, not the chat before it")
+        navigation.openSession("s3")
+        XCTAssertNil(navigation.peopleChatID)
+        navigation.showPeopleChat("g1")
+        navigation.closePeopleChat()
+        XCTAssertNil(navigation.peopleChatID)
+    }
+
     func testAMadeLinkIsKeptForTheSheetAndDroppedWhenSomeoneIsRemoved() async throws {
         let store = store()
         try await store.refresh()

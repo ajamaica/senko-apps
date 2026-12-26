@@ -581,7 +581,7 @@ struct SenkoHome: View {
                 switch entry {
                 case .groupChat(let chat):
                     PeopleChatHistoryRow(chat: chat) { performHistoryAction { peopleChats.present(.chat(id: chat.id)) } }
-                        .listRowBackground(Color.clear)
+                        .listRowBackground(sidebar && activeSessionId == entry.id ? SenkoColor.ember.opacity(0.12) : Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: historyRowInset, bottom: 0, trailing: historyRowInset))
                         .listRowSeparatorTint(SenkoColor.line)
                         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }

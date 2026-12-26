@@ -195,8 +195,13 @@ struct ContentView: View {
     @ViewBuilder private var layout: some View {
         if windowRoute?.chatOnly == true {
             NavigationStack {
-                if let id = visibleSession ?? windowRoute?.sessionId { chat(id) }
-                else { home(sidebar: false) }
+                Group {
+                    if let id = visibleSession ?? windowRoute?.sessionId { chat(id) }
+                    else { home(sidebar: false) }
+                }
+                .navigationDestination(item: Binding(
+                    get: { navigation.peopleChatID.map(PeopleChatDestination.init) },
+                    set: { if $0 == nil { navigation.peopleChatID = nil } })) { peopleChat($0.id) }
             }.accessibilityLabel("Detached chat window")
         } else if isWideLayout {
             NavigationSplitView(columnVisibility: $splitColumns) {
@@ -208,7 +213,8 @@ struct ContentView: View {
                     #endif
                     .appFontScale()
             } detail: {
-                if let id = navigation.selectedSessionId { chat(id).appFontScale() }
+                if let id = navigation.peopleChatID { peopleChat(id).appFontScale() }
+                else if let id = navigation.selectedSessionId { chat(id).appFontScale() }
                 else {
                     #if targetEnvironment(macCatalyst)
                     home(sidebar: false, drawer: false).appFontScale()
@@ -222,8 +228,13 @@ struct ContentView: View {
             NavigationStack(path: $navigation.navigationPath) {
                 home(sidebar: false)
                     .navigationDestination(for: String.self) { id in chat(id) }
+                    .navigationDestination(for: PeopleChatDestination.self) { peopleChat($0.id) }
             }
         }
+    }
+
+    private func peopleChat(_ id: String) -> some View {
+        PeopleChatScreen(chatID: id).id(PeopleChatDestination(id: id))
     }
 
     private func chat(_ id: String) -> some View {
@@ -238,7 +249,9 @@ struct ContentView: View {
 
     private func home(sidebar: Bool, drawer: Bool = true) -> some View {
         SenkoHome(sidebar: sidebar, showsHistoryDrawer: !sidebar && drawer,
-                  activeSessionId: navigation.newSessionRealId ?? visibleSession, searchRequest: searchRequest,
+                  activeSessionId: navigation.peopleChatID.map { SenkoHistoryEntry.groupChatID($0) }
+                      ?? navigation.newSessionRealId ?? visibleSession,
+                  searchRequest: searchRequest,
                   onHome: goHome, sessions: filteredSessions,
                   onOpen: { id in if !commands.isSessionHighlighted(id) { openSession(id) } },
                   onStart: { startDraft(prompt: $0) },
@@ -268,6 +281,7 @@ struct ContentView: View {
             #endif
             .onChange(of: navigation.navigationPath.count) { count in
                 if count == 0, navigation.pendingBackgroundNavigation == nil {
+                    if !isWideLayout { navigation.peopleChatID = nil }
                     navigation.currentStackSessionId = nil
                     resignKeyboard()
                     advanceWorkflow()
@@ -386,6 +400,7 @@ struct ContentView: View {
         navigation.currentStackSessionId = nil
         navigation.newSessionRealId = nil
         navigation.activeDraftId = nil
+        navigation.peopleChatID = nil
         navigation.commitNavigationPath(NavigationPath(), animated: false)
         resignKeyboard()
     }
@@ -507,8 +522,14 @@ struct ContentView: View {
         navigation.isWideLayout = wide
         // Unfolding the Duo (or widening a window) always opens both panes; a
         // hide left over from an earlier wide stint or the resize mustn't stick.
+        let groupChat = navigation.peopleChatID
         if wide { splitColumns = .all; navigation.selectedSessionId = id }
         else if let id { navigation.switchToSession(id) }
+        // The group chat in the detail column goes back on the stack.
+        else if let groupChat {
+            navigation.commitNavigationPath(NavigationPath([PeopleChatDestination(id: groupChat)]), animated: false,
+                                            peopleChat: groupChat)
+        }
         else { navigation.commitNavigationPath(NavigationPath(), animated: false) }
     }
     /// Applies the window's layout once the screen open over it has closed. Left to the return when the app is in the
@@ -682,7 +703,7 @@ struct ContentView: View {
             .onChange(of: deepLink.showTerminal) { _ in receiveDeepLinks() }
             .onChange(of: deepLink.pendingSessionId) { _ in receiveDeepLinks() }
             .onChange(of: deepLink.pendingGroupInvite) { _ in receiveDeepLinks() }
-            .modifier(PeopleChatPresentation(target: { windowContext.isTarget(origin: nil) }))
+            .modifier(PeopleChatPresentation(navigation: navigation, target: { windowContext.isTarget(origin: nil) }))
             .modifier(WebhookNoticePresentation(target: { windowContext.isTarget(origin: nil) }))
             .onChange(of: deepLink.pendingSearchQuery) { query in
                 guard windowContext.isTarget(origin: nil), let query else { return }
