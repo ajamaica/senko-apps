@@ -8,6 +8,8 @@
 		<string>IdentityFonts/manrope_medium.ttf</string>
 		<string>IdentityFonts/manrope_bold.ttf</string>
 	</array>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>SKIncludeConsumableInAppPurchaseHistory</key>
 	<true/>
 	<key>NSUserActivityTypes</key>

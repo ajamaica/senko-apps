@@ -1,12 +1,13 @@
 import Combine
+import QuartzCore
 import SwiftUI
 import UIKit
 
 /// The terminal screen: renders an emulator's active buffer, reports the grid
 /// size that fits, and handles selection, copy, paste, links and taps.
 ///
-/// Rendering follows the emulator's `version` on the main run loop (several
-/// changes in one turn render once), never SwiftUI updates. The canvas only
+/// Drawing follows the emulator's `version` on the display's frames (several
+/// changes between two frames draw once), never SwiftUI updates. The canvas only
 /// reports sizes; resizing the emulator and the guest TTY is the host's job.
 struct TerminalCanvasView: UIViewRepresentable {
     let emulator: TerminalEmulator
@@ -36,20 +37,25 @@ struct TerminalCanvasView: UIViewRepresentable {
 
 /// UIKit side of `TerminalCanvasView`.
 ///
-/// A scroll view spans the whole document. The text view inside it does not
-/// scroll: it holds the window of lines near the viewport and sits at their
-/// position in the document, so the text system only ever sees those lines.
+/// The grid view at the back stays on the viewport and draws the lines there.
+/// Over it a scroll view spans the whole document. The text view inside that
+/// does not scroll: it holds the window of lines near the viewport and sits at
+/// their position in the document, so the text system only ever sees those
+/// lines. It is a ghost: its text is transparent, it gives the drawn lines
+/// selection, copy, links and accessibility, and it is brought up to date only
+/// when a touch, Select All, a cleared selection or assistive technology needs
+/// it (`syncGhost`). Without Metal the text is visible and follows the output.
 final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecognizerDelegate {
     static let padding: CGFloat = 16
     /// Bounds must hold still this long before a new grid size is reported,
     /// so a keyboard or rotation animation does not storm the guest with SIGWINCH.
     static let resizeDebounce: TimeInterval = 0.4
 
+    let gridView = TerminalMetalLayerView()
     let scrollView = UIScrollView()
     let textView = TerminalTextView()
-    private let cursorView = TerminalCursorView()
     private let metrics = TerminalCellMetrics.shared
-    private let document = TerminalTextDocument(styler: TerminalTextStyler())
+    private var document = TerminalTextDocument(styler: TerminalTextStyler(ghost: true))
 
     var emulator: TerminalEmulator {
         didSet { if emulator !== oldValue { bind() } }
@@ -67,29 +73,96 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
             scrollView.contentInset.bottom = max(0, bottomObstruction)
             scrollView.verticalScrollIndicatorInsets.bottom = max(0, bottomObstruction)
             if atBottom, !isInBackground { scrollToBottom() }
+            markDirty()
         }
     }
 
+    /// The lines the grid last drew. The ghost is only ever filled from here,
+    /// so a selection is always made on what is on screen.
+    private(set) var shown: TerminalGridSnapshot
+    /// The emulator's version when `shown` was taken from it. Nil when the
+    /// next unfrozen frame has to take a new one whatever the version.
+    private var shownVersion: UInt64?
+    /// Counts the times `shown` was replaced.
+    private var shownCount = 0
+    /// The links of the last frame, and the lines they were found on.
+    private var linkCache: (lines: Range<Int>, shownCount: Int, links: [TerminalGridLink])?
+    /// Shortest time between two searches for links in changing output.
+    static let linkScanInterval: TimeInterval = 0.1
+    /// What the pacing of those searches reads the time from.
+    var linkClock: () -> TimeInterval = { CACurrentMediaTime() }
+    /// The last search: what it found, and the lines it found it on as they were then.
+    private var lastLinkScan: (time: TimeInterval, shownCount: Int, origin: TerminalGridSnapshot.Origin,
+                               links: [TerminalGridLink], rows: [Int: [TerminalCell]])?
+    /// The last frame's search was put off; one with its result is still to be drawn.
+    private var owesLinks = false
+    /// Times lines were searched for links, for checking that frames reuse the result.
+    private(set) var linkScanCount = 0
+    /// A finger is down and may be starting a selection: the picture holds
+    /// still until it turns out to be a scroll or lifts.
+    private(set) var isHeldByTouch = false
+
+    /// The grid cannot be drawn, so the text view shows its text instead and
+    /// follows the output itself, without a cursor.
+    private(set) var usesTextFallback = false
+
+    /// A finger is on the scroll view, so the scroll position is the user's.
+    var isScrollTracking: (UIScrollView) -> Bool = { $0.isTracking }
+    /// The window this view is in belongs to a scene nobody can see. The app
+    /// as a whole may still be in front, with another of its windows.
+    lazy var isSceneInBackground: () -> Bool = { [weak self] in
+        self?.window?.windowScene?.activationState == .background
+    }
+    /// What draws are timed and held back by.
+    var drawClock: () -> TimeInterval = { CACurrentMediaTime() }
+    private let isAssistiveTechnologyRunning: @MainActor () -> Bool
+    private let makeRenderer: @MainActor (CGFloat) -> TerminalGridDrawing?
+    /// Made for the first window, whose screen gives the scale.
+    private var renderer: TerminalGridDrawing?
+    private var displayLink: CADisplayLink?
+    /// Something changed since the last frame.
+    private var needsFrame = true
+    /// Frames in a row a renderer may skip before the host stops trying.
+    static let maxSkippedFrames = 30
+    private var skippedFrames = 0
+    /// A failed draw that took longer than this waited for a drawable that did not come.
+    static let slowDraw: TimeInterval = 0.1
+    /// Time without drawing after one, as each such try blocks the main thread.
+    static let slowDrawPause: TimeInterval = 1
+    private var drawHeldUntil: TimeInterval = 0
+    /// The scale may have changed while in the background.
+    private var owesScale = false
+    /// `shown` was replaced since the ghost was last updated from it.
+    private var isGhostBehind = true
+    private var lastGhostSyncEnd: CFTimeInterval = 0
+    private var lastGhostSyncCost: CFTimeInterval = 0
+    private var hadSelection = false
     private var versionObserver: AnyCancellable?
-    private var renderScheduled = false
-    private var lastRenderEnd: CFTimeInterval = 0
-    private var lastRenderCost: CFTimeInterval = 0
     private var hasRendered = false
+    /// Output was not followed because a finger was on the scroll view: the
+    /// offset that counted as the bottom then. At or past it, following resumes.
+    private var owedFollow: CGFloat?
     /// Last document line with something to show: the cursor's row or the
     /// lowest row drawn on, whichever is lower. Following keeps this line in
     /// view; on a short screen it can be far above the grid's last row.
     private var contentEndLine = 0
     private var isRendering = false
-    /// Renders that drew, for checking that bursts coalesce.
+    /// Frames handed to the renderer, for checking that bursts coalesce.
     private(set) var renderCount = 0
-    private var containerCols = 0
+    /// Times the ghost was brought up to date, for checking that an idle one is left alone.
+    private(set) var ghostSyncCount = 0
+    /// The frame rates the display link asks for: up to 120 where the screen can.
+    var frameRateRange: CAFrameRateRange { CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) }
+    /// Frames are being asked for.
+    var isTicking: Bool { displayLink?.isPaused == false }
     private var lastLayoutSize: CGSize = .zero
     private var lastReportedSize: (cols: Int, rows: Int)?
     private var resizeTimer: Timer?
 
     /// The app is in the background. Nothing here is visible then, and iOS lays the window out at other sizes for the
     /// app switcher (on iPhone Duo at the other display's) and ends an app whose main thread is late with that. So
-    /// the screen holds still: no renders, no scrolling, no new grid size. The emulator keeps taking output.
+    /// the screen holds still: no frames (iOS also ends an app that uses the GPU there), no scrolling, no new grid
+    /// size. The emulator keeps taking output.
     private var isInBackground: Bool
     /// The output was being followed when the app left, so it is followed again on the return, whatever size the
     /// window comes back with. Cleared once the app is active.
@@ -97,15 +170,28 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     private var appObservers = Set<AnyCancellable>()
 
     init(emulator: TerminalEmulator, notifications: NotificationCenter = .default,
-         isInBackground: Bool = UIApplication.shared.applicationState == .background) {
+         isInBackground: Bool = UIApplication.shared.applicationState == .background,
+         forcesTextRenderer: Bool = UserDefaults.standard.string(forKey: "terminalRenderer") == "text",
+         isAssistiveTechnologyRunning: @escaping @MainActor () -> Bool = {
+             UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+         },
+         makeRenderer: @escaping @MainActor (CGFloat) -> TerminalGridDrawing? = { TerminalGridRenderer(scale: $0) }) {
         self.emulator = emulator
+        shown = TerminalGridSnapshot(emulator)
+        self.isAssistiveTechnologyRunning = isAssistiveTechnologyRunning
+        self.makeRenderer = makeRenderer
         self.isInBackground = isInBackground
         super.init(frame: .zero)
         backgroundColor = TerminalPalette.defaultBackground
 
+        gridView.frame = bounds
+        gridView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(gridView)
+
         scrollView.frame = bounds
         scrollView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        scrollView.backgroundColor = TerminalPalette.defaultBackground
+        // style: exception (Markdown and code: the Metal grid under the terminal's scroll view shows through)
+        scrollView.backgroundColor = .clear
         scrollView.indicatorStyle = .white
         scrollView.alwaysBounceVertical = true
         scrollView.delaysContentTouches = false
@@ -117,10 +203,8 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         textView.textContainerInset = UIEdgeInsets(top: 0, left: Self.padding, bottom: 0, right: Self.padding)
         textView.delegate = self
         textView.onSelectAll = { [weak self] in self?.loadWholeDocument() }
+        textView.onAccessibilityQuery = { [weak self] in self?.syncGhost() }
         scrollView.addSubview(textView)
-
-        cursorView.isUserInteractionEnabled = false
-        scrollView.addSubview(cursorView)
 
         let doubleTap = UITapGestureRecognizer(target: self, action: #selector(handleDoubleTap))
         doubleTap.numberOfTapsRequired = 2
@@ -131,6 +215,14 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
             gesture.delegate = self
             scrollView.addGestureRecognizer(gesture)
         }
+        let hold = TerminalTouchHoldRecognizer()
+        hold.onTouchDown = { [weak self] in self?.touchDown() }
+        hold.onTouchEnd = { [weak self] in self?.touchEnded() }
+        addGestureRecognizer(hold)
+        scrollView.panGestureRecognizer.addTarget(self, action: #selector(handlePan))
+
+        registerForTraitChanges([UITraitDisplayScale.self]) { (view: Self, _: UITraitCollection) in view.adoptScale() }
+        if forcesTextRenderer { fallBackToText() }
         observeApp(notifications)
         bind()
     }
@@ -139,10 +231,14 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
     private func bind() {
+        shownVersion = nil // another emulator's versions say nothing about this one
         versionObserver = emulator.$version.sink { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleRender() }
+            MainActor.assumeIsolated {
+                // Frozen, output changes nothing on screen; the end of the freeze asks for a frame.
+                if let self, !self.isFrozen { self.markDirty() }
+            }
         }
-        scheduleRender()
+        markDirty()
     }
 
     // MARK: Background
@@ -156,12 +252,29 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         on(UIApplication.didEnterBackgroundNotification) { $0.appLeft() }
         on(UIApplication.willEnterForegroundNotification) { $0.appReturned() }
         on(UIApplication.didBecomeActiveNotification) { $0.appReturned(); $0.followsOnReturn = false }
+        // One window's return, with the app in front all along.
+        for name in [UIScene.willEnterForegroundNotification, UIScene.didActivateNotification] {
+            notifications.publisher(for: name)
+                .sink { [weak self] note in
+                    MainActor.assumeIsolated {
+                        guard let self, let scene = self.window?.windowScene, note.object as? UIScene === scene else { return }
+                        self.drawHeldUntil = 0
+                        self.markDirty()
+                    }
+                }
+                .store(in: &appObservers)
+        }
+        // Turned on, assistive technology needs text the ghost may not have yet.
+        on(UIAccessibility.voiceOverStatusDidChangeNotification) { $0.markDirty() }
+        on(UIAccessibility.switchControlStatusDidChangeNotification) { $0.markDirty() }
     }
 
     private func appLeft() {
         guard !isInBackground else { return }
         followsOnReturn = hasRendered && isAtBottom
         isInBackground = true
+        displayLink?.isPaused = true
+        touchEnded()
         // A size measured on the way out may already be a switcher snapshot's.
         resizeTimer?.invalidate()
         resizeTimer = nil
@@ -171,46 +284,49 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     private func appReturned() {
         guard isInBackground else { return }
         isInBackground = false
+        drawHeldUntil = 0
         lastLayoutSize = .zero
         setNeedsLayout()
-        scheduleRender()
+        if owesScale { adoptScale() }
+        markDirty()
     }
 
-    // MARK: Rendering
+    // MARK: Drawing
 
-    /// Shortest time between two renders, so a flood of output spends the
-    /// main thread on parsing and input rather than on frames nobody sees.
-    static let minRenderInterval: TimeInterval = 1.0 / 60
-    /// Longest time a render can be held back, so output never looks stuck.
-    static let maxRenderInterval: TimeInterval = 0.25
-
-    /// Renders that turn out slow are spaced further apart, keeping their
-    /// share of the main thread to about a quarter.
-    private var renderInterval: TimeInterval {
-        min(max(Self.minRenderInterval, 3 * lastRenderCost), Self.maxRenderInterval)
+    /// Asks for a frame on the next display tick. In the background the
+    /// request waits for the return.
+    private func markDirty() {
+        needsFrame = true
+        displayLink?.isPaused = isInBackground
     }
 
-    /// Coalesces every version change into one render, run by the main run
-    /// loop (so it also runs inside nested run loops).
-    private func scheduleRender() {
-        guard !renderScheduled, !isInBackground else { return }
-        renderScheduled = true
-        let wait = renderInterval - (CACurrentMediaTime() - lastRenderEnd)
-        if wait > 0.002 {
-            let timer = Timer(timeInterval: wait, repeats: false) { [weak self] _ in
-                MainActor.assumeIsolated { self?.runScheduledRender() }
-            }
-            RunLoop.main.add(timer, forMode: .common)
-        } else {
-            RunLoop.main.perform(inModes: [.common]) { [weak self] in
-                MainActor.assumeIsolated { self?.runScheduledRender() }
-            }
+    /// Runs only while the view is in a window. It pauses itself on the first
+    /// tick with nothing to draw and no text to bring up to date.
+    private func startDisplayLink() {
+        let link = CADisplayLink(target: TerminalFrameTick { [weak self] in self?.tick() },
+                                 selector: #selector(TerminalFrameTick.tick))
+        link.isPaused = isInBackground
+        link.preferredFrameRateRange = frameRateRange
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    private func stopDisplayLink() {
+        displayLink?.invalidate()
+        displayLink = nil
+    }
+
+    private func tick() {
+        guard !isInBackground, !isSceneInBackground(), needsFrame || owesGhostSync || owesLinks else {
+            displayLink?.isPaused = true
+            return
         }
-    }
-
-    private func runScheduledRender() {
-        renderScheduled = false
-        renderNow()
+        // The link keeps running until the frame with the links can be drawn.
+        if owesLinks, isLinkScanDue { needsFrame = true }
+        // Visible text is the frame, so the two wait together: scrolling to
+        // lines the text does not have yet would show a gap.
+        if needsFrame, !usesTextFallback || isGhostSyncDue, drawClock() >= drawHeldUntil { renderNow() }
+        if owesGhostSync, isGhostSyncDue { syncGhost() }
     }
 
     /// While text is selected the screen holds still, so the selection keeps
@@ -218,37 +334,214 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     /// the selection is cleared.
     var isFrozenBySelection: Bool { textView.selectedRange.length > 0 }
 
+    /// The picture keeps to the lines in `shown`. It is still drawn, so it
+    /// moves with a scroll.
+    var isFrozen: Bool { isHeldByTouch || isFrozenBySelection }
+
     func renderNow() {
-        guard !isRendering, !isFrozenBySelection, !isInBackground else { return }
+        guard !isRendering, !isInBackground, !isSceneInBackground() else { return }
+        drawFrame()
+        if usesTextFallback { syncGhost() }
+    }
+
+    private func drawFrame() {
         isRendering = true
         defer { isRendering = false }
-        let started = CACurrentMediaTime()
-        let follow = !hasRendered || followsOnReturn || isAtBottom
-        if containerCols != emulator.cols {
-            // One spare cell so rounding never wraps a full row.
-            containerCols = emulator.cols
-            textView.textContainer.size = CGSize(width: CGFloat(emulator.cols + 1) * metrics.cellWidth,
-                                                 height: .greatestFiniteMagnitude)
+        if !isFrozen {
+            // A scroll or a layout alone keeps the lines, and with them what was found on them,
+            // and leaves the scroll position to whoever moved it.
+            if emulator.version != shownVersion { showLatest() } else { syncContentSize() }
         }
-        editStorage { document.update(from: emulator.activeBuffer, storage: $0, follow: follow) }
-        contentEndLine = document.gridStartLine + Self.lastShownRow(in: emulator.activeBuffer)
-        hasRendered = true
+        // Only now: following the output scrolls, which asks for a frame.
+        needsFrame = false
+        owesLinks = false
+        let layer = gridView.metalLayer
+        guard let renderer, layer.drawableSize.width > 0, layer.drawableSize.height > 0 else { return }
+        let offset = scrollView.contentOffset.y
+        let top = offset.isFinite ? offset : 0
+        let frame = TerminalGridFrame(snapshot: shown, top: top, padding: Self.padding,
+                                      showsCursor: emulator.scrollOffset < 1, links: links(from: top))
         renderCount += 1
-        syncDocumentGeometry()
-        if follow {
+        let started = drawClock()
+        if renderer.draw(frame, in: layer) {
+            skippedFrames = 0
+        } else {
+            // Tried again on the next tick, but not for ever: after enough
+            // tries the next change asks again.
+            skippedFrames += 1
+            let ended = drawClock()
+            if ended - started > Self.slowDraw {
+                drawHeldUntil = ended + Self.slowDrawPause
+                // One more try after the pause, and no more until a change.
+                skippedFrames = max(skippedFrames, Self.maxSkippedFrames - 1)
+            }
+            needsFrame = skippedFrames < Self.maxSkippedFrames
+            if !needsFrame { skippedFrames = 0 }
+        }
+    }
+
+    /// The links on the lines a frame scrolled to `top` draws.
+    private func links(from top: CGFloat) -> [TerminalGridLink] {
+        let rows = TerminalGridRenderer.visibleRows(top: top, padding: Self.padding, viewHeight: bounds.height,
+                                                    cellHeight: metrics.cellHeight)
+        let lines = (rows.firstLine..<rows.firstLine + rows.rowCount).clamped(to: 0..<shown.lineCount)
+        if let linkCache, linkCache.lines == lines, linkCache.shownCount == shownCount { return linkCache.links }
+        var links: [TerminalGridLink] = []
+        if TerminalGridLinks.mayHoldLinks(in: shown, lines: lines) {
+            // Output in full flow is searched now and then, not on every frame.
+            if let lastLinkScan, lastLinkScan.shownCount != shownCount, !isLinkScanDue {
+                owesLinks = true
+                return keptLinks(on: lines)
+            }
+            links = TerminalGridLinks.links(in: shown, lines: lines)
+            let rows = Dictionary(links.map { ($0.line, shown.line($0.line)) }, uniquingKeysWith: { first, _ in first })
+            lastLinkScan = (linkClock(), shownCount, shown.origin, links, rows)
+            linkScanCount += 1
+        }
+        linkCache = (lines, shownCount, links)
+        return links
+    }
+
+    /// The last search's links on those of `lines` that still read as they did,
+    /// so underlines stay put while output flows.
+    private func keptLinks(on lines: Range<Int>) -> [TerminalGridLink] {
+        guard let scan = lastLinkScan, let dropped = shown.linesDropped(since: scan.origin) else { return [] }
+        return scan.links.compactMap { link in
+            let line = link.line - dropped
+            guard lines.contains(line), shown.line(line) == scan.rows[link.line] else { return nil }
+            return TerminalGridLink(line: line, columns: link.columns)
+        }
+    }
+
+    private var isLinkScanDue: Bool {
+        lastLinkScan.map { linkClock() - $0.time >= Self.linkScanInterval } ?? true
+    }
+
+    private func showLatest() {
+        shownVersion = emulator.version
+        shownCount += 1
+        show(TerminalGridSnapshot(emulator))
+        isGhostBehind = true
+    }
+
+    /// Replaces `shown`, with a later snapshot or an earlier one, and moves
+    /// the scroll position with it.
+    private func show(_ snapshot: TerminalGridSnapshot) {
+        let follow = followsOutput
+        let oldBottom = followOffsetY
+        let dropped = snapshot.linesDropped(since: shown) ?? shown.linesDropped(since: snapshot).map { -$0 } ?? 0
+        // Read first: a new content size can move it.
+        let before = scrollView.contentOffset.y
+        shown = snapshot
+        contentEndLine = snapshot.contentEndLine
+        hasRendered = true
+        syncContentSize()
+        // Under a finger the position is the user's: no following, and no
+        // pulling a rubber band back.
+        let isTracked = isScrollTracking(scrollView)
+        // Remembered on the same text as old lines fall off the front.
+        owedFollow = follow && isTracked ? (owedFollow ?? oldBottom) - CGFloat(dropped) * metrics.cellHeight : nil
+        if follow, !isTracked {
             scrollToBottom()
         } else {
             // Stay on the same text while old lines fall off the front.
-            let y = scrollView.contentOffset.y - CGFloat(document.droppedLines) * metrics.cellHeight
-            let clamped = min(max(y, 0), maxOffsetY)
-            if clamped != scrollView.contentOffset.y {
-                scrollView.setContentOffset(CGPoint(x: 0, y: clamped), animated: false)
+            var y = before - CGFloat(dropped) * metrics.cellHeight
+            if !isTracked { y = min(max(y, 0), maxOffsetY) }
+            if y != scrollView.contentOffset.y {
+                scrollView.setContentOffset(CGPoint(x: 0, y: y), animated: false)
             }
-            keepWindowOnViewport()
         }
-        updateCursor()
-        lastRenderEnd = CACurrentMediaTime()
-        lastRenderCost = lastRenderEnd - started
+    }
+
+    /// Puts the screen's scale on everything drawn in pixels. That sets up
+    /// Metal, so in the background it waits for the return.
+    private func adoptScale() {
+        owesScale = isInBackground
+        guard let window, !isInBackground else { return }
+        let scale = window.screen.scale
+        if renderer == nil, !usesTextFallback {
+            renderer = makeRenderer(scale)
+            gridView.metalLayer.device = renderer?.device
+            if renderer == nil { fallBackToText() }
+        }
+        renderer?.setScale(scale)
+        gridView.metalLayer.contentsScale = scale
+        setNeedsLayout() // sizes the drawable
+        markDirty()
+    }
+
+    /// Shows the text view's own text in place of the grid.
+    private func fallBackToText() {
+        usesTextFallback = true
+        gridView.isHidden = true
+        document = TerminalTextDocument(styler: TerminalTextStyler())
+        isGhostBehind = true
+        textView.showText()
+    }
+
+    // MARK: Ghost
+
+    /// Shortest time between two syncs that keep the ghost current, so a flood
+    /// of output spends the main thread on parsing and input. Slow syncs are
+    /// spaced further apart, but never so far that the text looks stuck.
+    static func ghostSyncInterval(lastCost: TimeInterval) -> TimeInterval {
+        min(max(1.0 / 60, 3 * lastCost), 0.25)
+    }
+
+    private var isGhostSyncDue: Bool {
+        CACurrentMediaTime() - lastGhostSyncEnd >= Self.ghostSyncInterval(lastCost: lastGhostSyncCost)
+    }
+
+    /// The text has to follow the screen and has not caught up yet.
+    private var owesGhostSync: Bool {
+        isGhostBehind && !isFrozenBySelection && (usesTextFallback || isAssistiveTechnologyRunning())
+    }
+
+    /// Brings the text view up to date with the lines on screen. A selection
+    /// means it already is: they have not changed since. Cheap when nothing
+    /// changed, and does nothing when the edits below make UIKit ask for the
+    /// text again.
+    func syncGhost() {
+        guard !isRendering, !isFrozenBySelection, !isInBackground else { return }
+        guard isGhostBehind else {
+            // A layout may have uncovered lines outside the window.
+            keepWindowOnViewport()
+            return
+        }
+        let started = CACurrentMediaTime()
+        // These edits change the text view's selection; that must not start another one.
+        isRendering = true
+        defer { isRendering = false }
+        let follow = followsOutput
+        editStorage { updateDocument($0, follow: follow) }
+        syncDocumentGeometry()
+        // Following can show lines far above the grid: with an empty screen the cursor's row is at the bottom.
+        keepWindowOnViewport()
+        ghostSyncCount += 1
+        lastGhostSyncEnd = CACurrentMediaTime()
+        lastGhostSyncCost = lastGhostSyncEnd - started
+    }
+
+    private func updateDocument(_ storage: NSTextStorage, follow: Bool) {
+        document.update(from: shown, storage: storage, follow: follow)
+        isGhostBehind = false
+    }
+
+    /// A selection appeared on a ghost that was behind (made without a touch,
+    /// or just after it lifted): the grid goes back to the lines the user
+    /// selected, so the highlight is on them.
+    private func showGhostLines() {
+        guard isGhostBehind, !isInBackground, let snapshot = document.snapshot else { return }
+        isRendering = true
+        defer { isRendering = false }
+        show(snapshot)
+        // Older lines than the emulator's: taken again once the selection is gone.
+        shownVersion = nil
+        shownCount += 1
+        isGhostBehind = false
+        syncDocumentGeometry()
+        keepWindowOnViewport()
+        markDirty()
     }
 
     private func editStorage(_ edit: (NSTextStorage) -> Void) {
@@ -258,21 +551,31 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         storage.endEditing()
     }
 
-    /// Sizes the document and places the rendered lines at their position in it.
-    private func syncDocumentGeometry() {
-        let cell = metrics.cellHeight
+    private func syncContentSize() {
         let size = CGSize(width: bounds.width,
-                          height: max(Self.padding + CGFloat(document.lineCount) * cell, bounds.height))
+                          height: max(Self.padding + CGFloat(shown.lineCount) * metrics.cellHeight, bounds.height))
         if scrollView.contentSize != size { scrollView.contentSize = size }
+    }
+
+    /// Sizes the document and places the ghost's lines at their position in it.
+    private func syncDocumentGeometry() {
+        syncContentSize()
+        let cell = metrics.cellHeight
         let frame = CGRect(x: 0, y: Self.padding + CGFloat(document.window.lowerBound) * cell,
                            width: bounds.width, height: CGFloat(document.window.count) * cell)
         if textView.frame != frame { textView.frame = frame }
+        // After the frame, as a new one gives the text the view's own width.
+        // One spare cell so rounding never wraps a full row.
+        let width = CGFloat((shown.grid.first?.count ?? emulator.cols) + 1) * metrics.cellWidth
+        if textView.textContainer.size.width != width {
+            textView.textContainer.size = CGSize(width: width, height: .greatestFiniteMagnitude)
+        }
     }
 
     /// Document lines the viewport shows, at least one.
     private var visibleLines: Range<Int> {
         let cell = metrics.cellHeight
-        let lines = document.lineCount
+        let lines = shown.lineCount
         let y = scrollView.contentOffset.y - Self.padding
         let top = y.isFinite ? Int(max(0, min(y / cell, CGFloat(lines)))) : 0
         let count = Int((bounds.height / cell).rounded(.up)) + 1
@@ -291,7 +594,11 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
             guard document.needsMove(for: visible) else { return }
             extendWindow(covering: visible)
         } else if document.needsMove(for: visible) || document.isOversized {
-            editStorage { document.moveWindow(covering: visible, storage: $0) }
+            editStorage {
+                // The ghost may be behind the lines on screen.
+                updateDocument($0, follow: false)
+                document.moveWindow(covering: visible, storage: $0)
+            }
             syncDocumentGeometry()
         }
     }
@@ -308,31 +615,10 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     /// laid out, because the user asked for all of it.
     private func loadWholeDocument() {
         renderNow()
+        syncGhost()
         isRendering = true
         defer { isRendering = false }
         extendWindow(covering: 0..<document.lineCount)
-    }
-
-    /// The cursor's row or the lowest grid row holding anything, whichever is lower.
-    static func lastShownRow(in buffer: TerminalBuffer) -> Int {
-        let cursor = min(max(buffer.cursorRow, 0), max(buffer.grid.count - 1, 0))
-        for row in stride(from: buffer.grid.count - 1, to: cursor, by: -1)
-        where buffer.grid[row].contains(where: { $0 != .blank }) {
-            return row
-        }
-        return cursor
-    }
-
-    // MARK: Cursor
-
-    private func updateCursor() {
-        let buffer = emulator.activeBuffer
-        cursorView.shape = emulator.cursorShape
-        let x = Self.padding + CGFloat(buffer.cursorCol) * metrics.cellWidth
-        let y = Self.padding + CGFloat(document.gridStartLine + buffer.cursorRow) * metrics.cellHeight
-        cursorView.frame = CGRect(x: x, y: y, width: metrics.cellWidth, height: metrics.cellHeight)
-        cursorView.isHidden = !emulator.cursorVisible || emulator.scrollOffset >= 1
-        scrollView.bringSubviewToFront(cursorView)
     }
 
     // MARK: Scrolling
@@ -350,10 +636,23 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         return min(max(0, end - visible), maxOffsetY)
     }
 
+    /// Whether new output scrolls into view, decided before it is shown.
+    private var followsOutput: Bool { !hasRendered || followsOnReturn || isAtBottom || isPastOwedFollow }
+
+    private var isPastOwedFollow: Bool { owedFollow.map { scrollView.contentOffset.y >= $0 - 2 } ?? false }
+
+    /// The finger is gone: follows what arrived under it, unless it left the bottom.
+    private func settleOwedFollow() {
+        let follows = isPastOwedFollow
+        owedFollow = nil
+        if follows { scrollToBottom() }
+    }
+
     /// Following the output: the content's last line is in view.
     var isAtBottom: Bool { scrollView.contentOffset.y >= followOffsetY - 2 }
 
     func scrollToBottom() {
+        owedFollow = nil
         scrollView.setContentOffset(CGPoint(x: 0, y: followOffsetY), animated: false)
     }
 
@@ -362,13 +661,30 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
         let back = Int(max(0, (followOffsetY - scrollView.contentOffset.y) / metrics.cellHeight).rounded(.down))
         if emulator.scrollOffset != back {
             emulator.scrollOffset = back
-            cursorView.isHidden = !emulator.cursorVisible || emulator.scrollOffset >= 1
         }
+        markDirty()
         if hasRendered, !isRendering, !isInBackground { keepWindowOnViewport() }
     }
 
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        // A rubber band still has to come back.
+        if scrollView === self.scrollView, !decelerate { settleOwedFollow() }
+    }
+
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
+        if scrollView === self.scrollView { settleOwedFollow() }
+    }
+
     func textViewDidChangeSelection(_ textView: UITextView) {
-        if !isFrozenBySelection, !isRendering { scheduleRender() }
+        let hasSelection = isFrozenBySelection
+        guard hasSelection != hadSelection else { return }
+        hadSelection = hasSelection
+        if hasSelection {
+            if !isRendering { showGhostLines() }
+        } else {
+            syncGhost()
+            markDirty()
+        }
     }
 
     // MARK: Size reporting
@@ -376,23 +692,38 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     override func layoutSubviews() {
         let atBottom = hasRendered && (followsOnReturn || isAtBottom)
         super.layoutSubviews()
-        guard !isInBackground, bounds.size != lastLayoutSize else { return }
+        guard !isInBackground else { return }
+        sizeDrawable()
+        guard bounds.size != lastLayoutSize else { return }
         lastLayoutSize = bounds.size
         if hasRendered { syncDocumentGeometry() }
         if atBottom { scrollToBottom() }
+        markDirty()
         scheduleSizeReport()
+    }
+
+    private func sizeDrawable() {
+        guard let scale = window?.screen.scale else { return }
+        let size = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+        guard gridView.metalLayer.drawableSize != size else { return }
+        gridView.metalLayer.drawableSize = size
+        markDirty()
     }
 
     /// A closed screen reports nothing: by then the guest's window size may
     /// belong to a newer screen.
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil {
+        stopDisplayLink()
+        guard window != nil else {
+            touchEnded()
             resizeTimer?.invalidate()
             resizeTimer = nil
-        } else if lastLayoutSize != .zero {
-            scheduleSizeReport()
+            return
         }
+        adoptScale()
+        startDisplayLink()
+        if lastLayoutSize != .zero { scheduleSizeReport() }
     }
 
     private func scheduleSizeReport() {
@@ -414,6 +745,38 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     }
 
     // MARK: Gestures and links
+
+    /// Before any gesture recognises, so a long press or a double tap finds
+    /// the lines on screen in the ghost, and they stay there meanwhile.
+    func touchDown() {
+        guard !isInBackground else { return }
+        isHeldByTouch = true
+        syncGhost()
+    }
+
+    /// The last finger lifted or was cancelled. A selection made by then keeps
+    /// the picture on its own.
+    func touchEnded() {
+        guard isHeldByTouch else { return }
+        isHeldByTouch = false
+        markDirty()
+    }
+
+    /// A touch that scrolls is not a selection: the picture moves on.
+    @objc func handlePan(_ pan: UIPanGestureRecognizer) {
+        if pan.state == .began { touchEnded() }
+    }
+
+    /// The ghost's frame is as old as its text, and UIKit picks the touched
+    /// view before `touchDown` updates it. So any touch on the document's
+    /// lines goes to the ghost, wherever it was left. A touch that stops a
+    /// moving scroll view stays the scroll view's.
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let hit = super.hitTest(point, with: event)
+        guard hit === scrollView, !scrollView.isDecelerating, !scrollView.isDragging else { return hit }
+        let y = convert(point, to: scrollView).y - Self.padding
+        return y >= 0 && y < CGFloat(shown.lineCount) * metrics.cellHeight ? textView : hit
+    }
 
     @objc private func handleTap() {
         // Keep keyboard focus on the input view, not the text view.
@@ -447,12 +810,15 @@ final class TerminalCanvasHostView: UIView, UITextViewDelegate, UIGestureRecogni
     }
 }
 
-/// The selectable, non-editable text the terminal is drawn in. It is exactly
-/// as tall as the lines it holds; scrolling is its host's.
+/// The selectable, non-editable text over the drawn grid. The text itself is
+/// transparent; only the selection shows. It is exactly as tall as the lines
+/// it holds; scrolling is its host's.
 final class TerminalTextView: UITextView {
     var onPaste: ((Data) -> Void)?
     /// Runs before Select All, so the text can hold everything to select.
     var onSelectAll: (() -> Void)?
+    /// Runs before assistive technology reads the text, so it can be brought up to date.
+    var onAccessibilityQuery: (() -> Void)?
 
     /// TextKit 1: every line has the fixed cell height, so line positions are
     /// exact, and edits at the end lay out only what changed.
@@ -467,8 +833,8 @@ final class TerminalTextView: UITextView {
         isEditable = false
         isSelectable = true
         isScrollEnabled = false
-        backgroundColor = TerminalPalette.defaultBackground
-        textColor = TerminalPalette.defaultForeground
+        // style: exception (Markdown and code: the Metal grid under the transparent terminal text shows through)
+        backgroundColor = .clear
         font = TerminalCellMetrics.shared.regular
         tintColor = TerminalPalette.selectionTint
         contentInsetAdjustmentBehavior = .never
@@ -477,15 +843,43 @@ final class TerminalTextView: UITextView {
         textContainer.lineFragmentPadding = 0
         textContainer.widthTracksTextView = false
         textContainer.lineBreakMode = .byClipping
-        linkTextAttributes = [
-            .foregroundColor: TerminalPalette.selectionTint,
-            .underlineStyle: NSUnderlineStyle.single.rawValue,
-        ]
+        linkTextAttributes = [:] // links keep the transparent text's own look
         accessibilityLabel = AppLocalized("Terminal output")
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    /// Makes the view opaque and its links look like links, for text that is
+    /// itself what the user sees.
+    func showText() {
+        backgroundColor = TerminalPalette.defaultBackground
+        linkTextAttributes = [
+            .foregroundColor: TerminalPalette.selectionTint,
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
+        ]
+    }
+
+    override var accessibilityValue: String? {
+        get {
+            onAccessibilityQuery?()
+            return super.accessibilityValue
+        }
+        set { super.accessibilityValue = newValue }
+    }
+
+    override var accessibilityElements: [Any]? {
+        get {
+            onAccessibilityQuery?()
+            return super.accessibilityElements
+        }
+        set { super.accessibilityElements = newValue }
+    }
+
+    override func accessibilityElementCount() -> Int {
+        onAccessibilityQuery?()
+        return super.accessibilityElementCount()
+    }
 
     /// The edit menu offers Copy, Select All and, with text on the pasteboard, Paste.
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
@@ -515,41 +909,5 @@ final class TerminalTextView: UITextView {
         selectedRange = NSRange(location: selectedRange.location, length: 0)
         guard let text = UIPasteboard.general.string, !text.isEmpty else { return }
         onPaste?(Data(text.utf8))
-    }
-}
-
-/// The cursor overlay, drawn from grid coordinates.
-final class TerminalCursorView: UIView {
-    var shape: CursorShape = .block {
-        didSet { if shape != oldValue { setNeedsDisplay() } }
-    }
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isOpaque = false
-        backgroundColor = .clear
-        contentMode = .redraw
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
-
-    override func draw(_ rect: CGRect) {
-        let fill: CGRect
-        switch shape {
-        case .block:
-            // style: exception (Markdown and code: the terminal cursor drawn in the grid, white over the terminal palette)
-            UIColor.white.withAlphaComponent(0.5).setFill()
-            fill = bounds
-        case .underline:
-            // style: exception (Markdown and code: the terminal cursor drawn in the grid, white over the terminal palette)
-            UIColor.white.setFill()
-            fill = CGRect(x: 0, y: bounds.height - 2, width: bounds.width, height: 2)
-        case .bar:
-            // style: exception (Markdown and code: the terminal cursor drawn in the grid, white over the terminal palette)
-            UIColor.white.setFill()
-            fill = CGRect(x: 0, y: 0, width: 2, height: bounds.height)
-        }
-        UIRectFill(fill)
     }
 }

@@ -1,20 +1,18 @@
 import UIKit
 
-/// Keeps a text storage in step with one terminal buffer, holding only a
-/// window of its lines.
+/// Keeps a text storage in step with snapshots of a terminal buffer, holding
+/// only a window of their lines.
 ///
 /// The document is the scrollback lines, then the grid rows. Laying out text
 /// is the expensive step (a burst of output can replace thousands of lines
-/// between two renders), so the storage never holds more than the lines near
-/// the viewport: the cost of a render depends on the size of the screen, not
+/// between two updates), so the storage never holds more than the lines near
+/// the viewport: the cost of an update depends on the size of the screen, not
 /// on how much was written or how long the scrollback is. Every line is
 /// exactly one cell tall, so a line's position is known without laying
-/// anything out; the renderer places the window with a top inset and sets the
-/// content height from `lineCount`.
+/// anything out; the host places the window at its lines' position.
 ///
-/// The document keeps a snapshot of the buffer's lines (copy-on-write, so
-/// taking it is cheap). The window can move over that snapshot at any time,
-/// including while the screen is frozen by a selection.
+/// The document keeps the snapshot it was last given. The window can move over
+/// it at any time, including while the screen is frozen by a selection.
 @MainActor
 final class TerminalTextDocument {
     /// Lines kept rendered past each edge of the viewport. The system draws
@@ -30,11 +28,8 @@ final class TerminalTextDocument {
 
     let styler: TerminalTextStyler
 
-    private var scrollback: [[TerminalCell]] = []
-    private var grid: [[TerminalCell]] = []
-    private var source: TerminalBuffer?
-    private var sourceHead = 0
-    private var sourceGeneration = 0
+    /// What it was last updated from.
+    private(set) var snapshot: TerminalGridSnapshot?
 
     /// Document lines held in the storage.
     private(set) var window: Range<Int> = 0..<0
@@ -50,15 +45,14 @@ final class TerminalTextDocument {
         self.styler = styler
     }
 
-    var lineCount: Int { scrollback.count + grid.count }
-    /// Document line of grid row 0.
-    var gridStartLine: Int { scrollback.count }
+    var lineCount: Int { snapshot?.lineCount ?? 0 }
+    private var gridRows: Int { snapshot?.grid.count ?? 0 }
     /// Past this size the window is cut back as soon as nothing depends on it
     /// (it grows for a selection).
-    var isOversized: Bool { window.count > grid.count + 2 * Self.margin + Self.growth }
+    var isOversized: Bool { window.count > gridRows + 2 * Self.margin + Self.growth }
 
     private func line(_ index: Int) -> [TerminalCell] {
-        index < scrollback.count ? scrollback[index] : grid[index - scrollback.count]
+        snapshot?.line(index) ?? []
     }
 
     struct Update {
@@ -67,25 +61,22 @@ final class TerminalTextDocument {
         var lineCount: Int
     }
 
-    /// Brings `storage` up to date with `buffer`. While `follow` is set the
+    /// Brings `storage` up to date with `snapshot`. While `follow` is set the
     /// window stays on the newest lines; otherwise it stays on the same text.
     /// Returns nil when no text changed.
     @discardableResult
-    func update(from buffer: TerminalBuffer, storage: NSMutableAttributedString, follow: Bool = true) -> Update? {
-        let continues = source === buffer && buffer.scrollbackGeneration == sourceGeneration
-            && buffer.scrollbackHeadIndex >= sourceHead
-        let dropped = continues ? buffer.scrollbackHeadIndex - sourceHead : 0
+    func update(from snapshot: TerminalGridSnapshot, storage: NSMutableAttributedString,
+                follow: Bool = true) -> Update? {
+        let sinceLast = self.snapshot.flatMap(snapshot.linesDropped(since:))
+        let continues = sinceLast != nil
+        let dropped = sinceLast ?? 0
         droppedLines = dropped
-        source = buffer
-        sourceHead = buffer.scrollbackHeadIndex
-        sourceGeneration = buffer.scrollbackGeneration
-        scrollback = buffer.scrollback
-        grid = buffer.grid
+        self.snapshot = snapshot
 
         let total = lineCount
         let oldStart = window.lowerBound - dropped
         let oldEnd = window.upperBound - dropped
-        let live = grid.count + Self.margin
+        let live = gridRows + Self.margin
         let tail = max(0, total - live)..<total
         let target: Range<Int>
         if !continues {

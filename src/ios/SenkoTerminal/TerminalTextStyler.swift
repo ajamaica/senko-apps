@@ -1,6 +1,7 @@
 import UIKit
 
-/// Turns grid lines into attributed text for the renderer.
+/// Turns grid lines into attributed text. The ghost's text has the same shape
+/// but shows nothing: the grid under it is what is seen.
 ///
 /// Every glyph is snapped to the grid: a kern makes its advance exactly
 /// width × cell width, whatever font ends up drawing it (Menlo, a CJK or an
@@ -10,6 +11,9 @@ import UIKit
 final class TerminalTextStyler {
     let metrics: TerminalCellMetrics
     let paragraph: NSParagraphStyle
+    private let isGhost: Bool
+    // style: exception (Markdown and code: transparent terminal text, the Metal grid draws the characters)
+    private static let ghostForeground = UIColor.clear
 
     private struct StyleKey: Hashable {
         var foreground: TerminalColor
@@ -26,8 +30,9 @@ final class TerminalTextStyler {
     private var advanceCache: [[Character: CGFloat]] = Array(repeating: [:], count: 4)
     private var asciiAdvance: [[CGFloat]] = Array(repeating: Array(repeating: -1, count: 128), count: 4)
 
-    init(metrics: TerminalCellMetrics = .shared) {
+    init(metrics: TerminalCellMetrics = .shared, ghost: Bool = false) {
         self.metrics = metrics
+        isGhost = ghost
         let style = NSMutableParagraphStyle()
         style.minimumLineHeight = metrics.cellHeight
         style.maximumLineHeight = metrics.cellHeight
@@ -39,7 +44,8 @@ final class TerminalTextStyler {
 
     /// Attributes for the newline between lines.
     var separatorAttributes: [NSAttributedString.Key: Any] {
-        [.font: metrics.regular, .paragraphStyle: paragraph, .foregroundColor: TerminalPalette.defaultForeground]
+        [.font: metrics.regular, .paragraphStyle: paragraph,
+         .foregroundColor: isGhost ? Self.ghostForeground : TerminalPalette.defaultForeground]
     }
 
     /// The visible text of one line: trailers skipped, blanks as spaces.
@@ -69,7 +75,11 @@ final class TerminalTextStyler {
             first = false
             let lineStart = location
             for cell in line where !cell.isWideTrailer {
-                let key = StyleKey(foreground: cell.foreground, background: cell.background, attributes: cell.attributes)
+                // Only the face shows in ghost text, so colour changes don't split its runs.
+                let key = isGhost
+                    ? StyleKey(foreground: .default, background: .default,
+                               attributes: cell.attributes.intersection([.bold, .italic]))
+                    : StyleKey(foreground: cell.foreground, background: cell.background, attributes: cell.attributes)
                 let face = Self.faceIndex(cell.attributes)
                 let kern = kernFor(cell.character, face: face, width: Int(cell.width))
                 let length = cell.character.utf16.count
@@ -120,7 +130,7 @@ final class TerminalTextStyler {
         }
         var out: [NSAttributedString.Key: Any] = [
             .font: metrics.font(bold: attrs.contains(.bold), italic: attrs.contains(.italic)),
-            .foregroundColor: fg,
+            .foregroundColor: isGhost ? Self.ghostForeground : fg,
             .paragraphStyle: paragraph,
         ]
         if !bg.isEqual(TerminalPalette.defaultBackground) { out[.backgroundColor] = bg }

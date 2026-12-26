@@ -54,6 +54,11 @@ final class TerminalRenderCharacterizationTests: XCTestCase {
         return (window, text)
     }
 
+    /// The text view is brought up to date on demand, as a touch does it.
+    private static func canvas(of text: TerminalTextView) -> TerminalCanvasHostView? {
+        text.superview?.superview as? TerminalCanvasHostView
+    }
+
     // R-2 / §6.3: scrollback then grid rows, trailers skipped, blanks as
     // spaces, no final newline. (Text only; glyph geometry is device-dependent.)
     func testRenderedDocumentSkipsTrailers() async throws {
@@ -64,6 +69,7 @@ final class TerminalRenderCharacterizationTests: XCTestCase {
         let (window, text) = try XCTUnwrap(hostCanvas(emulator, host))
         emulator.feed(Data("old\r\n中x\r\nab".utf8))
         host.settle(window, 0.4)
+        Self.canvas(of: text)?.syncGhost()
         XCTAssertEqual(text.text, "old\n中x\nab ")
     }
 
@@ -76,14 +82,17 @@ final class TerminalRenderCharacterizationTests: XCTestCase {
         let (window, text) = try XCTUnwrap(hostCanvas(emulator, host))
         emulator.feed(Data("first".utf8))
         host.settle(window, 0.4)
+        Self.canvas(of: text)?.syncGhost()
         XCTAssertEqual(text.text, "first   \n        ")
         text.selectedRange = NSRange(location: 0, length: 3)
         emulator.feed(Data("\r\nsecond".utf8))
         host.settle(window, 0.4)
+        Self.canvas(of: text)?.syncGhost()
         XCTAssertEqual(text.text, "first   \n        ", "frozen while selecting")
         text.selectedRange = NSRange(location: 0, length: 0)
         emulator.feed(Data("!".utf8))
         host.settle(window, 0.4)
+        Self.canvas(of: text)?.syncGhost()
         XCTAssertEqual(text.text, "first   \nsecond! ")
     }
 
