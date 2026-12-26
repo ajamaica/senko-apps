@@ -2,7 +2,7 @@ import SwiftUI
 
 /// An editor's bottom tool dock (phone and Duo folded): each group an icon over its name, ink, ember with the tone
 /// fill while its tools are open, `secondary` while unavailable; 52 tall on `paper` with a `line` hairline over it. The
-/// one app action sits last and draws in `ember`.
+/// one app action sits last and draws in `ember`. Holding an item with a `menu` shows its rows.
 struct SenkoToolDock: View {
     struct Item: Identifiable {
         let title: LocalizedStringKey
@@ -11,6 +11,7 @@ struct SenkoToolDock: View {
         var selected = false
         var enabled = true
         var isAction = false
+        var menu: [OfficeMenuRow] = []
         let action: () -> Void
     }
 
@@ -34,6 +35,7 @@ struct SenkoToolDock: View {
                     .contentShape(RoundedRectangle(cornerRadius: SenkoRadius.md))
                 }
                 .buttonStyle(.plain)
+                .senkoHoldMenu(item.menu)
                 .disabled(!item.enabled)
                 .accessibilityAddTraits(item.selected ? .isSelected : [])
                 .accessibilityShowsLargeContentViewer { Label(item.title, systemImage: item.symbol) }
@@ -53,5 +55,38 @@ struct SenkoToolDock: View {
     private func foreground(_ item: Item) -> Color {
         guard item.enabled else { return item.selected ? SenkoColor.ember : SenkoColor.secondary }
         return item.selected || item.isAction ? SenkoColor.ember : SenkoColor.ink
+    }
+}
+
+extension View {
+    /// The rows a bar or dock button shows while held (the system context menu), and VoiceOver's actions for it. No rows:
+    /// no menu.
+    @ViewBuilder func senkoHoldMenu(_ rows: [OfficeMenuRow]) -> some View {
+        if rows.isEmpty {
+            self
+        } else {
+            contextMenu { SenkoHoldRows(rows: rows) }
+                .accessibilityActions { ForEach(rows) { row in Button(row.title, action: row.action) } }
+        }
+    }
+}
+
+/// The rows of a hold menu: a checked row as the system's toggle.
+private struct SenkoHoldRows: View {
+    let rows: [OfficeMenuRow]
+
+    var body: some View {
+        ForEach(rows) { row in
+            if let isOn = row.isOn {
+                Toggle(isOn: Binding(get: { isOn }, set: { _ in row.action() })) { label(row) }
+            } else {
+                Button(role: row.destructive ? .destructive : nil, action: row.action) { label(row) }
+            }
+        }
+    }
+
+    @ViewBuilder private func label(_ row: OfficeMenuRow) -> some View {
+        Label(row.title, systemImage: row.symbol)
+        if let value = row.value { Text(verbatim: value) }
     }
 }

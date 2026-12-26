@@ -1034,6 +1034,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   - Use for: an editor's tool groups on phones and Duo folded: icon over label, 52 tall, attached to the bottom edge
     on `paper` with a `line` hairline over it. At most four groups and one action (`isAction`), which sits last and
     draws in `ember`. A selected item is ember on the tone fill; an unavailable one is `secondary`.
+  - An item with `menu` rows (`OfficeMenuRow`) shows them as the system context menu while held, and as VoiceOver
+    actions; its tap is unchanged. A bar button takes the same menu with `.senkoHoldMenu(_:)`.
   - Not for: workspace modes (`SenkoModeControl`), wide windows (the ribbon) or a floating card.
   - Replaces: `OfficeToolBar` and each editor's own tool bar items.
 - **Ask pill:** `SenkoAskPill(working:action:)`: Ask Senko at the end of an editor's ribbon tab row (Docs, Slides,
@@ -1266,6 +1268,7 @@ Points on iOS, dp on Android.
 | Tool dock | 52 |
 | Tool panel compact detent | 320 |
 | Keyboard bar (iOS) | 60 |
+| Gap between rail buttons (iOS) | 12 |
 | Side panel | 320, from a window 700 wide |
 
 #### Components
@@ -1302,7 +1305,10 @@ the Document menu.
    section if it has one, Info and Delete.
 4. Declare up to four tool groups and, at most, one action. Give each group a panel body with no header of its own.
 5. Put the ribbon in the `ribbon` slot, and any bar of the app's own in the top or bottom strip at the metrics above.
-6. Pass one `isEditingText` value, and `supportsWide: false` for any state that cannot take the ribbon.
+6. Pass one `isEditingText` value, and `supportsWide: false` for any state that cannot take the ribbon. On iOS, a
+   screen that offers "Open in new window" passes `openInWindow: OfficeShellWindow(route:leave:)`; the shell joins it
+   to Close with `opensInWindow`. Draw the Ask Senko panel over or beside the shell, report it in `commands.askOpen`,
+   and give it `railTopInset: OfficeShellRail.askPanelTopInset(layout:)`, the layout read from `OfficeShellLayoutKey`.
 7. Give the keyboard bar the app's formatting buttons only; the shell adds the trailing cluster.
 8. Delete the editor's navigation bar items, `sideRailActions`, bottom bars, More menu, hide rules and layout checks.
 9. Check the three layouts (phone, folded, wide) on iOS, with the keyboard up and Ask Senko open, at the largest text

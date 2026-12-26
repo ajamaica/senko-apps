@@ -22,8 +22,8 @@ enum OfficeShellRail {
     /// top is at `keyboardTop` (nil: no keyboard).
     static func shown(toolsTop: CGFloat, step: CGFloat, keyboardTop: CGFloat?) -> [Tool] {
         guard let keyboardTop else { return Tool.allCases }
-        // Slots whose button ends above the keyboard (each step is the button and the 12 under it).
-        let slots = Int(((keyboardTop - toolsTop + 12) / step).rounded(.down))
+        // Slots whose button ends above the keyboard (each step is the button and the gap under it).
+        let slots = Int(((keyboardTop - toolsTop + OfficeShellMetrics.railGap) / step).rounded(.down))
         return Array(Tool.allCases.prefix(max(0, slots)))
     }
 

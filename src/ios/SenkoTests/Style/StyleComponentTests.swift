@@ -135,6 +135,23 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertEqual(buttons.first?.accessibilityTraits.contains(.selected), true)
     }
 
+    /// Holding an item shows its rows; VoiceOver has them as actions. An item with no rows has none of them.
+    func testToolDockHoldMenu() throws {
+        var ran = 0
+        let rows = [OfficeMenuRow(id: "rename", title: "Rename", symbol: "pencil") { ran += 1 }]
+        let dock = SenkoToolDock(items: [.init(title: "Format", symbol: "textformat", id: "a") {},
+                                         .init(title: "Play", symbol: "play", id: "fn", isAction: true, menu: rows) {}])
+        XCTAssertEqual(fit(dock, width: 380).height, 52, accuracy: 0.5)
+        let buttons = nodes(in: host(dock, width: 380)).filter { $0.accessibilityTraits.contains(.button) }
+        func actions(_ id: String) -> [UIAccessibilityCustomAction] {
+            buttons.first { $0.value(forKey: "accessibilityIdentifier") as? String == id }?.accessibilityCustomActions ?? []
+        }
+        XCTAssertFalse(actions("a").contains { $0.name == AppLocalized("Rename") })
+        let rename = try XCTUnwrap(actions("fn").first { $0.name == AppLocalized("Rename") })
+        XCTAssertEqual(rename.actionHandler?(rename), true)
+        XCTAssertEqual(ran, 1)
+    }
+
     func testActionTileHeight() {
         func tile() -> some View { SenkoActionTile("Share", symbol: "square.and.arrow.up") {} }
         XCTAssertGreaterThanOrEqual(fit(tile(), width: 380).height, 62)

@@ -79,14 +79,7 @@ struct OfficeKeyboardBar<Tools: View>: View {
     @ViewBuilder private func button(_ tool: OfficeShellRail.Tool) -> some View {
         switch tool {
         case .ask:
-            SenkoIconButton(label: Text(AppLocalized("Ask Senko")), action: commands.ask) {
-                SenkoMark.image(size: .control)
-                    .foregroundStyle(SenkoColor.ember)
-                    .askSenkoWorkingRing(commands.askWorking, inset: -7)
-            }
-            .askSenkoWorkingValue(commands.askWorking)
-            .accessibilityAddTraits(commands.askOpen ? .isSelected : [])
-            .accessibilityIdentifier("office.keyboard.ask")
+            OfficeShellAsk(commands: commands).accessibilityIdentifier("office.keyboard.ask")
         case .undo:
             SenkoIconButton("arrow.uturn.backward", label: "Undo", action: commands.undo)
                 .disabled(!commands.canUndo)

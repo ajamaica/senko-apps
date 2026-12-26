@@ -29,7 +29,8 @@ final class StyleGalleryTests: XCTestCase {
     /// The Office app shell's states, each drawn by one section.
     func testGalleryListsTheShellStates() {
         XCTAssertEqual(StyleGalleryView.shellStateNames,
-                       ["editor-title-bar", "editor-title-line", "action-tile", "tool-dock"])
+                       ["editor-title-bar", "editor-title-line", "action-tile", "tool-dock",
+                        "office-shell-phone", "office-shell-folded", "office-shell-wide"])
     }
 
     func testEveryColourAndRoleResolves() {
