@@ -5,6 +5,8 @@ import SwiftUI
 /// The shell's documented sizes, in points (docs/design/senko-style.md, "Office app shell").
 enum OfficeShellMetrics {
     static let bar: CGFloat = 48, titleLine: CGFloat = 44, strip: CGFloat = 44, dock: CGFloat = 52, panelDetent: CGFloat = 320
+    /// The keyboard bar, as tall as the Docs and Slides input accessory bars.
+    static let keyboardBar: CGFloat = 60
 }
 
 /// The open document, as the title shows it.

@@ -1265,6 +1265,7 @@ Points on iOS, dp on Android.
 | Slide thumbnails strip | 58 folded, 64 phone |
 | Tool dock | 52 |
 | Tool panel compact detent | 320 |
+| Keyboard bar (iOS) | 60 |
 | Side panel | 320, from a window 700 wide |
 
 #### Components
