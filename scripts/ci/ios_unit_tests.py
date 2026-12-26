@@ -36,6 +36,9 @@ SUITE_END = re.compile(r"Test Suite '(?:All tests|Selected tests)' (?:passed|fai
 # xcodebuild sometimes never exits after the last test; give it this long without output.
 QUIET_SECONDS = 300
 DEFAULT_SECONDS = 1.0
+# A test that runs longer than this is stopped and counted as failed, then retried. The
+# slowest test takes under a minute; one stuck in a system call would otherwise never end.
+TEST_SECONDS = 300
 
 
 def test_classes(folder=TESTS, measured=()):
@@ -185,6 +188,9 @@ def main():
              "-destination", f"platform=iOS Simulator,id={udid}",
              "-parallel-testing-enabled", "NO", "-collect-test-diagnostics", "never",
              "-retry-tests-on-failure", "-test-iterations", "3",
+             "-test-timeouts-enabled", "YES",
+             "-default-test-execution-time-allowance", str(TEST_SECONDS),
+             "-maximum-test-execution-time-allowance", str(TEST_SECONDS),
              "-resultBundlePath", str(bundle), *shard_arguments(groups, index)]
         )
         logs.append(str(output / f"shard-{index + 1}.log"))
