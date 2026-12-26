@@ -56,15 +56,15 @@ struct PeopleChatPresentation: ViewModifier {
     }
 }
 
-/// Home's group chat icon in the Ask box: two cats, in the colour of the microphone beside it.
+/// Home's group chat icon in the Ask box: two speech bubbles, in the colour of the microphone beside it.
 struct PeopleChatHomeEntry: View {
     @ObservedObject var store: PeopleChatStore = .shared
 
     var body: some View {
         if store.available {
             SenkoIconButton(label: Text("New group chat")) { store.present(.new) } glyph: {
-                // Two cats are wider than they are tall: drawn in the large icon box (it reaches past the button's
-                // 18 pt glyph box, inside its 48 pt target) so they stand as tall as the microphone beside them.
+                // Drawn in the large icon box (it reaches past the button's 18 pt glyph box, inside its 48 pt
+                // target) so the bubbles stand as tall as the microphone beside them.
                 Image("HomeGroupChat").renderingMode(.template).resizable().scaledToFit()
                     .frame(width: SenkoIconSize.large, height: SenkoIconSize.large)
                     .fixedSize()

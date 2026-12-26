@@ -144,7 +144,7 @@ internal fun PeopleChatPaneScreen(
     PeopleChatScreen(chatId, store, onBack, isTwoPane, onToggleSidebar, sidebarCollapsed)
 }
 
-/** Home's group chat icon in the Ask box: two cats, in the microphone's colour and as tall. */
+/** Home's group chat icon in the Ask box: two speech bubbles, in the microphone's colour. */
 @Composable
 internal fun PeopleChatHomeEntry() {
     val context = LocalContext.current
