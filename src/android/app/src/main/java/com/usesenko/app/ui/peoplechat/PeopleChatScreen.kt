@@ -84,6 +84,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -93,6 +94,7 @@ import coil.compose.AsyncImage
 import com.usesenko.app.peoplechat.PeopleChatFile
 import com.usesenko.app.ui.chat.asPreviewItem
 import com.usesenko.app.ui.chat.UserAttachmentList
+import com.usesenko.app.ui.chat.ChatNavigationIcon
 import com.usesenko.app.ui.chat.TypingIndicator
 import com.usesenko.app.ui.chat.messages.FileGlyph
 import com.usesenko.app.ui.chat.messages.MessageIcons
@@ -154,13 +156,24 @@ import kotlinx.coroutines.launch
 /** The widest the messages and the composer grow on a tablet. */
 private val PeopleChatMaxWidth = 720.dp
 
-/** One group chat: everyone's messages, the server's event lines, Senko's answers, and the composer. */
+/**
+ * One group chat: everyone's messages, the server's event lines, Senko's answers, and the composer. It sits in the
+ * chat pane, as the person's own chats do.
+ *
+ * @param isTwoPane shown beside History: no back arrow (the list is already there).
+ * @param onToggleSidebar shows / hides History in two panes; takes the back arrow's slot.
+ */
 @Composable
-internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: () -> Unit) {
-    // The screen is its own window, so it hosts its own passing notes, where the regular chat shows its.
+internal fun PeopleChatScreen(
+    chatId: String, store: PeopleChatStore, onBack: () -> Unit,
+    isTwoPane: Boolean = false, onToggleSidebar: (() -> Unit)? = null, sidebarCollapsed: Boolean = false,
+) {
+    // As the regular chat does, the screen hosts its own passing notes.
     val notes = rememberSenkoPassingNoteState()
     Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalSenkoPassingNotes provides notes) { PeopleChatScreenContent(chatId, store, onClose) }
+        CompositionLocalProvider(LocalSenkoPassingNotes provides notes) {
+            PeopleChatScreenContent(chatId, store) { ChatNavigationIcon(isTwoPane, sidebarCollapsed, onBack, onToggleSidebar) }
+        }
         SenkoPassingNoteHost(
             notes,
             Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = SenkoSpace.s16),
@@ -169,7 +182,7 @@ internal fun PeopleChatScreen(chatId: String, store: PeopleChatStore, onClose: (
 }
 
 @Composable
-private fun PeopleChatScreenContent(chatId: String, store: PeopleChatStore, onClose: () -> Unit) {
+private fun PeopleChatScreenContent(chatId: String, store: PeopleChatStore, navigationIcon: @Composable () -> Unit) {
     val state by store.state.collectAsState()
     val chat = state.chat(chatId)
     val messages = state.messages[chatId]
@@ -228,9 +241,11 @@ private fun PeopleChatScreenContent(chatId: String, store: PeopleChatStore, onCl
                     }
                 }
             },
-            navigationIcon = { SenkoCloseButton(onClose, Modifier.testTag("people-chat.close")) },
+            navigationIcon = navigationIcon,
         )
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        // The pane hands focus to what it shows: the messages take it, so the message box does not raise the keyboard
+        // just because the chat opened.
+        Box(Modifier.weight(1f).fillMaxWidth().focusable(), contentAlignment = Alignment.Center) {
             when {
                 messages == null -> SenkoSpinner()
                 messages.isEmpty() && waiting.isEmpty() -> SenkoEmptyState(
@@ -338,6 +353,14 @@ private fun PeopleChatTranscript(
             val last = list.layoutInfo.totalItemsCount - 1
             if (now < height && last >= 0) list.scrollToItem(last)
             height = now
+        }
+    }
+    // A picture that finishes loading makes its message taller: someone at the newest message stays there.
+    LaunchedEffect(list) {
+        var atEnd = true
+        snapshotFlow { list.isScrollInProgress to list.canScrollForward }.collect { (scrolling, more) ->
+            if (scrolling) atEnd = !more
+            else if (more && atEnd && placed) list.scrollToItem(list.layoutInfo.totalItemsCount - 1, Int.MAX_VALUE)
         }
     }
     LazyColumn(

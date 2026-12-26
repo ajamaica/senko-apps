@@ -20,7 +20,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,11 +35,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import com.usesenko.app.R
 import com.usesenko.app.managed.SenkoApiClient
 import com.usesenko.app.peoplechat.PeopleChat
@@ -54,8 +59,9 @@ import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoSpace
 
 /**
- * The group chat screens over the app, mounted once at the root: New and Join as sheets, a chat as a full window.
- * It also keeps the store listening while the app is in front with a Senko session.
+ * The group chat sheets over the app, mounted once at the root: New and Join. A chat itself opens in the chat pane,
+ * as the person's own chats do (see [PeopleChatPaneRequests]). It also keeps the store listening while the app is in
+ * front with a Senko session.
  */
 @Composable
 internal fun PeopleChatHost() {
@@ -85,12 +91,57 @@ internal fun PeopleChatHost() {
     when (val route = state.route) {
         PeopleChatRoute.New -> PeopleChatNewSheet(store)
         is PeopleChatRoute.Join -> key(route.code) { PeopleChatJoinSheet(route.code, store) }
-        is PeopleChatRoute.Chat -> Dialog(
-            onDismissRequest = { store.present(null) },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-        ) { key(route.id) { PeopleChatScreen(route.id, store) { store.present(null) } } }
-        null -> Unit
+        is PeopleChatRoute.Chat, null -> Unit
     }
+}
+
+/** A group chat's place in the chat pane: its pane id, beside the ids of the person's own chats. */
+internal object PeopleChatPane {
+    private const val PREFIX = "__people__"
+    fun id(chatId: String): String = PREFIX + chatId
+    /** The group chat a pane id names, or null for one of the person's own chats, a draft or Home. */
+    fun chatId(paneId: String?): String? = paneId?.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)?.takeIf { it.isNotEmpty() }
+}
+
+/**
+ * Opens a requested group chat (History's row, a new chat, a joined one) in the chat pane on screen, through the same
+ * [open] a tap on one of the person's own chats uses. A request made while another screen covers the chats waits
+ * for the return.
+ */
+@Composable
+internal fun PeopleChatPaneRequests(open: (paneId: String) -> Unit) {
+    val context = LocalContext.current
+    val store = remember { PeopleChatStore.get(context) }
+    val owner = LocalLifecycleOwner.current
+    val opens by rememberUpdatedState(open)
+    LaunchedEffect(store, owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            store.state.map { it.route }.distinctUntilChanged().collect { route ->
+                if (route is PeopleChatRoute.Chat) {
+                    opens(PeopleChatPane.id(route.id))
+                    store.present(null)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A group chat in the chat pane. When the chat goes (the person left it or was removed), so does the screen.
+ */
+@Composable
+internal fun PeopleChatPaneScreen(
+    chatId: String, onBack: () -> Unit, isTwoPane: Boolean, onToggleSidebar: (() -> Unit)?, sidebarCollapsed: Boolean,
+) {
+    val context = LocalContext.current
+    val store = remember { PeopleChatStore.get(context) }
+    val state by store.state.collectAsState()
+    val here = state.chat(chatId) != null
+    var known by rememberSaveable(chatId) { mutableStateOf(false) }
+    LaunchedEffect(here) {
+        if (here) known = true else if (known) onBack()
+    }
+    PeopleChatScreen(chatId, store, onBack, isTwoPane, onToggleSidebar, sidebarCollapsed)
 }
 
 /** Home's group chat icon in the Ask box: two cats, in the microphone's colour and as tall. */

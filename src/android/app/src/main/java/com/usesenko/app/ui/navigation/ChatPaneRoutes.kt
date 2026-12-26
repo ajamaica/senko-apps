@@ -17,6 +17,8 @@ import com.usesenko.app.data.model.ProviderInstance
 import com.usesenko.app.data.model.ProviderType
 import com.usesenko.app.data.repository.*
 import com.usesenko.app.ui.chat.ChatScreen
+import com.usesenko.app.ui.peoplechat.PeopleChatPane
+import com.usesenko.app.ui.peoplechat.PeopleChatPaneScreen
 import com.usesenko.app.ui.sandbox.FileItem
 import com.usesenko.app.ui.sessions.SessionListScreen
 import com.usesenko.app.ui.voice.SenkoVoiceScreen
@@ -63,7 +65,7 @@ fun ChatSplitScaffoldRoute(
                 onRootfsClick = actions::rootfs, onScheduledTasksClick = actions::scheduled,
                 onPublishedAppsClick = actions::publishedApps,
                 sidebar = twoPanes, onHome = { select(HOME_PANE_ID) }, onToggleSidebar = toggle,
-                selectedSessionId = selected?.takeUnless { it == HOME_PANE_ID }, draftPlaceholderId = draft)
+                selectedSessionId = selected?.takeUnless { it == HOME_PANE_ID || PeopleChatPane.chatId(it) != null }, draftPlaceholderId = draft)
         },
         detailPane = { id, back, newChat, move, toggle, collapsed ->
             if (id == HOME_PANE_ID) {
@@ -74,6 +76,9 @@ fun ChatSplitScaffoldRoute(
                         onTerminalClick = { actions.terminal() }, onFilesClick = { actions.files() },
                         onPublishedAppsClick = actions::publishedApps, showsHistoryDrawer = !twoPanes)
                 }
+            } else if (PeopleChatPane.chatId(id) != null) {
+                val chat = PeopleChatPane.chatId(id).orEmpty()
+                key(chat) { PeopleChatPaneScreen(chat, back, twoPanes, toggle, collapsed) }
             } else {
                 // The pane stays while its chat changes: a fresh composition keeps one chat's dialogs,
                 // scroll flags and last collected messages from applying to the next.
