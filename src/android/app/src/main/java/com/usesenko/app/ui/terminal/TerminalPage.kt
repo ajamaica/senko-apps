@@ -98,6 +98,7 @@ fun TerminalScreen(
     onDeviceEnvironment: () -> Unit,
     initCommand: String? = null,
     sessionId: String? = null,
+    directory: String? = null,
 ) {
     val terminal = remember(session) { TerminalEmulator() }
     val applicationKeys by remember(terminal) {
@@ -132,7 +133,7 @@ fun TerminalScreen(
     DisposableEffect(session) {
         SenkoOpenUrlBroker.setTerminalVisible(true)
         terminal.onResponse = session::sendRawBytes
-        if (!session.isRunning) session.start(sessionId)
+        if (!session.isRunning) session.start(sessionId, directory = directory)
         onDispose {
             input.clearFocus()
             session.stop()

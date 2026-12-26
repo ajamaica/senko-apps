@@ -411,6 +411,7 @@
     <string name="code_git_commit_first">Gumawa muna ng commit.</string>
     <string name="code_git_nothing_to_push">Walang i-push.</string>
     <string name="code_git_not_repo_title">Hindi Git repository</string>
+    <string name="code_git_create_repo">Gumawa ng repository</string>
     <string name="code_git_unsafe_title">Hindi gagamitin ng Code ang repository na ito</string>
     <string name="code_git_detached">Naka-detach sa %1$s</string>
     <string name="code_git_no_branch">Walang branch</string>

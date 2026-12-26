@@ -26,7 +26,9 @@ enum CodeAction: UInt32, Sendable {
          gitPull = 107, gitPush = 108, gitConflicts = 109, gitResolve = 110, gitAbortMerge = 111,
          // Task 10a fix round 1: what a push would send, from the remote's own answer (a job), and the person's
          // discard of a merge started outside Senko.
-         gitOutgoing = 119, gitDiscardMerge = 120
+         gitOutgoing = 119, gitDiscardMerge = 120,
+         // The person's Create repository in a project that has none (SE_GIT_INIT).
+         gitInit = 122
     // Phase 5: language servers on a build machine (SE_LSP_*, 60 to 77; 63 to 65 stay reserved) and the device's own
     // word completion and outline (SE_WORD_COMPLETE, SE_OUTLINE).
     case lspServers = 60, lspStart = 61, lspStop = 62, lspWait = 66, lspRequest = 67, lspCancel = 68, lspDiagnostics = 69,

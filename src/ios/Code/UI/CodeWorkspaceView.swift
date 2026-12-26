@@ -159,7 +159,15 @@ struct CodeWorkspaceView: View {
         .onChange(of: typeSize) { applyLayout() }
         .onChange(of: model.layout) { commands.reclaimKeys() }
         .onChange(of: model.activeTab) { commands.reclaimKeys() }
-        .onChange(of: model.phoneTab) { commands.reclaimKeys() }
+        .onChange(of: model.phoneTab) { _, tab in
+            commands.reclaimKeys()
+            // A shell may have made or removed files since the list was read: Files shows the folder as it is now.
+            if tab == .files { Task { await model.foregrounded() } }
+        }
+        // A finished run usually leaves files behind (a build, a migration): the tree and the open tabs follow.
+        .onChange(of: model.run?.state.isActive) { _, active in
+            if active == false { Task { await model.foregrounded() } }
+        }
         .onChange(of: searching) { commands.reclaimKeys() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
             keyboard(softwareKeyboard(note))
@@ -216,7 +224,11 @@ struct CodeWorkspaceView: View {
                 CodeServerSheet(service: language, language: tab.language) { commands.outlineAfterServer = true }
             }
         }
-        .fullScreenCover(isPresented: $terminal, onDismiss: { commands.reclaimKeys() }) { CodeTerminalScreen() }
+        .fullScreenCover(isPresented: $terminal, onDismiss: {
+            commands.reclaimKeys()
+            // What the person did in the Terminal shows in the project at once.
+            Task { await model.foregrounded() }
+        }) { CodeTerminalScreen(title: model.run?.title, directory: model.run?.guestRoot) }
         .confirmationDialog("Unsaved changes", isPresented: Self.unsavedShown(model),
                             titleVisibility: .visible) {
             Button { answer(.saveMine) } label: { Label("Save my version", systemImage: "checkmark") }

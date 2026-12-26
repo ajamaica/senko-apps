@@ -411,6 +411,7 @@
     <string name="code_git_commit_first">Önce bir commit yapın.</string>
     <string name="code_git_nothing_to_push">Push yapılacak bir şey yok.</string>
     <string name="code_git_not_repo_title">Git deposu değil</string>
+    <string name="code_git_create_repo">Depo oluştur</string>
     <string name="code_git_unsafe_title">Code bu depoyu kullanmayacak</string>
     <string name="code_git_detached">%1$s konumunda ayrık</string>
     <string name="code_git_no_branch">Dal yok</string>

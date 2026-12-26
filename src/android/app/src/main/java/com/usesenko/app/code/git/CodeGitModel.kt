@@ -327,6 +327,30 @@ class CodeGitModel(
     }
 
     /**
+     * Create repository (the person's tap, in a project that has none): the folder becomes a repository on `main` with
+     * every file untracked, and the tab reads it. No agent tool reaches it.
+     */
+    fun createRepositoryTap() {
+        scope.launch { createRepository() }
+    }
+
+    suspend fun createRepository() {
+        if (phase != Phase.NotRepo || busy) return
+        busy = true
+        try {
+            apply(client.initRepository())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            handle(error)
+        } finally {
+            busy = false
+        }
+        // Read again either way: a repository made meanwhile (the Terminal's own `git init`) shows too.
+        refresh()
+    }
+
+    /**
      * Discard outside merge state (the person's tap): a `.git/MERGE_HEAD` Senko's own pull didn't make goes, with MERGE_MSG
      * and MERGE_MODE; files and the index stay. The next commit has one parent. No agent tool reaches it.
      */

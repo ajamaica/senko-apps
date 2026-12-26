@@ -6,6 +6,15 @@ import kotlinx.coroutines.flow.*
 import java.lang.ref.WeakReference
 import java.util.concurrent.CopyOnWriteArrayList
 
+/**
+ * The folder the next Terminal screen's shell starts in: Code's Open Terminal names its project's folder on the link,
+ * and the screen that opens takes it (once). Kept beside the route rather than in it, so the route stays as it is.
+ */
+object TerminalStartFolder {
+    @Volatile var pending: String? = null
+    fun take(): String? = pending.also { pending = null }
+}
+
 /** A restartable terminal. A generation owns all of its asynchronous I/O. */
 class TerminalSession(private val context: Context) {
     enum class State { IDLE, BOOTING, RUNNING, STOPPED }
@@ -29,7 +38,11 @@ class TerminalSession(private val context: Context) {
     private var rows = DEFAULT_ROWS
     init { terminals.add(WeakReference(this)) }
 
-    fun start(sessionId: String? = null, initialCols: Int = DEFAULT_COLS, initialRows: Int = DEFAULT_ROWS) {
+    /**
+     * [directory] (a Code project's folder in the environment, SandboxKernel.codeRunRoot) is where the shell starts;
+     * anything else, or a folder that is gone, starts where every terminal does.
+     */
+    fun start(sessionId: String? = null, initialCols: Int = DEFAULT_COLS, initialRows: Int = DEFAULT_ROWS, directory: String? = null) {
         synchronized(lifecycle) {
             if (owner != null) return
             columns = initialCols.coerceIn(1, 65535); rows = initialRows.coerceIn(1, 65535)
@@ -54,8 +67,13 @@ class TerminalSession(private val context: Context) {
                     }
                     val bindings = configuration?.first ?: ExecutionCoordinator.sharedMounts()
                     fresh.mounted = bindings.keys.toSet()
+                    val home = if (sessionId == null) "/root" else GuestPaths.ROOT
+                    // The project's folder is an argument, never part of the script.
+                    val project = directory?.takeIf { sessionId == null && SandboxKernel.codeRunRoot(it) }
+                    val arguments = if (project == null) listOf("/bin/sh", "-c", "cd $home || exit; exec /bin/sh -l -i")
+                        else listOf("/bin/sh", "-c", "cd -- \"\$0\" 2>/dev/null || cd $home || exit; exec /bin/sh -l -i", project)
                     val process = SandboxKernel.runtime.startProcess(
-                            arguments = listOf("/bin/sh", "-c", "cd ${if (sessionId == null) "/root" else GuestPaths.ROOT} || exit; exec /bin/sh -l -i"),
+                            arguments = arguments,
                             environment = environment,
                             mounts = SandboxKernel.runtimeMounts(bindings),
                             scope = { SandboxKernel.runtimeScope(sessionId) },
@@ -67,7 +85,16 @@ class TerminalSession(private val context: Context) {
                         status.value = State.RUNNING
                     }
                     fresh.scope.launch {
-                        try { for (chunk in fresh.input) { process.outputStream.write(chunk); process.outputStream.flush() } }
+                        try {
+                            for (chunk in fresh.input) {
+                                // A line is about to run: it must see the files as they are now. The editor, Files and
+                                // the other apps change the shared folders from outside the runtime, and a shell that
+                                // has stayed open since would otherwise be refused them (a replaced file is "stale", a
+                                // new one is missing).
+                                if (chunk.any { it == '\r'.code.toByte() || it == '\n'.code.toByte() }) SandboxKernel.importHostChanges()
+                                process.outputStream.write(chunk); process.outputStream.flush()
+                            }
+                        }
                         catch (_: java.io.IOException) { /* The reader reports process termination. */ }
                     }
                     process.inputStream.use { input ->

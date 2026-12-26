@@ -119,6 +119,8 @@ public final class CodeNative {
     public static final int GIT_OUTGOING = 119;
     /** SE_GIT_DISCARD_MERGE: clears a merge started outside Senko (MERGE_HEAD, MERGE_MSG, MERGE_MODE). Only from a person's tap. */
     public static final int GIT_DISCARD_MERGE = 120;
+    /** SE_GIT_INIT: the project folder becomes a repository on main with nothing committed. Only from a person's tap. */
+    public static final int GIT_INIT = 122;
 
     /** se_set_credential_provider kinds (senko_code.h). */
     public static final int CRED_GITHUB_TOKEN = 1;

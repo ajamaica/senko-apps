@@ -401,6 +401,7 @@
     <string name="code_git_commit_first">먼저 커밋하세요.</string>
     <string name="code_git_nothing_to_push">푸시할 것이 없습니다.</string>
     <string name="code_git_not_repo_title">Git 저장소가 아님</string>
+    <string name="code_git_create_repo">저장소 만들기</string>
     <string name="code_git_unsafe_title">Code는 이 저장소를 사용하지 않습니다</string>
     <string name="code_git_detached">%1$s에서 분리됨</string>
     <string name="code_git_no_branch">브랜치 없음</string>

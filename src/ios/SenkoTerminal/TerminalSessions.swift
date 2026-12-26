@@ -9,6 +9,9 @@ struct TerminalRecord: Codable, Identifiable, Equatable {
     var title: String
     var createdAt: Date
     var lastUsedAt: Date
+    /// The folder its shell starts in (a path inside the environment), for a terminal that belongs to a Code project.
+    /// Nil starts where every shell does.
+    var directory: String?
 }
 
 /// What a kept terminal needs from the runtime. `live` is the app's
@@ -17,7 +20,7 @@ struct KeptTerminalHost: Sendable {
     /// Boots the runtime if needed; returns a failure reason, or nil when booted.
     var ensureBooted: @MainActor @Sendable () async -> String?
     /// Starts the shell (blocking; called off the main thread). Does nothing if it already runs.
-    var start: @Sendable (_ id: String, _ columns: UInt16, _ rows: UInt16,
+    var start: @Sendable (_ id: String, _ directory: String?, _ columns: UInt16, _ rows: UInt16,
                           _ output: @escaping @Sendable (Data) -> Void, _ onExit: @escaping @Sendable () -> Void) throws -> Void
     var isAlive: @Sendable (_ id: String) -> Bool
     var send: @Sendable (_ id: String, Data) -> Void
@@ -28,8 +31,9 @@ struct KeptTerminalHost: Sendable {
 
     static let live = KeptTerminalHost(
         ensureBooted: TerminalRuntime.live.ensureBooted,
-        start: { id, columns, rows, output, onExit in
-            try SandboxKernel.shared.startKeptTerminal(id: id, columns: columns, rows: rows, output: output, onExit: onExit)
+        start: { id, directory, columns, rows, output, onExit in
+            try SandboxKernel.shared.startKeptTerminal(id: id, directory: directory, columns: columns, rows: rows,
+                                                       output: output, onExit: onExit)
         },
         isAlive: { SandboxKernel.shared.isKeptTerminalAlive(id: $0) },
         send: { SandboxKernel.shared.sendInput($1, toKeptTerminal: $0) },
@@ -77,6 +81,8 @@ enum TerminalSnapshot {
 final class TerminalSession: ObservableObject {
     let id: String
     let emulator = TerminalEmulator()
+    /// Where the shell starts (`TerminalRecord.directory`).
+    private let directory: String?
     @Published private(set) var isRunning = false
 
     private let host: KeptTerminalHost
@@ -89,8 +95,9 @@ final class TerminalSession: ObservableObject {
     /// Runs when the shell starts or ends.
     var onStateChange: (() -> Void)?
 
-    init(id: String, host: KeptTerminalHost, saved: [String] = [], restoredMarker: String = "") {
+    init(id: String, host: KeptTerminalHost, directory: String? = nil, saved: [String] = [], restoredMarker: String = "") {
         self.id = id
+        self.directory = directory
         self.host = host
         if !saved.isEmpty { pendingRestore = (saved, restoredMarker) }
         // Programs ask the terminal questions (cursor position, device type) and wait
@@ -114,7 +121,7 @@ final class TerminalSession: ObservableObject {
     func startIfNeeded() async -> String? {
         if host.isAlive(id) { isRunning = true; return nil }
         if let starting { return await starting.value }
-        let host = host, id = id
+        let host = host, id = id, directory = directory
         let relay = Self.makeRelay(for: self)
         let generation = startGeneration
         let task = Task { @MainActor [weak self] () -> String? in
@@ -126,7 +133,7 @@ final class TerminalSession: ObservableObject {
             let size = self.size
             do {
                 try await Task.detached(priority: .userInitiated) {
-                    try host.start(id, size.columns, size.rows, { relay.append($0) }, { [weak self] in
+                    try host.start(id, directory, size.columns, size.rows, { relay.append($0) }, { [weak self] in
                         Task { @MainActor in self?.shellEnded() }
                     })
                 }.value
@@ -243,6 +250,18 @@ final class TerminalSessions: ObservableObject {
         return record
     }
 
+    /// A Code project's own terminal: named after the project, its shell starting in the project's folder. Made on
+    /// first use and found again by that folder, so the project keeps its shell and what it showed.
+    func terminal(forProject title: String, directory: String, now: Date = Date()) -> TerminalRecord {
+        if let existing = records.first(where: { $0.directory == directory }) { return existing }
+        let trimmed = String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+        let record = TerminalRecord(id: UUID().uuidString.lowercased(), title: trimmed.isEmpty ? nextTitle() : trimmed,
+                                    createdAt: now, lastUsedAt: now, directory: directory)
+        records.append(record)
+        save()
+        return record
+    }
+
     /// The terminal Home opens: the one used last, or a first one.
     func mostRecent() -> TerminalRecord { sorted.first ?? create() }
 
@@ -284,7 +303,7 @@ final class TerminalSessions: ObservableObject {
         guard records.contains(where: { $0.id == id }) else { return nil }
         if let existing = live[id] { return existing }
         let saved = (try? Data(contentsOf: outputURL(id))).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
-        let session = TerminalSession(id: id, host: host, saved: saved,
+        let session = TerminalSession(id: id, host: host, directory: records.first { $0.id == id }?.directory, saved: saved,
                                       restoredMarker: AppLocalized("Earlier session ended. New shell below."))
         session.onStateChange = { [weak self] in
             // Off the current update: a shell can start while its screen is being built.

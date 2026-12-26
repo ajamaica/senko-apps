@@ -411,6 +411,7 @@
     <string name="code_git_commit_first">पहले एक कमिट करें।</string>
     <string name="code_git_nothing_to_push">पुश करने को कुछ नहीं।</string>
     <string name="code_git_not_repo_title">Git रिपॉज़िटरी नहीं</string>
+    <string name="code_git_create_repo">रिपॉज़िटरी बनाएँ</string>
     <string name="code_git_unsafe_title">Code इस रिपॉज़िटरी का इस्तेमाल नहीं करेगा</string>
     <string name="code_git_detached">%1$s पर अलग</string>
     <string name="code_git_no_branch">कोई ब्रांच नहीं</string>

@@ -3,6 +3,9 @@ import Foundation
 enum FallbackTrail {
     static func error(reasons: [(model: String, instance: String, reason: String)], finalError: Error) -> Error {
         guard !reasons.isEmpty else { return finalError }
+        // One model tried and nothing else to fall back to: its reason is the start of the final error itself, and
+        // the trail would only say the same thing twice ("Provider error: ⚠️ Senko (Senko): Provider error: …").
+        if reasons.count == 1, finalError.localizedDescription.hasPrefix(reasons[0].reason) { return finalError }
         let lines = reasons.map { "⚠️ \($0.model) (\($0.instance)): \($0.reason)" }
         return LLMError.providerError(message: (lines + [finalError.localizedDescription]).joined(separator: "\n"))
     }

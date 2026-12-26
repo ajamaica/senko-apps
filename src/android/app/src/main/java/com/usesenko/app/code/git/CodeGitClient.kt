@@ -334,6 +334,9 @@ class CodeGitClient(private val session: CodeSession, private val dispatcher: Co
         }
     }
 
+    /** Makes the project folder a repository on `main` with nothing committed (the person's tap only). */
+    suspend fun initRepository(): GitStatus = call { run(CodeNative.GIT_INIT, GitStatus.serializer()) }
+
     /** Discard outside merge state (the person's tap only): `.git/MERGE_HEAD`, MERGE_MSG and MERGE_MODE go; files and index stay. */
     suspend fun discardOutsideMerge(): GitStatus = call { run(CodeNative.GIT_DISCARD_MERGE, GitStatus.serializer()) }
 

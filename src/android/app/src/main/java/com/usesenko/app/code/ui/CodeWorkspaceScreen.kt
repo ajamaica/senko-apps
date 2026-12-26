@@ -164,7 +164,16 @@ fun CodeWorkspaceScreen(model: CodeWorkspaceModel, title: String, onClosed: () -
     val search = commands.search
     val density = LocalDensity.current
     val accessibility = density.fontScale >= CodeLayout.ACCESSIBILITY_FONT_SCALE
-    val openTerminal = { openCodeTerminal(context) }
+    val openTerminal = { openCodeTerminal(context, model.run?.guestRoot) }
+    // A shell or a run may have made or removed files since the list was read: Files shows the folder as it is now,
+    // and a finished run's files (a build, a migration) reach the tree and the open tabs.
+    LaunchedEffect(model.phoneTab) { if (model.phoneTab == CodePhoneTab.FILES) model.foregrounded() }
+    val running = model.run?.state?.isActive
+    var ran by remember { mutableStateOf(false) }
+    LaunchedEffect(running) {
+        if (running == true) ran = true
+        else if (ran) { ran = false; model.foregrounded() }
+    }
 
     // The whole window (outside the keyboard's padding, so the keyboard never switches the layout) and its fold.
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {

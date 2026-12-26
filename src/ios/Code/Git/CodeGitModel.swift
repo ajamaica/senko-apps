@@ -399,6 +399,17 @@ final class CodeGitModel {
 
     func dismissKept() { kept = [] }
 
+    /// Create repository (the person's tap, in a project that has none): the folder becomes a repository on `main`
+    /// with every file untracked, and the tab reads it.
+    func createRepository() async {
+        guard phase == .notRepo, !busy else { return }
+        busy = true
+        defer { busy = false }
+        do { apply(try await client.initRepository()) } catch { handle(error) }
+        // Read again either way: a repository made meanwhile (the Terminal's own `git init`) shows too.
+        await refresh()
+    }
+
     /// Discard outside merge state (the person's tap): a `.git/MERGE_HEAD` Senko's own pull didn't make goes, with
     /// MERGE_MSG and MERGE_MODE; files and the index stay. The next commit has one parent.
     func discardOutsideMerge() async {

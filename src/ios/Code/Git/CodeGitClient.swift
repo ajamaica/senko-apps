@@ -112,6 +112,11 @@ actor CodeGitClient {
         return try session.git(.gitResolve, Request(path: path, take: take)).decode(GitStatus.self)
     }
 
+    /// Makes the project folder a repository on `main` with nothing committed (the person's tap only).
+    func initRepository() throws -> GitStatus {
+        try session.git(.gitInit, Empty()).decode(GitStatus.self)
+    }
+
     /// Clears a merge started outside Senko (`.git/MERGE_HEAD` and the rest, no record of the engine's): the person's
     /// tap only (the Git tab, a commit card). Files and the index stay as they are.
     func discardOutsideMerge() throws -> GitStatus {

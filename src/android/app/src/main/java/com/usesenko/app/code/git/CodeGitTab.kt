@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.automirrored.outlined.CallMerge
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.ArrowCircleDown
@@ -104,7 +105,10 @@ fun CodeGitTab(git: CodeGitModel, modifier: Modifier = Modifier) {
                 modifier = Modifier.testTag("code.git.retry"))
         }
         CodeGitModel.Phase.NotRepo -> SenkoEmptyState(stringResource(R.string.code_git_not_repo_title), stringResource(R.string.code_git_not_repo),
-            ImageVector.vectorResource(R.drawable.ic_code_branch), modifier.testTag("code.git.tab")) {}
+            ImageVector.vectorResource(R.drawable.ic_code_branch), modifier.testTag("code.git.tab")) {
+            SenkoActionButton(stringResource(R.string.code_git_create_repo), Icons.Outlined.Add, { git.createRepositoryTap() },
+                modifier = Modifier.testTag("code.git.create"), enabled = !git.busy)
+        }
         is CodeGitModel.Phase.Unsafe -> SenkoEmptyState(stringResource(R.string.code_git_unsafe_title), stringResource(R.string.code_git_unsafe),
             Icons.Outlined.GppMaybe, modifier.testTag("code.git.tab")) { CodeGitPaths(phase.paths) }
         CodeGitModel.Phase.Ready -> Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)

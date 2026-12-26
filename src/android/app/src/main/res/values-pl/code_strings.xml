@@ -431,6 +431,7 @@
     <string name="code_git_commit_first">Najpierw utwórz commit.</string>
     <string name="code_git_nothing_to_push">Nic do wypchnięcia.</string>
     <string name="code_git_not_repo_title">To nie jest repozytorium Git</string>
+    <string name="code_git_create_repo">Utwórz repozytorium</string>
     <string name="code_git_unsafe_title">Code nie użyje tego repozytorium</string>
     <string name="code_git_detached">Odłączone na %1$s</string>
     <string name="code_git_no_branch">Brak gałęzi</string>

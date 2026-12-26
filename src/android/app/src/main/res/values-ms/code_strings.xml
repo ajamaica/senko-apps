@@ -401,6 +401,7 @@
     <string name="code_git_commit_first">Buat commit dahulu.</string>
     <string name="code_git_nothing_to_push">Tiada apa-apa untuk push.</string>
     <string name="code_git_not_repo_title">Bukan repositori Git</string>
+    <string name="code_git_create_repo">Cipta repositori</string>
     <string name="code_git_unsafe_title">Code tidak akan menggunakan repositori ini</string>
     <string name="code_git_detached">Terlerai di %1$s</string>
     <string name="code_git_no_branch">Tiada cabang</string>
