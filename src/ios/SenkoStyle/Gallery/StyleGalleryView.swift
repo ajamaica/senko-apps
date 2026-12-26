@@ -881,6 +881,7 @@ struct StyleGalleryView: View {
         case .SenkoSectionHeader:
             section("SenkoSectionHeader", "SenkoSectionHeader", caption: "A section's name, View all at the end.") {
                 SenkoSectionHeader(title: "On the web") {}
+                SenkoSectionHeader(title: "View")
             }
         case .SenkoSectionEmpty:
             section("SenkoSectionEmpty", "SenkoSectionEmpty") {

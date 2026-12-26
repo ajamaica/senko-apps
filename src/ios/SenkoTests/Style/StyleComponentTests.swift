@@ -617,6 +617,18 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertLessThanOrEqual(height, SenkoControl.hitArea + SenkoSpace.s8 + SenkoSpace.s4 + 1)
     }
 
+    /// Without View all the header is the name alone: its line with 8 above and 4 below, no 48 target and no button.
+    func testSectionHeaderWithoutViewAllIsTheNameAlone() throws {
+        try exposeAccessibility()
+        let height = fit(SenkoSectionHeader(title: "View"), width: 360).height
+        let name = fit(Text("View").senkoType(.caption, emphasis: true)).height
+        XCTAssertEqual(height, name + SenkoSpace.s8 + SenkoSpace.s4, accuracy: 1)
+        XCTAssertLessThan(height, SenkoControl.hitArea)
+        let window = host(SenkoSectionHeader(title: "View"), width: 360)
+        XCTAssertEqual(nodes(in: window).filter { $0.accessibilityTraits.contains(.button) }.count, 0)
+        XCTAssertEqual(nodes(in: window).filter { $0.accessibilityTraits.contains(.header) }.count, 1)
+    }
+
     /// A format sheet's tool row is at least the 48 touch height, and grows past it when its two-line label needs more
     /// (large text), rather than clip it.
     func testToolRowKeepsTheTouchHeight() {
