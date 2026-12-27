@@ -103,7 +103,7 @@ final class DocsKeyboardBar: UIToolbar {
         let next = Cluster(dropped: dropped, canUndo: commands.canUndo, canRedo: commands.canRedo)
         guard cluster != next else { return }
         cluster = next
-        content.show(ShellKeyboardClusterView(dropped: dropped, commands: commands) { [weak editor] in editor?.endEditing() })
+        content.show(ShellKeyboardClusterView(dropped: dropped, commands: commands, ids: .office) { [weak editor] in editor?.endEditing() })
         setNeedsLayout()
     }
 

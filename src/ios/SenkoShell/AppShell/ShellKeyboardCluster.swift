@@ -13,8 +13,7 @@ enum ShellKeyboardCluster {
 }
 
 /// The cluster in the UIKit input accessory bars (Docs, Slides): its buttons side by side in one view, at
-/// the end of the bar's one item (`OfficeKeyboardBarContent`). The buttons take
-/// `commands` as they are now: the bar makes a new view when the dropped tools, `canUndo` or `canRedo` change.
+/// the end of the bar's one item. The buttons take `commands` as they are now: the bar makes a new view when the dropped tools, `canUndo` or `canRedo` change.
 final class ShellKeyboardClusterView: UIView {
     /// The dropped tools in the bar's order, then Hide Keyboard.
     let buttons: [UIButton]
@@ -23,20 +22,21 @@ final class ShellKeyboardClusterView: UIView {
     static func width(dropped: Int) -> CGFloat { CGFloat(dropped + 1) * ShellMetrics.keyboardTool }
     var buttonsWidth: CGFloat { Self.width(dropped: buttons.count - 1) }
 
-    init(dropped: [ShellRail.Tool], commands: ShellCommands, hide: @escaping () -> Void) {
+    init(dropped: [ShellRail.Tool], commands: ShellCommands, ids: ShellIDs, hide: @escaping () -> Void) {
         buttons = ShellKeyboardCluster.items(dropped: dropped).map { tool in
             switch tool {
             case .ask:
-                Self.button("ask", AppLocalized("Ask Senko"), SenkoMark.uiImage(size: .control), tint: SenkoColor.ember,
+                Self.button(ids.keyboard + ".ask", AppLocalized("Ask Senko"), SenkoMark.uiImage(size: .control), tint: SenkoColor.ember,
                             action: commands.ask)
             case .undo:
-                Self.button("undo", AppLocalized("Undo"), UIImage(systemName: "arrow.uturn.backward"),
+                Self.button(ids.keyboard + ".undo", AppLocalized("Undo"), UIImage(systemName: "arrow.uturn.backward"),
                             enabled: commands.canUndo, action: commands.undo)
             case .redo:
-                Self.button("redo", AppLocalized("Redo"), UIImage(systemName: "arrow.uturn.forward"),
+                Self.button(ids.keyboard + ".redo", AppLocalized("Redo"), UIImage(systemName: "arrow.uturn.forward"),
                             enabled: commands.canRedo, action: commands.redo)
             }
-        } + [Self.button("hide", AppLocalized("Hide Keyboard"), UIImage(systemName: "keyboard.chevron.compact.down"), action: hide)]
+        } + [Self.button(ids.keyboard + ".hide", AppLocalized("Hide Keyboard"), UIImage(systemName: "keyboard.chevron.compact.down"),
+                         action: hide)]
         super.init(frame: CGRect(x: 0, y: 0, width: Self.width(dropped: dropped.count), height: ShellMetrics.keyboardTool))
         let row = UIStackView(arrangedSubviews: buttons)
         row.translatesAutoresizingMaskIntoConstraints = false
@@ -51,7 +51,7 @@ final class ShellKeyboardClusterView: UIView {
 
     /// Plain ink on the bar's own surface, the secondary ink while it is off. The glyph keeps its size at large text, when a
     /// long press shows the button in the large content viewer.
-    private static func button(_ name: String, _ title: String, _ image: UIImage?, tint: Color = SenkoColor.ink,
+    private static func button(_ id: String, _ title: String, _ image: UIImage?, tint: Color = SenkoColor.ink,
                                enabled: Bool = true, action: @escaping () -> Void) -> UIButton {
         var look = UIButton.Configuration.plain()
         look.image = image
@@ -61,7 +61,7 @@ final class ShellKeyboardClusterView: UIView {
         let button = UIButton(configuration: look, primaryAction: UIAction { _ in action() })
         button.isEnabled = enabled
         button.accessibilityLabel = title
-        button.accessibilityIdentifier = "office.keyboard." + name
+        button.accessibilityIdentifier = id
         button.isPointerInteractionEnabled = true
         button.showsLargeContentViewer = true
         button.largeContentTitle = title

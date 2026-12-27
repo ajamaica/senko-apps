@@ -11,12 +11,14 @@ enum ShellMetrics {
     /// A button of the cluster in a UIKit keyboard bar, wide and tall: the minimum target, so the app's formatting buttons
     /// keep their room beside four of them on Duo.
     static let keyboardTool: CGFloat = 44
+    /// The menu's popover, on wide.
+    static let menuWidth: CGFloat = 320
     /// Between two buttons on the folded rail, as `sideRailActions` stacks them.
     static let railGap: CGFloat = 12
     /// The top of the system's home indicator, measured from the bottom edge of Duo's cover screen (it has no API).
     static let homeIndicator: CGFloat = 13
-    /// Folded: under what is last on the screen, in place of the bottom safe area (34): clear of the home indicator. The
-    /// Office dock's own 4 under its labels makes it 8 above the indicator.
+    /// Folded: under what is last on the screen, in place of the bottom safe area (34): clear of the home indicator. A
+    /// dock's own 4 under its labels makes it 8 above the indicator.
     static let foldedBottom = homeIndicator + SenkoSpace.s4
 }
 
@@ -43,11 +45,13 @@ struct ShellCommands {
 }
 
 /// The accessibility identifiers of the top's controls, the same in the bar, on the rail and, for the action, in the dock.
+/// `menu` and `keyboard` are the beginnings of the menu's and the keyboard cluster's (`"\(menu).share"`).
 struct ShellIDs: Equatable {
-    var close, title, undo, redo, ask, action: String
+    var close, title, undo, redo, ask, action, menu, keyboard: String
 
     static let office = ShellIDs(close: "office.close", title: "office.title", undo: "office.undo", redo: "office.redo",
-                                 ask: "office.ask", action: "office.action")
+                                 ask: "office.ask", action: "office.action", menu: "office.menu",
+                                 keyboard: "office.keyboard")
 }
 
 /// One row of a shell menu.

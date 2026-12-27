@@ -19,8 +19,8 @@ struct SenkoEditorTitleStateKey: SenkoEditorTitlePartKey {}
 
 /// An editor's title: the document's name in `headline` ink and its save state in `caption` (`secondary`, or `error`
 /// when saving failed), the whole of it one button. `.row` adds the app beside the state and a tap renames; the caller
-/// adds its hint. `.bar` and `.line` are the app shells': a chevron beside the name, `detail` before the state, no app,
-/// the hint "Document menu". The caller adds the identifier.
+/// adds its hint. `.bar` and `.line` are the app shells': a chevron beside the name, `detail` before the state, and the
+/// hint "Document menu" or "Project menu" as `app` says (it isn't shown). The caller adds the identifier.
 struct SenkoEditorTitle: View {
     enum Form {
         /// The name over the app and state, centred.
@@ -51,6 +51,15 @@ struct SenkoEditorTitle: View {
             case .photos: "Photos"
             case .videos: "Videos"
             case .code: "Code (app name)"
+            }
+        }
+        /// What the app's shell calls the open file: its menu, and the menu's last section, have this name.
+        var menuNoun: LocalizedStringKey { isStudio ? "Project" : "Document" }
+        fileprivate var menuHint: LocalizedStringKey { isStudio ? "Project menu" : "Document menu" }
+        private var isStudio: Bool {
+            switch self {
+            case .docs, .sheets, .slides: false
+            case .photos, .videos, .code: true
             }
         }
     }
@@ -105,7 +114,7 @@ struct SenkoEditorTitle: View {
             if let detail { Text(verbatim: detail) }
             Text(verbatim: state)
         }
-        .accessibilityHint(Text("Document menu"))
+        .accessibilityHint(Text((app ?? .docs).menuHint))
     }
 
     private var nameAndChevron: some View {

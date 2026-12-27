@@ -22,7 +22,7 @@ struct OfficeKeyboardBar<Tools: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(ShellKeyboardCluster.items(dropped: dropped), id: \.self, content: button)
             SenkoIconButton("keyboard.chevron.compact.down", label: "Hide Keyboard", action: hide)
-                .accessibilityIdentifier("office.keyboard.hide")
+                .accessibilityIdentifier(ShellIDs.office.keyboard + ".hide")
         }
         .padding(.horizontal, SenkoSpace.s8)
         .frame(height: ShellMetrics.keyboardBar)
@@ -34,15 +34,15 @@ struct OfficeKeyboardBar<Tools: View>: View {
     @ViewBuilder private func button(_ tool: ShellRail.Tool) -> some View {
         switch tool {
         case .ask:
-            ShellAsk(commands: commands).accessibilityIdentifier("office.keyboard.ask")
+            ShellAsk(commands: commands).accessibilityIdentifier(ShellIDs.office.keyboard + ".ask")
         case .undo:
             SenkoIconButton("arrow.uturn.backward", label: "Undo", action: commands.undo)
                 .disabled(!commands.canUndo)
-                .accessibilityIdentifier("office.keyboard.undo")
+                .accessibilityIdentifier(ShellIDs.office.keyboard + ".undo")
         case .redo:
             SenkoIconButton("arrow.uturn.forward", label: "Redo", action: commands.redo)
                 .disabled(!commands.canRedo)
-                .accessibilityIdentifier("office.keyboard.redo")
+                .accessibilityIdentifier(ShellIDs.office.keyboard + ".redo")
         }
     }
 }

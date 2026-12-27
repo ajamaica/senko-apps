@@ -31,7 +31,7 @@ final class ShellMenuTests: XCTestCase {
         var renamed: [String] = []
         let menu = ShellMenu(rename: { renamed.append($0) }, delete: {})
         let view = ShellMenuView(document: ShellDocument(app: .sheets, name: "Budget", state: "Saved"),
-                                 menu: menu, isPopover: true, dismiss: {})
+                                 menu: menu, ids: .office, isPopover: true, dismiss: {})
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
         window.rootViewController = UIHostingController(rootView: view)
         window.makeKeyAndVisible()
@@ -82,7 +82,7 @@ final class ShellMenuTests: XCTestCase {
             return [(label: "Size", value: "12 KB")]
         }
         let view = ShellMenuView(document: ShellDocument(app: .sheets, name: "Budget", state: "Saved"),
-                                 menu: menu, isPopover: true, dismiss: {})
+                                 menu: menu, ids: .office, isPopover: true, dismiss: {})
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
         window.rootViewController = UIHostingController(rootView: view)
         window.makeKeyAndVisible()
@@ -108,7 +108,7 @@ final class ShellMenuTests: XCTestCase {
         var body: some View {
             if shown {
                 ShellMenuView(document: ShellDocument(app: .docs, name: "Plan", state: "Saved"),
-                              menu: menu, isPopover: true,
+                              menu: menu, ids: .office, isPopover: true,
                               dismiss: { log.events.append("dismiss"); shown = false })
                     .background(Color.clear.onDisappear { log.events.append("gone") })
             }

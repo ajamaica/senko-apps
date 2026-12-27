@@ -76,15 +76,15 @@ final class SlidesHosting {
     }
 
     /// `safeArea: false` lays the view out edge to edge, so a widths-exact check doesn't depend on the device's insets
-    /// (iPhone Duo puts an 84-point side rail inset on every window).
+    /// (iPhone Duo puts an 84-point side rail inset on every window). `makeWindow`: a window of the test's own kind.
     func host<V: View>(_ view: V, width: CGFloat, height: CGFloat = 700, typeSize: DynamicTypeSize = .large,
-                       safeArea: Bool = true) -> UIWindow {
+                       safeArea: Bool = true, makeWindow: (UIWindowScene) -> UIWindow = { UIWindow(windowScene: $0) }) -> UIWindow {
         // In the test host's window scene: SwiftUI builds no accessibility tree for a scene-less window (call waitForScene() in setUp).
         guard let scene else {
             XCTFail("no active window scene: call waitForScene() first")
             return UIWindow()
         }
-        let window = UIWindow(windowScene: scene)
+        let window = makeWindow(scene)
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         let controller = UIHostingController(rootView: view.dynamicTypeSize(typeSize))
         if !safeArea { controller.safeAreaRegions = [] }

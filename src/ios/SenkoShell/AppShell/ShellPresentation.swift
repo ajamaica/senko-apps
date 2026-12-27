@@ -73,9 +73,12 @@ struct ShellPanelGate: ViewModifier {
     }
 }
 
-/// The view controller the shell is in, found from a view of its own.
+/// The view controller the shell is in, found from a view of its own, and what the shell last gave that view.
 @MainActor final class ShellHost {
-    fileprivate weak var view: UIView?
+    fileprivate weak var view: ShellHostView?
+
+    var form: ShellTopForm { view?.form ?? .phone }
+    var afterPanel: ShellAfterPanel { view?.afterPanel ?? ShellAfterPanel() }
 
     /// Something is presented over the shell's screen, its dismissal included.
     var isPresenting: Bool { presented != nil }
@@ -119,18 +122,30 @@ struct ShellPanelGate: ViewModifier {
     }
 }
 
-/// Finds `host` its view, and runs `update` with every update of the shell around it.
+/// Keeps the shell's form and `afterPanel` as of its last update: the action knows whether the panel's sheet is up only as
+/// of its own. They are the view's, not the state's: `afterPanel` holds the whole shell, its state and the editor's model
+/// included, so the state would never let go of them, or of itself.
+final class ShellHostView: UIView {
+    fileprivate var form = ShellTopForm.phone
+    fileprivate var afterPanel = ShellAfterPanel()
+}
+
+/// Finds `host` its view, and gives that view what the shell has with every update.
 struct ShellHostReader: UIViewRepresentable {
     let host: ShellHost
-    let update: () -> Void
+    let form: ShellTopForm
+    let afterPanel: ShellAfterPanel
 
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
+    func makeUIView(context: Context) -> ShellHostView {
+        let view = ShellHostView()
         view.isUserInteractionEnabled = false
         view.isAccessibilityElement = false
         host.view = view
         return view
     }
 
-    func updateUIView(_ view: UIView, context: Context) { update() }
+    func updateUIView(_ view: ShellHostView, context: Context) {
+        view.form = form
+        view.afterPanel = afterPanel
+    }
 }

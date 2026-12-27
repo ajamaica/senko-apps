@@ -21,14 +21,14 @@ struct ShellBar: View {
     var body: some View {
         HStack(spacing: SenkoSpace.s0) {
             if !folded { close }
-            SenkoEditorTitle(title: document.name, detail: document.detail, state: document.state,
+            SenkoEditorTitle(app: document.app, title: document.name, detail: document.detail, state: document.state,
                              stateIsError: document.stateIsError, form: folded ? .line : .bar, action: state.openMenu)
                 .accessibilityIdentifier(ids.title)
                 // The popover points at the name's start, not at the middle of the bar.
                 .background(alignment: .leading) {
                     Color.clear.frame(width: SenkoControl.hitArea)
                         .popover(isPresented: state.menuPopover, arrowEdge: .top) {
-                            ShellMenuView(document: document, menu: menu, isPopover: true, dismiss: state.closeMenu)
+                            ShellMenuView(document: document, menu: menu, ids: ids, isPopover: true, dismiss: state.closeMenu)
                                 .presentationCompactAdaptation(.popover)
                         }
                 }
@@ -85,7 +85,7 @@ struct ShellBar: View {
     }
 }
 
-/// What the bar has for Ask Senko: the mark, the pill, or nothing where another place has it (the Office ribbon).
+/// What the bar has for Ask Senko: the mark, the pill, or nothing where another place has it (a ribbon).
 enum ShellAskForm {
     case button, pill, none
 

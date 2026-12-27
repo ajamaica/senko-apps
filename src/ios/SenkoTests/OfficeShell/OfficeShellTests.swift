@@ -509,7 +509,7 @@ final class OfficeShellTests: XCTestCase {
     func testTheClustersWidth() {
         let commands = ShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})
         for dropped in [[], [.ask], [.redo, .ask], [.undo, .redo, .ask]] as [[ShellRail.Tool]] {
-            let view = ShellKeyboardClusterView(dropped: dropped, commands: commands, hide: {})
+            let view = ShellKeyboardClusterView(dropped: dropped, commands: commands, ids: .office, hide: {})
             XCTAssertEqual(view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width,
                            ShellKeyboardClusterView.width(dropped: dropped.count), accuracy: 0.5, "\(dropped)")
         }

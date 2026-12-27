@@ -1197,7 +1197,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   stack the context in `footnote`. The row is one rename button.
 - **Title, `.bar` form:**
   - Use for: the title in the Office app shell's document bar (iPhone and wide): the name with a small chevron, the
-    save state under it in `caption`, 48 tall. A button, read with the hint "Document menu".
+    save state under it in `caption`, 48 tall. A button, read with the hint "Document menu", or "Project menu" when
+    `app` is Photos, Videos or Code.
   - `detail` (optional; the `.line` form too): a few words in `caption` `secondary` before the save state (Code's Git
     branch). A long one is cut in its middle; the save state stays whole.
   - Not for: renaming on tap (the Document menu holds the name field), or a screen with no Document menu.
@@ -1558,7 +1559,9 @@ sheet of the editor's own keeps its navigation bar's buttons with a marker that 
 - **Replaces:** each editor's navigation bar, title row, rail buttons and More menu.
 
 Both shells use these parts and keep one implementation, in `src/ios/SenkoShell/AppShell/`: `ShellBar`, `ShellMenu`,
-`ShellTop` (`ShellTopState`, `.shellTop(…)`), `ShellRail` and `ShellKeyboardCluster`.
+`ShellTop` (`ShellTopState`, `.shellTop(…)`), `ShellRail`, `ShellKeyboardTop` and `ShellKeyboardCluster`. Nothing in that
+folder uses an app's or a shell's own types. Each shell gives its accessibility identifiers in one `ShellIDs`: the six
+controls, and the prefixes of the menu's and the keyboard cluster's (`office.menu`, `office.keyboard`).
 
 #### The bar
 The Office shell calls it the document bar, the Studio shell the project bar.
@@ -1581,8 +1584,8 @@ The Office shell calls it the document bar, the Studio shell the project bar.
 - With Ask Senko open on the rail, the rail shows ✕, the panel's Model and Minimize, then Undo.
 
 #### The menu
-Opened from the title: a sheet on phone and folded, a popover anchored to the title on wide. The sections are in the
-same order in all six apps; a section with nothing in it is left out.
+Opened from the title: a sheet on phone and folded, a popover 320 wide anchored to the title on wide. The sections
+are in the same order in all six apps; a section with nothing in it is left out.
 
 1. **Name.** A text field under the app name and save state. Editing it renames the document or project.
 2. **Actions.** Tiles, in the order Share, Export, Print, Copy; the others keep their order when one is absent.
@@ -1592,8 +1595,8 @@ same order in all six apps; a section with nothing in it is left out.
    - Copy makes a duplicate beside the original. The user stays in the original and sees a `SenkoPassingNote`.
 3. **View.** The app's view commands that have no place in a bar.
 4. **App section** (optional, one group, named by the app).
-5. **Document** (Office) or **Project** (Studio). Info, the app's own rows and Preferences, then Delete last, in
-   `error`.
+5. **Document** (Office) or **Project** (Studio); the sheet's title and the title's hint say the same. Info, the app's own
+   rows and Preferences, then Delete last, in `error`.
 
 #### The keyboard cluster
 A keyboard bar is shared between the app and the shell (`ShellKeyboardCluster`): the app fills the leading end with its

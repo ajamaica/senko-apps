@@ -13,7 +13,7 @@ final class OfficeToolPanelTests: XCTestCase {
     }
 
     func testTheClusterEndsWithHideKeyboard() {
-        let view = ShellKeyboardClusterView(dropped: [.redo, .ask], commands: commands(), hide: {})
+        let view = ShellKeyboardClusterView(dropped: [.redo, .ask], commands: commands(), ids: .office, hide: {})
         XCTAssertEqual(view.buttons.count, 3)
         XCTAssertEqual(view.buttons.last?.accessibilityIdentifier, "office.keyboard.hide")
     }
@@ -23,7 +23,7 @@ final class OfficeToolPanelTests: XCTestCase {
         var asked = 0, hidden = 0
         var commands = commands()
         commands.ask = { asked += 1 }
-        let view = ShellKeyboardClusterView(dropped: [.undo, .redo, .ask], commands: commands, hide: { hidden += 1 })
+        let view = ShellKeyboardClusterView(dropped: [.undo, .redo, .ask], commands: commands, ids: .office, hide: { hidden += 1 })
         view.layoutIfNeeded()
         XCTAssertEqual(view.buttons.map(\.accessibilityIdentifier),
                        ["office.keyboard.ask", "office.keyboard.undo", "office.keyboard.redo", "office.keyboard.hide"])
@@ -41,7 +41,7 @@ final class OfficeToolPanelTests: XCTestCase {
     func testTheClusterFollowsCanUndoAndCanRedo() {
         var commands = commands()
         commands.canUndo = false
-        let view = ShellKeyboardClusterView(dropped: [.undo, .redo], commands: commands, hide: {})
+        let view = ShellKeyboardClusterView(dropped: [.undo, .redo], commands: commands, ids: .office, hide: {})
         XCTAssertEqual(view.buttons.map(\.isEnabled), [false, true, true])
     }
 

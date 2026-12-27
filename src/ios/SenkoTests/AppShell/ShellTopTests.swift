@@ -23,13 +23,13 @@ final class ShellTopTests: XCTestCase {
         menu.info = { [] }
         menu.projectRows = [ShellMenuRow(id: "history", title: "History", symbol: "clock") {}]
         menu.preferences = {}
-        XCTAssertEqual(rowIDs(menu), ["office.menu.info", "history", "office.menu.preferences", "office.menu.delete"])
+        XCTAssertEqual(rowIDs(menu), ["menu.info", "history", "menu.preferences", "menu.delete"])
     }
 
     func testNoDeleteRowWithoutDelete() {
         var menu = ShellMenu(rename: { _ in }, delete: nil)
         menu.preferences = {}
-        XCTAssertEqual(rowIDs(menu), ["office.menu.preferences"])
+        XCTAssertEqual(rowIDs(menu), ["menu.preferences"])
     }
 
     /// With nothing in it the last section is left out, header and all, as every other section is.
@@ -38,6 +38,55 @@ final class ShellTopTests: XCTestCase {
         XCTAssertEqual(menu.sections, [.name])
         menu.projectRows = [ShellMenuRow(id: "history", title: "History", symbol: "clock") {}]
         XCTAssertEqual(menu.sections, [.name, .document])
+    }
+
+    /// Every control of the menu and of the keyboard cluster begins with the app's own prefix.
+    func testTheMenuAndTheClusterHaveTheAppsIdentifiers() {
+        var menu = ShellMenu(rename: { _ in }, delete: {})
+        menu.share = {}; menu.print = {}; menu.copy = {}; menu.find = {}; menu.preferences = {}; menu.about = {}
+        menu.export = [ShellMenuRow(id: "png", title: "Export", symbol: "photo") {}]
+        menu.info = { [] }
+        menu.zoom = ShellZoom(percent: 100, canZoomOut: true, canZoomIn: true, zoomOut: {}, zoomIn: {})
+        let rows = ["name", "share", "export", "print", "copy", "zoomOut", "zoomIn", "find", "info", "preferences", "about", "delete"]
+        for isPopover in [true, false] {
+            let view = ShellMenuView(document: ShellDocument(app: .photos, name: "Beach", state: "Saved"), menu: menu,
+                                     ids: Self.ids, isPopover: isPopover, dismiss: {})
+            let found = hosting.ids(in: hosting.host(view, width: 400, height: 1200, safeArea: false))
+            let expected = Set((rows + (isPopover ? [] : ["close"])).map { "menu." + $0 })
+            XCTAssertTrue(found.isSuperset(of: expected), "\(expected.subtracting(found))")
+            XCTAssertFalse(found.contains { $0.hasPrefix("office.") }, "\(found)")
+        }
+        let commands = ShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})
+        let cluster = ShellKeyboardClusterView(dropped: ShellRail.Tool.allCases, commands: commands, ids: Self.ids, hide: {})
+        XCTAssertEqual(cluster.buttons.map(\.accessibilityIdentifier), ["keyboard.ask", "keyboard.undo", "keyboard.redo", "keyboard.hide"])
+    }
+
+    /// The Office apps have documents; Photos, Videos and Code have projects: in the menu's title, its last section and the
+    /// hint of the title that opens it.
+    func testTheMenuIsNamedForWhatTheAppOpens() throws {
+        let document = AppLocalized("Document"), project = AppLocalized("Project")
+        let nouns: [(apps: [SenkoEditorTitle.App], noun: String, other: String, hint: String)] = [
+            ([.docs, .sheets, .slides], document, project, AppLocalized("Document menu")),
+            ([.photos, .videos, .code], project, document, AppLocalized("Project menu")),
+        ]
+        for (apps, noun, other, hint) in nouns {
+            for app in apps {
+                let document = ShellDocument(app: app, name: "Notes", state: "Saved")
+                for (isPopover, count) in [(true, 1), (false, 2)] {
+                    let view = ShellMenuView(document: document, menu: ShellMenu(rename: { _ in }, delete: {}), ids: Self.ids,
+                                             isPopover: isPopover, dismiss: {})
+                    let window = hosting.host(view, width: 400, safeArea: false)
+                    let headers = hosting.elements(in: window).filter { $0.accessibilityTraits.contains(.header) }
+                    let labels = headers.compactMap(\.accessibilityLabel)
+                    XCTAssertGreaterThanOrEqual(labels.filter { $0 == noun }.count, count, "\(app) \(labels)")
+                    XCTAssertFalse(labels.contains(other), "\(app) \(labels)")
+                }
+                for form in [ShellTopForm.phone, .folded, .wide] {
+                    let title = hosting.element("title", in: hosting.host(shellBar(form, ask: .none, app: app), width: 600, safeArea: false))
+                    XCTAssertEqual(title?.accessibilityHint, hint, "\(app) \(form)")
+                }
+            }
+        }
     }
 
     // MARK: The title
@@ -69,8 +118,21 @@ final class ShellTopTests: XCTestCase {
             XCTAssertLessThanOrEqual(long.state.maxX, long.bar.maxX, "\(form)")
             XCTAssertGreaterThan(long.detail.width, short.detail.width, "\(form): as much of it as fits")
             XCTAssertLessThanOrEqual(long.detail.maxX, long.state.minX, "\(form)")
-            XCTAssertGreaterThan(long.name.width, 20, "\(form)")
+            XCTAssertEqual(long.name.width, short.name.width, accuracy: 0.5, "\(form): a short name stays whole")
         }
+    }
+
+    /// On the folded line a long name and a long detail share the room: neither squeezes the other away.
+    func testALongNameAndALongDetailShareTheFoldedLine() throws {
+        let long = String(repeating: "a-long-name-", count: 8)
+        let parts = try title(.folded, name: long, detail: long)
+        let room = parts.state.minX - parts.name.minX
+        XCTAssertGreaterThanOrEqual(parts.name.width, room * 0.4, "the name")
+        XCTAssertGreaterThanOrEqual(parts.detail.width, room * 0.2, "the detail")
+        XCTAssertLessThanOrEqual(parts.name.maxX, parts.detail.minX)
+        XCTAssertLessThanOrEqual(parts.detail.maxX, parts.state.minX)
+        XCTAssertEqual(parts.state.width, try title(.folded, detail: "main").state.width, accuracy: 0.5, "the state stays whole")
+        XCTAssertLessThanOrEqual(parts.state.maxX, parts.bar.maxX)
     }
 
     // MARK: Ask Senko
@@ -112,18 +174,129 @@ final class ShellTopTests: XCTestCase {
 
     func testTheBarHasTheAppsIdentifiers() {
         XCTAssertEqual(ShellIDs.office, ShellIDs(close: "office.close", title: "office.title", undo: "office.undo",
-                                                 redo: "office.redo", ask: "office.ask", action: "office.action"))
+                                                 redo: "office.redo", ask: "office.ask", action: "office.action",
+                                                 menu: "office.menu", keyboard: "office.keyboard"))
         let ids = hosting.ids(in: bar(.phone, ask: .button, width: 390))
         XCTAssertTrue(ids.isSuperset(of: ["close", "title", "undo", "redo", "ask"]), "\(ids)")
         XCTAssertTrue(hosting.ids(in: bar(.wide, ask: .none, width: 700)).isDisjoint(with: ["ask"]))
     }
 
+    // MARK: The state's life
+
+    /// What an editor's model is to a shell: its commands and menu keep it.
+    private final class Model {}
+
+    /// A shell as the apps build one: what goes through its `afterPanel` reads the shell, its state included.
+    private struct Shell: View {
+        let model: Model
+        let found: (ShellTopState) -> Void
+        @State private var top = ShellTopState()
+
+        private var form: ShellTopForm { top.hasSideRail ? .folded : .phone }
+
+        var body: some View {
+            let commands = ShellCommands(close: { _ = model }, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})
+            let menu = ShellMenu(rename: { _ in _ = model })
+            let document = ShellDocument(app: .photos, name: "Beach", state: "Saved")
+            VStack(spacing: 0) {
+                ShellBar(form: form, document: document, commands: commands, ids: ShellTopTests.ids, ask: .button, action: nil,
+                         openInWindow: nil, state: top, menu: menu)
+                Color.clear.accessibilityElement().accessibilityLabel(Text(verbatim: "\(form)")).accessibilityIdentifier("form")
+            }
+            .shellTop(form: form, commands: commands, ids: ShellTopTests.ids, state: top, menu: menu, document: document,
+                      afterPanel: ShellAfterPanel(perform: leavingPanel))
+            .onAppear { found(top) }
+        }
+
+        private func leavingPanel(_ action: () -> Void) {
+            guard top.menuIsUp || !top.menuIsUp else { return }
+            action()
+        }
+    }
+
+    /// Runs the main loop until `done`, for up to 5 seconds.
+    private func wait(_ window: UIWindow, _ done: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(5)
+        while !done(), Date() < deadline {
+            hosting.settle(window, turns: 1)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    /// Closing the editor lets go of the shell's state and of the editor's model.
+    func testAClosedShellLetsGoOfItsStateAndTheModel() async throws {
+        weak var model: Model?
+        weak var state: ShellTopState?
+        let window = autoreleasepool {
+            let made = Model()
+            model = made
+            return hosting.host(Shell(model: made) { state = $0 }, width: 390)
+        }
+        XCTAssertNotNil(model)
+        XCTAssertNotNil(state)
+        window.rootViewController = nil
+        try await wait(window) { model == nil && state == nil }
+        XCTAssertNil(model, "the editor's model")
+        XCTAssertNil(state, "the shell's state")
+    }
+
+    /// The same for the Office shell, whose commands, menu and canvas have the editor's model.
+    func testAClosedOfficeShellLetsGoOfTheModel() async throws {
+        weak var model: Model?
+        let window = autoreleasepool {
+            let made = Model()
+            model = made
+            let commands = ShellCommands(close: { _ = made }, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})
+            return hosting.host(OfficeShell(document: ShellDocument(app: .docs, name: "Plan", state: "Saved"), commands: commands,
+                                            menu: ShellMenu(rename: { _ in _ = made }), groups: [], selectedGroup: .constant(nil),
+                                            isEditingText: false) {} canvas: {
+                Color.clear.onTapGesture { _ = made }
+            } bottomStrip: {} ribbon: {} panel: { _ in EmptyView() }, width: 390)
+        }
+        XCTAssertNotNil(model)
+        window.rootViewController = nil
+        try await wait(window) { model == nil }
+        XCTAssertNil(model)
+    }
+
+    // MARK: The side rail
+
+    /// A window whose insets the test sets: the rail's on the right, or none.
+    private final class RailWindow: UIWindow {
+        var hasRail = false
+        override var safeAreaInsets: UIEdgeInsets { UIEdgeInsets(top: 0, left: 0, bottom: 0, right: hasRail ? 84 : 0) }
+    }
+
+    /// Only the window's right inset changes, not its size (an unfolded Duo turned the other way round, or insets that come
+    /// after the first layout): the form follows, the first change included.
+    func testTheFormFollowsTheWindowsSideRail() async throws {
+        for startsWithRail in [false, true] {
+            let window = try XCTUnwrap(hosting.host(Shell(model: Model()) { _ in }, width: 466, makeWindow: { scene in
+                let window = RailWindow(windowScene: scene)
+                window.hasRail = startsWithRail
+                return window
+            }) as? RailWindow)
+            func form() -> String? { hosting.element("form", in: window)?.accessibilityLabel }
+            XCTAssertEqual(form(), startsWithRail ? "folded" : "phone")
+            for rail in [!startsWithRail, startsWithRail] {
+                window.hasRail = rail
+                // What UIKit does with a new inset: the content's safe area moves (with a rail, still as far as the rail).
+                window.rootViewController?.additionalSafeAreaInsets.right = rail == startsWithRail ? 0 : rail ? -20 : 20
+                let expected = rail ? "folded" : "phone"
+                try await wait(window) { form() == expected }
+                XCTAssertEqual(form(), expected, "starting \(startsWithRail ? "with" : "without") the rail")
+            }
+        }
+    }
+
     // MARK: Helpers
 
-    private static let ids = ShellIDs(close: "close", title: "title", undo: "undo", redo: "redo", ask: "ask", action: "action")
+    fileprivate static let ids = ShellIDs(close: "close", title: "title", undo: "undo", redo: "redo", ask: "ask", action: "action",
+                                           menu: "menu", keyboard: "keyboard")
 
-    private func shellBar(_ form: ShellTopForm, ask: ShellAskForm, detail: String? = nil) -> ShellBar {
-        ShellBar(form: form, document: ShellDocument(app: .code, name: "Notes", detail: detail, state: "Saved"),
+    private func shellBar(_ form: ShellTopForm, ask: ShellAskForm, app: SenkoEditorTitle.App = .code, name: String = "Notes",
+                          detail: String? = nil) -> ShellBar {
+        ShellBar(form: form, document: ShellDocument(app: app, name: name, detail: detail, state: "Saved"),
                  commands: ShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {}),
                  ids: Self.ids, ask: ask, action: nil, openInWindow: nil, state: ShellTopState(),
                  menu: ShellMenu(rename: { _ in }))
@@ -143,10 +316,10 @@ final class ShellTopTests: XCTestCase {
     private final class Parts { var title = Title() }
 
     /// Where the title's parts are, from the anchors it reports (it is one button to accessibility).
-    private func title(_ form: ShellTopForm, detail: String) throws -> Title {
+    private func title(_ form: ShellTopForm, name: String = "Notes", detail: String) throws -> Title {
         #if DEBUG
         let parts = Parts()
-        let view = shellBar(form, ask: .button, detail: detail)
+        let view = shellBar(form, ask: .button, name: name, detail: detail)
             .overlayPreferenceValue(SenkoEditorTitleNameKey.self) { Probe(anchor: $0) { parts.title.name = $0 } }
             .overlayPreferenceValue(SenkoEditorTitleDetailKey.self) { Probe(anchor: $0) { parts.title.detail = $0 } }
             .overlayPreferenceValue(SenkoEditorTitleStateKey.self) { Probe(anchor: $0) { parts.title.state = $0 } }
@@ -176,7 +349,7 @@ final class ShellTopTests: XCTestCase {
     /// The identifiers of the menu's rows, top to bottom.
     private func rowIDs(_ menu: ShellMenu) -> [String] {
         let view = ShellMenuView(document: ShellDocument(app: .photos, name: "Beach", state: "Saved"), menu: menu,
-                                 isPopover: true, dismiss: {})
+                                 ids: Self.ids, isPopover: true, dismiss: {})
         let window = hosting.host(view, width: 400, height: 900, safeArea: false)
         let rows = hosting.elements(in: window).compactMap { element -> (id: String, y: CGFloat)? in
             guard let id = SlidesHosting.identifier(element), element.isAccessibilityElement,

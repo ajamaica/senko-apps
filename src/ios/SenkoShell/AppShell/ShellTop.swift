@@ -17,29 +17,30 @@ import UIKit
         get { measuredSideRail ?? WindowMetrics.hasSideRail() }
         set { measuredSideRail = newValue }
     }
-    fileprivate let keyboardTop = OfficeKeyboardTop()
-    /// Where the shell is, to tell whether something is still presented over it.
+    fileprivate let keyboardTop = ShellKeyboardTop()
+    /// Where the shell is, to tell whether something is still presented over it, and what its view was last given.
     @ObservationIgnored fileprivate let host = ShellHost()
     /// What the editor's gate says it wants to present.
     @ObservationIgnored fileprivate let wanted = ShellWanted()
-    /// As of the shell's last update (`ShellHostReader`): the action knows whether the panel's sheet is up only as of its own.
-    @ObservationIgnored fileprivate var form = ShellTopForm.phone
-    @ObservationIgnored fileprivate var afterPanel = ShellAfterPanel()
 
     init() {}
 
     /// Something is presented over the shell's screen, its dismissal included.
     var isPresenting: Bool { host.isPresenting }
 
+    /// Stores the rail once the shell is on screen, unless it is measured already: only a stored value tells SwiftUI, and
+    /// `tracksSideRail`, that a later one differs.
+    fileprivate func seedSideRail(_ rail: Bool) { if measuredSideRail == nil { measuredSideRail = rail } }
+
     /// A sheet of the editor's own that leaves the title usable above it goes first too: one thing is presented at a time.
     /// Taps while the menu is up, or waits to be, do nothing. An alert the editor raises while the menu waits comes instead
     /// of it: two at once would lose the alert.
     func openMenu() {
-        afterPanel { [self] in
+        host.afterPanel { [self] in
             guard menuForm == nil else { return }
             host.dismissPresented(unless: wanted) { [self] in
                 menuIsUp = true
-                menuForm = Self.menuForm(for: form)
+                menuForm = Self.menuForm(for: host.form)
             }
         }
     }
@@ -123,18 +124,16 @@ private struct ShellTop: ViewModifier {
             // Folded, `bottomGap` stands in for the screen's bottom inset; a keyboard still pushes the content up.
             .ignoresSafeArea(.container, edges: form == .folded ? .bottom : [])
             .background(SenkoColor.paper.ignoresSafeArea())
-            .background(ShellHostReader(host: state.host) {
-                state.form = form
-                state.afterPanel = afterPanel
-            })
+            .background(ShellHostReader(host: state.host, form: form, afterPanel: afterPanel))
             .toolbar(.hidden, for: .navigationBar)
             .sideRailActions(form == .folded) { ShellRailClose(id: ids.close, close: commands.close) }
             .sideRailActions(form == .folded, topInset: ShellRail.toolsTopInset(askOpen: commands.askOpen)) {
                 ShellRailTools(tools: rail.shown, commands: commands, ids: ids)
             }
             .tracksSideRail(sideRail)
+            .onAppear { state.seedSideRail(sideRailOverride ?? WindowMetrics.hasSideRail()) }
             .sheet(isPresented: state.menuSheet) {
-                ShellMenuView(document: document, menu: menu, isPopover: false, dismiss: state.closeMenu)
+                ShellMenuView(document: document, menu: menu, ids: ids, isPopover: false, dismiss: state.closeMenu)
             }
             // The menu closes rather than change its presentation while open.
             .onChange(of: form) { _, form in

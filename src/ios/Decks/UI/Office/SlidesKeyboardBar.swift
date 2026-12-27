@@ -140,7 +140,7 @@ final class SlidesKeyboardBar: UIToolbar {
     private func refreshCluster() {
         let commands = ShellCommands(close: {}, undo: { [weak self] in self?.onTool(.undo) }, redo: { [weak self] in self?.onTool(.redo) },
                                      canUndo: cluster.canUndo, canRedo: cluster.canRedo, ask: { [weak self] in self?.onTool(.ask) })
-        content.show(ShellKeyboardClusterView(dropped: cluster.dropped, commands: commands) { [weak self] in self?.onHide() })
+        content.show(ShellKeyboardClusterView(dropped: cluster.dropped, commands: commands, ids: .office) { [weak self] in self?.onHide() })
         setNeedsLayout()
     }
 
