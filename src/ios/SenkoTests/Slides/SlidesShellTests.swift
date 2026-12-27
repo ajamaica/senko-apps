@@ -80,7 +80,7 @@ final class SlidesShellTests: XCTestCase {
         XCTAssertTrue(info.allSatisfy { !$0.value.isEmpty })
         menu.print?()
         try await until("print asked") { printed }
-        menu.delete()
+        menu.delete?()
         try await until("Delete asks first") { model.confirmingDelete }
     }
 
@@ -167,7 +167,7 @@ final class SlidesShellTests: XCTestCase {
         XCTAssertTrue(model.holdForAsk(self))
         let menu = menu(model)
         let blocked: [(String, () -> Void)] = [
-            ("delete", menu.delete), ("share", menu.share ?? {}), ("print", menu.print ?? {}), ("copy", menu.copy ?? {}),
+            ("delete", menu.delete ?? {}), ("share", menu.share ?? {}), ("print", menu.print ?? {}), ("copy", menu.copy ?? {}),
             ("preferences", menu.preferences ?? {}), ("pdf", try row("pdf", menu.export).action),
             ("compare", try row("compare", XCTUnwrap(menu.appSection).rows).action),
             ("reading", try row("reading", menu.view).action),

@@ -87,7 +87,7 @@ final class DocsShellTests: XCTestCase {
         menu.export.forEach { $0.action() }
         menu.print?()
         XCTAssertEqual(ran, ["word", "pdf", "markdown", "print"])
-        menu.delete()
+        menu.delete?()
         XCTAssertTrue(model.confirmingDelete, "Delete asks first")
     }
 
@@ -219,7 +219,7 @@ final class DocsShellTests: XCTestCase {
     func testDeleteAndCopySayThatSenkoIsWorking() async throws {
         let model = try await open()
         XCTAssertTrue(model.holdForAsk(self))
-        menu(model).delete()
+        menu(model).delete?()
         XCTAssertFalse(model.confirmingDelete)
         XCTAssertEqual(SenkoPassingNote.currentText, OfficeEditorModel.askBusyMessage)
         SenkoPassingNote.show("Other", systemImage: "info.circle")

@@ -281,7 +281,8 @@ final class StyleComponentTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(fit(title, width: 240).height, SenkoControl.hitArea)
             return try XCTUnwrap(ImageRenderer(content: title.frame(width: 240)).uiImage?.pngData())
         }
-        XCTAssertEqual(try Set([render(.docs), render(.sheets), render(.slides)]).count, 3)
+        let apps: [SenkoEditorTitle.App] = [.docs, .sheets, .slides, .photos, .videos, .code]
+        XCTAssertEqual(try Set(apps.map(render)).count, apps.count)
     }
 
     func testCircleButtonMetrics() {

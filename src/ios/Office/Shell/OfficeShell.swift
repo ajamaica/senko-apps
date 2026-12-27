@@ -96,7 +96,9 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
 
     var body: some View {
         VStack(spacing: 0) {
-            ShellBar(form: layout.top, document: document, commands: barCommands, action: action,
+            ShellBar(form: layout.top, document: document, commands: barCommands, ids: .office,
+                     // On wide the pill is in the editor's ribbon.
+                     ask: layout == .phone ? .button : .none, action: action,
                      openInWindow: openInWindow?.leaving(after: ShellAfterPanel(perform: leavingPanel)),
                      state: top, menu: menu)
             if layout == .wide { OfficeShellStrip(line: .bottom) { ribbon } }
@@ -127,10 +129,10 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
                 .presentationBackground(SenkoColor.paper)
         }
         // Around the panel's sheet, whose bodies read the environment it sets.
-        .shellTop(form: layout.top, commands: barCommands, state: top, menu: menu, document: document,
+        .shellTop(form: layout.top, commands: barCommands, ids: .office, state: top, menu: menu, document: document,
                   afterPanel: ShellAfterPanel(perform: leavingPanel), sideRailOverride: sideRailOverride)
         // A slow dismissal: what waits doesn't present over the leaving sheet.
-        .onAppear { afterPanel.sheetStillShown = { [weak top] in top?.isPresenting ?? false } }
+        .onAppear { [weak top] in afterPanel.sheetStillShown = { top?.isPresenting ?? false } }
         .onChange(of: selectedGroup, initial: true) { _, group in if let group { lastGroup = group } }
         .onChange(of: layout) { _, layout in
             // The ribbon replaces the panel.
@@ -167,7 +169,7 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
                                selected: group.id == selectedGroup, enabled: group.enabled) { selectedGroup = group.id }
         }
         if let action {
-            items.append(SenkoToolDock.Item(title: action.title, symbol: action.symbol, id: "office.action",
+            items.append(SenkoToolDock.Item(title: action.title, symbol: action.symbol, id: ShellIDs.office.action,
                                             enabled: action.enabled, isAction: true, menu: action.menu,
                                             action: action.action))
         }

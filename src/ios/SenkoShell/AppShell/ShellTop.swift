@@ -63,9 +63,9 @@ extension View {
     /// sheet; and the environment the slots read. `state` is the one the shell's `ShellBar` has. `commands` are the bar's
     /// too: the ones that present something or leave the editor go through `afterPanel` already.
     /// `sideRailOverride` (tests): the Duo side rail as given instead of the window's.
-    func shellTop(form: ShellTopForm, commands: ShellCommands, state: ShellTopState, menu: ShellMenu,
+    func shellTop(form: ShellTopForm, commands: ShellCommands, ids: ShellIDs, state: ShellTopState, menu: ShellMenu,
                   document: ShellDocument, afterPanel: ShellAfterPanel, sideRailOverride: Bool? = nil) -> some View {
-        modifier(ShellTop(form: form, commands: commands, state: state, menu: menu, document: document,
+        modifier(ShellTop(form: form, commands: commands, ids: ids, state: state, menu: menu, document: document,
                           afterPanel: afterPanel, sideRailOverride: sideRailOverride))
     }
 }
@@ -73,6 +73,7 @@ extension View {
 private struct ShellTop: ViewModifier {
     let form: ShellTopForm
     let commands: ShellCommands
+    let ids: ShellIDs
     let state: ShellTopState
     let menu: ShellMenu
     let document: ShellDocument
@@ -127,9 +128,9 @@ private struct ShellTop: ViewModifier {
                 state.afterPanel = afterPanel
             })
             .toolbar(.hidden, for: .navigationBar)
-            .sideRailActions(form == .folded) { ShellRailClose(close: commands.close) }
+            .sideRailActions(form == .folded) { ShellRailClose(id: ids.close, close: commands.close) }
             .sideRailActions(form == .folded, topInset: ShellRail.toolsTopInset(askOpen: commands.askOpen)) {
-                ShellRailTools(tools: rail.shown, commands: commands)
+                ShellRailTools(tools: rail.shown, commands: commands, ids: ids)
             }
             .tracksSideRail(sideRail)
             .sheet(isPresented: state.menuSheet) {

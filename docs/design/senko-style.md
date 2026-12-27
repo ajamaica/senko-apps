@@ -1192,12 +1192,14 @@ over; the Project 3 clean-up moved their call sites onto it.
   the editor's own; the keyboard bar (the system `UIToolbar` input accessory) and a panel's tabs (the system segmented
   `Picker`) are system chrome and have no drawn component.
 - **Title:** `SenkoEditorTitle(app:title:state:stateIsError:form:action:)`. The default form, `.row`, centres the
-  filename in `headline` ink, with a small ember glyph and app name for Docs, Sheets and Slides beside the save state
-  in `caption` (`secondary` or `error`). At accessibility sizes allow two lines of `title` and stack the context in
-  `footnote`. The row is one rename button.
+  filename in `headline` ink, with a small ember glyph and app name (`App`: Docs, Sheets, Slides, Photos, Videos, Code)
+  beside the save state in `caption` (`secondary` or `error`). At accessibility sizes allow two lines of `title` and
+  stack the context in `footnote`. The row is one rename button.
 - **Title, `.bar` form:**
   - Use for: the title in the Office app shell's document bar (iPhone and wide): the name with a small chevron, the
     save state under it in `caption`, 48 tall. A button, read with the hint "Document menu".
+  - `detail` (optional; the `.line` form too): a few words in `caption` `secondary` before the save state (Code's Git
+    branch). A long one is cut in its middle; the save state stays whole.
   - Not for: renaming on tap (the Document menu holds the name field), or a screen with no Document menu.
   - Replaces: the `.row` form and the navigation bar above it in the Docs, Sheets and Slides editors.
 - **Title, `.line` form:**
@@ -1215,12 +1217,12 @@ over; the Project 3 clean-up moved their call sites onto it.
   - Use for: an editor's tool groups on phones and Duo folded: icon over label, 52 tall, attached to the bottom edge
     on `paper` with a `line` hairline over it. At most four groups and one action (`isAction`), which sits last and
     draws in `ember`. A selected item is ember on the tone fill; an unavailable one is `secondary`.
-  - An item with `menu` rows (`OfficeMenuRow`) shows them as the system context menu while held, and as VoiceOver
+  - An item with `menu` rows (`ShellMenuRow`) shows them as the system context menu while held, and as VoiceOver
     actions; its tap is unchanged. A bar button takes the same menu with `.senkoHoldMenu(_:)`.
   - Not for: workspace modes (`SenkoModeControl`), wide windows (the ribbon) or a floating card.
   - Replaces: `OfficeToolBar` and each editor's own tool bar items.
 - **Ask pill:** `SenkoAskPill(working:action:)`: Ask Senko at the end of an editor's ribbon tab row (Docs, Slides,
-  Sheets), the ember Senko mark and "Ask Senko" in ember `body` emphasis on an ember capsule at `opacity.toneFill`, at
+  Sheets) or of an app shell's bar from 600 wide (under that, the mark alone), the ember Senko mark and "Ask Senko" in ember `body` emphasis on an ember capsule at `opacity.toneFill`, at
   least 44 tall; `working` turns the mark's ring. While the ribbon shows, the editor's bar and Duo's rail have no Ask.
 - **Panel header:** `SenkoPanelHeader { tabs } actions: { … }`: the tabs at their own width beside the actions
   (`SenkoIconButton`s with `tone: .ember` for Undo and Redo, `SenkoCloseButton`) while they fit whole, else the actions
@@ -1349,7 +1351,7 @@ phones, nothing else. Its three forms, the side rail and the title's behaviour a
   which version to keep when the file changed elsewhere). Slides saves each change as it is made: one that could not be
   saved shows "Not saved" in the title, and Close closes without asking.
 
-**Document menu** (`OfficeDocumentMenu`). Its form, five sections and tile order are in
+**Document menu** (`ShellMenu`). Its form, five sections and tile order are in
 [App shell top](#app-shell-top). The last section is "Document". What each app puts in them:
 
 - **Actions.**
@@ -1398,7 +1400,7 @@ tool groups and one optional app action at the trailing end, in `ember`.
 | --- | --- | --- |
 | document | yes | app, name, save state and whether it is an error |
 | commands | yes | Close, Undo, Redo (and whether each can run), Ask Senko |
-| menu | yes | the Document menu's rows and actions (`OfficeDocumentMenu`) |
+| menu | yes | the Document menu's rows and actions (`ShellMenu`) |
 | canvas | yes | the page, grid or slide |
 | top strip | no | the app's bar under the document bar |
 | bottom strip | no | the app's bar above the dock |
@@ -1440,7 +1442,7 @@ counted as a second place, and Ask Senko stays in the context menus. Docs' Find 
 ⌘F still opens it.
 
 #### Hide and keyboard rules
-The shell owns these (`OfficeShellRules`, `OfficeShellRail`); an editor only reports its state, except where a rule says
+The shell owns these (`OfficeShellRules`, `ShellRail`); an editor only reports its state, except where a rule says
 otherwise.
 
 - The dock hides while the app reports text editing and while Ask Senko is open. Each app passes one `isEditingText`
@@ -1502,7 +1504,7 @@ never a Material default in its place.
 | Dock | `SenkoToolDock` | to be added |
 | Tool panel header | `SenkoPanelHeader` with the segmented `Picker` (`SenkoSegmented`), `SenkoCloseButton` | `SenkoPanelHeader` with `SenkoPanelTabs`, `SenkoCloseButton` |
 | Find bar | `SenkoFindBar` | `SenkoFindBar` |
-| Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardBarContent` with `OfficeKeyboardClusterView` in a UIKit input accessory | `SenkoKeyboardBar` |
+| Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardBarContent` with `ShellKeyboardClusterView` in a UIKit input accessory | `SenkoKeyboardBar` |
 
 **Android** has the same zones and the same command homes, and its implementation follows the iOS one. It has no side
 rail, so it uses the `phone` and `wide` forms; on a hinge it keeps its two-pane layout and uses one of them inside it.
@@ -1513,22 +1515,22 @@ the Document menu.
 1. Replace the editor's body with one `OfficeShell`. Keep the page, grid or slide as the `canvas` slot.
 2. Pass the `document` (app, name, save state, error) and the `commands` (Close, Undo, Redo, Ask Senko). Add the app to
    `SenkoEditorTitle.App` if it is new.
-3. Build its `OfficeDocumentMenu`: rename, the tiles it supports, export formats, zoom, view rows, Find, its app
+3. Build its `ShellMenu`: rename, the tiles it supports, export formats, zoom, view rows, Find, its app
    section if it has one, Info and Delete.
 4. Declare up to four tool groups and, at most, one action. Give each group a panel body with no header of its own.
 5. Put the ribbon in the `ribbon` slot, and any bar of the app's own in the top or bottom strip at the metrics above.
 6. Pass one `isEditingText` value, and `supportsWide: false` for any state that cannot take the ribbon. The shell
    closes the tool panel's sheet when editing starts; on iOS, pass `closesPanelOnEdit: false` while a field may share the
-   screen with it. On iOS, a screen that offers "Open in new window" passes `openInWindow: OfficeShellWindow(route:leave:)`; the shell joins it
+   screen with it. On iOS, a screen that offers "Open in new window" passes `openInWindow: ShellWindow(route:leave:)`; the shell joins it
    to Close with `opensInWindow`. Draw the Ask Senko panel over or beside the shell, report it in `commands.askOpen`,
-   and give it `railTopInset: OfficeShellRail.askPanelTopInset(layout:)`. The editor around the shell gets the layout
+   and give it `railTopInset: ShellRail.askPanelTopInset(layout:)`. The editor around the shell gets the layout
    from the canvas slot: `.modifier(OfficeShellLayoutReader(layout: $layout))` copies `\.officeShellLayout` out of it.
-7. Present every sheet, picker, form or alert of the editor through the shell's `\.officeShellAfterPanel` environment
+7. Present every sheet, picker, form or alert of the editor through the shell's `\.shellAfterPanel` environment
    action (iOS), read in a slot or a panel body: `afterPanel { showsPicker = true }`. It runs at once when no panel sheet
    is up; otherwise it closes the panel and runs once the sheet has gone. Never clear the selected group and present in
    the same update: the new presentation can be dropped. The Document menu's rows already wait. Call the action the
    environment has when it is needed; never store it: one kept from an earlier update sees the panel as it was then.
-   For what the editor itself presents, `OfficeShellPanelGate(wanted:open:)` on the canvas waits for the panel and
+   For what the editor itself presents, `ShellPanelGate(wanted:open:)` on the canvas waits for the panel and
    the Document menu together. Print goes through one `OfficePrint` and `.officePrint(_:ready:in:failed:)`, which waits
    in the same way.
 8. Give the keyboard bar the app's formatting buttons only; the shell adds the trailing cluster. On iOS, ask
@@ -1556,8 +1558,7 @@ sheet of the editor's own keeps its navigation bar's buttons with a marker that 
 - **Replaces:** each editor's navigation bar, title row, rail buttons and More menu.
 
 Both shells use these parts and keep one implementation, in `src/ios/SenkoShell/AppShell/`: `ShellBar`, `ShellMenu`,
-`ShellTop` (`ShellTopState`, `.shellTop(…)`), `ShellRail` and `ShellKeyboardCluster`. They started as the Office
-shell's parts and are being renamed from `OfficeShell…` to these names.
+`ShellTop` (`ShellTopState`, `.shellTop(…)`), `ShellRail` and `ShellKeyboardCluster`.
 
 #### The bar
 The Office shell calls it the document bar, the Studio shell the project bar.

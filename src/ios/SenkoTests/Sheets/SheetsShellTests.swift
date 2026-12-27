@@ -80,7 +80,7 @@ final class SheetsShellTests: XCTestCase {
         menu.export.first?.action()
         menu.print?()
         XCTAssertEqual(ran, ["share", "pdf", "print"])
-        menu.delete()
+        menu.delete?()
         XCTAssertTrue(model.confirmingDelete, "Delete asks first")
     }
 
@@ -190,7 +190,7 @@ final class SheetsShellTests: XCTestCase {
     func testDeleteAndGridlinesSayThatSenkoIsWorking() async throws {
         let model = try await open()
         XCTAssertTrue(model.holdForAsk(self))
-        menu(model).delete()
+        menu(model).delete?()
         XCTAssertFalse(model.confirmingDelete)
         XCTAssertEqual(SenkoPassingNote.currentText, OfficeEditorModel.askBusyMessage)
         SenkoPassingNote.show("Other", systemImage: "info.circle")

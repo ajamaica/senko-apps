@@ -24,6 +24,8 @@ enum ShellMetrics {
 struct ShellDocument: Equatable {
     var app: SenkoEditorTitle.App
     var name: String
+    /// A few words between the name and the state (Code: the Git branch).
+    var detail: String? = nil
     var state: String
     var stateIsError = false
 }
@@ -38,6 +40,14 @@ struct ShellCommands {
     var ask: () -> Void
     var askWorking = false
     var askOpen = false
+}
+
+/// The accessibility identifiers of the top's controls, the same in the bar, on the rail and, for the action, in the dock.
+struct ShellIDs: Equatable {
+    var close, title, undo, redo, ask, action: String
+
+    static let office = ShellIDs(close: "office.close", title: "office.title", undo: "office.undo", redo: "office.redo",
+                                 ask: "office.ask", action: "office.action")
 }
 
 /// One row of a shell menu.

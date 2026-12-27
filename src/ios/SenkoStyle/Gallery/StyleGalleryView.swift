@@ -323,10 +323,12 @@ struct StyleGalleryView: View {
                 SenkoEditorTitle(title: "Trip budget", state: "Saved", form: .bar) {}
                 SenkoEditorTitle(title: "A trip budget with a very long name for every city", state: "Not saved",
                                  stateIsError: true, form: .bar) {}
+                SenkoEditorTitle(title: "Notes", detail: "main", state: "Saved", form: .bar) {}
             case .titleLine:
                 SenkoEditorTitle(title: "Trip budget", state: "Saved", form: .line) {}
                 SenkoEditorTitle(title: "A trip budget with a very long name for every city", state: "Not saved",
                                  stateIsError: true, form: .line) {}
+                SenkoEditorTitle(title: "Notes", detail: "main", state: "Saved", form: .line) {}
             case .actionTile:
                 HStack(spacing: SenkoSpace.s8) {
                     SenkoActionTile("Share", symbol: "square.and.arrow.up") {}
@@ -1075,6 +1077,9 @@ struct StyleGalleryView: View {
                     SenkoEditorTitle(app: .sheets, title: "Trip budget", state: "Saved") {}
                     SenkoEditorTitle(app: .docs, title: "Launch brief", state: "Saved") {}
                     SenkoEditorTitle(app: .slides, title: "Launch brief", state: "Not saved", stateIsError: true) {}
+                    SenkoEditorTitle(app: .photos, title: "Beach", state: "Saved") {}
+                    SenkoEditorTitle(app: .videos, title: "Summer trip", state: "Saved") {}
+                    SenkoEditorTitle(app: .code, title: "Notes", state: "Saved") {}
                     state("centered navigation title") { SenkoNavigationTitle(title: Text("Files")) }
                     state("local preview") { SenkoPreviewTitle(local: "Launch list") }
                     state("web preview") { SenkoPreviewTitle(host: "studio.example") }

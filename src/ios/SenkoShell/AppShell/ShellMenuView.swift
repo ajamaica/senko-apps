@@ -191,6 +191,7 @@ struct ShellMenuView: View {
         VStack(alignment: .leading, spacing: SenkoSpace.s0) {
             SenkoSectionHeader(title: "Document")
             if let info = menu.info { infoRows(info) }
+            ForEach(menu.projectRows) { row in menuRow(row) }
             if let preferences = menu.preferences {
                 menuRow(ShellMenuRow(id: "office.menu.preferences", title: "Preferences", symbol: "gearshape",
                                      action: preferences))
@@ -199,8 +200,10 @@ struct ShellMenuView: View {
                 menuRow(ShellMenuRow(id: "office.menu.about", title: "About", symbol: "questionmark.circle",
                                      action: about))
             }
-            menuRow(ShellMenuRow(id: "office.menu.delete", title: "Delete", symbol: "trash", destructive: true,
-                                 action: { deleting = true; close(then: menu.delete) }), closesFirst: false)
+            if let delete = menu.delete {
+                menuRow(ShellMenuRow(id: "office.menu.delete", title: "Delete", symbol: "trash", destructive: true,
+                                     action: { deleting = true; close(then: delete) }), closesFirst: false)
+            }
         }
     }
 

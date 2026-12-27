@@ -30,9 +30,11 @@ struct ShellMenu {
     var appSection: ShellMenuSection?
     /// Info's lines; read only while the row is open, as they take the file's date and size from disk.
     var info: (() -> [(label: LocalizedStringKey, value: String)])?
+    /// The app's own rows in the last section (the studio apps' History).
+    var projectRows: [ShellMenuRow] = []
     var preferences: (() -> Void)?
     var about: (() -> Void)?
-    var delete: () -> Void
+    var delete: (() -> Void)?
 
     enum Tile: Equatable { case share, export, print, copy }
     enum SectionKind: Equatable { case name, actions, view, app, document }
@@ -53,7 +55,7 @@ struct ShellMenu {
         if !tiles.isEmpty { sections.append(.actions) }
         if zoom != nil || !view.isEmpty || find != nil { sections.append(.view) }
         if appSection != nil { sections.append(.app) }
-        sections.append(.document)
+        if info != nil || !projectRows.isEmpty || preferences != nil || about != nil || delete != nil { sections.append(.document) }
         return sections
     }
 
