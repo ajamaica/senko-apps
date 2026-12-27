@@ -125,10 +125,11 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
                 }
             }
         }
-        // Over the content, so nothing moves for it.
+        // Over the content, so nothing moves for it, and from edge to edge of the screen.
         .overlay(alignment: layoutDirection == .rightToLeft ? .leading : .trailing) {
             if layout == .folded {
                 Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular)
+                    .ignoresSafeArea(.container, edges: .vertical)
                     .accessibilityHidden(true).allowsHitTesting(false)
             }
         }
@@ -192,8 +193,12 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
     private static func menuForm(for layout: OfficeShellLayout) -> MenuForm { layout == .wide ? .popover : .sheet }
 
     /// A sheet of the editor's own that leaves the title usable above it goes first too: one thing is presented at a time.
+    /// Taps while the menu is up, or waits to be, do nothing.
     private func openMenu() {
-        leavingPanel { host.dismissPresented { menuForm = Self.menuForm(for: layout) } }
+        leavingPanel {
+            guard menuForm == nil else { return }
+            host.dismissPresented { menuForm = Self.menuForm(for: layout) }
+        }
     }
 
     private func presents(_ form: MenuForm) -> Binding<Bool> {
@@ -303,15 +308,21 @@ private struct OfficeShellStrip<Content: View>: View {
         return nil
     }
 
+    /// An action waits for what was presented to go.
+    private var isWaiting = false
+
     /// Dismisses what is presented over the shell's screen, then runs `action` in an update of its own; at once when
-    /// nothing is.
+    /// nothing is, and not at all while an earlier one waits.
     func dismissPresented(then action: @escaping () -> Void) {
+        guard !isWaiting else { return }
         guard let presented else { return action() }
+        isWaiting = true
         if !presented.isBeingDismissed { presented.presentingViewController?.dismiss(animated: true) }
         Task { [weak self] in
             // Longer than any dismissal; what can't be dismissed keeps its place, and the action runs regardless.
             let end = ContinuousClock.now + .seconds(3)
             while self?.isPresenting == true, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(30)) }
+            self?.isWaiting = false
             action()
         }
     }

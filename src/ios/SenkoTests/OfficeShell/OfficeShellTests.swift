@@ -99,7 +99,7 @@ final class OfficeShellTests: XCTestCase {
         XCTAssertEqual(try frame("office.close", in: window).midX, WindowMetrics.sideRailSlot(window).midX, accuracy: 1)
     }
 
-    /// A hairline between the content and the rail, from the title line to the end of the dock, on the rail's side in
+    /// A hairline between the content and the rail, from the top of the screen to its bottom edge, on the rail's side in
     /// right-to-left too and with the keyboard up; it takes no width. Phones and the wide layout have none.
     func testOnlyFoldedHasAHairlineAtTheRail() throws {
         for window in [folded(), folded(direction: .rightToLeft)] {
@@ -107,7 +107,8 @@ final class OfficeShellTests: XCTestCase {
             XCTAssertEqual(try frame("canvas", in: window).maxX, edge, accuracy: 0.5)
             let dock = try frame("office.dock.format", in: window)
             let title = try frame("office.title", in: window)
-            for y in [title.minY + 2, title.midY, try frame("canvas", in: window).midY, dock.midY, dock.maxY - 2] {
+            XCTAssertGreaterThan(window.bounds.maxY - dock.maxY, 4, "there is a stretch below the dock")
+            for y in [1, title.midY, try frame("canvas", in: window).midY, dock.midY, dock.maxY + 2, window.bounds.maxY - 1] {
                 XCTAssertTrue(isLine(in: window, x: edge - SenkoBorder.regular / 2, y: y), "y \(y)")
                 XCTAssertFalse(isLine(in: window, x: edge - 4, y: y), "only the hairline, y \(y)")
             }
@@ -184,6 +185,41 @@ final class OfficeShellTests: XCTestCase {
         XCTAssertNil(log.selection)
         try await wait(window) { self.presented("office.menu.preferences") != nil }
         XCTAssertNil(presented("office.panel.close"))
+    }
+
+    /// Taps on the title while a sheet of the editor's own leaves open the menu once: closed, it stays closed.
+    func testTapsWhileTheMenuWaitsOpenItOnce() async throws {
+        let log = Log()
+        let window = phone(log)
+        log.sheet = true
+        try await wait(window) { self.presenter(in: window)?.presentedViewController?.isBeingPresented == false }
+        let title = try XCTUnwrap(hosting.element("office.title", in: window))
+        // Until the menu is up and once more: the menu isn't taken for the sheet in the way.
+        var menu: UIViewController?
+        for _ in 0..<300 where menu == nil {
+            XCTAssertTrue(title.accessibilityActivate())
+            try await Task.sleep(for: .milliseconds(7))
+            if presented("office.menu.close") != nil { menu = presenter(in: window)?.presentedViewController }
+        }
+        XCTAssertTrue(title.accessibilityActivate())
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertNotNil(menu)
+        XCTAssertTrue(presenter(in: window)?.presentedViewController === menu, "the same menu stays up")
+        XCTAssertEqual(menu?.isBeingDismissed, false)
+        XCTAssertFalse(log.sheet)
+        XCTAssertTrue(try XCTUnwrap(presented("office.menu.close")).accessibilityActivate())
+        try await wait(window) { self.presenter(in: window)?.presentedViewController == nil }
+        // Longer than the shell waits.
+        let end = Date().addingTimeInterval(3.5)
+        while Date() < end {
+            hosting.settle(window, turns: 1)
+            XCTAssertNil(presenter(in: window)?.presentedViewController, "the menu doesn't come back")
+            if presenter(in: window)?.presentedViewController != nil { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        // A later tap opens it again.
+        try activate("office.title", in: window)
+        try await wait(window) { self.presented("office.menu.close") != nil }
     }
 
     func testAMenuRowRunsAfterTheMenuHasGone() async throws {

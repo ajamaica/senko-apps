@@ -213,6 +213,19 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: model.url.path))
     }
 
+    /// "Open in new window" reads the file before the editor closes: a waiting rename goes first, so closing doesn't move it.
+    func testAWaitingRenameGoesBeforeTheNewWindowsFile() async throws {
+        let model = try await open()
+        XCTAssertTrue(model.holdForAsk(self))
+        menu(model).rename("Budget")
+        let file = await model.fileForNewWindow()
+        XCTAssertEqual(file?.deletingPathExtension().lastPathComponent, "Budget")
+        let closed = await model.close()
+        XCTAssertTrue(closed)
+        XCTAssertEqual(model.url, file)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(file).path))
+    }
+
     // MARK: The editor on the shell
 
     /// The real editor in a window; `rail`: iPhone Duo's outer display, with the tools on the side rail.
@@ -364,6 +377,20 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertTrue(model.editing, "the edit goes on")
         XCTAssertEqual(model.draft, "1")
         XCTAssertTrue(shows("office.keyboard.hide", window))
+    }
+
+    /// Beside the grid the panel covers nothing: it stays while a cell is edited.
+    func testEditingACellKeepsThePanelBesideTheGrid() async throws {
+        let model = try await open()
+        let window = try await host(model, size: CGSize(width: 820, height: 700))
+        model.openGroup = "format"
+        try await wait(window, "the Format panel") { shows("sheets.format.sheet", window) }
+        XCTAssertNil(window.rootViewController?.presentedViewController, "beside the grid, not a sheet")
+        model.beginEditing(typing: "1")
+        try await wait(window, "the keyboard bar") { shows("office.keyboard.hide", window) }
+        XCTAssertEqual(model.openGroup, "format")
+        XCTAssertTrue(shows("sheets.format.sheet", window))
+        XCTAssertTrue(model.editing)
     }
 
     private static func top(_ window: UIWindow) -> UIViewController? {

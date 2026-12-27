@@ -219,6 +219,11 @@ struct SheetsEditorView: View {
     /// The ribbon's layout: the PivotTable fields go beside the grid, and the menu has no Format….
     private var wide: Bool { layout == .wide }
 
+    /// The tool panel goes beside the grid, not over it (the shell's own rule).
+    private var panelIsSide: Bool {
+        OfficeShellRules.panelIsSide(layout: layout, width: windowSize.orKeyWindowSize.width)
+    }
+
     /// A cell or the find field has the keyboard.
     private var editingText: Bool { model.editing || formulaFocused || findFocused }
 
@@ -269,11 +274,11 @@ struct SheetsEditorView: View {
             // The ribbon replaces the panel; its Custom… wait goes with whichever left.
             if old != wide { model.resetCustom() }
         }
-        .onChange(of: model.editing) { _, editing in
-            // The tool panel would cover the keyboard bar.
-            if editing { model.openGroup = nil }
-            formulaFocused = editing
+        .onChange(of: model.editing && !panelIsSide) { _, covered in
+            // The tool panel's sheet would cover the keyboard bar; beside the grid the panel stays.
+            if covered { model.openGroup = nil }
         }
+        .onChange(of: model.editing) { _, editing in formulaFocused = editing }
         .onChange(of: formulaFocused) { _, focused in
             // Tapping away from the formula bar keeps the edit, as Return does without moving.
             if !focused && model.editing { model.commitEditing(move: nil) }
@@ -383,7 +388,7 @@ struct SheetsEditorView: View {
                     menu: model.shellMenu(share: share, exportPDF: { requestPDF(.export) }, print: { requestPDF(.print) }),
                     groups: model.shellToolGroups, action: model.shellAction,
                     selectedGroup: openGroup, isEditingText: editingText,
-                    openInWindow: OfficeShellWindow(route: { .officeDocument(url: model.url) }, leave: leave),
+                    openInWindow: OfficeShellWindow(route: { await model.fileForNewWindow().map { .officeDocument(url: $0) } }, leave: leave),
                     sideRailOverride: sideRailOverride) {
             topStrip
         } canvas: {

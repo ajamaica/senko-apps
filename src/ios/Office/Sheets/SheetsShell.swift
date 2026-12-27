@@ -156,6 +156,17 @@ extension SheetsDocumentModel {
                               systemImage: "hourglass", duration: .seconds(4))
     }
 
+    /// The file "Open in new window" opens, read before the editor closes: a waiting rename goes first (Senko stops, as it
+    /// does for the close), so closing doesn't move the file. Nil when the save it needs failed, which says so: nothing
+    /// opens and the editor stays.
+    func fileForNewWindow() async -> URL? {
+        if let name = heldRename {
+            if askHost != nil { await stopAsk() }
+            await renameDocument(to: name)
+        }
+        return heldRename == nil ? url : nil
+    }
+
     /// The spreadsheet closed with a rename still waiting: the file takes the name now.
     func renameOnClose() {
         guard let name = heldRename else { return }
@@ -173,6 +184,8 @@ extension SheetsDocumentModel {
         guard await flush(), !closed else { return }
         // A name typed during the save stays.
         if heldRename == title { heldRename = nil }
+        // Letting go of the sheet and a new window can both ask for the same waiting rename.
+        guard title != self.title else { return }
         do {
             relocate(to: try OfficeEnvironment.store.rename(url, to: title))
         } catch {
