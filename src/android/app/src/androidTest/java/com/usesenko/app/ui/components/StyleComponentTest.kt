@@ -1648,14 +1648,23 @@ class StyleComponentTest {
         compose.onNodeWithText("Detail", useUnmergedTree = true).assertDoesNotExist()
     }
 
-    @Test fun revealToggledAgainBeforeTheClockAdvancesEndsOpen() {
+    @Test fun revealStacksItsChildren() {
+        themed {
+            SenkoReveal(true, Modifier.testTag("reveal")) {
+                Text("First", Modifier.height(40.dp))
+                Text("Second", Modifier.height(60.dp))
+            }
+        }
+        assertEquals(100f, compose.onNodeWithTag("reveal").heightDp(), 1f)
+    }
+
+    @Test fun revealReopenedAFrameAfterClosingEndsOpen() {
         val open = mutableStateOf(true)
         revealed(open)
         compose.mainClock.autoAdvance = false
-        compose.runOnUiThread {
-            open.value = false
-            open.value = true
-        }
+        open.value = false
+        compose.mainClock.advanceTimeByFrame()
+        open.value = true
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         compose.onNodeWithText("Detail").assertIsDisplayed()
@@ -1673,6 +1682,15 @@ class StyleComponentTest {
         val closing = compose.onNodeWithTag("reveal").heightDp()
         assertTrue("$closing dp while closing", closing > 0f && closing < 200f)
         open.value = true
+        // The frame that applies the reversal may still take one more closing step, so every frame must keep more
+        // than half the height: a snap to 0 would not.
+        var height = closing
+        repeat(6) {
+            compose.mainClock.advanceTimeByFrame()
+            height = compose.onNodeWithTag("reveal").heightDp()
+            assertTrue("$height dp after reopening at $closing dp", height > closing / 2)
+        }
+        assertTrue("$height dp, not yet past $closing dp", height >= closing)
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         assertEquals(200f, compose.onNodeWithTag("reveal").heightDp(), 1f)

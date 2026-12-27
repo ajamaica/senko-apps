@@ -6,6 +6,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -57,7 +58,8 @@ fun SenkoReveal(open: Boolean, modifier: Modifier = Modifier, content: @Composab
         },
         label = "reveal",
     ) {
-        content()
+        // AnimatedVisibility would draw several children on top of each other.
+        Column { content() }
     }
 }
 

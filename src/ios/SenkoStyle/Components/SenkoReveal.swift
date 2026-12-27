@@ -12,6 +12,9 @@ extension SenkoMotion {
 /// Content that opens downward from its top edge and closes back into it. It keeps its natural height and is
 /// clipped to the part revealed. Closed, it takes no taps and is not read. Under Reduce Motion it appears and
 /// disappears at once.
+///
+/// Closed content stays in the hierarchy, so its `onAppear` and `.task` run while closed, and a spaced parent
+/// stack still puts its spacing around the empty reveal. Android differs: it does not compose closed content.
 struct SenkoReveal<Content: View>: View {
     private let isOpen: Bool
     private let content: Content
