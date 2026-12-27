@@ -1274,11 +1274,30 @@ over; the Project 3 clean-up moved their call sites onto it.
   controls and Videos' curve points; Android's `ImagesPanelAction` tile. Not a capsule action.
 - **Replaces:** Docs' title row and `OfficeFindBar`'s own drawing, the Docs and Sheets format sheets' headers.
 
+### Studio chrome (iOS)
+The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Code.
+
+- **Tool strip:** `SenkoToolStrip(items:axis:action:label:id:)`, in three axes: `strip` (64 tall along the bottom),
+  `column` (60 wide, 52 tiles) and `rail` (80 wide, labels may take two lines).
+  - Use for: the tools or modes of an app on the [Studio app shell](#studio-app-shell): icon over label on `surface`.
+    Selected: the tile on `raised`, icon and label in `ink`, semibold. Unavailable: dimmed to `secondary`. One optional
+    action sits at the trailing end, in `ember`. When the items do not fit, the strip scrolls sideways and snaps to
+    whole tiles, so a label is never cut. It stops growing at the largest standard text size; a long press shows the
+    large-content viewer.
+  - Not for: an Office editor's tool groups (`SenkoToolDock`), navigation tabs or settings choices.
+  - Replaces: Photos' tool tiles, `VideoToolTile`, and `SenkoModeControl` in Code's workspace.
+- **Stage bar:** `SenkoStageBar(_:line:content:)`, a `.bar` form 48 tall and a `.status` form 30 tall, on `surface`
+  with one `line` hairline on the edge the app names (top unless given).
+  - Use for: the Studio shell's stage bar and context bar, and Code's status line.
+  - Not for: the project bar (`ShellBar`), a keyboard bar or a find bar (`SenkoFindBar`).
+  - Replaces: the bar frames Photos, Videos and Code draw around these rows.
+
 ### Office app shell
 - **Use for:** the frame of a document editor in Docs, Sheets and Slides, and of any editor added after them.
   `OfficeShell` (`src/ios/Office/Shell/`) is one container: the editor fills named slots and draws no bars of its own.
   Every command has one home, the same in all three apps.
-- **Not for:** Photos, Videos, Vectors, Code and the other apps, or the documents list (`OfficeDocumentsView`).
+- **Not for:** Photos, Videos and Code, which have the [Studio app shell](#studio-app-shell); Vectors and the other
+  apps; or the documents list (`OfficeDocumentsView`).
 - **Replaces:** the frame each editor assembled from `OfficeEditorHeader`, `OfficeToolBar` and `OfficeFoldedRail`,
   with its own rail buttons, More menu, top bar, tool bar items and hide rules.
 
@@ -1344,41 +1363,36 @@ Wide (Duo unfolded, iPad):
 ```
 
 **Document bar.** It holds Close, the title, Undo, Redo and Ask Senko (on wide, Ask Senko is the ribbon's pill); on
-phones, nothing else.
+phones, nothing else. Its three forms, the side rail and the title's behaviour are in
+[App shell top](#app-shell-top). What is the Office shell's own:
 
-| Layout | Form |
-| --- | --- |
-| Phone | One 48 row: ✕ (joined with "Open in new window" in a narrow iPad window, as on wide), the title (`.bar`), Undo, Redo, Ask Senko. There is no navigation bar above it. |
-| Folded | The side rail holds ✕ in its own circle, then Undo, Redo, Ask Senko. The title is one 44 line (`.line`), leading-aligned. No ⋯ and no Share in the rail. A hairline (`line`, `border.regular`) separates the content from the rail, from the top edge of the screen to the bottom, behind a keyboard and the bar on it. The dock, or whatever is last without it, sits by the screen's bottom edge: its labels keep 8 above the home indicator, in place of the full bottom safe area. |
-| Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one (Slides' Play). The ribbon follows, with the Ask Senko pill at the end of its tab row. No ⋯, no Share, no Find button. On iPad, where the screen opts in with `opensInWindow`, ✕ is joined with "Open in new window" (`SenkoJoinedControl`) at the bar's leading end, in its own capsule. |
-
-- Close is ✕, labelled "Close", in all three apps and all layouts. There is no ✓ "Done" form.
+- Phone: in a narrow iPad window ✕ is joined with "Open in new window", as on wide. There is no navigation bar above
+  the bar.
+- Folded: the dock, or whatever is last without it, sits by the screen's bottom edge: its labels keep 8 above the home
+  indicator, in place of the full bottom safe area.
+- Wide: the app's action is Slides' Play. The ribbon follows the bar, with the Ask Senko pill at the end of its tab
+  row. No Find button. On iPad, where the screen opts in with `opensInWindow`, ✕ is joined with "Open in new window"
+  (`SenkoJoinedControl`) at the bar's leading end, in its own capsule.
 - When the last save fails on iOS, Close differs by app. Docs and Sheets stay open and offer "Close Without Saving" (Docs asks
   which version to keep when the file changed elsewhere). Slides saves each change as it is made: one that could not be
   saved shows "Not saved" in the title, and Close closes without asking.
-- The title is one button that opens the Document menu. It does not rename on tap.
-- The save state keeps each app's words. A save error shows in `error` in the same place.
-- At accessibility text sizes the phone bar keeps all five items; the title truncates first.
 
-**Document menu** (`OfficeDocumentMenu`). Opened from the title: a sheet on phone and folded, a popover anchored to the
-title on wide. The sections are in the same order in all three apps; a section with nothing in it is left out.
+**Document menu** (`OfficeDocumentMenu`). Its form, five sections and tile order are in
+[App shell top](#app-shell-top). The last section is "Document". What each app puts in them:
 
-1. **Name.** A text field under the app name and save state. Editing it renames the document.
-2. **Actions.** Four tiles, Share, Export, Print, Copy; the others keep their order when one is absent.
-   - Share sends the document in its native format (Word, Excel, PowerPoint) through the system share sheet.
-   - Export offers the app's other formats (PDF, Markdown, images, Slides' More Formats and Export Options).
-   - Print opens the system print flow. Docs prints its PDF export; where that is not a small job on a platform, Docs
-     leaves the tile out.
-   - Copy makes a duplicate beside the original. The user stays in the original and sees a `SenkoPassingNote`.
-3. **View.** Zoom (−, value, +), the app's view toggles, then Find.
-   - Docs shows Zoom in page mode only; the reflowed phone layout has no zoom row. A zoom the user sets overrides the
-     automatic fit until the document is closed and is not remembered.
-   - Docs: Reading View, Outline. Sheets: Gridlines. Slides: the View items (modes, gridlines, guides, ruler,
-     grayscale, notes, object list).
-4. **App section** (optional, one group, named by the app). Slides' is "Review": Comments, Spelling, Accessibility,
-   Compare. Docs and Sheets have none.
-5. **Document.** Info, the app's Preferences, About (Slides), then Delete last, in `error`. Sheets' Info gives the
-   sheet count, modified date and size. An app with no preferences has no Preferences row (Docs and Sheets).
+- **Actions.**
+  - Share sends the document in its native format (Word, Excel, PowerPoint).
+  - Export offers the app's other formats (PDF, Markdown, images, Slides' More Formats and Export Options).
+  - Print opens the system print flow. Docs prints its PDF export; where that is not a small job on a platform, Docs
+    leaves the tile out.
+- **View.** Zoom (−, value, +), the app's view toggles, then Find.
+  - Docs shows Zoom in page mode only; the reflowed phone layout has no zoom row. A zoom the user sets overrides the
+    automatic fit until the document is closed and is not remembered.
+  - Docs: Reading View, Outline. Sheets: Gridlines. Slides: the View items (modes, gridlines, guides, ruler,
+    grayscale, notes, object list).
+- **App section.** Slides' is "Review": Comments, Spelling, Accessibility, Compare. Docs and Sheets have none.
+- **Document.** Info, the app's Preferences, About (Slides), then Delete. Sheets' Info gives the sheet count,
+  modified date and size. An app with no preferences has no Preferences row (Docs and Sheets).
 
 **App strips.** The only chrome an app owns. The shell gives the two slots and draws their hairlines; an empty strip
 has none.
@@ -1465,13 +1479,9 @@ otherwise.
   `OfficeShellRules.panelIsSide(layout:width:)` is false. The key is `isEditingText` in Docs and Slides. In Sheets it is
   cell or formula editing only, so focusing the find field leaves the panel open.
 - On phone the document bar always stays.
-- On folded with the keyboard up, the rail keeps ✕ and as many of Undo, Redo, Ask Senko as fit, in that order. What
-  does not fit moves to the trailing end of the keyboard bar, Ask Senko first.
-- The keyboard bar is a shell part (`OfficeKeyboardCluster`): the app fills the leading end with its formatting
-  buttons; the shell owns the trailing cluster (dropped rail items, then Hide keyboard). Sheets has the bar with no
-  app buttons, as does a focused find field in Docs.
-- With Ask Senko open on the rail, the rail shows ✕, the panel's Model and Minimize, then Undo. Tool groups are
-  reached after minimising.
+- The side rail with the keyboard up or Ask Senko open, and the keyboard bar's trailing cluster, follow
+  [App shell top](#app-shell-top). Sheets has the keyboard bar with no app buttons, as does a focused find field in
+  Docs. Tool groups are reached after minimising Ask Senko.
 
 #### Metrics
 Points on iOS, dp on Android.
@@ -1553,6 +1563,429 @@ sheet of the editor's own keeps its navigation bar's buttons with a marker that 
 - On the folded screen the open tool panel covers the rail's Ask Senko and Redo. The owner has accepted this as it is;
   no change is planned.
 - On iPad, ✕ joined with "Open in new window" has unit tests for its steps but has not been driven on a device.
+
+### App shell top
+- **Use for:** the top of an editor on either shell, [Office](#office-app-shell) or [Studio](#studio-app-shell): the
+  bar, the title and the menu it opens, the side rail on Duo folded, and the end of a keyboard bar. All six editors
+  open, close, rename, share, undo and ask Senko the same way.
+- **Not for:** screens that are not on a shell; each shell's own zones below the bar.
+- **Replaces:** each editor's navigation bar, title row, rail buttons and More menu.
+
+Both shells use these parts and keep one implementation, in `src/ios/SenkoShell/AppShell/`: `ShellBar`, `ShellMenu`,
+`ShellTop` (`ShellTopState`, `.shellTop(…)`), `ShellRail` and `ShellKeyboardCluster`. They started as the Office
+shell's parts and are being renamed from `OfficeShell…` to these names.
+
+#### The bar
+The Office shell calls it the document bar, the Studio shell the project bar.
+
+| Layout | Form |
+| --- | --- |
+| Phone | One 48 row: ✕, the title (`.bar`: the name with a small chevron, the save state in `caption`), Undo, Redo, Ask Senko. |
+| Folded | The side rail holds ✕ in its own circle, then Undo, Redo, Ask Senko. The title is one 44 line (`.line`), leading-aligned. No ⋯ and no Share in the rail. A hairline (`line`, `border.regular`) separates the content from the rail, from the top edge of the screen to the bottom, behind a keyboard and the bar on it. |
+| Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one. The buttons are in the bar on every wide window, Duo unfolded included. No ⋯ and no Share. Ask Senko is a pill: at the end of the ribbon's tab row in the Office shell, at the trailing end of the bar in the Studio shell (the mark alone under 600 of bar). |
+
+- Close is ✕, labelled "Close", in all six apps and all layouts. There is no ✓ "Done" form.
+- The title is one button that opens the menu. It does not rename on tap, and it has no pencil.
+- An app may give a short detail, shown between the name and the save state (Code: the Git branch).
+- The save state keeps each app's words. A save error shows in `error` in the same place.
+- At accessibility text sizes the phone bar keeps all five items; the title truncates first.
+
+#### The side rail
+- With the keyboard up, the rail keeps ✕ and as many of Undo, Redo, Ask Senko as fit, in that order. Where the app
+  has a keyboard bar, what does not fit moves to the bar's trailing end, Ask Senko first.
+- With Ask Senko open on the rail, the rail shows ✕, the panel's Model and Minimize, then Undo.
+
+#### The menu
+Opened from the title: a sheet on phone and folded, a popover anchored to the title on wide. The sections are in the
+same order in all six apps; a section with nothing in it is left out.
+
+1. **Name.** A text field under the app name and save state. Editing it renames the document or project.
+2. **Actions.** Tiles, in the order Share, Export, Print, Copy; the others keep their order when one is absent.
+   - Share sends the work through the system share sheet, in the one format the app names.
+   - Export offers the app's other formats.
+   - Print opens the system print flow.
+   - Copy makes a duplicate beside the original. The user stays in the original and sees a `SenkoPassingNote`.
+3. **View.** The app's view commands that have no place in a bar.
+4. **App section** (optional, one group, named by the app).
+5. **Document** (Office) or **Project** (Studio). Info, the app's own rows and Preferences, then Delete last, in
+   `error`.
+
+#### The keyboard cluster
+A keyboard bar is shared between the app and the shell (`ShellKeyboardCluster`): the app fills the leading end with its
+own buttons; the shell owns the trailing cluster (the rail items that did not fit, then Hide keyboard).
+
+### Studio app shell
+- **Use for:** the frame of a production editor in Photos, Videos and Code, and of any studio app added after them.
+  `StudioShell` (`src/ios/SenkoShell/Studio/`) is one container: the app fills named slots and draws no bars of its
+  own. Every command has one home, the same in all three apps.
+- **Not for:** the document editors ([Office app shell](#office-app-shell)), Vectors, CAD and the other apps, or the
+  lists of pictures, videos and projects.
+- **Replaces:** the frame each app assembled itself: the header capsule, large title row, rail buttons, ⋯ menu, tool
+  strip and tool column of Photos and Videos, and Code's centred title, rail actions and bottom mode control.
+
+The shell has no per-app switches: app differences come in through the slots. Bars are attached, not floating over the
+stage. Everything sits on `paper` and `surface` with `line` hairlines. An app keeps its own stage, tools, panels and
+timeline; their gestures, drawing and playback are not the shell's. The shell is built app by app on iOS, and an app's
+screen matches this section once it has moved.
+
+#### Zones
+Eight zones. On a phone they stack in this order, top to bottom.
+
+| # | Zone | Size | Who draws it |
+| --- | --- | --- | --- |
+| 1 | Project bar | 48; a 44 title line on Duo folded | Shell |
+| 2 | Project menu | Sheet, or popover on wide | Shell, with the app's rows |
+| 3 | Stage | What is left | App |
+| 4 | Stage bar | 48 | App content, shell frame |
+| 5 | Workspace | App decides; optional | App |
+| 6 | Context bar | 48 (Code: a 30 status line); optional | App content, shell frame |
+| 7 | Tool panel | Up to the room it is given | Shell container, app content |
+| 8 | Tool strip | 64 | Shell, from the app's list |
+
+Compact (phone):
+
+```
++------------------------------------------+
+| X   Name v            Undo  Redo  Ask    |  project bar, 48
+|     Saved                                |
++------------------------------------------+
+| notice (optional)                        |
++------------------------------------------+
+| stage                                    |
++------------------------------------------+
+| stage bar                                |  48
++------------------------------------------+
+| workspace (optional)                     |
++------------------------------------------+
+| context bar (optional)                   |  48
++------------------------------------------+
+| tool panel (while a tool is open)        |
++------------------------------------------+
+| Tool   Tool   Tool   Tool   Tool   Tool  |  tool strip, 64
++------------------------------------------+
+```
+
+Duo folded (compact, buttons in the side rail):
+
+```
++------------------------------------+------+
+| Name v  Saved                      | (X)  |  title line, 44
++------------------------------------+      |
+| stage                              | Undo |
++------------------------------------+ Redo |
+| stage bar                          | Ask  |
++------------------------------------+      |
+| workspace, context bar, tool panel |      |
++------------------------------------+      |
+| Tool  Tool  Tool  Tool  Tool  Tool |      |  tool strip, 64
+|                                    |      |  17 gap, inside the strip
++------------------------------------+------+
+```
+
+Wide:
+
+```
++------------------------------------------------------------+
+| X   Name v                          Undo  Redo  Ask Senko  |  project bar, 48
++------+-----------------------------------+-----------------+
+| Tool | stage                             | inspector, 320  |
+| Tool +-----------------------------------+                 |
+| Tool | stage bar                         |                 |
+|      +-----------------------------------+                 |
+| foot | workspace (optional)              |                 |
++------+-----------------------------------+-----------------+
+  60
+```
+
+Landscape (Videos, a phone on its side):
+
+```
++---------------------------------------------------+
+| X   Name v                  Undo  Redo  Ask Senko |  project bar, one line
++---------------------+---------------------+-------+
+| stage (monitor)     | workspace           | Tool  |
+|                     | (timeline)          | Tool  |
++---------------------+                     | Tool  |
+| stage bar           |                     |       |
++---------------------+---------------------+-------+
+                                               80
+```
+
+Tabletop (Photos and Videos; shown with the Duo rail):
+
+```
++------------------------------------+------+
+| Name v  Saved                      | (X)  |  upright half:
++------------------------------------+      |  title line and stage
+| stage                              | Undo |
+|                                    | Redo |
+|                                    | Ask  |
++====================================+      |  crease: nothing on it
+| stage bar                          |      |  flat half
++------------------------------------+      |
+| workspace, context bar, tool panel |      |
++------------------------------------+      |
+| Tool  Tool  Tool  Tool  Tool  Tool |      |  tool strip, 64
++------------------------------------+------+
+```
+
+**1. Project bar** and **2. Project menu** are the [App shell top](#app-shell-top). Close, the title, Undo, Redo and
+Ask Senko are in the bar or rail; there is nothing else in it.
+
+- The detail beside the save state: Code shows the Git branch. Photos and Videos show none; the picture's size and the
+  video's length and format are in the menu.
+- Save state keeps each app's words. Code's status line does not repeat it.
+- In Code, Undo and Redo act on the code editor and are disabled while Files, Git or Run shows.
+- Redo is never folded into a menu.
+
+| Menu part | Photos | Videos | Code |
+| --- | --- | --- | --- |
+| Share | PNG | H.264 MP4 | none |
+| Export | JPG, WEBP, TIFF, PSD | ProRes, Motion JPEG, DNxHR, GIF, audio only, project with media | none |
+| Copy | yes | yes; left out on a platform where duplicating a project with its media is not a small job | none |
+| App section | "Image": Image Size… (the current size as its value) and the image commands | "Video": Project settings… (frame size and rate), Relink media (only while media is missing) | "Project": Command palette; Problems and Language server while the status line is not on screen |
+| Info | size, layers, file size | length, format, file size | folder, branch, files |
+
+The Project section holds Info, History (Photos and Videos on phones; wide has it in the inspector), the app's
+Preferences if it has any, and Delete last. Photos keeps a Save row there while the picture is not saved. A command
+with another home has no menu row (Audio mixer and Editing tools are the strip's Audio and Tools, Add Image is the
+stage bar's Add, Search in project is in the Files view, Open Terminal is in the Run view, and in the workspace on
+wide).
+
+**3. Stage.** The thing being made. The app draws it and owns its gestures; the shell decides where it sits and gives
+it all the room the other zones leave. Photos: the canvas card. Videos: the monitor. Code: the editor, or the Files,
+Git or Run view while that mode is selected. Code's Find and Replace in the file is the bar at the top of the editor,
+open while the user edits.
+
+**4. Stage bar.** One 48 row that belongs to the stage (`SenkoStageBar`). The app says whether it sits under the stage
+or above it.
+
+- Photos, under the canvas: Add, the layer chip, zoom and Fit. It steps aside on a phone while Layers is open.
+- Videos, under the monitor: timecode, the transport, the length.
+- Code, above the stage, changing with the mode: Code has the file tabs with Go to file at the trailing end; Files has
+  search and the tree's own actions; Git has the branch with Pull, Push and Open pull request; Run has the Run view's
+  top actions. Git and Run add no buttons to the side rail.
+
+**5. Workspace.** An optional second work area: under the stage bar on phones, under the stage on wide. Videos: the
+timeline with its own toolbar (on wide, under the stage and the inspector, full width). Code: the terminal and
+problems, on wide only. Photos: none.
+
+**6. Context bar.** One row for the thing that is selected, directly above the tool strip, shown only while there is
+something to show.
+
+- Photos: the Move bar and the Crop bar, 48.
+- Videos: the selected clip's bar, 48: the clip's name, Split, Trim, Speed, Volume, Effects, Duplicate, Delete and Ask
+  Senko about the clip.
+- Code: the status line under the editor, 30, always shown with the Code mode: the file's path at the leading end,
+  the problem count and the language-server chip (both buttons), the caret's line and column, the language, the
+  read-only lock. The path takes the room the rest leaves, truncates from its start, shows the file in Files on a tap,
+  and is left out when less than 80 remains.
+
+On wide, Photos and Videos have no context bar: what it holds is in the inspector's Properties tab, and Videos'
+timeline toolbar keeps Split, Duplicate and Delete. Code keeps its status line.
+
+**7. Tool panel** (`StudioPanel`, drawn by `StudioToolPanel`). The options of the chosen tool, opened in place directly
+above the tool strip. It never covers the stage, the stage bar or the rail.
+
+- Header: `SenkoPanelHeader` with the tool's name and a close button. No Undo, Redo or Ask Senko. A command's settings
+  show Cancel and Apply there instead of close.
+- Body: the app's content for that tool, scrolling when it is taller than its room.
+- A command's settings are panel content too (Photos' Effects and More; Videos' Effects, Audio and Tools), with the
+  live preview on the stage.
+- Room on phones. Photos: the panel takes height from the stage (Layers up to 45 % of the editor, other tools up to
+  42 %, the canvas never under 30 %). Videos: the panel takes the place of the workspace and the context bar; the
+  monitor and its bar stay where they are. Code: no tool panel, as its strip holds modes.
+- It fades in place and does not slide, so a button never moves under a finger.
+- Tapping the selected tool again, or the close button, closes it.
+- On wide its content shows in the inspector (Properties). Videos' landscape form has no room for a panel and keeps
+  sheets.
+- Sheets are for libraries and for forms about the whole project: the media and photo pickers, colour pickers, Image
+  Size, Project settings, rename and delete confirmations, Code's Go to file and Command palette.
+
+**8. Tool strip** (`SenkoToolStrip`). The app's tools, or in Code its modes: icon over label, attached to the bottom
+edge. On Duo folded it keeps the 17 gap above the home indicator inside its own background, with no blank band under
+it. It has one optional action slot at its trailing end, in `ember`; none of the three apps uses it. Scrolling and
+snapping, the text-size cap, the large-content viewer and unavailable items are in the
+[`SenkoToolStrip` entry](#studio-chrome-ios).
+
+| App | Items |
+| --- | --- |
+| Photos | its tools, scrolling |
+| Videos | Media, Clip, Split, Effects, Audio, Tools. The strip is Media's home on the phone layout. |
+| Code | the modes Files, Code, Git, Run |
+
+Videos' Split and Effects are in the strip and in the clip bar. This is the one known exception to "one home".
+
+On wide the strip stands upright as the **tool column**, 60 wide at the leading edge with 52 tiles. The app supplies
+the column's items, which may differ from the strip's (Videos leaves out Media, an inspector tab there; Photos adds
+Erase and leaves out Layers, which is always open), and an optional foot (Photos' colour pair). In Videos' landscape
+form it is a rail at the trailing edge, 80 wide.
+
+**Inspector** (wide only). A column at the trailing edge with tabs (`EditorPanelTabs`) and an optional section under
+them that is always open. Photos: Properties and History, with Layers always open under them, 320. Videos: Media,
+Properties and History, 320. Code: Senko, with no tabs; a third of the window by default, at least 320, dragged up to
+half, saved with the project.
+
+**Notices.** One slot under the project bar (Photos' mode banners, Code's restore notice). Videos' recording banner and
+its notice card over the monitor are Videos' own.
+
+#### Slots
+
+| Slot | Required | Holds |
+| --- | --- | --- |
+| document | yes | app, name, short detail, save state and whether it is an error |
+| commands | yes | Close, Undo, Redo (and whether each can run), Ask Senko |
+| menu | yes | the Project menu's rows and actions (`ShellMenu`) |
+| form | yes | which arrangement to draw (`StudioForm`) |
+| tools | yes | the strip's items: id, title, symbol, enabled, selected, and what a tap does (open a tool, run a command or show a mode) |
+| stage | yes | the canvas, monitor or editor |
+| notice | no | the app's banner under the project bar |
+| stage bar | no | the stage's row, above or below it |
+| workspace | no | the second work area |
+| context bar | no | the row for the selection |
+| panel | no | the open tool or command and its body |
+| column tools | no | the tool column's items, where they differ from the strip's |
+| column foot | no | what sits at the foot of the column |
+| leading pane | no | a wide pane beside the stage (Code's Files) |
+| inspector | no | the wide trailing column |
+
+An app on the shell may not draw navigation bar items, `sideRailActions`, a bottom bar or a tool tile of its own.
+Context menus on a selection and keyboard shortcuts stay.
+
+The shell has no slot of its own for Ask Senko. Photos and Videos draw their panel over or beside the shell and report
+that it is open. Code passes its Senko panel in the `stage` slot on phones and Duo folded, with the stage bar and
+context bar left out (the strip stays, no mode is selected, and choosing a mode closes it), and in the `inspector` slot
+on wide, or in the `stage` slot as on phones when the column does not fit (see [Ask Senko](#ask-senko)).
+
+#### Arrangements
+The app passes its form; the shell never computes one. Each app keeps its own pinned rule (`ImagesLayout.mode`,
+`VideosLayout.mode`, `CodeLayout.mode`). The side rail is a separate fact that the shell reads itself.
+
+| Form | Used by | Where the zones go |
+| --- | --- | --- |
+| `compact` | all three (Code calls it phone) | The stack above. |
+| `wide` | all three | Bar across the top. Tool column at the leading edge (Code: the mode column and the Files pane). Stage with its bar, workspace under it, inspector at the trailing edge. No tool strip, no in-place panel, no context bar except Code's status line. |
+| `landscape` | Videos | Monitor column, timeline, tool rail at the trailing edge. The bar is one line. |
+| `tabletop(upper:flatTop:)` | Photos, Videos | The title line and the stage on the upright half. Stage bar, workspace, context bar, panel and strip on the flat half. Nothing on the crease. Code stays compact on a tabletop fold. |
+
+Code on wide:
+
+- The **mode column** (60) holds Code, Git and Run, which choose what the stage shows. There are no middle tabs.
+- Files is not a mode there. The file tree is the pane beside the stage (200 to 360, dragged, saved), and the button
+  that shows and hides it is at the top of the mode column. Search in project takes the pane's place while it is open.
+- Git and Run take the stage; they are not side panes.
+- When the editor would be narrower than 360, Files gives way first, then Senko's column. A book fold keeps every pane
+  and divider off it.
+
+#### Where each command lives
+
+| Command | Home |
+| --- | --- |
+| Close, Undo, Redo, Ask Senko | Project bar or rail |
+| Rename, Share, Export, Copy | Project menu |
+| Image Size, Project settings, Command palette, Info, History (phones), Preferences, Delete | Project menu |
+| Problems, Language server | Code's status line, and the Project menu while the status line is hidden |
+| Find and Replace in the file | Code's find bar in the stage |
+| Zoom, Fit, Add, layer | Photos' stage bar |
+| Play, timecode | Videos' stage bar |
+| File tabs, Go to file | Code's stage bar |
+| Search in project | Code's Files view |
+| Pull, Push, Open pull request | Code's stage bar in Git |
+| Run, Open Terminal | Code's Run view |
+| Options for the selection | Context bar on phones, inspector on wide |
+| Tools, their options and a command's settings | Tool strip and panel on phones, tool column and inspector on wide |
+| Modes (Code) | Tool strip on phones, mode column on wide |
+
+A command is never reachable from two visible places in one layout, apart from Videos' Split and Effects. Context menus
+and keyboard shortcuts are not counted as a second place. A run in Code starts only from the Run view's own Run button,
+where the full command and its machine are shown.
+
+#### Hide and keyboard rules
+The shell owns these.
+
+- The tool strip hides while the software keyboard is up. A hardware keyboard hides nothing.
+- The shell never closes a tool panel because typing started; the app decides (Videos' Title panel stays open while its
+  text is typed on the picture). A panel open with the keyboard up rides above the keyboard, at least 120 tall with its
+  content scrolling, and the stage gives way down to the app's own least height (Videos' monitor: 120). The stage
+  returns when the keyboard goes.
+- The rail with the keyboard up follows [App shell top](#app-shell-top). Code has a keyboard bar, so what does not fit
+  on the rail moves there, before Hide keyboard. Photos and Videos have none and get none: what does not fit comes
+  back when the keyboard goes.
+- Tabletop typing: the flat half keeps 220 above the keyboard and the stage gives way.
+- Code's status line hides while the keyboard is up. The file tabs stay.
+
+#### Ask Senko
+The button is in the bar or the rail in all three apps. What it opens depends on the room, using the shared panel
+(`EditorChatPanel`) and its three placements.
+
+| App | Phones and Duo folded | Wide |
+| --- | --- | --- |
+| Photos, Videos | A sheet over the tool area; the strip steps aside under it and keeps its room, so the stage does not resize. | A column beside the editor. |
+| Code | The panel fills the stage, stage bar and context bar. The strip stays, with no mode selected; tapping a mode closes the panel and shows that mode. | The inspector column. The button shows and hides it, and choosing a mode leaves it open. When the column does not fit beside a 360 editor (the unfolded Duo held upright, a narrow iPad window), the panel fills the stage as on phones and choosing a mode closes it. |
+
+- Code has no Senko mode. A new project opens with the panel open, and a reopened project comes back as it was left
+  (panel open or not, and its mode).
+- While Senko waits for an answer in Code and the panel is not on screen, the approval banner shows directly above the
+  tool strip; tapping it opens the panel at the request.
+
+#### Metrics
+Points on iOS, dp on Android.
+
+| Part | Size |
+| --- | --- |
+| Project bar | 48 |
+| Title line (folded) | 44 |
+| Stage bar | 48 |
+| Context bar | 48 |
+| Status line (Code) | 30 |
+| Tool strip | 64 |
+| Tool column | 60, with 52 tiles |
+| Tool rail (landscape) | 80 |
+| Inspector | 320 |
+| Under the strip (folded) | 17 |
+| Tool panel while typing | at least 120 |
+
+The selected tool or mode is one style everywhere: the tile on `raised`, icon and label in `ink`, semibold. `ember` is
+only for an action.
+
+#### Components
+
+| Shell part | iOS | Android |
+| --- | --- | --- |
+| Close, Undo, Redo, Ask Senko, title, Project menu, tiles | the [App shell top](#app-shell-top) parts, drawn with the components in the Office shell's [component table](#components-1) | the Office shell's twins |
+| Stage bar and context bar frames | `SenkoStageBar` | to be added |
+| Tool strip, tool column and landscape rail | `SenkoToolStrip` | to be added |
+| Tool panel | `SenkoPanelHeader` and `StudioToolPanel` | `SenkoPanelHeader`; the container is to be added |
+| Inspector tabs | `EditorPanelTabs` | `SenkoPanelTabs` |
+| Hairline beside the rail | `screenRightAlignment(in:)` from the direction helpers | no rail |
+
+**Android** has the same zones and the same command homes, and follows in its own plan after iOS. It has no side rail;
+on a hinge it keeps each app's current fold handling. Where a twin is missing it is added, never a Material default in
+its place.
+
+#### How to put an app on the studio shell
+1. Replace the editor's body with one `StudioShell`. Keep the canvas, monitor or code editor as the `stage` slot.
+2. Keep the app's own arrangement rule and pass its result as the `form`. Do not add a layout check for the shell.
+3. Pass the `document` (app, name, detail, save state, error) and the `commands` (Close, Undo, Redo, Ask Senko). Add
+   the app to `SenkoEditorTitle.App` if it is new.
+4. Build its Project menu: rename, the tiles it supports, export formats, view rows, its app section, Info and Delete.
+5. List the tools or modes for the strip, and the column's items and foot where they differ. Keep the existing
+   accessibility identifiers with their controls.
+6. Put the app's row for the stage in the stage bar, its second work area in the workspace, and its bar for the
+   selection in the context bar.
+7. Give each tool a panel body with no header of its own, and say what room the panel takes: height from the stage, or
+   the workspace's place. In the wide form, show the same content in the inspector.
+8. Ask Senko has no slot of its own. A tools app (Photos, Videos) draws its panel over or beside the shell and reports
+   it as open. Code passes its panel in the `stage` slot on phones and Duo folded (the strip stays, no mode selected,
+   choosing a mode closes it) and in the `inspector` slot on wide, falling back to the `stage` slot when the column does
+   not fit.
+9. Delete the app's navigation bar items, `sideRailActions`, bottom bars, tool tiles, ⋯ menu and header. Keep open
+   state (tool, form, mode, pane widths) in the app's model, so it survives a fold, an unfold or a rotation.
+10. Check the forms the app uses on iOS, with the keyboard up and Ask Senko open, at the largest text size and in
+    right-to-left, and compare them with the gallery's shell states.
+
+The style check gets a `studio-shell` rule that refuses four things in the files of an app on the shell: navigation
+bar items, `sideRailActions`, a bottom bar, and a tool tile outside the shell.
 
 ### iPhone Duo side rail (iOS)
 - **Use for:** on the Duo outer display every screen's ✕ and top icons go in the side rail.
