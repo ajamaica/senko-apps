@@ -455,13 +455,17 @@ final class SlidesShellTests: XCTestCase {
         try await wait(window, "the text editor") { Self.textCoordinator(window) != nil }
         await model.saveText("Changed", selection: NSRange(location: 0, length: 0))
         try await wait(window, "the new text") { Self.textCoordinator(window)?.view?.text == "Changed" && !model.busy }
+        let before = model.textDraft["revision"].number
         model.busy = true
         let bar = try XCTUnwrap(Self.textCoordinator(window)).bar
         for tool in [ShellRail.Tool.undo, .redo, .undo] { bar.onTool(tool) }
         hosting.settle(window, turns: 4)
         XCTAssertEqual(Self.textCoordinator(window)?.view?.text, "Changed", "not during the save")
         model.busy = false
-        try await wait(window, "undone") { Self.textCoordinator(window)?.view?.text == "Text" && !model.busy }
+        // Each tool saves and then runs, a revision each: the first undo gives "Text" too, only the last one the sixth.
+        try await wait(window, "undone") {
+            Self.textCoordinator(window)?.view?.text == "Text" && !model.busy && model.textDraft["revision"].number >= before + 6
+        }
         hosting.settle(window, turns: 10)
         XCTAssertEqual(Self.textCoordinator(window)?.view?.text, "Text")
         XCTAssertNil(model.error)
