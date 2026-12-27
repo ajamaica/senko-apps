@@ -651,6 +651,7 @@ fun SenkoCameraScreen(canUseDraft: Boolean, onClose: () -> Unit, onUse: (String,
                             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Color.White) }
                         }
                         // The system camera blinks the viewfinder when the shutter fires.
+                        // style: exception (Motion: the shutter blink covers the viewfinder at once and clears on the standard token)
                         val blinkAlpha by animateFloatAsState(if (blink) 1f else 0f, if (blink) snap() else senkoSpec(SenkoMotion.STANDARD), label = "blink")
                         // style: exception (Camera and media overlays: the shutter blink over the viewfinder)
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = blinkAlpha }.background(Color.Black))

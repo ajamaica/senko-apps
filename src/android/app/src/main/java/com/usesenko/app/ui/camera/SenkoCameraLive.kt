@@ -173,6 +173,7 @@ internal fun CameraShutter(enabled: Boolean, busy: Boolean, plus: Boolean, descr
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.9f else 1f, senkoSpec(SenkoMotion.QUICK), label = "shutter")
+    // style: exception (Motion: the camera shutter's own press, to 0.9 where senkoPress goes to its token)
     Box(Modifier.size(78.dp).graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.45f }
         .clip(CircleShape).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {

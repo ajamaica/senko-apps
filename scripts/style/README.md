@@ -216,6 +216,17 @@ Rules:
 - `shrink`: iOS `minimumScaleFactor(` (SwiftUI, also as the end of a chain) and `minimumScaleFactor =` (UIKit) outside
   the style files. Use `.senkoFit(_:)` with a `SenkoFitScale`; the content classes mark theirs on the line or the
   comment line right above it.
+- `motion`: a raw motion value outside the style files; use the `SenkoMotion` tokens and the helpers built on them.
+  Swift: `withAnimation(` or `.animation(` whose first argument (read across lines) holds a spring,
+  `.bouncy`/`.snappy`/`.smooth`, a `.linear`/`.easeIn`/`.easeOut`/`.easeInOut`/`.timingCurve` curve or a numeric
+  `duration:`; `UIView.animate(withDuration:` a number; a numeric `duration =` on a `CABasicAnimation` or
+  `CASpringAnimation` made in the same body. Kotlin: `tween(`, `spring(`, `keyframes`, `repeatable(`,
+  `infiniteRepeatable(` and Compose's `snap(` (a bare one only where the file imports it), not reached through
+  `SenkoMotion.`. Both: a scale driven by a pressed state (`scaleEffect(` on a line naming `isPressed`;
+  `graphicsLayer` or `scale(` using a value that comes from `collectIsPressedAsState`), which is `senkoPress`. A
+  marker (class `Motion`) goes on the value's line or the call's first line. Not read: an animation held in a
+  variable, `withAnimation { }` and `.default`, `animate*AsState` without a spec, `CAKeyframeAnimation`, Android
+  view animators, and a pressed state passed to another function.
 - `padding`: padding or stack spacing not in the space scale (0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 32). Report
   only (`--report-padding`): it never fails.
 
@@ -228,7 +239,7 @@ System chrome is not flagged (ruling of the Project 2 final review, also in `doc
   reason. A `Style composition` marker must sit directly above a declaration (annotations may sit between) whose body
   (found by indentation) uses a Senko Style component (a `Senko…`/`senko…` name declared in a style file other than
   the tokens and theme; or, one level, a declaration in the same file with a valid `Style composition` marker) and
-  holds no raw value (colour, font, radius, border, raw control, glyph size, shrink or off-scale spacing) unless the value's own line
+  holds no raw value (colour, font, radius, border, raw control, glyph size, shrink, motion or off-scale spacing) unless the value's own line
   carries a valid marker of another class (a `Toast.makeText(` marked as system chrome). Markers never
   excuse padding, so an off-scale padding always voids a composition. The body's own name, generic parameters and
   parameter list do not count as using a component. A bad marker excuses nothing.
@@ -239,7 +250,7 @@ with the totals per class. Content colours (code syntax, terminals, canvases, ti
 blocks) are excused by path in `scripts/style/excused-paths.txt` for `colour` only; list a file there only when the
 inventory names its colours as content.
 
-Excused paths (`excused-paths.txt`) skip `colour` only, so `icon-size` and `shrink` apply there; the surfaces not in
+Excused paths (`excused-paths.txt`) skip `colour` only, so `icon-size`, `shrink` and `motion` apply there; the surfaces not in
 1.0, the test targets and the style files are not checked at all.
 
 Known limits: a declaration's body is found by indentation; a `.font(` ternary split across lines and a scaled size

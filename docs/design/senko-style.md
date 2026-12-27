@@ -1395,6 +1395,7 @@ further "exceptions" were sweep matches by name only and are not UI.
 | System alerts, menus and lists | see "System chrome" above |
 | Settings platform metrics (tokens) | iOS 48 row; Android 60 row and 17 group corner |
 | Duo rail glyph (`icon.rail`) | 20 glyph in the 48 rail circle |
+| Motion | a continuous loop tied to real state (spinners, the tool-activity capsule, recording meters), and a one-off choreography with its own documented timing (the composer entrance, onboarding examples) |
 
 Content colours are excused by path in `scripts/style/excused-paths.txt` (terminal palettes, syntax palettes,
 the Photos canvas, Videos clip colours, Markdown code blocks) and the debug-only inspectors on both platforms

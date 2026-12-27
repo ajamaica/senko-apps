@@ -8,6 +8,7 @@ src/ios/SenkoStyle/Tokens/**
 src/ios/SenkoStyle/Components/**
 src/ios/SenkoStyle/Gallery/**
 src/ios/SenkoStyle/Watch/**
+src/ios/SenkoShell/Motion/**
 
 # Android tokens and theme
 src/android/app/src/main/java/com/usesenko/app/ui/theme/SenkoTokens.kt
