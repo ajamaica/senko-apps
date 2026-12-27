@@ -1,7 +1,7 @@
 import XCTest
 
-/// Docs' editor tools on the phone layout (the iPhone Duo's outer display): the tool bar's More with Review, Layout and
-/// View, the contextual tools of a chart, a diagram, a form field, a header and WordArt, their forms, and Find's
+/// Docs' editor tools on the phone layout (the iPhone Duo's outer display): the tool panel's Format with
+/// Layout, Review, the menu's Reading View and Outline, the contextual tools of a chart, a diagram, a form field, a header and WordArt, their forms, and Find's
 /// options. Each walk taps the controls a person would and checks what the editor shows next. With
 /// TEST_RUNNER_SENKO_SHOT_DIR set it also saves `ios-docs-tools-<state>.png` there.
 final class OfficeDocsToolsUITests: XCTestCase {
@@ -48,31 +48,43 @@ final class OfficeDocsToolsUITests: XCTestCase {
         return (app, canvas)
     }
 
-    /// Opens the format sheet on More (the tool bar's More), or on the tab named `tab`.
+    /// Opens the tool panel on `group` ("Format", "Insert"…), or switches it there.
     @MainActor
-    private func openTools(_ app: XCUIApplication, tab: String? = nil) {
-        if !any(app, "office.format.sheet").exists {
+    private func openTools(_ app: XCUIApplication, _ group: String = "Format") {
+        if !any(app, "office.docs.panel").exists {
             // A new simulator's keyboard shows its slide-to-type tip once, over the tool bar.
             let tip = app.buttons["Continue"]
             if tip.exists { tip.tap() }
-            app.officeTool("office.tool.more").tap()
-            XCTAssertTrue(any(app, "office.format.sheet").waitForExistence(timeout: 5), "More opens the format sheet")
+            app.officeTool(group.lowercased()).tap()
+            XCTAssertTrue(any(app, "office.docs.panel").waitForExistence(timeout: 5), "\(group) opens the tool panel")
         }
-        if let tab { app.segmentedControls["office.format.tab"].buttons[tab].tap() }
+        let segment = app.segmentedControls.firstMatch.buttons[group]
+        if !segment.isSelected { segment.tap() }
+    }
+
+    /// Reading View or Outline, on or off: a switch in the Document menu, which closes the tool panel.
+    @MainActor
+    private func switchView(_ app: XCUIApplication, _ id: String) {
+        app.openOfficeDocumentMenu()
+        let row = any(app, id)
+        for _ in 0..<4 where !(row.exists && row.isHittable) { app.swipeUp(velocity: .slow) }
+        shot("menu-\(id)")
+        row.tap()
+        XCTAssertTrue(app.textFields["office.menu.name"].waitForNonExistence(timeout: 5))
     }
 
     @MainActor
     private func closeTools(_ app: XCUIApplication) {
-        let close = app.buttons["office.format.close"].firstMatch
+        let close = app.buttons["office.panel.close"].firstMatch
         if close.exists { close.tap() }
-        _ = any(app, "office.format.sheet").waitForNonExistence(timeout: 5)
+        _ = any(app, "office.docs.panel").waitForNonExistence(timeout: 5)
     }
 
-    /// The tool `id`, scrolled into reach in the format sheet.
+    /// The tool `id`, scrolled into reach in the tool panel.
     @MainActor
     private func reach(_ app: XCUIApplication, _ id: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let element = tool(app, id)
-        let sheet = any(app, "office.format.sheet")
+        let sheet = any(app, "office.docs.panel")
         for _ in 0..<8 where !(element.exists && element.isHittable) {
             sheet.swipeUp(velocity: .slow)
         }
@@ -117,8 +129,7 @@ final class OfficeDocsToolsUITests: XCTestCase {
     @MainActor
     func testReviewLayoutAndViewTools() {
         let (app, canvas) = open("Plan\nWe meet on Friday.\n\nBring a laptop.")
-        openTools(app)
-        shot("more")
+        openTools(app, "Review")
         let track = reach(app, "track")
         track.tap()
         XCTAssertTrue(shows(tool(app, "track"), "On"), "Track Changes shows on")
@@ -126,39 +137,41 @@ final class OfficeDocsToolsUITests: XCTestCase {
         shot("review")
         tool(app, "track").tap()
 
+        openTools(app)
         choose(app, "clean", "clean.removeBlank", shotAs: "clean-up-menu")
         XCTAssertFalse((canvas.value as? String ?? "").contains("\n\n"), "the blank paragraph is gone")
         choose(app, "textDirection", "textDirection.horizontal", shotAs: "layout-menu")
         shot("layout")
 
-        reach(app, "reading").tap()
+        switchView(app, "readingView")
+        openTools(app)
         XCTAssertTrue(reach(app, "readColor").exists, "the reading view's own tools show")
         choose(app, "readColor", "readColor.sepia")
         choose(app, "readSize", "readSize.130")
         shot("reading-tools")
         closeTools(app)
         shot("reading-view")
-        openTools(app)
-        reach(app, "reading").tap()
+        switchView(app, "readingView")
 
-        reach(app, "outline").tap()
+        switchView(app, "outline")
+        openTools(app)
         XCTAssertTrue(reach(app, "promote").exists, "the outline's own tools show")
         choose(app, "outlineLevel", "outlineLevel.1")
         shot("outline-tools")
         closeTools(app)
         shot("outline-view")
+        switchView(app, "outline")
         openTools(app)
-        reach(app, "outline").tap()
         XCTAssertTrue(tool(app, "promote").waitForNonExistence(timeout: 5))
     }
 
     @MainActor
     func testChartDiagramAndWordArt() {
         let (app, _) = open("Sales\n")
-        openTools(app, tab: "Insert")
+        openTools(app, "Insert")
         shot("insert")
         choose(app, "chart", "chart.column", shotAs: "chart-menu")
-        openTools(app, tab: "More")
+        openTools(app)
         XCTAssertTrue(tool(app, "chart.data").waitForExistence(timeout: 5), "the new chart is selected: its tools show")
         shot("chart-tools")
         reach(app, "chart.data").tap()
@@ -176,10 +189,9 @@ final class OfficeDocsToolsUITests: XCTestCase {
         closeTools(app)
         shot("chart")
 
-        app.officeTool("office.editor.format").tap()
-        app.segmentedControls["office.format.tab"].buttons["Insert"].tap()
+        openTools(app, "Insert")
         choose(app, "diagram", "diagram.process", shotAs: "diagram-menu")
-        openTools(app, tab: "More")
+        openTools(app)
         XCTAssertTrue(tool(app, "diagram.items").waitForExistence(timeout: 5), "the new diagram is selected: its tools show")
         shot("diagram-tools")
         reach(app, "diagram.items").tap()
@@ -191,15 +203,14 @@ final class OfficeDocsToolsUITests: XCTestCase {
         closeTools(app)
         shot("diagram")
 
-        app.officeTool("office.editor.format").tap()
-        app.segmentedControls["office.format.tab"].buttons["Insert"].tap()
+        openTools(app, "Insert")
         reach(app, "wordArt").tap()
         XCTAssertTrue(any(app, "office.form").waitForExistence(timeout: 5))
         fill(app, "text", "Launch")
         shot("wordart-form")
         app.buttons["office.form.done"].tap()
         XCTAssertTrue(any(app, "office.form").waitForNonExistence(timeout: 5))
-        openTools(app, tab: "More")
+        openTools(app)
         XCTAssertTrue(tool(app, "art.transform").waitForExistence(timeout: 5), "the caret is in the WordArt: its tools show")
         choose(app, "art.transform", "art.transform.textArchUp", shotAs: "wordart-menu")
         shot("wordart-tools")
@@ -210,7 +221,7 @@ final class OfficeDocsToolsUITests: XCTestCase {
     @MainActor
     func testFormFieldsAndHeader() {
         let (app, canvas) = open("Order\nSize: ")
-        openTools(app, tab: "Insert")
+        openTools(app, "Insert")
         choose(app, "field", "field.dropDown", shotAs: "form-field-menu")
         XCTAssertTrue(any(app, "office.form").waitForExistence(timeout: 5))
         fill(app, "title", "Size")
@@ -218,7 +229,7 @@ final class OfficeDocsToolsUITests: XCTestCase {
         shot("form-field-form")
         app.buttons["office.form.done"].tap()
         XCTAssertTrue(any(app, "office.form").waitForNonExistence(timeout: 5))
-        openTools(app, tab: "More")
+        openTools(app)
         XCTAssertTrue(tool(app, "field.choose").waitForExistence(timeout: 5), "the caret is in the field: its tools show")
         choose(app, "field.choose", "field.choose.2", shotAs: "form-field-choices")
         XCTAssertTrue((canvas.value as? String ?? "").contains("Large"), "the choice is the field's text")
@@ -226,22 +237,22 @@ final class OfficeDocsToolsUITests: XCTestCase {
         reach(app, "field.remove").tap()
         XCTAssertTrue(tool(app, "field.remove").waitForNonExistence(timeout: 5))
 
-        app.segmentedControls["office.format.tab"].buttons["Insert"].tap()
+        openTools(app, "Insert")
         choose(app, "field", "field.checkBox")
         XCTAssertTrue(any(app, "office.form").waitForExistence(timeout: 5))
         app.buttons["office.form.done"].tap()
         XCTAssertTrue(any(app, "office.form").waitForNonExistence(timeout: 5))
-        openTools(app, tab: "More")
+        openTools(app)
         reach(app, "field.checked").tap()
         XCTAssertTrue(shows(tool(app, "field.checked"), "On"), "the check box is ticked")
         shot("check-box-tools")
 
-        app.segmentedControls["office.format.tab"].buttons["Insert"].tap()
+        openTools(app, "Insert")
         choose(app, "field", "field.datePicker")
         XCTAssertTrue(any(app, "office.form").waitForExistence(timeout: 5))
         app.buttons["office.form.done"].tap()
         XCTAssertTrue(any(app, "office.form").waitForNonExistence(timeout: 5))
-        openTools(app, tab: "More")
+        openTools(app)
         reach(app, "field.date").tap()
         XCTAssertTrue(any(app, "office.form").waitForExistence(timeout: 5))
         shot("date-form")
@@ -250,10 +261,9 @@ final class OfficeDocsToolsUITests: XCTestCase {
         closeTools(app)
         shot("form-fields")
 
-        app.officeTool("office.editor.format").tap()
-        app.segmentedControls["office.format.tab"].buttons["Insert"].tap()
+        openTools(app, "Insert")
         reach(app, "header").tap()
-        openTools(app, tab: "More")
+        openTools(app)
         XCTAssertTrue(tool(app, "hf.close").waitForExistence(timeout: 5), "editing the header: its tools show")
         reach(app, "hf.pageNumber").tap()
         shot("header-tools")
@@ -267,7 +277,7 @@ final class OfficeDocsToolsUITests: XCTestCase {
     @MainActor
     func testFindOptions() {
         let (app, _) = open("Body body somebody")
-        app.officeTool("office.editor.find").tap()
+        app.openOfficeFind()
         let field = app.textFields["office.find.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()

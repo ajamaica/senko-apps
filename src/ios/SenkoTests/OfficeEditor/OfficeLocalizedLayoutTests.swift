@@ -144,8 +144,9 @@ final class OfficeLocalizedLayoutTests: XCTestCase {
         OfficeRibbonLabelProbe.labels = [:]
         let (window, state) = try await ribbonInACell(width: width, textSize: textSize)
         var found: [String] = []
-        // Every tab but the contextual one, which shows only with its subject (a chart, a header).
-        for tab in OfficeRibbon.Tab.allCases where tab != .context {
+        // Every tab but the two that show only with their subject: the contextual one (a chart, a header) and View
+        // (Reading View, Outline).
+        for tab in OfficeRibbon.Tab.allCases where ![.context, .view].contains(tab) {
             let name = "\(locale) \(tab.id)"
             OfficeRibbonLabelProbe.labels = [:]
             state.tab = tab
@@ -163,7 +164,7 @@ final class OfficeLocalizedLayoutTests: XCTestCase {
             // The tab strip: every tab inside the ribbon, its title on one line at its own size.
             let strip = try XCTUnwrap(element("office.ribbon.tabs", in: window) as? UIView, name)
             let tabs = (strip.accessibilityElements as? [UIButton]) ?? []
-            XCTAssertEqual(tabs.count, 7, "\(name): Home, Insert, Styles, Layout, Review, View and Table")
+            XCTAssertEqual(tabs.count, 6, "\(name): Home, Insert, Styles, Layout, Review and Table")
             for button in tabs {
                 let frame = button.convert(button.bounds, to: window)
                 guard let title = button.titleLabel, let text = title.attributedText else {

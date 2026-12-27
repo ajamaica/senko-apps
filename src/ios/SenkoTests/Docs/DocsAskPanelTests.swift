@@ -440,11 +440,10 @@ final class DocsAskPanelTests: XCTestCase {
         model.askLoadVM = { _ in AIChatViewModel() }
         let size = CGSize(width: 1000, height: 800)
         let window = try await hostEditor(model, size: size)
-        try await wait(window, "the editor") { hosting.element("office.editor.topDraft", in: window) != nil }
-        let entry = try XCTUnwrap(hosting.element("office.editor.topDraft", in: window))
+        try await wait(window, "the editor") { hosting.element("office.ask", in: window) != nil }
+        let entry = try XCTUnwrap(hosting.element("office.ask", in: window))
         XCTAssertEqual(entry.accessibilityLabel, "Ask Senko")
-        // The top bar's button runs this (a hosted window's toolbar takes no accessibility activation).
-        model.requestAsk(withSelection: false)
+        XCTAssertTrue(entry.accessibilityActivate())
         try await wait(window, "the panel opened") { hosting.element("docs.ask.composer", in: window) != nil }
         let panel = try XCTUnwrap(hosting.element("docs.ask.panel", in: window)).accessibilityFrame
         let canvas = try XCTUnwrap(hosting.element("office.editor.canvas", in: window)).accessibilityFrame
@@ -461,22 +460,19 @@ final class DocsAskPanelTests: XCTestCase {
 
     // MARK: The top bar and the keyboard (phase 5 Task 4, ruling R6)
 
-    /// A phone's top bar has the editors' shared shell's five trailing items: Undo, Redo, Ask Senko, Share and More;
-    /// Format and Find are in the bottom tool bar. A regular width keeps Share in the bar.
-    func testThePhoneBarHoldsTheSharedShell() async throws {
-        let phone = try await open(title: "Phone")
-        let window = try await hostEditor(phone, size: CGSize(width: 402, height: 874), sizeClass: .compact)
-        try await wait(window, "the phone editor") { hosting.element("office.editor.topDraft", in: window) != nil }
-        for id in ["office.editor.undo", "office.editor.redo", "office.editor.topDraft", "office.editor.share",
-                   "office.editor.more", "office.editor.format", "office.editor.find"] {
-            XCTAssertNotNil(hosting.element(id, in: window), "\(id) on the phone")
+    /// Ask Senko is on the screen once: in the bar on a phone, on the ribbon in the page view.
+    func testEachLayoutHasOneAskSenko() async throws {
+        for (title, size, sizeClass) in [("Phone", CGSize(width: 402, height: 874), UserInterfaceSizeClass.compact),
+                                         ("Wide", CGSize(width: 1000, height: 800), .regular)] {
+            let model = try await open(title: title)
+            let window = try await hostEditor(model, size: size, sizeClass: sizeClass)
+            try await wait(window, title) { hosting.element("office.ask", in: window) != nil }
+            // By place: the walk meets a button's node and its view.
+            let places = Set(hosting.elements(in: window).filter { $0.accessibilityLabel == "Ask Senko" }
+                .map { NSCoder.string(for: $0.accessibilityFrame.integral) })
+            XCTAssertEqual(places.count, 1, "\(title): \(places)")
+            window.isHidden = true
         }
-        window.isHidden = true
-
-        let wide = try await open(title: "Wide")
-        let wideWindow = try await hostEditor(wide, size: CGSize(width: 1000, height: 800), sizeClass: .regular)
-        try await wait(wideWindow, "the wide editor") { hosting.element("office.editor.topDraft", in: wideWindow) != nil }
-        XCTAssertNotNil(hosting.element("office.editor.share", in: wideWindow), "a regular width keeps Share in the bar")
     }
 
     /// Only the panel's own Minimize (the user's, in the ✕'s place) gives the page its keyboard back. A close the editor
@@ -549,26 +545,6 @@ final class DocsAskPanelTests: XCTestCase {
         XCTAssertFalse(canvas.isFirstResponder, "nor once the message let go")
     }
 
-    /// Final review M1: the phone's format sheet closing while Ask Senko's panel is open leaves the focus to the panel:
-    /// the page doesn't take the keyboard back over it. With the panel closed it does, as before.
-    func testTheFormatSheetClosingLeavesTheFocusToAnOpenPanel() async throws {
-        let model = try await open()
-        model.askLoadVM = { _ in AIChatViewModel() }
-        let (window, canvas) = WordCraftTestEditor.showCanvas(model, size: CGSize(width: 402, height: 874))
-        defer { window.isHidden = true }
-        XCTAssertTrue(canvas.becomeFirstResponder())
-        await model.openAsk(withSelection: false)
-        XCTAssertTrue(model.askOpen)
-        _ = canvas.resignFirstResponder()
-        model.showingFormat = false
-        model.formatSheetClosed()
-        XCTAssertFalse(canvas.isFirstResponder, "the panel keeps the focus")
-        model.closeAsk()
-        model.formatSheetClosed()
-        XCTAssertTrue(canvas.isFirstResponder, "with no panel the page has it back")
-        _ = canvas.resignFirstResponder()
-    }
-
     /// The app going to the background while Senko holds the document writes nothing before the message is squashed
     /// (Senko's own steps write the file as they land; WordCraft's saves wait for the hold's end): `enteredBackground`
     /// saves once Senko lets go.
@@ -601,15 +577,14 @@ final class DocsAskPanelTests: XCTestCase {
 
     // MARK: The keyboard bar
 
-    /// The keyboard bar's Ask Senko (ported from Draft's test): the Senko mark at the symbols' size, labelled "Ask Senko",
-    /// in one row that fits a 375 pt phone.
-    func testTheKeyboardBarsAskSenkoFitsAPhoneWidth() async throws {
+    /// The keyboard bar with Ask Senko, Undo and Redo in it (Duo, where the keyboard covers the rail's): one row that fits a
+    /// 375 pt phone.
+    func testTheKeyboardBarFitsAPhoneWidth() async throws {
         let model = try await open()
         let bar = model.keyboardBar
-        XCTAssertNotNil(bar.askButton.configuration?.image, "the Senko mark loads")
-        XCTAssertEqual(bar.askButton.configuration?.image?.size, CGSize(width: SenkoIconSize.control, height: SenkoIconSize.control), "as big as the symbols beside it")
-        XCTAssertEqual(bar.askButton.accessibilityLabel, "Ask Senko")
-        XCTAssertEqual(bar.askButton.accessibilityIdentifier, "office.editor.draft", "the id UI tests key on stays")
+        bar.dropped = [.undo, .redo, .ask]
+        let ask = try XCTUnwrap(bar.items?.first { $0.accessibilityIdentifier == "office.keyboard.ask" })
+        XCTAssertEqual(ask.accessibilityLabel, "Ask Senko")
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 120))
         let controller = UIViewController()
         controller.view.backgroundColor = .white
@@ -624,14 +599,19 @@ final class DocsAskPanelTests: XCTestCase {
             spinRunLoop(0.1)
         }
         let row = try XCTUnwrap(bar.formattingRow)
-        XCTAssertEqual(bar.items?.count, 3, "the formatting row, a flexible space and Hide Keyboard: nothing to overflow")
+        XCTAssertEqual(bar.items?.count, 6, "the formatting row, a flexible space, Ask Senko, Undo, Redo and Hide Keyboard")
         XCTAssertEqual(row.arrangedSubviews.map(\.accessibilityIdentifier),
                        ["office.editor.bold", "office.editor.italic", "office.editor.underline",
-                        "office.editor.strike", "office.editor.bullets", "office.editor.draft"])
+                        "office.editor.strike", "office.editor.bullets"])
         let buttons = row.arrangedSubviews.map { $0.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width }
         XCTAssertTrue(buttons.allSatisfy { $0 > 20 && $0 < 50 }, "\(buttons)")
         let rowWidth = row.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
-        XCTAssertLessThanOrEqual(rowWidth + 32 + 49 + 32 + 12, 375, "\(buttons)")
+        XCTAssertGreaterThan(row.window == nil ? 0 : row.frame.width, 0, "the row is on the bar, not in an overflow menu")
+        XCTAssertLessThan(rowWidth, 375 / 2 + 20, "\(buttons)")
+        // Every item is on the bar: the last one ends inside it.
+        let hide = try XCTUnwrap(hosting.element("office.keyboard.hide", in: window)).accessibilityFrame
+        XCTAssertLessThanOrEqual(hide.maxX, 375)
+        XCTAssertNotNil(hosting.element("office.keyboard.ask", in: window))
         bar.removeFromSuperview()
     }
 

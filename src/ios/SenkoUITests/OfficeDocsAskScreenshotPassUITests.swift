@@ -44,7 +44,7 @@ final class OfficeDocsAskScreenshotPassUITests: XCTestCase {
     private func hideKeyboard(_ app: XCUIApplication) {
         guard app.keyboards.firstMatch.exists else { return }
         // By id: the label is localized (Arabic).
-        let hide = app.buttons["office.editor.hideKeyboard"]
+        let hide = app.buttons["office.keyboard.hide"]
         if hide.waitForExistence(timeout: 3) { hide.tap() }
         _ = app.keyboards.firstMatch.waitForNonExistence(timeout: 5)
     }
@@ -83,7 +83,7 @@ final class OfficeDocsAskScreenshotPassUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot(folder, "ios-docs-editor-\(variant)")
 
-        let entry = app.buttons["office.editor.topDraft"]
+        let entry = app.buttons["office.ask"]
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         entry.tap()
         let panel = any(app, "docs.ask.panel")
@@ -137,7 +137,7 @@ final class OfficeDocsAskScreenshotPassUITests: XCTestCase {
         XCTAssertTrue(eventually { !panel.exists })
         canvas.tap()
         canvas.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 34)).doubleTap()
-        let bar = app.buttons["office.editor.draft"]
+        let bar = app.officeAsk
         XCTAssertTrue(bar.waitForExistence(timeout: 5))
         bar.tap()
         XCTAssertTrue(panel.waitForExistence(timeout: 10))
@@ -145,15 +145,15 @@ final class OfficeDocsAskScreenshotPassUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         shot(folder, "ios-docs-chip")
 
-        // The editor after the panel's ✕: the phone bar (Share inside More) with the keyboard back.
+        // The editor after the panel's ✕: the keyboard back.
         any(app, "docs.ask.minimize").tap()
         XCTAssertTrue(eventually { !panel.exists })
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot(folder, "ios-docs-after-close")
         hideKeyboard(app)
-        app.buttons["office.editor.more"].tap()
+        app.openOfficeDocumentMenu()
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        shot(folder, "ios-docs-more-menu")
+        shot(folder, "ios-docs-document-menu")
     }
 
     private func shot(_ folder: String, _ name: String) {

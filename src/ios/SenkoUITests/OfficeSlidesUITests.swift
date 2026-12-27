@@ -1289,9 +1289,9 @@ final class OfficeSlidesUITests: XCTestCase {
         let template = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'office.template.'")).firstMatch
         XCTAssertTrue(template.waitForExistence(timeout: 10))
         template.tap()
-        XCTAssertTrue(app.buttons["office.editor.done"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.officeClose.waitForExistence(timeout: 20))
         settleShot(folder, "\(stem)-docs-editor")
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
 
         app.descendants(matching: .any).matching(identifier: "office.kind").firstMatch.buttons["Sheets"].tap()
         XCTAssertTrue(app.buttons["office.add"].waitForExistence(timeout: 10))

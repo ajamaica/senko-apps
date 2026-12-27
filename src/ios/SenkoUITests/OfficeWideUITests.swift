@@ -64,17 +64,15 @@ final class OfficeWideUITests: XCTestCase {
         element.waitForNonExistence(timeout: timeout)
     }
 
-    /// The page view's chrome: the ribbon, no Format button, no sheet or panel, Redo and Ask Senko in the top bar.
+    /// The page view's chrome: the ribbon, no dock or tool panel, Redo in the bar and Ask Senko on the ribbon.
     @MainActor
     private func assertPageView(_ app: XCUIApplication, _ canvas: XCUIElement, _ state: String,
                                 file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(any(app, "office.ribbon").waitForExistence(timeout: 5), "\(state): the ribbon", file: file, line: line)
-        XCTAssertFalse(app.buttons["office.editor.format"].exists, "\(state): no Format button", file: file, line: line)
-        XCTAssertFalse(any(app, "office.format.sheet").exists, "\(state): no sheet", file: file, line: line)
-        XCTAssertFalse(any(app, "office.format.panel").exists, "\(state): no panel", file: file, line: line)
-        XCTAssertTrue(app.buttons["office.editor.redo"].exists, "\(state): Redo in the top bar", file: file, line: line)
-        XCTAssertTrue(app.buttons["office.editor.topDraft"].exists, "\(state): Ask Senko in the top bar", file: file, line: line)
-        XCTAssertTrue(app.buttons["office.editor.find"].exists, "\(state): Find", file: file, line: line)
+        XCTAssertFalse(app.buttons["office.dock.format"].exists, "\(state): no dock", file: file, line: line)
+        XCTAssertFalse(any(app, "office.docs.panel").exists, "\(state): no tool panel", file: file, line: line)
+        XCTAssertTrue(app.buttons["office.redo"].exists, "\(state): Redo in the top bar", file: file, line: line)
+        XCTAssertTrue(app.buttons["office.ask"].exists, "\(state): Ask Senko on the ribbon", file: file, line: line)
         let window = app.windows.firstMatch.frame
         XCTAssertEqual(canvas.frame.width, window.width, accuracy: 1, "\(state): the canvas spans the window", file: file, line: line)
     }
@@ -99,7 +97,7 @@ final class OfficeWideUITests: XCTestCase {
         shot("t2-page-landscape")
     }
 
-    /// The DEBUG probe on the title row (`-officeTestExposeZoom YES`): the model's page zoom, its undo
+    /// The editor's DEBUG probe (`-officeTestExposeZoom YES`): the model's page zoom, its undo
     /// depth and the save state.
     private struct Probe: Equatable {
         var zoom: Double
@@ -108,7 +106,7 @@ final class OfficeWideUITests: XCTestCase {
     }
 
     private func probe(_ app: XCUIApplication) -> Probe? {
-        let value = app.buttons["office.editor.title"].value as? String ?? ""
+        let value = any(app, "office.docs.probe").value as? String ?? ""
         var fields: [String: String] = [:]
         for pair in value.split(separator: " ") {
             let parts = pair.split(separator: "=", maxSplits: 1).map(String.init)
@@ -140,15 +138,15 @@ final class OfficeWideUITests: XCTestCase {
         let app = XCUIApplication()
         let canvas = openBlank(app, extra: ["-officeTestLandscapeSection", "18000", "-officeTestHoldAutosave", "YES",
                                             "-officeTestExposeZoom", "YES"])
-        XCTAssertTrue(app.buttons["office.editor.format"].waitForExistence(timeout: 5), "the phone layout in portrait")
+        XCTAssertTrue(app.buttons["office.dock.format"].waitForExistence(timeout: 5), "the phone layout in portrait")
         XCTAssertFalse(any(app, "office.ribbon").exists)
         canvas.tap()
         waitForZoom(app, 1)
         shot("t2-landscape-section-portrait-phone")
 
         // A 2 × 2 table from Format › Insert, then "Kept" in its first cell.
-        app.buttons["office.editor.format"].tap()
-        let tabs = app.segmentedControls["office.format.tab"]
+        app.officeTool("format").tap()
+        let tabs = app.segmentedControls.firstMatch
         XCTAssertTrue(tabs.buttons["Insert"].waitForExistence(timeout: 5))
         tabs.buttons["Insert"].tap()
         app.buttons["office.insert.table"].firstMatch.tap()
@@ -159,12 +157,12 @@ final class OfficeWideUITests: XCTestCase {
         }
         app.buttons["office.insert.table.insert"].tap()
         // The caret is in the new table's first cell (WordCraft's insert.table); the canvas reads its rows.
-        XCTAssertTrue(any(app, "office.format.sheet").waitForNonExistence(timeout: 5))
+        XCTAssertTrue(any(app, "office.docs.panel").waitForNonExistence(timeout: 5))
         app.typeText("Kept")
         XCTAssertTrue(eventually { value(canvas).contains("Kept\t\n") }, value(canvas))
 
         // Format (the sheet, or the panel at 834) on its Styles tab.
-        if !tabs.exists { app.buttons["office.editor.format"].tap() }
+        if !tabs.exists { app.officeTool("format").tap() }
         XCTAssertTrue(tabs.buttons["Styles"].waitForExistence(timeout: 5))
         tabs.buttons["Styles"].tap()
         XCTAssertTrue(tabs.buttons["Styles"].isSelected)
@@ -179,28 +177,26 @@ final class OfficeWideUITests: XCTestCase {
         XCTAssertTrue(ribbon.waitForExistence(timeout: 5), "the ribbon in landscape")
         // (1210 − 48) / (18000 / 20 × 1.35) on this iPad's 1210-wide landscape window.
         let after = waitForZoom(app, 0.95)
-        XCTAssertTrue(gone(any(app, "office.format.sheet")), "no sheet")
-        XCTAssertTrue(gone(any(app, "office.format.panel")), "no panel")
-        XCTAssertFalse(any(app, "office.format.sheet").exists || any(app, "office.format.panel").exists, "exactly the ribbon")
+        XCTAssertTrue(gone(any(app, "office.docs.panel")), "no sheet")
+        XCTAssertFalse(any(app, "office.docs.panel").exists, "exactly the ribbon")
         XCTAssertTrue(tab(app, "styles").isSelected, "the ribbon opens on the tab Format showed")
         XCTAssertTrue(value(canvas).contains("Kept\t\n"), "the text in the cell stays: \(value(canvas))")
         XCTAssertEqual(after?.undo, before.undo, "the restyle added no undo step")
         XCTAssertEqual(after?.state, "dirty", "and changed nothing about the save state")
-        XCTAssertTrue(app.buttons["office.editor.title"].label.contains("Editing"), app.buttons["office.editor.title"].label)
-        XCTAssertTrue(app.buttons["office.editor.undo"].isEnabled, "the undo history is kept")
+        XCTAssertTrue(app.buttons["office.title"].label.contains("Editing"), app.buttons["office.title"].label)
+        XCTAssertTrue(app.buttons["office.undo"].isEnabled, "the undo history is kept")
         shot("t2-crossed-to-page-view")
 
-        app.buttons["office.editor.undo"].tap()
+        app.buttons["office.undo"].tap()
         XCTAssertTrue(eventually { !value(canvas).contains("Kept") }, "one Undo takes \"Kept\" back: \(value(canvas))")
         XCTAssertEqual(probe(app)?.undo, before.undo - 1, "as one step")
         XCTAssertTrue(value(canvas).contains("\t\n"), "the table stays: \(value(canvas))")
 
         XCUIDevice.shared.orientation = .portrait
-        XCTAssertTrue(app.buttons["office.editor.format"].waitForExistence(timeout: 5), "the phone layout again")
+        XCTAssertTrue(app.buttons["office.dock.format"].waitForExistence(timeout: 5), "the phone layout again")
         waitForZoom(app, 1)
         XCTAssertTrue(gone(ribbon), "no ribbon")
-        XCTAssertFalse(any(app, "office.format.sheet").exists, "Format stays closed")
-        XCTAssertFalse(any(app, "office.format.panel").exists, "Format stays closed")
+        XCTAssertFalse(any(app, "office.docs.panel").exists, "Format stays closed")
         XCTAssertEqual(probe(app)?.state, "dirty")
     }
 
@@ -255,7 +251,7 @@ final class OfficeWideUITests: XCTestCase {
         let strip = any(app, "office.ribbon.tabs")
         XCTAssertTrue(strip.waitForExistence(timeout: 5))
         let tabButtons = strip.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'office.ribbon.tab.'"))
-        XCTAssertEqual(tabButtons.count, 6)
+        XCTAssertEqual(tabButtons.count, 5)
         XCTAssertTrue(tab(app, "home").isSelected)
         XCTAssertFalse(tab(app, "insert").isSelected)
 
@@ -287,8 +283,8 @@ final class OfficeWideUITests: XCTestCase {
         dismissPopover(app)
         XCTAssertTrue(app.buttons["office.format.indent"].waitForNonExistence(timeout: 5))
 
-        // Ask Senko's panel from the top bar (a side column here), before and after Senko's answer.
-        app.buttons["office.editor.topDraft"].tap()
+        // Ask Senko's panel from the ribbon (a side column here), before and after Senko's answer.
+        app.buttons["office.ask"].tap()
         let field = any(app, "docs.ask.field")
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         for id in ["docs.ask.attach", "docs.ask.send", "docs.ask.minimize"] {
@@ -317,13 +313,13 @@ final class OfficeWideUITests: XCTestCase {
         XCTAssertTrue(tab(app, "table").waitForExistence(timeout: 5))
         tab(app, "table").tap()
         XCTAssertTrue(app.buttons["office.ribbon.table.rowBelow"].waitForExistence(timeout: 5))
-        XCTAssertEqual(tabButtons.count, 4, "Table joins the tab row in a table")
+        XCTAssertEqual(tabButtons.count, 6, "Table joins the tab row in a table")
         XCTAssertTrue(tab(app, "table").isSelected)
         try audit(app, "\(prefix)cell-table-tab")
         shot("t6-ios-\(language)-portrait-table")
 
         // The find bar.
-        app.buttons["office.editor.find"].tap()
+        app.openOfficeFind()
         XCTAssertTrue(app.textFields["office.find.field"].waitForExistence(timeout: 5))
         try audit(app, "\(prefix)find")
     }
@@ -459,7 +455,7 @@ final class OfficeWideUITests: XCTestCase {
         guard let before = probe(app) else { return XCTFail("no probe") }
         let bold = app.buttons["office.format.bold"], center = app.buttons["office.format.center"]
 
-        app.buttons["office.editor.find"].tap()
+        app.openOfficeFind()
         let field = app.textFields["office.find.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
@@ -472,7 +468,7 @@ final class OfficeWideUITests: XCTestCase {
         if center.exists { XCTAssertEqual(center.value as? String, "Off", "find: not centered") }
         dismissAnyMenu(app)
 
-        app.buttons["office.editor.topDraft"].tap()
+        app.buttons["office.ask"].tap()
         let prompt = any(app, "docs.ask.field")
         XCTAssertTrue(prompt.waitForExistence(timeout: 10))
         prompt.tap()

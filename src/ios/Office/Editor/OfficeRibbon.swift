@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The page view's ribbon (SPEC "Wide layout, ribbon, shortcuts and pointer" 5; plan rulings 6 and 7):
-/// the format sheet's tabs, plus Table while a cell is focused, over one row of that tab's controls
-/// (OfficeFormatControls, in the sheet's order and groups). What doesn't fit goes into More (⋯), whole
+/// the tool panel's groups as tabs, plus Table while a cell is focused, over one row of that tab's controls
+/// (OfficeFormatControls, in the panel's order and groups). What doesn't fit goes into More (⋯), whole
 /// groups from the end first, then the first group's items (OfficeRibbonFit).
 struct OfficeRibbon: View {
     enum Tab: Hashable, CaseIterable {
@@ -37,13 +37,13 @@ struct OfficeRibbon: View {
             }
         }
 
-        /// The ribbon's tab for the format sheet's (a crossing into the page view keeps it).
-        init(_ tab: OfficeFormatSheet.Tab) {
-            switch tab {
-            case .home: self = .home
-            case .insert: self = .insert
-            case .styles: self = .styles
-            case .more: self = .review
+        /// The ribbon's tab for the tool panel's group (a crossing into the page view keeps it).
+        init(group: String) {
+            switch group {
+            case "insert": self = .insert
+            case "styles": self = .styles
+            case "review": self = .review
+            default: self = .home
             }
         }
     }
@@ -58,14 +58,18 @@ struct OfficeRibbon: View {
 
     private var controls: OfficeFormatControls { OfficeFormatControls(model: model) }
 
-    /// Home, Insert and Styles, and Table while a cell is focused (plan ruling 6).
+    /// Home, Insert, Styles, Layout and Review; View while Reading View or Outline is on; Table while a cell is focused
+    /// (plan ruling 6).
     private var tabs: [Tab] {
-        [.home, .insert, .styles, .layout, .review, .view] + (model.tableTabAvailable ? [.table] : [])
+        [.home, .insert, .styles, .layout, .review] + (hasView ? [.view] : []) + (model.tableTabAvailable ? [.table] : [])
             + (model.contextTitle != nil ? [.context] : [])
     }
 
-    /// The tab shown: Table and the contextual tab only while they exist.
+    private var hasView: Bool { !model.viewOptions.isEmpty }
+
+    /// The tab shown: View, Table and the contextual tab only while they exist.
     private var shownTab: Tab {
+        if tab == .view, !hasView { return .home }
         if tab == .table, !model.tableTabAvailable { return .home }
         if tab == .context, model.contextTitle == nil { return .home }
         return tab
@@ -95,7 +99,7 @@ struct OfficeRibbon: View {
             OfficeRibbonLabelProbe.width = $0
             #endif
         }
-        // No background of its own: it sits in the editor's top chrome, whose translucent bar material the page scrolls under.
+        // No background of its own: it sits on the shell's paper.
         .foregroundStyle(Color(OfficeChrome.chromeInk))
         .tint(SenkoColor.ember)
         .accessibilityElement(children: .contain)
@@ -125,10 +129,10 @@ struct OfficeRibbon: View {
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .frame(height: OfficeRibbonTabRow<EmptyView, EmptyView>.height)
         } trailing: {
-            // The id the top bar's Ask Senko had (the UI tests key on it): the page view's bar has none of its own now.
-            SenkoAskPill(working: model.askMinimized && model.askWorking) { model.requestAsk(withSelection: false) }
+            // The page view's one Ask Senko; the text selection goes along on its chip, as from the phone's bar.
+            SenkoAskPill(working: model.askMinimized && model.askWorking) { model.requestAsk(withSelection: true) }
                 .accessibilityAddTraits(model.askOpen ? .isSelected : [])
-                .accessibilityIdentifier("office.editor.topDraft")
+                .accessibilityIdentifier("office.ask")
         }
     }
 }
@@ -377,8 +381,6 @@ struct OfficeFlowLayout: Layout {
 /// row on top (name and save state, a tap renames), then the ribbon (its tab row with Ask Senko, then the tab's tools).
 /// The app's own bar (Sheets' formula bar, Slides' canvas tools) and the content follow it.
 struct OfficeEditorHeader<Title: View, Ribbon: View>: View {
-    /// On `paper` (Slides, Sheets). Docs passes false: its header draws the translucent bar material over the page.
-    var fillsSurface = true
     @ViewBuilder let title: () -> Title
     @ViewBuilder let ribbon: () -> Ribbon
 
@@ -394,7 +396,7 @@ struct OfficeEditorHeader<Title: View, Ribbon: View>: View {
         // own fill while the header shows) and beside Duo's rail: the header, the bar and the rail are one colour, so no
         // seam or corner shows; the raised tools and the divider under the header set it apart from the content.
         .background {
-            if fillsSurface { SenkoColor.paper.ignoresSafeArea(.container, edges: [.top, .horizontal]) }
+            SenkoColor.paper.ignoresSafeArea(.container, edges: [.top, .horizontal])
         }
     }
 }

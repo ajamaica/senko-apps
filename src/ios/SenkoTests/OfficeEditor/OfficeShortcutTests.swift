@@ -356,10 +356,8 @@ final class OfficeShortcutTests: XCTestCase {
         XCTAssertFalse(model.traits.contains(.bold))
     }
 
-    /// Re-review O1 (plan ruling 16): the phone's format sheet takes the page's focus, and gives it back
-    /// when it closes, so the shortcuts work again at once.
-    func testClosingTheFormatSheetGivesTheShortcutsBack() async throws {
-        let bold = try XCTUnwrap(OfficeShortcuts.all.first { $0.command == .bold }?.keys.first)
+    /// The queue's hook for a sheet that closed with nothing waiting for it (Slides gives the focus back there).
+    func testTheQueueSaysWhenTheSheetClosedWithNothingWaiting() {
         // The queue's hook: only when no action waited for the sheet (find, Draft or a picker take focus).
         let queue = OfficeFormatQueue(grace: 60)
         var closed = 0
@@ -373,26 +371,6 @@ final class OfficeShortcutTests: XCTestCase {
         queue.sheetDismissed()
         XCTAssertTrue(ran)
         XCTAssertEqual(closed, 1, "a queued action takes the focus itself")
-
-        let (model, canvas) = try await open(Self.fixture)
-        try await WordCraftTestEditor.select(model, block: 0, from: 3, to: 3)
-        model.showFormat()
-        await settle(model)
-        XCTAssertFalse(canvas.isFirstResponder, "the sheet took the page's focus")
-        model.showingFormat = false
-        model.formatSheetClosed()
-        await settle(model)
-        XCTAssertTrue(canvas.isFirstResponder, "the page has it back")
-        XCTAssertEqual(model.wordcraft?.focus, DocsPos(path: [0], off: 3), "with its caret")
-        let pageKey = try XCTUnwrap(keyCommand(bold, on: canvas))
-        XCTAssertTrue(canvas.canPerformAction(pageKey.action!, withSender: pageKey), "⌘B works on the page")
-
-        // Format that became the side panel (a rotation) keeps focus where it is: nothing to give back.
-        model.showingFormat = true
-        let before = canvas.isFirstResponder
-        model.formatSheetClosed()
-        XCTAssertEqual(canvas.isFirstResponder, before)
-        model.showingFormat = false
     }
 
     /// Final review, parked 4: an action that waited for the sheet but takes no focus of its own gives it
@@ -432,37 +410,19 @@ final class OfficeShortcutTests: XCTestCase {
         XCTAssertEqual(closed, 2)
     }
 
-    /// Final review, parked 4: the sheet closing while Find is open gives the focus to the find field, and
-    /// the sheet closing because the window crossed into the page view leaves the soft keyboard down.
-    func testTheSheetClosingGivesFindItsFieldAndTheCrossingNoKeyboard() async throws {
-        let (model, canvas) = try await open(Self.fixture)
-        model.showingFind = true
-        model.showFormat()
-        await settle(model)
+    /// ⌘F opens the find bar; again while it is open, its field takes the focus.
+    func testFindAgainFocusesTheField() async throws {
+        let (model, _) = try await open(Self.fixture)
+        model.perform(.find)
+        XCTAssertTrue(model.findRequested)
+        model.openFind()
+        XCTAssertFalse(model.findRequested)
+        XCTAssertTrue(model.showingFind)
         let requests = model.findFocusRequest
-        model.showingFormat = false
-        model.formatSheetClosed()
-        await settle(model)
-        XCTAssertEqual(model.findFocusRequest, requests + 1, "the find field asks for the focus")
-        XCTAssertFalse(canvas.isFirstResponder, "not the page")
-        model.showingFind = false
-
-        // Into the page view without a hardware keyboard.
-        model.showFormat()
-        await settle(model)
-        model.formatCloseKeepsKeyboardDown = true
-        model.showingFormat = false
-        model.formatSheetClosed()
-        await settle(model)
-        XCTAssertFalse(canvas.isFirstResponder, "no soft keyboard over the page view")
-        // With a hardware keyboard the page has it back, so the shortcuts work.
-        model.showFormat()
-        await settle(model)
-        model.formatCloseKeepsKeyboardDown = false
-        model.showingFormat = false
-        model.formatSheetClosed()
-        await settle(model)
-        XCTAssertTrue(canvas.isFirstResponder)
+        model.perform(.find)
+        model.openFind()
+        XCTAssertTrue(model.showingFind)
+        XCTAssertEqual(model.findFocusRequest, requests + 1)
     }
 
     /// ⌘K (links aren't editable here), ⌘⇧B and ⌘⌥4 aren't Office shortcuts.
