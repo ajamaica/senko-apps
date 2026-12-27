@@ -286,7 +286,6 @@ final class SlidesAskPanelTests: XCTestCase {
         h.provider.script(.stall(AgentScript.text("Working")))
         let run = try await runUntilHeld(model, h)
         XCTAssertTrue(host.state.senkoEditing)
-        XCTAssertTrue(model.canClose, "Done stays usable while Ask holds the deck")
         await model.back()
         XCTAssertNil(model.snapshot, "the deck closed")
         XCTAssertFalse(session.isOpen, "the panel's chat closed")

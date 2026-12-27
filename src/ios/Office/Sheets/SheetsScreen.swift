@@ -189,6 +189,7 @@ struct SheetsEditorView: View {
     @FocusState private var formulaFocused: Bool
     @FocusState private var findFocused: Bool
     @State private var sharing: SharedFile?
+    @State private var printing = OfficePrint()
     @State private var deleteFailure: String?
     /// The sheet whose name the rename field edits.
     @State private var renamingSheet: SheetIndex?
@@ -240,7 +241,7 @@ struct SheetsEditorView: View {
 
     /// Something of the editor's own is to be presented: the tool panel's sheet goes first (`panelGone`).
     private var presents: Bool {
-        model.requestsPresentation(wide: wide) || series != nil || sharing != nil || renamingSheet != nil || deletingSheet != nil
+        model.requestsPresentation(wide: wide) || printing.isWaiting || series != nil || sharing != nil || renamingSheet != nil || deletingSheet != nil
             || deleteFailure != nil
     }
 
@@ -287,6 +288,7 @@ struct SheetsEditorView: View {
             if phase == .background { saveInBackground() }
         }
         .sheet(item: afterPanel($sharing), onDismiss: removeExportedPDFs) { file in DocumentExportView(fileURL: file.url) }
+        .officePrint(printing, ready: panelGone, in: { host.window }) { model.errorMessage = SheetsPDF.failed($0) }
         // R5: Series… (the menu, the panel, the ribbon). U-3 has been answered.
         .onChange(of: model.seriesRequest) { _, request in
             guard let request else { return }
@@ -436,6 +438,7 @@ struct SheetsEditorView: View {
             // Duo: a hairline closes the cells on the right, against the rail.
             if layout == .folded { Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular) }
         }
+        .modifier(OfficeCanvasUnderAsk(covered: model.askOpen && askSideWidth == 0))
         .modifier(OfficeShellLayoutReader(layout: $layout))
         .modifier(OfficeShellPanelGate(wanted: presents, open: $panelGone))
         // Both float over the grid (as Android), so it never moves under the user's finger. With Ask Senko's panel up
@@ -613,15 +616,12 @@ struct SheetsEditorView: View {
     /// Print: the PDF with the chosen options, in the system's print panel.
     private func printPDF(_ options: SheetPdfOptions) {
         guard !makingPDF else { return }
-        makingPDF = true
         let format = model.pdfOptionsJSON(options)
-        Task {
+        // The options sheet has gone already (SheetsWave2Presentations runs this on its dismissal).
+        printing.start(title: model.title) {
+            makingPDF = true
             defer { makingPDF = false }
-            // The options sheet has gone already (SheetsWave2Presentations runs this on its dismissal).
-            guard let data = await model.makePDF(format: format) else { return }
-            SheetsPDF.print(data, title: model.title, from: host.window?.officeShellTitleFrame, in: host.window) { message in
-                model.errorMessage = message
-            }
+            return await model.makePDF(format: format)
         }
     }
 
@@ -940,5 +940,8 @@ struct SheetGridRepresentable: UIViewRepresentable {
     let grid: SheetGridView
 
     func makeUIView(context: Context) -> SheetGridView { grid }
-    func updateUIView(_ uiView: SheetGridView, context: Context) {}
+    func updateUIView(_ uiView: SheetGridView, context: Context) {
+        // SwiftUI's accessibilityHidden leaves a view's own accessibilityElements, the cells, in the tree.
+        uiView.accessibilityElementsHidden = context.environment.officeCanvasCovered
+    }
 }

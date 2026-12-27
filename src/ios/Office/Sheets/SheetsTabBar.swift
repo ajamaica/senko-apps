@@ -203,9 +203,11 @@ struct SheetsRenameSheet: View {
             .background(SenkoColor.paper.ignoresSafeArea())
             .senkoNavigationTitle(Text("Rename Sheet"))
             .toolbar {
+                // style: exception (System alerts, menus and lists: Cancel in the Rename Sheet dialog's own navigation bar, not the editor's)
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.accessibilityIdentifier("sheets.renameSheet.cancel")
                 }
+                // style: exception (System alerts, menus and lists: Rename in the Rename Sheet dialog's own navigation bar, not the editor's)
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Rename", action: save)
                         .disabled(name.isEmpty || working)

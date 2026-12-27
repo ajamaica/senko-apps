@@ -3,7 +3,7 @@ import Foundation
 /// The wide ribbon (spec §4.2; plan rulings 2, 3, 6, 11): Home · Insert · Design · Animate · Slide Show · Review ·
 /// View, plus the Shape · Picture · Table · Chart context tabs. Every tool has a declared width (OfficeRibbonFit
 /// decides what shows, as Sheets' SheetRibbon), its catalog command ids, any non-catalog engine ids it runs, and
-/// how the view draws it. Also the Aa sheet's rows, the + grid and the tab rules. Pure; pinned by
+/// how the view draws it. Also the tool panel's rows, the Insert panel's tiles and the tab rules. Pure; pinned by
 /// src/shared/decks/ui/ribbon-cases.json. Android twin: decks/office/SlideRibbon.kt.
 enum SlideRibbon {
     static let button = 44.0
@@ -78,7 +78,7 @@ enum SlideRibbon {
         var isContext: Bool { [.shape, .picture, .table, .chart].contains(self) }
         var id: String { "slides.ribbon.tab." + rawValue }
 
-        /// The ribbon tab that shows what an Aa tab showed, when a window turns wide with Aa open (spec §4.1).
+        /// The ribbon tab that shows what the tool panel's tab showed, when a window turns wide with it open (spec §4.1).
         init(carrying format: SlidesFormatTab) {
             switch format {
             case .text, .arrange, .slide: self = .home
@@ -414,7 +414,7 @@ enum SlideRibbon {
         return current
     }
 
-    /// The Aa sheet's rows per tab (each row a line of controls; More Tools is not listed here, the phone sheet appends it itself after the last row).
+    /// The Format, Design and Animate panels' rows per tab (each row a line of controls; More Tools… is not listed here, the panel adds it after the last row).
     static func phoneRows(_ tab: SlidesFormatTab) -> [[Tool]] {
         switch tab {
         case .text: [[.font, .size], [.bold, .italic, .underline, .strike], [.color, .highlight, .clearFormat], [.alignLeft, .alignCenter, .alignRight, .justify], [.bullets, .numbering, .outdent, .indent], [.grow, .shrink, .lineSpacing], [.editText]]
@@ -429,12 +429,7 @@ enum SlideRibbon {
         }
     }
 
-    /// The phone ⋯ menu's Review items (no ribbon on a phone): Find and Replace, the review sheet on a native query
-    /// (comments, spelling, accessibility) and Compare. Pinned by ribbon-cases.json `phoneMenu`. Android twin:
-    /// SlideRibbon.PHONE_MENU.
-    static let phoneMenu: [Tool] = [.find, .showComments, .spelling, .accessibility, .compare]
-
-    /// The + grid (spec §4.3): the Insert tab's tiles, then More Tools.
+    /// The Insert panel (spec §4.3): the Insert tab's tiles, then More Tools.
     static let insertGrid: [Tool] = [.textBox, .shape, .picture, .table, .chart, .smartArt, .wordArt, .media, .link, .symbol, .dateTime, .slideNumber, .icons, .photoAlbum, .action, .zoom, .moreTools]
 
     /// Arrange ▾'s items, in order; align and distribute open their forms (they have fields).
@@ -502,7 +497,7 @@ enum SlideRibbon {
         }
     }
 
-    /// The catalog group More Tools opens on, from an Aa tab.
+    /// The catalog group More Tools opens on, from a tab of the tool panel.
     static func moreToolsGroup(_ tab: SlidesFormatTab, kind: SlideSelectionFormat.Kind? = nil) -> String {
         if kind == .media, tab == .picture { return "Media" }
         return switch tab {

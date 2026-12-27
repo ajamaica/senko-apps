@@ -88,7 +88,7 @@ struct SlidesReuseSheet: View {
     }
 }
 
-/// Compare (Review › Compare, the phone ⋯ menu): the differences with the picked file (`review.revisions`), each
+/// Compare (Review › Compare, the Document menu): the differences with the picked file (`review.revisions`), each
 /// accepted or rejected on its own or all at once; End Review closes the comparison. Android twin: SlidesCompareSheet.kt.
 struct SlidesCompareSheet: View {
     @Bindable var model: DeckModel

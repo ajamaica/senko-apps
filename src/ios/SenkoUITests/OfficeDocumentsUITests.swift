@@ -321,7 +321,12 @@ final class OfficeDocumentsUITests: XCTestCase {
         rowBelow.tap()
         app.buttons["office.panel.close"].tap()
         XCTAssertTrue(waitFor(canvas, prefix: "Team\nName\tRole\n\t\n\t\n"), "three rows now: \(String(describing: canvas.value))")
-        let typed = "Team\nName\tRole\n\t\n\t\n"
+        // The panel put the keyboard down: a tap in the new row, under the first, brings it back there.
+        canvas.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 80, dy: 94)).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        app.typeText("Ana")
+        let typed = "Team\nName\tRole\nAna\t\n\t\n"
+        XCTAssertTrue(waitFor(canvas, prefix: typed), String(describing: canvas.value))
         app.officeClose.tap()
         let row = app.buttons["office.document.Untitled"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))

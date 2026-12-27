@@ -261,6 +261,64 @@ final class OfficeShellTests: XCTestCase {
         try await wait(window) { self.presented("office.menu.close") != nil }
     }
 
+    /// An alert raised while the menu still waits for the editor's own sheet to leave comes once that has gone, and stays;
+    /// the menu doesn't open under it or over it.
+    func testAnAlertRaisedWhileTheMenuWaitsIsNotLost() async throws {
+        let log = Log()
+        let window = phone(log)
+        log.form = true
+        try await wait(window) { self.presenter(in: window)?.presentedViewController?.isBeingPresented == false }
+        try activate("office.title", in: window)
+        log.alert = true
+        try await wait(window) { self.presenter(in: window)?.presentedViewController is UIAlertController }
+        // Longer than the shell waits.
+        let end = Date().addingTimeInterval(3.5)
+        while Date() < end {
+            hosting.settle(window, turns: 1)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertTrue(presenter(in: window)?.presentedViewController is UIAlertController)
+        XCTAssertTrue(log.alert, "still wanted")
+        XCTAssertFalse(log.form)
+        XCTAssertNil(presented("office.menu.close"))
+        log.alert = false
+        try await wait(window) { self.presenter(in: window)?.presentedViewController == nil }
+        try activate("office.title", in: window)
+        try await wait(window) { self.presented("office.menu.close") != nil }
+    }
+
+    /// The same with the tool panel's sheet in the way.
+    func testAnAlertRaisedWhileThePanelLeavesForTheMenuIsNotLost() async throws {
+        let log = Log()
+        let window = phone(log)
+        try activate("office.dock.insert", in: window)
+        try await wait(window) { self.presented("office.panel.close") != nil }
+        try activate("office.title", in: window)
+        log.alert = true
+        try await wait(window) { self.presenter(in: window)?.presentedViewController is UIAlertController }
+        hosting.settle(window, turns: 20)
+        XCTAssertTrue(presenter(in: window)?.presentedViewController is UIAlertController)
+        XCTAssertTrue(log.alert)
+        XCTAssertNil(presented("office.menu.close"))
+        log.alert = false
+        try await wait(window) { self.presenter(in: window)?.presentedViewController == nil }
+    }
+
+    /// With a gated sheet and nothing else wanted, the title takes the sheet away and opens the menu.
+    func testTheTitleTakesAGatedSheetAway() async throws {
+        let log = Log()
+        let window = phone(log)
+        log.form = true
+        try await wait(window) { self.presenter(in: window)?.presentedViewController?.isBeingPresented == false }
+        try activate("office.title", in: window)
+        try await wait(window) { self.presented("office.menu.close") != nil }
+        XCTAssertFalse(log.form)
+        XCTAssertTrue(try XCTUnwrap(presented("office.menu.close")).accessibilityActivate())
+        try await wait(window) { self.presenter(in: window)?.presentedViewController == nil }
+        hosting.settle(window, turns: 10)
+        XCTAssertNil(presenter(in: window)?.presentedViewController, "the sheet doesn't come back")
+    }
+
     func testAMenuRowRunsAfterTheMenuHasGone() async throws {
         let log = Log()
         let window = phone(log)
@@ -410,6 +468,10 @@ final class OfficeShellTests: XCTestCase {
         @ObservationIgnored var events: [String] = []
         /// The editor's own sheet is up.
         var sheet = false
+        /// A sheet and an alert of the editor's own, presented through the shell's gate.
+        var form = false
+        var alert = false
+        var gate = false
         /// The shell's action, as the canvas slot has it.
         @ObservationIgnored var afterPanel: OfficeShellAfterPanel?
         /// One entry per run of an action that waited: whether nothing was presented then.
@@ -433,7 +495,7 @@ final class OfficeShellTests: XCTestCase {
 
     /// The canvas: speaks the layout and how many rail tools the shell dropped.
     private struct Canvas: View {
-        let log: Log
+        @Bindable var log: Log
         @Environment(\.officeShellLayout) private var layout
         @Environment(\.officeShellDroppedRailTools) private var dropped
         @Environment(\.officeShellAfterPanel) private var afterPanel
@@ -445,6 +507,7 @@ final class OfficeShellTests: XCTestCase {
                 .accessibilityElement()
                 .accessibilityLabel(Text(verbatim: "\(layout) \(dropped.count)"))
                 .accessibilityIdentifier("canvas")
+                .modifier(OfficeShellPanelGate(wanted: log.form || log.alert, open: $log.gate))
         }
     }
 
@@ -476,6 +539,12 @@ final class OfficeShellTests: XCTestCase {
             }
             .sheet(isPresented: $log.sheet) {
                 Color.clear.accessibilityElement().accessibilityIdentifier("editor.sheet")
+            }
+            .sheet(isPresented: Binding(get: { log.gate && log.form }, set: { if !$0 { log.form = false } })) {
+                Color.clear.accessibilityElement().accessibilityIdentifier("editor.form")
+            }
+            .alert(Text(verbatim: "Alert"), isPresented: Binding(get: { log.gate && log.alert }, set: { if !$0 { log.alert = false } })) {
+                Button(role: .cancel) {} label: { Text(verbatim: "OK") }
             }
         }
 

@@ -62,7 +62,7 @@ extension OfficeEditorModel {
             view: [viewRow("readingView", tool: "reading", title: "Reading View", symbol: "book"),
                    viewRow("outline", tool: "outline", title: "Outline", symbol: "list.bullet.indent")],
             find: { [weak self] in self?.perform(.find) },
-            info: shellInfo,
+            info: { [weak self] in self?.shellInfo ?? [] },
             delete: { [weak self] in
                 guard let self, !saysSenkoIsWorking() else { return }
                 confirmingDelete = true
@@ -129,7 +129,7 @@ extension OfficeEditorModel {
     @discardableResult
     func duplicateDocument() async -> URL? {
         guard !saysSenkoIsWorking() else { return nil }
-        guard let url = await savedDocument() else { return nil }
+        guard let url = await savedDocument(refusal: AppLocalized("Save or resolve the changes before copying.")) else { return nil }
         do {
             let copy = try store.duplicate(url)
             SenkoPassingNote.show(String(format: AppLocalized("Saved a copy: %@"), copy.deletingPathExtension().lastPathComponent),

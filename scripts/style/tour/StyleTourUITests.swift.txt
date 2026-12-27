@@ -3387,7 +3387,7 @@ final class StyleTourUITests: XCTestCase {
 
     func testSheets() throws {
         try sectionEnabled("sheets")
-        walk("editor", ["sheets-editor", "sheets-format-sheet", "sheets-share-menu", "sheets-more-menu"]) {
+        walk("editor", ["sheets-editor", "sheets-format-sheet", "sheets-more-menu"]) {
             try openWorkbook()
             capture("sheets-editor", "populated")
             // Wide windows (Duo inner display) have the ribbon and no dock.
@@ -3396,10 +3396,9 @@ final class StyleTourUITests: XCTestCase {
                 capture("sheets-format-sheet", "populated", settle: 1)
                 if !tap("office.panel.close") { dismiss() }
             }
-            // The Document menu holds what More and Share did.
+            // The Document menu: Share, Export and Print are its tiles.
             try go("office.title")
             capture("sheets-more-menu", "populated", settle: 1)
-            capture("sheets-share-menu", "populated")
             dismiss()
         }
         walk("pdf", ["sheets-pdf-options", "sheets-export"]) {

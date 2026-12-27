@@ -72,6 +72,32 @@ final class OfficeDocumentMenuTests: XCTestCase {
         XCTAssertEqual(log.events, ["dismiss", "gone", "action"])
     }
 
+    /// Info's lines cost a look at the file: the menu reads them once the row is open, not with the editor or the menu.
+    func testInfoIsReadOnlyWhileItsRowIsOpen() throws {
+        try exposeAccessibility()
+        var reads = 0
+        var menu = OfficeDocumentMenu(rename: { _ in }, delete: {})
+        menu.info = {
+            reads += 1
+            return [(label: "Size", value: "12 KB")]
+        }
+        let view = OfficeDocumentMenuView(document: OfficeShellDocument(app: .sheets, name: "Budget", state: "Saved"),
+                                          menu: menu, isPopover: true, dismiss: {})
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
+        window.rootViewController = UIHostingController(rootView: view)
+        window.makeKeyAndVisible()
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        settle(window)
+        XCTAssertEqual(reads, 0)
+        XCTAssertTrue(try XCTUnwrap(element("office.menu.info", in: window)).accessibilityActivate())
+        settle(window)
+        XCTAssertGreaterThan(reads, 0)
+        let open = reads
+        XCTAssertTrue(try XCTUnwrap(element("office.menu.info", in: window)).accessibilityActivate())
+        settle(window)
+        XCTAssertEqual(reads, open, "closed again")
+    }
+
     private final class Log { var events: [String] = [] }
 
     /// Takes the menu away when it asks to be dismissed.

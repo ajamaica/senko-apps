@@ -4,12 +4,11 @@ import Foundation
 /// (plan rulings 6, 7 and 9; SPEC.md "Accessibility" 3). Pinned by
 /// layout/cases.json. Android mirror: office/core/OfficeLayout.kt.
 enum OfficeLayout {
-    /// Format is a side panel when the window is at least this wide.
+    /// The tool panel is beside the content when the window is at least this wide.
     static let sidePanelMinWidth = 700.0
     static let sidePanelWidth = 320.0
-    /// The bars are compact when the room above the keyboard is under this.
+    /// A window under this height is short (a phone on its side): Slides has its thumbnails beside the slide then.
     static let compactMaxSpace = 420.0
-    static let cardMaxWidth = 640.0
     static let listMaxWidth = 720.0
     static let pageInset = 20.0
     static let pageMinWidth = 320.0
@@ -57,60 +56,37 @@ enum OfficeLayout {
     struct Input: Equatable {
         /// The editor window's full width, points or dp.
         var width: Double
-        /// The editor window's full height.
-        var height: Double
-        /// The system keyboard's height over the window, without the app's own bars; 0 when hidden.
-        var keyboard: Double
         /// The body's text width in twips (`defaultTextWidth` in the editor).
         var textWidthTwips: Int
-        var editingCell: Bool
         var formatOpen: Bool
-        var saveError: Bool
-        /// A wide window: iOS size classes both regular; Android `isWideWindow`.
+        /// A wide window: both size classes regular; Android `isWideWindow`.
         var wideClass = false
         /// The page the page view draws.
         var page = OfficeLayout.letterPage
         var hardwareKeyboard = false
     }
 
-    enum CellBar: String { case none, toolbar, menu }
-
     struct Chrome: Equatable {
         /// The page view's width, its 20-point side insets included.
         var pageColumnWidth: Double
-        /// How Format presents (whether or not it is open).
-        var formatAsSidePanel: Bool
-        var showsTitleRow: Bool
-        var cellBar: CellBar
-        var draftCardWidth: Double
         var mode: Mode = .phone
         /// The page view's geometry; nil in the phone layout.
         var page: PageFrame? = nil
-        /// The keyboard bar (with its cell toolbar or Table menu); hidden in the page view
-        /// while a hardware keyboard is attached.
+        /// The keyboard bar; hidden in the page view while a hardware keyboard is attached.
         var showsKeyboardBar = true
     }
 
     static func chrome(_ input: Input) -> Chrome {
         let sidePanel = input.width >= sidePanelMinWidth
         let available = input.width - (sidePanel && input.formatOpen ? sidePanelWidth : 0)
-        let compact = input.height - input.keyboard < compactMaxSpace
-        let cellBar: CellBar = input.editingCell ? (compact ? .menu : .toolbar) : .none
-        var chrome = Chrome(
-            pageColumnWidth: pageColumnWidth(available: available, textWidthTwips: input.textWidthTwips),
-            formatAsSidePanel: sidePanel,
-            showsTitleRow: !(compact && input.keyboard > 0) || input.saveError,
-            cellBar: cellBar,
-            draftCardWidth: min(input.width, cardMaxWidth))
+        var chrome = Chrome(pageColumnWidth: pageColumnWidth(available: available, textWidthTwips: input.textWidthTwips))
         let zoom = zoom(width: input.width, page: input.page)
         guard input.wideClass && zoom >= minPageZoom else { return chrome }
-        // The page view: no format sheet or side panel, the page spans the window.
+        // The page view: no tool panel, the page spans the window.
         chrome.mode = .page
         chrome.page = pageFrame(width: input.width, page: input.page, zoom: zoom)
-        chrome.formatAsSidePanel = false
         chrome.pageColumnWidth = input.width
         chrome.showsKeyboardBar = !input.hardwareKeyboard
-        chrome.cellBar = chrome.showsKeyboardBar ? cellBar : .none
         return chrome
     }
 

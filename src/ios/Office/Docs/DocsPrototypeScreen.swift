@@ -55,7 +55,7 @@ struct DocsCanvasRepresentable: UIViewRepresentable {
 
     func updateUIView(_ view: DocsCanvasView, context: Context) {
         view.pageColumnWidth = pageColumnWidth
-        view.barEdges = (0, coveredFrom)
+        view.coveredFrom = coveredFrom
     }
 
     /// The page for `model`'s WordCraft session, wired to the editor (tests host it on its own too).

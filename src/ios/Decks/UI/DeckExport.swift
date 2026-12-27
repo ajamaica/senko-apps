@@ -55,6 +55,7 @@ struct DeckExportOptions: View {
                     }
                 }.frame(minHeight:48).disabled(model.busy)
             }.scrollContentBackground(.hidden).background(SenkoColor.paper).senkoNavigationTitle(Text("Export presentation"))
+                // style: exception (System alerts, menus and lists: Close in the export sheet's own navigation bar, not the editor's)
                 .toolbar {ToolbarItem(placement:.cancellationAction) {Button("Close") {dismiss()}.disabled(model.busy)}}
         }.tint(SenkoColor.ember).interactiveDismissDisabled(model.busy)
             .onAppear {last=count}

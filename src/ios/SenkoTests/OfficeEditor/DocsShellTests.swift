@@ -92,10 +92,10 @@ final class DocsShellTests: XCTestCase {
     /// Info in the menu: Document Info's five lines, counted again a moment after the text changes.
     func testInfoCountsTheText() async throws {
         let model = try await open()
-        func values() -> [String] { Array(menu(model).info.prefix(3).map(\.value)) }
-        XCTAssertEqual(menu(model).info.count, 5, "words, characters, paragraphs, modified, size")
+        func values() -> [String] { Array((menu(model).info?() ?? []).prefix(3).map(\.value)) }
+        XCTAssertEqual(menu(model).info?().count, 5, "words, characters, paragraphs, modified, size")
         try await waitUntil("the first count") { values() == ["3", "10", "2"] }
-        XCTAssertTrue(menu(model).info.allSatisfy { !$0.value.isEmpty })
+        XCTAssertTrue(try XCTUnwrap(menu(model).info)().allSatisfy { !$0.value.isEmpty })
         try await type("New ", in: model)
         try await waitUntil("counted again") { values() == ["4", "14", "2"] }
     }
@@ -173,6 +173,21 @@ final class DocsShellTests: XCTestCase {
         XCTAssertTrue(markdown.contains("Kept One"), markdown)
     }
 
+    func testACopyThatCannotBeSavedSpeaksOfCopying() async throws {
+        let model = try await open()
+        try await type("Mine ", in: model)
+        try Data("Theirs".utf8).write(to: model.session.url)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: model.session.url.path)
+        model.checkForExternalChange()
+        XCTAssertEqual(model.session.state, .conflict)
+        let copy = await model.duplicateDocument()
+        XCTAssertNil(copy)
+        XCTAssertEqual(model.errorMessage, "Save or resolve the changes before copying.")
+        let shared = await model.exportDocx()
+        XCTAssertNil(shared)
+        XCTAssertEqual(model.errorMessage, "Save or resolve the changes before sharing.")
+    }
+
     func testRenameMovesTheFile() async throws {
         let model = try await open()
         menu(model).rename("Letter")
@@ -194,7 +209,7 @@ final class DocsShellTests: XCTestCase {
     func testThePDFCanBePrinted() async throws {
         let model = try await open()
         let made = await model.makePDF()
-        XCTAssertNil(SheetsPDF.printProblem(try XCTUnwrap(made)))
+        XCTAssertNil(OfficePrint.problem(try XCTUnwrap(made)))
     }
 
     // MARK: While Ask Senko holds the document

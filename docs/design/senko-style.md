@@ -1154,7 +1154,7 @@ over; the Project 3 clean-up moved their call sites onto it.
 - **Panel header and tabs:** `SenkoPanelTabs(selected, onSelect, tabs, groupTag)`, a 48 capsule outlined in
   the theme's `outline`, segments sized by their labels' lengths, the selected one ember at `opacity.toneFill` with
   an ember Material `labelLarge` label; one group of tabs for TalkBack. `SenkoPanelHeader(…, oneRowWidth) { actions }` puts the
-  tabs and the actions (Ask, Undo, Redo, Close) on one row from `oneRowWidth`, and stacks the actions above
+  tabs and the actions (on the Office app shell only Close) on one row from `oneRowWidth`, and stacks the actions above
   full-width tabs when narrower, so a label is never cut.
 - **Find bar:** `SenkoFindBar(query, onQuery, placeholder, fieldTag, count, canStep, previousLabel, nextLabel,
   onPrevious, onNext, …) { trailing }`: an optional `leading` (the replace toggle), a `SenkoSearchField` taking
@@ -1295,16 +1295,19 @@ Wide (Duo unfolded, iPad):
 +---------------------------------------------------------+
 ```
 
-**Document bar.** It holds Close, the title, Undo, Redo and Ask Senko; on phones, nothing else.
+**Document bar.** It holds Close, the title, Undo, Redo and Ask Senko (on wide, Ask Senko is the ribbon's pill); on
+phones, nothing else.
 
 | Layout | Form |
 | --- | --- |
-| Phone | One 48 row: ✕, the title (`.bar`), Undo, Redo, Ask Senko. There is no navigation bar above it. |
+| Phone | One 48 row: ✕ (joined with "Open in new window" in a narrow iPad window, as on wide), the title (`.bar`), Undo, Redo, Ask Senko. There is no navigation bar above it. |
 | Folded | The side rail holds ✕ in its own circle, then Undo, Redo, Ask Senko. The title is one 44 line (`.line`), leading-aligned. No ⋯ and no Share in the rail. A hairline (`line`, `border.regular`) separates the content from the rail, from the top edge of the screen to the bottom, behind a keyboard and the bar on it. The dock, or whatever is last without it, sits by the screen's bottom edge: its labels keep 8 above the home indicator, in place of the full bottom safe area. |
 | Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one (Slides' Play). The ribbon follows, with the Ask Senko pill at the end of its tab row. No ⋯, no Share, no Find button. On iPad, where the screen opts in with `opensInWindow`, ✕ is joined with "Open in new window" (`SenkoJoinedControl`) at the bar's leading end, in its own capsule. |
 
-- Close is ✕, labelled "Close", in all three apps and all layouts. There is no ✓ "Done" form. A failed save still
-  asks "Close Without Saving".
+- Close is ✕, labelled "Close", in all three apps and all layouts. There is no ✓ "Done" form.
+- When the last save fails on iOS, Close differs by app. Docs and Sheets stay open and offer "Close Without Saving" (Docs asks
+  which version to keep when the file changed elsewhere). Slides saves each change as it is made: one that could not be
+  saved shows "Not saved" in the title, and Close closes without asking.
 - The title is one button that opens the Document menu. It does not rename on tap.
 - The save state keeps each app's words. A save error shows in `error` in the same place.
 - At accessibility text sizes the phone bar keeps all five items; the title truncates first.
@@ -1403,11 +1406,16 @@ counted as a second place, and Ask Senko stays in the context menus. Docs' Find 
 ⌘F still opens it.
 
 #### Hide and keyboard rules
-The shell owns these (`OfficeShellRules`, `OfficeShellRail`); an editor only reports its state.
+The shell owns these (`OfficeShellRules`, `OfficeShellRail`); an editor only reports its state, except where a rule says
+otherwise.
 
 - The dock hides while the app reports text editing and while Ask Senko is open. Each app passes one `isEditingText`
   value (Docs page focus; Sheets cell or formula editing; Slides text editing, the notes field included; in each, a
   focused find field). The rule is editing state, not keyboard frames.
+- When editing starts, the tool panel's sheet closes, as it would share the screen with the keyboard; the 320 side panel
+  stays. The shell does not do this yet: on iOS each editor clears its own selected group when its key turns true and
+  `OfficeShellRules.panelIsSide(layout:width:)` is false. The key is `isEditingText` in Docs and Slides. In Sheets it is
+  cell or formula editing only, so focusing the find field leaves the panel open.
 - On phone the document bar always stays.
 - On folded with the keyboard up, the rail keeps ✕ and as many of Undo, Redo, Ask Senko as fit, in that order. What
   does not fit moves to the trailing end of the keyboard bar, Ask Senko first.
@@ -1453,7 +1461,7 @@ never a Material default in its place.
 | Dock | `SenkoToolDock` | to be added |
 | Tool panel header | `SenkoPanelHeader` with the segmented `Picker` (`SenkoSegmented`), `SenkoCloseButton` | `SenkoPanelHeader` with `SenkoPanelTabs`, `SenkoCloseButton` |
 | Find bar | `SenkoFindBar` | `SenkoFindBar` |
-| Keyboard bar | the editor's keyboard bar (the system input accessory) with `OfficeKeyboardCluster` | `SenkoKeyboardBar` |
+| Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardCluster` at the end of a UIKit input accessory | `SenkoKeyboardBar` |
 
 **Android** has the same zones and the same command homes, and its implementation follows the iOS one. It has no side
 rail, so it uses the `phone` and `wide` forms; on a hinge it keeps its two-pane layout and uses one of them inside it.
@@ -1468,18 +1476,35 @@ the Document menu.
    section if it has one, Info and Delete.
 4. Declare up to four tool groups and, at most, one action. Give each group a panel body with no header of its own.
 5. Put the ribbon in the `ribbon` slot, and any bar of the app's own in the top or bottom strip at the metrics above.
-6. Pass one `isEditingText` value, and `supportsWide: false` for any state that cannot take the ribbon. On iOS, a
+6. Pass one `isEditingText` value, and `supportsWide: false` for any state that cannot take the ribbon. Close the tool
+   panel when editing starts, as the shell does not: on iOS, `.onChange(of: isEditingText && !panelIsSide)` sets the
+   selected group to nil, with `panelIsSide` from `OfficeShellRules.panelIsSide(layout:width:)`. On iOS, a
    screen that offers "Open in new window" passes `openInWindow: OfficeShellWindow(route:leave:)`; the shell joins it
    to Close with `opensInWindow`. Draw the Ask Senko panel over or beside the shell, report it in `commands.askOpen`,
-   and give it `railTopInset: OfficeShellRail.askPanelTopInset(layout:)`, the layout read from `OfficeShellLayoutKey`.
+   and give it `railTopInset: OfficeShellRail.askPanelTopInset(layout:)`. The editor around the shell gets the layout
+   from the canvas slot: `.modifier(OfficeShellLayoutReader(layout: $layout))` copies `\.officeShellLayout` out of it.
 7. Present every sheet, picker, form or alert of the editor through the shell's `\.officeShellAfterPanel` environment
    action (iOS), read in a slot or a panel body: `afterPanel { showsPicker = true }`. It runs at once when no panel sheet
    is up; otherwise it closes the panel and runs once the sheet has gone. Never clear the selected group and present in
-   the same update: the new presentation can be dropped. The Document menu's rows already wait.
+   the same update: the new presentation can be dropped. The Document menu's rows already wait. Call the action the
+   environment has when it is needed; never store it: one kept from an earlier update sees the panel as it was then.
+   For what the editor itself presents, `OfficeShellPanelGate(wanted:open:)` on the canvas waits for the panel and
+   the Document menu together. Print goes through one `OfficePrint` and `.officePrint(_:ready:in:failed:)`, which waits
+   in the same way.
 8. Give the keyboard bar the app's formatting buttons only; the shell adds the trailing cluster.
 9. Delete the editor's navigation bar items, `sideRailActions`, bottom bars, More menu, hide rules and layout checks.
 10. Check the three layouts (phone, folded, wide) on iOS, with the keyboard up and Ask Senko open, at the largest text
     size and in right-to-left, and compare them with the gallery's shell states.
+
+The style check (`office-shell`) refuses `sideRailActions`, `ToolbarItem` and `SenkoToolDock` in an editor's files. A
+sheet of the editor's own keeps its navigation bar's buttons with a marker that says so.
+
+#### Known limitations of the shell
+- The 13 of the home indicator under the folded dock was measured on a screenshot of the simulator; a check on a real
+  Duo is owed.
+- On the folded screen the open tool panel covers the rail's Ask Senko and Redo. The owner has accepted this as it is;
+  no change is planned.
+- On iPad, ✕ joined with "Open in new window" has unit tests for its steps but has not been driven on a device.
 
 ### iPhone Duo side rail (iOS)
 - **Use for:** on the Duo outer display every screen's ✕ and top icons go in the side rail.
@@ -1659,8 +1684,10 @@ on-token values included, so write `SenkoIconSize.*`; an iOS
 `SenkoMark.image(size:)`/`uiImage(size:)`/`scaledImage(base:upTo:)`, `SenkoRowGlyph(size:width:)` or
 `SenkoRowSymbol(size:)` given a number), `shrink` (an iOS `.minimumScaleFactor` outside the style files; use
 `.senkoFit(_:)`), `motion` (a raw duration, curve or spring in an animation call, or a hand-written press scale; use the
-`SenkoMotion` tokens and the micro-animation helpers), `bad-marker` (a marker that is not valid) and `padding` (off the space scale; report only, with
-`--report-padding`). The glyph-size rule reads a call across lines to its closing parenthesis; a marker on the
+`SenkoMotion` tokens and the micro-animation helpers), `office-shell` (iOS: `.sideRailActions(`, `ToolbarItem(`,
+`ToolbarItemGroup(` or `SenkoToolDock(` under `src/ios/Office/` or `src/ios/Decks/UI/`, outside the shell itself and the
+documents list in `src/ios/Office/UI/`), `bad-marker` (a marker that is not valid) and `padding` (off the space scale;
+report only, with `--report-padding`). The glyph-size rule reads a call across lines to its closing parenthesis; a marker on the
 call's first line or on the size's own line excuses it. The exact patterns are in
 `scripts/style/README.md`; system chrome is never flagged. Content colours are excused by path in
 `scripts/style/excused-paths.txt`, for the `colour` rule only.

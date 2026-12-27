@@ -62,8 +62,10 @@ extension SheetsDocumentModel {
                 Task { await self.renameDocument(to: name) }
             },
             share: share,
-            export: [OfficeMenuRow(id: "sheets.menu.exportPDF", title: "PDF", symbol: "doc.richtext", action: exportPDF)],
-            print: print,
+            export: [OfficeMenuRow(id: "sheets.menu.exportPDF", title: "PDF", symbol: "doc.richtext") { [weak self] in
+                if self?.saysSenkoIsWorking() == false { exportPDF() }
+            }],
+            print: { [weak self] in if self?.saysSenkoIsWorking() == false { print() } },
             copy: { [weak self] in
                 guard let self else { return }
                 Task { await self.duplicateDocument() }
@@ -76,7 +78,7 @@ extension SheetsDocumentModel {
                 self?.setGridlines(!gridlines)
             }],
             find: { [weak self] in self?.openFind() },
-            info: shellInfo,
+            info: { [weak self] in self?.shellInfo ?? [] },
             delete: { [weak self] in
                 guard let self, !saysSenkoIsWorking(), acceptsInput else { return }
                 confirmingDelete = true
@@ -103,7 +105,7 @@ extension SheetsDocumentModel {
     /// Opens a group of the tool panel. The phone's PivotTable fields are a sheet over the grid too: they close first, and
     /// the panel is asked for once they have gone.
     func openPanel(_ group: String) {
-        pivotSheet.run(formatOpen: pivotPanelOpen && formatInMenu, asPanel: false, leave: { closePivotPanel() },
+        pivotSheet.run(sheetOpen: pivotPanelOpen && formatInMenu, leave: { closePivotPanel() },
                        sheetWanted: { [weak self] in self?.pivotPanelOpen == true }) { [weak self] in self?.openGroup = group }
     }
 
@@ -133,10 +135,11 @@ extension SheetsDocumentModel {
 
     // MARK: The file
 
-    /// Copy: the saved file duplicated beside the original as "‹name› copy". The original stays open.
+    /// Copy: the saved file duplicated beside the original as "‹name› copy". The original stays open. While Ask Senko holds
+    /// the sheet it is between two states, so the copy waits.
     @discardableResult
     func duplicateDocument() async -> URL? {
-        guard isOpen, await flush() else { return nil }
+        guard isOpen, !saysSenkoIsWorking(), await flush() else { return nil }
         do {
             let copy = try OfficeEnvironment.store.duplicate(url)
             SenkoPassingNote.show(String(format: AppLocalized("Saved a copy: %@"), copy.deletingPathExtension().lastPathComponent),
@@ -217,10 +220,18 @@ extension SheetsDocumentModel {
         await lane.run { [weak self] in await self?.findStep(query, forward: forward) }
     }
 
-    /// Lane step. GridCraft answers an error when nothing matches.
+    /// How GridCraft's error for a search that matches nothing starts; every other error is a search that couldn't run.
+    private static let nothingFound = "We couldn't find what you were looking for"
+
+    /// Lane step. GridCraft answers an error when nothing matches too.
     private func findStep(_ query: String, forward: Bool) async {
         let answer = await readOnShownSheet("edit.find", ["what": query, "all": true, "within": "workbook", "lookIn": "values"])
         guard isOpen, findQuery == query else { return }
+        if let error = answer.error, !error.message.hasPrefix(Self.nothingFound) {
+            findStatus = ""
+            errorMessage = Self.message(for: error)
+            return
+        }
         let results = ((answer.result as? [String: Any])?["results"] as? [[String: Any]]) ?? []
         let hits = results.compactMap { hit -> SheetFindHit? in
             guard let name = hit["sheet"] as? String, let cell = (hit["cell"] as? String).flatMap(SheetRange.init(a1:)),

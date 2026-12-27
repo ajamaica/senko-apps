@@ -128,6 +128,25 @@ final class SlidesKeyboardBarTests: XCTestCase {
         }
     }
 
+    /// Wherever the row is cut, a button cut in half keeps clear of the first tool.
+    func testAGapBeforeTheClusterAtEveryWidth() throws {
+        let window = hosting.host(Color.clear, width: 402)
+        // Narrow enough to stay clear of a Duo's side rail, whose safe area would take the difference between the widths.
+        for width in stride(from: CGFloat(230), to: 318, by: 2) {
+            let bar = SlidesKeyboardBar()
+            bar.cluster = .init(dropped: [.ask])
+            bar.frame = CGRect(x: 0, y: 0, width: width, height: 60)
+            window.addSubview(bar)
+            hosting.settle(window, turns: 2)
+            XCTAssertEqual(bar.safeAreaInsets.right, 0, "\(width)")
+            let row = try XCTUnwrap(bar.buttons[.bold]?.superview?.superview)
+            let first = try XCTUnwrap(bar.clusterButtons.first)
+            XCTAssertGreaterThanOrEqual(first.convert(first.bounds, to: bar).minX - row.convert(row.bounds, to: bar).maxX,
+                                        SenkoSpace.s8 - 0.5, "\(width)")
+            bar.removeFromSuperview()
+        }
+    }
+
     /// Undo and Redo count only while they are in the bar, and a task running changes neither: an autosave leaves the bar's
     /// buttons alone.
     func testASaveLeavesTheClusterAlone() async throws {
@@ -432,6 +451,21 @@ final class SlidesKeyboardBarTests: XCTestCase {
         model.busy = false
         await sync.value
         XCTAssertTrue(model.selectionFormat.bullets, "sent once the model is free: Bullets On")
+    }
+
+    /// What waits for a save (the caret's sync, the bar's tools) saves next, with the draft's revision: the model is free only
+    /// once the draft has the save's own.
+    func testASaveIsDoneOnlyOnceItsDraftIsRead() async throws {
+        let model = try await hosting.model(textBox: true)
+        await model.beginText()
+        let before = model.textDraft["revision"].number
+        let save = Task { await model.saveText("One", selection: NSRange(location: 3, length: 0)) }
+        while !model.busy { await Task.yield() }
+        while model.busy { await Task.yield() }
+        XCTAssertGreaterThan(model.textDraft["revision"].number, before)
+        XCTAssertEqual(model.textDraft["text"].text, "One")
+        await save.value
+        XCTAssertNil(model.error)
     }
 
     /// Re-review 2: a save in flight (sent with the caret at A) answers after the caret moved to B in another paragraph,

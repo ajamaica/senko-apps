@@ -53,6 +53,7 @@ struct DeckTableEditor: View {
                     }.padding(12)
                 }
                 if let error = model.error { Text(SlidesMessages.shown(error)).senkoType(.headline, plain: true).foregroundStyle(SenkoColor.error).padding(SenkoSpace.s12) }
+            // style: exception (System alerts, menus and lists: Done in the Table cells sheet's own navigation bar, not the editor's)
             }.background(SenkoColor.paper).senkoNavigationTitle(Text("Table cells")).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { model.tableEditing = false } } }
         }.tint(SenkoColor.ember).sheet(isPresented: $model.textEditing) { DeckTextEditor(model: model) }
             .task(id: model.state["revision"]) { await model.refreshTable() }

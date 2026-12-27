@@ -136,7 +136,9 @@ struct DeckPreferences: View {
                 }
                 Section { Text("Each edit saves on this device. Interface size follows your device settings; the theme follows Senko's Appearance setting.") }
             }.senkoNavigationTitle(Text("Preferences")).toolbar {
+                // style: exception (System alerts, menus and lists: Cancel in the Preferences sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { model.showingPreferences = false } }
+                // style: exception (System alerts, menus and lists: Save in the Preferences sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { let next = DeckValue.object(values); Task { await model.savePreferences(next) } } }
             }
         }.onAppear { if case .object(let existing) = model.preferences { values = existing } }

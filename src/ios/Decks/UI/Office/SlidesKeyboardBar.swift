@@ -83,7 +83,9 @@ final class SlidesKeyboardBar: UIToolbar {
     /// What UIToolbar keeps on each side of the bar's one item.
     private static let margin: CGFloat = 25
     /// How much of the next button shows where the row is cut: half of it and of its glyph, so the row is seen to scroll.
-    private static let peek: CGFloat = 22
+    private static let peek = target / 2
+    /// Between the row and the cluster, so a button cut in half doesn't touch the first tool.
+    private static let gap = SenkoSpace.s8
 
     /// The formatting row's width where `room` is left beside the cluster: all of it, else whole buttons and part of the next.
     static func rowWidth(in room: CGFloat) -> CGFloat {
@@ -98,12 +100,14 @@ final class SlidesKeyboardBar: UIToolbar {
 
     private func fitRow() {
         let width = max(0, bounds.width - safeAreaInsets.left - safeAreaInsets.right - 2 * Self.margin)
-        let row = Self.rowWidth(in: width - CGFloat(clusterButtons.count) * Self.target)
+        let row = Self.rowWidth(in: width - CGFloat(clusterButtons.count) * Self.target - Self.gap)
         guard barWidth.constant != width || rowWidth.constant != row else { return }
         barWidth.constant = width
         rowWidth.constant = row
         // Right to left the row starts at its right end.
-        if effectiveUserInterfaceLayoutDirection == .rightToLeft { scroller.contentOffset.x = Self.rowLength - row }
+        if readingStartEdge(in: LayoutDirection(effectiveUserInterfaceLayoutDirection)) == .right {
+            scroller.contentOffset.x = Self.rowLength - row
+        }
     }
 
     /// What the cluster's buttons are made for: they are a snapshot, made again when this changes.

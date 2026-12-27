@@ -63,6 +63,10 @@ Rules:
                or senkoSpec(. Both: a scale driven by a pressed state
                (scaleEffect( on a line naming isPressed; graphicsLayer or scale( reading a value that comes from
                collectIsPressedAsState): use senkoPress. A marker on the call's first line or the value's line excuses it.
+  office-shell iOS, the Docs, Sheets and Slides editors (src/ios/Office/ and src/ios/Decks/UI/, except the shell itself in
+               src/ios/Office/Shell/ and the documents list in src/ios/Office/UI/): a line with .sideRailActions(,
+               ToolbarItem(, ToolbarItemGroup( or SenkoToolDock(. The Office app shell draws an editor's bars; the
+               bar of a dialog or sheet the editor opens takes a marker.
   bad-marker   an exception marker whose class is not one of EXCEPTION_CLASSES (the spec's table), whose reason is
                empty, or that does not parse; a Style composition marker that is not directly above a declaration,
                whose declaration's body uses no Senko Style component (a name starting with Senko/senko declared in a
@@ -97,7 +101,7 @@ ANDROID_MAIN = "src/android/app/src/main/"
 # Android widget providers). The App Clip stays in scope, as in the sweep.
 OUT_OF_SCOPE = NOT_IN_1_0
 RULES = ("colour", "font", "radius", "border", "declare", "raw-control", "icon-size", "shrink", "motion",
-         "bad-marker")
+         "office-shell", "bad-marker")
 SPACE_SCALE = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 32}
 
 # The named exception classes: exactly the table under "Named exception classes" in docs/design/senko-style.md (a
@@ -168,6 +172,10 @@ SWIFT = [
     ("shrink", re.compile(r"\bminimumScaleFactor\s*(?:\(|=(?!=))")),
 ]
 SWIFT_DECLARE = dict(SWIFT)["declare"]
+# Editor chrome only the Office app shell draws (docs/design/senko-style.md, "Office app shell").
+OFFICE_EDITORS = ("src/ios/Office/", "src/ios/Decks/UI/")
+OFFICE_EDITORS_NOT = ("src/ios/Office/Shell/", "src/ios/Office/UI/")
+OFFICE_CHROME = re.compile(r"\.sideRailActions\(|\bToolbarItem(?:Group)?\(|\bSenkoToolDock\(")
 _KT_RAW = (r"Button|OutlinedButton|TextButton|FilledTonalButton|ElevatedButton|(?:Filled|Outlined|FilledTonal)?IconButton|"
            r"Slider|DropdownMenu|DropdownMenuItem|"
            r"FilterChip|AssistChip|SuggestionChip|InputChip|SegmentedButton|(?:Small|Large|Extended)?FloatingActionButton|"
@@ -711,6 +719,10 @@ def check_lines(rel: str, lines: list, swift: bool, colour_excused: bool, compon
             found += [("radius", m) for m in kt_radius_hits(code)]
         scaled = list(FONT_SCALE.finditer(code))
         found += [("font", "size scaled from " + m.group(0).rstrip("* ").strip()) for m in scaled]
+        if rel.startswith(OFFICE_EDITORS) and not rel.startswith(OFFICE_EDITORS_NOT):
+            chrome = OFFICE_CHROME.search(code)
+            if chrome:
+                found.append(("office-shell", chrome.group(0) + ": the Office app shell draws an editor's bars"))
         if not rel.startswith(STYLE_FOLDERS):
             found += token_constructor_hits(code, colour_excused)
         if not swift:  # one finding per expression: `(x.fontSize * 0.8).sp` is already a FONT_SCALE finding

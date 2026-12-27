@@ -479,11 +479,11 @@ final class OfficeEditorModel {
         return export { try OfficeExport.copy(url) }
     }
 
-    /// The document's file once it holds every edit; nil, with a message, when it couldn't be saved.
-    func savedDocument() async -> URL? {
+    /// The document's file once it holds every edit; nil, with `refusal` as the message, when it couldn't be saved.
+    func savedDocument(refusal: String = AppLocalized("Save or resolve the changes before sharing.")) async -> URL? {
         if let wordcraft { await wordcraft.idle() }
         guard saveNow() else {
-            errorMessage = AppLocalized("Save or resolve the changes before sharing.")
+            errorMessage = refusal
             return nil
         }
         return session.url

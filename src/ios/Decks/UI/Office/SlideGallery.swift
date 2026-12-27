@@ -1,6 +1,6 @@
 import Foundation
 
-/// The galleries the ribbon, the Aa sheet and the + grid show (spec §4.4), from the catalog's `galleries`: one tile
+/// The galleries the ribbon and the tool panel show (spec §4.4), from the catalog's `galleries`: one tile
 /// per entry with the params of the command that applies it. Tiles are drawn natively (plan ruling 5; the engine
 /// has no gallery thumbnails): `drawn` false is a labelled placeholder tile. The icons are the one gallery that isn't in
 /// the catalog: the `ui.icons` query lists them (`iconTiles`). Pure; Android twin SlideGallery.kt.

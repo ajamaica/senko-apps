@@ -356,60 +356,6 @@ final class OfficeShortcutTests: XCTestCase {
         XCTAssertFalse(model.traits.contains(.bold))
     }
 
-    /// The queue's hook for a sheet that closed with nothing waiting for it (Slides gives the focus back there).
-    func testTheQueueSaysWhenTheSheetClosedWithNothingWaiting() {
-        // The queue's hook: only when no action waited for the sheet (find, Draft or a picker take focus).
-        let queue = OfficeFormatQueue(grace: 60)
-        var closed = 0
-        queue.closedWithNothingQueued = { closed += 1 }
-        queue.sheetAppeared()
-        queue.sheetDismissed()
-        XCTAssertEqual(closed, 1, "closed with nothing queued")
-        queue.sheetAppeared()
-        var ran = false
-        queue.run(formatOpen: true, asPanel: false, leave: {}, sheetWanted: { false }) { ran = true }
-        queue.sheetDismissed()
-        XCTAssertTrue(ran)
-        XCTAssertEqual(closed, 1, "a queued action takes the focus itself")
-    }
-
-    /// Final review, parked 4: an action that waited for the sheet but takes no focus of its own gives it
-    /// back: Redo once it ran; Share, Rename and Document Info once the sheet they opened closes.
-    func testActionsThatTakeNoFocusGiveItBackAfterTheSheet() {
-        let queue = OfficeFormatQueue(grace: 60)
-        var closed = 0
-        queue.closedWithNothingQueued = { closed += 1 }
-
-        queue.sheetAppeared()
-        var ran = false
-        queue.run(formatOpen: true, asPanel: false, leave: {}, sheetWanted: { false }, focus: .back) { ran = true }
-        queue.sheetDismissed()
-        XCTAssertTrue(ran)
-        XCTAssertEqual(closed, 1, "Redo: the focus goes back once it ran")
-
-        queue.sheetAppeared()
-        queue.run(formatOpen: true, asPanel: false, leave: {}, sheetWanted: { false }, focus: .backAfterSheet) {}
-        queue.sheetDismissed()
-        XCTAssertEqual(closed, 1, "Share: not while its sheet is up")
-        queue.otherSheetDismissed()
-        XCTAssertEqual(closed, 2, "Share: once its sheet closed")
-        queue.otherSheetDismissed()
-        XCTAssertEqual(closed, 2, "only once")
-
-        // With one that takes the focus itself in the same wait, that one keeps it.
-        queue.sheetAppeared()
-        queue.run(formatOpen: true, asPanel: false, leave: {}, sheetWanted: { false }, focus: .back) {}
-        queue.run(formatOpen: false, asPanel: false, leave: {}, sheetWanted: { false }) {}
-        queue.sheetDismissed()
-        queue.otherSheetDismissed()
-        XCTAssertEqual(closed, 2, "Find took it")
-
-        // No sheet in the way: the page kept its focus, nothing to give back.
-        queue.run(formatOpen: false, asPanel: false, leave: {}, sheetWanted: { false }, focus: .backAfterSheet) {}
-        queue.otherSheetDismissed()
-        XCTAssertEqual(closed, 2)
-    }
-
     /// ⌘F opens the find bar; again while it is open, its field takes the focus.
     func testFindAgainFocusesTheField() async throws {
         let (model, _) = try await open(Self.fixture)

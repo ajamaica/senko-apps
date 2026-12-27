@@ -13,7 +13,7 @@ import UIKit
     var suspended = false
     var busy = false
     var error: String?
-    /// The last mutating command or rename failed: the title row says "Not saved" until the next one succeeds (UI-only; the engine is untouched).
+    /// The last mutating command or rename failed: the title says "Not saved" until the next one succeeds (UI-only; the engine is untouched).
     var saveFailed = false
     var exportURL: URL?
     var tableEditing = false
@@ -60,7 +60,7 @@ import UIKit
     var slideMultiselect = false
     var reviewResult: DeckValue = .null
     var reviewKind = ""
-    /// The engine asked for the format pane: DeckScreen opens Aa (phone) or Home (ribbon).
+    /// The engine asked for the format pane: DeckScreen opens the Format panel (phone) or Home (ribbon).
     var formatRequests = 0
 
     // MARK: The shell (SlidesShell)
@@ -101,9 +101,9 @@ import UIKit
     var reviewRequest: String?
     var flowRequest: SlidesRouter.Flow?
     /// The engine's `format.state` for the selection (plan ruling 7): read after every change, so the ribbon and
-    /// the Aa sheet never show a stale selection. A read-only query on a fork; `.null` when it fails.
+    /// the tool panel never show a stale selection. A read-only query on a fork; `.null` when it fails.
     var formatState: DeckValue = .null
-    /// The selection as the ribbon and the Aa sheet show it.
+    /// The selection as the ribbon and the tool panel show it.
     var selectionFormat: SlideSelectionFormat { SlideSelectionFormat.of(state: state, format: formatState) }
 
     /// Ask Senko on the open deck (phase 3): the chat engine's host for it, made when the panel first opens and dropped by
@@ -211,8 +211,8 @@ import UIKit
         askMinimized = false
     }
 
-    /// Takes the panel off screen and leaves its chat as it is (attached, a running message going on): Aa's side panel
-    /// needs the room beside the canvas. `openAsk` brings it back on the same chat.
+    /// Takes the panel off screen and leaves its chat as it is (attached, a running message going on): the tool panel needs
+    /// the room beside the canvas. `openAsk` brings it back on the same chat.
     func hideAsk() {
         askOpen = false
         askMinimized = false
@@ -230,10 +230,6 @@ import UIKit
         askMinimized = false
         askWorking = false
     }
-
-    /// Done (and Back) can close the deck: no task runs, or Ask Senko holds it (back() stops Ask, waits for the squash,
-    /// then closes; plan ruling 4).
-    var canClose: Bool { !busy || askHolding }
 
     /// Stops Ask's running message (the chat detaches, so the message ends `.stopped`) and waits, up to `bound`, until the
     /// host has squashed it into one step and let go of the deck. The host lets go last in its `endMessage`, after the
@@ -262,13 +258,11 @@ import UIKit
     /// batch, text save, import or rename), so its outcome sets "Not saved" (Android: `task(mutating = true)`; final
     /// review M1). Reads (open, refresh, queries) leave it alone.
     /// `panes` false leaves the engine's pane requests unanswered: the caller opens its own sheet (Compare).
-    func perform(mutating: Bool = false, panes: Bool = true, _ work: @escaping @Sendable (DeckWorker) async throws -> DeckSnapshot?) async {
+    /// `last` runs while the model is still busy: what belongs to the task, for whoever waits for the model.
+    func perform(mutating: Bool = false, panes: Bool = true, last: () async -> Void = {}, _ work: @escaping @Sendable (DeckWorker) async throws -> DeckSnapshot?) async {
         guard !busy else { return }
         busy = true
-        defer {
-            busy = false
-            if mutating { saveFailed = error != nil }
-        }
+        defer { busy = false }
         do {
             if let next = try await work(worker) { try await publish(next) }
             projects = try await worker.list()
@@ -287,6 +281,8 @@ import UIKit
                 }}
             }
         } catch { self.error = error.localizedDescription }
+        if mutating { saveFailed = error != nil }
+        await last()
     }
     /// Publishes a snapshot the editor got from the worker (`perform` and Ask Senko's `askStep`): its format state, media
     /// (flushing a reset and restarting audio as needed), title and the open review's result.
@@ -363,8 +359,12 @@ import UIKit
         if let cell = textRequest["cell"] { params["cell"] = cell }
         if let format { params["format"] = .object(["id":.string(format),"params":.object(on.map { ["on": .bool($0)] } ?? [:])]) }
         let request = DeckValue.object(params), expected = textDraft["revision"].number, projectID=snapshot?.projectID
-        await perform(mutating: true) { try await $0.nativeText(request, expected: expected, projectID:projectID) }
-        if error == nil { do { textDraft = try await worker.query("ui.textDraft", textRequest, projectID:snapshot?.projectID) } catch { self.error = error.localizedDescription } }
+        // The draft is read before the model is free: the next save needs its revision.
+        await perform(mutating: true, last: {
+            guard self.error == nil else { return }
+            do { self.textDraft = try await self.worker.query("ui.textDraft", self.textRequest, projectID: self.snapshot?.projectID) }
+            catch { self.error = error.localizedDescription }
+        }) { try await $0.nativeText(request, expected: expected, projectID:projectID) }
     }
     /// The text editor's caret crossed into another paragraph with no text change: send the selection, so `format.state`
     /// has that paragraph's Bullets and Numbering (B/I/U/S come from the text view itself, with no engine call). A save
@@ -549,8 +549,14 @@ import UIKit
             error = nil
         } catch { self.error = error.localizedDescription; presenting = false }
     }
-    func saveRehearsal() async {
-        let timings = rehearsalTimings; rehearsalTimings = []
+    /// Keeps the rehearsal's timings. They are taken at once: the question that asks for them clears `rehearsalTimings` as it
+    /// closes, before the save starts.
+    func keepRehearsal() {
+        let timings = rehearsalTimings
+        rehearsalTimings = []
+        Task { if await whenFree() { await saveRehearsal(timings) } }
+    }
+    func saveRehearsal(_ timings: [DeckValue]) async {
         await batch(timings.map { .object(["id": .string("transition.timing"), "params": .object(["index": $0["index"], "after": $0["ms"], "onClick": .bool(true)])]) })
     }
     func interruptPlayback() async {

@@ -33,8 +33,8 @@ extension DeckModel {
     /// Play: a tap plays from the current slide; holding it offers the start, rehearsing and the custom shows.
     var shellAction: OfficeShellAction {
         var menu = [
-            OfficeMenuRow(id: "playFromStart", title: "Play from Start", symbol: "backward.end") { [weak self] in self?.play() },
-            OfficeMenuRow(id: "rehearse", title: "Rehearse Timings", symbol: "stopwatch") { [weak self] in
+            OfficeMenuRow(id: "playFromStart", title: LocalizedStringKey("Play from Start"), symbol: "backward.end") { [weak self] in self?.play() },
+            OfficeMenuRow(id: "rehearse", title: LocalizedStringKey("Rehearse Timings"), symbol: "stopwatch") { [weak self] in
                 self?.play(params: ["rehearse": .bool(true)])
             },
         ]
@@ -72,7 +72,7 @@ extension DeckModel {
             view: viewRows,
             find: { [weak self] in self?.flowRequest = .find },
             appSection: OfficeMenuSection(title: "Review", rows: reviewRows),
-            info: shellInfo,
+            info: { [weak self] in self?.shellInfo ?? [] },
             preferences: { [weak self] in self?.whenAvailable { await self?.loadPreferences() } },
             about: { [weak self] in self?.showingAbout = true },
             delete: { [weak self] in self?.whenAvailable { self?.confirmingDelete = true } })
@@ -83,11 +83,11 @@ extension DeckModel {
         let formats: [(String, LocalizedStringKey, String)] = [
             ("pdf", "PDF", "doc.richtext"), ("png", "Images", "photo.on.rectangle"),
             ("potx", "PowerPoint Template (.potx)", "rectangle.on.rectangle"), ("ppsx", "PowerPoint Show (.ppsx)", "play.rectangle"),
-            ("deckcraft", "Slides File (.deckcraft)", "doc"), ("jpeg", "JPEG Images", "photo"), ("outline", "Text Outline", "list.bullet.indent"),
+            ("deckcraft", "Slides File (.deckcraft)", "doc"), ("jpeg", "JPEG Images", "photo"), ("outline", LocalizedStringKey("Text Outline"), "list.bullet.indent"),
         ]
         return formats.map { format, title, symbol in
             OfficeMenuRow(id: format, title: title, symbol: symbol) { [weak self] in self?.share(format) }
-        } + [OfficeMenuRow(id: "exportOptions", title: "Export Options and Print…", symbol: "slider.horizontal.3") { [weak self] in
+        } + [OfficeMenuRow(id: "exportOptions", title: LocalizedStringKey("Export Options and Print…"), symbol: "slider.horizontal.3") { [weak self] in
             self?.whenAvailable { self?.exportOptions = true }
         }]
     }
@@ -115,7 +115,7 @@ extension DeckModel {
             OfficeMenuRow(id: id, title: title, symbol: symbol, isOn: self[keyPath: value]) { [weak self] in self?[keyPath: value].toggle() }
         }
         let fit = isUnfitted && showsCanvas
-            ? [OfficeMenuRow(id: "fit", title: "Fit to Window", symbol: "arrow.down.right.and.arrow.up.left") { [weak self] in self?.fitSlide() }] : []
+            ? [OfficeMenuRow(id: "fit", title: LocalizedStringKey("Fit to Window"), symbol: "arrow.down.right.and.arrow.up.left") { [weak self] in self?.fitSlide() }] : []
         return fit + [
             mode("normal", "Normal (view)", "rectangle", "Normal"),
             mode("outlineView", "Outline", "list.bullet.indent", "Outline"),
@@ -125,9 +125,9 @@ extension DeckModel {
             toggle("gridlines", "Gridlines", "grid", \.gridlines),
             toggle("guides", "Guides", "ruler", \.guides),
             toggle("ruler", "Ruler", "pencil.and.ruler", \.ruler),
-            toggle("grayscale", "Grayscale slides", "circle.lefthalf.filled", \.grayscale),
-            toggle("notes", "Speaker notes", "text.bubble", \.showNotes),
-            toggle("objects", "Object list", "square.3.layers.3d", \.showObjects),
+            toggle("grayscale", LocalizedStringKey("Grayscale slides"), "circle.lefthalf.filled", \.grayscale),
+            toggle("notes", LocalizedStringKey("Speaker notes"), "text.bubble", \.showNotes),
+            toggle("objects", LocalizedStringKey("Object list"), "square.3.layers.3d", \.showObjects),
         ]
     }
 
@@ -187,20 +187,11 @@ extension DeckModel {
     }
 
     /// The presentation as a PDF, for the print panel; nil when it failed, which the banner says.
-    func printablePDF() async -> Data? {
+    func makePDF() async -> Data? {
         guard let url = await exported("pdf") else { return nil }
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         do {
-            let data = try Data(contentsOf: url)
-            guard UIPrintInteractionController.isPrintingAvailable else {
-                error = AppLocalized("Printing isn't available on this device.")
-                return nil
-            }
-            guard UIPrintInteractionController.canPrint(data) else {
-                error = AppLocalized("The PDF can't be printed.")
-                return nil
-            }
-            return data
+            return try Data(contentsOf: url)
         } catch {
             self.error = error.localizedDescription
             return nil

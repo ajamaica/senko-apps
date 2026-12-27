@@ -1,13 +1,13 @@
 import Foundation
 
-/// The Aa sheet's tabs (spec §4.3): by selection, text/shape → Text · Shape · Arrange; table → Table · Text;
+/// The tool panel's tabs (spec §4.3): by selection, text/shape → Text · Shape · Arrange; table → Table · Text;
 /// picture → Picture · Arrange; chart → Chart · Arrange; nothing → Slide · Design · Animate.
 enum SlidesFormatTab: String, CaseIterable, Hashable {
     case text, shape, arrange, table, picture, chart, slide, design, animate
 
     var id: String { "slides.format.tab." + rawValue }
 
-    /// The Aa tab for a ribbon tab when a window turns narrow (spec §4.1); nil where Aa has no such tab.
+    /// The panel's tab for a ribbon tab when a window turns narrow (spec §4.1); nil where the panel has no such tab.
     init?(carrying ribbon: SlideRibbon.Tab) {
         switch ribbon {
         case .home: self = .text
@@ -28,8 +28,8 @@ enum SlidesFormatTab: String, CaseIterable, Hashable {
     }
 }
 
-/// The selection as the ribbon and the Aa sheet show it (spec §6): its kind, the context tab it opens, the
-/// Aa tabs, and the text state from the engine's `format.state` (read only for text, shapes and tables) and the
+/// The selection as the ribbon and the tool panel show it (spec §6): its kind, the context tab it opens, the
+/// panel's tabs, and the text state from the engine's `format.state` (read only for text, shapes and tables) and the
 /// one selected shape's solid fill. Unknown values stay nil (a neutral control), never a guess. Pure; pinned by
 /// src/shared/decks/ui/selection-cases.json. Android twin: decks/office/SlideSelectionFormat.kt.
 struct SlideSelectionFormat: Equatable {
@@ -74,7 +74,7 @@ struct SlideSelectionFormat: Equatable {
         }
     }
 
-    /// The Aa tab a new opening starts on: Text while editing text, else the first.
+    /// The panel's tab a new opening starts on: Text while editing text, else the first.
     var phoneTab: SlidesFormatTab { editingText && phoneTabs.contains(.text) ? .text : phoneTabs[0] }
 
     private static let aligns: [String: Align] = ["l": .left, "ctr": .center, "r": .right, "just": .justify]

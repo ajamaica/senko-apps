@@ -28,7 +28,8 @@ struct OfficeDocumentMenu {
     var view: [OfficeMenuRow] = []
     var find: (() -> Void)?
     var appSection: OfficeMenuSection?
-    var info: [(label: LocalizedStringKey, value: String)] = []
+    /// Info's lines; read only while the row is open, as they take the file's date and size from disk.
+    var info: (() -> [(label: LocalizedStringKey, value: String)])?
     var preferences: (() -> Void)?
     var about: (() -> Void)?
     var delete: () -> Void

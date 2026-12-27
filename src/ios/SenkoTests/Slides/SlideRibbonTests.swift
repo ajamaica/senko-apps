@@ -72,7 +72,6 @@ final class SlideRibbonTests: XCTestCase {
             XCTAssertEqual(SlideRibbon.phoneRows(tab).map { $0.map(\.rawValue) }, c["phone"][tab.rawValue].array.map { $0.array.map(\.text) }, "\(tab)")
         }
         XCTAssertEqual(SlideRibbon.insertGrid.map(\.rawValue), c["insertGrid"].array.map(\.text))
-        XCTAssertEqual(SlideRibbon.phoneMenu.map(\.rawValue), c["phoneMenu"].array.map(\.text))
         XCTAssertEqual(SlideRibbon.arrangeItems.map(\.id), c["arrangeItems"].array.map { $0["id"].text })
         XCTAssertEqual(SlideRibbon.arrangeItems.map(\.command), c["arrangeItems"].array.map { $0["command"].text })
         XCTAssertEqual(SlideRibbon.nativeIDs, Set(c["native"].array.map(\.text)))
@@ -139,12 +138,13 @@ final class SlideRibbonTests: XCTestCase {
         XCTAssertTrue(ribbon.isSubset(of: more))
     }
 
-    /// Final review I1: a phone (no ribbon) reaches every native id through the Aa rows, the + grid or the ⋯ menu.
+    /// Final review I1: a phone (no ribbon) reaches every native id through the tool panels or the Document menu (Find, Review).
     func testEveryNativeIdIsReachableOnAPhone() {
-        let phone = SlidesFormatTab.allCases.flatMap { SlideRibbon.phoneRows($0).joined() } + SlideRibbon.insertGrid + SlideRibbon.phoneMenu
+        let menu: [SlideRibbon.Tool] = [.find, .showComments, .spelling, .accessibility, .compare]
+        let phone = SlidesFormatTab.allCases.flatMap { SlideRibbon.phoneRows($0).joined() } + SlideRibbon.insertGrid + menu
         XCTAssertEqual(Set(phone.flatMap(\.native)), SlideRibbon.nativeIDs)
         // Find and Replace and Compare open their own sheets; the rest open the review sheet.
-        XCTAssertEqual(SlideRibbon.phoneMenu.map(\.action), [.find, .review, .review, .review, .compare])
+        XCTAssertEqual(menu.map(\.action), [.find, .review, .review, .review, .compare])
     }
 
     func testMoreToolsSearchEntriesAndForms() throws {

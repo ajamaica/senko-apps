@@ -70,9 +70,10 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertNotNil(menu.find)
         XCTAssertNil(menu.preferences)
         XCTAssertNil(menu.about)
-        XCTAssertEqual(menu.info.count, 3, "sheets, modified, size")
-        XCTAssertEqual(menu.info.first?.value, "1")
-        XCTAssertTrue(menu.info.allSatisfy { !$0.value.isEmpty })
+        let info = try XCTUnwrap(menu.info)()
+        XCTAssertEqual(info.count, 3, "sheets, modified, size")
+        XCTAssertEqual(info.first?.value, "1")
+        XCTAssertTrue(info.allSatisfy { !$0.value.isEmpty })
         menu.share?()
         menu.export.first?.action()
         menu.print?()
@@ -169,6 +170,18 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertEqual(model.findQuery, "")
     }
 
+    /// A search the engine couldn't run is not a search that found nothing.
+    func testAFailedSearchSaysSo() async throws {
+        let model = try await open()
+        await model.setCell(try cellAt("A1"), sheet: 0, input: "apple")
+        menu(model).find?()
+        model.findQuery = "apple"
+        try await model.engine.close()
+        await model.find(forward: true)
+        XCTAssertNotEqual(model.findStatus, "0 matches")
+        XCTAssertNotNil(model.errorMessage)
+    }
+
     // MARK: While Ask Senko holds the sheet
 
     /// Delete and Gridlines say why nothing happens.
@@ -211,6 +224,55 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertTrue(closed)
         XCTAssertEqual(model.title, "Budget")
         XCTAssertTrue(FileManager.default.fileExists(atPath: model.url.path))
+    }
+
+    // Export, Print and Copy while Ask Senko holds the sheet: a note says why nothing happens.
+
+    func testExportSaysSenkoIsWorking() async throws {
+        let model = try await open()
+        XCTAssertTrue(model.holdForAsk(self))
+        SenkoPassingNote.show("Other", systemImage: "info.circle")
+        var asked = 0
+        let menu = menu(model, exportPDF: { asked += 1; model.requestPDF(.export) })
+        try XCTUnwrap(menu.export.first).action()
+        XCTAssertEqual(SenkoPassingNote.currentText, OfficeEditorModel.askBusyMessage)
+        XCTAssertEqual(asked, 0)
+        XCTAssertNil(model.pdfRequest)
+        model.releaseAsk(self)
+        try XCTUnwrap(menu.export.first).action()
+        XCTAssertEqual(asked, 1)
+        XCTAssertNotNil(model.pdfRequest, "and once Senko is done it asks for the options")
+    }
+
+    func testPrintSaysSenkoIsWorking() async throws {
+        let model = try await open()
+        XCTAssertTrue(model.holdForAsk(self))
+        SenkoPassingNote.show("Other", systemImage: "info.circle")
+        var asked = 0
+        let menu = menu(model, print: { asked += 1; model.requestPDF(.print) })
+        try XCTUnwrap(menu.print)()
+        XCTAssertEqual(SenkoPassingNote.currentText, OfficeEditorModel.askBusyMessage)
+        XCTAssertEqual(asked, 0)
+        XCTAssertNil(model.pdfRequest)
+        model.releaseAsk(self)
+        try XCTUnwrap(menu.print)()
+        XCTAssertEqual(asked, 1)
+        XCTAssertNotNil(model.pdfRequest)
+    }
+
+    func testCopySaysSenkoIsWorking() async throws {
+        let model = try await open()
+        XCTAssertTrue(model.holdForAsk(self))
+        SenkoPassingNote.show("Other", systemImage: "info.circle")
+        let folder = model.url.deletingLastPathComponent().path
+        let files = try FileManager.default.contentsOfDirectory(atPath: folder).sorted()
+        let copied = await model.duplicateDocument()
+        XCTAssertNil(copied)
+        XCTAssertEqual(SenkoPassingNote.currentText, OfficeEditorModel.askBusyMessage)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder).sorted(), files, "no copy")
+        model.releaseAsk(self)
+        let later = await model.duplicateDocument()
+        XCTAssertNotNil(later)
     }
 
     /// "Open in new window" reads the file before the editor closes: a waiting rename goes first, so closing doesn't move it.
