@@ -32,6 +32,104 @@ final class StyleComponentTests: XCTestCase {
         return result
     }
 
+    /// Whether anything in `view` draws the press pattern.
+    private func drawsPress<V: View>(_ view: V) -> Bool { isSet(SenkoPressAppliedKey.self, by: view) }
+
+    /// Whether anything in `view` sets the flag `key`.
+    private func isSet<V: View, K: PreferenceKey>(_ key: K.Type, by view: V) -> Bool where K.Value == Bool {
+        var applied = false
+        let probe = view.frame(width: 320).onPreferenceChange(key) { applied = $0 }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        let controller = UIHostingController(rootView: probe)
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        return applied
+    }
+
+    func testPressPatternIsOnEveryButtonTheSpecNames() {
+        func button() -> some View { Button {} label: { Label("Save", systemImage: "checkmark") } }
+        XCTAssertTrue(drawsPress(button().buttonStyle(.senko(.primary))), "primary")
+        XCTAssertTrue(drawsPress(button().buttonStyle(.senko(.secondary))), "secondary")
+        XCTAssertTrue(drawsPress(button().buttonStyle(.senko(.destructive))), "destructive")
+        XCTAssertTrue(drawsPress(SenkoCircleButton("plus", label: "Add") {}), "circle")
+        XCTAssertTrue(drawsPress(SenkoCircleButton("play.fill", spoken: Text(verbatim: "Play"), filled: true) {}), "filled circle")
+        XCTAssertTrue(drawsPress(SenkoCloseButton {}), "close")
+        XCTAssertTrue(drawsPress(SenkoChip("Add an event", systemImage: "calendar", isSelected: false) {}), "icon chip")
+        XCTAssertTrue(drawsPress(SenkoChip(value: "20%", isSelected: false) {}), "value chip")
+        XCTAssertTrue(drawsPress(SenkoChip(status: Text(verbatim: "Ready"), systemImage: "checkmark") {}), "status chip")
+        XCTAssertTrue(drawsPress(button().buttonStyle(SenkoChipButtonStyle())), "chip button style")
+        XCTAssertTrue(drawsPress(button().buttonStyle(SenkoEntryButtonStyle())), "entry")
+    }
+
+    func testPressPatternIsNotOnIconButtonsOrRows() {
+        XCTAssertFalse(drawsPress(SenkoIconButton("star", label: "Favourite") {}), "icon button")
+        XCTAssertFalse(drawsPress(SenkoChoiceRow("Save", isSelected: true) {}), "choice row")
+    }
+
+    /// Half of a joined control is a bare glyph on a shared surface, and a circle in the side rail is the rail's glass:
+    /// neither presses. Only a circle that draws its own surface does.
+    func testPressPatternIsOnlyOnACircleThatDrawsItsOwnSurface() {
+        func circle() -> some View { SenkoCircleButton("plus", label: "Add") {} }
+        func close() -> some View { SenkoCloseButton {} }
+        XCTAssertTrue(drawsPress(circle()), "circle")
+        XCTAssertTrue(drawsPress(close()), "close")
+        XCTAssertFalse(drawsPress(circle().environment(\.isInJoinedControl, true)), "circle, joined")
+        XCTAssertFalse(drawsPress(close().environment(\.isInJoinedControl, true)), "close, joined")
+        XCTAssertFalse(drawsPress(circle().environment(\.isInSideRail, true)), "circle, side rail")
+        XCTAssertFalse(drawsPress(close().environment(\.isInSideRail, true)), "close, side rail")
+    }
+
+    /// The ✕ of a sheet's bar is a circle built by hand, and presses as the circle button does.
+    func testSheetClosePresses() {
+        XCTAssertTrue(drawsPress(NavigationStack { Color.clear.senkoSheetClose(usesRail: false) {} }))
+    }
+
+    private final class PressModel: ObservableObject {
+        @Published var isPressed = true
+        /// The animation each update of the control's own content ran with; nil where it lands at once.
+        var animations: [Animation?] = []
+    }
+
+    /// A control that turns wider in the same update as its press ends, as a button whose tap changes its label does.
+    private struct PressProbe: View {
+        @ObservedObject var model: PressModel
+        var body: some View {
+            SenkoColor.ink.frame(width: model.isPressed ? 60 : 160, height: 40)
+                .transaction { model.animations.append($0.animation) }
+                .senkoPress(model.isPressed)
+        }
+    }
+
+    /// The press animates its own scale and fade; a change of the control's size in the same update lands at once.
+    func testPressDoesNotAnimateTheControlsOwnSize() throws {
+        let model = PressModel()
+        _ = try hostInScene(PressProbe(model: model), size: CGSize(width: 200, height: 60))
+        model.animations = []
+        model.isPressed = false
+        poll { !model.animations.isEmpty }
+        XCTAssertFalse(model.animations.isEmpty, "the content was updated")
+        XCTAssertEqual(model.animations.compactMap { $0 }, [], "the content's own animations")
+    }
+
+    /// The press style stands in for `.plain`, so at rest, enabled or disabled, it draws what `.plain` drew.
+    func testPressButtonStyleDrawsAsPlainAtRest() throws {
+        func render<S: ButtonStyle>(_ style: S, enabled: Bool) throws -> Data {
+            try render(Button {} label: { SenkoColor.ink.frame(width: 20, height: 20) }.buttonStyle(style), enabled: enabled)
+        }
+        func render<V: View>(_ view: V, enabled: Bool) throws -> Data {
+            let renderer = ImageRenderer(content: view.disabled(!enabled).environment(\.colorScheme, .light))
+            renderer.scale = 2
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        for enabled in [true, false] {
+            let plain = Button {} label: { SenkoColor.ink.frame(width: 20, height: 20) }.buttonStyle(.plain)
+            XCTAssertEqual(try render(SenkoPressButtonStyle(), enabled: enabled), try render(plain, enabled: enabled),
+                           "enabled \(enabled)")
+        }
+    }
+
     /// Hosted unit tests don't start XCUITest's accessibility automation; without it SwiftUI exposes no accessibility
     /// nodes (the same private API and pattern as CodeLayoutTests and SlidesHosting; tests only). Restored at teardown.
     private func exposeAccessibility() throws {
@@ -464,6 +562,59 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertEqual(two.height, one.height, accuracy: 0.5)
     }
 
+    func testCountBadgeUsesTheRollingCount() {
+        XCTAssertTrue(isSet(SenkoRollingCountKey.self, by: SenkoBadge(count: 3)))
+        XCTAssertFalse(isSet(SenkoRollingCountKey.self, by: SenkoBadge(verbatim: "3", tone: .error)))
+    }
+
+    private struct BadgeProbe: View {
+        @ObservedObject var model: CountModel
+        var body: some View { SenkoBadge(count: model.value) }
+    }
+
+    /// Changes that interrupt a roll still end on the last number, with the capsule wide enough for it.
+    func testCountBadgeShowsItsNumberAfterAChange() throws {
+        try exposeAccessibility()
+        let model = CountModel()
+        model.value = 9
+        let controller = host(BadgeProbe(model: model))
+        let offered = UIView.layoutFittingExpandedSize
+        let nine = controller.sizeThatFits(in: offered).width
+        model.value = 10
+        spin(SenkoMotion.standard / 2)
+        model.value = 100
+        spin(0.5)
+        controller.view.layoutIfNeeded()
+        XCTAssertTrue(waitForLabel("100", in: controller.view).contains("100"))
+        XCTAssertGreaterThan(controller.sizeThatFits(in: offered).width, nine)
+    }
+
+    /// The number that left is not read along with the one that arrived.
+    func testCountBadgeReadsOnlyTheCurrentNumber() throws {
+        try exposeAccessibility()
+        let model = CountModel()
+        model.value = 9
+        let controller = host(BadgeProbe(model: model))
+        model.value = 10
+        _ = waitForLabel("10", in: controller.view)
+        spin(0.5)
+        XCTAssertEqual(labels(in: controller.view), ["10"])
+    }
+
+    /// A settled count takes the room its plain text would: rolling adds none.
+    func testSettledCountBadgeIsTheSizeOfItsPlainText() {
+        for size in [DynamicTypeSize.large, .accessibility5] {
+            for count in [3, 10, 100] {
+                let plain = Text(count, format: .number).senkoType(.micro, emphasis: true).monospacedDigit().lineLimit(1)
+                    .padding(.horizontal, SenkoSpace.s4)
+                    .frame(minWidth: SenkoBadge.countMinSide, minHeight: SenkoBadge.countMinSide)
+                let expected = fit(plain, size: size), badge = fit(SenkoBadge(count: count), size: size)
+                XCTAssertEqual(badge.width, expected.width, accuracy: 0.5, "\(count) at \(size)")
+                XCTAssertEqual(badge.height, expected.height, accuracy: 0.5, "\(count) at \(size)")
+            }
+        }
+    }
+
     /// At the largest text size the count grows, and the badge stays on its host's top-trailing corner.
     func testCountBadgeStaysOnItsHostsCornerAtTheLargestTextSize() {
         let host = Color.clear.frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
@@ -568,6 +719,143 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertNotEqual(try render(.ember), try render(.ink))
         XCTAssertNotEqual(try render(.error), try render(.muted))
         XCTAssertEqual(fit(SenkoIconButton("xmark", label: "Close", tone: .muted) {}), fit(SenkoIconButton("xmark", label: "Close") {}))
+    }
+
+    /// Selected draws a different look: the filled glyph on a `raised` circle.
+    @MainActor func testSelectedIconButtonDrawsTheFilledGlyphOnARaisedCircle() throws {
+        func render(isSelected: Bool) throws -> CGImage {
+            let renderer = ImageRenderer(content: SenkoIconButton("heart", label: "Like", isSelected: isSelected) {}
+                .environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.cgImage)
+        }
+        let selected = try render(isSelected: true)
+        XCTAssertNotEqual(UIImage(cgImage: selected).pngData(), UIImage(cgImage: try render(isSelected: false)).pngData())
+        // Just inside the circle's leading edge, clear of the glyph.
+        let edge = Int((SenkoControl.hitArea - SenkoControl.Circle.diameter) / 2) + 2
+        let raised = UIColor(SenkoColor.raised).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        XCTAssertTrue(close(try XCTUnwrap(pixel(selected, x: edge, y: selected.height / 2)), raised))
+    }
+
+    /// Both symbol forms keep the outline and filled glyphs stacked, selected or not; a drawn glyph has no pair.
+    @MainActor func testIconButtonSymbolFormsUseTheGlyphSwap() {
+        func swaps(_ view: some View) -> Bool { isSet(SenkoGlyphSwapKey.self, by: view) }
+        for isSelected in [false, true] {
+            XCTAssertTrue(swaps(SenkoIconButton("heart", label: "Like", isSelected: isSelected) {}), "label \(isSelected)")
+            XCTAssertTrue(swaps(SenkoIconButton("heart", spoken: Text(verbatim: "Like"), isSelected: isSelected) {}),
+                          "spoken \(isSelected)")
+        }
+        XCTAssertFalse(swaps(SenkoIconButton(label: Text(verbatim: "3 open tabs")) {} glyph: { Text(verbatim: "3") }), "glyph")
+    }
+
+    private final class SelectionModel: ObservableObject { @Published var isSelected = false }
+
+    private struct SelectionProbe: View {
+        @ObservedObject var model: SelectionModel
+        var body: some View { SenkoIconButton("heart", label: "Like", isSelected: model.isSelected) {} }
+    }
+
+    private func spin(_ seconds: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
+
+    /// Hosts `view` in a window of the app's scene, so its animations run on a real render loop, and returns a
+    /// closure that captures what is on screen.
+    private func capture<V: View>(hosting view: V, size: CGSize) throws -> () -> Data {
+        let controller = try hostInScene(view, size: size)
+        return {
+            UIGraphicsImageRenderer(size: size).pngData { _ in
+                controller.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+            }
+        }
+    }
+
+    /// `view` in a window of the app's scene, where its animations and transitions run to their end.
+    private func hostInScene<V: View>(_ view: V, size: CGSize) throws -> UIViewController {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        let controller = UIHostingController(rootView: view.ignoresSafeArea())
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.layoutIfNeeded()
+        spin(SenkoMotion.standard)
+        return controller
+    }
+
+    /// A selection cleared while its swap is still running leaves the button as if it had never been selected.
+    @MainActor func testIconButtonSelectionChangedTwiceEndsInTheLastState() throws {
+        let size = CGSize(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+        let selected = SelectionModel()
+        selected.isSelected = true
+        let selectedShot = try capture(hosting: SelectionProbe(model: selected), size: size)()
+        let model = SelectionModel()
+        let shot = try capture(hosting: SelectionProbe(model: model), size: size)
+        let never = shot()
+        // Two blank captures would compare equal too.
+        XCTAssertNotEqual(selectedShot, never)
+
+        model.isSelected = true
+        spin(SenkoMotion.quick / 2)
+        model.isSelected = false
+        spin(SenkoMotion.emphasized + SenkoMotion.quick)
+        XCTAssertEqual(shot(), never)
+    }
+
+    private struct ChoiceProbe: View {
+        @ObservedObject var model: SelectionModel
+        var body: some View { SenkoChoiceRow("Save", isSelected: model.isSelected) {} }
+    }
+
+    /// The check's room is reserved, so choosing a row never rewraps its title. This one takes two lines at this
+    /// width, and would take a third if the check took its room only when chosen.
+    func testChoiceRowKeepsItsSizeWhenSelected() {
+        func row(_ isSelected: Bool) -> some View {
+            SenkoChoiceRow("Ask before running a command that changes your files", isSelected: isSelected) {}
+        }
+        XCTAssertEqual(fit(row(true), width: 240), fit(row(false), width: 240))
+    }
+
+    func testChoiceRowSelectedDrawsAnEmberCheckAtTheEnd() throws {
+        let ember = UIColor(SenkoColor.ember).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        func hasEmberAtTheEnd(isSelected: Bool) throws -> Bool {
+            let renderer = ImageRenderer(content: SenkoChoiceRow("Save", isSelected: isSelected) {}
+                .frame(width: 240).environment(\.colorScheme, .light))
+            renderer.scale = 2
+            let image = try XCTUnwrap(renderer.cgImage)
+            return (image.width - 80..<image.width).contains { x in
+                (0..<image.height).contains { y in pixel(image, x: x, y: y).map { close($0, ember) } ?? false }
+            }
+        }
+        XCTAssertTrue(try hasEmberAtTheEnd(isSelected: true))
+        XCTAssertFalse(try hasEmberAtTheEnd(isSelected: false))
+    }
+
+    /// A choice cleared while its check is still drawing leaves the row as if it had never been chosen.
+    @MainActor func testChoiceRowSelectionChangedTwiceEndsUnchecked() throws {
+        let size = CGSize(width: 240, height: SenkoControl.hitArea)
+        let selected = SelectionModel()
+        selected.isSelected = true
+        let selectedShot = try capture(hosting: ChoiceProbe(model: selected), size: size)()
+        let model = SelectionModel()
+        let shot = try capture(hosting: ChoiceProbe(model: model), size: size)
+        let never = shot()
+        // Two blank captures would compare equal too.
+        XCTAssertNotEqual(selectedShot, never)
+
+        model.isSelected = true
+        // The check waits `quick`, then draws for `standard`: this is halfway along the stroke.
+        spin(SenkoMotion.quick + SenkoMotion.standard / 2)
+        model.isSelected = false
+        // Longer than the whole arrival, so a draw that carried on would show.
+        spin(SenkoMotion.emphasized + SenkoMotion.quick)
+        XCTAssertEqual(shot(), never)
+    }
+
+    func testChoiceRowIsOneElementReadAsSelected() throws {
+        try exposeAccessibility()
+        let elements = nodes(in: host(SenkoChoiceRow("Save", isSelected: true) {}, width: 320))
+        XCTAssertEqual(elements.map { $0.accessibilityLabel ?? "" }, ["Save"])
+        XCTAssertEqual(elements.first?.accessibilityTraits.contains(.selected), true)
     }
 
     /// The chip button style: a 48 touch height, and with `fillsWidth` the whole width it is offered.
@@ -1707,6 +1995,115 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertNil(SenkoPassingNote.currentText, "dismiss takes a held note away")
     }
 
+    /// Leaves no note on screen, so that the next one shown arrives as a first note rather than taking the place of
+    /// one an earlier test left up or leaving.
+    private func clearPassingNote() {
+        if let id = SenkoPassingNote.show("Clearing", systemImage: "checkmark", duration: nil) {
+            SenkoPassingNote.dismiss(id)
+        }
+        let deadline = Date().addingTimeInterval(10)
+        while SenkoPassingNote.hostView != nil, Date() < deadline { spin(0.05) }
+    }
+
+    func testPassingNoteEndsAtRestAfterAppearing() throws {
+        clearPassingNote()
+        let id = try XCTUnwrap(SenkoPassingNote.show("Copied", systemImage: "checkmark", duration: nil))
+        defer { SenkoPassingNote.dismiss(id) }
+        let view = try XCTUnwrap(SenkoPassingNote.hostView)
+        XCTAssertNotNil(view.layer.animation(forKey: "transform"), "it rises into place")
+        XCTAssertNotNil(view.layer.animation(forKey: "opacity"), "and fades in")
+        let rising = try XCTUnwrap(view.layer.animation(forKey: "transform") as? CABasicAnimation)
+        let start = try XCTUnwrap(rising.fromValue as? NSValue).caTransform3DValue
+        XCTAssertEqual(start.m42, SenkoMotion.rise, "from below its place")
+        spin(0.5)
+        XCTAssertEqual(SenkoPassingNote.hostTransform, .identity)
+        XCTAssertEqual(view.alpha, 1)
+    }
+
+    func testPassingNoteLeavesOverTheQuickExit() throws {
+        clearPassingNote()
+        let id = try XCTUnwrap(SenkoPassingNote.show("Copied", systemImage: "checkmark", duration: nil))
+        defer { SenkoPassingNote.dismiss(id) }
+        let view = try XCTUnwrap(SenkoPassingNote.hostView)
+        let arriving = try XCTUnwrap(view.layer.animation(forKey: "opacity")).duration
+        XCTAssertEqual(arriving, SenkoMotion.standard, accuracy: 0.001)
+        let deadline = Date().addingTimeInterval(10)
+        while !(view.layer.animationKeys() ?? []).isEmpty, Date() < deadline { spin(0.05) }
+        XCTAssertEqual(view.layer.animationKeys() ?? [], [], "arrived")
+
+        SenkoPassingNote.dismiss(id)
+        let leaving = try XCTUnwrap(view.layer.animation(forKey: "opacity")).duration
+        XCTAssertEqual(leaving, SenkoMotion.quick, accuracy: 0.001)
+        XCTAssertLessThan(leaving, arriving, "it leaves faster than it arrived")
+    }
+
+    /// A note that takes another's place is there at once: a second rise would read as a bounce.
+    func testAReplacingPassingNoteStandsAtRestAtOnce() throws {
+        SenkoPassingNote.show("Pulling", systemImage: "icloud.and.arrow.down", duration: nil)
+        let first = try XCTUnwrap(SenkoPassingNote.hostView)
+        let id = try XCTUnwrap(SenkoPassingNote.show("Pulled", systemImage: "checkmark", duration: nil))
+        defer { SenkoPassingNote.dismiss(id) }
+        let second = try XCTUnwrap(SenkoPassingNote.hostView)
+        XCTAssertNil(first.superview, "the replaced note goes without an exit")
+        XCTAssertEqual(second.layer.animationKeys() ?? [], [])
+        XCTAssertEqual(second.transform, .identity)
+        XCTAssertEqual(second.alpha, 1)
+    }
+
+    /// Taken away while it is still rising, by the caller, by its time or by a replacement, a note leaves nothing on
+    /// screen and does not come back.
+    func testPassingNoteTakenAwayWhileAppearingLeavesNothingBehind() throws {
+        let dismissed = try XCTUnwrap(SenkoPassingNote.show("Dismissed", systemImage: "checkmark", duration: nil))
+        let first = try XCTUnwrap(SenkoPassingNote.hostView)
+        SenkoPassingNote.dismiss(dismissed)
+        spin(0.6)
+        XCTAssertNil(SenkoPassingNote.currentText)
+        XCTAssertNil(SenkoPassingNote.hostView)
+        XCTAssertNil(first.superview)
+
+        SenkoPassingNote.show("Timed", systemImage: "checkmark", duration: .milliseconds(20))
+        let timed = try XCTUnwrap(SenkoPassingNote.hostView)
+        spin(0.6)
+        XCTAssertEqual(SenkoPassingNote.visibleCount, 0)
+        XCTAssertNil(timed.superview)
+
+        SenkoPassingNote.show("Replaced", systemImage: "checkmark", duration: nil)
+        let replaced = try XCTUnwrap(SenkoPassingNote.hostView)
+        let last = try XCTUnwrap(SenkoPassingNote.show("Last", systemImage: "checkmark", duration: nil))
+        SenkoPassingNote.dismiss(last)
+        spin(0.6)
+        XCTAssertEqual(SenkoPassingNote.visibleCount, 0)
+        XCTAssertNil(replaced.superview)
+        XCTAssertNil(SenkoPassingNote.hostView)
+    }
+
+    private final class NoteModel: ObservableObject { @Published var text: String? }
+
+    private struct NoteProbe: View {
+        @ObservedObject var model: NoteModel
+        var body: some View {
+            SenkoInPlacePassingNote(text: $model.text, systemImage: "checkmark", duration: nil,
+                                    identifier: "leaving-note")
+        }
+    }
+
+    /// The note is cleared once it has arrived, and looked for once after it has had time to leave: reading the
+    /// accessibility tree while it is still moving can leave it on screen in a newly started process.
+    func testInPlacePassingNoteGoesWhenItsTextIsCleared() throws {
+        try exposeAccessibility()
+        let model = NoteModel()
+        let controller = try hostInScene(NoteProbe(model: model), size: CGSize(width: 320, height: 400))
+        func isShown() -> Bool { identifiers(in: controller.view).contains("leaving-note") }
+        model.text = "Copied"
+        let deadline = Date().addingTimeInterval(10)
+        while !isShown(), Date() < deadline { spin(0.05) }
+        XCTAssertTrue(isShown(), "shown")
+        spin(SenkoMotion.entrance)
+        model.text = nil
+        spin(1)
+        XCTAssertFalse(isShown(), "gone")
+    }
+
     /// The UIKit twin of a role measures at the size the app draws at: the in-app text size moves it as it moves the
     /// SwiftUI form.
     func testUIFontFollowsTheInAppTextSize() {
@@ -1730,6 +2127,193 @@ final class StyleComponentTests: XCTestCase {
         SenkoPassingNote.dismiss(copied)
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
         XCTAssertNil(SenkoPassingNote.currentText)
+    }
+
+    // MARK: Confirm in place
+
+    private final class ConfirmModel: ObservableObject {
+        @Published var count = 0
+        var presses = 0
+        /// The size the button's capsule was last drawn at.
+        var drawn = CGSize.zero
+    }
+
+    private struct ConfirmProbe: View {
+        @ObservedObject var model: ConfirmModel
+        var word: LocalizedStringResource = "Copied"
+        var duration: TimeInterval = 30
+        var loading = false
+        var body: some View {
+            Button { model.presses += 1 } label: { Label("Copy", systemImage: "doc.on.doc") }
+                .buttonStyle(.senko(.secondary, size: .compact))
+                .senkoLoading(loading)
+                .senkoConfirms(word, count: model.count)
+                .environment(\.senkoConfirmationDuration, duration)
+                .overlayPreferenceValue(SenkoActionDrawnKey.self) { anchor in
+                    GeometryReader { proxy in
+                        Color.clear.onChange(of: anchor.map { proxy[$0].size }, initial: true) { _, size in
+                            if let size { model.drawn = size }
+                        }
+                    }
+                }
+        }
+    }
+
+    private struct ConfirmIconProbe: View {
+        @ObservedObject var model: ConfirmModel
+        var isSelected = false
+        var duration: TimeInterval = 30
+        var body: some View {
+            SenkoIconButton("heart", label: "Copy", isSelected: isSelected) {}
+                .senkoConfirms("Copied", count: model.count)
+                .environment(\.senkoConfirmationDuration, duration)
+        }
+    }
+
+    /// Runs the run loop in short steps until `done` or `limit` seconds pass, so a state that only shows briefly is seen.
+    private func poll(_ limit: TimeInterval = 5, until done: () -> Bool) {
+        let end = Date().addingTimeInterval(limit)
+        while !done() && Date() < end { spin(0.02) }
+    }
+
+    func testConfirmedActionButtonShowsTheWordAndReturns() throws {
+        try exposeAccessibility()
+        let model = ConfirmModel()
+        let controller = host(ConfirmProbe(model: model, duration: 1))
+        XCTAssertEqual(waitForLabel("Copy", in: controller.view), ["Copy"], "only the caller's label is read while idle")
+        model.count += 1
+        var found: [String] = []
+        poll { found = labels(in: controller.view); return found.contains("Copied") }
+        XCTAssertEqual(found, ["Copied"])
+        poll(15) { found = labels(in: controller.view); return found == ["Copy"] }
+        XCTAssertEqual(found, ["Copy"])
+    }
+
+    /// The button draws, and announces, the one string `SenkoConfirmation.resolve` returns: the app's own lookup, in the
+    /// app's language. The announcement cannot be observed here, so the drawn word is checked against that function.
+    func testConfirmationWordIsTheSameResolvedStringItDraws() throws {
+        try exposeAccessibility()
+        let german = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj").flatMap(Bundle.init(path:)))
+        let saved = Bundle.main.languageBundle
+        Bundle.main.languageBundle = german
+        addTeardownBlock { Bundle.main.languageBundle = saved }
+        let resolved = SenkoConfirmation.resolve("Copied")
+        XCTAssertEqual(resolved, "Kopiert")
+        let model = ConfirmModel()
+        let controller = host(ConfirmProbe(model: model))
+        model.count += 1
+        XCTAssertEqual(waitForLabel(resolved, in: controller.view), [resolved])
+    }
+
+    func testConfirmedActionButtonKeepsOneWidth() throws {
+        try exposeAccessibility()
+        for size in [DynamicTypeSize.large, .accessibility5] {
+            func longest() -> some View {
+                Button {} label: { Label("Kopiert in die Zwischenablage", systemImage: "checkmark") }
+                    .buttonStyle(.senko(.secondary, size: .compact))
+            }
+            let expected = fit(longest(), width: 320, size: size)
+            let model = ConfirmModel()
+            let probe = ConfirmProbe(model: model, word: "Kopiert in die Zwischenablage")
+            let controller = host(probe.environment(\.dynamicTypeSize, size))
+            XCTAssertEqual(fit(probe, width: 320, size: size), expected, "idle, \(size)")
+            let idle = model.drawn
+            let offered = CGSize(width: 320, height: UIView.layoutFittingExpandedSize.height)
+            XCTAssertEqual(idle.width, expected.width, accuracy: 0.5, "idle, \(size)")
+            // The window's controller counts its safe area, so it is compared with itself.
+            let idleHosted = controller.sizeThatFits(in: offered)
+            model.count += 1
+            XCTAssertTrue(waitForLabel("Kopiert", in: controller.view).contains("Kopiert in die Zwischenablage"), "\(size)")
+            XCTAssertEqual(model.drawn, idle, "confirmed, \(size)")
+            XCTAssertEqual(controller.sizeThatFits(in: offered), idleHosted, "confirmed, \(size)")
+        }
+    }
+
+    /// A second rise while the word shows leaves the first confirmation's end where it was.
+    func testASecondConfirmationWhileShowingDoesNotRestart() throws {
+        try exposeAccessibility()
+        let duration: TimeInterval = 3
+        let model = ConfirmModel()
+        let controller = host(ConfirmProbe(model: model, duration: duration))
+        _ = waitForLabel("Copy", in: controller.view)
+        let firstRise = Date()
+        model.count += 1
+        var found: [String] = []
+        poll { found = labels(in: controller.view); return found == ["Copied"] }
+        XCTAssertEqual(found, ["Copied"])
+        // The first confirmation ends at most `duration` from here.
+        spin(2)
+        let secondRise = Date()
+        model.count += 1
+        spin(0.02)
+        // A host slow enough to end the first confirmation before the second rise would rightly start another.
+        try XCTSkipIf(Date().timeIntervalSince(firstRise) >= duration, "the host is too slow to raise the count twice in time")
+        poll(15) { found = labels(in: controller.view); return found == ["Copy"] }
+        XCTAssertEqual(found, ["Copy"])
+        // A restarted confirmation could not end before `duration` after the second rise. The first one's end is 2 s
+        // before that, which leaves a slow host 1.5 s to show it.
+        XCTAssertLessThan(Date().timeIntervalSince(secondRise), duration - 0.5)
+    }
+
+    func testConfirmedActionButtonStillRunsItsAction() throws {
+        try exposeAccessibility()
+        let model = ConfirmModel()
+        let controller = host(ConfirmProbe(model: model))
+        _ = waitForLabel("Copy", in: controller.view)
+        model.count += 1
+        _ = waitForLabel("Copied", in: controller.view)
+        for _ in 0..<2 {
+            let element = try XCTUnwrap(elements(in: controller.view).first { $0.accessibilityLabel == "Copied" })
+            XCTAssertFalse(element.accessibilityTraits.contains(.notEnabled))
+            _ = element.accessibilityActivate()
+            spin(0.3)
+        }
+        XCTAssertEqual(model.presses, 2)
+    }
+
+    func testConfirmedIconButtonSwapsToACheckAndKeepsItsLabel() throws {
+        try exposeAccessibility()
+        let model = ConfirmModel()
+        let controller = host(ConfirmIconProbe(model: model))
+        XCTAssertEqual(waitForLabel("Copy", in: controller.view), ["Copy"])
+        let side = CGSize(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+        let drawnModel = ConfirmModel()
+        let shot = try capture(hosting: ConfirmIconProbe(model: drawnModel), size: side)
+        let idle = shot()
+        model.count += 1
+        drawnModel.count += 1
+        spin(SenkoMotion.emphasized + SenkoMotion.quick)
+        XCTAssertNotEqual(shot(), idle)
+        XCTAssertEqual(labels(in: controller.view), ["Copy"])
+    }
+
+    /// The check gives way to the glyph of the current selection.
+    func testConfirmedSelectedIconButtonReturnsToItsSelectedGlyph() throws {
+        let side = CGSize(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+        // One that stays confirmed shows that the check is drawn over the selection at all.
+        let held = ConfirmModel()
+        let heldShot = try capture(hosting: ConfirmIconProbe(model: held, isSelected: true), size: side)
+        let heldSelected = heldShot()
+        held.count += 1
+        spin(SenkoMotion.emphasized + SenkoMotion.quick)
+        XCTAssertNotEqual(heldShot(), heldSelected, "the check is drawn")
+
+        let model = ConfirmModel()
+        let shot = try capture(hosting: ConfirmIconProbe(model: model, isSelected: true, duration: 0.3), size: side)
+        let selected = shot()
+        model.count += 1
+        spin(0.3 + 2 * SenkoMotion.emphasized)
+        XCTAssertEqual(shot(), selected)
+    }
+
+    func testLoadingWinsOverConfirmed() throws {
+        try exposeAccessibility()
+        let model = ConfirmModel()
+        let controller = host(ConfirmProbe(model: model, loading: true))
+        model.count += 1
+        let found = waitForLabel("In progress", in: controller.view)
+        XCTAssertTrue(found.contains { $0.contains("In progress") }, "the spinner is drawn: \(found)")
+        XCTAssertFalse(found.contains { $0.contains("Copied") }, "\(found)")
     }
 
     func testRightToLeftMirrorsLabelOrder() {

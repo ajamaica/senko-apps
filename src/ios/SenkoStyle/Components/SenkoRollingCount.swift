@@ -10,6 +10,14 @@ extension SenkoMotion {
     }
 }
 
+#if DEBUG
+/// Set by any view that draws a rolling count, for tests (a resting render looks the same without it).
+struct SenkoRollingCountKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+#endif
+
 /// A whole number in the locale's digits that rolls to its new value, in the caller's font and colour. The digits
 /// are monospaced, so the ones that stay do not shift. Under Reduce Motion the number is replaced at once.
 struct SenkoRollingCount: View {
@@ -25,5 +33,8 @@ struct SenkoRollingCount: View {
             .monospacedDigit()
             .contentTransition(.numericText(value: Double(value)))
             .senkoAnimation(.standard, value: value)
+            #if DEBUG
+            .transformPreference(SenkoRollingCountKey.self) { $0 = true }
+            #endif
     }
 }

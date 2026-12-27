@@ -202,7 +202,7 @@ private struct SenkoSheetCloseButton: ViewModifier {
 
     @ViewBuilder private var button: some View {
         let close = Button(action: action) { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel(label)
+            .buttonStyle(.senkoCircle).accessibilityLabel(label)
             #if targetEnvironment(macCatalyst)
             .keyboardShortcut(.escape, modifiers: [])
             #endif

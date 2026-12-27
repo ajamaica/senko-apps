@@ -19,9 +19,7 @@ struct SenkoChoiceRow: View {
                     if let detail { Text(detail).senkoType(.footnote).foregroundStyle(SenkoColor.secondary) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if isSelected {
-                    Image(systemName: "checkmark").foregroundStyle(SenkoColor.ember).accessibilityHidden(true)
-                }
+                SenkoDrawnCheck(isOn: isSelected)
             }
             .frame(minHeight: SenkoControl.hitArea)
             .contentShape(Rectangle())

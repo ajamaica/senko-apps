@@ -108,7 +108,7 @@ struct SenkoChip: View {
             .overlay(Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular))
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SenkoPressButtonStyle())
         .opacity(enabled ? 1 : SenkoOpacity.disabled)
     }
 
@@ -129,7 +129,7 @@ struct SenkoChip: View {
                 .frame(minHeight: SenkoControl.hitArea)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SenkoPressButtonStyle())
         .opacity(enabled ? 1 : SenkoOpacity.disabled)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -177,7 +177,7 @@ struct SenkoChip: View {
             .frame(minWidth: SenkoControl.hitArea, minHeight: SenkoControl.hitArea)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SenkoPressButtonStyle())
         .opacity(enabled ? 1 : SenkoOpacity.disabled)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
@@ -224,6 +224,8 @@ private struct SenkoChipButtonBody: View {
             .overlay { chipOutline.strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular) }
             .contentShape(chipOutline)
             .opacity(enabled ? 1 : SenkoOpacity.disabled)
+            // The fill already turns raised while pressed, so the press only shrinks.
+            .senkoPress(configuration.isPressed, dims: false)
     }
 }
 

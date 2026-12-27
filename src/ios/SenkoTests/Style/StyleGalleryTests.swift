@@ -86,7 +86,7 @@ final class StyleGalleryTests: XCTestCase {
     func testGalleryListsEveryMicroAnimation() {
         // The gallery renders one row per case of this same list.
         XCTAssertEqual(StyleGalleryView.microAnimationNames, [
-            "Press", "Icon toggle", "Check mark draws", "Glyph replace", "Count rolls", "Disclosure opens", "Row leaves",
+            "Press", "Icon toggle", "Check mark draws", "Confirm in place", "Glyph replace", "Count rolls", "Disclosure opens", "Row leaves",
             "Staggered entrance", "Settle",
         ])
     }
