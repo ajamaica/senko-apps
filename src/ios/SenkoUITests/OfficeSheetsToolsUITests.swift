@@ -123,19 +123,19 @@ final class OfficeSheetsToolsUITests: XCTestCase {
     @MainActor
     private func wide(_ app: XCUIApplication) -> Bool { any(app, "sheets.ribbon.tab.analyze").exists }
 
-    /// Brings an Analyze control on screen: the ribbon's Analyze tab, or the phone's Data sheet pulled up.
+    /// Brings an Analyze control on screen: the ribbon's Analyze tab, or the Data panel pulled up.
     @MainActor
     private func tool(_ app: XCUIApplication, _ name: String) -> XCUIElement {
         let control = any(app, "sheets.ribbon.\(name)")
         if wide(app) {
             any(app, "sheets.ribbon.tab.analyze").tap()
         } else if !any(app, "sheets.tools.data").exists {
-            any(app, "sheets.tool.data").tap()
-            XCTAssertTrue(any(app, "sheets.tools.data").waitForExistence(timeout: 5), "the Data tools sheet")
+            app.officeTool("data").tap()
+            XCTAssertTrue(any(app, "sheets.tools.data").waitForExistence(timeout: 5), "the Data panel")
             settle(0.5)
             // The Analyze groups are under the Data ones: the sheet's large detent shows them.
-            let sheet = any(app, "sheets.tools.data")
-            sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02))
+            let close = app.buttons["office.panel.close"].frame
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.midX, dy: close.minY - 4))
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
             settle(0.8)
         }
@@ -143,17 +143,13 @@ final class OfficeSheetsToolsUITests: XCTestCase {
         return control
     }
 
-    /// Phones: the Data sheet goes, so the grid shows.
+    /// Phones: the Data panel goes (a tool that presents a sheet has closed it already), so the grid shows.
     @MainActor
     private func closeTools(_ app: XCUIApplication) {
-        let sheet = any(app, "sheets.tools.data")
-        var tries = 0
-        while sheet.exists && tries < 3 {
-            sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
-            settle(0.8)
-            tries += 1
-        }
+        let close = app.buttons["office.panel.close"]
+        guard close.exists else { return }
+        close.tap()
+        XCTAssertTrue(eventually(5) { !close.exists }, "the panel closes")
     }
 
     // MARK: Totals, Text to Numbers
@@ -176,8 +172,8 @@ final class OfficeSheetsToolsUITests: XCTestCase {
         settle()
         shot("totals-sheet")
         any(app, "sheets.totals.sum").tap()
-        // The sheet's ✓ (in the bar, or on Duo's side rail), not the editor's own Done.
-        app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != %@", "Done", "sheets.back")).firstMatch.tap()
+        // The sheet's ✓ (in the bar, or on Duo's side rail).
+        app.buttons["Done"].firstMatch.tap()
         closeTools(app)
         XCTAssertTrue(eventually(15) { self.cellValue(app, "B4").hasPrefix("40") && self.cellValue(app, "C4").hasPrefix("60") },
                       "a row of sums: \(cellValue(app, "B4")), \(cellValue(app, "C4"))")

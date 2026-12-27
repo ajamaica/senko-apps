@@ -89,7 +89,7 @@ final class SheetGridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDele
     static let borderReach: CGFloat = 4
     /// The fill square's side.
     static let fillSquareSide: CGFloat = 7
-    /// How much of the grid's bottom a sheet covers (the phone format sheet): the selection is kept above it.
+    /// How much of the grid's bottom a sheet covers (the tool panel): the selection is kept above it.
     private(set) var obscuredBottom: CGFloat = 0
 
     /// How far from a handle's centre a touch still takes it.

@@ -76,10 +76,10 @@ final class OfficeSheetsAskUITests: XCTestCase {
         if !any(app, "sheets.ask.undo").exists, any(app, "sheets.ask.expand").exists { any(app, "sheets.ask.expand").tap() }
     }
 
-    /// Done back to Documents (each launch has its own Documents test folder).
+    /// Close, back to Documents (each launch has its own Documents test folder).
     @MainActor
     private func done(_ app: XCUIApplication) {
-        let done = app.buttons["sheets.back"]
+        let done = app.officeClose
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
         XCTAssertTrue(app.buttons["office.sheet.Spreadsheet.xlsx"].waitForExistence(timeout: 20))
@@ -91,7 +91,7 @@ final class OfficeSheetsAskUITests: XCTestCase {
     @MainActor
     func testWithNoModelThePanelOffersAISettings() {
         let app = openNewSpreadsheet(fake: "NOMODEL")
-        app.buttons["sheets.ask"].tap()
+        app.buttons["office.ask"].tap()
         XCTAssertTrue(any(app, "sheets.ask.panel").waitForExistence(timeout: 10))
         let field = any(app, "sheets.ask.field")
         XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -114,22 +114,23 @@ final class OfficeSheetsAskUITests: XCTestCase {
     func testAskSenkoEditsTheSelectionAndUndoTakesItBack() {
         let app = openNewSpreadsheet()
 
-        // Phones (the editors' shared shell): the title row names the spreadsheet, and Ask Senko is in the top bar,
-        // above the formula bar.
-        let title = any(app, "sheets.editor.title")
+        // Phones (the Office app shell): the title names the spreadsheet, and Ask Senko is in the document bar above the
+        // formula bar, or on Duo's side rail beside the sheet.
+        let title = any(app, "office.title")
         XCTAssertTrue(title.waitForExistence(timeout: 5), "the title row")
         XCTAssertTrue(title.label.contains("Spreadsheet"), title.label)
-        let ask = app.buttons["sheets.ask"]
+        let ask = app.buttons["office.ask"]
         let nameBox = any(app, "sheets.nameBox")
-        XCTAssertTrue(ask.exists, "Ask Senko is in the top bar")
-        XCTAssertLessThan(ask.frame.maxY, nameBox.frame.minY, "above the formula bar")
-        XCTAssertEqual(app.buttons["sheets.back"].label, "Done", "the editor's Done is never a Close ✕ (the panel has one)")
+        XCTAssertTrue(ask.exists, "Ask Senko is in the shell")
+        let onRail = ask.frame.minX >= any(app, "sheets.grid").frame.maxX
+        XCTAssertTrue(onRail || ask.frame.maxY <= nameBox.frame.minY, "on the rail or above the formula bar: \(ask.frame)")
+        XCTAssertEqual(app.officeClose.label, "Close")
         any(app, "sheets.cell.B2").tap()
         XCTAssertTrue(eventually { self.any(app, "sheets.nameBox").label == "Cell B2" })
         shot("r4f-phone-\(theme)")
 
         // The formula bar's Senko mark opens the chat panel at half, with no chip.
-        app.buttons["sheets.ask"].tap()
+        app.buttons["office.ask"].tap()
         let panel = any(app, "sheets.ask.panel")
         XCTAssertTrue(panel.waitForExistence(timeout: 10))
         let grabber = any(app, "sheets.ask.grabber")
@@ -140,9 +141,8 @@ final class OfficeSheetsAskUITests: XCTestCase {
         XCTAssertFalse(any(app, "sheets.ask.chip").exists, "the formula bar opens the panel empty")
         XCTAssertTrue(any(app, "sheets.ask.context").label.contains("Sheet1 · B2"), any(app, "sheets.ask.context").label)
         XCTAssertEqual(any(app, "sheets.ask.minimize").label, "Minimize Ask Senko")
-        // The editor's own Undo and More stay reachable while the panel is open (on Duo, in the side rail).
-        XCTAssertTrue(app.buttons["sheets.undo"].exists, "the editor's Undo stays")
-        XCTAssertTrue(app.buttons["sheets.more"].exists, "and its More")
+        // The editor's own Undo stays reachable while the panel is open (on Duo, in the side rail).
+        XCTAssertTrue(app.buttons["office.undo"].exists, "the editor's Undo stays")
         shot("p3-sheets-panel-\(theme)")
         let field = any(app, "sheets.ask.field")
         XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -154,7 +154,7 @@ final class OfficeSheetsAskUITests: XCTestCase {
         if !isPad {
             XCTAssertTrue(eventually { grabber.value as? String == "Collapsed" }, "the panel collapses while Senko edits")
         }
-        XCTAssertTrue(app.buttons["sheets.back"].isEnabled, "Done stays usable while Ask runs")
+        XCTAssertTrue(app.officeClose.isEnabled, "Close stays usable while Ask runs")
         XCTAssertTrue(eventually(30) { self.cellValue(app, "B2") == "Senko" }, cellValue(app, "B2"))
         XCTAssertTrue(eventually(20) { !self.any(app, "sheets.ask.stop").exists }, "the message ends")
         XCTAssertTrue(eventually(5) { !app.keyboards.firstMatch.exists }, "Senko's edit puts the keyboard away so the edit shows (empty draft; Task 6)")
@@ -180,7 +180,7 @@ final class OfficeSheetsAskUITests: XCTestCase {
         any(app, "sheets.ask.minimize").tap()
         XCTAssertTrue(eventually { !panel.exists }, "Minimize hides the panel")
         XCTAssertFalse(any(app, "sheets.agentNote").waitForExistence(timeout: 2), "Senko's Ask edits show no editor note")
-        app.buttons["sheets.ask"].tap()
+        app.buttons["office.ask"].tap()
         XCTAssertTrue(panel.waitForExistence(timeout: 10))
         // At half the transcript shows the tail of the latest exchange; the earlier messages fold into the pill.
         let earlier = any(app, "sheets.ask.earlier")
@@ -206,7 +206,7 @@ final class OfficeSheetsAskUITests: XCTestCase {
         XCTAssertTrue(eventually { !panel.exists })
 
         // The editor's Undo takes Senko's second edit back like any other step.
-        app.buttons["sheets.undo"].tap()
+        app.buttons["office.undo"].tap()
         XCTAssertTrue(eventually { self.cellValue(app, "B2") == "" }, "the editor's Undo undoes the agent's edit")
         done(app)
     }
@@ -216,7 +216,7 @@ final class OfficeSheetsAskUITests: XCTestCase {
     @MainActor
     func testAskSenkoAtTheLargestTextSize() {
         let app = openNewSpreadsheet(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
-        let open = isPad ? any(app, "sheets.ribbon.ask") : app.buttons["sheets.ask"]
+        let open = isPad ? any(app, "office.ask") : app.buttons["office.ask"]
         XCTAssertTrue(open.waitForExistence(timeout: 10))
         XCTAssertTrue(open.isHittable, "Ask Senko at AX XL")
         open.tap()

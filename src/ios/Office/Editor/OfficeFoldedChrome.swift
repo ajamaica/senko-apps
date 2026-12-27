@@ -66,48 +66,5 @@ extension OfficeFoldedRail {
     }
 }
 
-/// The folded shell's bottom tool bar: the ribbon's tabs, each an icon over its name, ink, ember with the tone fill
-/// while its tools are open, dimmed while unavailable. As Videos' tool strip; a hairline over it.
-struct OfficeToolBar: View {
-    struct Item: Identifiable {
-        let title: LocalizedStringKey
-        let symbol: String
-        let id: String
-        var selected = false
-        var enabled = true
-        let action: () -> Void
-    }
-
-    let items: [Item]
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Rectangle().fill(SenkoColor.line).frame(height: SenkoBorder.regular).accessibilityHidden(true)
-            HStack(spacing: SenkoSpace.s4) {
-                ForEach(items) { item in
-                    Button(action: item.action) {
-                        VStack(spacing: SenkoSpace.s4) {
-                            Image(systemName: item.symbol).senkoIcon(SenkoIconSize.control).frame(height: 22)
-                            Text(item.title).senkoType(.caption).lineLimit(1).senkoFit(.moderate)
-                        }
-                        .foregroundStyle(item.selected ? SenkoColor.ember : item.enabled ? SenkoColor.ink : SenkoColor.secondary)
-                        .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea + SenkoSpace.s4)
-                        .background(item.selected ? SenkoColor.ember.opacity(SenkoOpacity.toneFill) : .clear,
-                                    in: RoundedRectangle(cornerRadius: SenkoRadius.md))
-                        .contentShape(RoundedRectangle(cornerRadius: SenkoRadius.md))
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!item.enabled)
-                    .accessibilityAddTraits(item.selected ? .isSelected : [])
-                    .accessibilityShowsLargeContentViewer { Label(item.title, systemImage: item.symbol) }
-                    .accessibilityIdentifier(item.id)
-                }
-            }
-            .padding(.horizontal, SenkoSpace.s8)
-            .padding(.top, SenkoSpace.s4)
-        }
-        .background(SenkoColor.paper)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .accessibilityElement(children: .contain)
-    }
-}
+/// The editors' name for `SenkoToolDock` until they move onto the Office app shell.
+typealias OfficeToolBar = SenkoToolDock

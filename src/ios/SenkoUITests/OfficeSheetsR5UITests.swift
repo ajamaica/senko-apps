@@ -134,7 +134,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         app.buttons["sheets.series.fill"].tap()
         XCTAssertTrue(eventually { self.cellValue(app, "A5") == "9" }, cellValue(app, "A5"))
         XCTAssertEqual(cellValue(app, "A3"), "5")
-        app.buttons["sheets.undo"].tap()
+        app.buttons["office.undo"].tap()
         XCTAssertTrue(eventually { self.cellValue(app, "A5") == "" }, "one undo takes the series back")
 
         // Data › Fill › Series…: a date series, then Cancel.
@@ -151,7 +151,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         app.buttons["sheets.series.cancel"].tap()
         XCTAssertTrue(eventually { !self.any(app, "sheets.series").exists })
         XCTAssertEqual(cellValue(app, "A2"), "", "Cancel fills nothing")
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
     }
 
     /// Fix round 1, I2: from one cell, Series… grows to the stop (no range to select first, so it runs on
@@ -189,7 +189,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         XCTAssertEqual(cellValue(app, "A13"), "")
         XCTAssertTrue(eventually { (self.any(app, "sheets.nameBox").value as? String) == "A1:A12" },
                       "\(any(app, "sheets.nameBox").value ?? "nil")")
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
     }
 
     // MARK: 2. The ribbon's on state
@@ -232,7 +232,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         shot("2-ribbon-align-menu")
         app.typeKey(XCUIKeyboardKey.escape, modifierFlags: [])
         settle(0.5)
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
     }
 
     // MARK: 3. Export as PDF and Print
@@ -242,21 +242,10 @@ final class OfficeSheetsR5UITests: XCTestCase {
         let app = XCUIApplication()
         launch(app)
         newSpreadsheet(app, ["Rent", "1200"])
-        let wide = any(app, "sheets.ribbon").exists
-        func openShare() {
-            if wide {
-                any(app, "sheets.share").tap()
-            } else {
-                any(app, "sheets.more").tap()
-                item(app, "sheets.more.share", "Share").tap()
-            }
-        }
-        openShare()
-        let pdf = item(app, "sheets.share.pdf", "Export as PDF")
-        XCTAssertTrue(pdf.waitForExistence(timeout: 5))
-        XCTAssertTrue(item(app, "sheets.share.print", "Print").exists)
+        app.openOfficeDocumentMenu()
+        XCTAssertTrue(any(app, "office.menu.print").exists)
         shot("3-share-menu")
-        pdf.tap()
+        any(app, "office.menu.export").tap()
         // The PDF options come first (scope, fit, orientation, paper), then the share sheet.
         let go = app.buttons["sheets.pdf.go"]
         XCTAssertTrue(go.waitForExistence(timeout: 10), "the PDF options")
@@ -267,7 +256,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         settle(2)
         shot("3-pdf-share-sheet")
         // The share sheet's close button, else a swipe down on the sheet itself.
-        // Inside the share sheet: the first "Close" in the app is Office's own, under it (office.close).
+        // Inside the share sheet: the first "Close" in the app is Office's own, under it.
         let close = app.otherElements["ActivityListView"].buttons
             .matching(NSPredicate(format: "label == %@ OR identifier == %@", "Close", "Close")).firstMatch
         for _ in 0..<3 where app.otherElements["ActivityListView"].exists {
@@ -276,8 +265,8 @@ final class OfficeSheetsR5UITests: XCTestCase {
         }
         XCTAssertTrue(eventually { !app.otherElements["ActivityListView"].exists })
 
-        openShare()
-        item(app, "sheets.share.print", "Print").tap()
+        app.openOfficeDocumentMenu()
+        any(app, "office.menu.print").tap()
         // Print goes through the same options, its button reading Print.
         XCTAssertTrue(go.waitForExistence(timeout: 10), "the print options")
         go.tap()
@@ -289,7 +278,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         let cancel = app.buttons["Cancel"].firstMatch
         if cancel.exists { cancel.tap() } else { app.swipeDown() }
         settle()
-        if app.buttons["sheets.back"].isHittable { app.buttons["sheets.back"].tap() }
+        if app.officeClose.isHittable { app.officeClose.tap() }
     }
 
     // MARK: 4. CSV import
@@ -318,7 +307,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         XCTAssertTrue(eventually { tabs.count == 2 }, "a second sheet is added")
         settle()
         shot("4-imported-workbook")
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(app.buttons["office.sheet.f08-data.xlsx"].waitForExistence(timeout: 10), "the new .xlsx is listed")
     }
 
@@ -338,49 +327,37 @@ final class OfficeSheetsR5UITests: XCTestCase {
         XCTAssertTrue(eventually { self.cellValue(app, "A1") == "Region" }, cellValue(app, "A1"))
         settle()
         shot("4-open-in-senko")
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
     }
 
     // MARK: R4f review I1: the phone bar with a long name
 
-    /// A long file name on a phone, upright and turned: the name stays in the title row, and the bar's
-    /// controls stay where a tap reaches them, never in UIKit's own overflow.
+    /// A long file name on a phone, upright and turned: the title gives way, and the bar's controls stay where a tap
+    /// reaches them.
     @MainActor
-    func testALongTitleKeepsMoreAndRedoReachable() throws {
+    func testALongTitleKeepsTheBarReachable() throws {
         let app = XCUIApplication()
         launch(app)
         newSpreadsheet(app, ["1"])
         try XCTSkipIf(any(app, "sheets.ribbon").exists, "a wide window has no phone title")
         let long = "Quarterly household budget and savings plan for 2026 final version"
-        app.buttons["sheets.more"].tap()
-        let rename = item(app, "sheets.more.rename", "Rename")
-        XCTAssertTrue(rename.waitForExistence(timeout: 5))
-        rename.tap()
-        let field = app.textFields["office.rename.field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        let current = field.value as? String ?? ""
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + long)
-        app.buttons["office.rename.save"].tap()
-        // The name is in the title row (the editors' shared shell), so it never takes the bar's room.
-        let title = any(app, "sheets.editor.title")
+        app.renameOfficeDocument(to: long)
+        let title = any(app, "office.title")
         XCTAssertTrue(eventually { title.exists && title.label.contains(long) }, title.label)
-        app.buttons["sheets.undo"].tap()
+        app.buttons["office.undo"].tap()
         defer { XCUIDevice.shared.orientation = .portrait }
         for (orientation, name) in [(UIDeviceOrientation.portrait, "portrait"), (.landscapeLeft, "landscape")] {
             XCUIDevice.shared.orientation = orientation
             settle(1.5)
-            for id in ["sheets.undo", "sheets.redo", "sheets.ask", "sheets.share", "sheets.more"] {
-                let button = app.buttons[id]
+            for id in ["office.close", "office.title", "office.undo", "office.redo", "office.ask"] {
+                let button = app.buttons[id].firstMatch
                 XCTAssertTrue(button.waitForExistence(timeout: 5), "\(id) is in the bar (\(name))")
                 XCTAssertTrue(button.isHittable, "\(id) can be tapped (\(name))")
                 XCTAssertTrue(app.frame.contains(button.frame), "\(id) is on screen (\(name))")
             }
-            let shown = app.navigationBars.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Quarter")).count
-            XCTAssertEqual(shown, 0, "the bar doesn't repeat the name (\(name))")
             shot("i1-long-title-\(name)")
         }
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
     }
 
     /// Fix round 1, I3: an "Open in Senko" while App Lock is on opens nothing over the lock; after Unlock
@@ -406,7 +383,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists, "no Can't Open")
         settle()
         shot("fr1-open-in-after-unlock")
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(app.buttons["home.office"].waitForExistence(timeout: 10))
         app.buttons["home.office"].tap()
         let sheetsTab = app.descendants(matching: .any).matching(identifier: "office.kind").firstMatch.buttons["Sheets"]
@@ -435,7 +412,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         XCTAssertTrue(any(app, "sheets.nameBox").waitForExistence(timeout: 20), "it opens after Unlock")
         settle()
         shot("fr2-agent-open-after-unlock")
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
         settle(2)
         XCTAssertFalse(any(app, "sheets.nameBox").exists, "and only once")
     }
@@ -455,7 +432,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         XCTAssertTrue(sheetsTab.waitForExistence(timeout: 10))
         sheetsTab.tap()
         newSpreadsheet(app, ["Secret"])
-        let back = app.buttons["sheets.back"]
+        let back = app.officeClose
         XCTAssertTrue(back.isHittable)
         // Re-lock with the editor open.
         XCUIDevice.shared.press(.home)
@@ -468,10 +445,9 @@ final class OfficeSheetsR5UITests: XCTestCase {
         shot("lock-over-editor")
         unlock.tap()
         XCTAssertTrue(eventually { back.isHittable }, "the editor again after Unlock")
-        // A sheet over the editor (Rename), then re-lock.
-        app.buttons["sheets.more"].tap()
-        item(app, "sheets.more.rename", "Rename").tap()
-        let field = app.textFields["office.rename.field"]
+        // A sheet over the editor (the Document menu), then re-lock.
+        app.openOfficeDocumentMenu()
+        let field = app.textFields["office.menu.name"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         settle(1)

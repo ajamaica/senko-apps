@@ -5,16 +5,13 @@ import UIKit
 // List, a chart's data range, Move Cells, Outline, Solver and "Replace the data?".
 // Android: SheetsToolsUi.kt.
 
-/// The tools' sheets and prompts. The editor hosts them (`level` 0); the phone's tools sheet hosts them
-/// while it is up (`level` 1), since the editor can't present over its own sheet.
+/// The tools' sheets and prompts, while `active` (the tool panel's sheet is out of the way).
 struct SheetsToolsPresentations: ViewModifier {
     @Bindable var model: SheetsDocumentModel
-    let level: Int
+    let active: Bool
     var editCopy: () async -> Void = {}
     /// What a sheet chose, run once it has gone (U-3's prompt or a refusal may show then).
     @State private var pending: (@MainActor () -> Void)?
-
-    private var active: Bool { (model.tools.hostedBySheet ? 1 : 0) == level && !model.closing }
 
     private func item<T>(_ keyPath: ReferenceWritableKeyPath<SheetsDocumentModel, T?>) -> Binding<T?> {
         Binding(get: { active ? model[keyPath: keyPath] : nil }, set: { if active { model[keyPath: keyPath] = $0 } })
@@ -65,7 +62,7 @@ struct SheetsToolsPresentations: ViewModifier {
                     .modifier(SheetsToolReplacePrompt(model: model, active: true))
             }
             .modifier(SheetsToolReplacePrompt(model: model, active: active && model.tools.solver == nil && !model.tools.outlineOpen
-                                              && (level == 1 || model.promptHosts == 0)))
+                                              && model.promptHosts == 0))
     }
 }
 

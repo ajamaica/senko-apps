@@ -99,11 +99,7 @@ struct SheetsScreen: View {
                     SenkoSpinner()
                 }
                 .senkoNavigationTitle(Text((target?.url ?? url).deletingPathExtension().lastPathComponent))
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        Button("Cancel", action: onClose).accessibilityIdentifier("sheets.opening.cancel")
-                    }
-                }
+                .senkoSheetClose("Cancel", accessibilityID: "sheets.opening.cancel", action: onClose)
             }
             .tint(SenkoColor.ember)
         case .success(let model)?:
@@ -124,15 +120,7 @@ struct SheetsScreen: View {
                 }
                 .background(SenkoColor.paper.ignoresSafeArea())
                 .senkoNavigationTitle(Text(url.deletingPathExtension().lastPathComponent))
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        // Ink, not the ember tint: the system moves this lone item into iPhone Duo's side rail, where
-                        // every screen's ✕ is ink (as the editors').
-                        Button(action: onClose) { Image(systemName: "xmark").foregroundStyle(SenkoColor.ink) }
-                            .tint(SenkoColor.ink)
-                            .accessibilityLabel("Close").accessibilityIdentifier("sheets.failed.done")
-                    }
-                }
+                .senkoSheetClose(accessibilityID: "sheets.failed.done", action: onClose)
             }
             .tint(SenkoColor.ember)
         }
@@ -182,31 +170,25 @@ private struct HeldSheetsAutosave: DocAutosaveScheduler {
 }
 #endif
 
-/// The spreadsheet screen (R2 mockups): nav bar; the notice; the formula bar; the grid; sheet tabs.
-/// U-3's prompt, the sheet tabs' rename and delete, and the edit menu (the grid's) live here.
+/// The spreadsheet's editor: the Office app shell (`OfficeShell`) with the formula bar and the find bar on top, the grid
+/// and the sheet tabs. U-3's prompt, the sheet tabs' rename and delete, and Ask Senko's panel live here.
 struct SheetsEditorView: View {
     @Bindable var model: SheetsDocumentModel
     let claim: UUID?
-    /// Tests: the Duo side rail as given instead of the window's (`WindowMetrics.hasSideRail`), for Ask's placement.
+    /// Tests: the Duo side rail as given instead of the window's (`WindowMetrics.hasSideRail`), for the shell and Ask.
     var sideRailOverride: Bool? = nil
     let onClose: () -> Void
     let onOpenCopy: (URL) -> Void
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.windowSize) private var windowSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// iPhone Duo's outer display: Ask Senko's panel is the sheet, with its ✕ and model in the side rail.
-    @State private var sideRail = WindowMetrics.hasSideRail()
-    /// The keyboard's top with its input bar, for the folded rail and tool bar (OfficeFoldedChrome).
-    @State private var keyboardTop = OfficeKeyboardTop()
-    /// The folded tool bar's open tools sheet (Cells, Data, Insert).
-    @State private var toolsSheet: SheetsToolsSheet.Kind?
+    /// The shell's layout, as its slots see it (`SheetsLayoutReader`).
+    @State private var layout = OfficeShellLayout.phone
+    /// What the editor presents (a sheet, an alert) may show: the tool panel's sheet is out of the way.
+    @State private var panelGone = false
     @FocusState private var formulaFocused: Bool
+    @FocusState private var findFocused: Bool
     @State private var sharing: SharedFile?
-    @State private var renaming = false
-    @State private var pendingTitle: String?
-    @State private var confirmingDelete = false
     @State private var deleteFailure: String?
     /// The sheet whose name the rename field edits.
     @State private var renamingSheet: SheetIndex?
@@ -216,9 +198,12 @@ struct SheetsEditorView: View {
     @State private var host = SheetsHostWindow()
     /// The ribbon's tab, kept while the window narrows and widens again.
     @State private var ribbonTab = SheetRibbon.Tab.home
-    /// R5: the Fill Series dialog, and one waiting for the phone's format sheet to go.
+    /// R5: the Fill Series dialog.
     @State private var series: SheetsSeriesRequest?
-    @State private var pendingSeries: SheetsSeriesRequest?
+    /// R5: making the PDF for Export or Print.
+    @State private var makingPDF = false
+    /// The PDF this screen exported and is sharing, removed (alone) when its share sheet closes (M2).
+    @State private var exportedPDF: URL?
 
     struct SheetIndex: Identifiable {
         let index: Int
@@ -231,53 +216,49 @@ struct SheetsEditorView: View {
         var id: URL { url }
     }
 
-    /// R5: making the PDF for Export as PDF or Print.
-    @State private var makingPDF = false
-    /// The Share button's frame (an iPad's print panel points at it).
-    @State private var shareFrame: CGRect?
-    /// More's frame: on a narrow window Share is inside More, and the print panel points at it (M3).
-    @State private var moreFrame: CGRect?
-    /// The PDF this screen exported and is sharing, removed (alone) when its share sheet closes (M2).
-    @State private var exportedPDF: URL?
+    /// The ribbon's layout: the PivotTable fields go beside the grid, and the menu has no Format….
+    private var wide: Bool { layout == .wide }
 
-    private var wide: Bool { horizontalSizeClass == .regular }
-
-    /// Where Ask Senko's panel sits (the panel resolves the same): the phone's sheet, or a side column in an expanded
-    /// window, where the editor makes room for it.
-    private var askPlacement: EditorChatPanelPlacement {
-        EditorChatPanelPlacement.resolve(windowSize: windowSize.orKeyWindowSize, idiom: UIDevice.current.userInterfaceIdiom,
-                                         hasSideRail: hasSideRail)
+    /// The tool panel goes beside the grid, not over it (the shell's own rule).
+    private var panelIsSide: Bool {
+        OfficeShellRules.panelIsSide(layout: layout, width: windowSize.orKeyWindowSize.width)
     }
 
-    private var hasSideRail: Bool { sideRailOverride ?? sideRail }
-    /// iPhone Duo's outer display (the folded shell, OfficeFoldedChrome): ✕ and the tools on the rail, placed here, the
-    /// title row on top, and the ribbon's tabs in the bottom tool bar.
-    private var folded: Bool { hasSideRail && !wide }
+    /// A cell or the find field has the keyboard.
+    private var editingText: Bool { model.editing || formulaFocused || findFocused }
 
-    /// iPhone Duo's outer display with the panel open: the editor's bar and the panel's model and ✕ share the side rail
-    /// as one column (`railDone`, the panel, `railTools`).
-    private var askOnRail: Bool { model.askOpen && hasSideRail && askPlacement == .sheet }
-
-    /// The side column's width while the panel is open there; 0 otherwise.
+    /// The side column's width while Ask Senko's panel is open in one (an expanded window; the panel resolves the same);
+    /// 0 otherwise.
     private var askSideWidth: CGFloat {
-        guard model.askOpen, case .side(let width) = askPlacement else { return 0 }
+        guard model.askOpen else { return 0 }
+        let placement = EditorChatPanelPlacement.resolve(windowSize: windowSize.orKeyWindowSize,
+                                                         idiom: UIDevice.current.userInterfaceIdiom,
+                                                         hasSideRail: sideRailOverride ?? (layout == .folded))
+        guard case .side(let width) = placement else { return 0 }
         return width
     }
 
-    /// One rail item and the gap under it: the system's slot height plus 12 (WindowMetrics.sideRailSlot).
-    private var railStep: CGFloat {
-        (WindowMetrics.keyWindow.map { WindowMetrics.sideRailSlot($0).height } ?? SenkoControl.hitArea) + 12
+    /// Something of the editor's own is to be presented: the tool panel's sheet goes first (`panelGone`).
+    private var presents: Bool {
+        model.requestsPresentation(wide: wide) || series != nil || sharing != nil || renamingSheet != nil || deletingSheet != nil
+            || deleteFailure != nil
     }
 
-    /// Phones at an accessibility text size: Redo and Share go into ⋯, so the bar keeps its five controls.
-    private var compactBar: Bool { !wide && dynamicTypeSize.isAccessibilitySize }
+    /// `value` once the tool panel's sheet has gone.
+    private func afterPanel<T>(_ value: Binding<T?>) -> Binding<T?> {
+        Binding(get: { panelGone ? value.wrappedValue : nil }, set: { if panelGone { value.wrappedValue = $0 } })
+    }
+
+    /// Whether `value` has a value, once the tool panel's sheet has gone; closing clears it.
+    private func isPresented<T>(_ value: Binding<T?>) -> Binding<Bool> {
+        Binding(get: { panelGone && value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+    }
 
     var body: some View {
-        navigation
+        editor
         .onAppear {
             // The grid takes the keys, unless Ask Senko's composer has them.
             if !model.askOpen { model.grid.becomeFirstResponder() }
-            model.formatInMenu = !wide
             model.askInMenu = true
             // A document chat tapped in the chat list opens the spreadsheet with Ask Senko's panel.
             if SheetsEditorDocuments.takeAskRequest(for: model.url) { model.openAsk(withSelection: false) }
@@ -288,32 +269,14 @@ struct SheetsEditorView: View {
             try? await Task.sleep(for: .seconds(SheetsDocumentModel.agentNoteSeconds))
             model.agentUpdateExpired(update)
         }
-        .onChange(of: wide) { _, wide in
+        .onChange(of: wide, initial: true) { old, wide in
             model.formatInMenu = !wide
-            // The ribbon replaces the phone sheet; its Custom… wait goes with whichever left.
-            if wide { model.formatOpen = false }
-            model.resetCustom()
+            // The ribbon replaces the panel; its Custom… wait goes with whichever left.
+            if old != wide { model.resetCustom() }
         }
-        // Phones: the format sheet over the grid, which stays usable above it; the selection is kept
-        // above the sheet.
-        .sheet(isPresented: Binding(get: { model.formatOpen && !wide && !model.closing }, set: { if !$0 { model.formatOpen = false } }),
-               onDismiss: {
-                   model.grid.setObscuredBottom(0)
-                   if let request = pendingSeries {
-                       pendingSeries = nil
-                       series = request
-                   }
-               }) {
-            SheetsFormatSheet(model: model) { await editCopy() }
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in
-                    let grid = model.grid
-                    guard let window = grid.window else { return }
-                    let bottom = grid.convert(grid.bounds, to: window).maxY
-                    grid.setObscuredBottom(max(0, bottom - top))
-                }
-                .presentationDetents([.height(360), .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .height(360)))
-                .presentationContentInteraction(.scrolls)
+        .onChange(of: model.editing && !panelIsSide) { _, covered in
+            // The tool panel's sheet would cover the keyboard bar; beside the grid the panel stays.
+            if covered { model.openGroup = nil }
         }
         .onChange(of: model.editing) { _, editing in formulaFocused = editing }
         .onChange(of: formulaFocused) { _, focused in
@@ -323,105 +286,57 @@ struct SheetsEditorView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { saveInBackground() }
         }
-        .sheet(item: $sharing, onDismiss: removeExportedPDFs) { file in DocumentExportView(fileURL: file.url) }
-        // R5: Series… (the menu, the ribbon). U-3 has been answered; a phone's format sheet goes first.
+        .sheet(item: afterPanel($sharing), onDismiss: removeExportedPDFs) { file in DocumentExportView(fileURL: file.url) }
+        // R5: Series… (the menu, the panel, the ribbon). U-3 has been answered.
         .onChange(of: model.seriesRequest) { _, request in
             guard let request else { return }
             model.seriesRequest = nil
-            if model.formatOpen && !wide {
-                pendingSeries = request
-                model.formatOpen = false
-            } else {
-                SheetsPresentation.afterAlertDismissal(in: host.window) { series = request }
-            }
+            SheetsPresentation.afterAlertDismissal(in: host.window) { series = request }
         }
-        .sheet(item: $series) { request in
+        .sheet(item: afterPanel($series)) { request in
             SheetsSeriesSheet(request: request) { target, options in model.fillSeries(target, options) }
         }
-        .sheet(item: $renamingSheet) { target in
+        .sheet(item: afterPanel($renamingSheet)) { target in
             SheetsRenameSheet(name: target.name) { name in await model.renameSheet(target.index, to: name) }
         }
         .alert(Text(String(format: AppLocalized("Delete the sheet “%@”?"), deletingSheet?.name ?? "")),
-               isPresented: Binding(get: { deletingSheet != nil }, set: { if !$0 { deletingSheet = nil } }), presenting: deletingSheet) { target in
+               isPresented: isPresented($deletingSheet), presenting: deletingSheet) { target in
             Button("Delete", role: .destructive) { model.deleteSheet(target.index) }
                 .accessibilityIdentifier("sheets.deleteSheet.confirm")
             Button("Cancel", role: .cancel) {}
         } message: { _ in
             Text("You can undo this.")
         }
-        // U-3's prompt, the merge question and refusals: here, unless a format sheet over the editor hosts them.
-        .modifier(SheetsPrompts(model: model, active: model.promptHosts == 0) { await editCopy() })
-        // The Analyze tools' sheets and prompts (the phone's tools sheet hosts them while it is up).
-        .modifier(SheetsToolsPresentations(model: model, level: 0) { await editCopy() })
+        // U-3's prompt, the merge question and refusals: here, unless a sheet over the editor hosts them.
+        .modifier(SheetsPrompts(model: model, active: panelGone && model.promptHosts == 0) { await editCopy() })
+        // Row Height…, Column Width… and the ribbon's Custom… number format.
+        .modifier(SheetsToolSheets(model: model, active: panelGone) { await editCopy() })
+        // The Analyze tools' sheets and prompts.
+        .modifier(SheetsToolsPresentations(model: model, active: panelGone && !model.closing) { await editCopy() })
         // R5 wave 2: the chart type picker and title, PivotTables, the PDF options.
-        .modifier(SheetsWave2Presentations(model: model, wide: wide, editCopy: { await editCopy() }) { action, options in
+        .modifier(SheetsWave2Presentations(model: model, wide: wide, active: panelGone, editCopy: { await editCopy() }) { action, options in
             if action == .export { exportPDF(options) } else { printPDF(options) }
         })
-        // An .xls's first save moved the screen to its new .xlsx: the file's claim follows.
+        // A rename, or an .xls's first save as a new .xlsx, moved the file: its claim follows.
         .onChange(of: model.url) { _, url in
             if let claim { OfficeOpenDocuments.sheetMoved(claim, to: url) }
         }
-        .sheet(isPresented: $renaming, onDismiss: {
-            guard let title = pendingTitle else { return }
-            pendingTitle = nil
-            Task { await rename(to: title) }
-        }) {
-            OfficeRenameSheet(title: model.title) { pendingTitle = $0 }
-        }
-        .alert("Delete Spreadsheet?", isPresented: $confirmingDelete) {
-            Button("Delete", role: .destructive) { Task { await delete() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("“\(model.title)” will be deleted. This can't be undone.")
-        }
-        .alert("Couldn't Save", isPresented: Binding(get: { model.saveFailure != nil && !model.closing },
-                                                    set: { if !$0 { model.saveFailure = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.saveFailure ?? "")
-        }
-        .alert("About This Save", isPresented: Binding(get: { model.saveNote != nil && !model.closing },
-                                                      set: { if !$0 { model.saveNote = nil } })) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(model.saveNote ?? "")
-        }
-        .alert("Couldn't Save", isPresented: Binding(get: { model.closeFailure != nil },
-                                                    set: { if !$0 { model.closeFailure = nil } })) {
-            Button("Keep Editing", role: .cancel) {}
-            Button("Close Without Saving", role: .destructive) {
-                Task {
-                    await model.close(discarding: true)
-                    finish()
-                }
-            }
-        } message: {
-            Text(model.closeFailure ?? "")
-        }
-        .alert("Couldn't Delete", isPresented: Binding(get: { deleteFailure != nil }, set: { if !$0 { deleteFailure = nil } })) {
-            Button("OK", role: .cancel) { finish() }
-        } message: {
-            Text(deleteFailure ?? "")
-        }
+        .modifier(fileAlerts)
     }
 
-    /// The bar, the editor and Ask Senko's panel.
-    private var navigation: some View {
+    /// The alerts about the file itself: deleting it, and saves that failed or changed something.
+    private var fileAlerts: SheetsFileAlerts {
+        SheetsFileAlerts(model: model, active: panelGone, deleteFailure: isPresented($deleteFailure), deleteFailureText: deleteFailure ?? "",
+                         onDelete: { Task { await delete() } }, onFinish: finish)
+    }
+
+    // MARK: The shell
+
+    /// The shell and Ask Senko's panel over it, or beside it (the shell makes room).
+    private var editor: some View {
         NavigationStack {
             ZStack {
-                editorContent
-                    // The toast belongs to the editor: Ask Senko's panel (and its composer) draws over it.
-                    .overlay(alignment: .bottom) { toastView }
-                    // "Senko edited this sheet" (another chat's `senko-sheets` edit; the panel's own carry its Undo)
-                    // floats over the grid (as Android), so the grid never moves under the user's finger. With Ask
-                    // Senko's panel up it sits at the grid's top instead (see `editorContent`).
-                    .overlay(alignment: .bottom) {
-                        if model.agentUpdate != nil && !model.askOpen { agentNote(top: false) }
-                    }
-                    .padding(.trailing, askSideWidth)
-                    // While Ask Senko's panel has the keyboard the editor keeps its frame (the panel rides up on its
-                    // own), as Slides' editor does: no relayout of the bar, grid and tabs under the panel.
-                    .ignoresSafeArea(.keyboard, edges: model.askOpen ? .bottom : [])
+                shell.padding(.trailing, askSideWidth)
                 askPanel
             }
             #if DEBUG
@@ -437,56 +352,7 @@ struct SheetsEditorView: View {
             #endif
             .background(SheetsSceneReader { host.window = $0 })
             .background(SenkoColor.paper.ignoresSafeArea())
-            // The name is in the title row (the editors' shared shell), so the bar doesn't repeat it.
-            .navigationTitle("")
-            .navigationBarTitleDisplayMode(.inline)
-            // Wide windows: the header's paper runs up behind the bar (OfficeEditorHeader), so the bar has no fill of its own.
-            .toolbarBackground(SenkoColor.paper, for: .navigationBar)
-            .toolbarBackground(wide ? .hidden : .visible, for: .navigationBar)
-            .toolbar(folded ? .hidden : .automatic, for: .navigationBar)
-            .toolbar {
-                if !askOnRail && !folded {
-                    if wide {
-                        ToolbarItem(placement: .topBarLeading) {
-                            // iPhone Duo's rail: the same ink ✕ as every other screen's close there.
-                            let done = doneButton(SenkoJoinedClose {
-                                Image(systemName: hasSideRail ? "xmark" : "checkmark")
-                                    .foregroundStyle(hasSideRail ? AnyShapeStyle(SenkoColor.ink) : AnyShapeStyle(.tint))
-                                    .frame(minWidth: 44, minHeight: 44)
-                            })
-                                .tint(hasSideRail ? SenkoColor.ink : SenkoColor.ember)
-                            if hasSideRail {
-                                done
-                            } else {
-                                // Joined with the window button it is ✕, as every app's: the pair reads as a window's
-                                // controls. Saved and closed before the window opens the sheet.
-                                done.opensInWindow(.officeDocument(url: model.url), ownsSurface: false) {
-                                    guard !model.closing, await model.close() else { return false }
-                                    finish()
-                                    return true
-                                }
-                            }
-                        }
-                    } else {
-                        // Phones: ✕ in its circle, as Docs (the editors' shared shell).
-                        ToolbarItem(placement: .topBarLeading) {
-                            doneButton(SenkoCircleLabel(symbol: "xmark")).buttonStyle(.plain)
-                        }.sharedBackgroundVisibility(.hidden)
-                    }
-                }
-                if !askOnRail && !folded {
-                    ToolbarItemGroup(placement: .topBarTrailing) { topBar }
-                }
-            }
-            .tracksSideRail($sideRail)
-            // Folded: ✕ on top, then Undo, Redo, Ask Senko, Share and ⋯, what the keyboard would cover inside ⋯.
-            .sideRailActions(folded && !askOnRail) { railDone }
-            .sideRailActions(folded && !askOnRail, topInset: railStep) { foldedRailTools }
-            // Duo's rail while the panel is open (`askOnRail`): Done on top, the panel's model and Minimize next (its
-            // `railTopInset`), then the editor's tools.
-            .sideRailActions(askOnRail) { railDone }
-            .sideRailActions(askOnRail, topInset: railStep * 3) { railTools }
-            // Back is draining the lane and saving: nothing else may start.
+            // Close is draining the lane and saving: nothing else may start.
             .disabled(model.closing)
             .overlay { if model.closing { savingOverlay } }
             .overlay { if makingPDF && !model.closing { pdfOverlay } }
@@ -517,94 +383,81 @@ struct SheetsEditorView: View {
         }
     }
 
-    /// The title row over the ribbon (wide windows), as Docs' and Slides': the name and its save state; a tap renames.
-    private var titleRow: some View {
-        SenkoEditorTitle(app: .sheets, title: model.title, state: saveStateText, stateIsError: saveFailed) { renaming = true }
-            .disabled(!model.acceptsInput)
-            .accessibilityHint("Renames the spreadsheet")
-            .accessibilityIdentifier("sheets.editor.title")
-    }
-
-    private var saveStateText: String {
-        switch model.saveState {
-        case .saved: AppLocalized("Saved")
-        case .dirty: AppLocalized("Editing…")
-        case .saving: AppLocalized("Saving…")
-        case .failed: AppLocalized("Not saved")
-        }
-    }
-
-    private var saveFailed: Bool {
-        if case .failed = model.saveState { return true }
-        return false
-    }
-
-    /// The editor: the notice, the ribbon (wide) or formula bar, the grid and the sheet tabs.
-    private var editorContent: some View {
-        VStack(spacing: 0) {
-            if model.notice != nil && !model.noticeDismissed {
-                notice
-            }
-            // R5 wave 2: an .xls says what saving does, until it has saved as .xlsx.
-            if let note = model.xlsNote { SheetsXlsNote(text: note) }
-            if !wide {
-                // Phones: the title row on top (one tap renames), as in the editors' shared shell.
-                titleRow.padding(.horizontal, SenkoSpace.s20).padding(.vertical, SenkoSpace.s8)
-                Rectangle().fill(SenkoColor.line).frame(height: 1)
-            }
-            if wide {
-                // The editors' shared shell (Docs, Slides, Sheets): the title row on top, then the ribbon (Ask Senko on
-                // its tab row). The navigation bar shows no title of its own meanwhile.
-                OfficeEditorHeader {
-                    titleRow
-                } ribbon: {
-                    SheetsRibbon(model: model, tab: $ribbonTab, onDeleteSheet: { deleteShownSheet() }) { await editCopy() }
-                }
-                Rectangle().fill(SenkoColor.line).frame(height: 1)
-            }
-            SheetsFormulaBar(model: model, focused: $formulaFocused, wide: wide)
-            Rectangle().fill(SenkoColor.line).frame(height: 1)
-            HStack(spacing: 0) {
-                SheetGridRepresentable(grid: model.grid).keepsLeftToRight() // columns A, B, C… left to right
-                // Wide windows: the PivotTable field panel beside the grid.
-                if wide && model.pivotPanelOpen {
-                    Rectangle().fill(SenkoColor.line).frame(width: 1)
-                    SheetsPivotPanelView(model: model).frame(width: 320)
-                }
-                // Duo: a hairline closes the cells on the right, against the rail.
-                if hasSideRail { Rectangle().fill(SenkoColor.line).frame(width: 1) }
-            }
-            // With Ask Senko's panel open the note sits at the grid's top: under the formula bar (and the ribbon), clear
-            // of the name box, the Ask button and the panel's composer (Android twin: SenkoEditNote at TopCenter).
-            .overlay(alignment: .top) {
-                if model.agentUpdate != nil && model.askOpen { agentNote(top: true) }
-            }
-            Rectangle().fill(SenkoColor.line).frame(height: 1)
+    private var shell: some View {
+        OfficeShell(document: model.shellDocument, commands: commands,
+                    menu: model.shellMenu(share: share, exportPDF: { requestPDF(.export) }, print: { requestPDF(.print) }),
+                    groups: model.shellToolGroups, action: model.shellAction,
+                    selectedGroup: openGroup, isEditingText: editingText,
+                    openInWindow: OfficeShellWindow(route: { await model.fileForNewWindow().map { .officeDocument(url: $0) } }, leave: leave),
+                    sideRailOverride: sideRailOverride) {
+            topStrip
+        } canvas: {
+            canvas
+        } bottomStrip: {
             SheetsTabBar(model: model) { index in
-                guard model.sheets.indices.contains(index) else { return }
-                let target = SheetIndex(index: index, name: model.sheets[index].name)
-                afterChangeAllowed { renamingSheet = target }
+                afterChangeAllowed(onSheet: index) { renamingSheet = $0 }
             } onDelete: { index in
-                guard model.sheets.indices.contains(index) else { return }
-                let target = SheetIndex(index: index, name: model.sheets[index].name)
-                afterChangeAllowed { deletingSheet = target }
+                afterChangeAllowed(onSheet: index) { deletingSheet = $0 }
             }
-            // Phones: the ribbon's tabs at the bottom. The keyboard covers them (they never ride up on it): hidden while
-            // something is being typed (the keyboard's own bar is up, software or hardware keyboard), and under Ask Senko.
-            if !wide && !model.askOpen && !model.editing && !formulaFocused { OfficeToolBar(items: toolBarItems) }
+            if editingText { SheetsKeyboardBar(commands: commands, hide: hideKeyboard) }
+        } ribbon: {
+            SheetsRibbon(model: model, tab: $ribbonTab, onDeleteSheet: deleteShownSheet)
+        } panel: { group in
+            SheetsPanel(model: model, group: group, onDeleteSheet: deleteShownSheet)
         }
-        .sheet(item: $toolsSheet) { kind in
-            SheetsToolsSheet(model: model, kind: kind, onDeleteSheet: { deleteShownSheet() }) { await editCopy() }
+    }
+
+    /// The open tool group; opening one goes through `openPanel`, after the PivotTable fields' sheet.
+    private var openGroup: Binding<String?> {
+        Binding(get: { model.openGroup }, set: { group in
+            if let group { model.openPanel(group) } else { model.openGroup = nil }
+        })
+    }
+
+    private var commands: OfficeShellCommands { model.shellCommands(close: close) }
+
+    /// The notices, the find bar while it is up, and the formula bar.
+    @ViewBuilder private var topStrip: some View {
+        if model.notice != nil && !model.noticeDismissed { notice }
+        // R5 wave 2: an .xls says what saving does, until it has saved as .xlsx.
+        if let note = model.xlsNote { SheetsXlsNote(text: note) }
+        if model.finding { SheetsFindBar(model: model, focused: $findFocused) }
+        SheetsFormulaBar(model: model, focused: $formulaFocused)
+    }
+
+    private var canvas: some View {
+        HStack(spacing: 0) {
+            SheetGridRepresentable(grid: model.grid).keepsLeftToRight() // columns A, B, C… left to right
+            // Wide windows: the PivotTable field panel beside the grid.
+            if wide && model.pivotPanelOpen {
+                Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular)
+                SheetsPivotPanelView(model: model).frame(width: OfficeLayout.sidePanelWidth)
+            }
+            // Duo: a hairline closes the cells on the right, against the rail.
+            if layout == .folded { Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular) }
+        }
+        .modifier(SheetsLayoutReader(layout: $layout))
+        .modifier(SheetsPanelGate(wanted: presents, open: $panelGone))
+        // Both float over the grid (as Android), so it never moves under the user's finger. With Ask Senko's panel up
+        // the note is at the grid's top, clear of the panel (Android twin: SenkoEditNote at TopCenter).
+        .overlay(alignment: .bottom) {
+            VStack(spacing: SenkoSpace.s0) {
+                toastView
+                if model.agentUpdate != nil && !model.askOpen { agentNote(top: false) }
+            }
+        }
+        .overlay(alignment: .top) {
+            if model.agentUpdate != nil && model.askOpen { agentNote(top: true) }
         }
     }
 
     /// Ask Senko's chat panel over the editor (the phone's sheet) or beside it (a side column; the editor moves over).
     @ViewBuilder private var askPanel: some View {
         if model.askOpen, let session = model.askSession, let ask = model.askHost {
-            // On Duo's rail Done keeps the first slot; model and Minimize go under it (Minimize, not a second ✕: the
+            // On Duo's rail Close keeps the first slot; model and Minimize go under it (Minimize, not a second ✕: the
             // panel hides and Senko keeps working; Ask brings it back).
             EditorChatPanel(session: session, state: ask.state, idPrefix: "sheets.ask", sideRail: sideRailOverride,
-                            railTopInset: askOnRail ? railStep : 0, onOpenSettings: openAISettings,
+                            railTopInset: OfficeShellRail.askPanelTopInset(layout: layout), onOpenSettings: openAISettings,
                             onMinimize: { model.minimizeAsk() }) {
                 model.closeAsk()
             }
@@ -613,234 +466,31 @@ struct SheetsEditorView: View {
         }
     }
 
-    /// The bar's trailing controls. Wide: Undo, Redo, Share and More (Ask Senko is on the ribbon). Phones (the editors'
-    /// shared shell, as Duo's rail): Undo, Redo, Ask Senko, Share and More; Format and the ribbon's tabs are in the
-    /// bottom tool bar. Undo and Redo follow `SS_COMMANDS`.
-    @ViewBuilder private var topBar: some View {
-        Button { model.undo() } label: { Image(systemName: "arrow.uturn.backward") }
-            .disabled(!model.canUndo || !model.acceptsInput)
-            .accessibilityLabel("Undo")
-            .accessibilityIdentifier("sheets.undo")
-        if !compactBar {
-            Button { model.redo() } label: { Image(systemName: "arrow.uturn.forward") }
-                .disabled(!model.canRedo || !model.acceptsInput)
-                .accessibilityLabel("Redo")
-                .accessibilityIdentifier("sheets.redo")
+    private var pdfOverlay: some View { workingNote(AppLocalized("Making PDF…"), id: "sheets.makingPDF") }
+
+    private var savingOverlay: some View {
+        ZStack {
+            SenkoColor.scrim.ignoresSafeArea()
+            workingNote(AppLocalized("Saving…"), id: "sheets.saving")
         }
-        if !wide {
-            // While Senko works with the panel minimized, the ember ring turns around the mark.
-            Button { model.openAsk(withSelection: false) } label: {
-                SenkoMark.image(size: .control).askSenkoWorkingRing(model.askMinimized && model.askWorking, inset: -7)
-            }
-            .foregroundStyle(SenkoColor.ember)
-            .disabled(!model.isOpen)
-            .accessibilityLabel(AppLocalized("Ask Senko"))
-            .askSenkoWorkingValue(model.askMinimized && model.askWorking)
-            .accessibilityIdentifier("sheets.ask")
-        }
-        if !compactBar {
-            // R5: Share › the file, Export as PDF and Print.
-            Menu { shareItems } label: { Image(systemName: "square.and.arrow.up") }
-                .disabled(makingPDF)
-                .accessibilityLabel("Share")
-                .accessibilityIdentifier("sheets.share")
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { shareFrame = $0 }
-        }
-        moreMenu(Image(systemName: "ellipsis"), holdsRedoAndShare: compactBar)
     }
 
-    /// More: Rename and Delete, and Redo and Share when the bar has no room for them. Renaming or deleting the file
-    /// waits while Ask Senko holds the sheet.
-    private func moreMenu(_ label: some View, holdsRedoAndShare: Bool,
-                          railShows: [OfficeFoldedRail.Tool]? = nil) -> some View {
-        Menu {
-            if let railShows {
-                // Folded: what the rail has no room for above the keyboard.
-                if !railShows.contains(.undo) {
-                    Button { model.undo() } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
-                        .disabled(!model.canUndo || !model.acceptsInput)
-                }
-                if !railShows.contains(.redo) {
-                    Button { model.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
-                        .disabled(!model.canRedo || !model.acceptsInput)
-                        .accessibilityIdentifier("sheets.more.redo")
-                }
-                if !railShows.contains(.ask) {
-                    Button { model.openAsk(withSelection: false) } label: { OfficeFoldedRail.askLabel }
-                        .disabled(!model.isOpen)
-                }
-                if !railShows.contains(.share) {
-                    Menu { shareItems } label: { Label("Share", systemImage: "square.and.arrow.up") }
-                        .disabled(makingPDF)
-                        .accessibilityIdentifier("sheets.more.share")
-                }
-            }
-            if holdsRedoAndShare {
-                Button { model.redo() } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
-                    .disabled(!model.canRedo || !model.acceptsInput)
-                    .accessibilityIdentifier("sheets.more.redo")
-                Menu { shareItems } label: { Label("Share", systemImage: "square.and.arrow.up") }
-                    .disabled(makingPDF)
-                    .accessibilityIdentifier("sheets.more.share")
-            }
-            Button { renaming = true } label: { Label("Rename", systemImage: "pencil") }
-                .disabled(!model.acceptsInput)
-                .accessibilityIdentifier("sheets.more.rename")
-            Divider()
-            Button(role: .destructive) { confirmingDelete = true } label: { Label("Delete", systemImage: "trash") }
-                .disabled(!model.acceptsInput)
-        } label: { label }
-        .accessibilityLabel("More")
-        .accessibilityIdentifier("sheets.more")
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { moreFrame = $0 }
-    }
-
-    /// Done: every change is saved as the editor closes (checkmark and "Done", never a Close ✕, so it can't be taken
-    /// for Ask Senko's ✕ beside it in Duo's rail). Usable while Ask Senko holds the sheet: the close stops the message,
-    /// waits for it to settle, then saves and closes.
-    private func doneButton(_ label: some View) -> some View {
-        Button(action: close) { label }
-            .disabled(model.closing)
-            .accessibilityLabel("Done")
-            .accessibilityIdentifier("sheets.back")
-    }
-
-    /// iPhone Duo's outer display with Ask Senko's panel open: the editor's bar moves into the side rail around the
-    /// panel's own model and ✕ (the bar is empty meanwhile, so the system puts nothing there). Done keeps the first
-    /// slot; Format, Undo and More (with Redo and Share) go under the panel's two.
-    private var railDone: some View {
-        // The same ✕ circle as every rail close (`sideRailCircle`).
-        doneButton(Image(systemName: "xmark").sideRailCircle())
-            .buttonStyle(.plain)
-    }
-
-    @ViewBuilder private var railTools: some View {
-        if !wide {
-            Button { model.formatOpen = true } label: { SenkoCircleLabel(symbol: "textformat") }
-                .buttonStyle(.plain)
-                .disabled(model.closing)
-                .accessibilityLabel(AppLocalized("Format"))
-                .accessibilityIdentifier("sheets.format")
-        }
-        Button { model.undo() } label: { SenkoCircleLabel(symbol: "arrow.uturn.backward") }
-            .buttonStyle(.plain)
-            .disabled(!model.canUndo || !model.acceptsInput)
-            .accessibilityLabel("Undo")
-            .accessibilityIdentifier("sheets.undo")
-        moreMenu(SenkoCircleLabel(symbol: "ellipsis"), holdsRedoAndShare: true)
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-    }
-
-    /// The folded rail under ✕ (OfficeFoldedRail): Undo, Redo, Ask Senko and Share while they fit above the keyboard, then
-    /// ⋯ holding the rest.
-    @ViewBuilder private var foldedRailTools: some View {
-        let toolsTop = (WindowMetrics.keyWindow.map { WindowMetrics.sideRailSlot($0).minY } ?? 0) + railStep
-        let shown = OfficeFoldedRail.shown(toolsTop: toolsTop, step: railStep, keyboardTop: keyboardTop.top)
-        if shown.contains(.undo) {
-            Button { model.undo() } label: { SenkoCircleLabel(symbol: "arrow.uturn.backward") }
-                .buttonStyle(.plain)
-                .disabled(!model.canUndo || !model.acceptsInput)
-                .accessibilityLabel("Undo")
-                .accessibilityIdentifier("sheets.undo")
-        }
-        if shown.contains(.redo) {
-            Button { model.redo() } label: { SenkoCircleLabel(symbol: "arrow.uturn.forward") }
-                .buttonStyle(.plain)
-                .disabled(!model.canRedo || !model.acceptsInput)
-                .accessibilityLabel("Redo")
-                .accessibilityIdentifier("sheets.redo")
-        }
-        if shown.contains(.ask) {
-            Button { model.openAsk(withSelection: false) } label: {
-                SenkoMark.image(size: .control).askSenkoWorkingRing(model.askMinimized && model.askWorking, inset: -7)
-                    .foregroundStyle(SenkoColor.ember).sideRailCircle()
-            }
-                .buttonStyle(.plain)
-                .disabled(!model.isOpen)
-                .accessibilityLabel(AppLocalized("Ask Senko"))
-                .askSenkoWorkingValue(model.askMinimized && model.askWorking)
-                .accessibilityIdentifier("sheets.ask")
-        }
-        if shown.contains(.share) {
-            Menu { shareItems } label: { SenkoCircleLabel(symbol: "square.and.arrow.up") }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .disabled(makingPDF)
-                .accessibilityLabel("Share")
-                .accessibilityIdentifier("sheets.share")
-        }
-        moreMenu(SenkoCircleLabel(symbol: "ellipsis"), holdsRedoAndShare: false, railShows: shown)
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-    }
-
-    /// The folded bottom tool bar: Format opens the format sheet; Cells, Data and Insert their ribbon tools; Function
-    /// starts a formula in the active cell.
-    private var toolBarItems: [OfficeToolBar.Item] {
-        let input = model.acceptsInput
-        return [
-            .init(title: "Format", symbol: "textformat", id: "sheets.format", selected: model.formatOpen, enabled: !model.closing) {
-                model.formatOpen = true
-            },
-            .init(title: "Cells", symbol: "tablecells", id: "sheets.tool.cells", selected: toolsSheet == .cells, enabled: input) {
-                toolsSheet = .cells
-            },
-            .init(title: "Function", symbol: "function", id: "sheets.tool.function", enabled: input) {
-                model.beginEditing(typing: "=")
-            },
-            .init(title: "Data", symbol: "arrow.up.arrow.down", id: "sheets.tool.data", selected: toolsSheet == .data, enabled: input) {
-                toolsSheet = .data
-            },
-            .init(title: "Insert", symbol: "plus", id: "sheets.tool.insert", selected: toolsSheet == .insert, enabled: input) {
-                toolsSheet = .insert
-            },
-        ]
-    }
-
-    /// Share's items: the spreadsheet file itself, a PDF of it, and Print.
-    @ViewBuilder private var shareItems: some View {
-        Button(action: share) { Label(AppLocalized("Share Spreadsheet"), systemImage: "tablecells") }
-            .accessibilityIdentifier("sheets.share.file")
-        Button { model.requestPDF(.export) } label: { Label(AppLocalized("Export as PDF…"), systemImage: "doc.richtext") }
-            .accessibilityIdentifier("sheets.share.pdf")
-        Button { model.requestPDF(.print) } label: { Label(AppLocalized("Print…"), systemImage: "printer") }
-            .accessibilityIdentifier("sheets.share.print")
-    }
-
-    private var pdfOverlay: some View {
+    private func workingNote(_ text: String, id: String) -> some View {
         HStack(spacing: SenkoSpace.s10) {
             SenkoSpinner(.small)
-            Text(AppLocalized("Making PDF…")).senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.ink)
+            Text(text).senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.ink)
         }
         .padding(.horizontal, SenkoSpace.s18)
         .padding(.vertical, SenkoSpace.s12)
         .background(SenkoColor.surface, in: Capsule())
         .overlay(Capsule().stroke(SenkoColor.line, lineWidth: SenkoBorder.regular))
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("sheets.makingPDF")
-    }
-
-    private var savingOverlay: some View {
-        ZStack {
-            SenkoColor.scrim.ignoresSafeArea()
-            HStack(spacing: SenkoSpace.s10) {
-                SenkoSpinner(.small)
-                Text("Saving…").senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.ink)
-            }
-            .padding(.horizontal, SenkoSpace.s18)
-            .padding(.vertical, SenkoSpace.s12)
-            .background(SenkoColor.surface, in: Capsule())
-            .overlay(Capsule().stroke(SenkoColor.line, lineWidth: SenkoBorder.regular))
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("sheets.saving")
+        .accessibilityIdentifier(id)
     }
 
     /// A passing note in place over the grid's foot (its text clears after 4 seconds).
     private var toastView: some View {
         SenkoInPlacePassingNote(text: $model.toast, systemImage: "info.circle", duration: .seconds(4), identifier: "sheets.toast")
-            .padding(.bottom, 56) // 64 under the capsule, less the note's own 8
             .padding(.horizontal, SenkoSpace.s8)
     }
 
@@ -861,7 +511,7 @@ struct SheetsEditorView: View {
         .shadow(color: SenkoColor.shadow, radius: SenkoElevation.dialog, y: 2)
         .frame(maxWidth: 480)
         .padding(.horizontal, SenkoSpace.s16)
-        .padding(top ? .top : .bottom, top ? SenkoSpace.s8 : 64)
+        .padding(top ? .top : .bottom, SenkoSpace.s8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sheets.agentNote")
     }
@@ -879,22 +529,25 @@ struct SheetsEditorView: View {
         .accessibilityIdentifier("sheets.notice")
     }
 
-    /// Back: waits for the lane, commits the draft and saves; only then the engine closes. A failed
-    /// save keeps the screen and asks.
-    private func close() {
-        guard !model.closing else { return }
-        Task {
-            if await model.close() { finish() }
-        }
+    // MARK: Leaving
+
+    /// Close: waits for the lane, commits the draft and saves; only then the engine closes. A failed save keeps the
+    /// screen and asks. Usable while Ask Senko holds the sheet: the close stops the message and waits for it to settle.
+    private func close() { Task { await leave() } }
+
+    /// Saves, closes and leaves the screen; false when a save failed and the editor stays.
+    @discardableResult
+    private func leave() async -> Bool {
+        guard !model.closing, await model.close() else { return false }
+        finish()
+        return true
     }
 
-    /// "Open AI Settings" (the panel's no-model route): the editor closes as Done does (Ask stops, every change is saved),
+    /// "Open AI Settings" (the panel's no-model route): the editor closes as Close does (Ask stops, every change is saved),
     /// then Settings › Providers opens, as Android's SheetsScreen does. A failed save keeps the screen and asks.
     private func openAISettings() {
-        guard !model.closing else { return }
         Task {
-            guard await model.close() else { return }
-            finish()
+            guard await leave() else { return }
             try? await Task.sleep(for: .milliseconds(500))
             await UIApplication.shared.open(EditorChatSettings.url)
         }
@@ -905,12 +558,37 @@ struct SheetsEditorView: View {
         onClose()
     }
 
+    /// Going to the background: flush inside a background task, so the app isn't suspended mid-save.
+    private func saveInBackground() {
+        // Ask Senko stops (its chat closes itself too); the host settles the message's Undo and lets go of the sheet.
+        model.closeAsk()
+        let application = UIApplication.shared
+        var task = UIBackgroundTaskIdentifier.invalid
+        task = application.beginBackgroundTask(withName: "Save spreadsheet") {
+            if task != .invalid { application.endBackgroundTask(task) }
+            task = .invalid
+        }
+        Task {
+            await model.flush()
+            if task != .invalid { application.endBackgroundTask(task) }
+            task = .invalid
+        }
+    }
+
+    // MARK: Share, Export and Print
+
     /// Share sends the file only once it holds every edit; a failed save shows its alert instead.
     private func share() {
+        guard !makingPDF else { return }
         Task {
             guard await model.flush() else { return }
             sharing = SharedFile(url: model.url)
         }
+    }
+
+    private func requestPDF(_ action: SheetsPdfRequest.Action) {
+        guard !makingPDF else { return }
+        model.requestPDF(action)
     }
 
     /// Export as PDF: GridCraft's PDF with the chosen options, shared as "‹title›.pdf".
@@ -941,10 +619,17 @@ struct SheetsEditorView: View {
             defer { makingPDF = false }
             // The options sheet has gone already (SheetsWave2Presentations runs this on its dismissal).
             guard let data = await model.makePDF(format: format) else { return }
-            // The button Print was chosen under, where it is now: Share when wide, else More (M3).
-            SheetsPDF.print(data, title: model.title, from: compactBar ? moreFrame : shareFrame, in: host.window) { message in
+            SheetsPDF.print(data, title: model.title, from: titleFrame, in: host.window) { message in
                 model.errorMessage = message
             }
+        }
+    }
+
+    /// The document bar's leading end, where the title is: an iPad's print panel points at it, as the Document menu does.
+    private var titleFrame: CGRect? {
+        host.window.map { window in
+            let area = window.bounds.inset(by: window.safeAreaInsets)
+            return CGRect(x: area.minX, y: area.minY, width: min(area.width, OfficeLayout.sidePanelWidth), height: OfficeShellMetrics.bar)
         }
     }
 
@@ -955,38 +640,30 @@ struct SheetsEditorView: View {
         SheetsPDF.remove(url)
     }
 
-    /// Going to the background: flush inside a background task, so the app isn't suspended mid-save.
-    private func saveInBackground() {
-        // Ask Senko stops (its chat closes itself too); the host settles the message's Undo and lets go of the sheet.
-        model.closeAsk()
-        let application = UIApplication.shared
-        var task = UIBackgroundTaskIdentifier.invalid
-        task = application.beginBackgroundTask(withName: "Save spreadsheet") {
-            if task != .invalid { application.endBackgroundTask(task) }
-            task = .invalid
-        }
-        Task {
-            await model.flush()
-            if task != .invalid { application.endBackgroundTask(task) }
-            task = .invalid
-        }
+    // MARK: Editing
+
+    /// The keyboard bar's Hide Keyboard keeps the edit, as a tap elsewhere does.
+    private func hideKeyboard() {
+        findFocused = false
+        formulaFocused = false
+        if model.editing { model.commitEditing(move: nil) }
     }
 
-    /// The ribbon's Delete Sheet: U-3, then the same question as the tab menu's Delete.
+    /// The panel's and the ribbon's Delete Sheet: U-3, then the same question as the tab menu's Delete.
     private func deleteShownSheet() {
-        let index = model.sheet
-        guard model.sheets.indices.contains(index), model.canDeleteSheet(index) else { return }
-        let target = SheetIndex(index: index, name: model.sheets[index].name)
-        afterChangeAllowed { deletingSheet = target }
+        guard model.canDeleteSheet(model.sheet) else { return }
+        afterChangeAllowed(onSheet: model.sheet) { deletingSheet = $0 }
     }
 
     /// Shows a sheet operation's own dialog once U-3 allows changes. After the prompt, it waits
     /// until the alert has really gone (UIKit's dismissal), so the dialog isn't presented over it.
-    private func afterChangeAllowed(_ present: @escaping @MainActor () -> Void) {
+    private func afterChangeAllowed(onSheet index: Int, _ present: @escaping @MainActor (SheetIndex) -> Void) {
+        guard model.sheets.indices.contains(index) else { return }
+        let target = SheetIndex(index: index, name: model.sheets[index].name)
         let asked = !model.changesAllowed
         model.requestChange {
-            guard asked else { return present() }
-            SheetsPresentation.afterAlertDismissal(in: host.window, present)
+            guard asked else { return present(target) }
+            SheetsPresentation.afterAlertDismissal(in: host.window) { present(target) }
         }
     }
 
@@ -995,17 +672,6 @@ struct SheetsEditorView: View {
         guard let copy = await model.editCopy(in: OfficeEnvironment.store) else { return }
         await model.close()
         onOpenCopy(copy)
-    }
-
-    private func rename(to title: String) async {
-        guard await model.flush() else { return }
-        do {
-            let renamed = try OfficeEnvironment.store.rename(model.url, to: title)
-            model.relocate(to: renamed)
-            if let claim { OfficeOpenDocuments.sheetMoved(claim, to: renamed) }
-        } catch {
-            model.errorMessage = error.localizedDescription
-        }
     }
 
     /// Delete: any save writing the file finishes first (so it can't bring the file back), then
@@ -1021,15 +687,111 @@ struct SheetsEditorView: View {
     }
 }
 
-/// Name box · fx · content (a text field while editing) · zoom on wide windows.
+/// The alerts about the spreadsheet's file: Delete's question and failure, a failed save (while editing or on Close) and
+/// what a save changed.
+private struct SheetsFileAlerts: ViewModifier {
+    @Bindable var model: SheetsDocumentModel
+    let active: Bool
+    @Binding var deleteFailure: Bool
+    let deleteFailureText: String
+    let onDelete: () -> Void
+    let onFinish: () -> Void
+
+    private func shows(_ keyPath: ReferenceWritableKeyPath<SheetsDocumentModel, String?>, whileClosing: Bool = false) -> Binding<Bool> {
+        Binding(get: { active && model[keyPath: keyPath] != nil && (whileClosing || !model.closing) },
+                set: { if !$0 { model[keyPath: keyPath] = nil } })
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Delete Spreadsheet?", isPresented: Binding(get: { active && model.confirmingDelete },
+                                                               set: { if !$0 { model.confirmingDelete = false } })) {
+                Button("Delete", role: .destructive, action: onDelete)
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("“\(model.title)” will be deleted. This can't be undone.")
+            }
+            .alert("Couldn't Save", isPresented: shows(\.saveFailure)) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(model.saveFailure ?? "")
+            }
+            .alert("About This Save", isPresented: shows(\.saveNote)) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(model.saveNote ?? "")
+            }
+            .alert("Couldn't Save", isPresented: shows(\.closeFailure, whileClosing: true)) {
+                Button("Keep Editing", role: .cancel) {}
+                Button("Close Without Saving", role: .destructive) {
+                    Task {
+                        await model.close(discarding: true)
+                        onFinish()
+                    }
+                }
+            } message: {
+                Text(model.closeFailure ?? "")
+            }
+            .alert("Couldn't Delete", isPresented: $deleteFailure) {
+                Button("OK", role: .cancel, action: onFinish)
+            } message: {
+                Text(deleteFailureText)
+            }
+    }
+}
+
+/// Copies the shell's layout from a slot, where the environment has it, to the editor around the shell. The shell's
+/// preference (`OfficeShellLayoutKey`) could be missed when the layout settled while the editor was opening.
+private struct SheetsLayoutReader: ViewModifier {
+    @Binding var layout: OfficeShellLayout
+    @Environment(\.officeShellLayout) private var shown
+
+    func body(content: Content) -> some View {
+        content.onChange(of: shown, initial: true) { _, shown in layout = shown }
+    }
+}
+
+/// Opens once the tool panel's sheet is out of the way of what the editor presents (`wanted`), and shuts after it. In
+/// the shell's canvas, where the shell's `officeShellAfterPanel` can be read.
+private struct SheetsPanelGate: ViewModifier {
+    let wanted: Bool
+    @Binding var open: Bool
+    @Environment(\.officeShellAfterPanel) private var afterPanel
+    @State private var latest = Latest()
+
+    /// What is wanted when the panel has gone, not when it was asked to go.
+    private final class Latest { var wanted = false }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: wanted, initial: true) { _, wanted in
+            latest.wanted = wanted
+            guard wanted else {
+                open = false
+                return
+            }
+            afterPanel { open = latest.wanted }
+        }
+    }
+}
+
+/// The keyboard bar while a cell or the find field is edited: Sheets has no buttons of its own there, only the shell's
+/// (what the rail has no room for, and Hide Keyboard).
+private struct SheetsKeyboardBar: View {
+    let commands: OfficeShellCommands
+    let hide: () -> Void
+    @Environment(\.officeShellDroppedRailTools) private var dropped
+
+    var body: some View {
+        OfficeKeyboardBar(dropped: dropped, commands: commands, hide: hide) {}
+    }
+}
+
+/// Name box · fx · content (a text field while editing): the shell's top strip.
 struct SheetsFormulaBar: View {
     @Bindable var model: SheetsDocumentModel
     var focused: FocusState<Bool>.Binding
-    /// Wide windows: the zoom controls at the bar's end.
-    var wide: Bool
 
     var body: some View {
-        // Ask Senko is on the ribbon (wide), in the bar (phones) or on Duo's rail, never here.
         HStack(spacing: 10) {
             Text(model.selectionName)
                 .senkoType(.body, emphasis: true).monospaced()
@@ -1067,10 +829,14 @@ struct SheetsFormulaBar: View {
                     }
                     .accessibilityIdentifier("sheets.formula.field")
                     .keepsLeftToRight() // a formula reads left to right, as the grid does
-                SenkoIconButton("xmark.circle.fill", label: "Cancel", tone: .muted) { model.cancelEditing() }
-                    .accessibilityIdentifier("sheets.formula.cancel")
-                SenkoIconButton("checkmark.circle.fill", label: "Enter", tone: .ember) { model.commitEditing() }
-                    .accessibilityIdentifier("sheets.formula.commit")
+                // The buttons' touch areas are taller than the bar: they reach past it, so the grid doesn't move.
+                Group {
+                    SenkoIconButton("xmark.circle.fill", label: "Cancel", tone: .muted) { model.cancelEditing() }
+                        .accessibilityIdentifier("sheets.formula.cancel")
+                    SenkoIconButton("checkmark.circle.fill", label: "Enter", tone: .ember) { model.commitEditing() }
+                        .accessibilityIdentifier("sheets.formula.commit")
+                }
+                .padding(.vertical, -SenkoSpace.s2)
             } else if model.loadingEdit {
                 // The cell's source is on its way (a double tap or VoiceOver's activate).
                 HStack(spacing: SenkoSpace.s8) {
@@ -1096,270 +862,11 @@ struct SheetsFormulaBar: View {
                     .accessibilityIdentifier("sheets.formula.content")
                     .keepsLeftToRight()
             }
-            if wide { zoomControls }
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 52)
+        .padding(.horizontal, SenkoSpace.s12)
+        .frame(minHeight: OfficeShellMetrics.strip)
         // Its own bounds only, so Duo's rail beside it keeps the screen's one colour (the editors' shared shell).
         .background { SenkoColor.surface }
-    }
-
-    private var zoomControls: some View {
-        HStack(spacing: 0) {
-            Button { model.setZoom(model.zoom - 0.1) } label: { Image(systemName: "minus").frame(width: 44, height: 44) }
-                .disabled(model.zoom <= SheetGridView.minZoom)
-                .accessibilityLabel("Zoom Out")
-                .accessibilityIdentifier("sheets.zoomOut")
-            Text(model.zoom.formatted(.percent.precision(.fractionLength(0))))
-                .senkoType(.body).monospacedDigit()
-                .foregroundStyle(SenkoColor.ink)
-                .frame(minWidth: 48)
-                .accessibilityLabel("Zoom \(Int((model.zoom * 100).rounded())) percent")
-            Button { model.setZoom(model.zoom + 0.1) } label: { Image(systemName: "plus").frame(width: 44, height: 44) }
-                .disabled(model.zoom >= SheetGridView.maxZoom)
-                .accessibilityLabel("Zoom In")
-                .accessibilityIdentifier("sheets.zoomIn")
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(SenkoColor.secondary)
-        .background(SenkoColor.raised, in: Capsule())
-    }
-}
-
-/// Sheet tabs: a colour dot for a tab colour, the selected tab as a pill; hidden sheets behind a
-/// button with their count; very hidden sheets never. A long press (or a secondary click) on a
-/// tab opens Rename, Duplicate, Move Left, Move Right, Hide and Delete (a hidden sheet: Unhide);
-/// + adds a sheet, and its menu unhides one. A CSV holds one sheet: Add, Duplicate and Unhide
-/// are off there.
-struct SheetsTabBar: View {
-    @Bindable var model: SheetsDocumentModel
-    let onRename: (Int) -> Void
-    let onDelete: (Int) -> Void
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(tabs, id: \.index) { tab in
-                        button(tab.index, tab.info)
-                    }
-                }
-                .padding(.horizontal, 12)
-            }
-            if !model.hiddenSheets.isEmpty {
-                Menu {
-                    ForEach(model.hiddenSheets, id: \.index) { tab in
-                        Button(tab.info.name) { model.show(sheet: tab.index) }
-                    }
-                } label: {
-                    Label("\(model.hiddenSheets.count) Hidden", systemImage: "eye.slash")
-                        .senkoType(.footnote, emphasis: true)
-                        .foregroundStyle(SenkoColor.secondary)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 44)
-                }
-                .accessibilityIdentifier("sheets.hiddenSheets")
-            }
-            addButton
-                .padding(.trailing, 8)
-        }
-        .frame(minHeight: 52)
-        .background(SenkoColor.paper)
-    }
-
-    /// The visible tabs, plus a hidden sheet while it shows.
-    private var tabs: [(index: Int, info: SheetInfo)] {
-        var tabs = model.visibleSheets
-        if !tabs.contains(where: { $0.index == model.sheet }), model.sheets.indices.contains(model.sheet) {
-            tabs.append((model.sheet, model.sheets[model.sheet]))
-        }
-        return tabs
-    }
-
-    /// + adds a sheet after the shown one; with hidden sheets, its menu offers Unhide › each.
-    @ViewBuilder private var addButton: some View {
-        let label = Image(systemName: "plus")
-            .senkoIcon(SenkoIconSize.control, weight: .medium)
-            .foregroundStyle(model.canAddSheets ? SenkoColor.ink : SenkoColor.secondary)
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
-        if model.oneSheetOnly {
-            Menu {
-                Button {} label: {
-                    Text("Add Sheet")
-                    Text(SheetsOneSheetRule.note)
-                }
-                .disabled(true)
-            } label: { label }
-            .accessibilityLabel("Add Sheet")
-            .accessibilityHint(SheetsOneSheetRule.note)
-            .accessibilityIdentifier("sheets.addSheet")
-        } else if model.hiddenSheets.isEmpty {
-            Button { model.addSheet() } label: { label }
-                .buttonStyle(.plain)
-                .disabled(!model.canAddSheets)
-                .accessibilityLabel("Add Sheet")
-                .accessibilityIdentifier("sheets.addSheet")
-        } else {
-            Menu {
-                Button { model.addSheet() } label: { Label("Add Sheet", systemImage: "plus") }
-                    .disabled(!model.canAddSheets)
-                Menu {
-                    ForEach(model.hiddenSheets, id: \.index) { tab in
-                        Button(tab.info.name) { model.unhideSheet(tab.index) }
-                            .disabled(!model.canUnhideSheet(tab.index))
-                    }
-                } label: { Label("Unhide", systemImage: "eye") }
-            } label: { label } primaryAction: {
-                model.addSheet()
-            }
-            .accessibilityLabel("Add Sheet")
-            .accessibilityHint("Hold for more, such as Unhide.")
-            .accessibilityIdentifier("sheets.addSheet")
-        }
-    }
-
-    private func button(_ index: Int, _ info: SheetInfo) -> some View {
-        let selected = index == model.sheet
-        return Button { model.show(sheet: index) } label: {
-            HStack(spacing: 6) {
-                if let color = info.tabColor {
-                    Circle()
-                        .fill(Color(uiColor: UIColor(sheet: color)))
-                        .frame(width: 8, height: 8)
-                        .accessibilityHidden(true)
-                }
-                Text(info.name)
-                    .senkoType(.body, emphasis: selected)
-                    .lineLimit(1)
-            }
-            .foregroundStyle(selected ? SenkoColor.ink : SenkoColor.secondary)
-            .padding(.horizontal, SenkoSpace.s14)
-            .frame(minHeight: 36)
-            .background {
-                if selected {
-                    Capsule().fill(SenkoColor.surface)
-                        .overlay(Capsule().stroke(SenkoColor.line, lineWidth: SenkoBorder.regular))
-                }
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .contextMenu { tabMenu(index, info) }
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("sheets.tab.\(info.name)")
-    }
-
-    /// The tab's menu. A hidden sheet offers only Unhide (GridCraft won't delete or move it while
-    /// it is the one other sheet).
-    @ViewBuilder private func tabMenu(_ index: Int, _ info: SheetInfo) -> some View {
-        if info.visibility != .visible {
-            Button { model.unhideSheet(index) } label: { label("Unhide", "eye", note: model.oneSheetOnly) }
-                .disabled(!model.canUnhideSheet(index))
-                .accessibilityIdentifier("sheets.tabMenu.unhide")
-        } else {
-            Button { onRename(index) } label: { Label("Rename", systemImage: "pencil") }
-                .disabled(!model.acceptsInput)
-                .accessibilityIdentifier("sheets.tabMenu.rename")
-            Button { model.duplicateSheet(index) } label: { label("Duplicate", "plus.square.on.square", note: model.oneSheetOnly) }
-                .disabled(!model.canDuplicateSheet(index))
-                .accessibilityIdentifier("sheets.tabMenu.duplicate")
-            Button { model.moveSheet(index, by: -1) } label: { Label("Move Earlier", systemImage: "arrow.backward") }
-                .disabled(model.moveTarget(index, by: -1) == nil)
-                .accessibilityIdentifier("sheets.tabMenu.moveLeft")
-            Button { model.moveSheet(index, by: 1) } label: { Label("Move Later", systemImage: "arrow.forward") }
-                .disabled(model.moveTarget(index, by: 1) == nil)
-                .accessibilityIdentifier("sheets.tabMenu.moveRight")
-            Button { model.hideSheet(index) } label: { Label("Hide", systemImage: "eye.slash") }
-                .disabled(!model.canHideSheet(index))
-                .accessibilityIdentifier("sheets.tabMenu.hide")
-            Divider()
-            Button(role: .destructive) { onDelete(index) } label: { Label("Delete", systemImage: "trash") }
-                .disabled(!model.canDeleteSheet(index))
-                .accessibilityIdentifier("sheets.tabMenu.delete")
-        }
-    }
-
-    /// A menu item with the CSV note under it when the one-sheet rule turns it off.
-    private func label(_ title: LocalizedStringKey, _ image: String, note: Bool) -> some View {
-        Label {
-            Text(title)
-            if note { Text(SheetsOneSheetRule.note) }
-        } icon: { Image(systemName: image) }
-    }
-}
-
-/// Renames a sheet: the field starts with the name; the engine's refusal shows under it and the
-/// sheet stays open. An empty field is refused here.
-struct SheetsRenameSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @State private var name: String
-    @State private var problem: String?
-    @State private var working = false
-    @FocusState private var focused: Bool
-    let onRename: (String) async -> String?
-
-    init(name: String, onRename: @escaping (String) async -> String?) {
-        _name = State(initialValue: name)
-        self.onRename = onRename
-    }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    TextField("Sheet Name", text: $name)
-                        .focused($focused)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .submitLabel(.done)
-                        .onSubmit(save)
-                        .onChange(of: name) { _, _ in problem = nil }
-                        .accessibilityIdentifier("sheets.renameSheet.field")
-                } footer: {
-                    if let problem {
-                        Text(problem)
-                            .foregroundStyle(SenkoColor.ember)
-                            .accessibilityIdentifier("sheets.renameSheet.problem")
-                    }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .background(SenkoColor.paper.ignoresSafeArea())
-            .senkoNavigationTitle(Text("Rename Sheet"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }.accessibilityIdentifier("sheets.renameSheet.cancel")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Rename", action: save)
-                        .disabled(name.isEmpty || working)
-                        .accessibilityIdentifier("sheets.renameSheet.save")
-                }
-            }
-            .onAppear { focused = true }
-        }
-        .presentationDetents([.medium])
-        .tint(SenkoColor.ember)
-    }
-
-    private func save() {
-        guard !working else { return }
-        guard !name.isEmpty else {
-            problem = AppLocalized("Enter a name for the sheet.")
-            return
-        }
-        working = true
-        Task {
-            let refusal = await onRename(name)
-            working = false
-            if let refusal {
-                problem = refusal
-            } else {
-                dismiss()
-            }
-        }
     }
 }
 
@@ -1414,7 +921,7 @@ enum SheetsPresentation {
 }
 
 /// U-3's prompt ("Editing will change this file"), the merge question and the "Can't Do That" alert. A
-/// sheet over the editor (the phone's format sheet, the ribbon's Custom…) hosts them while it is up, since
+/// sheet over the editor (Outline, Solver, Custom…, the PivotTable fields) hosts them while it is up, since
 /// the editor can't present over its own sheet; `active` says whether this host shows them now.
 struct SheetsPrompts: ViewModifier {
     @Bindable var model: SheetsDocumentModel
@@ -1429,7 +936,7 @@ struct SheetsPrompts: ViewModifier {
                 Button("Keep Editing") { model.keepEditing() }
                     .accessibilityIdentifier("sheets.u3.keep")
                 Button("Edit a Copy") {
-                    model.formatOpen = false
+                    model.openGroup = nil
                     Task { await editCopy() }
                 }
                 .accessibilityIdentifier("sheets.u3.copy")

@@ -43,6 +43,8 @@ struct StyleGalleryView: View {
         case SenkoRowGlyph
         case SenkoMark
         case SenkoEditorTitle
+        case SenkoActionTile
+        case SenkoToolDock
         case SenkoAskPill
         case SenkoPanelHeader
         case SenkoFindBar
@@ -51,6 +53,19 @@ struct StyleGalleryView: View {
         case SideRail
     }
     static let componentNames = Component.allCases.map(\.rawValue)
+
+    /// The Office app shell's states, each drawn by `shellState`.
+    enum ShellState: String, CaseIterable, Identifiable {
+        case titleBar = "editor-title-bar"
+        case titleLine = "editor-title-line"
+        case actionTile = "action-tile"
+        case toolDock = "tool-dock"
+        case shellPhone = "office-shell-phone"
+        case shellFolded = "office-shell-folded"
+        case shellWide = "office-shell-wide"
+        var id: String { rawValue }
+    }
+    static let shellStateNames = ShellState.allCases.map(\.rawValue)
 
     /// The token sections in gallery order, after the gallery controls. The names and the rendered sections both come
     /// from this type.
@@ -150,6 +165,7 @@ struct StyleGalleryView: View {
     @State private var search = ""
     @State private var choice = 1
     @State private var showScaffold = false
+    @State private var shownShell: ShellState?
     @State private var scaffoldReveal: String?
     @State private var showQuickEdit = false
     @State private var showDialog = false
@@ -275,6 +291,41 @@ struct StyleGalleryView: View {
         }
     }
 
+    private func shellState(_ shell: ShellState) -> some View {
+        state(shell.rawValue) {
+            switch shell {
+            case .titleBar:
+                SenkoEditorTitle(title: "Trip budget", state: "Saved", form: .bar) {}
+                SenkoEditorTitle(title: "A trip budget with a very long name for every city", state: "Not saved",
+                                 stateIsError: true, form: .bar) {}
+            case .titleLine:
+                SenkoEditorTitle(title: "Trip budget", state: "Saved", form: .line) {}
+                SenkoEditorTitle(title: "A trip budget with a very long name for every city", state: "Not saved",
+                                 stateIsError: true, form: .line) {}
+            case .actionTile:
+                HStack(spacing: SenkoSpace.s8) {
+                    SenkoActionTile("Share", symbol: "square.and.arrow.up") {}
+                    SenkoActionTile("Export", symbol: "arrow.down.doc") {}
+                    SenkoActionTile("Print", symbol: "printer") {}
+                    SenkoActionTile("Copy", symbol: "plus.square.on.square") {}
+                }
+            case .toolDock:
+                SenkoToolDock(items: [
+                    .init(title: "Format", symbol: "textformat", id: "style-dock-format", selected: true) {},
+                    .init(title: "Cells", symbol: "tablecells", id: "style-dock-cells") {},
+                    .init(title: "Data", symbol: "line.3.horizontal.decrease", id: "style-dock-data", enabled: false) {},
+                    .init(title: "Insert", symbol: "plus", id: "style-dock-insert") {},
+                    .init(title: "Function", symbol: "function", id: "style-dock-function", isAction: true,
+                          menu: [OfficeMenuRow(id: "style-dock-sum", title: "Sum", symbol: "sum") {}]) {},
+                ])
+            case .shellPhone, .shellFolded, .shellWide:
+                Button { shownShell = shell } label: { label("Open", "rectangle.expand.vertical") }
+                    .buttonStyle(.senko(.secondary))
+                    .accessibilityIdentifier("style-" + shell.rawValue)
+            }
+        }
+    }
+
     private func label(_ title: String, _ symbol: String) -> some View {
         Label { Text(verbatim: title) } icon: { Image(systemName: symbol) }
     }
@@ -307,6 +358,11 @@ struct StyleGalleryView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(SenkoSpace.s20)
+        }
+        .fullScreenCover(item: $shownShell) { shell in
+            StyleGalleryShell(state: shell) { shownShell = nil }
+                .environment(\.colorScheme, scheme)
+                .environment(\.dynamicTypeSize, size)
         }
         .sheet(isPresented: $showScaffold) {
             SenkoSheetScaffold(title: key("Sheet"), close: { showScaffold = false }, reveal: scaffoldReveal) {
@@ -840,6 +896,7 @@ struct StyleGalleryView: View {
         case .SenkoSectionHeader:
             section("SenkoSectionHeader", "SenkoSectionHeader", caption: "A section's name, View all at the end.") {
                 SenkoSectionHeader(title: "On the web") {}
+                SenkoSectionHeader(title: "View")
             }
         case .SenkoSectionEmpty:
             section("SenkoSectionEmpty", "SenkoSectionEmpty") {
@@ -962,7 +1019,20 @@ struct StyleGalleryView: View {
                     state("local preview") { SenkoPreviewTitle(local: "Launch list") }
                     state("web preview") { SenkoPreviewTitle(host: "studio.example") }
                     SenkoEditorTitle(title: "Trip budget", state: "Not saved", stateIsError: true) {}
+                    shellState(.titleBar)
+                    shellState(.titleLine)
                 }
+            }
+        case .SenkoActionTile:
+            section("SenkoActionTile", "SenkoActionTile", caption: "The Document menu's row of actions.") {
+                shellState(.actionTile)
+            }
+        case .SenkoToolDock:
+            section("SenkoToolDock", "SenkoToolDock", caption: "An editor's tool groups and one action (hold for its menu), at the bottom edge; then the Office app shell.") {
+                shellState(.toolDock)
+                shellState(.shellPhone)
+                shellState(.shellFolded)
+                shellState(.shellWide)
             }
         case .SenkoAskPill:
             section("SenkoAskPill", "SenkoAskPill", caption: "Ask Senko at the end of an editor's tab row.") {
@@ -1020,6 +1090,59 @@ struct StyleGalleryView: View {
                     .accessibilityLabel("Save")
             }
         }
+    }
+}
+
+/// The Office app shell in one of its layouts, with placeholder slots, over the whole window: its rail is the window's.
+struct StyleGalleryShell: View {
+    let state: StyleGalleryView.ShellState
+    let close: () -> Void
+    @State private var group: String?
+
+    var body: some View {
+        OfficeShell(document: OfficeShellDocument(app: .sheets, name: "Trip budget", state: "Saved"),
+                    commands: OfficeShellCommands(close: close, undo: {}, redo: {}, canUndo: true, canRedo: false, ask: {}),
+                    menu: menu,
+                    groups: [OfficeToolGroup(id: "format", title: "Format", symbol: "textformat"),
+                             OfficeToolGroup(id: "cells", title: "Cells", symbol: "tablecells"),
+                             OfficeToolGroup(id: "data", title: "Data", symbol: "line.3.horizontal.decrease"),
+                             OfficeToolGroup(id: "insert", title: "Insert", symbol: "plus")],
+                    action: OfficeShellAction(id: "function", title: "Function", symbol: "function", action: {},
+                                              menu: [OfficeMenuRow(id: "sum", title: "Sum", symbol: "sum") {}]),
+                    selectedGroup: $group, isEditingText: false, sideRailOverride: state == .shellFolded) {
+            slot("Top strip").frame(height: OfficeShellMetrics.strip)
+        } canvas: {
+            slot("Canvas").background(SenkoColor.surface)
+        } bottomStrip: {
+            slot("Bottom strip").frame(height: OfficeShellMetrics.strip)
+        } ribbon: {
+            HStack(spacing: SenkoSpace.s8) {
+                slot("Ribbon")
+                SenkoAskPill {}.accessibilityIdentifier("office.ask")
+            }
+            .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8)
+            .fixedSize(horizontal: false, vertical: true)
+        } panel: { group in
+            slot(group)
+        }
+        // The layout this state shows, whatever the window is.
+        .environment(\.windowSize, state == .shellWide ? CGSize(width: OfficeLayout.wideMinWidth, height: OfficeLayout.wideMinHeight)
+            : .zero)
+        .environment(\.horizontalSizeClass, state == .shellWide ? .regular : .compact)
+    }
+
+    private var menu: OfficeDocumentMenu {
+        var menu = OfficeDocumentMenu(rename: { _ in }, share: {}, delete: {})
+        menu.print = {}
+        menu.copy = {}
+        menu.find = {}
+        menu.info = [(label: "Sheets", value: "3")]
+        return menu
+    }
+
+    private func slot(_ name: String) -> some View {
+        Text(verbatim: name).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 #endif

@@ -82,6 +82,111 @@ final class StyleComponentTests: XCTestCase {
         return found
     }
 
+    // MARK: Office app shell
+
+    /// The line form at Duo folded's width, a long name and a save error: the name truncates, the error stays whole.
+    func testEditorTitleLineTruncatesTheNameBeforeTheState() {
+        let name = String(repeating: "Trip budget ", count: 5)
+        let state = "Couldn't save"
+        func title() -> SenkoEditorTitle { SenkoEditorTitle(title: name, state: state, stateIsError: true, form: .line) {} }
+        XCTAssertEqual(name.count, 60)
+        XCTAssertEqual(fit(title(), width: 380).height, 44, accuracy: 0.5)
+        XCTAssertEqual(fit(title(), width: 380, size: .accessibility5).height, 44, accuracy: 0.5)
+        let ideal = fit(Text(verbatim: state).senkoType(.caption))
+        let drawn = frame(of: SenkoEditorTitleStateKey.self, in: title(), width: 380)
+        XCTAssertGreaterThan(drawn.width, 0)
+        XCTAssertGreaterThanOrEqual(drawn.width, ideal.width - 0.5, "the state keeps its whole width")
+        XCTAssertLessThanOrEqual(drawn.maxX, 380.5)
+        XCTAssertGreaterThan(fit(Text(verbatim: name).senkoType(.headline)).width, 380, "so the name had to truncate")
+    }
+
+    func testEditorTitleBarHeight() {
+        let title = SenkoEditorTitle(title: "Budget", state: "Saved", form: .bar) {}
+        XCTAssertEqual(fit(title, width: 380).height, 48, accuracy: 0.5)
+        XCTAssertEqual(fit(title, width: 380, size: .accessibility5).height, 48, accuracy: 0.5)
+    }
+
+    /// In the bar and line forms the title is a button that says it opens the Document menu.
+    func testEditorTitleMenuFormsReadAsButtons() throws {
+        try exposeAccessibility()
+        for form in [SenkoEditorTitle.Form.bar, .line] {
+            let window = host(SenkoEditorTitle(title: "Budget", state: "Saved", form: form) {}, width: 380)
+            let buttons = nodes(in: window).filter { $0.accessibilityTraits.contains(.button) }
+            XCTAssertEqual(buttons.map { $0.accessibilityHint ?? "" }, [AppLocalized("Document menu")], "\(form)")
+        }
+    }
+
+    /// Five items at Duo folded's width: 52 tall, each at least 44 × 44, the action last wherever it is listed.
+    func testToolDockMetricsAndActionLast() throws {
+        try exposeAccessibility()
+        func item(_ id: String, action: Bool = false, selected: Bool = false) -> SenkoToolDock.Item {
+            .init(title: "Format", symbol: "textformat", id: id, selected: selected, isAction: action) {}
+        }
+        let dock = SenkoToolDock(items: [item("fn", action: true), item("a", selected: true), item("b"), item("c"), item("d")])
+        XCTAssertEqual(fit(dock, width: 380).height, 52, accuracy: 0.5)
+        let window = host(dock, width: 380)
+        let buttons = nodes(in: window).filter { $0.accessibilityTraits.contains(.button) }
+            .sorted { $0.accessibilityFrame.minX < $1.accessibilityFrame.minX }
+        XCTAssertEqual(buttons.map { $0.value(forKey: "accessibilityIdentifier") as? String ?? "" }, ["a", "b", "c", "d", "fn"])
+        for button in buttons {
+            XCTAssertGreaterThanOrEqual(button.accessibilityFrame.width, 44)
+            XCTAssertGreaterThanOrEqual(button.accessibilityFrame.height, 44)
+        }
+        XCTAssertEqual(buttons.first?.accessibilityTraits.contains(.selected), true)
+    }
+
+    /// Holding an item shows its rows; VoiceOver has them as actions. An item with no rows has none of them.
+    func testToolDockHoldMenu() throws {
+        var ran = 0
+        let rows = [OfficeMenuRow(id: "rename", title: "Rename", symbol: "pencil") { ran += 1 }]
+        let dock = SenkoToolDock(items: [.init(title: "Format", symbol: "textformat", id: "a") {},
+                                         .init(title: "Play", symbol: "play", id: "fn", isAction: true, menu: rows) {}])
+        XCTAssertEqual(fit(dock, width: 380).height, 52, accuracy: 0.5)
+        let buttons = nodes(in: host(dock, width: 380)).filter { $0.accessibilityTraits.contains(.button) }
+        func actions(_ id: String) -> [UIAccessibilityCustomAction] {
+            buttons.first { $0.value(forKey: "accessibilityIdentifier") as? String == id }?.accessibilityCustomActions ?? []
+        }
+        XCTAssertFalse(actions("a").contains { $0.name == AppLocalized("Rename") })
+        let rename = try XCTUnwrap(actions("fn").first { $0.name == AppLocalized("Rename") })
+        XCTAssertEqual(rename.actionHandler?(rename), true)
+        XCTAssertEqual(ran, 1)
+    }
+
+    func testActionTileHeight() {
+        func tile() -> some View { SenkoActionTile("Share", symbol: "square.and.arrow.up") {} }
+        XCTAssertGreaterThanOrEqual(fit(tile(), width: 380).height, 62)
+        XCTAssertGreaterThanOrEqual(fit(tile(), width: 80, size: .accessibility5).height, 62)
+    }
+
+    private func host<V: View>(_ view: V, width: CGFloat) -> UIWindow {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: width, height: 200))
+        window.rootViewController = UIHostingController(rootView: view.frame(width: width))
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        return window
+    }
+
+    /// Every accessibility element under `view`.
+    private func nodes(in view: UIView) -> [NSObject] {
+        var found: [NSObject] = []
+        var seen = Set<ObjectIdentifier>()
+        func walk(_ object: Any) {
+            guard let element = object as? NSObject, seen.insert(ObjectIdentifier(element)).inserted else { return }
+            if element.isAccessibilityElement { found.append(element) }
+            if let view = element as? UIView {
+                view.subviews.forEach(walk)
+                (view.accessibilityElements ?? []).forEach(walk)
+            } else if element.accessibilityElementCount() != NSNotFound {
+                for index in 0..<element.accessibilityElementCount() {
+                    if let child = element.accessibilityElement(at: index) { walk(child) }
+                }
+            }
+        }
+        walk(view)
+        return found
+    }
+
     func testActionButtonHeights() {
         let regular = fit(Button { } label: { Label("Save", systemImage: "checkmark") }.buttonStyle(.senko(.primary, size: .regular)))
         XCTAssertEqual(regular.height, 48, accuracy: 0.5)
@@ -527,6 +632,18 @@ final class StyleComponentTests: XCTestCase {
         let height = fit(SenkoSectionHeader(title: "On the web") {}, width: 360).height
         XCTAssertGreaterThanOrEqual(height, SenkoControl.hitArea + SenkoSpace.s8 + SenkoSpace.s4)
         XCTAssertLessThanOrEqual(height, SenkoControl.hitArea + SenkoSpace.s8 + SenkoSpace.s4 + 1)
+    }
+
+    /// Without View all the header is the name alone: its line with 8 above and 4 below, no 48 target and no button.
+    func testSectionHeaderWithoutViewAllIsTheNameAlone() throws {
+        try exposeAccessibility()
+        let height = fit(SenkoSectionHeader(title: "View"), width: 360).height
+        let name = fit(Text("View").senkoType(.caption, emphasis: true)).height
+        XCTAssertEqual(height, name + SenkoSpace.s8 + SenkoSpace.s4, accuracy: 1)
+        XCTAssertLessThan(height, SenkoControl.hitArea)
+        let window = host(SenkoSectionHeader(title: "View"), width: 360)
+        XCTAssertEqual(nodes(in: window).filter { $0.accessibilityTraits.contains(.button) }.count, 0)
+        XCTAssertEqual(nodes(in: window).filter { $0.accessibilityTraits.contains(.header) }.count, 1)
     }
 
     /// A format sheet's tool row is at least the 48 touch height, and grows past it when its two-line label needs more

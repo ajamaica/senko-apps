@@ -207,7 +207,7 @@ struct OfficeDocumentsView: View {
     private var closeButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }.buttonStyle(.plain)
             .accessibilityLabel("Close")
-            .accessibilityIdentifier("office.close")
+            .accessibilityIdentifier("office.documents.close")
             #if targetEnvironment(macCatalyst)
             .keyboardShortcut(.escape, modifiers: [])
             #endif

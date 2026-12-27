@@ -1,0 +1,565 @@
+import SwiftUI
+import UIKit
+import XCTest
+@testable import Senko
+
+/// The Office app shell's container: what each layout shows and where, the Document menu, the tool panel and the
+/// folded rail with the keyboard up.
+@MainActor
+final class OfficeShellTests: XCTestCase {
+    private var hosting: SlidesHosting!
+
+    override func setUp() async throws {
+        hosting = SlidesHosting()
+        try await hosting.waitForScene()
+    }
+
+    override func tearDown() async throws { await hosting.tearDown() }
+
+    // MARK: Phone
+
+    func testThePhoneBarHoldsTheFiveItems() throws {
+        let window = phone()
+        let bar = try frames(Self.barItems, in: window)
+        let canvas = try frame("canvas", in: window)
+        let title = try frame("office.title", in: window)
+        XCTAssertEqual(title.height, 48, accuracy: 0.5)
+        // The bar starts at the top and the top strip (30 and its hairline) starts under its 48.
+        XCTAssertEqual(title.minY, 0, accuracy: 0.5)
+        XCTAssertEqual(try frame("top", in: window).minY, 48, accuracy: 0.5)
+        XCTAssertEqual(canvas.minY, 48 + 30 + SenkoBorder.regular, accuracy: 0.5)
+        XCTAssertEqual(bar.map(\.minX), bar.map(\.minX).sorted(), "✕, title, Undo, Redo, Ask Senko")
+        for frame in bar {
+            XCTAssertGreaterThanOrEqual(frame.width, 44)
+            XCTAssertGreaterThanOrEqual(frame.height, 44)
+        }
+        XCTAssertEqual(label("office.close", in: window), "Close")
+        XCTAssertNotNil(hosting.element("office.dock.format", in: window))
+        // The action is the dock's, not the bar's, and the ribbon slot isn't drawn.
+        XCTAssertGreaterThan(try frame("office.action", in: window).minY, canvas.maxY)
+        XCTAssertNil(hosting.element("ribbon", in: window))
+        XCTAssertEqual(label("canvas", in: window), "phone 0")
+    }
+
+    func testAnEmptyStripHasNoHairline() throws {
+        let log = Log()
+        log.strips = false
+        let window = phone(log)
+        XCTAssertEqual(try frame("canvas", in: window).minY, 48, accuracy: 0.1)
+        XCTAssertEqual(try frame("canvas", in: window).maxY, 844 - 52, accuracy: 0.1)
+    }
+
+    func testEditingTextHidesTheDockAndKeepsTheBar() throws {
+        let window = phone(editing: true)
+        XCTAssertNil(hosting.element("office.dock.format", in: window))
+        XCTAssertNil(hosting.element("office.action", in: window))
+        _ = try frames(Self.barItems, in: window)
+    }
+
+    func testTheLargestTextKeepsTheFiveItemsApart() throws {
+        let window = phone(typeSize: .accessibility5)
+        let bar = try frames(Self.barItems, in: window)
+        for (index, frame) in bar.enumerated() {
+            XCTAssertGreaterThanOrEqual(frame.minX, 0)
+            XCTAssertLessThanOrEqual(frame.maxX, 390)
+            for other in bar[(index + 1)...] {
+                XCTAssertFalse(frame.insetBy(dx: 0.1, dy: 0.1).intersects(other), "\(frame) \(other)")
+            }
+        }
+        // The title gives way: the buttons keep their size.
+        XCTAssertEqual(bar.filter { $0.width >= 48 && $0.height >= 44 }.count, 5)
+        XCTAssertEqual(try frame("top", in: window).minY, 48, accuracy: 0.5)
+    }
+
+    // MARK: Folded
+
+    func testFoldedHasATitleLineAndTheRail() throws {
+        let window = folded()
+        XCTAssertNil(hosting.element("stack.item", in: window), "the shell hides the bar of the stack it is in")
+        let title = try frame("office.title", in: window)
+        XCTAssertEqual(title.minY, window.safeAreaInsets.top, accuracy: 1)
+        XCTAssertEqual(title.height, 44, accuracy: 0.5)
+        XCTAssertNotNil(hosting.element("office.dock.format", in: window))
+        let rail = try frames(["office.close", "office.undo", "office.redo", "office.ask"], in: window)
+        for (above, below) in zip(rail, rail.dropFirst()) {
+            XCTAssertEqual(above.midX, below.midX, accuracy: 0.5)
+            XCTAssertEqual(below.minY - above.maxY, OfficeShellMetrics.railGap, accuracy: 0.5)
+        }
+        XCTAssertGreaterThan(try XCTUnwrap(rail.first).minY, title.maxY, "on the rail, not in the title line")
+        XCTAssertEqual(label("canvas", in: window), "folded 0")
+    }
+
+    /// The title line starts where reading starts, the dock is mirrored and the rail stays on the physical right.
+    func testFoldedRightToLeft() throws {
+        let window = folded(direction: .rightToLeft)
+        let canvas = try frame("canvas", in: window)
+        XCTAssertEqual(try frame("office.title", in: window).maxX, canvas.maxX, accuracy: 20)
+        XCTAssertGreaterThan(try frame("office.dock.format", in: window).minX, try frame("office.dock.insert", in: window).minX)
+        XCTAssertGreaterThan(try frame("office.dock.insert", in: window).minX, try frame("office.action", in: window).minX)
+        XCTAssertEqual(try frame("office.close", in: window).midX, WindowMetrics.sideRailSlot(window).midX, accuracy: 1)
+    }
+
+    /// A hairline between the content and the rail, from the top of the screen to its bottom edge, on the rail's side in
+    /// right-to-left too and with the keyboard up; it takes no width. Phones and the wide layout have none.
+    func testOnlyFoldedHasAHairlineAtTheRail() throws {
+        for window in [folded(), folded(direction: .rightToLeft)] {
+            let edge = window.bounds.width - window.safeAreaInsets.right
+            XCTAssertEqual(try frame("canvas", in: window).maxX, edge, accuracy: 0.5)
+            let dock = try frame("office.dock.format", in: window)
+            let title = try frame("office.title", in: window)
+            for y in [1, title.midY, try frame("canvas", in: window).midY, dock.midY, dock.maxY + 2, window.bounds.maxY - 1] {
+                XCTAssertTrue(isLine(in: window, x: edge - SenkoBorder.regular / 2, y: y), "y \(y)")
+                XCTAssertFalse(isLine(in: window, x: edge - 4, y: y), "only the hairline, y \(y)")
+            }
+        }
+        let editing = folded(editing: true)
+        let edge = editing.bounds.width - editing.safeAreaInsets.right
+        XCTAssertTrue(isLine(in: editing, x: edge - SenkoBorder.regular / 2, y: try frame("canvas", in: editing).midY))
+        for window in [phone(), wide()] {
+            let canvas = try frame("canvas", in: window)
+            XCTAssertFalse(isLine(in: window, x: canvas.maxX - SenkoBorder.regular / 2, y: canvas.midY))
+        }
+    }
+
+    /// Folded, whatever is last (the dock, or the bottom strip while it is hidden) sits just clear of the home
+    /// indicator, not above the whole bottom safe area; on the keyboard while that is up. A phone keeps the safe area.
+    func testFoldedSitsJustAboveTheHomeIndicator() throws {
+        let window = folded()
+        XCTAssertGreaterThan(window.safeAreaInsets.bottom, OfficeShellMetrics.foldedBottom, "the screen has an inset")
+        let bottom = window.bounds.maxY - OfficeShellMetrics.foldedBottom
+        let item = try frame("office.dock.format", in: window)
+        XCTAssertGreaterThanOrEqual(item.height, 44)
+        XCTAssertGreaterThanOrEqual(item.width, 44)
+        XCTAssertEqual(item.maxY, bottom - (OfficeShellMetrics.dock - item.height) / 2, accuracy: 0.5)
+        XCTAssertEqual(item.minY - (try frame("bottom", in: window)).maxY, (OfficeShellMetrics.dock - item.height) / 2, accuracy: 0.5)
+
+        let editing = folded(editing: true)
+        XCTAssertEqual(try frame("bottom", in: editing).maxY, bottom, accuracy: 0.5)
+        postKeyboard(CGRect(x: 0, y: 400, width: editing.bounds.width, height: editing.bounds.height - 400))
+        hosting.settle(editing)
+        XCTAssertEqual(try frame("bottom", in: editing).maxY, editing.bounds.maxY, accuracy: 0.5, "no gap over a keyboard")
+        NotificationCenter.default.post(name: UIResponder.keyboardWillHideNotification, object: nil)
+        hosting.settle(editing)
+        XCTAssertEqual(try frame("bottom", in: editing).maxY, bottom, accuracy: 0.5)
+
+        let phone = host(Log(), size: CGSize(width: 390, height: 844), sideRail: false, safeArea: true)
+        let phoneItem = try frame("office.dock.format", in: phone)
+        XCTAssertEqual(phoneItem.maxY, phone.bounds.maxY - phone.safeAreaInsets.bottom - (OfficeShellMetrics.dock - phoneItem.height) / 2,
+                       accuracy: 0.5)
+    }
+
+    /// What the keyboard covers leaves the rail and reaches the slots, Ask Senko and then Redo first.
+    func testTheKeyboardDropsRailToolsIntoTheSlots() throws {
+        let window = folded(editing: true)
+        let toolsTop = WindowMetrics.sideRailSlot(window).minY + OfficeShellRail.step
+        let top = toolsTop + OfficeShellRail.step
+        postKeyboard(CGRect(x: 0, y: top, width: window.bounds.width, height: window.bounds.height - top))
+        hosting.settle(window)
+        XCTAssertNotNil(hosting.element("office.close", in: window))
+        XCTAssertNotNil(hosting.element("office.undo", in: window))
+        XCTAssertNil(hosting.element("office.redo", in: window))
+        XCTAssertNil(hosting.element("office.ask", in: window))
+        XCTAssertEqual(label("canvas", in: window), "folded 2")
+        NotificationCenter.default.post(name: UIResponder.keyboardWillHideNotification, object: nil)
+        hosting.settle(window)
+        XCTAssertNotNil(hosting.element("office.ask", in: window))
+    }
+
+    /// Ask Senko open: ✕, two free places for the panel's Model and Minimize, then Undo; no dock.
+    func testAskOpenLeavesRoomForThePanelOnTheRail() throws {
+        let window = folded(askOpen: true)
+        let rail = try frames(["office.close", "office.undo"], in: window)
+        XCTAssertEqual(rail[1].minY - rail[0].minY, OfficeShellRail.step * 3, accuracy: 0.5)
+        XCTAssertNil(hosting.element("office.redo", in: window))
+        XCTAssertNil(hosting.element("office.ask", in: window))
+        XCTAssertNil(hosting.element("office.dock.format", in: window))
+        XCTAssertEqual(OfficeShellRail.askPanelTopInset(layout: .folded), OfficeShellRail.step)
+        XCTAssertEqual(OfficeShellRail.askPanelTopInset(layout: .wide), 0)
+    }
+
+    // MARK: Wide
+
+    func testWideHasTheRibbonAndTheActionInTheBar() throws {
+        let window = wide()
+        XCTAssertNil(hosting.element("office.dock.format", in: window))
+        let bar = try frames(["office.close", "office.title", "office.undo", "office.redo", "office.action"], in: window)
+        XCTAssertEqual(bar.map(\.minX), bar.map(\.minX).sorted())
+        XCTAssertNil(hosting.element("office.ask", in: window), "Ask Senko is the ribbon's pill")
+        let ribbon = try frame("ribbon", in: window)
+        XCTAssertGreaterThanOrEqual(ribbon.minY, 48 - 0.5)
+        XCTAssertLessThan(ribbon.minY, try frame("top", in: window).minY)
+        XCTAssertEqual(label("canvas", in: window), "wide 0")
+    }
+
+    /// Wide with the side rail (Duo unfolded): the bar, and nothing on the rail.
+    func testWideKeepsItsBarBesideTheRail() throws {
+        let window = wide(sideRail: true)
+        XCTAssertEqual(try frame("office.close", in: window).midY, try frame("office.title", in: window).midY, accuracy: 0.5)
+        XCTAssertEqual(label("canvas", in: window), "wide 0")
+    }
+
+    // MARK: Presentations
+
+    /// The dock opens the panel on its group; a bar command that presents waits until the panel has gone.
+    func testTheDockOpensThePanelAndTheTitleReplacesIt() async throws {
+        let log = Log()
+        let window = phone(log)
+        try activate("office.dock.insert", in: window)
+        XCTAssertEqual(log.selection, "insert")
+        try await wait(window) { self.presented("office.panel.close") != nil }
+        try activate("office.title", in: window)
+        XCTAssertNil(log.selection)
+        try await wait(window) { self.presented("office.menu.preferences") != nil }
+        XCTAssertNil(presented("office.panel.close"))
+    }
+
+    /// Taps on the title while a sheet of the editor's own leaves open the menu once: closed, it stays closed.
+    func testTapsWhileTheMenuWaitsOpenItOnce() async throws {
+        let log = Log()
+        let window = phone(log)
+        log.sheet = true
+        try await wait(window) { self.presenter(in: window)?.presentedViewController?.isBeingPresented == false }
+        let title = try XCTUnwrap(hosting.element("office.title", in: window))
+        // Until the menu is up and once more: the menu isn't taken for the sheet in the way.
+        var menu: UIViewController?
+        for _ in 0..<300 where menu == nil {
+            XCTAssertTrue(title.accessibilityActivate())
+            try await Task.sleep(for: .milliseconds(7))
+            if presented("office.menu.close") != nil { menu = presenter(in: window)?.presentedViewController }
+        }
+        XCTAssertTrue(title.accessibilityActivate())
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertNotNil(menu)
+        XCTAssertTrue(presenter(in: window)?.presentedViewController === menu, "the same menu stays up")
+        XCTAssertEqual(menu?.isBeingDismissed, false)
+        XCTAssertFalse(log.sheet)
+        XCTAssertTrue(try XCTUnwrap(presented("office.menu.close")).accessibilityActivate())
+        try await wait(window) { self.presenter(in: window)?.presentedViewController == nil }
+        // Longer than the shell waits.
+        let end = Date().addingTimeInterval(3.5)
+        while Date() < end {
+            hosting.settle(window, turns: 1)
+            XCTAssertNil(presenter(in: window)?.presentedViewController, "the menu doesn't come back")
+            if presenter(in: window)?.presentedViewController != nil { break }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        // A later tap opens it again.
+        try activate("office.title", in: window)
+        try await wait(window) { self.presented("office.menu.close") != nil }
+    }
+
+    func testAMenuRowRunsAfterTheMenuHasGone() async throws {
+        let log = Log()
+        let window = phone(log)
+        try activate("office.title", in: window)
+        try await wait(window) { self.presented("office.menu.preferences") != nil }
+        XCTAssertTrue(try XCTUnwrap(presented("office.menu.preferences")).accessibilityActivate())
+        try await wait(window) { log.events == ["preferences"] }
+        XCTAssertNil(presented("office.menu.preferences"))
+    }
+
+    /// A panel body opens the editor's own sheet through `officeShellAfterPanel`: the panel leaves, then the sheet comes.
+    func testAnEditorSheetFromAPanelBodyComesAfterThePanelHasGone() async throws {
+        let log = Log()
+        let window = phone(log)
+        try activate("office.dock.format", in: window)
+        try await wait(window) { self.presented("panel.present") != nil }
+        log.whenRun = { log.runs.append(self.presenter(in: window)?.presentedViewController == nil) }
+        XCTAssertTrue(try XCTUnwrap(presented("panel.present")).accessibilityActivate())
+        XCTAssertEqual(log.runs, [], "it waits while the panel leaves")
+        try await wait(window) { self.presented("editor.sheet") != nil }
+        XCTAssertEqual(log.runs, [true], "once, with nothing presented any more")
+        XCTAssertNil(log.selection)
+        XCTAssertNil(presented("office.panel.close"))
+    }
+
+    /// With no panel sheet up (none open, or the side panel) it runs at once, and the side panel stays.
+    func testAfterPanelRunsAtOnceWithoutASheet() throws {
+        let closed = Log()
+        _ = phone(closed)
+        let closedAction = try XCTUnwrap(closed.afterPanel)
+        closedAction { closed.runs.append(true) }
+        XCTAssertEqual(closed.runs, [true])
+
+        let beside = Log()
+        beside.selection = "format"
+        _ = host(beside, size: CGSize(width: 820, height: 700), sizeClass: .regular, sideRail: false, supportsWide: false)
+        let besideAction = try XCTUnwrap(beside.afterPanel)
+        besideAction { beside.runs.append(true) }
+        XCTAssertEqual(beside.runs, [true])
+        XCTAssertEqual(beside.selection, "format")
+    }
+
+    /// "Open in new window" saves and closes the editor (`leave`) only once the panel's sheet has gone, so an alert about a
+    /// failed save can show. iPhone draws no such button: this is the step the shell puts around the editor's `leave`.
+    func testOpenInNewWindowLeavesAfterThePanelHasGone() async throws {
+        let log = Log()
+        let window = phone(log)
+        try activate("office.dock.format", in: window)
+        try await wait(window) { self.presented("panel.present") != nil }
+        let opens = OfficeShellWindow(route: { nil }, leave: {
+            log.runs.append(self.presenter(in: window)?.presentedViewController == nil)
+            return false
+        }).leaving(after: try XCTUnwrap(log.afterPanel))
+        let left = await opens.leave()
+        XCTAssertFalse(left, "the editor's answer")
+        XCTAssertEqual(log.runs, [true])
+        XCTAssertNil(log.selection)
+    }
+
+    /// A window at least 700 wide without the ribbon: the panel is a 320 column beside the content.
+    func testAWideWindowWithoutTheRibbonPutsThePanelBeside() throws {
+        let log = Log()
+        log.selection = "format"
+        let window = host(log, size: CGSize(width: 820, height: 700), sizeClass: .regular, sideRail: false, supportsWide: false)
+        let canvas = try frame("canvas", in: window)
+        let panel = try frame("panel", in: window)
+        XCTAssertEqual(panel.width, 320, accuracy: 0.5)
+        XCTAssertGreaterThanOrEqual(panel.minX, canvas.maxX)
+        XCTAssertEqual(canvas.width, 820 - 320 - SenkoBorder.regular, accuracy: 0.5)
+        try activate("office.panel.close", in: window)
+        hosting.settle(window)
+        XCTAssertNil(log.selection)
+        XCTAssertNil(hosting.element("panel", in: window))
+    }
+
+    /// Folding with the menu open closes it (its presentation never swaps under it), and the canvas is the same view.
+    func testFoldingClosesTheMenuAndKeepsTheCanvas() async throws {
+        let log = Log()
+        let window = hosting.host(Folding(log: log), width: 669, height: 951, safeArea: false)
+        XCTAssertEqual(label("canvas", in: window), "wide 0")
+        try activate("office.title", in: window)
+        try await wait(window) { self.presented("office.menu.preferences") != nil }
+        log.folded = true
+        try await wait(window) { self.presented("office.menu.preferences") == nil }
+        XCTAssertEqual(label("canvas", in: window), "folded 0")
+        XCTAssertEqual(log.canvases, 1)
+        try activate("office.dock.format", in: window)
+        try await wait(window) { self.presented("office.panel.close") != nil }
+        // Unfolding: the ribbon takes over from the panel.
+        log.folded = false
+        try await wait(window) { log.selection == nil && self.presented("office.panel.close") == nil }
+        XCTAssertEqual(log.canvases, 1)
+    }
+
+    func testTheCommandsRun() throws {
+        let log = Log()
+        let window = phone(log)
+        for id in ["office.undo", "office.ask", "office.action", "office.close"] { try activate(id, in: window) }
+        XCTAssertEqual(log.events, ["undo", "ask", "action", "close"])
+        XCTAssertTrue(try XCTUnwrap(hosting.element("office.redo", in: window)).accessibilityTraits.contains(.notEnabled))
+        // Holding the action opens its menu, which VoiceOver has as custom actions.
+        let held = try XCTUnwrap(hosting.element("office.action", in: window)).accessibilityCustomActions ?? []
+        XCTAssertTrue(held.map(\.name).contains(AppLocalized("Rename")), "\(held.map(\.name))")
+    }
+
+    #if DEBUG
+    /// The gallery's shell states draw (and are saved with SENKO_SHOT_DIR).
+    func testTheGalleryShellStates() throws {
+        for state in [StyleGalleryView.ShellState.shellPhone, .shellFolded, .shellWide] {
+            let size = state == .shellWide ? CGSize(width: 669, height: 951)
+                : state == .shellFolded ? CGSize(width: 466, height: 678) : CGSize(width: 390, height: 844)
+            let window = hosting.host(StyleGalleryShell(state: state, close: {}), width: size.width, height: size.height,
+                                      safeArea: state == .shellFolded)
+            XCTAssertNotNil(hosting.element("office.title", in: window), state.rawValue)
+            hosting.shot(window, state.rawValue)
+        }
+    }
+    #endif
+
+    // MARK: Helpers
+
+    /// Whether the pixel at the point has the hairlines' colour.
+    private func isLine(in window: UIWindow, x: CGFloat, y: CGFloat) -> Bool {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let scale = image.scale
+        guard let cropped = image.cgImage?.cropping(to: CGRect(x: floor(x * scale), y: floor(y * scale), width: 1, height: 1)),
+              let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        context.draw(cropped, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        var (red, green, blue): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        UIColor(SenkoColor.line).resolvedColor(with: window.traitCollection).getRed(&red, green: &green, blue: &blue, alpha: nil)
+        return zip(pixel, [red, green, blue]).allSatisfy { abs(CGFloat($0) - $1 * 255) <= 4 }
+    }
+
+    private static let barItems = ["office.close", "office.title", "office.undo", "office.redo", "office.ask"]
+
+    @Observable final class Log {
+        var selection: String?
+        var strips = true
+        var folded = false
+        /// How many times a canvas was made.
+        @ObservationIgnored var canvases = 0
+        @ObservationIgnored var events: [String] = []
+        /// The editor's own sheet is up.
+        var sheet = false
+        /// The shell's action, as the canvas slot has it.
+        @ObservationIgnored var afterPanel: OfficeShellAfterPanel?
+        /// One entry per run of an action that waited: whether nothing was presented then.
+        @ObservationIgnored var runs: [Bool] = []
+        @ObservationIgnored var whenRun: () -> Void = {}
+    }
+
+    /// The canvas: speaks the layout and how many rail tools the shell dropped.
+    private struct Canvas: View {
+        let log: Log
+        @Environment(\.officeShellLayout) private var layout
+        @Environment(\.officeShellDroppedRailTools) private var dropped
+        @Environment(\.officeShellAfterPanel) private var afterPanel
+
+        var body: some View {
+            Color.clear
+                .onAppear { log.canvases += 1; log.afterPanel = afterPanel }
+                .accessibilityElement()
+                .accessibilityLabel(Text(verbatim: "\(layout) \(dropped.count)"))
+                .accessibilityIdentifier("canvas")
+        }
+    }
+
+    private struct Editor: View {
+        @Bindable var log: Log
+        var editing: Bool
+        var askOpen: Bool
+        var supportsWide: Bool
+        var sideRail: Bool
+
+        var body: some View {
+            OfficeShell(document: OfficeShellDocument(app: .sheets, name: "A trip budget with a very long name", state: "Saved"),
+                        commands: commands, menu: menu,
+                        groups: [OfficeToolGroup(id: "format", title: "Format", symbol: "textformat"),
+                                 OfficeToolGroup(id: "insert", title: "Insert", symbol: "plus")],
+                        action: OfficeShellAction(id: "play", title: "Play", symbol: "play", action: { log.events.append("action") },
+                                                  menu: [OfficeMenuRow(id: "row", title: "Rename", symbol: "pencil") {}]),
+                        selectedGroup: $log.selection, isEditingText: editing, supportsWide: supportsWide,
+                        sideRailOverride: sideRail) {
+                if log.strips { slot("top") }
+            } canvas: {
+                Canvas(log: log)
+            } bottomStrip: {
+                if log.strips { slot("bottom") }
+            } ribbon: {
+                slot("ribbon")
+            } panel: { _ in
+                PanelBody(log: log)
+            }
+            .sheet(isPresented: $log.sheet) {
+                Color.clear.accessibilityElement().accessibilityIdentifier("editor.sheet")
+            }
+        }
+
+        private func slot(_ id: String) -> some View {
+            Color.clear.frame(height: 30).accessibilityElement().accessibilityIdentifier(id)
+        }
+
+        private var commands: OfficeShellCommands {
+            OfficeShellCommands(close: { log.events.append("close") }, undo: { log.events.append("undo") }, redo: {},
+                                canUndo: true, canRedo: false, ask: { log.events.append("ask") }, askOpen: askOpen)
+        }
+
+        private var menu: OfficeDocumentMenu {
+            var menu = OfficeDocumentMenu(rename: { _ in }, delete: {})
+            menu.preferences = { log.events.append("preferences") }
+            return menu
+        }
+    }
+
+    /// A group's tools: one of them opens the editor's own sheet.
+    private struct PanelBody: View {
+        let log: Log
+        @Environment(\.officeShellAfterPanel) private var afterPanel
+
+        var body: some View {
+            VStack {
+                Color.clear.accessibilityElement().accessibilityIdentifier("panel")
+                Button { afterPanel { log.whenRun(); log.sheet = true } } label: { Text(verbatim: "Present") }
+                    .accessibilityIdentifier("panel.present")
+            }
+        }
+    }
+
+    /// An editor whose window folds while it is open.
+    private struct Folding: View {
+        let log: Log
+
+        var body: some View {
+            Editor(log: log, editing: false, askOpen: false, supportsWide: true, sideRail: log.folded)
+                .environment(\.windowSize, log.folded ? CGSize(width: 466, height: 678) : CGSize(width: 669, height: 951))
+                .environment(\.horizontalSizeClass, log.folded ? .compact : .regular)
+        }
+    }
+
+    private func phone(_ log: Log = Log(), editing: Bool = false, typeSize: DynamicTypeSize = .large) -> UIWindow {
+        host(log, size: CGSize(width: 390, height: 844), sideRail: false, editing: editing, typeSize: typeSize)
+    }
+
+    private func folded(editing: Bool = false, askOpen: Bool = false, direction: LayoutDirection = .leftToRight) -> UIWindow {
+        host(Log(), size: CGSize(width: 466, height: 678), sideRail: true, editing: editing, askOpen: askOpen,
+             direction: direction, safeArea: true)
+    }
+
+    private func wide(sideRail: Bool = false) -> UIWindow {
+        host(Log(), size: CGSize(width: 669, height: 951), sizeClass: .regular, sideRail: sideRail)
+    }
+
+    private func host(_ log: Log, size: CGSize, sizeClass: UserInterfaceSizeClass = .compact, sideRail: Bool,
+                      supportsWide: Bool = true, editing: Bool = false, askOpen: Bool = false,
+                      typeSize: DynamicTypeSize = .large, direction: LayoutDirection = .leftToRight,
+                      safeArea: Bool = false) -> UIWindow {
+        let shell = Editor(log: log, editing: editing, askOpen: askOpen, supportsWide: supportsWide, sideRail: sideRail)
+        // With the window's insets, in a navigation stack (as an editor may be): the shell hides that stack's bar. The
+        // stack brings the insets back, so the exact widths and heights are measured without it.
+        let editor = (safeArea ? AnyView(NavigationStack { shell.navigationTitle(Text(verbatim: "Stack")).toolbar { stackItem } }) : AnyView(shell))
+            .environment(\.windowSize, size)
+            .environment(\.horizontalSizeClass, sizeClass)
+            .environment(\.layoutDirection, direction)
+        return hosting.host(editor, width: size.width, height: size.height, typeSize: typeSize, safeArea: safeArea)
+    }
+
+    private func frame(_ id: String, in window: UIWindow, line: UInt = #line) throws -> CGRect {
+        try XCTUnwrap(hosting.element(id, in: window), id, line: line).accessibilityFrame
+    }
+
+    private func frames(_ ids: [String], in window: UIWindow, line: UInt = #line) throws -> [CGRect] {
+        try ids.map { try frame($0, in: window, line: line) }
+    }
+
+    private func label(_ id: String, in window: UIWindow) -> String? { hosting.element(id, in: window)?.accessibilityLabel }
+
+    private func activate(_ id: String, in window: UIWindow) throws {
+        XCTAssertTrue(try XCTUnwrap(hosting.element(id, in: window), id).accessibilityActivate(), id)
+        hosting.settle(window, turns: 2)
+    }
+
+    /// The element in what the shell presents, over every window of the scene.
+    private func presented(_ id: String) -> NSObject? {
+        let windows = hosting.windows.last?.windowScene?.windows ?? []
+        return windows.lazy.compactMap { self.hosting.element(id, in: $0) }.first
+    }
+
+    /// The controller the shell is in.
+    private func presenter(in window: UIWindow) -> UIViewController? { window.rootViewController }
+
+    private func wait(_ window: UIWindow, _ done: () -> Bool, line: UInt = #line) async throws {
+        for _ in 0..<60 where !done() {
+            hosting.settle(window, turns: 1)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertTrue(done(), line: line)
+    }
+
+    /// A bar item of the stack the shell is in.
+    private var stackItem: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button {} label: { Text(verbatim: "Item") }.accessibilityIdentifier("stack.item")
+        }
+    }
+
+    private func postKeyboard(_ frame: CGRect) {
+        NotificationCenter.default.post(name: UIResponder.keyboardWillChangeFrameNotification, object: nil,
+                                        userInfo: [UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: frame)])
+    }
+}

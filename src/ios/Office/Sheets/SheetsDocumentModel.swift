@@ -101,8 +101,27 @@ final class SheetsDocumentModel {
     var cellValue: SheetCellValue?
     /// Bumped when the grid's cells arrive, so the colour controls follow the viewport.
     var cellsLoaded = 0
-    /// The phone format sheet is open (the top bar's Format, the menu's Format…).
-    var formatOpen = false
+    /// The tool group whose panel is open (the dock, the menu's Format…): one of `shellGroups`' ids. Never on wide
+    /// windows, which have the ribbon.
+    var openGroup: String?
+    /// The phone's PivotTable fields' sheet: the tool panel waits here until it has gone (`openPanel`).
+    @ObservationIgnored let pivotSheet = OfficeFormatQueue()
+    /// The name typed in the Document menu while Ask Senko holds the sheet: the title shows it, and the file takes it when
+    /// Senko is done or the spreadsheet closes.
+    var heldRename: String?
+    /// The Document menu's Delete asks first.
+    var confirmingDelete = false
+    /// The find bar is up.
+    var finding = false
+    var findQuery = "" {
+        didSet { if findQuery != oldValue { findStatus = "" } }
+    }
+    /// "2 of 7", or that nothing matched; empty before a search.
+    var findStatus = ""
+    /// Row Height… or Column Width…: the size field is up.
+    var sizeRequest: SheetsSizeSheet.Kind?
+    /// The ribbon's Custom… number format is up.
+    var customOpen = false
     /// Phones show Format… in the context menu (wide windows have the ribbon). Set by the screen.
     var formatInMenu = false
     /// Ask Senko's chat panel shows (the formula bar's Senko mark, the ribbon, the cell menu, a document chat).
@@ -331,6 +350,8 @@ final class SheetsDocumentModel {
         guard askHolding, askHolder == ObjectIdentifier(owner) else { return }
         askHolding = false
         askHolder = nil
+        guard isOpen, let name = heldRename else { return }
+        Task { await renameDocument(to: name) }
     }
 
     // MARK: Ask Senko's panel
@@ -470,7 +491,7 @@ final class SheetsDocumentModel {
     }
 
     /// Lane step (or the open): reads the sheet's layout and shows it.
-    private func showNow(sheet index: Int, resetZoom: Bool) async throws {
+    func showNow(sheet index: Int, resetZoom: Bool) async throws {
         // A draft typed while this switch waited belongs to the sheet it was typed on: commit it
         // there (the edit carries this sheet's index) before the sheet changes.
         if editing { commitEditing(move: nil) }
@@ -715,8 +736,8 @@ final class SheetsDocumentModel {
         guard allows(action) else { return }
         if editing { commitEditing(move: nil) }
         if action == .format {
-            // Format…: the sheet opens; each format in it asks U-3 itself.
-            formatOpen = true
+            // Format…: the panel opens; each format in it asks U-3 itself.
+            openPanel("format")
             return
         }
         if action == .askSenko {
@@ -759,7 +780,7 @@ final class SheetsDocumentModel {
                         prelude: [selectHere(selection, sheet: sheet)], keepsCopy: true)
         case .fill: startFill()
         case .fillSeries: break // perform(_:) opens the dialog instead
-        case .format: formatOpen = true
+        case .format: openPanel("format")
         case .askSenko: openAsk(withSelection: true)
         case .insertChart, .insertPivot, .pivotFields: break // perform(_:) runs them
         case .fillDown: enqueueEdit([Self.step("edit.fillDown", ["range": commandRange(selection), "sheet": sheet])])
@@ -801,7 +822,7 @@ final class SheetsDocumentModel {
     /// `selection.set` on the sheet the user saw (one cell, or `range`), sent in the same lane step
     /// just before a command that reads GridCraft's active sheet or selection. With `sheet`,
     /// GridCraft also makes that sheet active, so the command can't land on another one.
-    private func selectHere(_ selection: SheetSelection, sheet: Int, range: String? = nil) -> Step {
+    func selectHere(_ selection: SheetSelection, sheet: Int, range: String? = nil) -> Step {
         Self.step("selection.set", ["range": range ?? selection.active.a1, "active": selection.active.a1, "sheet": sheet])
     }
 
@@ -1399,6 +1420,7 @@ final class SheetsDocumentModel {
             self.closed = true
             try? await self.engine.close()
         }
+        renameOnClose()
         dropAsk()
         return true
     }
@@ -1407,6 +1429,7 @@ final class SheetsDocumentModel {
     /// bring the file back), nothing more is saved, and the engine closes.
     func discard() async {
         closing = true
+        heldRename = nil
         if askHost != nil { await stopAsk() }
         changePrompt = nil
         if editing { cancelEditing() }
