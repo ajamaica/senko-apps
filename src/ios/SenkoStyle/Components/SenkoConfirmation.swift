@@ -53,6 +53,13 @@ extension View {
     /// width, stays enabled, and ignores a rise while the word shows. The word is announced to VoiceOver. An icon
     /// button swaps its symbol for the check and keeps its spoken name; the `SenkoIconButton` form that draws its own
     /// glyph does not confirm.
+    ///
+    /// The word draws in the font around the button. A button in a card that sets its type role inside its label must
+    /// set the role outside the button instead, or the word does not match the label.
+    ///
+    /// Attach it to one button: every Style button inside the view it is on shows the word. A rise is announced even
+    /// where nothing can draw the confirmation (an icon button that draws its own glyph, or a view that is not a Style
+    /// button).
     func senkoConfirms(_ word: LocalizedStringResource, count: Int) -> some View {
         assert(SenkoConfirmation.isPlainPhrase(word.key),
                "The confirmation word must be a plain phrase with no values in it: \(word.key)")
@@ -86,7 +93,8 @@ private struct SenkoConfirmsModifier: ViewModifier {
                 guard let end = showingUntil else { return }
                 try? await Task.sleep(for: .seconds(max(end.timeIntervalSinceNow, 0)))
                 guard !Task.isCancelled else { return }
-                showingUntil = nil
+                // Only its own end: a rise accepted just after it may already have started another.
+                if showingUntil == end { showingUntil = nil }
             }
     }
 }
@@ -94,10 +102,10 @@ private struct SenkoConfirmsModifier: ViewModifier {
 /// The action button's label and its confirmed form, stacked: the button takes the larger of the two, so its width
 /// does not change when one gives way to the other. The hidden one is hidden from accessibility too. Each moves half
 /// of `SenkoMotion.rise` as it fades; under Reduce Motion it only fades.
-struct SenkoConfirmationSwap<Label: View, Confirmed: View>: View {
+struct SenkoConfirmationSwap<Resting: View, Confirmed: View>: View {
     @Environment(\.senkoReduceMotion) private var reduceMotion
     let isConfirmed: Bool
-    let label: Label
+    let label: Resting
     let confirmed: Confirmed
 
     var body: some View {
