@@ -1245,6 +1245,10 @@ over; the Project 3 clean-up moved their call sites onto it.
   `error` on the tile. Pressed dims the tile to 85%; disabled dims the row to 40%. Photos' panel actions and path
   controls and Videos' curve points; Android's `ImagesPanelAction` tile. Not a capsule action.
 - **Replaces:** Docs' title row and `OfficeFindBar`'s own drawing, the Docs and Sheets format sheets' headers.
+
+### Studio chrome (iOS)
+The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Code.
+
 - **Tool strip:** `SenkoToolStrip(items:axis:action:label:id:)`, in three axes: `strip` (64 tall along the bottom),
   `column` (60 wide, 52 tiles) and `rail` (80 wide, labels may take two lines).
   - Use for: the tools or modes of an app on the [Studio app shell](#studio-app-shell): icon over label on `surface`.
@@ -1684,14 +1688,17 @@ Tabletop (Photos and Videos; shown with the Duo rail):
 ```
 +------------------------------------+------+
 | Name v  Saved                      | (X)  |  upright half:
-+------------------------------------+ Undo |  title line and stage
-| stage                              | Redo |
++------------------------------------+      |  title line and stage
+| stage                              | Undo |
+|                                    | Redo |
 |                                    | Ask  |
-+====================================+======+  crease: nothing on it
-| stage bar                                 |  flat half
-| workspace, context bar, tool panel        |
-| Tool   Tool   Tool   Tool   Tool   Tool   |  tool strip, 64
-+-------------------------------------------+
++====================================+      |  crease: nothing on it
+| stage bar                          |      |  flat half
++------------------------------------+      |
+| workspace, context bar, tool panel |      |
++------------------------------------+      |
+| Tool  Tool  Tool  Tool  Tool  Tool |      |  tool strip, 64
++------------------------------------+------+
 ```
 
 **1. Project bar** and **2. Project menu** are the [App shell top](#app-shell-top). Close, the title, Undo, Redo and
@@ -1714,11 +1721,13 @@ Ask Senko are in the bar or rail; there is nothing else in it.
 The Project section holds Info, History (Photos and Videos on phones; wide has it in the inspector), the app's
 Preferences if it has any, and Delete last. Photos keeps a Save row there while the picture is not saved. A command
 with another home has no menu row (Audio mixer and Editing tools are the strip's Audio and Tools, Add Image is the
-stage bar's Add, Search in project is in the Files view, Open Terminal is in the Run view).
+stage bar's Add, Search in project is in the Files view, Open Terminal is in the Run view, and in the workspace on
+wide).
 
 **3. Stage.** The thing being made. The app draws it and owns its gestures; the shell decides where it sits and gives
 it all the room the other zones leave. Photos: the canvas card. Videos: the monitor. Code: the editor, or the Files,
-Git or Run view while that mode is selected. Code's Find and Replace in the file is the bar at the top of the editor.
+Git or Run view while that mode is selected. Code's Find and Replace in the file is the bar at the top of the editor,
+open while the user edits.
 
 **4. Stage bar.** One 48 row that belongs to the stage (`SenkoStageBar`). The app says whether it sits under the stage
 or above it.
@@ -1767,7 +1776,9 @@ above the tool strip. It never covers the stage, the stage bar or the rail.
 
 **8. Tool strip** (`SenkoToolStrip`). The app's tools, or in Code its modes: icon over label, attached to the bottom
 edge. On Duo folded it keeps the 17 gap above the home indicator inside its own background, with no blank band under
-it. It has one optional action slot at its trailing end, in `ember`; none of the three apps uses it.
+it. It has one optional action slot at its trailing end, in `ember`; none of the three apps uses it. Scrolling and
+snapping, the text-size cap, the large-content viewer and unavailable items are in the
+[`SenkoToolStrip` entry](#studio-chrome-ios).
 
 | App | Items |
 | --- | --- |
@@ -1811,8 +1822,12 @@ its notice card over the monitor are Videos' own.
 | inspector | no | the wide trailing column |
 
 An app on the shell may not draw navigation bar items, `sideRailActions`, a bottom bar or a tool tile of its own.
-Context menus on a selection and keyboard shortcuts stay. The Ask Senko panel is not a slot: the app draws it over or
-beside the shell and reports that it is open.
+Context menus on a selection and keyboard shortcuts stay.
+
+The shell has no slot of its own for Ask Senko. Photos and Videos draw their panel over or beside the shell and report
+that it is open. Code passes its Senko panel in the `stage` slot on phones and Duo folded, with the stage bar and
+context bar left out (the strip stays, no mode is selected, and choosing a mode closes it), and in the `inspector` slot
+on wide, or in the `stage` slot as on phones when the column does not fit (see [Ask Senko](#ask-senko)).
 
 #### Arrangements
 The app passes its form; the shell never computes one. Each app keeps its own pinned rule (`ImagesLayout.mode`,
@@ -1932,14 +1947,17 @@ its place.
    selection in the context bar.
 7. Give each tool a panel body with no header of its own, and say what room the panel takes: height from the stage, or
    the workspace's place. In the wide form, show the same content in the inspector.
-8. Draw the Ask Senko panel over or beside the shell and report it as open.
+8. Ask Senko has no slot of its own. A tools app (Photos, Videos) draws its panel over or beside the shell and reports
+   it as open. Code passes its panel in the `stage` slot on phones and Duo folded (the strip stays, no mode selected,
+   choosing a mode closes it) and in the `inspector` slot on wide, falling back to the `stage` slot when the column does
+   not fit.
 9. Delete the app's navigation bar items, `sideRailActions`, bottom bars, tool tiles, ⋯ menu and header. Keep open
    state (tool, form, mode, pane widths) in the app's model, so it survives a fold, an unfold or a rotation.
 10. Check the forms the app uses on iOS, with the keyboard up and Ask Senko open, at the largest text size and in
     right-to-left, and compare them with the gallery's shell states.
 
-The style check gets a `studio-shell` rule that refuses the items of step 9 in the editor screens of an app on the
-shell.
+The style check gets a `studio-shell` rule that refuses four things in the files of an app on the shell: navigation
+bar items, `sideRailActions`, a bottom bar, and a tool tile outside the shell.
 
 ### iPhone Duo side rail (iOS)
 - **Use for:** on the Duo outer display every screen's ✕ and top icons go in the side rail.
