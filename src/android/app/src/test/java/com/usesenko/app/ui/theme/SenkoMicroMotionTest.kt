@@ -17,12 +17,14 @@ import com.usesenko.app.ui.components.checkDraw
 import com.usesenko.app.ui.components.layers
 import com.usesenko.app.ui.components.roll
 import com.usesenko.app.ui.components.segmentedPill
+import com.usesenko.app.ui.components.startsConfirmation
 import com.usesenko.app.ui.components.senkoCheckPoints
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -156,6 +158,16 @@ class SenkoMicroMotionTest {
         for (point in points) {
             assertTrue("$point", point.x in 0f..1f && point.y in 0f..1f)
         }
+    }
+
+    // Confirm in place
+
+    @Test
+    fun aConfirmationIsIgnoredWhileOneIsShowing() {
+        assertTrue("nothing showing", startsConfirmation(showingUntil = null, now = 100L))
+        assertFalse("one is showing", startsConfirmation(showingUntil = 101L, now = 100L))
+        assertTrue("its time is up", startsConfirmation(showingUntil = 99L, now = 100L))
+        assertTrue("its time is just up", startsConfirmation(showingUntil = 100L, now = 100L))
     }
 
     // Rolling count

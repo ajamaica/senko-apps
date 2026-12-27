@@ -85,6 +85,7 @@ import com.usesenko.app.ui.components.SenkoActionSize
 import com.usesenko.app.ui.components.SenkoBadge
 import com.usesenko.app.ui.components.SenkoBanner
 import com.usesenko.app.ui.components.SenkoChip
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.components.SenkoChoiceRow
 import com.usesenko.app.ui.components.SenkoMenuButton
 import com.usesenko.app.ui.components.SenkoCheckbox
@@ -241,6 +242,7 @@ internal val componentSections: Map<String, @Composable GalleryState.() -> Unit>
                     SenkoActionButton("Delete", Icons.Outlined.Delete, none, kind = SenkoActionKind.Destructive, loading = true)
                 }
             }
+            State("Confirm in place (tap)") { ConfirmSample() }
             State("Full width") {
                 SenkoActionButton("Save", Icons.Outlined.Check, none, fillWidth = true, modifier = Modifier.fillMaxWidth())
             }
@@ -710,6 +712,7 @@ internal val microAnimations: Map<String, @Composable () -> Unit> = linkedMapOf(
         )
     },
     "Check mark draws" to { DrawnCheckSample() },
+    "Confirm in place" to { ConfirmSample() },
     "Glyph replace" to {
         GlyphSwapSample(
             SenkoGlyphSwapStyle.Replace, "Send" to Icons.Outlined.ArrowUpward, "Stop" to Icons.Filled.Stop,
@@ -775,6 +778,17 @@ private fun DrawnCheckSample() {
                 SenkoDrawnCheck(choice == title)
             }
         }
+    }
+}
+
+/** A Copy action and a bare one that show a check for a moment when tapped. */
+@Composable
+private fun ConfirmSample() {
+    val copied = rememberSenkoConfirmation("Copied")
+    val saved = rememberSenkoConfirmation("Saved")
+    Wrap {
+        SenkoActionButton("Copy", Icons.Outlined.ContentCopy, { copied.confirm() }, kind = SenkoActionKind.Secondary, confirmation = copied)
+        SenkoIconButton(Icons.Outlined.Share, "Share", { saved.confirm() }, confirmation = saved)
     }
 }
 

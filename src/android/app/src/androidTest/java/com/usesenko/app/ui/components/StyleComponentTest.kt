@@ -1,5 +1,16 @@
 package com.usesenko.app.ui.components
 
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.LiveRegionMode
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoOpacity
 import androidx.compose.ui.test.assertTextEquals
@@ -2370,5 +2381,230 @@ class StyleComponentTest {
         chosen.intValue = 0
         compose.mainClock.advanceTimeByFrame()
         assertTrue("a pill left behind", pillRun().isEmpty())
+    }
+
+    // Confirm in place
+
+    private var clicks = 0
+    private var confirmation: SenkoConfirmationState? = null
+
+    /** A "Copy" button tagged `copy` that confirms when tapped. */
+    private fun copyButton(reduceMotion: Boolean = false, durationMillis: Long = SenkoMotion.TOAST_SHORT.toLong(), loading: androidx.compose.runtime.State<Boolean>? = null) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+            val copied = rememberSenkoConfirmation("Copied", durationMillis)
+            confirmation = copied
+            SenkoActionButton("Copy", Icons.Outlined.Add, { clicks++; copied.confirm() }, modifier = Modifier.testTag("copy"),
+                loading = loading?.value == true, confirmation = copied)
+        }
+    }
+
+    private fun copyNode() = compose.onNodeWithTag("copy")
+
+    /** Taps without a touch: a touch leaves a ripple, which runs on real time and would be in the captured pictures. */
+    private fun tapWithoutRipple() = copyNode().performSemanticsAction(SemanticsActions.OnClick)
+
+    private fun copyIcon() = compose.onNode(hasTestTag("senko-action-icon") and hasAnyAncestor(hasTestTag("copy")), useUnmergedTree = true)
+
+    private fun assertLiveRegion(node: SemanticsNodeInteraction, live: Boolean) = node.assert(
+        if (live) SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        else SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion),
+    )
+
+    @Test fun confirmedActionButtonShowsTheWordAndReturns() {
+        compose.mainClock.autoAdvance = false
+        copyButton()
+        copyNode().assertTextEquals("Copy")
+        val idle = copyIcon().captureToImage().asAndroidBitmap()
+        tapWithoutRipple()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        copyNode().assertTextEquals("Copied")
+        compose.onAllNodesWithTag("senko-action-icon", useUnmergedTree = true).assertCountEquals(1)
+        assertFalse("the icon is the check", copyIcon().captureToImage().asAndroidBitmap().sameAs(idle))
+        // Still showing shortly before its time is up: the timer runs on the test clock.
+        compose.mainClock.advanceTimeBy(SenkoMotion.TOAST_SHORT - SenkoMotion.STANDARD - 132L)
+        copyNode().assertTextEquals("Copied")
+        compose.mainClock.advanceTimeBy(100L + SenkoMotion.STANDARD + 32L)
+        copyNode().assertTextEquals("Copy")
+        compose.onAllNodesWithTag("senko-action-icon", useUnmergedTree = true).assertCountEquals(1)
+        assertTrue("the icon is back", copyIcon().captureToImage().asAndroidBitmap().sameAs(idle))
+    }
+
+    @Test fun confirmedActionButtonKeepsOneWidth() {
+        val word = "Kopiert in die Zwischenablage"
+        val fontScale = mutableStateOf(1f)
+        var state: SenkoConfirmationState? = null
+        var forwardState: SenkoConfirmationState? = null
+        compose.mainClock.autoAdvance = false
+        themed {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(
+                LocalDensity provides androidx.compose.ui.unit.Density(density, fontScale.value),
+                com.usesenko.app.ui.theme.LocalReduceMotion provides false,
+            ) {
+                val copied = rememberSenkoConfirmation(word).also { state = it }
+                val forward = rememberSenkoConfirmation(word).also { forwardState = it }
+                Column {
+                    SenkoActionButton("Copy", Icons.Outlined.Add, {}, modifier = Modifier.testTag("copy"), confirmation = copied)
+                    SenkoActionButton(word, Icons.Outlined.Check, {}, modifier = Modifier.testTag("plain"))
+                    SenkoActionButton("Copy", Icons.Outlined.Add, {}, modifier = Modifier.testTag("forward"),
+                        arrangement = SenkoActionArrangement.Forward, fullWidth = false, confirmation = forward)
+                    SenkoActionButton(word, Icons.Outlined.Check, {}, modifier = Modifier.testTag("forwardPlain"),
+                        arrangement = SenkoActionArrangement.Forward, fullWidth = false)
+                }
+            }
+        }
+        fun size(tag: String) = visual(tag).fetchSemanticsNode().size
+        for (scale in listOf(1f, 2f)) {
+            fontScale.value = scale
+            compose.mainClock.advanceTimeBy(SenkoMotion.TOAST_SHORT + SenkoMotion.STANDARD + 64L)
+            compose.onNodeWithTag("copy").assertTextEquals("Copy")
+            val idle = size("copy")
+            val forwardIdle = size("forward")
+            assertEquals("idle at $scale", size("plain"), idle)
+            assertEquals("forward idle at $scale", size("forwardPlain"), forwardIdle)
+            compose.runOnUiThread { state!!.confirm(); forwardState!!.confirm() }
+            compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+            compose.onNodeWithTag("copy").assertTextEquals(word)
+            assertEquals("confirmed at $scale", idle, size("copy"))
+            assertEquals("forward confirmed at $scale", forwardIdle, size("forward"))
+        }
+    }
+
+    @Test fun aSecondConfirmationWhileShowingDoesNotRestart() {
+        // Long enough that a slow host cannot use it up in real time between the two taps.
+        val duration = 8_000L
+        compose.mainClock.autoAdvance = false
+        copyButton(durationMillis = duration)
+        val width = copyNode().fetchSemanticsNode().size.width
+        copyNode().performClick()
+        compose.mainClock.advanceTimeBy(duration / 2)
+        copyNode().assertTextEquals("Copied")
+        copyNode().performClick()
+        assertEquals("the second tap still runs", 2, clicks)
+        compose.mainClock.advanceTimeBy(duration / 2 + SenkoMotion.STANDARD + 64L)
+        copyNode().assertTextEquals("Copy")
+        assertEquals(width, copyNode().fetchSemanticsNode().size.width)
+        compose.mainClock.advanceTimeBy(duration)
+        copyNode().assertTextEquals("Copy")
+    }
+
+    @Test fun confirmedActionButtonStillRunsItsClick() {
+        compose.mainClock.autoAdvance = false
+        copyButton()
+        copyNode().performClick()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        copyNode().performClick()
+        compose.mainClock.advanceTimeBy(32L)
+        assertEquals(2, clicks)
+    }
+
+    @Test fun confirmedWordIsAPoliteLiveRegion() {
+        compose.mainClock.autoAdvance = false
+        copyButton()
+        assertLiveRegion(copyNode(), false)
+        copyNode().performClick()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertLiveRegion(copyNode(), true)
+        compose.mainClock.advanceTimeBy(SenkoMotion.TOAST_SHORT + 64L)
+        assertLiveRegion(copyNode(), false)
+    }
+
+    @Test fun loadingWinsOverConfirmed() {
+        val loading = mutableStateOf(true)
+        compose.mainClock.autoAdvance = false
+        copyButton(loading = loading)
+        compose.runOnUiThread { confirmation!!.confirm() }
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        copyNode().assertTextEquals("Copy")
+        assertLiveRegion(copyNode(), false)
+        compose.onAllNodesWithTag("senko-action-icon", useUnmergedTree = true).assertCountEquals(0)
+        loading.value = false
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        copyNode().assertTextEquals("Copied")
+    }
+
+    /** Where the two labels are drawn, resting then confirmation, shown or hidden. */
+    private fun labelTops(): List<Float> = listOf("Copy", "Copied").map {
+        compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag("copy")), useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+    }
+
+    @Test fun confirmedLabelsDoNotMoveUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        copyButton(reduceMotion = true)
+        val rest = labelTops()
+        val idle = pixelsOf("copy")
+        assertEquals("both labels share one line", rest[0], rest[1], 0.5f)
+        tapWithoutRipple()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD / 2L)
+        assertEquals(rest, labelTops())
+        val mid = pixelsOf("copy")
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertEquals(rest, labelTops())
+        val confirmed = pixelsOf("copy")
+        assertFalse("it fades: not the idle picture mid-way", mid.sameAs(idle))
+        assertFalse("it fades: not the confirmed picture mid-way", mid.sameAs(confirmed))
+    }
+
+    @Test fun confirmedLabelsMoveHalfTheRise() {
+        compose.mainClock.autoAdvance = false
+        copyButton()
+        val travel = with(compose.density) { (SenkoMotion.RISE / 2).dp.toPx() }
+        val (word, confirmed) = labelTops()
+        assertEquals("the confirmation waits below", travel, confirmed - word, 1f)
+        copyNode().performClick()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        val (gone, arrived) = labelTops()
+        assertEquals("the label leaves upwards", word - travel, gone, 1f)
+        assertEquals("the confirmation arrives in place", word, arrived, 1f)
+    }
+
+    /** An icon button tagged `copy` that confirms when tapped, beside resting buttons to compare it with. */
+    private fun copyIconButton(selected: Boolean? = null) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+            val copied = rememberSenkoConfirmation("Copied")
+            Column {
+                SenkoIconButton(Icons.Outlined.FavoriteBorder, "Copy", { clicks++; copied.confirm() }, selected = selected,
+                    selectedIcon = Icons.Filled.Favorite, modifier = Modifier.testTag("copy"), confirmation = copied)
+                SenkoIconButton(Icons.Outlined.Check, "Done", {}, selected = selected, modifier = Modifier.testTag("check"))
+            }
+        }
+    }
+
+    /** The same picture but for the rounding of an edge drawn through a layer. */
+    private fun android.graphics.Bitmap.looksLike(other: android.graphics.Bitmap): Boolean =
+        width == other.width && height == other.height &&
+            (0 until width).all { x -> (0 until height).all { y -> setOf(getPixel(x, y)).hasNear(other.getPixel(x, y)) } }
+
+    private fun assertConfirmsAndReturns(selected: Boolean?) {
+        val idle = pixelsOf("copy")
+        val check = pixelsOf("check")
+        assertFalse(idle.looksLike(check))
+        tapWithoutRipple()
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK / 2L)
+        assertFalse("changing mid-confirmation", pixelsOf("copy").sameAs(idle))
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("shows the check", pixelsOf("copy").looksLike(check))
+        copyNode().assert(hasContentDescription("Copy"))
+        copyNode().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Copied"))
+        assertLiveRegion(copyNode(), true)
+        if (selected != null) copyNode().assertIsSelected()
+        compose.mainClock.advanceTimeBy(SenkoMotion.TOAST_SHORT + 64L)
+        assertTrue("returns to its own glyph", pixelsOf("copy").sameAs(idle))
+        copyNode().assert(hasContentDescription("Copy"))
+        copyNode().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        assertLiveRegion(copyNode(), false)
+        assertEquals(1, clicks)
+    }
+
+    @Test fun confirmedIconButtonSwapsToACheckAndKeepsItsDescription() {
+        compose.mainClock.autoAdvance = false
+        copyIconButton()
+        assertConfirmsAndReturns(selected = null)
+    }
+
+    @Test fun confirmedSelectedIconButtonReturnsToItsSelectedGlyph() {
+        compose.mainClock.autoAdvance = false
+        copyIconButton(selected = true)
+        assertConfirmsAndReturns(selected = true)
     }
 }
