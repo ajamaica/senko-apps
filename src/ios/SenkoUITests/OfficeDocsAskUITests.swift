@@ -89,7 +89,7 @@ final class OfficeDocsAskUITests: XCTestCase {
     func testWithNoModelThePanelOffersAISettings() {
         let app = XCUIApplication()
         _ = openBlank(app, fake: "NOMODEL")
-        app.buttons["office.editor.topDraft"].tap()
+        app.buttons["office.ask"].tap()
         XCTAssertTrue(any(app, "docs.ask.panel").waitForExistence(timeout: 10))
         send(app, "Add next steps")
         let settings = app.buttons["docs.ask.settings"]
@@ -104,8 +104,8 @@ final class OfficeDocsAskUITests: XCTestCase {
 
     /// Ports testDraftWithSenkoKeepsAndUndoes: the top bar opens the panel at half with no chip, a send edits the page
     /// live (the panel collapses, the editor refuses typing while Senko edits), the panel's Undo takes it back; closed and
-    /// reopened the earlier messages show; the format sheet's Senko mark opens the panel once the sheet has gone, with
-    /// the selection on its chip.
+    /// reopened the earlier messages show; with the tool panel open, Ask Senko opens once that has gone, with the
+    /// selection on its chip.
     @MainActor
     func testAskSenkoEditsTheDocumentAndUndoTakesItBack() {
         let app = XCUIApplication()
@@ -113,7 +113,7 @@ final class OfficeDocsAskUITests: XCTestCase {
         canvas.tap()
         app.typeText("Agenda")
         hideKeyboard(app)
-        let entry = app.buttons["office.editor.topDraft"]
+        let entry = app.buttons["office.ask"]
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         XCTAssertEqual(entry.label, "Ask Senko")
         XCTAssertTrue(entry.isEnabled)
@@ -129,7 +129,7 @@ final class OfficeDocsAskUITests: XCTestCase {
         }
         XCTAssertFalse(any(app, "docs.ask.chip").exists, "the top bar opens the panel empty")
         XCTAssertEqual(any(app, "docs.ask.minimize").label, "Minimize Ask Senko")
-        XCTAssertTrue(app.buttons["office.editor.done"].exists, "the editor's Close stays reachable")
+        XCTAssertTrue(app.officeClose.exists, "the editor's Close stays reachable")
         shot("p5-docs-panel-\(theme)")
         send(app, "Add next steps")
 
@@ -140,7 +140,7 @@ final class OfficeDocsAskUITests: XCTestCase {
         XCTAssertTrue(eventually(30) { self.text(canvas).contains("Next steps from Senko") }, text(canvas))
         let stop = app.buttons["docs.ask.stop"]
         if stop.exists {
-            XCTAssertFalse(app.buttons["office.editor.undo"].isEnabled, "the editor's Undo waits while Senko edits")
+            XCTAssertFalse(app.buttons["office.undo"].isEnabled, "the editor's Undo waits while Senko edits")
             canvas.tap()
             if app.keyboards.firstMatch.waitForExistence(timeout: 3), stop.exists {
                 app.typeText("Z")
@@ -178,20 +178,24 @@ final class OfficeDocsAskUITests: XCTestCase {
         XCTAssertTrue(eventually { !panel.exists })
 
         // The editor's Undo takes Senko's second message back in one step, and the undo is saved.
-        app.buttons["office.editor.undo"].tap()
+        app.buttons["office.undo"].tap()
         XCTAssertTrue(eventually { self.text(canvas) == "Agenda" }, "the editor's Undo undoes the message: \(text(canvas))")
 
-        // The format sheet's Senko mark: the sheet steps aside, then the panel opens, with the selected word on the chip.
+        // With the tool panel open: it steps aside, then Ask Senko's panel opens, with the selected word on the chip.
         canvas.tap()
         canvas.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 34)).doubleTap()
         hideKeyboard(app)
-        app.officeTool("office.editor.format").tap()
-        let sheetEntry = app.buttons["office.format.draft"]
-        XCTAssertTrue(sheetEntry.waitForExistence(timeout: 5))
-        XCTAssertEqual(sheetEntry.label, "Ask Senko")
-        sheetEntry.tap()
-        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the panel opens from the format sheet")
-        XCTAssertFalse(app.segmentedControls["office.format.tab"].exists, "the sheet closed first")
+        app.officeTool("format").tap()
+        let panelClose = app.buttons["office.panel.close"]
+        XCTAssertTrue(panelClose.waitForExistence(timeout: 5))
+        // On Duo's outer screen the tool panel reaches over the rail's Ask Senko: closed first, as a person would.
+        if app.officeToolPanelCovers(entry) {
+            panelClose.tap()
+            XCTAssertTrue(panelClose.waitForNonExistence(timeout: 5))
+        }
+        entry.tap()
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the panel opens over the tools")
+        XCTAssertFalse(app.buttons["office.panel.close"].exists, "the tool panel closed first")
         let chip = any(app, "docs.ask.chip")
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "the selection's chip")
         XCTAssertTrue(chip.staticTexts.firstMatch.label.hasPrefix("Selection · 1 word"), chip.staticTexts.firstMatch.label)
@@ -200,13 +204,13 @@ final class OfficeDocsAskUITests: XCTestCase {
         any(app, "docs.ask.minimize").tap()
         XCTAssertTrue(eventually { !panel.exists })
 
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         let row = app.buttons["office.document.Untitled"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
         XCTAssertEqual(text(canvas), "Agenda", "the undo was saved")
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
     }
 
@@ -218,18 +222,18 @@ final class OfficeDocsAskUITests: XCTestCase {
         canvas.tap()
         app.typeText("Agenda")
         hideKeyboard(app)
-        app.buttons["office.editor.topDraft"].tap()
+        app.buttons["office.ask"].tap()
         XCTAssertTrue(any(app, "docs.ask.panel").waitForExistence(timeout: 10))
         send(app, "Add next steps")
         XCTAssertTrue(eventually(30) { self.text(canvas).contains("Next steps from Senko") }, text(canvas))
         XCTAssertTrue(app.buttons["docs.ask.stop"].exists, "still running")
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         let row = app.buttons["office.document.Untitled"]
         XCTAssertTrue(row.waitForExistence(timeout: 15), "Done closes mid-message")
         row.tap()
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
         XCTAssertEqual(text(canvas), "Agenda\nNext steps from Senko", "saved with Senko's edit")
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
     }
 
@@ -254,7 +258,7 @@ final class OfficeDocsAskUITests: XCTestCase {
         let before = ink()
         XCTAssertGreaterThan(before, 200, "the first line is drawn")
 
-        let entry = app.buttons["office.editor.draft"]
+        let entry = app.officeAsk
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         XCTAssertEqual(entry.label, "Ask Senko")
         entry.tap()

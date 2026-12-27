@@ -1043,7 +1043,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   least 44 tall; `working` turns the mark's ring. While the ribbon shows, the editor's bar and Duo's rail have no Ask.
 - **Panel header:** `SenkoPanelHeader { tabs } actions: { … }`: the tabs at their own width beside the actions
   (`SenkoIconButton`s with `tone: .ember` for Undo and Redo, `SenkoCloseButton`) while they fit whole, else the actions
-  on a row of their own above full-width tabs. In the Office app shell's tool panel the only action is Close.
+  on a row of their own above full-width tabs. In the Office app shell's tool panel the only action is Close, and
+  the segments are as wide as their names; names too long even so scroll sideways, so none is cut.
 - **Find bar:** `SenkoFindBar(query:placeholder:count:focus:ids:onSubmit:onPrevious:onNext:) { trailing } below:
   { … }`: a search well (18 magnifier, `body` query, `footnote` count with monospaced digits) taking the room left,
   previous and next as `SenkoIconButton`s (⌘⇧G, ⌘G), then `trailing` (replace toggle, Done); `below` is the replace
@@ -1138,7 +1139,7 @@ Wide (Duo unfolded, iPad):
 | Layout | Form |
 | --- | --- |
 | Phone | One 48 row: ✕, the title (`.bar`), Undo, Redo, Ask Senko. There is no navigation bar above it. |
-| Folded | The side rail holds ✕ in its own circle, then Undo, Redo, Ask Senko. The title is one 44 line (`.line`), leading-aligned. No ⋯ and no Share in the rail. A hairline (`line`, `border.regular`) separates the content from the rail, from the top edge of the screen to the bottom. The dock, or whatever is last without it, sits by the screen's bottom edge: its labels keep 8 above the home indicator, in place of the full bottom safe area. |
+| Folded | The side rail holds ✕ in its own circle, then Undo, Redo, Ask Senko. The title is one 44 line (`.line`), leading-aligned. No ⋯ and no Share in the rail. A hairline (`line`, `border.regular`) separates the content from the rail, from the top edge of the screen to the bottom, behind a keyboard and the bar on it. The dock, or whatever is last without it, sits by the screen's bottom edge: its labels keep 8 above the home indicator, in place of the full bottom safe area. |
 | Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one (Slides' Play). The ribbon follows, with the Ask Senko pill at the end of its tab row. No ⋯, no Share, no Find button. On iPad, where the screen opts in with `opensInWindow`, ✕ is joined with "Open in new window" (`SenkoJoinedControl`) at the bar's leading end, in its own capsule. |
 
 - Close is ✕, labelled "Close", in all three apps and all layouts. There is no ✓ "Done" form. A failed save still
@@ -1251,7 +1252,7 @@ The shell owns these (`OfficeShellRules`, `OfficeShellRail`); an editor only rep
   does not fit moves to the trailing end of the keyboard bar, Ask Senko first.
 - The keyboard bar is a shell part (`OfficeKeyboardCluster`): the app fills the leading end with its formatting
   buttons; the shell owns the trailing cluster (dropped rail items, then Hide keyboard). Sheets has the bar with no
-  app buttons.
+  app buttons, as does a focused find field in Docs.
 - With Ask Senko open on the rail, the rail shows ✕, the panel's Model and Minimize, then Undo. Tool groups are
   reached after minimising.
 

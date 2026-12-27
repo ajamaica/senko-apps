@@ -35,6 +35,8 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
     @State private var keyboardTop = OfficeKeyboardTop()
     /// How the Document menu is presented, fixed while it is open.
     @State private var menuForm: MenuForm?
+    /// The Document menu is open or still leaving the screen.
+    @State private var menuUp = false
     /// The group the panel last showed, so its sheet keeps its content while it slides away.
     @State private var lastGroup: String?
     /// What waits for the panel's sheet to go: one thing is presented at a time.
@@ -132,11 +134,11 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
         }
         // Safe area rather than padding, so a bar's background still runs to the edge.
         .safeAreaPadding(.bottom, bottomGap)
-        // Over the content, so nothing moves for it, and from edge to edge of the screen.
+        // Over the content, so nothing moves for it, and from edge to edge of the screen, behind a keyboard and the bar on it.
         .overlay(alignment: layoutDirection == .rightToLeft ? .leading : .trailing) {
             if layout == .folded {
                 Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular)
-                    .ignoresSafeArea(.container, edges: .vertical)
+                    .ignoresSafeArea(edges: .vertical)
                     .accessibilityHidden(true).allowsHitTesting(false)
             }
         }
@@ -174,10 +176,16 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
             if layout == .wide { selectedGroup = nil }
         }
         .onChange(of: commands.askOpen) { _, open in if open { selectedGroup = nil } }
+        .task(id: menuForm) {
+            guard menuForm == nil, menuUp else { return }
+            await host.waitUntilClear()
+            if !Task.isCancelled { menuUp = false }
+        }
         .tint(SenkoColor.ember)
         .environment(\.officeShellLayout, layout)
         .environment(\.officeShellDroppedRailTools, rail.dropped)
         .environment(\.officeShellAfterPanel, OfficeShellAfterPanel(perform: leavingPanel))
+        .environment(\.officeShellMenuUp, menuUp)
         .preference(key: OfficeShellLayoutKey.self, value: layout)
     }
 
@@ -206,7 +214,10 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
     private func openMenu() {
         leavingPanel {
             guard menuForm == nil else { return }
-            host.dismissPresented { menuForm = Self.menuForm(for: layout) }
+            host.dismissPresented {
+                menuUp = true
+                menuForm = Self.menuForm(for: layout)
+            }
         }
     }
 
@@ -271,6 +282,8 @@ extension EnvironmentValues {
     @Entry var officeShellDroppedRailTools: [OfficeShellRail.Tool] = []
     /// Sequences a presentation after the tool panel, set by the shell for its slots and panel bodies.
     @Entry var officeShellAfterPanel = OfficeShellAfterPanel()
+    /// The Document menu is on screen, set by the shell for `OfficeShellPanelGate`.
+    @Entry var officeShellMenuUp = false
 }
 
 /// The shell's layout, for the editor around it (Ask Senko's panel is placed there).
@@ -328,12 +341,17 @@ private struct OfficeShellStrip<Content: View>: View {
         isWaiting = true
         if !presented.isBeingDismissed { presented.presentingViewController?.dismiss(animated: true) }
         Task { [weak self] in
-            // Longer than any dismissal; what can't be dismissed keeps its place, and the action runs regardless.
-            let end = ContinuousClock.now + .seconds(3)
-            while self?.isPresenting == true, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(30)) }
+            await self?.waitUntilClear()
             self?.isWaiting = false
             action()
         }
+    }
+
+    /// Until nothing is presented over the shell's screen, but no longer than any dismissal takes: what can't be dismissed
+    /// keeps its place.
+    func waitUntilClear() async {
+        let end = ContinuousClock.now + .seconds(3)
+        while isPresenting, ContinuousClock.now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(30)) }
     }
 }
 

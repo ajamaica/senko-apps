@@ -13,7 +13,7 @@ extension XCUIApplication {
     /// both, so after typing this closes the keyboard first (the keyboard bar's Hide Keyboard), as a person would.
     func officeTool(_ id: String) -> XCUIElement {
         let tool = buttons[id.contains(".") ? id : "office.dock." + id].firstMatch
-        let hide = buttons.matching(NSPredicate(format: "identifier IN %@", ["office.editor.hideKeyboard", "office.keyboard.hide"])).firstMatch
+        let hide = buttons["office.keyboard.hide"].firstMatch
         // The keyboard can still be on its way up (the page takes its focus back after a sheet closes): wait a moment
         // for its bar rather than reading a bar that is about to be covered.
         if hide.waitForExistence(timeout: 1) { hide.tap() }
@@ -23,6 +23,29 @@ extension XCUIApplication {
 
     /// An Office editor's Close, in the shell's bar or on Duo's side rail.
     var officeClose: XCUIElement { buttons["office.close"] }
+
+    /// An Office editor's one Ask Senko: in the keyboard bar while the keyboard covers Duo's rail, else in the shell's bar,
+    /// rail or ribbon.
+    var officeAsk: XCUIElement {
+        let covered = buttons["office.keyboard.ask"].firstMatch
+        return covered.waitForExistence(timeout: 1) ? covered : buttons["office.ask"].firstMatch
+    }
+
+    /// Whether the open tool panel's sheet is over `element`, as over Duo's lower rail buttons: XCUITest still calls such
+    /// a button hittable.
+    func officeToolPanelCovers(_ element: XCUIElement) -> Bool {
+        let close = buttons["office.panel.close"].firstMatch
+        return close.exists && element.frame.midY > close.frame.minY - 16 && element.frame.midY < frame.maxY
+            && close.frame.minY > frame.height / 4
+    }
+
+    /// Opens an Office editor's find bar from the Document menu.
+    func openOfficeFind() {
+        openOfficeDocumentMenu()
+        let find = buttons["office.menu.find"].firstMatch
+        for _ in 0..<4 where !(find.exists && find.isHittable) { swipeUp(velocity: .slow) }
+        find.tap()
+    }
 
     /// Opens the Office app shell's Document menu from the title.
     func openOfficeDocumentMenu() {

@@ -44,7 +44,7 @@ final class DocsCanvasPrototypeUITests: XCTestCase {
         settle()
         app.typeText("Zebra")
         XCTAssertTrue(wait { self.canvasText(canvas).contains("Zebra") }, canvasText(canvas))
-        let undo = app.buttons["office.editor.undo"]
+        let undo = app.buttons["office.undo"]
         XCTAssertTrue(wait { undo.isEnabled })
         undo.tap()
         XCTAssertTrue(wait { !self.canvasText(canvas).contains("Zebra") }, canvasText(canvas))
@@ -142,14 +142,14 @@ final class DocsCanvasPrototypeUITests: XCTestCase {
         app.typeText("\nA new sentence typed on WordCraft.")
         XCTAssertTrue(wait { self.canvasText(canvas).contains("A new sentence typed on WordCraft.") })
         let heading = app.buttons["office.format.style.Heading1"]
-        if app.officeTool("office.editor.format").exists {
-            app.officeTool("office.editor.format").tap()
-            app.segmentedControls["office.format.tab"].buttons["Styles"].tap()
+        if app.officeTool("format").exists {
+            app.officeTool("format").tap()
+            app.segmentedControls.firstMatch.buttons["Styles"].tap()
             XCTAssertTrue(heading.waitForExistence(timeout: 5))
             heading.tap()
             settle()
             shot("5-format-sheet")
-            app.buttons["office.format.close"].tap()
+            app.buttons["office.panel.close"].tap()
         } else {
             app.descendants(matching: .any)["office.ribbon.tab.styles"].tap()
             XCTAssertTrue(heading.waitForExistence(timeout: 5))
@@ -167,9 +167,9 @@ final class DocsCanvasPrototypeUITests: XCTestCase {
 
     // MARK: Pinch to zoom
 
-    /// The canvas's zoom over the fit, from the title row's DEBUG probe (`-officeTestExposeZoom YES`).
+    /// The canvas's zoom over the fit, from the editor's DEBUG probe (`-officeTestExposeZoom YES`).
     private func pinchZoom(_ app: XCUIApplication) -> Double? {
-        let value = app.buttons["office.editor.title"].value as? String ?? ""
+        let value = app.descendants(matching: .any)["office.docs.probe"].firstMatch.value as? String ?? ""
         return value.split(separator: " ").first { $0.hasPrefix("pinch=") }.flatMap { Double($0.dropFirst("pinch=".count)) }
     }
 

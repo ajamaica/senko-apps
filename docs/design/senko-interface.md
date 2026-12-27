@@ -78,10 +78,13 @@ template-rendered) on iOS and `R.drawable.senko_mark` tinted with
     through the same host, so it is part of the message's one Undo.
   - Docs: the host wraps the editor's agent surface as the function tool
     `senko_docs_edit` (outline, read, edit, append). Entry points, all labelled
-    "Ask Senko" with the ember Senko mark: the top bar (`office.editor.topDraft`,
-    no selection; on phones it follows Undo), the keyboard bar
-    (`office.editor.draft`) and the format sheet (`office.format.draft`). The
-    last two carry the selection as a chip ("Selection · N words"). There is no
+    "Ask Senko" with the ember Senko mark. iOS, on the Office app shell: one at a
+    time, in the bar, on Duo's rail or on the ribbon (`office.ask`), and in the
+    keyboard bar (`office.keyboard.ask`) while the keyboard covers the rail's;
+    each carries the selection as a chip ("Selection · N words"). Android: the
+    top bar (`office.editor.topDraft`, no selection), the keyboard bar
+    (`office.editor.draft`) and the format sheet (`office.format.draft`), the
+    last two with the chip. There is no
     Draft card and no Keep step: the document changes live. The lock holds from
     Senko's first change until the message ends: typing and IME, Undo and Redo,
     formats, tables, pictures and Replace wait, and autosave is deferred;

@@ -325,6 +325,22 @@ final class SheetsShellTests: XCTestCase {
         try await wait(window, "the alert gone") { window.rootViewController?.presentedViewController == nil }
     }
 
+    /// A refusal while the Document menu is up: its alert shows once the menu has gone.
+    func testAnAlertComesAfterTheMenu() async throws {
+        let model = try await open()
+        let window = try await host(model)
+        XCTAssertTrue(try XCTUnwrap(hosting.element("office.title", in: window)).accessibilityActivate())
+        try await wait(window, "the menu") { shows("office.menu.close", window) }
+        model.errorMessage = "Refused"
+        hosting.settle(window, turns: 20)
+        XCTAssertTrue(shows("office.menu.close", window), "the menu stays up")
+        XCTAssertTrue(try XCTUnwrap(hosting.element("office.menu.close", in: window)).accessibilityActivate())
+        try await wait(window, "the alert") { window.rootViewController?.presentedViewController is UIAlertController }
+        XCTAssertEqual(model.errorMessage, "Refused")
+        model.errorMessage = nil
+        try await wait(window, "the alert gone") { window.rootViewController?.presentedViewController == nil }
+    }
+
     /// Whether the PivotTable fields' sheet is up: it opens by itself when a report's cell is selected, and leaves the
     /// title and the grid usable above it.
     private func showPivotFields(_ model: SheetsDocumentModel, in window: UIWindow) async throws {

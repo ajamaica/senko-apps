@@ -25,7 +25,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         letter.tap()
 
         // Creating opens the document in the editor; close it and find it in the list.
-        let editorDone = app.buttons["office.editor.done"]
+        let editorDone = app.officeClose
         XCTAssertTrue(editorDone.waitForExistence(timeout: 10))
         editorDone.tap()
         let row = app.buttons["office.document.Letter"]
@@ -81,16 +81,16 @@ final class OfficeDocumentsUITests: XCTestCase {
         bold.tap()
         XCTAssertEqual(bold.value as? String, "On")
         app.typeText("world")
-        let titleLabel = app.buttons["office.editor.title"].label
+        let titleLabel = app.buttons["office.title"].label
         XCTAssertTrue(titleLabel.contains("Editing") || titleLabel.contains("Saved"), titleLabel)
 
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         let row = app.buttons["office.document.Untitled"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
         XCTAssertEqual((canvas.value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), "Hello world")
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
     }
 
@@ -115,24 +115,24 @@ final class OfficeDocumentsUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
         canvas.tap()
         app.typeText("Centered")
-        app.officeTool("office.editor.format").tap()
+        app.officeTool("format").tap()
         let center = app.buttons["office.format.center"]
         XCTAssertTrue(center.waitForExistence(timeout: 5))
         center.tap()
         XCTAssertEqual(center.value as? String, "On")
-        app.buttons["office.format.close"].tap()
+        app.buttons["office.panel.close"].tap()
 
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         let row = app.buttons["office.document.Untitled"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
-        app.officeTool("office.editor.format").tap()
+        app.officeTool("format").tap()
         XCTAssertTrue(center.waitForExistence(timeout: 5))
         XCTAssertEqual(center.value as? String, "On")
     }
 
-    /// The format sheet yields to other top-bar actions and to the keyboard.
+    /// The tool panel yields to the Document menu and to the keyboard.
     @MainActor
     func testFormatSheetGetsOutOfTheWay() {
         continueAfterFailure = false
@@ -151,34 +151,23 @@ final class OfficeDocumentsUITests: XCTestCase {
 
         let canvas = app.descendants(matching: .any)["office.editor.canvas"]
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
-        let close = app.buttons["office.format.close"]
-        app.officeTool("office.editor.format").tap()
+        let close = app.buttons["office.panel.close"]
+        app.officeTool("format").tap()
         XCTAssertTrue(close.waitForExistence(timeout: 5))
 
-        app.buttons["office.editor.more"].tap()
-        app.buttons["Document Info"].tap()
-        XCTAssertTrue(app.staticTexts["Words"].waitForExistence(timeout: 5))
+        // The Document menu waits for the panel to go, rather than being dropped.
+        app.openOfficeDocumentMenu()
+        XCTAssertTrue(app.textFields["office.menu.name"].exists)
         XCTAssertFalse(close.exists)
-        // The editor's own Done is still in the tree behind the info sheet.
-        app.buttons.matching(NSPredicate(format: "label == 'Done' AND identifier != 'office.editor.done'"))
-            .firstMatch.tap()
+        app.buttons["office.menu.close"].firstMatch.tap()
+        XCTAssertTrue(app.textFields["office.menu.name"].waitForNonExistence(timeout: 5))
 
-        // The title row's rename waits for the sheet too, rather than being dropped.
-        app.officeTool("office.editor.format").tap()
+        app.officeTool("format").tap()
         XCTAssertTrue(close.waitForExistence(timeout: 5))
-        app.buttons["office.editor.title"].tap()
-        XCTAssertTrue(app.textFields["office.rename.field"].waitForExistence(timeout: 5))
-        XCTAssertFalse(close.exists)
-        app.buttons["Cancel"].tap()
-        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.textFields["office.rename.field"])
-        waitForExpectations(timeout: 5)
-
-        app.officeTool("office.editor.format").tap()
-        XCTAssertTrue(close.waitForExistence(timeout: 5))
-        canvas.tap()
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: close)
-        waitForExpectations(timeout: 5)
+        // The page above the panel: its middle is under the panel on Duo's outer screen.
+        canvas.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 60)).tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5), "typing closes the panel over the page")
+        XCTAssertTrue(app.buttons["office.editor.bold"].waitForExistence(timeout: 5), "the keyboard takes its place")
     }
 
     /// Bullets from the keyboard bar; Return on an empty item ends the list.
@@ -232,8 +221,8 @@ final class OfficeDocumentsUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
         canvas.tap()
         app.typeText("First")
-        app.officeTool("office.editor.format").tap()
-        let insertTab = app.segmentedControls["office.format.tab"].buttons["Insert"]
+        app.officeTool("format").tap()
+        let insertTab = app.segmentedControls.firstMatch.buttons["Insert"]
         XCTAssertTrue(insertTab.waitForExistence(timeout: 5))
         insertTab.tap()
         let pageBreak = app.buttons["office.insert.pagebreak"]
@@ -241,9 +230,9 @@ final class OfficeDocumentsUITests: XCTestCase {
         pageBreak.tap()
         // WordCraft's text of the page: the break after "First" (the old editor added two empty paragraphs).
         XCTAssertTrue(waitFor(canvas, value: "First\u{0C}"), String(describing: canvas.value))
-        app.buttons["office.format.close"].tap()
+        app.buttons["office.panel.close"].tap()
 
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         let row = app.buttons["office.document.Untitled"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
@@ -291,15 +280,15 @@ final class OfficeDocumentsUITests: XCTestCase {
         let typed = "Shops\nShop\tSince\nOld Victrola\t1999\n\tempty left\n"
         XCTAssertTrue(waitFor(canvas, value: typed), String(describing: canvas.value))
         // One Undo reverts the burst exactly.
-        let undo = app.buttons["office.editor.undo"]
+        let undo = app.buttons["office.undo"]
         XCTAssertTrue(undo.isEnabled)
         undo.tap()
         XCTAssertTrue(waitFor(canvas, value: replaced), String(describing: canvas.value))
         // Redo is in the phone's top bar (the editors' shared shell).
-        app.buttons["office.editor.redo"].firstMatch.tap()
+        app.buttons["office.redo"].firstMatch.tap()
         XCTAssertTrue(waitFor(canvas, value: typed), String(describing: canvas.value))
 
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
@@ -323,21 +312,17 @@ final class OfficeDocumentsUITests: XCTestCase {
         app.typeKey(XCUIKeyboardKey.tab, modifierFlags: [])
         app.typeText("Role")
         XCTAssertTrue(waitFor(canvas, prefix: "Team\nName\tRole\n\t\n"), String(describing: canvas.value))
-        app.officeTool("office.editor.format").tap()
-        let tabs = app.segmentedControls["office.format.tab"]
+        app.officeTool("format").tap()
+        let tabs = app.segmentedControls.firstMatch
         XCTAssertTrue(tabs.buttons["Insert"].waitForExistence(timeout: 5))
         tabs.buttons["Insert"].tap()
         let rowBelow = app.buttons["office.ribbon.table.rowBelow"]
         XCTAssertTrue(rowBelow.waitForExistence(timeout: 5), "the Table commands show while the caret is in a table")
         rowBelow.tap()
-        app.buttons["office.format.close"].tap()
+        app.buttons["office.panel.close"].tap()
         XCTAssertTrue(waitFor(canvas, prefix: "Team\nName\tRole\n\t\n\t\n"), "three rows now: \(String(describing: canvas.value))")
-        // WordCraft puts the caret in the new row's cell under the one it was in, as Word does.
-        app.typeText("Lead")
-        let typed = "Team\nName\tRole\n\tLead\n\t\n"
-        XCTAssertTrue(waitFor(canvas, prefix: typed), String(describing: canvas.value))
-
-        app.buttons["office.editor.done"].tap()
+        let typed = "Team\nName\tRole\n\t\n\t\n"
+        app.officeClose.tap()
         let row = app.buttons["office.document.Untitled"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
@@ -353,8 +338,8 @@ final class OfficeDocumentsUITests: XCTestCase {
         let app = XCUIApplication()
         let canvas = openBlank(app)
         canvas.tap()
-        app.officeTool("office.editor.format").tap()
-        let insertTab = app.segmentedControls["office.format.tab"].buttons["Insert"]
+        app.officeTool("format").tap()
+        let insertTab = app.segmentedControls.firstMatch.buttons["Insert"]
         XCTAssertTrue(insertTab.waitForExistence(timeout: 5))
         insertTab.tap()
         app.buttons["office.insert.table"].firstMatch.tap()
@@ -376,7 +361,7 @@ final class OfficeDocumentsUITests: XCTestCase {
                 .write(to: URL(fileURLWithPath: folder).appendingPathComponent("final-ios-title-above-table.png"))
         }
 
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         let row = app.buttons["office.document.Untitled"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
@@ -407,7 +392,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         XCTAssertTrue(waitFor(canvas, value: "Lead one\nLead two"), String(describing: canvas.value))
         let text = canvas.value as? String
 
-        app.officeTool("office.editor.find").tap()
+        app.openOfficeFind()
         let field = app.textFields["office.find.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("lead")
@@ -454,7 +439,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         let text = sheet.textViews.firstMatch
         XCTAssertTrue(text.waitForExistence(timeout: 10))
         shot("t3-document-card")
-        let title = app.buttons["office.editor.title"]
+        let title = app.buttons["office.title"]
         // Open sits at the card's bottom right: 40 pt in from the text's right edge and 141 pt below
         // its top (one line, then the 132 pt card). The card's view can be placed a moment after the
         // text, so tap again until the editor shows.
@@ -481,7 +466,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         app.buttons["office.editor.agentUndo"].tap()
         XCTAssertFalse((canvas.value as? String)?.contains("Added by Senko") == true, "Undo takes the agent's edit back")
         XCTAssertTrue(banner.waitForNonExistence(timeout: 5))
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(title.waitForNonExistence(timeout: 10))
     }
 
@@ -525,8 +510,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         shot("t4-phone-shortcuts")
     }
 
-    /// Review M5 and re-review O1 (plan ruling 16): with the phone's format sheet open, the page has
-    /// resigned focus for the sheet, so ⌘B waits; closing the sheet gives the focus back.
+    /// With the phone's tool panel open the page doesn't have the keyboard, so ⌘B waits.
     @MainActor
     func testTheOpenFormatSheetHoldsShortcutsBack() {
         continueAfterFailure = false
@@ -534,7 +518,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         let canvas = openBlank(app)
         canvas.tap()
         app.typeText("Keys")
-        app.officeTool("office.editor.format").tap()
+        app.officeTool("format").tap()
         let sheetBold = app.buttons["office.format.bold"]
         XCTAssertTrue(sheetBold.waitForExistence(timeout: 5))
         XCTAssertEqual(sheetBold.value as? String, "Off")
@@ -542,13 +526,10 @@ final class OfficeDocumentsUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         XCTAssertEqual(sheetBold.value as? String, "Off", "⌘B waits while the sheet is open")
         shot("t4-phone-sheet-holds-shortcuts")
-        // Closing the sheet gives the page its focus back (re-review O1): its keyboard bar is up again with
-        // no tap on the page. That ⌘B then works on the focused page is pinned by the hosted
-        // OfficeShortcutTests.testClosingTheFormatSheetGivesTheShortcutsBack: on the iPhone simulator,
-        // XCUITest's hardware ⌘B isn't delivered reliably while the software keyboard is up (Task 4 report).
-        app.buttons["office.format.close"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["office.editor.bold"].waitForExistence(timeout: 5), "the page has the keyboard again")
-        shot("t4-phone-sheet-closed-focus-back")
+        // Nobody was typing when the panel opened (the dock is down then), so closing it raises no keyboard.
+        app.buttons["office.panel.close"].firstMatch.tap()
+        XCTAssertTrue(sheetBold.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["office.editor.bold"].waitForExistence(timeout: 2), "the keyboard stays down")
     }
 
     private func waitFor(_ element: XCUIElement, label: String, timeout: TimeInterval = 5) -> Bool {
@@ -618,22 +599,25 @@ final class OfficeDocumentsUITests: XCTestCase {
         return canvas
     }
 
-    /// Waits until exactly one of the format sheet and the format panel is up; returns whether it is the panel.
+    /// Waits until the tool panel is up and settled; returns whether it is beside the page (not a sheet over it).
     @MainActor
     private func formatShowsOnce(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        let sheet = app.descendants(matching: .any)["office.format.sheet"]
-        let panel = app.descendants(matching: .any)["office.format.panel"]
+        let panel = app.descendants(matching: .any)["office.docs.panel"]
+        func side() -> Bool? {
+            guard panel.exists else { return nil }
+            return panel.frame.minX > app.windows.firstMatch.frame.midX
+        }
         let deadline = Date().addingTimeInterval(8)
         while Date() < deadline {
-            if sheet.exists != panel.exists {
-                // Still exactly one a moment later (not mid-swap).
+            if let first = side() {
+                // Still there a moment later (not mid-swap).
                 RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-                if sheet.exists != panel.exists { return panel.exists }
+                if side() == first { return first }
             }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         }
-        XCTFail("sheet \(sheet.exists), panel \(panel.exists): want exactly one", file: file, line: line)
-        return panel.exists
+        XCTFail("no steady tool panel", file: file, line: line)
+        return false
     }
 
     /// 3T Task 3: the page stopped about 60 pt above the keyboard bar.
@@ -652,16 +636,16 @@ final class OfficeDocumentsUITests: XCTestCase {
                                     "the page runs to the bar: canvas \(canvas.frame), bold \(bold.frame)")
     }
 
-    /// The title row renames the document (with nothing over the page).
+    /// The title opens the Document menu, whose name field renames the document.
     @MainActor
     func testTheTitleRowRenames() {
         continueAfterFailure = false
         let app = XCUIApplication()
         _ = openBlank(app)
-        let title = app.buttons["office.editor.title"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
-        title.tap()
-        XCTAssertTrue(app.textFields["office.rename.field"].waitForExistence(timeout: 5), "the title opens Rename")
+        app.renameOfficeDocument(to: "Letter")
+        XCTAssertTrue(app.buttons["office.title"].label.contains("Letter"), app.buttons["office.title"].label)
+        app.officeClose.tap()
+        XCTAssertTrue(app.buttons["office.document.Letter"].waitForExistence(timeout: 10))
     }
 
     /// Ruling 8: in a window at least 700 wide, Format is a panel beside the page, and typing goes on.
@@ -671,12 +655,11 @@ final class OfficeDocumentsUITests: XCTestCase {
         let app = XCUIApplication()
         let canvas = openBlank(app)
         XCUIDevice.shared.orientation = .landscapeLeft
-        let title = app.buttons["office.editor.title"]
+        let title = app.buttons["office.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        app.officeTool("office.editor.format").tap()
-        let panel = app.descendants(matching: .any)["office.format.panel"]
-        XCTAssertTrue(panel.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.descendants(matching: .any)["office.format.sheet"].exists)
+        app.officeTool("format").tap()
+        let panel = app.descendants(matching: .any)["office.docs.panel"]
+        XCTAssertTrue(formatShowsOnce(app), "beside the page")
         // min(width − 320 − safe areas, 671.8): the page starts at the left safe edge, and an iPhone's
         // landscape safe areas are the same on both sides.
         let left = canvas.frame.minX
@@ -701,7 +684,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         XCTAssertTrue(waitFor(canvas, prefix: "Kept\t\n"), String(describing: canvas.value))
         shot("t2-portrait-cell")
 
-        app.officeTool("office.editor.format").tap()
+        app.officeTool("format").tap()
         XCTAssertFalse(formatShowsOnce(app), "the sheet in portrait")
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(formatShowsOnce(app), "the panel in landscape")
@@ -710,29 +693,28 @@ final class OfficeDocumentsUITests: XCTestCase {
 
         XCUIDevice.shared.orientation = .portrait
         XCTAssertFalse(formatShowsOnce(app), "the sheet again in portrait")
-        // Closing the sheet gives the page its focus back with the caret where it was, in the cell.
-        app.buttons["office.format.close"].tap()
-        app.typeText("!")
-        XCTAssertTrue(waitFor(canvas, prefix: "Kept!\t\n"), String(describing: canvas.value))
+        app.buttons["office.panel.close"].tap()
+        typeInFirstCell("!", app, canvas)
 
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         let row = app.buttons["office.document.Untitled"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
-        XCTAssertTrue(waitFor(canvas, prefix: "Kept!\t\n", timeout: 10), String(describing: canvas.value))
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10))
+        XCTAssertTrue(firstCell(canvas).contains("!"), String(describing: canvas.value))
     }
 
-    /// Final review M2, as Android: the open Format tab goes with Format between the sheet and the
-    /// panel, a new opening starts on Home, and Insert › Table leaves the panel open.
+    /// The open group stays with the panel between the sheet and the side, a new opening shows the group tapped, and
+    /// Insert › Table leaves the side panel open.
     @MainActor
-    func testTheFormatTabFollowsRotationAndANewOpeningStartsOnHome() {
+    func testTheOpenGroupFollowsRotation() {
         continueAfterFailure = false
         let app = XCUIApplication()
         let canvas = openBlank(app)
         canvas.tap()
-        app.officeTool("office.editor.format").tap()
-        let tabs = app.segmentedControls["office.format.tab"]
+        app.officeTool("format").tap()
+        let tabs = app.segmentedControls.firstMatch
         XCTAssertTrue(tabs.buttons["Insert"].waitForExistence(timeout: 5))
         tabs.buttons["Insert"].tap()
         XCTAssertTrue(tabs.buttons["Insert"].isSelected)
@@ -744,11 +726,11 @@ final class OfficeDocumentsUITests: XCTestCase {
         XCTAssertFalse(formatShowsOnce(app), "the sheet again in portrait")
         XCTAssertTrue(tabs.buttons["Insert"].isSelected, "the sheet keeps the panel's tab")
 
-        app.buttons["office.format.close"].tap()
+        app.buttons["office.panel.close"].tap()
         XCTAssertTrue(tabs.waitForNonExistence(timeout: 5))
-        app.officeTool("office.editor.format").tap()
-        XCTAssertTrue(tabs.buttons["Home"].waitForExistence(timeout: 5))
-        XCTAssertTrue(tabs.buttons["Home"].isSelected, "a new opening starts on Home")
+        app.officeTool("format").tap()
+        XCTAssertTrue(tabs.buttons["Format"].waitForExistence(timeout: 5))
+        XCTAssertTrue(tabs.buttons["Format"].isSelected, "the dock opens the group tapped")
 
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(formatShowsOnce(app), "the panel in landscape")
@@ -756,14 +738,14 @@ final class OfficeDocumentsUITests: XCTestCase {
         app.buttons["office.insert.table"].firstMatch.tap()
         app.buttons["office.insert.table.insert"].tap()
         XCTAssertTrue(app.buttons["office.ribbon.table.rowBelow"].waitForExistence(timeout: 5), "the caret is in the new table")
-        XCTAssertTrue(app.descendants(matching: .any)["office.format.panel"].exists, "Insert › Table leaves the panel open")
+        XCTAssertTrue(app.descendants(matching: .any)["office.docs.panel"].exists, "Insert › Table leaves the panel open")
     }
 
     /// Inserts a 2 × 2 table from the Insert tab; the caret is then in its first cell (WordCraft's `insert.table`).
     @MainActor
     private func insertTwoByTwo(_ app: XCUIApplication) {
-        app.officeTool("office.editor.format").tap()
-        let insertTab = app.segmentedControls["office.format.tab"].buttons["Insert"]
+        app.officeTool("format").tap()
+        let insertTab = app.segmentedControls.firstMatch.buttons["Insert"]
         XCTAssertTrue(insertTab.waitForExistence(timeout: 5))
         insertTab.tap()
         app.buttons["office.insert.table"].firstMatch.tap()
@@ -773,8 +755,8 @@ final class OfficeDocumentsUITests: XCTestCase {
             stepper.buttons.element(boundBy: 0).tap()
         }
         app.buttons["office.insert.table.insert"].tap()
-        // The phone's sheet closes and gives the page its focus back.
-        XCTAssertTrue(app.descendants(matching: .any)["office.format.sheet"].waitForNonExistence(timeout: 5))
+        // The panel over the page closes and the page takes the keyboard, for the table's text.
+        XCTAssertTrue(app.descendants(matching: .any)["office.docs.panel"].waitForNonExistence(timeout: 5))
     }
 
     /// Waits until the element's value starts with `prefix` (WordCraft answers off the main thread).
@@ -787,8 +769,8 @@ final class OfficeDocumentsUITests: XCTestCase {
         return (element.value as? String)?.hasPrefix(prefix) == true
     }
 
-    /// Task 2 re-review, on WordCraft: Format over a table cell, closed (and the phone turned with it open), gives
-    /// the page its focus back with the caret where it was in the cell; typing goes on there.
+    /// Task 2 re-review, on WordCraft: Format over a table cell, closed (and the phone turned with it open), leaves the
+    /// cell as it was; a tap in it and typing goes on there.
     @MainActor
     func testTheCaretStaysInTheCellThroughFormatAndRotation() {
         continueAfterFailure = false
@@ -797,8 +779,8 @@ final class OfficeDocumentsUITests: XCTestCase {
         canvas.tap()
         insertTwoByTwo(app)
         app.typeText("Kept")
-        for (typed, expected, rotate) in [("!", "Kept!", false), ("?", "Kept!?", true), ("<", "Kept!?<", false)] {
-            app.officeTool("office.editor.format").tap()
+        for (typed, rotate) in [("!", false), ("?", true), ("<", false)] {
+            app.officeTool("format").tap()
             XCTAssertFalse(formatShowsOnce(app))
             if rotate {
                 XCUIDevice.shared.orientation = .landscapeLeft
@@ -806,15 +788,31 @@ final class OfficeDocumentsUITests: XCTestCase {
                 XCUIDevice.shared.orientation = .portrait
                 XCTAssertFalse(formatShowsOnce(app))
             }
-            app.buttons["office.format.close"].tap()
-            XCTAssertTrue(app.descendants(matching: .any)["office.format.sheet"].waitForNonExistence(timeout: 5))
-            app.typeText(typed)
-            XCTAssertTrue(waitFor(canvas, prefix: expected + "\t\n"), String(describing: canvas.value))
+            app.buttons["office.panel.close"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["office.docs.panel"].waitForNonExistence(timeout: 5))
+            typeInFirstCell(typed, app, canvas)
         }
+        XCTAssertEqual(firstCell(canvas).count, "Kept!?<".count, "all in the cell: \(String(describing: canvas.value))")
     }
 
-    /// Task 2 re-review Minor 1: an action asked for while Format is up (Share › Word Document) closes
-    /// it and still runs. On a phone Share is inside ⋯ (Ask Senko phase 5 ruling R6).
+    /// The text of the table's first cell (the canvas reads a tab between cells).
+    private func firstCell(_ canvas: XCUIElement) -> String {
+        String((canvas.value as? String ?? "").prefix { $0 != "\t" })
+    }
+
+    /// Taps the table's first cell, on the document's first line, and types there: the panel leaves the keyboard down.
+    @MainActor
+    private func typeInFirstCell(_ text: String, _ app: XCUIApplication, _ canvas: XCUIElement) {
+        canvas.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 34)).tap()
+        XCTAssertTrue(app.buttons["office.editor.bold"].waitForExistence(timeout: 5), "the page has the keyboard")
+        app.typeText(text)
+        let deadline = Date().addingTimeInterval(5)
+        while !firstCell(canvas).contains(text), Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.2)) }
+        XCTAssertTrue(firstCell(canvas).contains(text), String(describing: canvas.value))
+    }
+
+    /// Task 2 re-review Minor 1: an action asked for while Format is up (the Document menu's Share)
+    /// closes it and still runs.
     @MainActor
     func testShareRightAfterFormatStillOpens() {
         continueAfterFailure = false
@@ -822,21 +820,11 @@ final class OfficeDocumentsUITests: XCTestCase {
         let canvas = openBlank(app)
         canvas.tap()
         app.typeText("Share me")
-        app.officeTool("office.editor.format").tap()
-        if app.buttons["office.editor.share"].exists {
-            app.buttons["office.editor.share"].tap()
-        } else {
-            XCTAssertTrue(app.descendants(matching: .any)["office.format.sheet"].waitForExistence(timeout: 5))
-            app.buttons["office.editor.more"].tap()
-            // A submenu inside ⋯: its row shows by its label.
-            let share = app.buttons.matching(NSPredicate(format: "identifier == 'office.editor.more.share' OR label == 'Share'")).firstMatch
-            XCTAssertTrue(share.waitForExistence(timeout: 5), "Share inside ⋯ on a phone: \(app.debugDescription)")
-            share.tap()
-        }
-        let word = app.buttons["Word Document"]
-        XCTAssertTrue(word.waitForExistence(timeout: 5))
-        word.tap()
-        let sheet = app.descendants(matching: .any)["office.format.sheet"]
+        app.officeTool("format").tap()
+        XCTAssertTrue(app.buttons["office.panel.close"].waitForExistence(timeout: 5))
+        app.openOfficeDocumentMenu()
+        app.buttons["office.menu.share"].firstMatch.tap()
+        let sheet = app.descendants(matching: .any)["office.docs.panel"]
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "Format stepped aside")
         // The share sheet (DocumentExportView) came up.
         let activity = app.otherElements["ActivityListView"]
@@ -845,39 +833,31 @@ final class OfficeDocumentsUITests: XCTestCase {
         shot("t4-share-after-format")
     }
 
-    /// Final review, parked 4: Rename and Redo from ⋯ while the format sheet is open wait for the sheet,
-    /// then give the page its focus back (its keyboard bar is up again with no tap on the page).
+    /// Undo and Redo in the bar act with the tool panel up, and leave it there.
     @MainActor
-    func testRenameAndRedoAfterFormatGiveThePageItsFocusBack() {
+    func testUndoAndRedoLeaveTheToolPanelUp() {
         continueAfterFailure = false
         let app = XCUIApplication()
         let canvas = openBlank(app)
         canvas.tap()
         app.typeText("Focus")
-        let bar = app.buttons["office.editor.bold"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 5))
-        let sheet = app.descendants(matching: .any)["office.format.sheet"]
-
-        app.officeTool("office.editor.format").tap()
-        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
-        XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "the sheet took the page's focus")
-        app.buttons["office.editor.more"].tap()
-        app.buttons["Rename"].firstMatch.tap()
-        let field = app.textFields["office.rename.field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 8))
-        app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(bar.waitForExistence(timeout: 5), "Rename: the page has its focus back")
-        shot("final-phone-rename-focus-back")
-
-        app.buttons["office.editor.undo"].tap()
-        app.officeTool("office.editor.format").tap()
-        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
-        XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
-        // Redo is in the phone's top bar (the editors' shared shell): like Undo beside it, it acts with the sheet up.
-        app.buttons["office.editor.redo"].firstMatch.tap()
-        XCTAssertTrue(sheet.exists, "Redo leaves the format sheet up")
-        XCTAssertFalse(app.buttons["office.editor.redo"].firstMatch.isEnabled, "Redo did its step")
+        app.officeTool("format").tap()
+        let panel = app.descendants(matching: .any)["office.docs.panel"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        app.buttons["office.undo"].tap()
+        let redo = app.buttons["office.redo"].firstMatch
+        XCTAssertTrue(redo.isEnabled)
+        XCTAssertTrue(panel.exists, "Undo leaves the tool panel up")
+        // On Duo's outer screen the tool panel reaches over the rail's Redo.
+        let covered = app.officeToolPanelCovers(redo)
+        if covered {
+            app.buttons["office.panel.close"].tap()
+            XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        }
+        redo.tap()
+        XCTAssertTrue(waitFor(canvas, value: "Focus"), String(describing: canvas.value))
+        XCTAssertEqual(panel.exists, !covered, "Redo leaves the tool panel up")
+        XCTAssertFalse(redo.isEnabled, "Redo did its step")
     }
 
     /// Runs XCUITest's audit (plan ruling 16) on what is on screen now and fails with every finding.
@@ -942,7 +922,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         // 1. Documents with one document.
         canvas.tap()
         app.typeText("Audit")
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
         let row = app.buttons["office.document.Untitled"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         try audit(app, "documents")
@@ -955,8 +935,8 @@ final class OfficeDocumentsUITests: XCTestCase {
         try audit(app, "editor")
 
         // 3. The format sheet's tabs.
-        app.officeTool("office.editor.format").tap()
-        let tabs = app.segmentedControls["office.format.tab"]
+        app.officeTool("format").tap()
+        let tabs = app.segmentedControls.firstMatch
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         try audit(app, "format-home")
         tabs.buttons["Insert"].tap()
@@ -965,11 +945,11 @@ final class OfficeDocumentsUITests: XCTestCase {
         try audit(app, "format-styles")
 
         // 4. The caret in a table: the Insert tab's Table commands.
-        app.buttons["office.format.close"].tap()
+        app.buttons["office.panel.close"].tap()
         canvas.tap()
         insertTwoByTwo(app)
         app.typeText("Cell")
-        app.officeTool("office.editor.format").tap()
+        app.officeTool("format").tap()
         XCTAssertTrue(tabs.buttons["Insert"].waitForExistence(timeout: 5))
         tabs.buttons["Insert"].tap()
         XCTAssertTrue(app.buttons["office.ribbon.table.rowAbove"].waitForExistence(timeout: 5))
@@ -987,14 +967,14 @@ final class OfficeDocumentsUITests: XCTestCase {
         app.typeText("Audit")
 
         // 5. The find bar.
-        app.officeTool("office.editor.find").tap()
+        app.openOfficeFind()
         XCTAssertTrue(app.textFields["office.find.field"].waitForExistence(timeout: 5))
         try audit(app, "find")
         app.buttons["office.find.done"].tap()
 
         // 6. Ask Senko's panel.
         canvas.tap()
-        let ask = app.buttons["office.editor.draft"]
+        let ask = app.officeAsk
         XCTAssertTrue(ask.waitForExistence(timeout: 5))
         ask.tap()
         XCTAssertTrue(app.descendants(matching: .any)["docs.ask.field"].waitForExistence(timeout: 10))
@@ -1003,9 +983,9 @@ final class OfficeDocumentsUITests: XCTestCase {
 
         // 7. Landscape with the panel.
         XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(app.officeTool("office.editor.format").waitForExistence(timeout: 5))
-        app.officeTool("office.editor.format").tap()
-        XCTAssertTrue(app.descendants(matching: .any)["office.format.panel"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.officeTool("format").waitForExistence(timeout: 5))
+        app.officeTool("format").tap()
+        XCTAssertTrue(app.descendants(matching: .any)["office.docs.panel"].waitForExistence(timeout: 5))
         try audit(app, "landscape-panel")
     }
 
@@ -1046,7 +1026,7 @@ final class OfficeDocumentsUITests: XCTestCase {
             // A command the sheet's scroll leaves partly under the window's edge (longer labels wrap to more rows):
             // scrolled into view, as a person would.
             if scrolls, !window.contains(element.frame.integral.insetBy(dx: 1, dy: 1)) {
-                let sheet = app.descendants(matching: .any)["office.format.sheet"].firstMatch
+                let sheet = app.descendants(matching: .any)["office.docs.panel"].firstMatch
                 for _ in 0..<3 where sheet.exists && !window.contains(element.frame.integral.insetBy(dx: 1, dy: 1)) {
                     sheet.swipeUp(velocity: .slow)
                 }
@@ -1080,31 +1060,32 @@ final class OfficeDocumentsUITests: XCTestCase {
         app.buttons["office.template.blank"].tap()
         let canvas = app.descendants(matching: .any)["office.editor.canvas"]
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
-        let done = app.buttons["office.editor.done"]
+        let done = app.officeClose
         if german { XCTAssertEqual(done.label, "Schließen") }  // the ✕ (Close), as Slides and Sheets
         canvas.tap()
         app.typeText("Tagesordnung\n")
         let row = ["office.editor.bold", "office.editor.italic", "office.editor.underline", "office.editor.strike",
-                   "office.editor.bullets", "office.editor.draft"]
-        XCTAssertGreaterThanOrEqual(assertOnScreen(app, row + ["office.editor.done", "office.editor.title"], "body").count, 6)
+                   "office.editor.bullets", "office.keyboard.hide"]
+        XCTAssertGreaterThanOrEqual(assertOnScreen(app, row + ["office.close", "office.title"], "body").count, 6)
         shot("t6-ios-\(language)-keyboard-row")
 
-        // The format sheet's four tabs, by their names in the language.
-        app.officeTool("office.editor.format").tap()
-        let tabs = app.segmentedControls["office.format.tab"]
+        // The tool panel's four groups, by their names in the language.
+        app.officeTool("format").tap()
+        let tabs = app.segmentedControls.firstMatch
         XCTAssertTrue(tabs.waitForExistence(timeout: 5))
         XCTAssertEqual(tabs.buttons.count, 4)
         if german {
-            // "Formatvorlagen" doesn't fit beside the header's buttons: the tabs take a row of their own.
-            XCTAssertGreaterThan(tabs.frame.width, app.windows.firstMatch.frame.width - 60, "the tabs are cut beside the buttons")
-            XCTAssertTrue(tabs.buttons["Start"].exists, tabs.debugDescription)
             XCTAssertTrue(tabs.buttons["Formatvorlagen"].exists, tabs.debugDescription)
         }
         for index in 0..<4 {
             tabs.buttons.element(boundBy: index).tap()
             XCTAssertTrue(tabs.buttons.element(boundBy: index).isHittable)
             XCTAssertTrue(app.windows.firstMatch.frame.contains(tabs.frame))
-            shot("t6-ios-\(language)-format-\(["home", "insert", "styles", "more"][index])")
+            // Its name is drawn whole: the segment is wider than the name in the control's font.
+            let tab = tabs.buttons.element(boundBy: index)
+            let name = (tab.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 13, weight: .medium)]).width
+            XCTAssertGreaterThan(tab.frame.width, name + 8, "\(tab.label) is cut")
+            shot("t6-ios-\(language)-format-\(["format", "insert", "styles", "review"][index])")
         }
         let insertTab = tabs.buttons.element(boundBy: 1)
         if german { XCTAssertEqual(insertTab.label, "Einfügen") }
@@ -1119,10 +1100,10 @@ final class OfficeDocumentsUITests: XCTestCase {
         app.buttons["office.insert.table.insert"].tap()
 
         // The caret in a table: the keyboard row stays, and the Insert tab has the Table commands.
-        XCTAssertTrue(app.descendants(matching: .any)["office.format.sheet"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["office.docs.panel"].waitForNonExistence(timeout: 5))
         app.typeText("Name")
         XCTAssertEqual(assertOnScreen(app, row, "cell").count, row.count)
-        app.officeTool("office.editor.format").tap()
+        app.officeTool("format").tap()
         XCTAssertTrue(insertTab.waitForExistence(timeout: 5))
         insertTab.tap()
         let rowAbove = app.buttons["office.ribbon.table.rowAbove"]
@@ -1140,9 +1121,9 @@ final class OfficeDocumentsUITests: XCTestCase {
         shot("t6-ios-\(language)-table-commands-landscape")
         XCUIDevice.shared.orientation = .portrait
         XCTAssertFalse(formatShowsOnce(app), "the sheet again in portrait")
-        app.buttons["office.format.close"].tap()
+        app.buttons["office.panel.close"].tap()
         XCUIDevice.shared.orientation = .portrait
-        app.buttons["office.editor.done"].tap()
+        app.officeClose.tap()
 
         // The Documents list, then Ask Senko's panel in the document.
         // A new blank document's first title is "Untitled" in the language ("Ohne Titel").
@@ -1153,7 +1134,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         document.tap()
         XCTAssertTrue(canvas.waitForExistence(timeout: 10))
         canvas.tap()
-        let askButton = app.buttons["office.editor.draft"]
+        let askButton = app.officeAsk
         XCTAssertTrue(askButton.waitForExistence(timeout: 5))
         if german { XCTAssertEqual(askButton.label, "Senko fragen") }
         askButton.tap()

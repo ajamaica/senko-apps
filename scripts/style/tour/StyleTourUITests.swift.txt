@@ -2009,7 +2009,7 @@ final class StyleTourUITests: XCTestCase {
         if !app.buttons["office.document.Letter"].waitForExistence(timeout: 3) {
             if !tap("office.empty.new") { try go("office.add", "office.add.newDocument") }
             try go("office.template.letter")
-            try go("office.editor.done")
+            try go("office.close")
         }
     }
 
@@ -2147,30 +2147,29 @@ final class StyleTourUITests: XCTestCase {
         }
         walk("format", ["docs-format-sheet", "docs-format-menus"]) {
             try openLetter()
-            // A regular-width window (Duo inner display) is in page view: no Format button, the ribbon's Home tab has
+            // A regular-width window (Duo inner display) is in page view: no dock, the ribbon's Home tab has
             // the format tools, and its font control opens the same font menu.
-            if !ok(button("office.editor.format")), ok(button("office.format.font")) {
+            if !ok(button("office.dock.format")), ok(button("office.format.font")) {
                 try go("office.format.font")
                 capture("docs-format-menus", "populated", menu: true)
                 dismissMenu()
                 return
             }
-            try go("office.editor.format")
+            try go("office.dock.format")
             capture("docs-format-sheet", "populated", settle: 1.2)
             if tapPrefix("Aptos") { capture("docs-format-menus", "populated", menu: true) }
         }
         walk("share", ["docs-share-menu", "docs-export"]) {
             try openLetter()
-            // On a phone Share is a submenu inside ⋯.
-            if !tap("office.editor.share", timeout: 1, swipes: 0) { try go("office.editor.more", "office.editor.more.share") }
+            try go("office.title", "office.menu.export")
             capture("docs-share-menu", "populated", menu: true)
-            if !tapPointIfLabel("PDF") { try go("PDF") }
+            try go("docs.menu.exportPDF")
             capture("docs-export", "populated", settle: 2.5)
         }
         walk("format-menus", ["docs-format-menus"]) {
             try openLetter()
-            guard ok(button("office.editor.format")) else { return }  // page view: the format walk took the ribbon's font menu
-            try go("office.editor.format", wait: 1.2)
+            guard ok(button("office.dock.format")) else { return }  // page view: the format walk took the ribbon's font menu
+            try go("office.dock.format", wait: 1.2)
             dump("docs-format")
             let font = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@ OR label CONTAINS[c] %@",
                                                         "Font", "Aptos", "Calibri")).firstMatch
@@ -2240,24 +2239,24 @@ final class StyleTourUITests: XCTestCase {
         }
         walk("more", ["docs-more-menu", "docs-info"]) {
             try openLetter()
-            try go("office.editor.more")
-            capture("docs-more-menu", "populated", menu: true)
-            try go("Document Info")
+            try go("office.title")
+            capture("docs-more-menu", "populated")
+            try go("office.menu.info")
             capture("docs-info", "populated", settle: 1)
         }
         walk("rename", ["docs-rename"]) {
             try openLetter()
-            try go("office.editor.more", "Rename")
+            try go("office.title", "office.menu.name")
             capture("docs-rename", "keyboard", settle: 1)
         }
         walk("delete", ["docs-delete"]) {
             try openLetter()
-            try go("office.editor.more", "Delete")
+            try go("office.title", "office.menu.delete")
             capture("docs-delete", "populated")
         }
         walk("find", ["docs-find"]) {
             try openLetter()
-            try go("office.editor.find")
+            try go("office.title", "office.menu.find")
             capture("docs-find", "keyboard", settle: 1)
         }
         finished()
@@ -4906,8 +4905,7 @@ final class StyleTourUITests: XCTestCase {
 
     func openAsk() throws {
         try openLetter(["-docsAskFake", "YES"])
-        try act(any("office.editor.canvas"), "canvas") { $0.tap() }
-        try go("office.editor.draft")
+        try go("office.ask")
         try need(any("docs.ask.field").waitForExistence(timeout: 10), "Ask Senko field")
         Thread.sleep(forTimeInterval: 1)
     }

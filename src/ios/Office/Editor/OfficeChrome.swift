@@ -14,8 +14,6 @@ enum OfficeChrome {
 
     // The chrome, on Style 1.0 colour roles (they follow the system appearance; WordCraft draws the page dark).
     static let chromeBar = UIColor(SenkoColor.surface)
-    /// How much of the chrome colour the bars over the page lay on their blur (OfficeEditorView's chromeBarMaterial).
-    static let barOverPageOpacity: CGFloat = 0.75
     static let chromeInk = UIColor(SenkoColor.ink)
     static let chromeField = UIColor(SenkoColor.raised)
     static let chromeTile = UIColor(SenkoColor.raised)

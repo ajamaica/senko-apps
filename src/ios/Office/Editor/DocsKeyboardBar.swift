@@ -1,17 +1,30 @@
 import UIKit
 
 /// Docs' keyboard bar on phones (plan ruling 13), above the software keyboard while the WordCraft
-/// canvas has it: B I U S, Bullets and Ask Senko, and Hide Keyboard. Each button runs the
-/// editor's command (`OfficeEditorModel.perform`), as the format sheet and the ribbon do.
+/// canvas has it: B I U S and Bullets, then the shell's cluster (`OfficeKeyboardCluster`): what the rail has no room for,
+/// and Hide Keyboard. Each formatting button runs the editor's command (`OfficeEditorModel.perform`), as the tool panel
+/// and the ribbon do.
 final class DocsKeyboardBar: UIToolbar {
     private weak var editor: OfficeEditorModel?
     private var traitButtons: [(OfficeEditorModel.Trait, UIButton)] = []
     private(set) var bulletButton: UIButton!
-    /// Ask Senko, with the Senko mark: the panel opens with the text selection on its chip.
-    private(set) var askButton: UIButton!
-    /// B I U S, bullets and Ask Senko, as one bar item.
+    /// B I U S and bullets, as one bar item.
     private(set) var formattingRow: UIStackView!
+    private var formattingItem: UIBarButtonItem!
     static let rowSpacing: CGFloat = 4
+
+    /// The rail tools the keyboard covers (`DocsKeyboardBarTools`), in the bar meanwhile.
+    var dropped: [OfficeShellRail.Tool] = [] {
+        didSet { if dropped != oldValue { refresh() } }
+    }
+
+    /// What the cluster's items were made for: they are a snapshot, made again when this changes.
+    private struct Cluster: Equatable {
+        var dropped: [OfficeShellRail.Tool]
+        var canUndo: Bool
+        var canRedo: Bool
+    }
+    private var cluster: Cluster?
 
     init(editor: OfficeEditorModel) {
         self.editor = editor
@@ -34,34 +47,22 @@ final class DocsKeyboardBar: UIToolbar {
             button.accessibilityIdentifier = id
             return (trait, button)
         }
-        let hide = UIBarButtonItem(image: UIImage(systemName: "keyboard.chevron.compact.down"), primaryAction: UIAction { [weak self] _ in
-            self?.editor?.endEditing()
-        })
-        hide.accessibilityLabel = AppLocalized("Hide Keyboard")
-        hide.accessibilityIdentifier = "office.editor.hideKeyboard"
         bulletButton = UIButton(configuration: Self.look(symbol: "list.bullet", on: false), primaryAction: UIAction { [weak self] _ in
             self?.editor?.perform(.bullets)
             self?.refresh()
         })
         bulletButton.accessibilityLabel = AppLocalized("Bullets")
         bulletButton.accessibilityIdentifier = "office.editor.bullets"
-        var ask = Self.look(symbol: "list.bullet", on: false)
-        ask.image = SenkoMark.uiImage(size: .control)
-        askButton = UIButton(configuration: ask, primaryAction: UIAction { [weak self] _ in
-            self?.editor?.requestAsk(withSelection: true)
-        })
-        askButton.accessibilityLabel = AppLocalized("Ask Senko")
-        // The id the UI tests have always keyed on (Draft with Senko's).
-        askButton.accessibilityIdentifier = "office.editor.draft"
         // One bar item for the formatting row: the glass toolbar pads every item, and with each
-        // button its own item the row overflowed into a "more" menu on a phone (Ask Senko and Hide went there).
-        let row = UIStackView(arrangedSubviews: traitButtons.map(\.1) + [bulletButton, askButton])
+        // button its own item the row overflowed into a "more" menu on a phone (Hide Keyboard went there).
+        let row = UIStackView(arrangedSubviews: traitButtons.map(\.1) + [bulletButton])
         row.axis = .horizontal
         row.spacing = Self.rowSpacing
         row.alignment = .center
         formattingRow = row
-        items = [UIBarButtonItem(customView: row), .flexibleSpace(), hide]
+        formattingItem = UIBarButtonItem(customView: row)
         tintColor = UIColor(SenkoColor.ember)
+        refresh()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -96,8 +97,19 @@ final class DocsKeyboardBar: UIToolbar {
         return configuration
     }
 
+    private func refreshCluster(_ editor: OfficeEditorModel) {
+        let commands = editor.shellCommands(close: {})
+        let next = Cluster(dropped: dropped, canUndo: commands.canUndo, canRedo: commands.canRedo)
+        guard cluster != next else { return }
+        cluster = next
+        items = [formattingItem, .flexibleSpace()] + OfficeKeyboardCluster.barButtonItems(dropped: dropped, commands: commands) {
+            [weak editor] in editor?.endEditing()
+        }
+    }
+
     func refresh() {
         guard let editor else { return }
+        refreshCluster(editor)
         for (trait, button) in traitButtons {
             let on = editor.traits.contains(trait)
             button.configuration = Self.look(symbol: symbol(for: trait), on: on)
@@ -113,7 +125,7 @@ final class DocsKeyboardBar: UIToolbar {
     }
 }
 
-/// The table commands the ribbon's Table tab and the format sheet offer (WordCraft's `table.*`),
+/// The table commands the ribbon's Table tab and the Insert panel offer (WordCraft's `table.*`),
 /// with their symbols and accessibility identifiers.
 enum OfficeTableCommands {
     /// Insert › Table's rows and columns (SPEC.md "Table editing" rule 7).

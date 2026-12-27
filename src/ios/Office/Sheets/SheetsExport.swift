@@ -86,6 +86,14 @@ enum SheetsPDF {
     @MainActor
     static func print(_ data: Data, title: String, from source: CGRect?, in view: UIView?, failed: @escaping @MainActor (String) -> Void) {
         if let problem = printProblem(data) { return failed(problem) }
+        present(data, title: title, from: source, in: view) { error in
+            failed(String(format: AppLocalized("Senko couldn't print this spreadsheet: %@"), error.localizedDescription))
+        }
+    }
+
+    /// The print panel for a PDF that can be printed (Docs' PDF goes through here too).
+    @MainActor
+    static func present(_ data: Data, title: String, from source: CGRect?, in view: UIView?, failed: @escaping @MainActor (Error) -> Void) {
         let controller = UIPrintInteractionController.shared
         let info = UIPrintInfo.printInfo()
         info.jobName = title
@@ -96,7 +104,7 @@ enum SheetsPDF {
             MainActor.assumeIsolated {
                 // The panel let go of the PDF: nothing of it stays.
                 UIPrintInteractionController.shared.printingItem = nil
-                if let error { failed(String(format: AppLocalized("Senko couldn't print this spreadsheet: %@"), error.localizedDescription)) }
+                if let error { failed(error) }
             }
         }
         if let source, let view, UIDevice.current.userInterfaceIdiom == .pad || UIDevice.current.userInterfaceIdiom == .mac {

@@ -86,6 +86,70 @@ final class OfficeToolPanelTests: XCTestCase {
         XCTAssertEqual(log.selection, [nil])
     }
 
+    /// Every group name is whole in the header in every language, on a phone and on Duo's outer display (382 beside the
+    /// rail): the names fit across, or the row scrolls.
+    func testTheGroupNamesAreWholeInEveryLanguage() async throws {
+        let hosting = try await sceneHosting()
+        var scrolls: [String] = []
+        for code in Set(Bundle.main.localizations).sorted() where code != "Base" {
+            for (app, groups) in [("Docs", OfficeEditorModel.shellGroups), ("Sheets", SheetsDocumentModel.shellGroups)] {
+                for width in [382.0, 390] {
+                    let window = hosting.host(OfficeToolPanel(groups: groups, selection: .constant(groups[0].id)) { _ in EmptyView() }
+                        .environment(\.locale, Locale(identifier: code)), width: width, safeArea: false)
+                    try await fit(window)
+                    let control = try XCTUnwrap(segmentedControl(in: window))
+                    if code == "de", app == "Docs" { XCTAssertEqual(control.titleForSegment(at: 2), "Formatvorlagen", "the language is set") }
+                    let scroll = try assertWholeNames(control, "\(code) \(app) \(width)")
+                    if let scroll, scroll.contentSize.width > scroll.bounds.width + 1 { scrolls.append("\(code) \(app) \(width)") }
+                    window.isHidden = true
+                }
+            }
+        }
+        print("GROUP NAMES SCROLL:", scrolls)
+    }
+
+    /// Names too long for the row: it scrolls, to the group that is open.
+    func testNamesTooLongForTheRowScroll() async throws {
+        let hosting = try await sceneHosting()
+        let groups = ["Formatvorlagen", "Überarbeitungen", "Seitenlayoutvorlagen", "Inhaltsverzeichnisse"].map {
+            OfficeToolGroup(id: $0, title: LocalizedStringKey($0), symbol: "plus")
+        }
+        let window = hosting.host(OfficeToolPanel(groups: groups, selection: .constant(groups[3].id)) { _ in EmptyView() }, width: 390, safeArea: false)
+        try await fit(window)
+        let control = try XCTUnwrap(segmentedControl(in: window))
+        let scroll = try XCTUnwrap(try assertWholeNames(control, "long"))
+        XCTAssertGreaterThan(scroll.contentSize.width, scroll.bounds.width)
+        XCTAssertEqual(scroll.contentOffset.x, scroll.contentSize.width - scroll.bounds.width, accuracy: 1, "the open group is in view")
+    }
+
+    /// Windows in the test host's scene: SwiftUI draws no later change in a window without one.
+    private func sceneHosting() async throws -> SlidesHosting {
+        let hosting = SlidesHosting()
+        try await hosting.waitForScene()
+        addTeardownBlock { @MainActor in await hosting.tearDown() }
+        return hosting
+    }
+
+    /// The segments take their names' widths a moment after the first layout.
+    private func fit(_ window: UIWindow) async throws {
+        for _ in 0..<5 {
+            try await Task.sleep(for: .milliseconds(20))
+            window.layoutIfNeeded()
+        }
+    }
+
+    /// The scroll view the control is in, if any.
+    @discardableResult
+    private func assertWholeNames(_ control: UISegmentedControl, _ what: String) throws -> UIScrollView? {
+        func labels(_ view: UIView) -> [UILabel] { (view as? UILabel).map { [$0] } ?? view.subviews.flatMap(labels) }
+        let names = labels(control)
+        XCTAssertEqual(names.count, 4, what)
+        for name in names {
+            XCTAssertGreaterThanOrEqual(name.bounds.width + 0.5, name.intrinsicContentSize.width, "\(what): \(name.text ?? "")")
+        }
+        return sequence(first: control as UIView, next: \.superview).lazy.compactMap { $0 as? UIScrollView }.first
+    }
+
     private final class Log {
         var bodies: [String] = []
         var selection: [String?] = []

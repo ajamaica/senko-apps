@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One tool of the ribbon's row or the format sheet's grid (DocsTools): its icon and name on a tile. A switch shows
+/// One tool of the ribbon's row or the tool panel's grid (DocsTools): its icon and name on a tile. A switch shows
 /// tinted while on; a menu opens its entries (the current one ticked); a form opens its sheet.
 struct OfficeToolCell: View {
     let model: OfficeEditorModel
@@ -56,32 +56,7 @@ struct OfficeToolCell: View {
     }
 }
 
-/// The format sheet's More tab (phones): the contextual tools first, then Review, Layout and View, each a titled grid.
-struct OfficeToolSections: View {
-    let model: OfficeEditorModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let title = model.contextTitle { section(title, .context) }
-            section(AppLocalized("Review"), .review)
-            section(AppLocalized("Layout"), .layout)
-            section(AppLocalized("View"), .view)
-        }
-        .padding(.bottom, 24)
-    }
-
-    @ViewBuilder private func section(_ title: String, _ group: DocsToolGroup) -> some View {
-        let tools = model.tools(group)
-        if !tools.isEmpty {
-            Text(title).senkoType(.headline).foregroundStyle(SenkoColor.ink)
-                .accessibilityAddTraits(.isHeader)
-            OfficeToolGrid(model: model, tools: tools)
-                .accessibilityIdentifier("office.tools.\(group.rawValue)")
-        }
-    }
-}
-
-/// Tools as the format sheet's tiles, two or more across.
+/// Tools as the tool panel's tiles, two or more across.
 struct OfficeToolGrid: View {
     let model: OfficeEditorModel
     let tools: [DocsEditorTool]

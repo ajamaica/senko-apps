@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The format sheet's controls, one builder each (design spec §3 "Ribbon controls"): the sheet lays
-/// them out as before, and the ribbon in one row per tab, so the ids, labels, states and model calls
+/// The tool panel's controls (`DocsPanel`), one builder each (design spec §3 "Ribbon controls"): the panel lays
+/// them out in its groups, and the ribbon in one row per tab, so the ids, labels, states and model calls
 /// are shared. Every button runs `model.perform(…)` where a command exists (plan ruling 8), or the
 /// model's own call (font, size, colors, numbering, the inserts, the table commands).
 @MainActor
@@ -46,8 +46,8 @@ struct OfficeFormatControls {
         case .review:
             [tools(.review, model)]
         case .view:
-            // The two view switches, then the tools of the view that is on.
-            [tools(.view, model)]
+            // The tools of the view that is on; the switches between the views are in the Document menu.
+            [model.viewOptions.map { .tool($0.id) }]
         case .context:
             [tools(.context, model)]
         }

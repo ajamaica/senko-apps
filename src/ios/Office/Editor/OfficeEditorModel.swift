@@ -77,6 +77,7 @@ final class OfficeEditorModel {
             if format != next { format = next }
             canUndo = session.canUndo
             canRedo = session.canRedo
+            countText(session)
             // The "Updated by Senko" banner hides on the next local edit (SPEC F.4): the document moved on from the agent's.
             if agentUpdate != nil, session.revision != agentRevision { agentUpdate = nil }
             keyboardBar.refresh()
@@ -86,49 +87,34 @@ final class OfficeEditorModel {
     private(set) var format = SelectionFormat()
     /// The traits on at the caret or across the whole selection.
     var traits: Set<Trait> { format.traits }
-    /// The Home sheet (spec §6 "Formatting sheet"); the keyboard bar's Aa opens it too.
-    var showingFormat = false
-    /// Format shows as the side panel (OfficeLayout.Chrome.formatAsSidePanel), which leaves the keyboard up; set by the view.
-    @ObservationIgnored var formatIsPanel = false
-    /// An Ask Senko entry point (the top bar, the keyboard bar, the format sheet) asked for the panel; the view opens it
-    /// once the format sheet is out of the way. `withSelection`: the text selection goes on the chip.
+    /// The tool panel's open group (`shellGroups`); nil while it is closed.
+    var openGroup: String?
+    /// The tool panel sits beside the page (`OfficeShellRules.panelIsSide`) and leaves the page in use; set by the view.
+    @ObservationIgnored var panelIsSide = false
+    /// An Ask Senko entry point (the top bar, the keyboard bar, the ribbon) asked for the panel; the view opens it.
+    /// `withSelection`: the text selection goes on the chip.
     var askRequest: AskRequest?
     struct AskRequest: Equatable {
         var withSelection: Bool
         /// Each request is new, so asking twice still opens the panel.
         let id = UUID()
     }
-    /// `perform(.find)` asked for the find bar; the view opens it once Format is out of the way.
+    /// `perform(.find)` asked for the find bar; the view opens it once the tool panel is out of the way.
     var findRequested = false
-
-    /// Opens the Home sheet in place of the keyboard, as Word does (the keyboard would cover it); the side
-    /// panel sits beside the page and leaves the keyboard up (plan ruling 8).
-    func showFormat() {
-        if !formatIsPanel { _ = wordcraftCanvas?.resignFirstResponder() }
-        showingFormat = true
-    }
-
-    /// The phone's format sheet closed with no action waiting for it (plan ruling 16: the shortcuts wait
-    /// only while it is open): the focus `showFormat` took goes back to the page, or to the find field
-    /// when Find was open. Nothing to give back when Format is open again or became the side panel, or while Ask Senko's
-    /// panel is open (final review M1): its composer keeps the focus, and the page's keyboard would rise over it.
-    func formatSheetClosed() {
-        guard !showingFormat, !formatIsPanel, !askOpen else { return }
-        if showingFind {
-            findFocusRequest += 1
-            return
-        }
-        // The window widened into the page view while the sheet was open: the soft keyboard stays down.
-        if formatCloseKeepsKeyboardDown { return }
-        if let canvas = wordcraftCanvas, !canvas.isFirstResponder { _ = canvas.becomeFirstResponder() }
-    }
-
     /// The find bar's field takes the focus each time this changes.
     private(set) var findFocusRequest = 0
-    /// The page view without a hardware keyboard (the view keeps it current): a format sheet that closes
-    /// there closed because the window crossed into the page view, and giving the focus back would raise
-    /// the soft keyboard over the new layout (final review, parked 4).
-    @ObservationIgnored var formatCloseKeepsKeyboardDown = false
+    /// The page takes the keyboard once the tool panel is out of the way: a new table's caret is in its first cell.
+    var focusRequested = false
+    /// Delete was chosen in the Document menu: the view asks first.
+    var confirmingDelete = false
+    /// A new name typed while Ask Senko held the document (`applyHeldRename`); the title shows it meanwhile.
+    var heldRename: String?
+
+    /// The find bar opens; already open, its field takes the focus.
+    func openFind() {
+        findRequested = false
+        if showingFind { findFocusRequest += 1 } else { showingFind = true }
+    }
 
     /// The point size the selection shows: its own, or its paragraph style's.
     var displayedPoints: Int? {
@@ -155,7 +141,7 @@ final class OfficeEditorModel {
     /// The body's text width in twips (SPEC "Section width"), which sizes the page column.
     var textWidth: Int { page.width - page.left - page.right }
 
-    @ObservationIgnored private let store: DocumentStore
+    @ObservationIgnored let store: DocumentStore
 
     init(url: URL, store: DocumentStore = OfficeEnvironment.store, scheduler: DocAutosaveScheduler? = nil) {
         session = DocumentSession(url: url, scheduler: scheduler ?? TaskAutosaveScheduler())
@@ -233,7 +219,7 @@ final class OfficeEditorModel {
 
     // MARK: Tables
 
-    /// The ribbon's Table tab and the format sheet's table commands (WordCraft's `table.*`).
+    /// The ribbon's Table tab and the Insert panel's table commands (WordCraft's `table.*`).
     enum TableCommand: CaseIterable {
         case insertRowAbove, insertRowBelow, insertColumnLeft, insertColumnRight, deleteRow, deleteColumn, deleteTable
 
@@ -266,14 +252,16 @@ final class OfficeEditorModel {
     /// Insert › Table: a new `rows` × `columns` table at the caret (WordCraft's `table.insert`).
     func insertTable(rows: Int, columns: Int) {
         apply(.table(rows: rows, columns: columns))
-        if !formatIsPanel { showingFormat = false }
+        guard !panelIsSide, openGroup != nil else { return }
+        openGroup = nil
+        focusRequested = true
     }
 
     // MARK: Tools (Review, Layout, View, the contextual tab, and the extra ones of Home and Insert)
 
     /// What the tools are built from, as of WordCraft's last read.
     private(set) var toolInput = DocsTools.Input()
-    /// A tool's form to show; the view takes it (after the format sheet stepped aside).
+    /// A tool's form to show; the view takes it (after the tool panel stepped aside).
     var formRequest: DocsToolForm?
 
     func tools(_ group: DocsToolGroup) -> [DocsEditorTool] { DocsTools.tools(group, toolInput) }
@@ -447,7 +435,7 @@ final class OfficeEditorModel {
 
     // MARK: File
 
-    /// Counts for the ⋯ menu's Document Info.
+    /// What `documentInfo` reads.
     struct DocumentInfo: Equatable {
         var words: Int
         var characters: Int
@@ -456,27 +444,49 @@ final class OfficeEditorModel {
         var bytes: Int?
     }
 
-    /// The counts of WordCraft's text (D2 review C-2).
+    /// The counts of WordCraft's text (D2 review C-2), made now.
     func documentInfo() -> DocumentInfo {
-        let paragraphs = wordcraft?.textIndex.paragraphTexts ?? []
-        let string = paragraphs.joined(separator: "\n")
-        var words = 0
-        string.enumerateSubstrings(in: string.startIndex..., options: [.byWords, .substringNotRequired]) { _, _, _, _ in words += 1 }
+        let counts = DocsTextCounts(paragraphs: wordcraft?.textIndex.paragraphTexts ?? [])
         let attributes = try? FileManager.default.attributesOfItem(atPath: session.url.path)
-        return DocumentInfo(words: words, characters: string.unicodeScalars.filter { $0 != "\n" && $0 != "\u{FFFC}" }.count,
-                            paragraphs: paragraphs.filter { !$0.isEmpty }.count,
+        return DocumentInfo(words: counts.words, characters: counts.characters, paragraphs: counts.paragraphs,
                             modified: attributes?[.modificationDate] as? Date,
                             bytes: (attributes?[.size] as? NSNumber)?.intValue)
     }
 
+    /// The counts the Document menu shows, made off the main thread a moment after the text changes: the menu's rows are
+    /// built again with every change of the editor, and a long document takes too long to count for each.
+    private(set) var documentCounts: DocsTextCounts?
+    /// The text `documentCounts` was last asked for.
+    @ObservationIgnored private var countedText: (reloads: Int, revision: UInt64)?
+    @ObservationIgnored private var counting: Task<Void, Never>?
+
+    private func countText(_ session: DocsCanvasSession) {
+        guard session.isOpen, countedText.map({ $0 == (session.reloads, session.revision) }) != true else { return }
+        countedText = (session.reloads, session.revision)
+        counting?.cancel()
+        counting = Task { [weak self, weak session] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled, let texts = session?.textIndex.paragraphTexts else { return }
+            let counts = await Task.detached(priority: .utility) { DocsTextCounts(paragraphs: texts) }.value
+            guard !Task.isCancelled, let self, documentCounts != counts else { return }
+            documentCounts = counts
+        }
+    }
+
     /// The saved `.docx`, for sharing, after WordCraft's queued edits. Nil (with a message) when it couldn't be saved.
     func exportDocx() async -> URL? {
+        guard let url = await savedDocument() else { return nil }
+        return export { try OfficeExport.copy(url) }
+    }
+
+    /// The document's file once it holds every edit; nil, with a message, when it couldn't be saved.
+    func savedDocument() async -> URL? {
         if let wordcraft { await wordcraft.idle() }
         guard saveNow() else {
             errorMessage = AppLocalized("Save or resolve the changes before sharing.")
             return nil
         }
-        return export { try OfficeExport.copy(session.url) }
+        return session.url
     }
 
     /// WordCraft's own Markdown of what the editor shows (WD_MARKDOWN), after its queued edits.
@@ -491,12 +501,18 @@ final class OfficeEditorModel {
         }
     }
 
-    /// WordCraft's PDF of what the editor shows (WD_SAVE_AS pdf), after its queued edits.
+    /// The document as a PDF file, for sharing.
     func exportPDF() async -> URL? {
+        guard let pdf = await makePDF() else { return nil }
+        return export { try OfficeExport.file(pdf, title: title, extension: "pdf") }
+    }
+
+    /// WordCraft's PDF of what the editor shows (WD_SAVE_AS pdf), after its queued edits; nil, with a message, when it
+    /// couldn't be made.
+    func makePDF() async -> Data? {
         guard let wordcraft else { return nil }
         do {
-            let pdf = try await wordcraft.queued { try await $0.save(as: "pdf").bytes }
-            return try OfficeExport.file(pdf, title: title, extension: "pdf")
+            return try await wordcraft.queued { try await $0.save(as: "pdf").bytes }
         } catch {
             errorMessage = AppLocalized("Couldn't export: \(error.localizedDescription)")
             return nil
@@ -524,6 +540,7 @@ final class OfficeEditorModel {
         do {
             try store.delete(session.url)
             session.discard()
+            heldRename = nil
             closed = true
             // Its WordCraft session goes now, not at deinit (D2 review M-8).
             wordcraft?.close()
@@ -536,7 +553,7 @@ final class OfficeEditorModel {
         }
     }
 
-    /// Rename from the title row; the session keeps saving to the new name.
+    /// Rename from the Document menu; the session keeps saving to the new name.
     func rename(to title: String) {
         // Ask Senko's message holds the document (final review I2): the close would save mid-message and the move would
         // pull the file out from under Senko's queued steps. Stop it first, as Delete.
@@ -615,6 +632,7 @@ final class OfficeEditorModel {
             if case .failed(let message) = session.state { detail = message }
             errorMessage = AppLocalized("Couldn't save your version. \(detail)")
         }
+        applyHeldRename()
     }
 
     /// Use the File's Version. Not while Ask Senko holds the document (review M1): the conflict stays until the message
@@ -626,6 +644,7 @@ final class OfficeEditorModel {
         }
         session.takeTheirs()
         reloadWordCraft()
+        applyHeldRename()
     }
 
     /// Backgrounding and sharing: save now, keeping the editor open. False when something is left unsaved.
@@ -642,6 +661,7 @@ final class OfficeEditorModel {
         if askHolding { return false }
         if let wordcraft, !wordcraft.isSaved { return false }
         guard saveNow() else { return false }
+        applyHeldRename()
         OfficeOpenDocuments.unregister(self)
         closed = true
         // WordCraft's session goes with the editor (the core keeps a few open at most).
@@ -650,12 +670,23 @@ final class OfficeEditorModel {
         return true
     }
 
+    /// Close Without Saving: what isn't saved is dropped. A new name that waited still goes on the file.
+    func closeWithoutSaving() {
+        if let name = heldRename {
+            heldRename = nil
+            session.discard()
+            renameFile(to: name)
+        }
+        OfficeOpenDocuments.unregister(self)
+        dropAsk()
+    }
+
     /// Done closed the document: the editor is on its way out.
     @ObservationIgnored private(set) var closed = false
 
     // MARK: Ask Senko's panel
 
-    /// Ask Senko's chat panel shows (the top bar, the keyboard bar, the format sheet, a document chat).
+    /// Ask Senko's chat panel shows (the bar or the rail, the keyboard bar, the ribbon, a document chat).
     private(set) var askOpen = false
     /// Ask Senko on this document (phase 5): the chat engine's host, made when the panel first opens and dropped when the
     /// editor closes. The host holds this model strongly.
@@ -676,7 +707,7 @@ final class OfficeEditorModel {
     // MARK: Ask Senko's editor lock (phase 5 plan, editor lock)
 
     /// Ask Senko holds the document from Senko's first change in a message until the message ends: typing, formatting,
-    /// paste, the ribbon and format sheet, keyboard-bar edits, Undo and Redo are refused (WordCraft's own lock,
+    /// paste, the ribbon and tool panel, keyboard-bar edits, Undo and Redo are refused (WordCraft's own lock,
     /// `DocsCanvasSession.askLocked`, refuses them at the canvas too). Scrolling, selecting, zooming and find stay allowed.
     /// The autosave is held; the document saves once when the hold ends. The holder's steps go through `askStep`.
     private(set) var askHolding = false
@@ -728,6 +759,7 @@ final class OfficeEditorModel {
             externalCheckPending = false
             checkForExternalChange()
         }
+        applyHeldRename()
     }
 
     /// The host holding the document went away without letting go (review M3): what it changed since its mark is folded
@@ -803,8 +835,8 @@ extension OfficeEditorModel: DocsOpenDocument {
 // MARK: Ask Senko's panel (phase 5 plan Task 3)
 
 extension OfficeEditorModel {
-    /// The top bar, the keyboard bar and the format sheet: asks the view for the panel (`askRequest`). The keyboard bar
-    /// and the format sheet pass `withSelection`, so a text selection goes on the chip.
+    /// The bar or the rail, the keyboard bar and the ribbon: asks the view for the panel (`askRequest`). `withSelection`: a
+    /// text selection goes on the chip.
     func requestAsk(withSelection: Bool) {
         askRequest = AskRequest(withSelection: withSelection)
     }
@@ -914,7 +946,7 @@ extension OfficeEditorModel {
         return wordcraft?.canPerform(command) ?? false
     }
 
-    /// Runs `command` as its button does: the format sheet, the ribbon, the keyboard bar, the top bar
+    /// Runs `command` as its button does: the tool panel, the ribbon, the keyboard bar, the document bar
     /// and the shortcuts all come here. Nothing happens when `canPerform` is false.
     func perform(_ command: OfficeCommand) {
         guard canPerform(command) else { return }

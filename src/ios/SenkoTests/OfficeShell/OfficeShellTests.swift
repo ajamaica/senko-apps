@@ -115,6 +115,19 @@ final class OfficeShellTests: XCTestCase {
         let editing = folded(editing: true)
         let edge = editing.bounds.width - editing.safeAreaInsets.right
         XCTAssertTrue(isLine(in: editing, x: edge - SenkoBorder.regular / 2, y: try frame("canvas", in: editing).midY))
+        // A real keyboard with an editor's bar on it (Docs' is an input accessory): the line runs on behind both.
+        let log = Log()
+        let typing = host(log, size: CGSize(width: 466, height: 678), sideRail: true, editing: true, safeArea: true)
+        let canvasBottom = try frame("canvas", in: typing).maxY
+        XCTAssertTrue(log.field.becomeFirstResponder())
+        hosting.settle(typing, turns: 20)
+        let bar = AccessoryField.barHeight
+        XCTAssertLessThan(try frame("canvas", in: typing).maxY, canvasBottom - bar / 2, "the keyboard pushes the content up")
+        XCTAssertTrue(isLine(in: typing, x: edge - SenkoBorder.regular / 2, y: try frame("canvas", in: typing).maxY - 10))
+        for y in [try frame("bottom", in: typing).maxY + 2, try frame("bottom", in: typing).maxY + bar / 2, typing.bounds.maxY - 1] {
+            XCTAssertTrue(isLine(in: typing, x: edge - SenkoBorder.regular / 2, y: y), "behind the keyboard bar, y \(y)")
+        }
+        log.field.resignFirstResponder()
         for window in [phone(), wide()] {
             let canvas = try frame("canvas", in: window)
             XCTAssertFalse(isLine(in: window, x: canvas.maxX - SenkoBorder.regular / 2, y: canvas.midY))
@@ -388,7 +401,7 @@ final class OfficeShellTests: XCTestCase {
 
     private static let barItems = ["office.close", "office.title", "office.undo", "office.redo", "office.ask"]
 
-    @Observable final class Log {
+    @MainActor @Observable final class Log {
         var selection: String?
         var strips = true
         var folded = false
@@ -402,6 +415,20 @@ final class OfficeShellTests: XCTestCase {
         /// One entry per run of an action that waited: whether nothing was presented then.
         @ObservationIgnored var runs: [Bool] = []
         @ObservationIgnored var whenRun: () -> Void = {}
+        @ObservationIgnored let field = AccessoryField()
+    }
+
+    /// A text field with a clear bar on its keyboard.
+    final class AccessoryField: UITextField {
+        static let barHeight: CGFloat = 60
+        private let bar = UIView(frame: CGRect(x: 0, y: 0, width: 100, height: barHeight))
+        override var inputAccessoryView: UIView? { get { bar } set {} }
+    }
+
+    private struct FieldView: UIViewRepresentable {
+        let field: AccessoryField
+        func makeUIView(context: Context) -> AccessoryField { field }
+        func updateUIView(_ view: AccessoryField, context: Context) {}
     }
 
     /// The canvas: speaks the layout and how many rail tools the shell dropped.
@@ -413,6 +440,7 @@ final class OfficeShellTests: XCTestCase {
 
         var body: some View {
             Color.clear
+                .background { FieldView(field: log.field).frame(width: 10, height: 10) }
                 .onAppear { log.canvases += 1; log.afterPanel = afterPanel }
                 .accessibilityElement()
                 .accessibilityLabel(Text(verbatim: "\(layout) \(dropped.count)"))

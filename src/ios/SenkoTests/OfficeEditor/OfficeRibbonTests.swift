@@ -148,14 +148,14 @@ final class OfficeRibbonTests: XCTestCase {
         let mid = try XCTUnwrap(rows["office.format.bold"])
         for (id, y) in rows { XCTAssertEqual(y, mid, accuracy: 1, "\(id) is in the row") }
         XCTAssertFalse(found.contains("office.ribbon.more"), "everything fits at 1194")
-        // Fix round 1 M6: a tab bar to VoiceOver ("Home, tab, 1 of 6"): the row has the tab-bar trait and
+        // Fix round 1 M6: a tab bar to VoiceOver ("Home, tab, 1 of 5"): the row has the tab-bar trait and
         // exactly its tabs as its elements, in order, the chosen one selected.
         let strip = try XCTUnwrap(element("office.ribbon.tabs", in: window))
         XCTAssertTrue(strip.accessibilityTraits.contains(.tabBar))
         let tabs = try XCTUnwrap(strip.accessibilityElements as? [NSObject])
-        XCTAssertEqual(tabs.compactMap(Self.identifier), ["home", "insert", "styles", "layout", "review", "view"].map { "office.ribbon.tab.\($0)" })
-        XCTAssertEqual(tabs.map { $0.accessibilityTraits.contains(.selected) }, [true, false, false, false, false, false])
-        XCTAssertEqual(tabs.map(\.accessibilityLabel), ["Home", "Insert", "Styles", "Layout", "Review", "View"])
+        XCTAssertEqual(tabs.compactMap(Self.identifier), ["home", "insert", "styles", "layout", "review"].map { "office.ribbon.tab.\($0)" })
+        XCTAssertEqual(tabs.map { $0.accessibilityTraits.contains(.selected) }, [true, false, false, false, false])
+        XCTAssertEqual(tabs.map(\.accessibilityLabel), ["Home", "Insert", "Styles", "Layout", "Review"])
         // Toggles report their state (SPEC "Wide layout…" 9).
         XCTAssertEqual(element("office.format.bold", in: window)?.accessibilityValue, "Off")
     }
@@ -226,33 +226,33 @@ final class OfficeRibbonTests: XCTestCase {
         XCTAssertFalse(ids(in: window).contains("office.ribbon.tab.table"))
     }
 
-    func testRibbonButtonsCallTheSameCommandsAsTheSheet() async throws {
-        let cases: [(name: String, tab: OfficeRibbon.Tab, sheet: OfficeFormatSheet.Tab, id: String)] = [
-            ("Bold", .home, .home, "office.format.bold"),
-            ("Center", .home, .home, "office.format.center"),
-            ("Bullets", .home, .home, "office.format.bullets"),
-            ("Heading 1", .styles, .styles, "office.format.style.Heading1"),
+    func testRibbonButtonsCallTheSameCommandsAsThePanel() async throws {
+        let cases: [(name: String, tab: OfficeRibbon.Tab, group: String, id: String)] = [
+            ("Bold", .home, "format", "office.format.bold"),
+            ("Center", .home, "format", "office.format.center"),
+            ("Bullets", .home, "format", "office.format.bullets"),
+            ("Heading 1", .styles, "styles", "office.format.style.Heading1"),
         ]
-        for (name, tab, sheetTab, id) in cases {
+        for (name, tab, group, id) in cases {
             let ribbonModel = try await open("Hello world\n\nSecond")
-            let sheetModel = try await open("Hello world\n\nSecond")
-            for model in [ribbonModel, sheetModel] { try await WordCraftTestEditor.select(model, block: 0, from: 0, to: 5) }
+            let panelModel = try await open("Hello world\n\nSecond")
+            for model in [ribbonModel, panelModel] { try await WordCraftTestEditor.select(model, block: 0, from: 0, to: 5) }
             let state = RibbonTab()
             state.tab = tab
             let ribbon = host(RibbonHost(model: ribbonModel, state: state), width: 1194)
-            let sheet = host(OfficeFormatSheet(model: sheetModel, presentation: .sheet, tab: .constant(sheetTab)), width: 402)
+            let panel = host(DocsPanel(model: panelModel, group: group), width: 402)
             let before = try await WordCraftTestEditor.markdown(ribbonModel)
             let formatBefore = ribbonModel.format
             activate(id, in: ribbon)
-            activate(id, in: sheet)
+            activate(id, in: panel)
             let ribbonMarkdown = try await WordCraftTestEditor.markdown(ribbonModel)
-            let sheetMarkdown = try await WordCraftTestEditor.markdown(sheetModel)
+            let panelMarkdown = try await WordCraftTestEditor.markdown(panelModel)
             XCTAssertTrue(ribbonMarkdown != before || ribbonModel.format != formatBefore, "\(name) changed the document")
-            XCTAssertEqual(ribbonMarkdown, sheetMarkdown, name)
-            XCTAssertEqual(ribbonModel.format, sheetModel.format, name)
-            XCTAssertEqual(ribbonModel.canUndo, sheetModel.canUndo, name)
+            XCTAssertEqual(ribbonMarkdown, panelMarkdown, name)
+            XCTAssertEqual(ribbonModel.format, panelModel.format, name)
+            XCTAssertEqual(ribbonModel.canUndo, panelModel.canUndo, name)
             ribbon.isHidden = true
-            sheet.isHidden = true
+            panel.isHidden = true
         }
     }
 
