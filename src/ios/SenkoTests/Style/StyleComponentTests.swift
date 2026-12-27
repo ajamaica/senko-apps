@@ -715,6 +715,16 @@ final class StyleComponentTests: XCTestCase {
     /// Hosts `view` in a window of the app's scene, so its animations run on a real render loop, and returns a
     /// closure that captures what is on screen.
     private func capture<V: View>(hosting view: V, size: CGSize) throws -> () -> Data {
+        let controller = try hostInScene(view, size: size)
+        return {
+            UIGraphicsImageRenderer(size: size).pngData { _ in
+                controller.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+            }
+        }
+    }
+
+    /// `view` in a window of the app's scene, where its animations and transitions run to their end.
+    private func hostInScene<V: View>(_ view: V, size: CGSize) throws -> UIViewController {
         let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let window = UIWindow(windowScene: scene)
         window.frame = CGRect(origin: .zero, size: size)
@@ -724,11 +734,7 @@ final class StyleComponentTests: XCTestCase {
         window.makeKeyAndVisible()
         controller.view.layoutIfNeeded()
         spin(SenkoMotion.standard)
-        return {
-            UIGraphicsImageRenderer(size: size).pngData { _ in
-                controller.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
-            }
-        }
+        return controller
     }
 
     /// A selection cleared while its swap is still running leaves the button as if it had never been selected.
@@ -1944,15 +1950,46 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertNil(SenkoPassingNote.currentText, "dismiss takes a held note away")
     }
 
+    /// Leaves no note on screen, so that the next one shown arrives as a first note rather than taking the place of
+    /// one an earlier test left up or leaving.
+    private func clearPassingNote() {
+        if let id = SenkoPassingNote.show("Clearing", systemImage: "checkmark", duration: nil) {
+            SenkoPassingNote.dismiss(id)
+        }
+        let deadline = Date().addingTimeInterval(10)
+        while SenkoPassingNote.hostView != nil, Date() < deadline { spin(0.05) }
+    }
+
     func testPassingNoteEndsAtRestAfterAppearing() throws {
+        clearPassingNote()
         let id = try XCTUnwrap(SenkoPassingNote.show("Copied", systemImage: "checkmark", duration: nil))
         defer { SenkoPassingNote.dismiss(id) }
         let view = try XCTUnwrap(SenkoPassingNote.hostView)
         XCTAssertNotNil(view.layer.animation(forKey: "transform"), "it rises into place")
         XCTAssertNotNil(view.layer.animation(forKey: "opacity"), "and fades in")
+        let rising = try XCTUnwrap(view.layer.animation(forKey: "transform") as? CABasicAnimation)
+        let start = try XCTUnwrap(rising.fromValue as? NSValue).caTransform3DValue
+        XCTAssertEqual(start.m42, SenkoMotion.rise, "from below its place")
         spin(0.5)
         XCTAssertEqual(SenkoPassingNote.hostTransform, .identity)
         XCTAssertEqual(view.alpha, 1)
+    }
+
+    func testPassingNoteLeavesOverTheQuickExit() throws {
+        clearPassingNote()
+        let id = try XCTUnwrap(SenkoPassingNote.show("Copied", systemImage: "checkmark", duration: nil))
+        defer { SenkoPassingNote.dismiss(id) }
+        let view = try XCTUnwrap(SenkoPassingNote.hostView)
+        let arriving = try XCTUnwrap(view.layer.animation(forKey: "opacity")).duration
+        XCTAssertEqual(arriving, SenkoMotion.standard, accuracy: 0.001)
+        let deadline = Date().addingTimeInterval(10)
+        while !(view.layer.animationKeys() ?? []).isEmpty, Date() < deadline { spin(0.05) }
+        XCTAssertEqual(view.layer.animationKeys() ?? [], [], "arrived")
+
+        SenkoPassingNote.dismiss(id)
+        let leaving = try XCTUnwrap(view.layer.animation(forKey: "opacity")).duration
+        XCTAssertEqual(leaving, SenkoMotion.quick, accuracy: 0.001)
+        XCTAssertLessThan(leaving, arriving, "it leaves faster than it arrived")
     }
 
     /// A note that takes another's place is there at once: a second rise would read as a bounce.
@@ -2000,23 +2037,26 @@ final class StyleComponentTests: XCTestCase {
     private struct NoteProbe: View {
         @ObservedObject var model: NoteModel
         var body: some View {
-            SenkoInPlacePassingNote(text: $model.text, systemImage: "checkmark", duration: .milliseconds(200),
+            SenkoInPlacePassingNote(text: $model.text, systemImage: "checkmark", duration: nil,
                                     identifier: "leaving-note")
         }
     }
 
-    func testInPlacePassingNoteLeavesWithinTheQuickExit() throws {
+    /// The note is cleared once it has arrived, and looked for once after it has had time to leave: reading the
+    /// accessibility tree while it is still moving can leave it on screen in a newly started process.
+    func testInPlacePassingNoteGoesWhenItsTextIsCleared() throws {
         try exposeAccessibility()
         let model = NoteModel()
-        let controller = host(NoteProbe(model: model))
+        let controller = try hostInScene(NoteProbe(model: model), size: CGSize(width: 320, height: 400))
+        func isShown() -> Bool { identifiers(in: controller.view).contains("leaving-note") }
         model.text = "Copied"
         let deadline = Date().addingTimeInterval(10)
-        while !identifiers(in: controller.view).contains("leaving-note"), model.text != nil, Date() < deadline { spin(0.02) }
-        XCTAssertTrue(identifiers(in: controller.view).contains("leaving-note"), "shown")
-        while model.text != nil, Date() < deadline { spin(0.02) }
-        XCTAssertNil(model.text)
-        spin(SenkoMotion.quick + 0.1)
-        XCTAssertFalse(identifiers(in: controller.view).contains("leaving-note"), "gone")
+        while !isShown(), Date() < deadline { spin(0.05) }
+        XCTAssertTrue(isShown(), "shown")
+        spin(SenkoMotion.entrance)
+        model.text = nil
+        spin(1)
+        XCTAssertFalse(isShown(), "gone")
     }
 
     /// The UIKit twin of a role measures at the size the app draws at: the in-app text size moves it as it moves the
