@@ -130,20 +130,8 @@ final class SlidesKeyboardBar: UIToolbar {
             return button
         })
         content = OfficeKeyboardBarContent(row: row, target: Self.target)
-        let item = UIBarButtonItem(customView: content)
-        item.hidesSharedBackground = true
-        items = [item]
+        content.fill(self)
         refreshCluster()
-        tintColor = UIColor(SenkoColor.ember)
-        // The in-app theme's paper, not glass: a solid surface with the line colour's hairline above the keyboard.
-        let appearance = UIToolbarAppearance()
-        appearance.configureWithOpaqueBackground()
-        appearance.backgroundColor = UIColor(SenkoColor.surface)
-        appearance.shadowColor = UIColor(SenkoColor.line)
-        standardAppearance = appearance
-        compactAppearance = appearance
-        scrollEdgeAppearance = appearance
-        compactScrollEdgeAppearance = appearance
         addInteraction(UILargeContentViewerInteraction())
     }
 

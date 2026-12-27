@@ -28,7 +28,7 @@ final class DocsKeyboardBar: UIToolbar {
 
     init(editor: OfficeEditorModel) {
         self.editor = editor
-        // Taller than the 44 pt bar, so the floating buttons keep a gap above the keyboard.
+        // Taller than the 44 pt bar, so the buttons keep a gap above the keyboard.
         super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 60))
         let traits: [(OfficeEditorModel.Trait, String, String, String)] = [
             (.bold, "bold", AppLocalized("Bold"), "office.editor.bold"),
@@ -36,7 +36,7 @@ final class DocsKeyboardBar: UIToolbar {
             (.underline, "underline", AppLocalized("Underline"), "office.editor.underline"),
             (.strike, "strikethrough", AppLocalized("Strikethrough"), "office.editor.strike"),
         ]
-        // Buttons rather than plain bar items: the glass toolbar ignores item tints,
+        // Buttons rather than plain bar items: a toolbar ignores item tints,
         // so an "on" trait needs its own filled look.
         traitButtons = traits.map { trait, symbol, label, id in
             let button = UIButton(configuration: Self.look(symbol: symbol, on: false), primaryAction: UIAction { [weak self] _ in
@@ -56,8 +56,7 @@ final class DocsKeyboardBar: UIToolbar {
         let row = UIStackView(arrangedSubviews: traitButtons.map(\.1) + [bulletButton])
         row.spacing = SenkoSpace.s4
         content = OfficeKeyboardBarContent(row: row)
-        items = [UIBarButtonItem(customView: content)]
-        tintColor = UIColor(SenkoColor.ember)
+        content.fill(self)
         addInteraction(UILargeContentViewerInteraction())
         refresh()
     }

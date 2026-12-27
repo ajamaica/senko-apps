@@ -57,6 +57,23 @@ final class OfficeKeyboardBarContent: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// Makes this the bar's one item, on a plain bar: no glass capsule around the buttons. The appearance asks for the
+    /// in-app theme's surface and a hairline; iOS 27.1 leaves both out, and the editor's paper shows behind the buttons.
+    func fill(_ bar: UIToolbar) {
+        let item = UIBarButtonItem(customView: self)
+        item.hidesSharedBackground = true
+        bar.items = [item]
+        bar.tintColor = UIColor(SenkoColor.ember)
+        let appearance = UIToolbarAppearance()
+        appearance.configureWithOpaqueBackground()
+        appearance.backgroundColor = UIColor(SenkoColor.surface)
+        appearance.shadowColor = UIColor(SenkoColor.line)
+        bar.standardAppearance = appearance
+        bar.compactAppearance = appearance
+        bar.scrollEdgeAppearance = appearance
+        bar.compactScrollEdgeAppearance = appearance
+    }
+
     /// Puts `next` in the old cluster's place; the bar lays out again to fit the row beside it.
     func show(_ next: OfficeKeyboardClusterView) {
         cluster?.removeFromSuperview()

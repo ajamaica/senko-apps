@@ -477,6 +477,21 @@ final class OfficeShellTests: XCTestCase {
         }
     }
 
+    /// Docs' bar is Slides': its one item without the glass capsule, and the same appearance.
+    func testTheTextBarsArePlain() throws {
+        let editor = OfficeEditorModel(url: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).docx"))
+        for bar in [DocsKeyboardBar(editor: editor), SlidesKeyboardBar()] as [UIToolbar] {
+            let label = "\(type(of: bar))"
+            XCTAssertEqual(bar.items?.count, 1, label)
+            XCTAssertTrue(try XCTUnwrap(bar.items?.first).hidesSharedBackground, label)
+            let traits = bar.traitCollection
+            for appearance in [bar.standardAppearance, bar.compactAppearance, bar.scrollEdgeAppearance, bar.compactScrollEdgeAppearance] {
+                XCTAssertEqual(appearance?.backgroundColor?.resolvedColor(with: traits), UIColor(SenkoColor.surface).resolvedColor(with: traits), label)
+                XCTAssertEqual(appearance?.shadowColor?.resolvedColor(with: traits), UIColor(SenkoColor.line).resolvedColor(with: traits), label)
+            }
+        }
+    }
+
     /// Right to left the cut row shows its first button, Bold, at the right, and the cluster is at the left.
     func testTheCutRowStartsAtTheReadingStartRightToLeft() throws {
         let (bar, scroller) = try foldedBar([.undo, .redo, .ask], direction: .rightToLeft)
