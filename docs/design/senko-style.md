@@ -1252,7 +1252,7 @@ The shell owns these (`OfficeShellRules`, `OfficeShellRail`); an editor only rep
   does not fit moves to the trailing end of the keyboard bar, Ask Senko first.
 - The keyboard bar is a shell part (`OfficeKeyboardCluster`): the app fills the leading end with its formatting
   buttons; the shell owns the trailing cluster (dropped rail items, then Hide keyboard). Sheets has the bar with no
-  app buttons.
+  app buttons, as does a focused find field in Docs.
 - With Ask Senko open on the rail, the rail shows ✕, the panel's Model and Minimize, then Undo. Tool groups are
   reached after minimising.
 

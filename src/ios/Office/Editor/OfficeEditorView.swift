@@ -318,11 +318,20 @@ struct OfficeEditorView: View {
         } canvas: {
             canvas
         } bottomStrip: {
+            if findFocused || replacementFocused {
+                DocsFindKeyboardBar(commands: model.shellCommands(close: done), always: chrome.showsKeyboardBar, hide: endFindEditing)
+            }
         } ribbon: {
             OfficeRibbon(model: model, tab: $ribbonTab)
         } panel: { group in
             DocsPanel(model: model, group: group)
         }
+    }
+
+    /// The find bar's fields give up the keyboard; the bar stays.
+    private func endFindEditing() {
+        findFocused = false
+        replacementFocused = false
     }
 
     /// The open tool group. The panel over the page and the keyboard never share the screen: opening one puts the
@@ -440,6 +449,7 @@ struct OfficeEditorView: View {
     /// Opens Ask Senko's panel. The page gives up the keyboard, so the panel's field can take it and nothing typed lands in
     /// the document by mistake.
     private func openAsk(withSelection: Bool) {
+        endFindEditing()
         _ = model.wordcraftCanvas?.resignFirstResponder()
         Task { @MainActor in
             await model.openAsk(withSelection: withSelection)

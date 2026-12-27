@@ -388,6 +388,50 @@ final class DocsShellTests: XCTestCase {
         XCTAssertFalse(model.showingFind)
     }
 
+    /// The find field has no formatting to offer, but the rail's tools the keyboard covers are in a bar over it, as over
+    /// the page; Hide Keyboard leaves the find bar up. The replacement field has the bar too.
+    func testTheFindFieldsHaveTheKeyboardBar() async throws {
+        let model = try await open()
+        let window = try await host(model, size: CGSize(width: 466, height: 678), rail: true)
+        XCTAssertFalse(shows("office.keyboard.hide", window), "none at rest")
+        menu(model).find?()
+        try await wait(window, "the keyboard bar") { shows("office.keyboard.hide", window) }
+        postKeyboard(CGRect(x: 0, y: 300, width: 466, height: 378))
+        try await wait(window, "Ask Senko is in the bar") { shows("office.keyboard.ask", window) }
+        XCTAssertFalse(shows("office.ask", window), "and not on the rail")
+        try activate("office.keyboard.hide", window)
+        NotificationCenter.default.post(name: UIResponder.keyboardWillHideNotification, object: nil)
+        try await wait(window, "the dock is back") { shows("office.dock.format", window) }
+        XCTAssertFalse(shows("office.keyboard.hide", window))
+        XCTAssertTrue(model.showingFind)
+        try activate("office.find.toggleReplace", window)
+        model.findQuery = "One"
+        func fields(_ view: UIView) -> [UITextField] { (view as? UITextField).map { [$0] } ?? view.subviews.flatMap(fields) }
+        func replacement() -> UITextField? { fields(window).first { $0.placeholder == "Replace with" && $0.isEnabled } }
+        try await wait(window, "the replacement field") { replacement() != nil }
+        XCTAssertTrue(try XCTUnwrap(replacement()).becomeFirstResponder())
+        try await wait(window, "the keyboard bar under Replace") { shows("office.keyboard.hide", window) }
+    }
+
+    /// Ask Senko from the find field's bar opens the panel, and the field gives the keyboard up.
+    func testAskFromTheFindFieldOpensThePanel() async throws {
+        let model = try await open()
+        let window = try await host(model, size: CGSize(width: 466, height: 678), rail: true)
+        menu(model).find?()
+        try await wait(window, "the keyboard bar") { shows("office.keyboard.hide", window) }
+        postKeyboard(CGRect(x: 0, y: 300, width: 466, height: 378))
+        try await wait(window, "Ask Senko is in the bar") { shows("office.keyboard.ask", window) }
+        try activate("office.keyboard.ask", window)
+        try await wait(window, "the panel") { model.askOpen }
+        try await wait(window, "the find field is done") { !shows("office.keyboard.hide", window) }
+        NotificationCenter.default.post(name: UIResponder.keyboardWillHideNotification, object: nil)
+    }
+
+    private func postKeyboard(_ frame: CGRect) {
+        NotificationCenter.default.post(name: UIResponder.keyboardWillChangeFrameNotification, object: nil,
+                                        userInfo: [UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: frame)])
+    }
+
     /// The panel switches between the groups, with Layout in Format and Review a group of its own.
     func testThePanelShowsTheOpenGroup() async throws {
         let model = try await open()
