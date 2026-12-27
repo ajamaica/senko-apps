@@ -598,8 +598,8 @@ over; the Project 3 clean-up moved their call sites onto it.
 - **Look:** 18 `ink` glyph in a 48 touch area, 40% when disabled. Selected draws the filled glyph, still
   `ink`, on a `raised` 40 circle (`control.circle.diameter`).
   The symbol forms on iOS, and the icon form on Android (`SenkoGlyphSwap`, when `selectedIcon` differs from `icon`),
-  swap to the filled glyph (Icon toggle); on Android the `raised` circle fades in over `motion.quick`. The button
-  does not press.
+  swap to the filled glyph (Icon toggle); on Android the `raised` circle fades in and out over `motion.quick`.
+  The button does not press.
   Confirmed (iOS `.senkoConfirms(word, count:)`, Android `confirmation`): the glyph swaps for a check for a moment;
   the spoken name stays (Confirm in place).
 - **iOS:** `SenkoIconButton(symbol, label:, isSelected:, fillSlot:, action:)` (the `.fill` variant of the
