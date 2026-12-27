@@ -657,20 +657,40 @@ final class StyleComponentTests: XCTestCase {
         var body: some View { SenkoIconButton("heart", label: "Like", isSelected: model.isSelected) {} }
     }
 
-    /// A selection set and cleared again at once leaves the button as if it had never been selected.
-    @MainActor func testIconButtonSelectionChangedTwiceEndsInTheLastState() {
-        let model = SelectionModel()
+    /// A selection cleared while its swap is still running leaves the button as if it had never been selected.
+    @MainActor func testIconButtonSelectionChangedTwiceEndsInTheLastState() throws {
         let size = CGSize(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
-        let controller = host(SelectionProbe(model: model).ignoresSafeArea(), size: size)
-        func shot() -> Data {
-            UIGraphicsImageRenderer(size: size).pngData { _ in
-                controller.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+        // A window in the app's scene, so the swap runs on a real render loop.
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        func wait(_ seconds: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
+        func hosted(_ model: SelectionModel) -> () -> Data {
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(origin: .zero, size: size)
+            addTeardownBlock { @MainActor in window.isHidden = true }
+            let controller = UIHostingController(rootView: SelectionProbe(model: model).ignoresSafeArea())
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+            controller.view.layoutIfNeeded()
+            wait(SenkoMotion.standard)
+            return {
+                UIGraphicsImageRenderer(size: size).pngData { _ in
+                    controller.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+                }
             }
         }
+        let selected = SelectionModel()
+        selected.isSelected = true
+        let selectedShot = hosted(selected)()
+        let model = SelectionModel()
+        let shot = hosted(model)
         let never = shot()
+        // Two blank captures would compare equal too.
+        XCTAssertNotEqual(selectedShot, never)
+
         model.isSelected = true
+        wait(SenkoMotion.quick / 2)
         model.isSelected = false
-        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        wait(SenkoMotion.emphasized + SenkoMotion.quick)
         XCTAssertEqual(shot(), never)
     }
 
