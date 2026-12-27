@@ -1980,7 +1980,7 @@ final class StyleComponentTests: XCTestCase {
 
     private struct ConfirmProbe: View {
         @ObservedObject var model: ConfirmModel
-        var word: LocalizedStringKey = "Copied"
+        var word: LocalizedStringResource = "Copied"
         var duration: TimeInterval = 30
         var loading = false
         var body: some View {
@@ -2029,10 +2029,20 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertEqual(labels(in: controller.view), ["Copy"])
     }
 
-    /// The word is read out from the key it was given, so a plain key resolves to its own text.
-    func testConfirmationWordIsSpokenAsItIsDrawn() {
-        XCTAssertEqual(SenkoConfirmation.spoken("Copied"), AppLocalized("Copied"))
-        XCTAssertEqual(SenkoConfirmation.spoken("No such word in the catalog"), "No such word in the catalog")
+    /// The button draws, and announces, the one string `SenkoConfirmation.resolve` returns: the app's own lookup, in the
+    /// app's language. The announcement cannot be observed here, so the drawn word is checked against that function.
+    func testConfirmationWordIsTheSameResolvedStringItDraws() throws {
+        try exposeAccessibility()
+        let german = try XCTUnwrap(Bundle.main.path(forResource: "de", ofType: "lproj").flatMap(Bundle.init(path:)))
+        let saved = Bundle.main.languageBundle
+        Bundle.main.languageBundle = german
+        addTeardownBlock { Bundle.main.languageBundle = saved }
+        let resolved = SenkoConfirmation.resolve("Copied")
+        XCTAssertEqual(resolved, "Kopiert")
+        let model = ConfirmModel()
+        let controller = host(ConfirmProbe(model: model))
+        model.count += 1
+        XCTAssertEqual(waitForLabel(resolved, in: controller.view), [resolved])
     }
 
     func testConfirmedActionButtonKeepsOneWidth() throws {

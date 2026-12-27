@@ -7,14 +7,12 @@ import UIKit
 enum SenkoConfirmation {
     static let symbol = "checkmark"
 
-    /// The word as a string, for VoiceOver's announcement. A `LocalizedStringKey` hands back no string, so its key is
-    /// read from it and looked up in the app's language. The word is a plain phrase: values put into it are not kept.
-    static func spoken(_ word: LocalizedStringKey) -> String? {
-        guard let key = Mirror(reflecting: word).children.first(where: { $0.label == "key" })?.value as? String else {
-            return nil
-        }
-        return AppLocalized(String.LocalizationValue(key))
-    }
+    /// The word in the app's language. The button draws this string and VoiceOver is told the same one.
+    static func resolve(_ word: LocalizedStringResource) -> String { AppLocalized(word) }
+
+    /// Whether a word's key is a plain phrase. The app's lookup does not fill in values, so a key with a format
+    /// specifier would show the specifier itself.
+    static func isPlainPhrase(_ key: String) -> Bool { !key.contains("%") }
 }
 
 /// When a confirmation may start.
@@ -49,17 +47,21 @@ extension EnvironmentValues {
 
 extension View {
     /// Shows `word` with a check in place of the button's icon and label each time `count` goes up, for
-    /// `SenkoMotion.toastShort`, then returns. Put it on a button with `.buttonStyle(.senko(…))` or on a
-    /// `SenkoIconButton`. The button keeps the wider label's width, stays enabled, and ignores a rise while the word
-    /// shows. The word is announced to VoiceOver. An icon button swaps its symbol for the check and keeps its spoken
-    /// name; the `SenkoIconButton` form that draws its own glyph does not confirm.
-    func senkoConfirms(_ word: LocalizedStringKey, count: Int) -> some View {
-        modifier(SenkoConfirmsModifier(word: word, count: count))
+    /// `SenkoMotion.toastShort`, then returns. The word is a plain phrase with no values in it.
+    ///
+    /// Put it on a button with `.buttonStyle(.senko(…))` or on a `SenkoIconButton`. The button keeps the wider label's
+    /// width, stays enabled, and ignores a rise while the word shows. The word is announced to VoiceOver. An icon
+    /// button swaps its symbol for the check and keeps its spoken name; the `SenkoIconButton` form that draws its own
+    /// glyph does not confirm.
+    func senkoConfirms(_ word: LocalizedStringResource, count: Int) -> some View {
+        assert(SenkoConfirmation.isPlainPhrase(word.key),
+               "The confirmation word must be a plain phrase with no values in it: \(word.key)")
+        return modifier(SenkoConfirmsModifier(word: word, count: count))
     }
 }
 
 private struct SenkoConfirmsModifier: ViewModifier {
-    let word: LocalizedStringKey
+    let word: LocalizedStringResource
     let count: Int
     #if DEBUG
     @Environment(\.senkoConfirmationDuration) private var duration
@@ -69,16 +71,16 @@ private struct SenkoConfirmsModifier: ViewModifier {
     @State private var showingUntil: Date?
 
     func body(content: Content) -> some View {
-        content
-            .environment(\.senkoConfirmation, showingUntil == nil ? nil : Text(word))
-            .environment(\.senkoConfirmationWord, Text(word))
+        // Looked up each time the body runs, so a change of the app's language is picked up.
+        let resolved = SenkoConfirmation.resolve(word)
+        return content
+            .environment(\.senkoConfirmation, showingUntil == nil ? nil : Text(verbatim: resolved))
+            .environment(\.senkoConfirmationWord, Text(verbatim: resolved))
             .onChange(of: count) { old, new in
                 let now = Date()
                 guard new > old, SenkoConfirmationClock.starts(showingUntil: showingUntil, now: now) else { return }
                 showingUntil = now.addingTimeInterval(duration)
-                if let spoken = SenkoConfirmation.spoken(word) {
-                    UIAccessibility.post(notification: .announcement, argument: spoken)
-                }
+                UIAccessibility.post(notification: .announcement, argument: resolved)
             }
             .task(id: showingUntil) {
                 guard let end = showingUntil else { return }

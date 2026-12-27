@@ -308,9 +308,10 @@ marks a pattern whose helper is ready but which no component uses yet.
   button keeps its width, so its neighbours do not shift. **Token:** `motion.standard`.
 - **Reduce Motion:** it fades and does not move.
 - **iOS:** `.senkoConfirms("Copied", count: copies)` on a button with `.buttonStyle(.senko(…))` or on a
-  `SenkoIconButton`; raise the count when the action has happened. The word is a plain phrase. A rise while the word
-  shows is ignored and the button stays enabled; loading wins over it. A label style that hides icons shows the word
-  only. The `SenkoIconButton` form that draws its own glyph does not confirm. **Android:** a confirmed state of
+  `SenkoIconButton`; raise the count when the action has happened. The word is a `LocalizedStringResource`, a plain
+  phrase with no values in it (a debug build asserts on a format specifier), looked up in the app's language. A rise while the
+  word shows is ignored and the button stays enabled; loading wins over it. A label style that hides icons shows the
+  word only. The `SenkoIconButton` form that draws its own glyph does not confirm. **Android:** a confirmed state of
   `SenkoActionButton` and `SenkoIconButton`; not in either component yet.
 - **Not for:** an action from a menu or from a control that goes away: that shows a passing note. One action never does
   both. The confirmation is read out, as the passing note is.

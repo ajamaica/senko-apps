@@ -138,6 +138,12 @@ final class SenkoMicroMotionTests: XCTestCase {
         XCTAssertTrue(SenkoConfirmationClock.starts(showingUntil: now.addingTimeInterval(-0.01), now: now))
     }
 
+    func testAConfirmationWordIsAPlainPhrase() {
+        XCTAssertTrue(SenkoConfirmation.isPlainPhrase("Copied"))
+        XCTAssertFalse(SenkoConfirmation.isPlainPhrase("%lld copied"))
+        XCTAssertFalse(SenkoConfirmation.isPlainPhrase("Copied %@"))
+    }
+
     // MARK: Rolling count
 
     func testCountRollsUpWhenItGrows() {
