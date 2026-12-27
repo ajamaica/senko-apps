@@ -626,23 +626,6 @@ final class OfficeDocumentsUITests: XCTestCase {
         return false
     }
 
-    /// Turns the device sideways and returns whether the tool panel belongs beside the page then: from a window 700 wide
-    /// (docs/design/senko-style.md, "Office app shell"). The folded Duo's display doesn't turn, in any app: its window
-    /// stays 466 wide, so the panel stays a sheet there.
-    @MainActor
-    private func turnSideways(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        let window = app.windows.firstMatch
-        let foldedDuo = window.frame.size == CGSize(width: 466, height: 678)
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let deadline = Date().addingTimeInterval(foldedDuo ? 2 : 8)
-        while window.frame.width <= window.frame.height, Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
-        }
-        let size = window.frame.size
-        XCTAssertTrue(size.width > size.height || foldedDuo, "the window turns: \(size)", file: file, line: line)
-        return size.width >= 700
-    }
-
     /// 3T Task 3: the page stopped about 60 pt above the keyboard bar.
     @MainActor
     func testThePageReachesTheKeyboardBar() {
@@ -677,20 +660,25 @@ final class OfficeDocumentsUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         let canvas = openBlank(app)
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // The folded Duo takes the sheet branches: its window doesn't turn.
+        let beside = app.turnSideways()
         let title = app.buttons["office.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
+        let whole = canvas.frame.width
         app.officeTool("format").tap()
         let panel = app.descendants(matching: .any)["office.docs.panel"]
-        XCTAssertTrue(formatShowsOnce(app), "beside the page")
+        XCTAssertEqual(formatShowsOnce(app), beside, "beside the page from 700 wide, else the sheet")
         // min(width − 320 − safe areas, 671.8): the page starts at the left safe edge, and an iPhone's
         // landscape safe areas are the same on both sides.
         let left = canvas.frame.minX
-        let expected = min(app.windows.firstMatch.frame.width - 320 - 2 * left, 671.8)
+        // Under the sheet it keeps its width.
+        let expected = beside ? min(app.windows.firstMatch.frame.width - 320 - 2 * left, 671.8) : whole
         XCTAssertEqual(canvas.frame.width, expected, accuracy: 2, "canvas \(canvas.frame), panel \(panel.frame)")
-        canvas.tap()
+        // The page's middle is under the sheet on the folded Duo: tap above it.
+        canvas.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 60)).tap()
+        if !beside { XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "editing closes the sheet") }
         app.typeText("x")
-        XCTAssertTrue(panel.exists, "typing keeps the panel")
+        if beside { XCTAssertTrue(panel.exists, "typing keeps the panel") }
         XCTAssertEqual((canvas.value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), "x")
         shot("t2-landscape-panel")
     }
@@ -709,8 +697,9 @@ final class OfficeDocumentsUITests: XCTestCase {
 
         app.officeTool("format").tap()
         XCTAssertFalse(formatShowsOnce(app), "the sheet in portrait")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(formatShowsOnce(app), "the panel in landscape")
+        // The folded Duo keeps the sheet: its window doesn't turn.
+        let beside = app.turnSideways()
+        XCTAssertEqual(formatShowsOnce(app), beside, "the panel in landscape: beside the page from 700 wide, else the sheet")
         XCTAssertTrue((canvas.value as? String)?.hasPrefix("Kept\t\n") == true)
         shot("t2-rotated-sheet-to-panel")
 
@@ -742,8 +731,9 @@ final class OfficeDocumentsUITests: XCTestCase {
         tabs.buttons["Insert"].tap()
         XCTAssertTrue(tabs.buttons["Insert"].isSelected)
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(formatShowsOnce(app), "the panel in landscape")
+        // The folded Duo keeps the sheet: its window doesn't turn.
+        let beside = app.turnSideways()
+        XCTAssertEqual(formatShowsOnce(app), beside, "the panel in landscape: beside the page from 700 wide, else the sheet")
         XCTAssertTrue(tabs.buttons["Insert"].isSelected, "the panel opens on the sheet's tab")
         XCUIDevice.shared.orientation = .portrait
         XCTAssertFalse(formatShowsOnce(app), "the sheet again in portrait")
@@ -755,13 +745,18 @@ final class OfficeDocumentsUITests: XCTestCase {
         XCTAssertTrue(tabs.buttons["Format"].waitForExistence(timeout: 5))
         XCTAssertTrue(tabs.buttons["Format"].isSelected, "the dock opens the group tapped")
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(formatShowsOnce(app), "the panel in landscape")
+        XCTAssertEqual(app.turnSideways(), beside)
+        XCTAssertEqual(formatShowsOnce(app), beside, "the panel in landscape")
         tabs.buttons["Insert"].tap()
         app.buttons["office.insert.table"].firstMatch.tap()
         app.buttons["office.insert.table.insert"].tap()
+        let panel = app.descendants(matching: .any)["office.docs.panel"]
+        if !beside {
+            XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "Insert › Table closes the sheet for the table's text")
+            app.officeTool("insert").tap()
+        }
         XCTAssertTrue(app.buttons["office.ribbon.table.rowBelow"].waitForExistence(timeout: 5), "the caret is in the new table")
-        XCTAssertTrue(app.descendants(matching: .any)["office.docs.panel"].exists, "Insert › Table leaves the panel open")
+        XCTAssertTrue(panel.exists, "Insert › Table leaves the side panel open")
     }
 
     /// Inserts a 2 × 2 table from the Insert tab; the caret is then in its first cell (WordCraft's `insert.table`).
@@ -806,7 +801,7 @@ final class OfficeDocumentsUITests: XCTestCase {
             app.officeTool("format").tap()
             XCTAssertFalse(formatShowsOnce(app))
             if rotate {
-                let beside = turnSideways(app)
+                let beside = app.turnSideways()
                 XCTAssertEqual(formatShowsOnce(app), beside, "beside the page from 700 wide, else the sheet")
                 XCUIDevice.shared.orientation = .portrait
                 XCTAssertFalse(formatShowsOnce(app))
@@ -1139,7 +1134,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         shot("t6-ios-\(language)-table-commands")
 
         // The same with the device sideways, beside the page where the window is wide enough.
-        let beside = turnSideways(app)
+        let beside = app.turnSideways()
         XCTAssertEqual(formatShowsOnce(app), beside, "the panel in landscape: beside the page from 700 wide, else the sheet")
         assertOnScreen(app, tableCommands, "Table commands, landscape", scrolls: true)
         shot("t6-ios-\(language)-table-commands-landscape")

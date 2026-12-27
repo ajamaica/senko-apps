@@ -730,12 +730,12 @@ final class OfficeSlidesUITests: XCTestCase {
     func testThePhoneLandscapeBarFitsAtLargeText() throws {
         try XCTSkipIf(isPad, "phones: run on Senko Slides Tests")
         let app = openNewPresentation(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // The folded Duo checks its rail and dock in the window it keeps: it doesn't turn.
+        _ = app.turnSideways()
         defer { XCUIDevice.shared.orientation = .portrait }
         let bar = ["office.close", "office.undo", "office.redo", "office.ask"]
         let ids = bar + ["office.dock.format", "office.dock.insert", "office.action"]
-        XCTAssertTrue(waitFor { app.buttons["office.action"].exists && app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height },
-                      "landscape: Play in the dock")
+        XCTAssertTrue(waitFor { app.buttons["office.action"].exists }, "landscape: Play in the dock")
         let window = app.windows.firstMatch.frame
         var frames: [CGRect] = []
         for id in ids {
@@ -760,16 +760,20 @@ final class OfficeSlidesUITests: XCTestCase {
     func testPhoneLandscapeShowsFormatAsTheSidePanel() throws {
         try XCTSkipIf(isPad, "phones: run on Senko Slides Tests")
         let app = openNewPresentation()
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // The folded Duo takes the sheet branch: its window doesn't turn.
+        let beside = app.turnSideways()
         defer { XCUIDevice.shared.orientation = .portrait }
-        XCTAssertTrue(waitFor { app.windows.firstMatch.frame.width >= 700 }, "a landscape window")
         app.officeTool("format").tap()
         let panel = app.descendants(matching: .any)["slides.format.sheet"].firstMatch
-        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the side panel")
-        XCTAssertLessThanOrEqual(panel.frame.width, 321, "\(panel.frame)")
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the panel")
         let canvas = app.descendants(matching: .any)["slides.canvas"].firstMatch
         XCTAssertTrue(canvas.isHittable, "the canvas stays")
-        XCTAssertGreaterThanOrEqual(panel.frame.minX, canvas.frame.maxX - 1, "the panel sits beside the canvas")
+        if beside {
+            XCTAssertLessThanOrEqual(panel.frame.width, 321, "\(panel.frame)")
+            XCTAssertGreaterThanOrEqual(panel.frame.minX, canvas.frame.maxX - 1, "the panel sits beside the canvas")
+        } else {
+            XCTAssertLessThan(panel.frame.minX, canvas.frame.midX, "the sheet, not beside the canvas: \(panel.frame)")
+        }
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(app.descendants(matching: .any)["slides.format.sheet"].firstMatch.waitForExistence(timeout: 10), "Format stays open, as the sheet")
         app.buttons["office.panel.close"].tap()
