@@ -2,6 +2,7 @@ package com.usesenko.app.ui.style
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The debug Style gallery shows every token of the shared file and every component with an Android entry. */
@@ -46,7 +47,11 @@ class StyleGalleryTest {
         assertEquals(androidKeys("border").sorted(), StyleGalleryContent.borders.keys.sorted())
         assertEquals(androidKeys("icon").sorted(), StyleGalleryContent.icons.keys.sorted())
         assertEquals(controlPaths(tokens.getJSONObject("control")).sorted(), StyleGalleryContent.controls.keys.sorted())
-        assertEquals(keys("motion").sorted(), StyleGalleryContent.motion.keys.sorted())
+        // A row is a token or one value of a token group, written `press.scale`.
+        assertEquals(keys("motion").sorted(), StyleGalleryContent.motion.keys.map { it.substringBefore('.') }.sorted())
+        for (name in listOf("press.scale", "swap.scale", "rise", "stagger", "drag.resistance")) {
+            assertTrue(name, name in StyleGalleryContent.motion)
+        }
         // The token sections are drawn from this map, so a section cannot be listed without being drawn.
         assertEquals(StyleGalleryContent.tokenSectionNames, tokenSections.keys.toList())
         assertEquals(
@@ -64,6 +69,18 @@ class StyleGalleryTest {
                 "SenkoMark", "SenkoEditorHeader", "SenkoKeyboardBar", "SenkoToolButton", "SenkoPanelHeader", "SenkoFindBar",
             ),
             StyleGalleryContent.componentNames,
+        )
+    }
+
+    /** The Motion section draws its rows from this map, so a pattern cannot be listed without being drawn. */
+    @Test
+    fun galleryListsEveryMicroAnimation() {
+        assertEquals(
+            listOf(
+                "Press", "Icon toggle", "Check mark draws", "Glyph replace", "Count rolls", "Disclosure opens", "Row leaves",
+                "Staggered entrance", "Settle",
+            ),
+            StyleGalleryContent.microAnimationNames,
         )
     }
 }

@@ -161,7 +161,8 @@ struct BrowserDownloadFloatingButton: View {
                 .accessibilityValue(badge > 0 ? Text("\(badge) new") : Text(""))
                 .onAppear { pulse = active }
                 .onChange(of: active) { _, now in pulse = now }
-                // A repeating pulse while downloads run, off under Reduce Motion: a loop, not a token transition.
+                // Off under Reduce Motion.
+                // style: exception (Motion: the button pulses in a loop while downloads run; 0.8 s is the loop's half-period)
                 .animation(active && !reduceMotion ? .easeInOut(duration: 0.8).repeatForever(autoreverses: true) : .default, value: pulse)
         }
     }

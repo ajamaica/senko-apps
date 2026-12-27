@@ -94,6 +94,7 @@ import com.usesenko.app.ui.components.SenkoTone
 import com.usesenko.app.ui.components.SuiteMode
 import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
 import com.usesenko.app.ui.components.senkoCard
+import com.usesenko.app.ui.settings.kit.SwitchRow
 import com.usesenko.app.ui.theme.LocalSenkoPalette
 import com.usesenko.app.ui.theme.SenkoBorder
 import com.usesenko.app.ui.theme.SenkoControl
@@ -165,7 +166,14 @@ internal object StyleGalleryContent {
         "ease" to "cubic-bezier(${SenkoMotion.EaseCurve.joinToString(", ") { it.toString().removeSuffix(".0") }})",
         "settle" to "spring, response ${SenkoMotion.SETTLE_RESPONSE}, damping ${SenkoMotion.SETTLE_DAMPING}",
         "toast" to "short ${SenkoMotion.TOAST_SHORT} ms, long ${SenkoMotion.TOAST_LONG} ms",
+        "press.scale" to "${SenkoMotion.PRESS_SCALE}, a pressed control",
+        "swap.scale" to "${SenkoMotion.SWAP_SCALE}, the size an arriving glyph starts from",
+        "rise" to "${SenkoMotion.RISE}, how far an arriving element travels",
+        "stagger" to "${SenkoMotion.STAGGER_STEP} ms apart, items after the ${SenkoMotion.STAGGER_MAX}th arrive with it",
+        "drag.resistance" to "${SenkoMotion.DRAG_RESISTANCE}, finger travel applied past an end stop",
     )
+    /** The micro-animation patterns that have a helper, in the order the Motion section plays them. */
+    val microAnimationNames: List<String> get() = microAnimations.keys.toList()
     val componentNames: List<String> get() = componentSections.keys.toList()
     val tokenSectionNames: List<String> get() = tokenSections.keys.toList()
 }
@@ -192,7 +200,8 @@ private enum class Appearance(val label: String) { System("System"), Light("Ligh
 
 /**
  * Debug builds only (Settings > Style). Shows every Senko Style 1.0 token and component live. The appearance
- * menu and the two text-size sliders (the system font scale and the app's own text size) change this screen only. Its own layout uses tokens only.
+ * menu, the two text-size sliders (the system font scale and the app's own text size) and the Reduce Motion switch
+ * change this screen only. Its own layout uses tokens only.
  */
 class StyleGalleryActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -217,12 +226,18 @@ class StyleGalleryActivity : ComponentActivity() {
             val base = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(base.density, scale)) {
                 SenkoTheme(darkTheme = dark, fontScale = appScale) {
-                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        StyleGallery(
-                            appearance = appearance, onAppearance = { appearance = it },
-                            scale = scale, onScale = { scale = it }, appScale = appScale, onAppScale = { appScale = it },
-                            dark = dark, onClose = ::finish,
-                        )
+                    val systemReduceMotion = LocalReduceMotion.current
+                    var preview by rememberSaveable { mutableStateOf<Boolean?>(null) }
+                    val reduceMotion = preview ?: systemReduceMotion
+                    CompositionLocalProvider(LocalReduceMotion provides reduceMotion) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                            StyleGallery(
+                                appearance = appearance, onAppearance = { appearance = it },
+                                scale = scale, onScale = { scale = it }, appScale = appScale, onAppScale = { appScale = it },
+                                reduceMotion = reduceMotion, onReduceMotion = { preview = it },
+                                dark = dark, onClose = ::finish,
+                            )
+                        }
                     }
                 }
             }
@@ -233,7 +248,8 @@ class StyleGalleryActivity : ComponentActivity() {
 @Composable
 private fun StyleGallery(
     appearance: Appearance, onAppearance: (Appearance) -> Unit,
-    scale: Float, onScale: (Float) -> Unit, appScale: Float, onAppScale: (Float) -> Unit, dark: Boolean, onClose: () -> Unit,
+    scale: Float, onScale: (Float) -> Unit, appScale: Float, onAppScale: (Float) -> Unit,
+    reduceMotion: Boolean, onReduceMotion: (Boolean) -> Unit, dark: Boolean, onClose: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     var menuOpen by remember { mutableStateOf(false) }
@@ -269,6 +285,10 @@ private fun StyleGallery(
                     onValueChange = { v -> onAppScale(AppTextScales.minBy { kotlin.math.abs(it - v) }) },
                     valueRange = AppTextScales.first()..AppTextScales.last(),
                     valueText = "%.2f".format(appScale) + "x",
+                )
+                SwitchRow(
+                    "Reduce Motion", reduceMotion, onReduceMotion, Modifier.testTag("style-reduce-motion"),
+                    subtitle = "Previews this screen with animations on or off.",
                 )
                 StyleGalleryContent.tokenSectionNames.forEach { name -> tokenSections.getValue(name).invoke(dark) }
                 ComponentSections()
@@ -454,5 +474,17 @@ private fun MotionSection() {
             "Play", Icons.Outlined.PlayArrow, { atEnd = !atEnd }, kind = SenkoActionKind.Secondary,
             size = SenkoActionSize.Compact, modifier = Modifier.testTag("style-motion-play"),
         )
+        Text(
+            "Micro animations", Modifier.padding(top = SenkoSpace.s12), style = SenkoType.headline, color = colors.onSurface,
+        )
+        microAnimations.forEach { (name, sample) ->
+            Column(
+                Modifier.fillMaxWidth().padding(bottom = SenkoSpace.s8).testTag("style-micro-$name"),
+                verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4),
+            ) {
+                Text(name, style = SenkoType.emphasis(SenkoType.body), color = colors.onSurface)
+                sample()
+            }
+        }
     }
 }

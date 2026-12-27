@@ -91,6 +91,7 @@ internal fun ChatEmptyHint(viewModel: ChatViewModel, modifier: Modifier = Modifi
         }
         // Lifts away as the first message arrives.
         AnimatedVisibility(shown,
+            // style: exception (Motion: the container is there at once; its pieces bring themselves in one after another)
             enter = fadeIn(SenkoMotion.tween(0)),
             exit = fadeOut(SenkoMotion.tween(motion)) +
                 slideOutVertically(SenkoMotion.tween(motion)) { if (reduceMotion) 0 else -it / 8 }) {

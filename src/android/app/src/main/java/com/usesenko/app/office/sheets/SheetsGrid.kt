@@ -343,9 +343,9 @@ private fun SheetsGridContent(
     }
 
     // The marching ants move while a copy is marked; reduced motion keeps the dashed border still.
-    // Not a token: ANTS_MS is the period of a steady linear loop.
     val antsPhase = if (model.copied != null && !com.usesenko.app.ui.theme.LocalReduceMotion.current) {
         rememberInfiniteTransition(label = "ants").animateFloat( // l10n-ok: an animation label, never shown
+            // style: exception (Motion: the marching ants loop while a copy is marked; ANTS_MS is the loop's period)
             0f, 1f, infiniteRepeatable(tween(ANTS_MS, easing = LinearEasing)), label = "ants", // l10n-ok: an animation label
         )
     } else {

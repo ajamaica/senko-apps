@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import com.usesenko.app.ui.components.SenkoFitText
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import com.usesenko.app.ui.direction.readingDelta
 import com.usesenko.app.ui.theme.SenkoBorder
 import com.usesenko.app.ui.theme.SenkoRadius
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -124,6 +125,52 @@ import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.components.SenkoMenuTone
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.IntOffset
+import com.usesenko.app.ui.components.SenkoDisclosureChevron
+import com.usesenko.app.ui.components.SenkoDrawnCheck
+import com.usesenko.app.ui.components.SenkoGlyphSwap
+import com.usesenko.app.ui.components.SenkoGlyphSwapStyle
+import com.usesenko.app.ui.components.SenkoReveal
+import com.usesenko.app.ui.components.SenkoRollingCount
+import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoSettle
+import com.usesenko.app.ui.theme.rememberSenkoEntrance
+import com.usesenko.app.ui.theme.senkoEntrance
+import com.usesenko.app.ui.theme.senkoItemMotion
+import com.usesenko.app.ui.theme.senkoPress
+import com.usesenko.app.ui.theme.senkoSettleTo
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * One section per component, in [StyleGalleryContent.componentNames] order. Pressed is not shown anywhere: a
@@ -639,5 +686,210 @@ internal fun ComponentSections() {
             ),
             onDismiss = { gallery.dialogOpen = false },
         )
+    }
+}
+
+/**
+ * One live sample per micro-animation pattern that has a helper, keyed by its name in display order. The Motion section
+ * draws exactly these.
+ */
+internal val microAnimations: Map<String, @Composable () -> Unit> = linkedMapOf(
+    "Press" to { PressSample() },
+    "Icon toggle" to {
+        GlyphSwapSample(
+            SenkoGlyphSwapStyle.Toggle, "Star" to Icons.Outlined.StarBorder, "Starred" to Icons.Filled.Star,
+        )
+    },
+    "Check mark draws" to { DrawnCheckSample() },
+    "Glyph replace" to {
+        GlyphSwapSample(
+            SenkoGlyphSwapStyle.Replace, "Send" to Icons.Outlined.ArrowUpward, "Stop" to Icons.Filled.Stop,
+        )
+    },
+    "Count rolls" to { RollingCountSample() },
+    "Disclosure opens" to { RevealSample() },
+    "Row leaves" to { RowMotionSample() },
+    "Staggered entrance" to { EntranceSample() },
+    "Settle" to { SettleSample() },
+)
+
+/** Holds the look of a primary action, so the press pattern shows on its own. */
+@Composable
+private fun PressSample() {
+    val colors = MaterialTheme.colorScheme
+    val source = remember { MutableInteractionSource() }
+    Row(
+        Modifier.senkoPress(source).clip(RoundedCornerShape(SenkoRadius.xl)).background(colors.primary)
+            .clickable(source, LocalIndication.current, role = Role.Button, onClick = none)
+            .heightIn(min = SenkoControl.Action.height).padding(horizontal = SenkoControl.Action.paddingHorizontal),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
+    ) {
+        Icon(Icons.Outlined.TouchApp, null, Modifier.size(SenkoIconSize.control), tint = colors.onPrimary)
+        Text("Press and hold", style = SenkoType.emphasis(SenkoType.body), color = colors.onPrimary)
+    }
+}
+
+/** A secondary action whose glyph is a [SenkoGlyphSwap]; [off] and [on] are each state's label and glyph. */
+@Composable
+private fun GlyphSwapSample(style: SenkoGlyphSwapStyle, off: Pair<String, ImageVector>, on: Pair<String, ImageVector>) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(SenkoRadius.xl)
+    var isOn by remember { mutableStateOf(false) }
+    Row(
+        Modifier.clip(shape).background(colors.surfaceContainer).border(SenkoControl.Action.border, colors.outlineVariant, shape)
+            .clickable(role = Role.Button) { isOn = !isOn }
+            .heightIn(min = SenkoControl.Action.height).padding(horizontal = SenkoControl.Action.paddingHorizontal),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
+    ) {
+        SenkoGlyphSwap(
+            isOn, style = style,
+            off = { Icon(off.second, null, Modifier.size(SenkoIconSize.control), tint = colors.onSurface) },
+            onGlyph = { Icon(on.second, null, Modifier.size(SenkoIconSize.control), tint = colors.onSurface) },
+        )
+        Text(if (isOn) on.first else off.first, style = SenkoType.emphasis(SenkoType.body), color = colors.onSurface)
+    }
+}
+
+@Composable
+private fun DrawnCheckSample() {
+    var choice by remember { mutableStateOf("Warm") }
+    Column(Modifier.selectableGroup()) {
+        listOf("Warm", "Cool", "Neutral").forEach { title ->
+            Row(
+                Modifier.fillMaxWidth().selectable(choice == title, role = Role.RadioButton) { choice = title }
+                    .heightIn(min = SenkoControl.hitArea),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, Modifier.weight(1f), style = SenkoType.body, color = MaterialTheme.colorScheme.onSurface)
+                SenkoDrawnCheck(choice == title)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RollingCountSample() {
+    val colors = MaterialTheme.colorScheme
+    var count by remember { mutableIntStateOf(9) }
+    SenkoRollingCount(
+        count,
+        Modifier.background(colors.error, CircleShape).padding(horizontal = SenkoSpace.s12, vertical = SenkoSpace.s4),
+        style = SenkoType.headline, color = colors.onError,
+    )
+    Wrap {
+        SenkoActionButton("Fewer", Icons.Outlined.Remove, { count = (count - 1).coerceAtLeast(0) },
+            kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
+        SenkoActionButton("More", Icons.Outlined.Add, { count++ }, kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
+    }
+}
+
+@Composable
+private fun RevealSample() {
+    val colors = MaterialTheme.colorScheme
+    var open by remember { mutableStateOf(false) }
+    Column {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { open = !open }
+                .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
+                .heightIn(min = SenkoControl.hitArea),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8),
+        ) {
+            SenkoDisclosureChevron(open)
+            Text("Steps", style = SenkoType.body, color = colors.onSurface)
+        }
+        SenkoReveal(open) {
+            listOf("Read the notes", "Draft the page", "Check the links").forEach { step ->
+                Text(step, Modifier.fillMaxWidth().padding(vertical = SenkoSpace.s8), style = SenkoType.footnote, color = colors.onSurfaceVariant)
+            }
+        }
+        Text(
+            "The row below moves with it.", Modifier.padding(vertical = SenkoSpace.s8), style = SenkoType.body, color = colors.onSurface,
+        )
+    }
+}
+
+private val SampleRows = listOf("Trip planner", "Reading list", "Recipes")
+
+@Composable
+private fun RowMotionSample() {
+    var rows by remember { mutableStateOf(SampleRows) }
+    // A row grows with the text size; the list keeps the height of all three, so what follows it stays put.
+    val rowHeight = SenkoControl.hitArea * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    LazyColumn(Modifier.fillMaxWidth().height(rowHeight * SampleRows.size), userScrollEnabled = false) {
+        items(rows, key = { it }) { row ->
+            Row(Modifier.senkoItemMotion(this).fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
+                Text(row, Modifier.weight(1f), style = SenkoType.body, color = MaterialTheme.colorScheme.onSurface)
+                SenkoIconButton(Icons.Outlined.Delete, "Delete $row", { rows = rows - row }, tone = SenkoIconTone.Error)
+            }
+        }
+    }
+    SenkoActionButton("Put back", Icons.AutoMirrored.Outlined.Undo, { rows = SampleRows },
+        kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
+}
+
+@Composable
+private fun EntranceSample() {
+    var run by rememberSaveable { mutableIntStateOf(0) }
+    // Each replay is a fresh entrance.
+    key(run) {
+        val entrance = rememberSenkoEntrance()
+        Row(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+            listOf(Icons.Outlined.Folder, Icons.Outlined.Edit, Icons.Outlined.Brush, Icons.Outlined.Search).forEachIndexed { order, icon ->
+                Box(
+                    Modifier.senkoEntrance(order, entrance).size(SenkoControl.hitArea + SenkoSpace.s16).senkoCard(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(icon, null, Modifier.size(SenkoIconSize.large), tint = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+    }
+    SenkoActionButton("Replay", Icons.Outlined.Refresh, { run++ }, kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
+}
+
+/** A handle that rests at either end of its track, resists past them and springs to the stop its release heads for. */
+@Composable
+private fun SettleSample() {
+    val colors = MaterialTheme.colorScheme
+    val reduceMotion = LocalReduceMotion.current
+    val scope = rememberCoroutineScope()
+    val travel = with(LocalDensity.current) { (SenkoControl.hitArea * 3).toPx() }
+    val position = remember { Animatable(0f) }
+    // Where the finger has taken the handle, before resistance.
+    var finger by remember { mutableFloatStateOf(0f) }
+    val direction = LocalLayoutDirection.current
+    // Positions run from the start edge, as the mirrored offset does; the drag reports physical distances.
+    val drag = rememberDraggableState { delta ->
+        finger += readingDelta(delta, direction)
+        scope.launch { position.snapTo(SenkoSettle.resisted(finger, 0f, travel)) }
+    }
+    Box(
+        // Room for the drag past either end.
+        Modifier.padding(horizontal = SenkoSpace.s24).width(SenkoControl.hitArea * 4),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.fillMaxWidth().height(SenkoControl.Slider.drawnTrack).background(colors.surfaceContainerHigh, CircleShape))
+        Box(
+            Modifier.offset { IntOffset(position.value.roundToInt(), 0) }.testTag("style-settle-handle")
+                .draggable(
+                    drag, Orientation.Horizontal,
+                    onDragStarted = { finger = position.value },
+                    onDragStopped = { physicalVelocity ->
+                        val velocity = readingDelta(physicalVelocity, direction)
+                        scope.launch {
+                            val target = SenkoSettle.target(position.value, velocity, listOf(0f, travel))
+                            position.senkoSettleTo(target, velocity, reduceMotion)
+                        }
+                    },
+                )
+                .semantics { contentDescription = "Handle" }
+                .size(SenkoControl.hitArea).background(colors.primary, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Outlined.SwapHoriz, null, Modifier.size(SenkoIconSize.control), tint = colors.onPrimary)
+        }
     }
 }

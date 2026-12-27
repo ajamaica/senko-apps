@@ -572,8 +572,9 @@ private fun BrowserPanelBusy(onTakeover: () -> Unit) {
     Box(Modifier.fillMaxSize().background(palette.overlay.copy(alpha = 0.38f)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
         Row(Modifier.clip(CircleShape).background(palette.overlay).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Reduced motion: a steady dot. Not a token: 800 ms is the half-period of a looping pulse.
+            // Reduced motion: a steady dot.
             val pulse = if (com.usesenko.app.ui.theme.LocalReduceMotion.current) null else rememberInfiniteTransition(label = "browser activity")
+                // style: exception (Motion: the dot pulses while Senko drives the page; 800 ms is the loop's half-period)
                 .animateFloat(0.4f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "activity dot")
             Box(Modifier.size(8.dp).graphicsLayer { alpha = pulse?.value ?: 1f }.background(MaterialTheme.colorScheme.primary, CircleShape))
             Text(stringResource(R.string.browser_senko_browsing), color = palette.onOverlay.copy(alpha = 0.9f), style = SenkoType.emphasis(SenkoType.footnote))

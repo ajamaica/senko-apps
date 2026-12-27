@@ -58,6 +58,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import com.usesenko.app.ui.theme.SenkoMotion
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.foundation.background
+import com.usesenko.app.ui.theme.senkoItemMotion
+import com.usesenko.app.ui.theme.SenkoEntranceState
+import com.usesenko.app.ui.theme.rememberSenkoEntrance
+import com.usesenko.app.ui.theme.senkoEntrance
 import com.usesenko.app.ui.theme.SenkoTheme
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoType
@@ -1574,5 +1584,304 @@ class StyleComponentTest {
         assertEquals(180f, centre, 1f)
         compose.onNodeWithTag("lead").assertExists(); compose.onNodeWithTag("trail").assertExists()
         assertTrue(compose.onNodeWithTag("title").heightDp() <= 56f)
+    }
+
+    /** A count that rolls, even on a device with animations off. */
+    private fun rolling(value: androidx.compose.runtime.State<Int>) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+            SenkoRollingCount(value.value, Modifier.testTag("rolling"))
+        }
+    }
+
+    /** A number that gains digits is not clipped to the width it had before. */
+    @Test fun rollingCountMakesRoomForAWiderNumberAtFontScale2() {
+        val value = mutableIntStateOf(9)
+        compose.setContent {
+            SenkoTheme(darkTheme = false) {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f),
+                    com.usesenko.app.ui.theme.LocalReduceMotion provides false,
+                ) {
+                    Column {
+                        SenkoRollingCount(value.intValue, Modifier.testTag("rolling"))
+                        SenkoRollingCount(100, Modifier.testTag("alone"))
+                    }
+                }
+            }
+        }
+        value.intValue = 100
+        compose.waitForIdle()
+        val rolling = compose.onNodeWithTag("rolling", useUnmergedTree = true).fetchSemanticsNode().size.width
+        val alone = compose.onNodeWithTag("alone", useUnmergedTree = true).fetchSemanticsNode().size.width
+        assertTrue("$rolling px for 100, which needs $alone px", rolling >= alone)
+    }
+
+    @Test fun rollingCountEndsOnTheLastOfSeveralChangesInOneFrame() {
+        val value = mutableIntStateOf(0)
+        rolling(value)
+        compose.runOnUiThread {
+            value.intValue = 1
+            value.intValue = 2
+            value.intValue = 3
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("3").assertExists()
+        for (gone in listOf("0", "1", "2")) compose.onNodeWithText(gone, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** Halfway through a roll both numbers are drawn, and only the arriving one is read. */
+    @Test fun rollingCountReadsOnlyTheArrivingNumber() {
+        compose.mainClock.autoAdvance = false
+        val value = mutableIntStateOf(4)
+        rolling(value)
+        compose.mainClock.advanceTimeByFrame()
+        value.intValue = 5
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithTag("rolling", useUnmergedTree = true).onChildren().assertCountEquals(2)
+        compose.onNodeWithText("5").assertExists()
+        compose.onNodeWithText("4", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun rollingCountIsReplacedAtOnceUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        val value = mutableIntStateOf(4)
+        themed {
+            CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides true) {
+                SenkoRollingCount(value.intValue)
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        value.intValue = 5
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText("5").assertExists()
+        compose.onNodeWithText("4", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun revealed(open: androidx.compose.runtime.State<Boolean>) = themed {
+        // Set here, so these run the animated path even on a device with animations off.
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+            SenkoReveal(open.value, Modifier.testTag("reveal")) { Text("Detail", Modifier.height(200.dp)) }
+        }
+    }
+
+    @Test fun closedRevealHasNoContent() {
+        revealed(mutableStateOf(false))
+        compose.onNodeWithText("Detail", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun revealStacksItsChildren() {
+        themed {
+            SenkoReveal(true, Modifier.testTag("reveal")) {
+                Text("First", Modifier.height(40.dp))
+                Text("Second", Modifier.height(60.dp))
+            }
+        }
+        assertEquals(100f, compose.onNodeWithTag("reveal").heightDp(), 1f)
+    }
+
+    @Test fun revealReopenedAFrameAfterClosingEndsOpen() {
+        val open = mutableStateOf(true)
+        revealed(open)
+        compose.mainClock.autoAdvance = false
+        open.value = false
+        compose.mainClock.advanceTimeByFrame()
+        open.value = true
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithText("Detail").assertIsDisplayed()
+        assertEquals(200f, compose.onNodeWithTag("reveal").heightDp(), 1f)
+    }
+
+    /** Halfway through closing the content is still there at part of its height; reopening carries on from it. */
+    @Test fun revealReopensFromHalfwayThroughClosing() {
+        val open = mutableStateOf(true)
+        revealed(open)
+        compose.mainClock.autoAdvance = false
+        open.value = false
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(64)
+        val closing = compose.onNodeWithTag("reveal").heightDp()
+        assertTrue("$closing dp while closing", closing > 0f && closing < 200f)
+        open.value = true
+        // The frame that applies the reversal may still take one more closing step, so every frame must keep more
+        // than half the height: a snap to 0 would not.
+        var height = closing
+        repeat(6) {
+            compose.mainClock.advanceTimeByFrame()
+            height = compose.onNodeWithTag("reveal").heightDp()
+            assertTrue("$height dp after reopening at $closing dp", height > closing / 2)
+        }
+        assertTrue("$height dp, not yet past $closing dp", height >= closing)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(200f, compose.onNodeWithTag("reveal").heightDp(), 1f)
+    }
+
+    /** The row states expanded or collapsed; the chevron adds nothing to it. */
+    @Test fun disclosureChevronSaysNothing() {
+        themed { SenkoDisclosureChevron(open = true, Modifier.testTag("chevron")) }
+        val config = compose.onNodeWithTag("chevron", useUnmergedTree = true).fetchSemanticsNode().config
+        assertNull(config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription))
+    }
+
+    /** Closed it points the way the language reads; open it is a "v" in both directions. */
+    @Test fun disclosureChevronPointsForwardClosedAndDownOpen() {
+        val cases = listOf(LayoutDirection.Ltr, LayoutDirection.Rtl).flatMap { direction -> listOf(false, true).map { direction to it } }
+        themed {
+            Column {
+                for ((direction, open) in cases) {
+                    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                        Box(Modifier.background(Color.White).testTag("chevron.$direction.$open")) { SenkoDisclosureChevron(open) }
+                    }
+                }
+            }
+        }
+        for ((direction, open) in cases) {
+            val ink = inkRows("chevron.$direction.$open")
+            val top = ink.first()
+            val bottom = ink.last()
+            val middle = ink[ink.size / 2]
+            when {
+                // The arms spread across the top and meet at the bottom.
+                open -> assertTrue("$direction open: top $top, bottom $bottom", top.last - top.first > 2 * (bottom.last - bottom.first))
+                // The apex is the middle row: further right than the arm's end in left-to-right, further left otherwise.
+                direction == LayoutDirection.Ltr -> assertTrue("closed: middle $middle, top $top", middle.last > top.last)
+                else -> assertTrue("closed, right-to-left: middle $middle, top $top", middle.first < top.first)
+            }
+        }
+    }
+
+    /** The drawn pixels of the node, as the leftmost..rightmost ink of each row that has any, top to bottom. */
+    private fun inkRows(tag: String): List<IntRange> {
+        val image = compose.onNodeWithTag(tag).captureToImage()
+        val pixels = image.toPixelMap()
+        return (0 until image.height).mapNotNull { y ->
+            val inked = (0 until image.width).filter { x -> pixels[x, y].red < 0.6f }
+            if (inked.isEmpty()) null else inked.first()..inked.last()
+        }
+    }
+
+    private fun rowList(rows: androidx.compose.runtime.State<List<String>>, reduceMotion: Boolean) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+            LazyColumn {
+                items(rows.value, key = { it }) { row ->
+                    Text(row, Modifier.senkoItemMotion(this).fillMaxWidth().height(40.dp).testTag(row))
+                }
+            }
+        }
+    }
+
+    private fun top(tag: String): Float = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
+
+    @Test fun rowsBelowARemovedRowMoveUp() {
+        val rows = mutableStateOf(listOf("first", "second", "third"))
+        compose.mainClock.autoAdvance = false
+        rowList(rows, reduceMotion = false)
+        val target = top("second")
+        val start = top("third")
+        rows.value = listOf("first", "third")
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(64)
+        val moving = top("third")
+        assertTrue("$moving px, not between $target and $start", moving > target && moving < start)
+        compose.mainClock.advanceTimeBy(SenkoMotion.EMPHASIZED + 16L)
+        assertEquals(target, top("third"), 1f)
+    }
+
+    @Test fun underReduceMotionRowsBelowARemovedRowLandAtOnce() {
+        val rows = mutableStateOf(listOf("first", "second", "third"))
+        compose.mainClock.autoAdvance = false
+        rowList(rows, reduceMotion = true)
+        val target = top("second")
+        rows.value = listOf("first", "third")
+        // One frame removes the row; a snap spec still lands on the frame after it.
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(target, top("third"), 1f)
+    }
+
+    /** Black bars on white, so a pixel at a bar's centre shows how far its entrance has come. */
+    @androidx.compose.runtime.Composable
+    private fun EntranceBars(state: SenkoEntranceState, count: Int = 4) {
+        Column(Modifier.background(Color.White).size(80.dp, 200.dp).testTag("entrance")) {
+            repeat(count) { order ->
+                Box(Modifier.senkoEntrance(order, state).size(80.dp, 40.dp).background(Color.Black))
+            }
+        }
+    }
+
+    /** The red channel at each bar's centre: 1 is not there yet, 0 is fully there. */
+    private fun bars(count: Int = 4): List<Float> {
+        val image = compose.onNodeWithTag("entrance").captureToImage()
+        val pixels = image.toPixelMap()
+        val bar = with(compose.density) { 40.dp.toPx() }
+        return List(count) { pixels[image.width / 2, (bar * it + bar / 2).toInt()].red }
+    }
+
+    private fun entranceContent(reduceMotion: Boolean, content: @androidx.compose.runtime.Composable () -> Unit) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion, content = content)
+    }
+
+    @Test fun entranceItemsArriveInOrderAndThenStayPlayed() {
+        compose.mainClock.autoAdvance = false
+        lateinit var state: SenkoEntranceState
+        val count = mutableIntStateOf(4)
+        entranceContent(reduceMotion = false) {
+            state = rememberSenkoEntrance()
+            EntranceBars(state, count.intValue)
+        }
+        // The fourth waits 135 ms; by 96 ms only the earlier ones have begun.
+        compose.mainClock.advanceTimeBy(96)
+        val early = bars()
+        assertTrue("first has not started: $early", early[0] < 0.9f)
+        assertEquals("fourth started early: $early", 1f, early[3], 0.01f)
+        compose.mainClock.advanceTimeBy(SenkoMotion.ENTRANCE + 225L)
+        for (red in bars()) assertEquals(0f, red, 0.01f)
+        assertTrue(state.played)
+        // An item that appears after the entrance is there at once.
+        count.intValue = 5
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(0f, bars(5)[4], 0.01f)
+    }
+
+    @Test fun underReduceMotionEntranceItemsAreThereOnTheFirstFrame() {
+        compose.mainClock.autoAdvance = false
+        lateinit var state: SenkoEntranceState
+        entranceContent(reduceMotion = true) {
+            state = rememberSenkoEntrance()
+            EntranceBars(state)
+        }
+        compose.mainClock.advanceTimeByFrame()
+        for (red in bars()) assertEquals(0f, red, 0.01f)
+        assertTrue(state.played)
+    }
+
+    /** The holder saves and restores as rotation does, one frame at a time. */
+    @Test fun aRestoredEntranceDoesNotReplay() {
+        compose.mainClock.autoAdvance = false
+        lateinit var state: SenkoEntranceState
+        val shown = mutableStateOf(true)
+        entranceContent(reduceMotion = false) {
+            val holder = rememberSaveableStateHolder()
+            if (shown.value) {
+                holder.SaveableStateProvider("screen") {
+                    state = rememberSenkoEntrance()
+                    EntranceBars(state)
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(SenkoMotion.ENTRANCE + 225L)
+        val first = state
+        assertTrue(first.played)
+        shown.value = false
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag("entrance").assertDoesNotExist()
+        shown.value = true
+        compose.mainClock.advanceTimeByFrame()
+        assertNotSame(first, state)
+        assertTrue(state.played)
+        for (red in bars()) assertEquals(0f, red, 0.01f)
     }
 }

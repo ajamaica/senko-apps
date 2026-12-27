@@ -307,10 +307,30 @@ class StyleTokenTest {
         assertEquals(SenkoMotion.SETTLE_DAMPING, spring.dampingRatio, 0f)
         assertEquals(SenkoMotion.stiffnessFor(SenkoMotion.SETTLE_RESPONSE), spring.stiffness, 0f)
         assertEquals(
-            "a new motion token needs a constant and a line above",
-            setOf("quick", "standard", "emphasized", "entrance", "ease", "settle", "toast"),
+            "a new motion token needs a constant and a line above or in motionMicroTokens",
+            setOf(
+                "quick", "standard", "emphasized", "entrance", "ease", "settle", "toast",
+                "press", "swap", "rise", "stagger", "drag",
+            ),
             motion.keys().asSequence().toSet(),
         )
+    }
+
+    @Test
+    fun motionMicroTokens() {
+        val motion = tokens.getJSONObject("motion")
+        assertEquals(motion.getJSONObject("press").getDouble("scale").toFloat(), SenkoMotion.PRESS_SCALE, 0f)
+        assertEquals(motion.getJSONObject("swap").getDouble("scale").toFloat(), SenkoMotion.SWAP_SCALE, 0f)
+        assertEquals(motion.getInt("rise"), SenkoMotion.RISE)
+        assertEquals(motion.getJSONObject("stagger").getInt("step"), SenkoMotion.STAGGER_STEP)
+        assertEquals(motion.getJSONObject("stagger").getInt("max"), SenkoMotion.STAGGER_MAX)
+        assertEquals(motion.getJSONObject("drag").getDouble("resistance").toFloat(), SenkoMotion.DRAG_RESISTANCE, 0f)
+
+        assertEquals(SenkoMotion.EMPHASIZED, SenkoMotion.exitOf(SenkoMotion.ENTRANCE))
+        assertEquals(SenkoMotion.STANDARD, SenkoMotion.exitOf(SenkoMotion.EMPHASIZED))
+        assertEquals(SenkoMotion.QUICK, SenkoMotion.exitOf(SenkoMotion.STANDARD))
+        assertEquals(SenkoMotion.QUICK, SenkoMotion.exitOf(SenkoMotion.QUICK))
+        assertEquals("a duration that is no token returns itself", 300, SenkoMotion.exitOf(300))
     }
 
     @Test
