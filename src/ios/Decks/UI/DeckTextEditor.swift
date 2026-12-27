@@ -15,6 +15,8 @@ struct DeckTextEditor: View {
     @State private var lastSentSelection = NSRange(location:0,length:0)
     /// A hardware keyboard hides the keyboard bar (ruling 13).
     @State private var hardwareKeyboard = OfficeHardwareKeyboard()
+    /// The bar's last tool, still running or done: the next one waits for it.
+    @State private var running: Task<Void, Never>?
     var body: some View {
         NavigationStack {
             VStack(spacing:0) {
@@ -75,11 +77,14 @@ struct DeckTextEditor: View {
     }
     private func save(format: String? = nil, on: Bool? = nil) async { lastSubmitted = text; lastSentSelection = selection; await model.saveText(text, selection: selection, format: format, on: on) }
 
-    /// The keyboard bar's rail tools: what is typed is saved first. An undo that takes the text away closes the editor;
-    /// Ask Senko opens over the slide once the sheets have gone.
+    /// The keyboard bar's rail tools, one after the other: each waits for a save that is running, then saves what is typed.
+    /// An undo that takes the text away closes the editor; Ask Senko opens over the slide once the sheets have gone.
     private func run(_ tool: OfficeShellRail.Tool) {
-        guard !composing, !model.busy else { return }
-        Task {
+        guard !composing else { return }
+        let earlier = running
+        running = Task {
+            await earlier?.value
+            guard await model.whenFree(), model.textEditing, !composing else { return }
             await save()
             guard model.error == nil else { return }
             switch tool {

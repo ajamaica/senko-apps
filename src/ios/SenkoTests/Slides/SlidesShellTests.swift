@@ -430,6 +430,28 @@ final class SlidesShellTests: XCTestCase {
         try await wait(window, "gone") { window.rootViewController?.presentedViewController == nil }
     }
 
+    /// A tap while a save is running (the buttons look enabled then) isn't lost: it runs after the save, in order.
+    func testTheTextEditorsToolsWaitForASave() async throws {
+        let model = try await hosting.model(textBox: true)
+        let window = try await editor(model, rail: true)
+        await model.beginText()
+        try await wait(window, "the text editor") { Self.textCoordinator(window) != nil }
+        await model.saveText("Changed", selection: NSRange(location: 0, length: 0))
+        try await wait(window, "the new text") { Self.textCoordinator(window)?.view?.text == "Changed" && !model.busy }
+        model.busy = true
+        let bar = try XCTUnwrap(Self.textCoordinator(window)).bar
+        for tool in [OfficeShellRail.Tool.undo, .redo, .undo] { bar.onTool(tool) }
+        hosting.settle(window, turns: 4)
+        XCTAssertEqual(Self.textCoordinator(window)?.view?.text, "Changed", "not during the save")
+        model.busy = false
+        try await wait(window, "undone") { Self.textCoordinator(window)?.view?.text == "Text" && !model.busy }
+        hosting.settle(window, turns: 10)
+        XCTAssertEqual(Self.textCoordinator(window)?.view?.text, "Text")
+        XCTAssertNil(model.error)
+        model.textEditing = false
+        try await wait(window, "gone") { window.rootViewController?.presentedViewController == nil }
+    }
+
     /// Ask Senko's panel is drawn in the editor, so every sheet over it goes first.
     func testAskFromTheTextEditorOpensOnceItHasGone() async throws {
         let model = try await hosting.model(textBox: true)
@@ -515,9 +537,29 @@ final class SlidesShellTests: XCTestCase {
             return false
         }
         XCTAssertFalse(model.rehearsalTimings.isEmpty, "still there to keep")
-        await model.saveRehearsal()
+        model.keepRehearsal()
+        try await until("saved") { !model.busy && model.enabled("edit.undo") }
         XCTAssertNil(model.error)
         try await wait(window, "gone") { window.rootViewController?.presentedViewController == nil }
+    }
+
+    /// Keep Timings, tapped: the alert's dismissal clears the question's timings, and they are saved all the same.
+    func testKeepTimingsSavesThem() async throws {
+        let model = try await hosting.model()
+        let window = try await editor(model)
+        XCTAssertFalse(model.enabled("edit.undo"))
+        model.rehearsalTimings = [.object(["index": .number(0), "ms": .number(1000)])]
+        try await wait(window, "the question") { Self.top(window) is UIAlertController }
+        let alert = try XCTUnwrap(Self.top(window) as? UIAlertController)
+        let keep = try XCTUnwrap(alert.actions.first { $0.title == "Keep timings" })
+        typealias Handler = @convention(block) (UIAlertAction) -> Void
+        let handler = try XCTUnwrap(keep.value(forKey: "handler") as AnyObject?)
+        alert.dismiss(animated: false)
+        unsafeBitCast(handler, to: Handler.self)(keep)
+        XCTAssertTrue(model.rehearsalTimings.isEmpty, "taken at once, before the question's dismissal clears them")
+        try await wait(window, "gone") { window.rootViewController?.presentedViewController == nil && model.rehearsalTimings.isEmpty }
+        try await wait(window, "saved") { model.enabled("edit.undo") && !model.busy }
+        XCTAssertNil(model.error)
     }
 
     /// A show that ends before its cover was up (the panel still leaving) asks too, and leaves nothing waiting.

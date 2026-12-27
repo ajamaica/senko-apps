@@ -225,7 +225,7 @@ struct DeckScreen: View {
             }
             // The show ends and leaves its timings in one update: the question waits until the cover has gone.
             .alert("Keep rehearsal timings?", isPresented: Binding(get: { panelGone && !showUp && !model.rehearsalTimings.isEmpty }, set: { if !$0 { model.rehearsalTimings = [] } })) {
-                Button("Keep timings") { Task { await model.saveRehearsal() } }
+                Button("Keep timings") { model.keepRehearsal() }
                 Button("Discard", role: .cancel) { model.rehearsalTimings = [] }
             } message: { Text("Use the time spent on each slide for automatic playback.") }
             .alert("Delete Presentation?", isPresented: afterPanel($model.confirmingDelete)) {
