@@ -9,8 +9,10 @@ import androidx.compose.ui.Modifier
  * the other rows move to their new places. Under reduced motion every change lands at once.
  */
 @Composable
-fun LazyItemScope.senkoItemMotion(): Modifier = Modifier.animateItem(
-    fadeInSpec = senkoSpec(SenkoMotion.EMPHASIZED),
-    placementSpec = senkoSpec(SenkoMotion.EMPHASIZED),
-    fadeOutSpec = senkoSpec(SenkoMotion.STANDARD),
-)
+fun Modifier.senkoItemMotion(scope: LazyItemScope): Modifier = with(scope) {
+    animateItem(
+        fadeInSpec = senkoSpec(SenkoMotion.EMPHASIZED),
+        placementSpec = senkoSpec(SenkoMotion.EMPHASIZED),
+        fadeOutSpec = senkoSpec(SenkoMotion.STANDARD),
+    )
+}

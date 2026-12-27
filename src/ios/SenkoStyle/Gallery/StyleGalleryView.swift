@@ -122,7 +122,7 @@ struct StyleGalleryView: View {
         ("press.scale", "\(SenkoMotion.pressScale.formatted()) · a pressed control"),
         ("swap.scale", "\(SenkoMotion.swapScale.formatted()) · the size an arriving glyph starts from"),
         ("rise", "\(SenkoMotion.rise.formatted()) · how far an arriving element travels"),
-        ("stagger", "\(Int((SenkoMotion.staggerStep * 1000).rounded())) ms apart · at most \(SenkoMotion.staggerMax) steps"),
+        ("stagger", "\(Int((SenkoMotion.staggerStep * 1000).rounded())) ms apart · items after the \(SenkoMotion.staggerMax)th arrive with it"),
         ("drag.resistance", "\(SenkoMotion.dragResistance.formatted()) · finger travel applied past an end stop"),
     ]
     static let motionNames = motionRows.map(\.name)
@@ -1331,7 +1331,7 @@ private struct RowMotionSample: View {
                 HStack(spacing: SenkoSpace.s12) {
                     Text(verbatim: row).senkoType(.body).foregroundStyle(SenkoColor.ink)
                     Spacer(minLength: SenkoSpace.s0)
-                    SenkoIconButton("trash", label: LocalizedStringKey("Delete \(row)"), tone: .error) {
+                    SenkoIconButton("trash", label: LocalizedStringKey("Delete \(row)" as String), tone: .error) {
                         withSenkoRowChange(reduceMotion: reduceMotion) { rows.removeAll { $0 == row } }
                     }
                 }

@@ -169,7 +169,7 @@ internal object StyleGalleryContent {
         "press.scale" to "${SenkoMotion.PRESS_SCALE}, a pressed control",
         "swap.scale" to "${SenkoMotion.SWAP_SCALE}, the size an arriving glyph starts from",
         "rise" to "${SenkoMotion.RISE}, how far an arriving element travels",
-        "stagger" to "${SenkoMotion.STAGGER_STEP} ms apart, at most ${SenkoMotion.STAGGER_MAX} steps",
+        "stagger" to "${SenkoMotion.STAGGER_STEP} ms apart, items after the ${SenkoMotion.STAGGER_MAX}th arrive with it",
         "drag.resistance" to "${SenkoMotion.DRAG_RESISTANCE}, finger travel applied past an end stop",
     )
     /** The micro-animation patterns that have a helper, in the order the Motion section plays them. */

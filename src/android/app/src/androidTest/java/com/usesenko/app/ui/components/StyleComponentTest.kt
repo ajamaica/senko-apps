@@ -1728,7 +1728,7 @@ class StyleComponentTest {
         CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
             LazyColumn {
                 items(rows.value, key = { it }) { row ->
-                    Text(row, senkoItemMotion().fillMaxWidth().height(40.dp).testTag(row))
+                    Text(row, Modifier.senkoItemMotion(this).fillMaxWidth().height(40.dp).testTag(row))
                 }
             }
         }

@@ -21,9 +21,12 @@ object SenkoSettle {
         return stops.minWithOrNull(compareBy<Float> { abs(it - projected) }.thenBy { it }) ?: position
     }
 
-    /** Where the surface is drawn for a drag at [position]: past [min] or [max] it follows the finger only in part. */
+    /**
+     * Where the surface is drawn for a drag at [position]: past [min] or [max] it follows the finger only in part.
+     * The two ends may come in either order.
+     */
     fun resisted(position: Float, min: Float, max: Float): Float {
-        val end = position.coerceIn(min, max)
+        val end = position.coerceIn(minOf(min, max), maxOf(min, max))
         return end + (position - end) * SenkoMotion.DRAG_RESISTANCE
     }
 }

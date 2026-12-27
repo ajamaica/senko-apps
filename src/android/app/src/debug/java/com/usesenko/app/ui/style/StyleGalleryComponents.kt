@@ -820,7 +820,7 @@ private fun RowMotionSample() {
     val rowHeight = SenkoControl.hitArea * LocalDensity.current.fontScale.coerceAtLeast(1f)
     LazyColumn(Modifier.fillMaxWidth().height(rowHeight * SampleRows.size), userScrollEnabled = false) {
         items(rows, key = { it }) { row ->
-            Row(senkoItemMotion().fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.senkoItemMotion(this).fillMaxWidth().height(rowHeight), verticalAlignment = Alignment.CenterVertically) {
                 Text(row, Modifier.weight(1f), style = SenkoType.body, color = MaterialTheme.colorScheme.onSurface)
                 SenkoIconButton(Icons.Outlined.Delete, "Delete $row", { rows = rows - row }, tone = SenkoIconTone.Error)
             }

@@ -348,7 +348,8 @@ marks a pattern whose helper is ready but which no component uses yet.
 #### Disclosure opens
 - **Use for:** a Senko-drawn row that opens in place.
 - **What moves:** the chevron turns a quarter to point down; the detail is revealed from its top edge and what follows
-  moves with it. **Token:** `motion.emphasized`; closing uses `motion.standard`.
+  moves with it. On Android the detail also fades as it opens and closes; on iOS it is clipped only.
+  **Token:** `motion.emphasized`; closing uses `motion.standard`.
 - **Reduce Motion:** it opens at once with the chevron already turned.
 - **iOS:** `SenkoReveal(isOpen:) { … }` and `SenkoDisclosureChevron(isOpen:)`. Closed content stays in the hierarchy, so
   its `onAppear` and `.task` run while closed. **Android:** `SenkoReveal(open, modifier) { … }` and
@@ -358,11 +359,11 @@ marks a pattern whose helper is ready but which no component uses yet.
 
 #### Row leaves, list closes up
 - **Use for:** a row deleted from, or added to, a list the person is looking at.
-- **What moves:** the row fades over `motion.standard` while the rows after it move into place. An inserted row is the
-  reverse. **Token:** `motion.emphasized`.
+- **What moves:** the row fades over `motion.standard` while the rows after it move into place. An inserted row fades
+  in over `motion.emphasized`. **Token:** `motion.emphasized`.
 - **Reduce Motion:** the row is gone and the list is already closed.
 - **iOS:** `.senkoRowTransition()` on a row in a stack or lazy stack, with the change made in `withSenkoRowChange { … }`.
-  **Android:** `Modifier` from `senkoItemMotion()` on an item of a keyed lazy list. Helper only; not yet used by a
+  **Android:** `Modifier.senkoItemMotion(this)` on an item of a keyed lazy list. Helper only; not yet used by a
   component.
 - **Not for:** the message list inside a chat, or a system `List` on iOS, which animates its own removal.
 
@@ -1558,7 +1559,7 @@ further "exceptions" were sweep matches by name only and are not UI.
 | System alerts, menus and lists | see "System chrome" above |
 | Settings platform metrics (tokens) | iOS 48 row; Android 60 row and 17 group corner |
 | Duo rail glyph (`icon.rail`) | 20 glyph in the 48 rail circle |
-| Motion | a continuous loop tied to real state (spinners, the tool-activity capsule, recording meters); a one-off choreography with its own documented timing (the composer entrance, onboarding examples); and an existing hand-timed movement kept at its current value until it is retimed |
+| Motion | a continuous loop tied to real state (spinners, the tool-activity capsule, recording meters); a one-off choreography with its own documented timing (the composer entrance, onboarding examples); and an existing hand-timed movement kept at its current value until it is retimed (as of this change; not for new code) |
 
 Content colours are excused by path in `scripts/style/excused-paths.txt` (terminal palettes, syntax palettes,
 the Photos canvas, Videos clip colours, Markdown code blocks) and the debug-only inspectors on both platforms

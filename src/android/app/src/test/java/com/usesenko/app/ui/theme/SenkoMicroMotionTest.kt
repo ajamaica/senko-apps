@@ -247,6 +247,13 @@ class SenkoMicroMotionTest {
     }
 
     @Test
+    fun aResistedDragTakesItsEndsInEitherOrder() {
+        for (position in listOf(-10f, 5f, 310f)) {
+            assertEquals(SenkoSettle.resisted(position, 0f, 300f), SenkoSettle.resisted(position, 300f, 0f), 0f)
+        }
+    }
+
+    @Test
     fun reducedMotionLandsASettleWithoutWaitingForAFrame() = runTest {
         val value = Animatable(100f)
         // No frame clock here, so anything that animated would fail.
