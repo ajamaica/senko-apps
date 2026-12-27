@@ -12,6 +12,8 @@ struct SenkoActionDrawnKey: PreferenceKey {
 /// emphasis (compact: `caption`; in-card: the card's own role). Give the label an icon: `Label("Save", systemImage: "checkmark")`. Loading: put
 /// `.senkoLoading(isSaving)` on the button. It swaps the icon for a 16 spinner in the label colour and disables the
 /// button (no taps, no VoiceOver activation, read as dimmed) without the disabled dimming, as Android's `loading`.
+/// Confirmed: `.senkoConfirms(_:count:)` shows a check and a word in place of the label for a moment, in the same
+/// label style (one that hides icons shows the word only); loading wins over it.
 struct SenkoActionButtonStyle: ButtonStyle {
     enum Kind { case primary, secondary, destructive }
     enum Size {
@@ -102,7 +104,7 @@ struct SenkoActionButtonStyle: ButtonStyle {
     }
 
     /// The caller's label, or while loading its title after a small spinner in the label colour.
-    @ViewBuilder fileprivate func loadingLabel(_ label: Configuration.Label, loading: Bool) -> some View {
+    @ViewBuilder fileprivate func loadingLabel(_ label: some View, loading: Bool) -> some View {
         if loading {
             label.labelStyle(SenkoLoadingLabelStyle(tint: foreground, forward: arrangement == .forward, fullWidth: fullWidth))
         } else if arrangement == .forward {
@@ -122,6 +124,8 @@ private struct SenkoActionButtonBody: View {
     @Environment(\.isEnabled) private var enabled
     /// Set by `.senkoLoading(_:)`, which also disables the button.
     @Environment(\.senkoActionLoading) private var loading
+    @Environment(\.senkoConfirmation) private var confirmation
+    @Environment(\.senkoConfirmationWord) private var confirmationWord
     #if targetEnvironment(macCatalyst)
     @State private var hovered = false
     #endif
@@ -130,7 +134,7 @@ private struct SenkoActionButtonBody: View {
         // Keep the ends round at the resting height. A wrapped label needs room in all four corners.
         let face = RoundedRectangle(cornerRadius: SenkoRadius.xl, style: .circular)
         let pressed = SenkoActionButtonStyle.pressed(configuration.isPressed, enabled: enabled, loading: loading)
-        style.loadingLabel(configuration.label, loading: loading)
+        label
             .senkoActionRole(style.appliesLabelRole ? style.labelRole : nil)
             .foregroundStyle(style.foreground)
             .padding(.horizontal, style.dense ? SenkoSpace.s12 : style.size.padding.horizontal)
@@ -163,6 +167,22 @@ private struct SenkoActionButtonBody: View {
             .senkoPress(pressed, dims: style.kind != .secondary || style.toneFilled)
             // Loading: no hit target. `.senkoLoading` also disables the button, which stops VoiceOver's activate.
             .allowsHitTesting(!loading)
+    }
+
+    /// The caller's label (or its loading form), stacked with the confirmed one when the button can confirm.
+    @ViewBuilder private var label: some View {
+        if let confirmationWord {
+            SenkoConfirmationSwap(
+                isConfirmed: confirmation != nil && !loading,
+                label: style.loadingLabel(configuration.label, loading: loading),
+                confirmed: style.loadingLabel(Label {
+                    confirmationWord
+                } icon: {
+                    Image(systemName: SenkoConfirmation.symbol)
+                }, loading: false))
+        } else {
+            style.loadingLabel(configuration.label, loading: loading)
+        }
     }
 }
 

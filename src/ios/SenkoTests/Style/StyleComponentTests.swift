@@ -1969,6 +1969,165 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertNil(SenkoPassingNote.currentText)
     }
 
+    // MARK: Confirm in place
+
+    private final class ConfirmModel: ObservableObject {
+        @Published var count = 0
+        var presses = 0
+        /// The size the button's capsule was last drawn at.
+        var drawn = CGSize.zero
+    }
+
+    private struct ConfirmProbe: View {
+        @ObservedObject var model: ConfirmModel
+        var word: LocalizedStringKey = "Copied"
+        var duration: TimeInterval = 30
+        var loading = false
+        var body: some View {
+            Button { model.presses += 1 } label: { Label("Copy", systemImage: "doc.on.doc") }
+                .buttonStyle(.senko(.secondary, size: .compact))
+                .senkoLoading(loading)
+                .senkoConfirms(word, count: model.count)
+                .environment(\.senkoConfirmationDuration, duration)
+                .overlayPreferenceValue(SenkoActionDrawnKey.self) { anchor in
+                    GeometryReader { proxy in
+                        Color.clear.onChange(of: anchor.map { proxy[$0].size }, initial: true) { _, size in
+                            if let size { model.drawn = size }
+                        }
+                    }
+                }
+        }
+    }
+
+    private struct ConfirmIconProbe: View {
+        @ObservedObject var model: ConfirmModel
+        var isSelected = false
+        var duration: TimeInterval = 30
+        var body: some View {
+            SenkoIconButton("heart", label: "Copy", isSelected: isSelected) {}
+                .senkoConfirms("Copied", count: model.count)
+                .environment(\.senkoConfirmationDuration, duration)
+        }
+    }
+
+    /// Runs the run loop in short steps until `done` or `limit` seconds pass, so a state that only shows briefly is seen.
+    private func poll(_ limit: TimeInterval = 5, until done: () -> Bool) {
+        let end = Date().addingTimeInterval(limit)
+        while !done() && Date() < end { spin(0.02) }
+    }
+
+    func testConfirmedActionButtonShowsTheWordAndReturns() throws {
+        try exposeAccessibility()
+        let model = ConfirmModel()
+        let controller = host(ConfirmProbe(model: model, duration: 0.3))
+        XCTAssertEqual(waitForLabel("Copy", in: controller.view), ["Copy"], "only the caller's label is read while idle")
+        model.count += 1
+        var found: [String] = []
+        poll { found = labels(in: controller.view); return found.contains("Copied") }
+        XCTAssertEqual(found, ["Copied"])
+        spin(0.8)
+        XCTAssertEqual(labels(in: controller.view), ["Copy"])
+    }
+
+    /// The word is read out from the key it was given, so a plain key resolves to its own text.
+    func testConfirmationWordIsSpokenAsItIsDrawn() {
+        XCTAssertEqual(SenkoConfirmation.spoken("Copied"), AppLocalized("Copied"))
+        XCTAssertEqual(SenkoConfirmation.spoken("No such word in the catalog"), "No such word in the catalog")
+    }
+
+    func testConfirmedActionButtonKeepsOneWidth() throws {
+        try exposeAccessibility()
+        for size in [DynamicTypeSize.large, .accessibility5] {
+            func longest() -> some View {
+                Button {} label: { Label("Kopiert in die Zwischenablage", systemImage: "checkmark") }
+                    .buttonStyle(.senko(.secondary, size: .compact))
+            }
+            let expected = fit(longest(), width: 320, size: size)
+            let model = ConfirmModel()
+            let probe = ConfirmProbe(model: model, word: "Kopiert in die Zwischenablage")
+            let controller = host(probe.environment(\.dynamicTypeSize, size))
+            XCTAssertEqual(fit(probe, width: 320, size: size), expected, "idle, \(size)")
+            let idle = model.drawn
+            let offered = CGSize(width: 320, height: UIView.layoutFittingExpandedSize.height)
+            XCTAssertEqual(idle.width, expected.width, accuracy: 0.5, "idle, \(size)")
+            // The window's controller counts its safe area, so it is compared with itself.
+            let idleHosted = controller.sizeThatFits(in: offered)
+            model.count += 1
+            XCTAssertTrue(waitForLabel("Kopiert", in: controller.view).contains("Kopiert in die Zwischenablage"), "\(size)")
+            XCTAssertEqual(model.drawn, idle, "confirmed, \(size)")
+            XCTAssertEqual(controller.sizeThatFits(in: offered), idleHosted, "confirmed, \(size)")
+        }
+    }
+
+    /// A second rise while the word shows leaves the first confirmation's end where it was.
+    func testASecondConfirmationWhileShowingDoesNotRestart() throws {
+        try exposeAccessibility()
+        let model = ConfirmModel()
+        let controller = host(ConfirmProbe(model: model, duration: 0.6))
+        _ = waitForLabel("Copy", in: controller.view)
+        let start = Date()
+        model.count += 1
+        spin(0.3)
+        // A host slow enough to end the first confirmation before the second rise would rightly start another.
+        try XCTSkipIf(Date().timeIntervalSince(start) >= 0.55, "the host is too slow to raise the count twice in time")
+        model.count += 1
+        spin(max(0.75 - Date().timeIntervalSince(start), 0.05))
+        XCTAssertEqual(labels(in: controller.view), ["Copy"])
+    }
+
+    func testConfirmedActionButtonStillRunsItsAction() throws {
+        try exposeAccessibility()
+        let model = ConfirmModel()
+        let controller = host(ConfirmProbe(model: model))
+        _ = waitForLabel("Copy", in: controller.view)
+        model.count += 1
+        _ = waitForLabel("Copied", in: controller.view)
+        for _ in 0..<2 {
+            let element = try XCTUnwrap(elements(in: controller.view).first { $0.accessibilityLabel == "Copied" })
+            XCTAssertFalse(element.accessibilityTraits.contains(.notEnabled))
+            _ = element.accessibilityActivate()
+            spin(0.3)
+        }
+        XCTAssertEqual(model.presses, 2)
+    }
+
+    func testConfirmedIconButtonSwapsToACheckAndKeepsItsLabel() throws {
+        try exposeAccessibility()
+        let model = ConfirmModel()
+        let controller = host(ConfirmIconProbe(model: model))
+        XCTAssertEqual(waitForLabel("Copy", in: controller.view), ["Copy"])
+        let side = CGSize(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+        let drawnModel = ConfirmModel()
+        let shot = try capture(hosting: ConfirmIconProbe(model: drawnModel), size: side)
+        let idle = shot()
+        model.count += 1
+        drawnModel.count += 1
+        spin(SenkoMotion.emphasized + SenkoMotion.quick)
+        XCTAssertNotEqual(shot(), idle)
+        XCTAssertEqual(labels(in: controller.view), ["Copy"])
+    }
+
+    /// The check gives way to the glyph of the current selection.
+    func testConfirmedSelectedIconButtonReturnsToItsSelectedGlyph() throws {
+        let side = CGSize(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+        let model = ConfirmModel()
+        let shot = try capture(hosting: ConfirmIconProbe(model: model, isSelected: true, duration: 0.3), size: side)
+        let selected = shot()
+        model.count += 1
+        spin(0.3 + 2 * SenkoMotion.emphasized)
+        XCTAssertEqual(shot(), selected)
+    }
+
+    func testLoadingWinsOverConfirmed() throws {
+        try exposeAccessibility()
+        let model = ConfirmModel()
+        let controller = host(ConfirmProbe(model: model, loading: true))
+        model.count += 1
+        let found = waitForLabel("In progress", in: controller.view)
+        XCTAssertTrue(found.contains { $0.contains("In progress") }, "the spinner is drawn: \(found)")
+        XCTAssertFalse(found.contains { $0.contains("Copied") }, "\(found)")
+    }
+
     func testRightToLeftMirrorsLabelOrder() {
         func iconMidX(_ direction: LayoutDirection) -> CGFloat {
             var frame: CGRect = .zero

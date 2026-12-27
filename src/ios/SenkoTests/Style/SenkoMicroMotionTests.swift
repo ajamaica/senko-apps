@@ -129,6 +129,15 @@ final class SenkoMicroMotionTests: XCTestCase {
         XCTAssertTrue(rect.contains(bounds), "\(bounds)")
     }
 
+    // MARK: Confirm in place
+
+    func testAConfirmationIsIgnoredWhileOneIsShowing() {
+        let now = Date(timeIntervalSinceReferenceDate: 1000)
+        XCTAssertTrue(SenkoConfirmationClock.starts(showingUntil: nil, now: now))
+        XCTAssertFalse(SenkoConfirmationClock.starts(showingUntil: now.addingTimeInterval(1), now: now))
+        XCTAssertTrue(SenkoConfirmationClock.starts(showingUntil: now.addingTimeInterval(-0.01), now: now))
+    }
+
     // MARK: Rolling count
 
     func testCountRollsUpWhenItGrows() {

@@ -307,8 +307,11 @@ marks a pattern whose helper is ready but which no component uses yet.
   return; each label moves half of `motion.rise` and fades. An icon-only button swaps its glyph for the check. The
   button keeps its width, so its neighbours do not shift. **Token:** `motion.standard`.
 - **Reduce Motion:** it fades and does not move.
-- **iOS and Android:** a confirmed state of `SenkoActionButton` and `SenkoIconButton`. It has no helper of its own and
-  is not in either component yet.
+- **iOS:** `.senkoConfirms("Copied", count: copies)` on a button with `.buttonStyle(.senko(…))` or on a
+  `SenkoIconButton`; raise the count when the action has happened. The word is a plain phrase. A rise while the word
+  shows is ignored and the button stays enabled; loading wins over it. A label style that hides icons shows the word
+  only. The `SenkoIconButton` form that draws its own glyph does not confirm. **Android:** a confirmed state of
+  `SenkoActionButton` and `SenkoIconButton`; not in either component yet.
 - **Not for:** an action from a menu or from a control that goes away: that shows a passing note. One action never does
   both. The confirmation is read out, as the passing note is.
 
@@ -448,6 +451,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   secondary fills `raised` and the others dim to 85%; on Android a ripple clipped to the drawn capsule.
   Loading: a 16 spinner in the label colour replaces the icon at full colour; taps and screen-reader
   activation are ignored and the button reads as dimmed (iOS: the label must be a `Label`).
+  Confirmed (iOS): `.senkoConfirms(word, count:)` shows a check and the word in place of the label for a moment, at
+  the wider label's width (Confirm in place).
 - **iOS:** `SenkoActionButtonStyle`, as `.buttonStyle(.senko(.secondary, size: .compact))` on a button whose
   label is a `Label`, plus `.senkoLoading(isSaving)` on the button for the loading state; full width through the label (`.frame(maxWidth: .infinity)`).
   Inside a `List` a bare `Label` takes the list row's look (icon in a wide column); set `SenkoActionLabelStyle`
@@ -570,6 +575,8 @@ over; the Project 3 clean-up moved their call sites onto it.
 - **Use for:** a bare icon in a tool bar or panel header.
 - **Look:** 18 `ink` glyph in a 48 touch area, 40% when disabled. Selected draws the filled glyph, still
   `ink`, on a `raised` 40 circle (`control.circle.diameter`).
+  Confirmed (iOS): `.senkoConfirms(word, count:)` swaps the symbol for a check for a moment; the spoken name stays
+  (Confirm in place).
 - **iOS:** `SenkoIconButton(symbol, label:, isSelected:, fillSlot:, action:)` (the `.fill` variant of the
   symbol); the glyph form is `SenkoIconButton(label: Text, fillSlot:, action:) { glyph }`, its label the whole
   spoken name (it may carry the count); `SenkoIconButton(symbol, spoken: Text, …)` takes a name already localized

@@ -6,6 +6,7 @@ import SwiftUI
 /// a glyph no symbol can be (the browser's open-tabs count) in the 18 pt box, in `ink`. `tone` keeps a glyph's colour
 /// role (Android's `SenkoIconTone`): `ink` by default, `ember` (an editor panel header's Undo and Redo), `muted`
 /// (`secondary`) or `error` (a destructive action); disabled draws the tone at 40%.
+/// `.senkoConfirms(_:count:)` swaps a symbol for a check for a moment; the spoken name stays.
 struct SenkoIconButton: View {
     let symbol: String?
     let label: LocalizedStringKey?
@@ -18,6 +19,8 @@ struct SenkoIconButton: View {
     var role: ButtonRole?
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.senkoConfirmation) private var confirmation
+    @Environment(\.senkoConfirmationWord) private var confirmationWord
     #if targetEnvironment(macCatalyst)
     @State private var hovered = false
     #endif
@@ -48,10 +51,14 @@ struct SenkoIconButton: View {
                 if let glyph {
                     glyph
                 } else if let symbol {
-                    SenkoGlyphSwap(isOn: isSelected) {
-                        symbolGlyph(symbol, .none)
-                    } on: {
-                        symbolGlyph(symbol, .fill)
+                    if confirmationWord == nil {
+                        selectionGlyph(symbol)
+                    } else {
+                        SenkoGlyphSwap(isOn: confirmation != nil, style: .toggle) {
+                            selectionGlyph(symbol)
+                        } on: {
+                            symbolGlyph(SenkoConfirmation.symbol, .none)
+                        }
                     }
                 }
             }
@@ -80,6 +87,15 @@ struct SenkoIconButton: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityShowsLargeContentViewer {
             if let label, let symbol { Label(label, systemImage: symbol) } else { spoken }
+        }
+    }
+
+    /// The outline glyph, or the filled one while selected.
+    private func selectionGlyph(_ symbol: String) -> some View {
+        SenkoGlyphSwap(isOn: isSelected) {
+            symbolGlyph(symbol, .none)
+        } on: {
+            symbolGlyph(symbol, .fill)
         }
     }
 
