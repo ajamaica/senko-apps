@@ -1043,7 +1043,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   least 44 tall; `working` turns the mark's ring. While the ribbon shows, the editor's bar and Duo's rail have no Ask.
 - **Panel header:** `SenkoPanelHeader { tabs } actions: { … }`: the tabs at their own width beside the actions
   (`SenkoIconButton`s with `tone: .ember` for Undo and Redo, `SenkoCloseButton`) while they fit whole, else the actions
-  on a row of their own above full-width tabs. In the Office app shell's tool panel the only action is Close.
+  on a row of their own above full-width tabs. In the Office app shell's tool panel the only action is Close, and
+  the segments are as wide as their names; names too long even so scroll sideways, so none is cut.
 - **Find bar:** `SenkoFindBar(query:placeholder:count:focus:ids:onSubmit:onPrevious:onNext:) { trailing } below:
   { … }`: a search well (18 magnifier, `body` query, `footnote` count with monospaced digits) taking the room left,
   previous and next as `SenkoIconButton`s (⌘⇧G, ⌘G), then `trailing` (replace toggle, Done); `below` is the replace

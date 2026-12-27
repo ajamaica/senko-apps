@@ -1081,6 +1081,10 @@ final class OfficeDocumentsUITests: XCTestCase {
             tabs.buttons.element(boundBy: index).tap()
             XCTAssertTrue(tabs.buttons.element(boundBy: index).isHittable)
             XCTAssertTrue(app.windows.firstMatch.frame.contains(tabs.frame))
+            // Its name is drawn whole: the segment is wider than the name in the control's font.
+            let tab = tabs.buttons.element(boundBy: index)
+            let name = (tab.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 13, weight: .medium)]).width
+            XCTAssertGreaterThan(tab.frame.width, name + 8, "\(tab.label) is cut")
             shot("t6-ios-\(language)-format-\(["format", "insert", "styles", "review"][index])")
         }
         let insertTab = tabs.buttons.element(boundBy: 1)

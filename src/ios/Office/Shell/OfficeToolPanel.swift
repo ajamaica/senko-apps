@@ -18,12 +18,7 @@ struct OfficeToolPanel<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             SenkoPanelHeader {
-                Picker("Tools", selection: $selection) {
-                    ForEach(groups) { group in
-                        Text(group.title).tag(Optional(group.id))
-                    }
-                }
-                .pickerStyle(.segmented)
+                OfficeToolTabs(groups: groups, selection: $selection)
             } actions: {
                 SenkoCloseButton { selection = nil }
                     .accessibilityIdentifier("office.panel.close")
@@ -34,6 +29,92 @@ struct OfficeToolPanel<Content: View>: View {
                     .disabled(!group.enabled)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
+        }
+    }
+}
+
+/// The panel's group names as the system segmented control, each whole: the segments are as wide as their
+/// names ("Formatvorlagen" beside three shorter ones), and when even those don't fit the row scrolls.
+private struct OfficeToolTabs: View {
+    let groups: [OfficeToolGroup]
+    @Binding var selection: String?
+    /// The control's width with its segments as wide as their names, once it is known.
+    @State private var fitted: CGFloat?
+    @State private var room: CGFloat = 0
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            ScrollView(.horizontal) {
+                picker
+                    .background { OfficeSegmentsByName(groups: groups, width: $fitted) }
+                    .frame(width: fitted.map { max($0, room) })
+                    .id(Self.row)
+            }
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
+            .onChange(of: [fitted, room], initial: true) { reveal(scroll) }
+            .onChange(of: selection) { reveal(scroll) }
+        }
+    }
+
+    private static let row = "groups"
+
+    private var picker: some View {
+        Picker("Tools", selection: $selection) {
+            ForEach(groups) { group in
+                Text(group.title).tag(Optional(group.id))
+            }
+        }
+        .pickerStyle(.segmented)
+    }
+
+    /// Scrolls to the open group: the first at the row's start, the last at its end.
+    private func reveal(_ scroll: ScrollViewProxy) {
+        guard groups.count > 1, let index = groups.firstIndex(where: { $0.id == selection }) else { return }
+        scroll.scrollTo(Self.row, anchor: UnitPoint(x: CGFloat(index) / CGFloat(groups.count - 1), y: 0.5))
+    }
+}
+
+/// Behind a segmented `Picker`: makes its segments as wide as their names, which SwiftUI has no setting for, and reports
+/// the width they need. Without the control (another drawing in some system version) the names stay whole at one width.
+private struct OfficeSegmentsByName: UIViewRepresentable {
+    let groups: [OfficeToolGroup]
+    @Binding var width: CGFloat?
+
+    func makeUIView(context: Context) -> Finder { Finder() }
+
+    func updateUIView(_ view: Finder, context: Context) {
+        view.found = { needed in if width != needed { width = needed } }
+        view.setNeedsLayout()
+    }
+
+    final class Finder: UIView {
+        var found: (CGFloat) -> Void = { _ in }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            setNeedsLayout()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            // After this layout pass: the control has its names by then, and the state may change.
+            Task { [weak self] in self?.fit() }
+        }
+
+        private func fit() {
+            guard window != nil, let control = sequence(first: self as UIView, next: \.superview).lazy.compactMap(Self.control).first else { return }
+            if !control.apportionsSegmentWidthsByContent {
+                control.apportionsSegmentWidthsByContent = true
+                control.setNeedsLayout()
+                control.layoutIfNeeded()
+            }
+            found(control.intrinsicContentSize.width.rounded(.up))
+        }
+
+        private static func control(in view: UIView) -> UISegmentedControl? {
+            (view as? UISegmentedControl) ?? view.subviews.lazy.compactMap(control).first
         }
     }
 }
