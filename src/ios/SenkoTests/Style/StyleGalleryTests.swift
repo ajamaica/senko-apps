@@ -71,11 +71,24 @@ final class StyleGalleryTests: XCTestCase {
         walk("", file["control"])
         XCTAssertEqual(Set(StyleGalleryView.controlNames), control)
         guard case .object(let motion) = file["motion"] else { return XCTFail("no motion group") }
-        XCTAssertEqual(Set(StyleGalleryView.motionNames), Set(motion.keys))
+        // A row is a token or one value of a token group, written `press.scale`.
+        XCTAssertEqual(Set(StyleGalleryView.motionNames.map { $0.split(separator: ".").first.map(String.init) ?? $0 }),
+                       Set(motion.keys))
+        for name in ["press.scale", "swap.scale", "rise", "stagger", "drag.resistance"] {
+            XCTAssertTrue(StyleGalleryView.motionNames.contains(name), name)
+        }
         // The token sections render one per case of this same list; Control and Motion follow the icon sizes.
         XCTAssertEqual(StyleGalleryView.tokenSectionNames,
                        ["colours", "type", "space", "radius", "icons", "control", "motion"])
         XCTAssertEqual(StyleGalleryView.TokenSection.allCases.map(\.rawValue), StyleGalleryView.tokenSectionNames)
+    }
+
+    func testGalleryListsEveryMicroAnimation() {
+        // The gallery renders one row per case of this same list.
+        XCTAssertEqual(StyleGalleryView.microAnimationNames, [
+            "Press", "Icon toggle", "Check mark draws", "Glyph replace", "Count rolls", "Disclosure opens", "Row leaves",
+            "Staggered entrance", "Settle",
+        ])
     }
 }
 #endif

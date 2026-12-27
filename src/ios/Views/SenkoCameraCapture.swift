@@ -143,6 +143,7 @@ final class SenkoCaptureController: UIViewController {
         let shrink = CABasicAnimation(keyPath: "transform.scale")
         shrink.fromValue = 1.4
         shrink.toValue = 1
+        // style: exception (Motion: the focus square's one-off, a 0.25 s shrink inside its 1.2 s fade)
         shrink.duration = 0.25
         focusSquare.add(pulse, forKey: "pulse")
         focusSquare.add(shrink, forKey: "shrink")

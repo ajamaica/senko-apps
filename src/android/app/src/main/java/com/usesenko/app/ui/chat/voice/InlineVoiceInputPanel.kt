@@ -8,7 +8,6 @@ import android.net.Uri
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +84,6 @@ import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.ui.components.SenkoIconTone
 import com.usesenko.app.ui.theme.ChatColors
-import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.senkoSpec
 import kotlinx.coroutines.CancellationException
@@ -613,7 +611,7 @@ private fun InlineMiniWaveform(levels: List<Float>) {
     val listening = stringResource(R.string.voice_panel_tip_listening)
     val color = MaterialTheme.colorScheme.primary
     // Eased, no bounce (SenkoMotion); reduced motion still shows the level, at once.
-    val spec: AnimationSpec<Float> = if (LocalReduceMotion.current) snap() else SenkoMotion.tween(SenkoMotion.QUICK)
+    val spec: AnimationSpec<Float> = senkoSpec(SenkoMotion.QUICK)
     val heights = levels.takeLast(WAVEFORM_BARS).mapIndexed { slot, level ->
         key(slot) { animateFloatAsState(waveformBarHeightDp(level), spec, label = "voiceBar") }
     }

@@ -42,15 +42,13 @@ private fun ProgressDots(typing: Boolean) {
         val lift = transition?.animateFloat(
             initialValue = 0f,
             targetValue = if (typing) -6f else -3f,
-            // Not tokens: the period, stagger and curve of a looping wave. Reduced motion never starts it.
-            animationSpec = infiniteRepeatable(
-                animation = tween(
-                    durationMillis = if (typing) 400 else 350,
-                    delayMillis = position * if (typing) 150 else 120,
-                    easing = if (typing) LinearEasing else FastOutSlowInEasing,
-                ),
-                repeatMode = RepeatMode.Reverse,
-            ),
+            // Reduced motion never starts it.
+            // style: exception (Motion: the dots loop in a wave while a reply is on its way; its period, stagger and curve)
+            animationSpec = infiniteRepeatable(animation = tween(
+                durationMillis = if (typing) 400 else 350,
+                delayMillis = position * if (typing) 150 else 120,
+                easing = if (typing) LinearEasing else FastOutSlowInEasing,
+            ), repeatMode = RepeatMode.Reverse),
             label = "dot $position",
         )
         Text(

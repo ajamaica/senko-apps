@@ -20,12 +20,12 @@ private struct SenkoEntryButtonBody: View {
         configuration.label
             #if targetEnvironment(macCatalyst)
             .brightness(hovered && !configuration.isPressed ? -0.02 : 0)
-            .scaleEffect(reduceMotion ? 1 : configuration.isPressed ? 0.985 : 1)
+            .scaleEffect(reduceMotion ? 1 : configuration.isPressed ? SenkoMotion.pressScale : 1)
             .onHover { hovered = $0 }
             .hoverEffect(.highlight)
             .animation(SenkoMotion.animation(.quick, reduceMotion: reduceMotion), value: hovered)
             #else
-            .scaleEffect(reduceMotion ? 1 : configuration.isPressed ? 0.975 : 1)
+            .scaleEffect(reduceMotion ? 1 : configuration.isPressed ? SenkoMotion.pressScale : 1)
             #endif
             .opacity(configuration.isPressed ? SenkoOpacity.pressed : 1)
             .animation(SenkoMotion.animation(.quick, reduceMotion: reduceMotion), value: configuration.isPressed)

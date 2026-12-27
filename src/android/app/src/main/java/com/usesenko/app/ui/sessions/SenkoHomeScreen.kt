@@ -279,7 +279,7 @@ fun SessionListScreen(
     val entryInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val entryPressed by entryInteraction.collectIsPressedAsState()
     val entryScale by androidx.compose.animation.core.animateFloatAsState(
-        if (entryPressed) 0.975f else 1f,
+        if (entryPressed) com.usesenko.app.ui.theme.SenkoMotion.PRESS_SCALE else 1f,
         animationSpec = com.usesenko.app.ui.theme.senkoSpec(com.usesenko.app.ui.theme.SenkoMotion.QUICK), label = "homeEntryPress")
     // BottomSheetScaffold applies its modifier to the body only. Inset the
     // containing layout so the sheet and its drag handle also clear system bars.
@@ -354,6 +354,7 @@ fun SessionListScreen(
                             Surface(
                                 shape = RoundedCornerShape(SenkoRadius.xl), color = MaterialTheme.colorScheme.surfaceContainer,
                                 border = androidx.compose.foundation.BorderStroke(SenkoBorder.regular, MaterialTheme.colorScheme.outlineVariant),
+                                // style: exception (Motion: the press scale of senkoPress, but this box also shrinks, at once, with animations removed)
                                 modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = entryScale; scaleY = entryScale }) {
                                 Column(Modifier.padding(start = SenkoSpace.s20, end = SenkoSpace.s12,
                                     top = SenkoSpace.s12, bottom = SenkoSpace.s12), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {

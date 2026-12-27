@@ -24,6 +24,15 @@ enum SenkoMotion {
             case .entrance: SenkoMotion.entrance
             }
         }
+
+        /// The token for leaving: one shorter than arriving.
+        var exit: Token {
+            switch self {
+            case .entrance: .emphasized
+            case .emphasized: .standard
+            case .standard, .quick: .quick
+            }
+        }
     }
 
     /// Taps, toggles and other instant feedback.
@@ -40,6 +49,22 @@ enum SenkoMotion {
     static let toastLong: Double = 4.0
     /// One pass of an onboarding example; the style guide caps illustrated passes at 5.2 seconds.
     static let examplePass: Double = 2.8
+
+    /// How far a pressed control shrinks; a little less on the Mac.
+    #if targetEnvironment(macCatalyst)
+    static let pressScale: CGFloat = 0.985
+    #else
+    static let pressScale: CGFloat = 0.975
+    #endif
+    /// The size an arriving glyph starts from.
+    static let swapScale: CGFloat = 0.6
+    /// How far an arriving element travels up to its place.
+    static let rise: CGFloat = 8
+    /// The gap between items of a staggered entrance (seconds); items after the `staggerMax`th arrive with it.
+    static let staggerStep: Double = 0.045
+    static let staggerMax: Int = 6
+    /// The fraction of finger travel applied past a drag's end stop.
+    static let dragResistance: CGFloat = 0.3
 
     /// The settle spring's response (seconds) and damping fraction: things that come to rest where a finger left
     /// them, such as a dragged panel snapping into place.
@@ -101,6 +126,14 @@ extension Animation {
     static func senko(_ token: SenkoMotion.Token) -> Animation { SenkoMotion.ease(token.duration) }
 }
 
+extension EnvironmentValues {
+    /// Set by the debug Style gallery only, to preview its samples with or without Reduce Motion.
+    @Entry var senkoReduceMotionPreview: Bool?
+
+    /// The system's Reduce Motion setting, which a view cannot override, or the gallery's preview of it.
+    var senkoReduceMotion: Bool { senkoReduceMotionPreview ?? accessibilityReduceMotion }
+}
+
 /// `withAnimation` on a shared token; under Reduce Motion the change lands at once.
 @discardableResult
 func withSenkoAnimation<Result>(_ token: SenkoMotion.Token = .standard,
@@ -117,7 +150,7 @@ extension View {
 }
 
 private struct SenkoAnimationModifier<Value: Equatable>: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     let token: SenkoMotion.Token
     let value: Value
 

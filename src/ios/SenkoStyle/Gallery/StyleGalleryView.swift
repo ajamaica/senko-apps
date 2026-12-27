@@ -74,6 +74,21 @@ struct StyleGalleryView: View {
     }
     static let tokenSectionNames = TokenSection.allCases.map(\.rawValue)
 
+    /// The micro-animation patterns that have a helper, in gallery order. The names and the rendered rows both come
+    /// from this type.
+    enum MicroAnimation: String, CaseIterable {
+        case press = "Press"
+        case iconToggle = "Icon toggle"
+        case checkDraws = "Check mark draws"
+        case glyphReplace = "Glyph replace"
+        case countRolls = "Count rolls"
+        case disclosureOpens = "Disclosure opens"
+        case rowLeaves = "Row leaves"
+        case staggeredEntrance = "Staggered entrance"
+        case settle = "Settle"
+    }
+    static let microAnimationNames = MicroAnimation.allCases.map(\.rawValue)
+
     /// The control metrics, keyed by their path under `control` in the token file (the iOS side of a platform value).
     static let controlMetrics: [(name: String, value: CGFloat)] = [
         ("action.height", SenkoControl.Action.height), ("action.compactHeight", SenkoControl.Action.compactHeight),
@@ -104,6 +119,11 @@ struct StyleGalleryView: View {
             + "\(SenkoMotion.easeCurve.x2.formatted()), \(SenkoMotion.easeCurve.y2.formatted()))"),
         ("settle", "spring · response \(SenkoMotion.settleResponse.formatted()), damping \(SenkoMotion.settleDamping.formatted())"),
         ("toast", "short \(Int(SenkoMotion.toastShort * 1000)) ms · long \(Int(SenkoMotion.toastLong * 1000)) ms"),
+        ("press.scale", "\(SenkoMotion.pressScale.formatted()) · a pressed control"),
+        ("swap.scale", "\(SenkoMotion.swapScale.formatted()) · the size an arriving glyph starts from"),
+        ("rise", "\(SenkoMotion.rise.formatted()) · how far an arriving element travels"),
+        ("stagger", "\(Int((SenkoMotion.staggerStep * 1000).rounded())) ms apart · items after the \(SenkoMotion.staggerMax)th arrive with it"),
+        ("drag.resistance", "\(SenkoMotion.dragResistance.formatted()) · finger travel applied past an end stop"),
     ]
     static let motionNames = motionRows.map(\.name)
 
@@ -176,8 +196,10 @@ struct StyleGalleryView: View {
     @FocusState private var findFocused: Bool
     @State private var inPlaceNote: String?
     @State private var inPlaceNotes = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @State private var reduceMotionPreview: Bool?
 
+    private var reduceMotion: Bool { reduceMotionPreview ?? systemReduceMotion }
     private var scheme: ColorScheme { appearance.scheme ?? systemScheme }
     private var size: DynamicTypeSize { Self.sizes[Int(sizeIndex ?? Double(Self.sizes.firstIndex(of: systemSize) ?? 3))] }
 
@@ -249,6 +271,7 @@ struct StyleGalleryView: View {
             .background(SenkoColor.paper.ignoresSafeArea())
             .environment(\.colorScheme, scheme)
             .environment(\.dynamicTypeSize, size)
+            .environment(\.senkoReduceMotionPreview, reduceMotionPreview)
             .senkoNavigationTitle(Text(verbatim: "Style"))
             .toolbar { if !sideRail { ToolbarItem(placement: .topBarTrailing) { appearanceMenu } } }
             // One rail item down: the ✕ of the Settings sheet keeps the first slot.
@@ -396,11 +419,20 @@ struct StyleGalleryView: View {
     }
 
     private var controls: some View {
-        section("controls", "Gallery", caption: "Appearance and text size change only this screen.") {
+        section("controls", "Gallery", caption: "Appearance, text size and Reduce Motion change only this screen.") {
             SenkoSliderRow(key("Text size"), value: Binding(get: { Double(Self.sizes.firstIndex(of: size) ?? 3) },
                                                             set: { sizeIndex = $0 }),
                            in: 0...Double(Self.sizes.count - 1), step: 1,
                            format: { Self.sizeName(Self.sizes[Int($0)]) })
+            Toggle(isOn: Binding(get: { reduceMotion }, set: { reduceMotionPreview = $0 })) {
+                VStack(alignment: .leading, spacing: SenkoSpace.s2) {
+                    Text(verbatim: "Reduce Motion").senkoType(.body).foregroundStyle(SenkoColor.ink)
+                    Text(verbatim: "Previews the Motion section with it on or off.").senkoType(.caption)
+                        .foregroundStyle(SenkoColor.secondary)
+                }
+            }
+            .tint(SenkoColor.ember)
+            .accessibilityIdentifier("style-reduce-motion")
         }
     }
 
@@ -564,7 +596,33 @@ struct StyleGalleryView: View {
                 Button { motionAtEnd.toggle() } label: { label("Play", "play") }
                     .buttonStyle(.senko(.secondary, size: .compact))
                     .accessibilityIdentifier("style-motion-play")
+                Text(verbatim: "Micro animations").senkoType(.headline).foregroundStyle(SenkoColor.ink)
+                    .accessibilityAddTraits(.isHeader).padding(.top, SenkoSpace.s12)
+                ForEach(MicroAnimation.allCases, id: \.rawValue) { pattern in
+                    VStack(alignment: .leading, spacing: SenkoSpace.s6) {
+                        Text(verbatim: pattern.rawValue).senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.ink)
+                        microAnimation(pattern)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, SenkoSpace.s8)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("style-micro-\(pattern)")
+                }
             }
+        }
+    }
+
+    @ViewBuilder private func microAnimation(_ pattern: MicroAnimation) -> some View {
+        switch pattern {
+        case .press: PressSample()
+        case .iconToggle: GlyphSwapSample(style: .toggle, off: ("Star", "star"), on: ("Starred", "star.fill"))
+        case .checkDraws: DrawnCheckSample()
+        case .glyphReplace: GlyphSwapSample(style: .replace, off: ("Send", "arrow.up"), on: ("Stop", "stop.fill"))
+        case .countRolls: RollingCountSample()
+        case .disclosureOpens: RevealSample()
+        case .rowLeaves: RowMotionSample()
+        case .staggeredEntrance: EntranceSample()
+        case .settle: SettleSample()
         }
     }
 
@@ -1036,7 +1094,7 @@ struct StyleGalleryView: View {
             }
         case .SenkoAskPill:
             section("SenkoAskPill", "SenkoAskPill", caption: "Ask Senko at the end of an editor's tab row.") {
-                HStack(spacing: SenkoSpace.s12) {
+                wrapping {
                     SenkoAskPill {}
                     SenkoAskPill(working: true) {}
                 }
@@ -1143,6 +1201,215 @@ struct StyleGalleryShell: View {
     private func slot(_ name: String) -> some View {
         Text(verbatim: name).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: Micro animation samples
+
+/// Holds the look of a primary action, so the press pattern shows on its own.
+private struct PressSample: View {
+    var body: some View {
+        Button {} label: { Label { Text(verbatim: "Press and hold") } icon: { Image(systemName: "hand.tap") } }
+            .buttonStyle(Style())
+    }
+
+    private struct Style: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.onEmber)
+                .padding(.horizontal, SenkoControl.Action.paddingHorizontal)
+                .padding(.vertical, SenkoControl.Action.paddingVertical)
+                .frame(minHeight: SenkoControl.Action.height)
+                .background(SenkoColor.ember, in: RoundedRectangle(cornerRadius: SenkoRadius.xl))
+                .senkoPress(configuration.isPressed)
+        }
+    }
+}
+
+private struct GlyphSwapSample: View {
+    let style: SenkoGlyphSwapStyle
+    let off: (title: String, symbol: String)
+    let on: (title: String, symbol: String)
+    @State private var isOn = false
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            Label { Text(verbatim: isOn ? on.title : off.title) } icon: {
+                SenkoGlyphSwap(isOn: isOn, style: style) {
+                    Image(systemName: off.symbol).senkoIcon(SenkoIconSize.control)
+                } on: {
+                    Image(systemName: on.symbol).senkoIcon(SenkoIconSize.control)
+                }
+            }
+        }
+        .buttonStyle(.senko(.secondary, size: .compact))
+    }
+}
+
+private struct DrawnCheckSample: View {
+    @State private var choice = 0
+
+    var body: some View {
+        VStack(spacing: SenkoSpace.s0) {
+            ForEach(Array(["Warm", "Cool", "Neutral"].enumerated()), id: \.offset) { index, title in
+                Button { choice = index } label: {
+                    HStack(spacing: SenkoSpace.s12) {
+                        Text(verbatim: title).senkoType(.body).foregroundStyle(SenkoColor.ink)
+                        Spacer(minLength: SenkoSpace.s0)
+                        SenkoDrawnCheck(isOn: choice == index)
+                    }
+                    .frame(minHeight: SenkoControl.hitArea)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(choice == index ? .isSelected : [])
+            }
+        }
+    }
+}
+
+private struct RollingCountSample: View {
+    @State private var count = 9
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            SenkoRollingCount(count).senkoType(.headline).foregroundStyle(SenkoColor.onError)
+                .padding(.horizontal, SenkoSpace.s12).padding(.vertical, SenkoSpace.s4)
+                .background(SenkoColor.error, in: Capsule())
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: SenkoSpace.s12) { buttons }
+                VStack(alignment: .leading, spacing: SenkoSpace.s0) { buttons }
+            }
+        }
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button { count = max(count - 1, 0) } label: { Label { Text(verbatim: "Fewer") } icon: { Image(systemName: "minus") } }
+            .buttonStyle(.senko(.secondary, size: .compact))
+        Button { count += 1 } label: { Label { Text(verbatim: "More") } icon: { Image(systemName: "plus") } }
+            .buttonStyle(.senko(.secondary, size: .compact))
+    }
+}
+
+private struct RevealSample: View {
+    @State private var isOpen = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s0) {
+            Button { isOpen.toggle() } label: {
+                HStack(spacing: SenkoSpace.s8) {
+                    SenkoDisclosureChevron(isOpen: isOpen)
+                    Text(verbatim: "Steps").senkoType(.body).foregroundStyle(SenkoColor.ink)
+                    Spacer(minLength: SenkoSpace.s0)
+                }
+                .frame(minHeight: SenkoControl.hitArea)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(Text(verbatim: isOpen ? "Expanded" : "Collapsed"))
+            SenkoReveal(isOpen: isOpen) {
+                ForEach(["Read the notes", "Draft the page", "Check the links"], id: \.self) { step in
+                    Text(verbatim: step).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, SenkoSpace.s8)
+                }
+            }
+            Text(verbatim: "The row below moves with it.").senkoType(.body).foregroundStyle(SenkoColor.ink)
+                .padding(.vertical, SenkoSpace.s8)
+        }
+    }
+}
+
+private struct RowMotionSample: View {
+    @Environment(\.senkoReduceMotion) private var reduceMotion
+    private static let all = ["Trip planner", "Reading list", "Recipes"]
+    @State private var rows = Self.all
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s0) {
+            ForEach(rows, id: \.self) { row in
+                HStack(spacing: SenkoSpace.s12) {
+                    Text(verbatim: row).senkoType(.body).foregroundStyle(SenkoColor.ink)
+                    Spacer(minLength: SenkoSpace.s0)
+                    SenkoIconButton("trash", label: LocalizedStringKey("Delete \(row)" as String), tone: .error) {
+                        withSenkoRowChange(reduceMotion: reduceMotion) { rows.removeAll { $0 == row } }
+                    }
+                }
+                .senkoRowTransition()
+            }
+            Button { withSenkoRowChange(reduceMotion: reduceMotion) { rows = Self.all } } label: {
+                Label { Text(verbatim: "Put back") } icon: { Image(systemName: "arrow.uturn.backward") }
+            }
+            .buttonStyle(.senko(.secondary, size: .compact))
+        }
+    }
+}
+
+private struct EntranceSample: View {
+    @State private var entrance = SenkoEntrance()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s8) {
+            HStack(spacing: SenkoSpace.s8) {
+                ForEach(0..<4, id: \.self) { order in
+                    Image(systemName: ["doc.text", "tablecells", "photo", "film"][order])
+                        .senkoIcon(SenkoIconSize.large).foregroundStyle(SenkoColor.ink)
+                        .frame(width: SenkoControl.hitArea + SenkoSpace.s16, height: SenkoControl.hitArea + SenkoSpace.s16)
+                        .senkoCard()
+                        .senkoEntrance(order: order, in: entrance)
+                }
+            }
+            // New tiles for a new entrance: each keeps its own arrival.
+            .id(ObjectIdentifier(entrance))
+            .accessibilityHidden(true)
+            Button { entrance = SenkoEntrance() } label: {
+                Label { Text(verbatim: "Replay") } icon: { Image(systemName: "arrow.clockwise") }
+            }
+            .buttonStyle(.senko(.secondary, size: .compact))
+        }
+    }
+}
+
+/// A handle that rests at either end of its track, resists past them and springs to the stop its release heads for.
+private struct SettleSample: View {
+    @Environment(\.senkoReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
+    @State private var position: CGFloat = 0
+    /// Where the handle was when the drag began.
+    @State private var start: CGFloat?
+
+    private let travel = SenkoControl.hitArea * 3
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Capsule().fill(SenkoColor.raised).frame(width: travel + SenkoControl.hitArea, height: SenkoControl.Slider.drawnTrack)
+            Image(systemName: "arrow.left.and.right").senkoIcon(SenkoIconSize.control).foregroundStyle(SenkoColor.onEmber)
+                .frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+                .background(SenkoColor.ember, in: Circle())
+                .offset(x: position)
+                .gesture(drag)
+                .accessibilityLabel(Text(verbatim: "Handle"))
+                .accessibilityIdentifier("style-settle-handle")
+        }
+        // Room for the drag past either end.
+        .padding(.horizontal, SenkoSpace.s24)
+    }
+
+    private var drag: some Gesture {
+        DragGesture(coordinateSpace: .global)
+            .onChanged { value in
+                let from = start ?? position
+                start = from
+                position = SenkoSettle.resisted(from + readingDelta(value.translation.width, in: layoutDirection), in: 0...travel)
+            }
+            .onEnded { value in
+                start = nil
+                let velocity = readingDelta(value.velocity.width, in: layoutDirection)
+                let target = SenkoSettle.target(position: position, velocity: velocity, stops: [0, travel])
+                withAnimation(SenkoSettle.animation(velocity: velocity, distance: target - position, reduceMotion: reduceMotion)) {
+                    position = target
+                }
+            }
     }
 }
 #endif

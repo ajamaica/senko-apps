@@ -300,7 +300,8 @@ private fun runningSweep(): State<Float> =
     rememberInfiniteTransition(label = "toolPillShimmer").animateFloat(
         initialValue = -1f,
         targetValue = 2f,
-        // Not a token: the period of a steady loop, linear so the band never pauses. Callers skip it under reduced motion.
+        // Linear so the band never pauses. Callers skip it under reduced motion.
+        // style: exception (Motion: the tool pill's shimmer loops while the tool runs; 2.8 s is the loop's period)
         animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2800, easing = LinearEasing)),
         label = "toolPillShimmerTranslate",
     )

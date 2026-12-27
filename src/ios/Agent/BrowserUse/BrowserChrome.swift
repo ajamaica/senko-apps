@@ -262,7 +262,8 @@ struct AskSenkoWorkingRing: View {
                     .stroke(SenkoColor.ember, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                     .padding(lineWidth / 2)
                     .rotationEffect(.degrees(turning ? 360 : 0))
-                    // A spinner: a linear loop, shown only without Reduce Motion (the branch above).
+                    // Shown only without Reduce Motion (the branch above).
+                    // style: exception (Motion: a spinner's linear loop, one turn a second while Senko works)
                     .animation(.linear(duration: 1).repeatForever(autoreverses: false), value: turning)
                     .onAppear { turning = true }
             }

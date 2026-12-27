@@ -1262,9 +1262,9 @@ struct SenkoHistoryDrawer<Content: View>: View {
     }
 
     private func settle() {
-        // A spring on purpose, outside the motion tokens: the drawer follows the finger and this settle takes
+        // The settle spring, not an eased token: the drawer follows the finger and this settle takes
         // over from the drag on release, so it has to carry on from the hand's movement.
-        withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.86), completionCriteria: .removed) {
+        withAnimation(reduceMotion ? nil : SenkoMotion.settle, completionCriteria: .removed) {
             progress = isExpanded ? 1 : 0
             dragOffset = 0
         } completion: {

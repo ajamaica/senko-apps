@@ -166,6 +166,7 @@ private fun IdentityDrawing(kind: Int, delayMs: Long, modifier: Modifier) {
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) progress.snapTo(1f)
         // Linear on purpose: each step of the drawing eases itself (SenkoMotion.step) inside this one steady pass.
+        // style: exception (Motion: one pass of an onboarding example, linear at EXAMPLE_PASS)
         else { delay(delayMs); progress.animateTo(1f, tween(com.usesenko.app.ui.theme.SenkoMotion.EXAMPLE_PASS, easing = LinearEasing)) }
     }
     Canvas(modifier) {

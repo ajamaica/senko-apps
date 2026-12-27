@@ -960,6 +960,181 @@ class FollowupRules(unittest.TestCase):
         self.assertRegex(out, r"shrink:\s+ios 1,\s+android 0")
         self.assertRegex(out, r"icon-size:\s+ios 1,\s+android 1")
 
+    # 5. Raw motion values
+    def motion_lines(self, rel, text):
+        """The 1-based lines of the motion findings in a fixture."""
+        self.write(rel, text)
+        prefix, lines = f"{rel}:", []
+        for row in self.run_check().stdout.splitlines():
+            if row.startswith(prefix) and ": motion: " in row:
+                lines.append(int(row[len(prefix):].split(":")[0]))
+        return lines
+
+    def test_motion_swift_animation_is_flagged(self):
+        for text in ("withAnimation(.easeOut(duration: 0.2)) { open = true }", "withAnimation(.spring()) { open = true }",
+                     "withAnimation(.easeInOut) { open = true }", "withAnimation(.linear) { open = true }",
+                     "withAnimation(reduceMotion ? nil : .snappy) { open = true }",
+                     "withAnimation(Animation.bouncy(duration: 0.3)) { open = true }",
+                     "x.animation(.interpolatingSpring(stiffness: 80, damping: 9), value: open)",
+                     "x.animation(.smooth, value: open)", "x.animation(.easeIn(duration: SenkoMotion.quick), value: open)",
+                     "x.animation(makeCurve(duration: 0.4), value: open)",
+                     "x.transition(.opacity.animation(.easeOut(duration: 0.2)))"):
+            self.assert_flags(IOS, 2, "motion", text)
+
+    def test_motion_swift_first_argument_is_read_across_lines(self):
+        text = "x.animation(reduceMotion ? nil\n    : .easeInOut(duration: 0.5),\n    value: open)\n"
+        self.assertEqual(self.motion_lines(IOS, text), [2])
+        for marked in ("// style: exception (Motion: the dots pulse while a chat loads)\n" + text,
+                       text.replace("\n    :", "\n    // style: exception (Motion: the dots pulse while a chat loads)\n    :")):
+            self.assert_clean(IOS, marked)
+
+    def test_motion_swift_allowed_shapes(self):
+        self.assert_clean(IOS, "withSenkoAnimation(.quick) { open = true }\nwithAnimation(.senko(.standard)) { open = true }\n"
+                               "withAnimation(Animation.senko(.standard).delay(0.05)) { open = true }\n"
+                               "withAnimation(reduceMotion ? nil : SenkoMotion.settle) { open = true }\n"
+                               "x.animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: open)\n"
+                               "x.animation(SenkoMotion.ease(SenkoMotion.entrance).delay(0.08), value: open)\n"
+                               "x.senkoAnimation(.quick, value: open)\nwithSenkoRowChange { rows.remove(at: 0) }\n"
+                               "TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in }\n"
+                               "withAnimation { open = true }\nx.animation(curve, value: kind == .linear)\n"
+                               "let kind = Series.linear\nSenkoPassingNote.show(a, duration: .seconds(4))\n"
+                               "// withAnimation(.easeOut(duration: 0.2))\nlet t = \".animation(.spring())\"\n")
+
+    def test_motion_uiview_animate(self):
+        self.assert_flags(IOS, 2, "motion", "UIView.animate(withDuration: 0.25) { view.alpha = 1 }")
+        self.assertEqual(self.motion_lines(IOS, "UIView.animate(\n    withDuration: 0.25, delay: 0) { view.alpha = 1 }\n"), [2])
+        self.assert_clean(IOS, "UIView.animate(withDuration: token.duration) { view.alpha = 1 }\n"
+                               "SenkoMotion.animate(.quick) { view.alpha = 1 }\n")
+
+    def test_motion_core_animation(self):
+        for kind in ("CABasicAnimation", "CASpringAnimation"):
+            self.assertEqual(self.motion_lines(IOS, f"func run() {{\n    let ants = {kind}(keyPath: \"a\")\n"
+                                                    "    ants.toValue = 8\n    ants.duration = 0.6\n}\n"), [4])
+        # A token duration, another object's duration, and another body's variable of the same name.
+        self.assert_clean(IOS, "func run() {\n    let ants = CABasicAnimation(keyPath: \"a\")\n"
+                               "    ants.duration = SenkoMotion.standard\n    player.duration = 5\n}\n"
+                               "func other() {\n    ants.duration = 0.6\n}\n")
+        self.assert_clean(IOS, "func run() {\n    let ants = CABasicAnimation(keyPath: \"a\")\n"
+                               "    // style: exception (Motion: the ants march while a copy is marked)\n    ants.duration = 0.6\n}\n")
+
+    def test_motion_kotlin_spec_is_flagged(self):
+        for text in ("x.animateTo(1f, tween(300))", "val s = spring<Float>(dampingRatio = 0.8f)", "val s = keyframes { }",
+                     "val s = keyframes<Float> {", "val s = repeatable(3, SenkoMotion.tween(120))",
+                     "val s = infiniteRepeatable(SenkoMotion.tween(120))",
+                     "x.animateTo(1f, androidx.compose.animation.core.tween(300))"):
+            self.assert_flags(KT, 2, "motion", text)
+
+    def test_motion_number_passed_to_an_entry_point_is_flagged(self):
+        for text in ("x.animateTo(1f, SenkoMotion.tween(300))", "x.animateTo(1f, SenkoMotion.tween<Float>(300, 40))",
+                     "x.animateTo(1f, com.usesenko.app.ui.theme.SenkoMotion.tween(0))",
+                     "x.animateTo(1f, SenkoMotion.tween(delayMillis = 40, durationMillis = 1_200))",
+                     "x.animateTo(1f, SenkoMotion.spec(300, reduceMotion))", "val a = SenkoMotion.fadeIn(90)",
+                     "val a = SenkoMotion.fadeOut(durationMillis = 90)",
+                     "val a = SenkoMotion.enter(reduceMotion, 200) { slideInVertically() }",
+                     "val a = SenkoMotion.exit(reduceMotion, durationMillis = 200) { slideOutVertically() }",
+                     "val a by animateFloatAsState(1f, senkoSpec(300))", "val a = senkoSpec<Float>(2 * 150)"):
+            self.assert_flags(KT, 2, "motion", text)
+        for text in ("x.animation(SenkoMotion.ease(0.3), value: open)", "let a = SenkoMotion.ease(.3).delay(0.1)"):
+            self.assert_flags(IOS, 2, "motion", text)
+        self.write(IOS, "let a = 1\n")
+        self.assertEqual(self.motion_lines(KT, "val a = SenkoMotion.tween<Float>(\n    300,\n)\n"), [2])
+        self.assert_clean(KT, "// style: exception (Motion: the hint is there at once)\nval a = SenkoMotion.tween<Float>(\n    300,\n)\n")
+
+    def test_motion_named_duration_passed_to_an_entry_point_is_allowed(self):
+        self.assert_clean(KT, "x.animateTo(1f, SenkoMotion.tween(SenkoMotion.QUICK, 40))\n"
+                              "x.animateTo(1f, SenkoMotion.tween(SenkoMotion.STANDARD * 3 / 4, delayMillis = 40))\n"
+                              "x.animateTo(1f, SenkoMotion.tween(if (reduceMotion) 0 else SenkoMotion.STANDARD))\n"
+                              "x.animateTo(1f, SenkoMotion.spec(SenkoMotion.exitOf(SenkoMotion.QUICK), reduceMotion, 40))\n"
+                              "val a = SenkoMotion.fadeIn() + SenkoMotion.fadeOut(motion)\n"
+                              "val b = SenkoMotion.enter(reduceMotion, SenkoMotion.QUICK) { slideInVertically { 8 } }\n"
+                              "val c = SenkoMotion.exit(reduceMotion) { slideOutVertically { 8 } }\n"
+                              "val d by animateFloatAsState(1f, senkoSpec())\n// senkoSpec(300)\n"
+                              "val e = SenkoMotion.step(progress, 0.2f, 0.6f)\n")
+        self.assert_clean(IOS, "x.animation(SenkoMotion.ease(SenkoMotion.standard * 0.5).delay(0.08), value: open)\n"
+                               "let a = SenkoMotion.ease(token.duration)\nlet b = SenkoMotion.step(progress, 0.2, 0.6)\n")
+
+    def test_motion_snap_is_allowed(self):
+        self.assert_clean(KT, "import androidx.compose.animation.core.snap\nval s = if (on) snap() else senkoSpec()\n"
+                              "x.animateTo(1f, androidx.compose.animation.core.snap())\n")
+
+    def test_motion_kotlin_allowed_shapes(self):
+        self.assert_clean(KT, "import androidx.compose.animation.core.tween\n"
+                              "x.animateTo(1f, SenkoMotion.tween(SenkoMotion.QUICK))\n"
+                              "x.animateTo(1f, com.usesenko.app.ui.theme.SenkoMotion.tween(SenkoMotion.QUICK))\n"
+                              "val a by animateFloatAsState(1f, senkoSpec(SenkoMotion.QUICK))\n"
+                              "x.animateTo(1f, SenkoMotion.settleSpec(reduceMotion))\n"
+                              "x.animateTo(1f, SenkoMotion.spec(SenkoMotion.QUICK, reduceMotion))\n"
+                              "fun snap(line: Int): Int = line\nval b = snap(4)\nval c = VideoTimelineMath.snap(raw)\n"
+                              "val d = between(1, 2)\n// tween(300)\nval e = \"spring()\"\n")
+
+    def test_motion_hand_written_press_scale_swift(self):
+        for text in ("configuration.label.scaleEffect(configuration.isPressed ? 0.9 : 1)",
+                     "x.scaleEffect(isPressed ? 0.97 : 1)"):
+            self.assert_flags(IOS, 2, "motion", text)
+            self.assertIn("use senkoPress", self.run_check().stdout)
+        self.assert_clean(IOS, "configuration.label.senkoPress(configuration.isPressed)\nx.scaleEffect(open ? 1 : 0.9)\n"
+                               "x.opacity(configuration.isPressed ? 0.6 : 1)\n")
+
+    PRESS = ("@Composable\nfun Tile() {\n    val pressed by source.collectIsPressedAsState()\n"
+             "    val size by animateFloatAsState(\n        if (pressed) 0.9f else 1f, senkoSpec(SenkoMotion.QUICK))\n")
+
+    def test_motion_hand_written_press_scale_kotlin(self):
+        for line in ("Box(Modifier.graphicsLayer { scaleX = size; scaleY = size })", "Box(Modifier.scale(size))",
+                     "Box(Modifier.graphicsLayer(scaleX = size))", "Box(Modifier.scale(if (pressed) 0.9f else 1f))"):
+            self.assertEqual(self.motion_lines(KT, self.PRESS + f"    {line}\n}}\n"), [6], line)
+            self.assertIn("use senkoPress", self.run_check().stdout)
+        self.assertEqual(self.motion_lines(KT, "fun Tile() {\n    val pressed = source.collectIsPressedAsState()\n"
+                                               "    Box(Modifier.graphicsLayer {\n        scaleX = if (pressed.value) 0.9f else 1f\n"
+                                               "    })\n}\n"), [3])
+
+    def test_motion_press_scale_kotlin_allowed_shapes(self):
+        # Pressed drives something other than a scale, the scale follows something else, or another function's `size`.
+        self.assert_clean(KT, self.PRESS + "    Box(Modifier.graphicsLayer { scaleX = zoom; scaleY = zoom })\n"
+                                           "    Box(Modifier.graphicsLayer { alpha = if (pressed) 0.6f else 1f })\n}\n"
+                                           "fun Other() {\n    Box(Modifier.scale(size))\n}\n")
+        self.assert_clean(KT, "fun Tile() {\n    Box(Modifier.senkoPress(source))\n}\n")
+
+    def test_motion_marker(self):
+        marker = "// style: exception (Motion: spinner turns while a request runs)"
+        self.write(KT, f"{marker}\nval s = infiniteRepeatable(SenkoMotion.tween(800))\n")
+        self.write(IOS, f"x.animation(.linear(duration: 1), value: on) {marker}\n")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("exceptions by class: Motion 2\n", result.stdout)
+        self.write(IOS, "let a = 1\n")
+        self.write(KT, "// style: exception (Motion: )\nval s = tween(800)\n")
+        out = self.run_check().stdout
+        self.assertIn(f"{KT}:1: bad-marker:", out)
+        self.assertIn(f"{KT}:2: motion:", out)
+
+    def test_motion_exempt_files(self):
+        listed = (SCRIPT.parent / "style-files.txt").read_text(encoding="utf-8")
+        self.write("scripts/style/style-files.txt", listed)
+        self.write("src/ios/SenkoShell/Motion/x.swift", "x.animation(.easeOut(duration: 0.2), value: on)\n")
+        self.write(f"{APP}/ui/theme/SenkoPress.kt", "val s = tween(120)\n")
+        self.write("src/ios/SenkoTests/MotionTests.swift", "x.animation(.easeOut(duration: 0.2), value: on)\n")
+        result = self.run_check()
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.write("src/ios/SenkoShell/Other/x.swift", "x.animation(.easeOut(duration: 0.2), value: on)\n")
+        self.assertIn("src/ios/SenkoShell/Other/x.swift:1: motion:", self.run_check().stdout)
+
+    def test_motion_and_style_compositions(self):
+        self.style_files()
+        self.write("scripts/style/style-files.txt", "src/ios/SenkoStyle/Components/**\nsrc/ios/SenkoShell/Motion/**\n")
+        self.write("src/ios/SenkoStyle/Components/SenkoCard.swift", "struct SenkoCard: View {\n}\n")
+        self.write("src/ios/SenkoShell/Motion/SenkoPress.swift", "extension View {\n    func senkoPress() {}\n}\n")
+        head = "// style: exception (Style composition: composes the card)\nstruct RowButton: View {\n"
+        self.write(IOS, head + "    var body: some View { SenkoCard().animation(.easeOut(duration: 0.2), value: on) }\n}\n")
+        self.assertIn("Style composition body has a raw value (motion on line 3)", self.run_check().stdout)
+        # A motion helper is not a component, as on Android, where the helpers sit in the theme folder.
+        self.write(IOS, head + "    var body: some View { Text(a).senkoPress() }\n}\n")
+        self.assertIn("uses no Senko Style component", self.run_check().stdout)
+
+    def test_motion_is_in_the_summary(self):
+        self.write(IOS, "x.animation(.spring(), value: on)\n")
+        self.write(KT, "val s = tween(300)\n")
+        self.assertRegex(self.run_check("--summary").stdout, r"motion:\s+ios 1,\s+android 1")
+
 
 if __name__ == "__main__":
     unittest.main()

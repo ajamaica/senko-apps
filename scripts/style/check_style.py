@@ -54,12 +54,21 @@ Rules:
                SenkoRowSymbol( with a number in size:/base:/upTo:/width:. A marker on the call's first line or the
                size's line excuses it.
   shrink       iOS minimumScaleFactor( / minimumScaleFactor = outside the style files (use .senkoFit(_:)).
+  motion       a raw motion value outside the style files (use the SenkoMotion tokens and helpers). Swift, read across
+               lines: withAnimation( or .animation( whose first argument holds a spring, .bouncy/.snappy/.smooth, a
+               .linear/.easeIn/.easeOut/.easeInOut/.timingCurve curve or `duration: <n>`; UIView.animate(withDuration:
+               <n>; `<x>.duration = <n>` where <x> is a CABasicAnimation or CASpringAnimation of the same body;
+               SenkoMotion.ease(<n>). Kotlin: tween(, spring(, keyframes, repeatable( and infiniteRepeatable(, unless
+               reached through SenkoMotion; and <n> as the duration of SenkoMotion.tween/spec/fadeIn/fadeOut/enter/exit(
+               or senkoSpec(. Both: a scale driven by a pressed state
+               (scaleEffect( on a line naming isPressed; graphicsLayer or scale( reading a value that comes from
+               collectIsPressedAsState): use senkoPress. A marker on the call's first line or the value's line excuses it.
   bad-marker   an exception marker whose class is not one of EXCEPTION_CLASSES (the spec's table), whose reason is
                empty, or that does not parse; a Style composition marker that is not directly above a declaration,
                whose declaration's body uses no Senko Style component (a name starting with Senko/senko declared in a
                style file other than tokens and theme; or, one level, a same-file declaration with a valid Style
                composition marker), or whose body holds a raw value (colour, font, radius, border, raw-control,
-               icon-size, shrink or off-scale padding) that no valid marker of another class excuses (markers never excuse padding, so an
+               icon-size, shrink, motion or off-scale padding) that no valid marker of another class excuses (markers never excuse padding, so an
                off-scale padding always voids it). A bad marker excuses nothing.
 System chrome is not flagged: ModalBottomSheet, Switch, Scaffold/TopAppBar, the system date picker; iOS Toggle,
 Picker, Menu, .alert and .sheet.
@@ -71,6 +80,7 @@ ends with the per-class totals). A declaration's body is found by indentation. G
 `colour` rule only.
 """
 import argparse
+from bisect import bisect_right
 import os
 from pathlib import Path
 import re
@@ -86,7 +96,8 @@ ANDROID_MAIN = "src/android/app/src/main/"
 # Surfaces the spec leaves out of 1.0: the sweep's list (widgets and Live Activities, share extensions, the
 # Android widget providers). The App Clip stays in scope, as in the sweep.
 OUT_OF_SCOPE = NOT_IN_1_0
-RULES = ("colour", "font", "radius", "border", "declare", "raw-control", "icon-size", "shrink", "bad-marker")
+RULES = ("colour", "font", "radius", "border", "declare", "raw-control", "icon-size", "shrink", "motion",
+         "bad-marker")
 SPACE_SCALE = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 32}
 
 # The named exception classes: exactly the table under "Named exception classes" in docs/design/senko-style.md (a
@@ -103,6 +114,7 @@ EXCEPTION_CLASSES = (
     "System alerts, menus and lists",
     "Settings platform metrics (tokens)",
     "Duo rail glyph (`icon.rail`)",
+    "Motion",
 )
 COMPOSITION = "Style composition"
 # Android menu rows are SenkoMenuItem: no class excuses a raw DropdownMenuItem (the system class did until the
@@ -241,25 +253,20 @@ def top_args(text: str, start: int) -> list:
     return args
 
 
-def glyph_size_hits(codes: list, swift: bool) -> list:
-    """(line, call line, reason) for each raw glyph size; lines are 0-based. One finding per size argument or
-    modifier (its first literal)."""
+def join_lines(codes: list):
+    """(text, line_of): the code lines as one text, and the 0-based line of an offset in it."""
     text = "\n".join(c or "" for c in codes)
     starts, offset = [], 0
     for c in codes:
         starts.append(offset)
         offset += len(c or "") + 1
+    return text, lambda pos: bisect_right(starts, pos) - 1
 
-    def line_of(pos):
-        lo, hi = 0, len(starts) - 1
-        while lo < hi:
-            mid = (lo + hi + 1) // 2
-            if starts[mid] <= pos:
-                lo = mid
-            else:
-                hi = mid - 1
-        return lo
 
+def glyph_size_hits(codes: list, swift: bool) -> list:
+    """(line, call line, reason) for each raw glyph size; lines are 0-based. One finding per size argument or
+    modifier (its first literal)."""
+    text, line_of = join_lines(codes)
     hits, seen = [], set()
     for call in (SWIFT_GLYPH_CALL if swift else KT_GLYPH_CALL).finditer(text):
         head = text[text.rfind("\n", 0, call.start()) + 1:call.start()]
@@ -291,6 +298,124 @@ def glyph_size_hits(codes: list, swift: bool) -> list:
                 seen.add(pos)
                 token = "SenkoMarkSize/SenkoGlyphColumn/SenkoIconSize" if swift else "SenkoIconSize"
                 hits.append((line_of(pos), line_of(call.start()), f"{name} size {' '.join(shown.split())}: use a {token} token"))
+    return hits
+
+
+# Raw motion values (`motion`), read across lines. Swift: a curve, a spring or a numeric duration in the first argument
+# of `withAnimation(`/`.animation(` (`SenkoMotion.` and `.senko(` never match), a numeric `UIView.animate` duration,
+# and a numeric duration set on a CABasicAnimation or CASpringAnimation held in a variable. Kotlin: Compose's animation
+# specs, bare or with their package; `snap` is allowed, as it carries no duration, curve or spring. Both: a duration
+# written as a number in a call of a Senko entry point. An animation held in a variable or built by a helper elsewhere
+# is not read.
+SWIFT_ANIMATE_CALL = re.compile(r"(?:\bwithAnimation|\.animation)\s*\(")
+SWIFT_RAW_CURVE = re.compile(r"(?:\bAnimation|(?<![\w)\]]))\.(?:spring|interpolatingSpring|interactiveSpring|bouncy|snappy|"
+                             r"smooth|linear|easeInOut|easeIn|easeOut|timingCurve)\b|\bduration:\s*\.?[0-9]")
+SWIFT_UIVIEW_ANIMATE = re.compile(r"\bUIView\.animate\(\s*(withDuration:\s*\.?[0-9])")
+SWIFT_CA_ANIMATION = re.compile(r"\b(\w+)\s*(?::[^=\n]*)?=\s*CA(?:Basic|Spring)Animation\s*\(")
+KT_SPEC = re.compile(r"(?:(?<![\w.])|(?<=animation\.core\.))(tween|spring|keyframes(?:WithSpline)?|repeatable|"
+                     r"infiniteRepeatable)\s*(?:<[^<>()]*>\s*)?[({]")
+SWIFT_MOTION_ENTRY = re.compile(r"\bSenkoMotion\s*\.\s*(ease)\s*\(")
+KT_MOTION_ENTRY = re.compile(r"(?:\bSenkoMotion\s*\.\s*(tween|spec|fadeIn|fadeOut|enter|exit)|\b(senkoSpec))\s*"
+                             r"(?:<[^()\n]*>\s*)?\(")
+KT_DURATION_NAME = re.compile(r"\s*durationMillis\s*=")
+# An argument made of numbers alone (`300`, `0.3`, `2 * 150`); one that names anything is not read further.
+NUMBER_ONLY = re.compile(r"(?=.*\d)[\s\d._()*/+\-fFL]+", re.S)
+# A scale driven by a pressed state: Swift reads one line; Kotlin follows the pressed value through the `val`s of the
+# body it is read in, up to a `graphicsLayer` or `scale(`.
+SWIFT_PRESS_SCALE = re.compile(r"\bscaleEffect\(.*\bisPressed\b|\bisPressed\b.*\bscaleEffect\(")
+KT_PRESSED = "collectIsPressedAsState"
+KT_VAL = re.compile(r"\bval\s+(\w+)[^\n=]*?(?:\bby\b|=)")
+KT_SCALE_CALL = re.compile(r"(?<!\w)(graphicsLayer|scale)\s*([({])")
+KT_LAYER_SCALE = re.compile(r"\bscale[XY]\b")
+MOTION_TOKEN = "use a SenkoMotion token or helper"
+MOTION_PRESS = "press scale written by hand: use senkoPress"
+
+
+def scope_end(codes: list, index: int) -> int:
+    """The last line of the block that lines[index] sits in, by indentation."""
+    indent = len(codes[index]) - len(codes[index].lstrip())
+    for j in range(index + 1, len(codes)):
+        if codes[j] and codes[j].strip() and len(codes[j]) - len(codes[j].lstrip()) < indent:
+            return j - 1
+    return len(codes) - 1
+
+
+def bracket_end(text: str, start: int, stop_at_newline: bool = False) -> int:
+    """The offset where the bracket opened just before start closes; with stop_at_newline, the end of the statement
+    at start: its first line end outside any bracket."""
+    depth = 0 if stop_at_newline else 1
+    for i in range(start, len(text)):
+        ch = text[i]
+        depth += 1 if ch in "([{" else -1 if ch in ")]}" else 0
+        if (stop_at_newline and (depth < 0 or (ch == "\n" and depth == 0))) or (not stop_at_newline and depth == 0):
+            return i
+    return len(text)
+
+
+def kt_press_scale_hits(codes: list) -> list:
+    """The 0-based (line, call line) of each scale that follows a collectIsPressedAsState value."""
+    hits = set()
+    for i, code in enumerate(codes):
+        if not code or not re.search(r"\b" + KT_PRESSED + r"\b", code) or code.lstrip().startswith("import "):
+            continue
+        text, line_of = join_lines(codes[i:scope_end(codes, i) + 1])
+        pressed = {KT_PRESSED}
+        for val in KT_VAL.finditer(text):
+            if pressed & set(IDENT.findall(text[val.end():bracket_end(text, val.end(), stop_at_newline=True)])):
+                pressed.add(val.group(1))
+        for call in KT_SCALE_CALL.finditer(text):
+            body = text[call.end():bracket_end(text, call.end())]
+            if pressed & set(IDENT.findall(body)) and (call.group(1) == "scale" or KT_LAYER_SCALE.search(body)):
+                hits.add(i + line_of(call.start()))
+    return sorted((line, line) for line in hits)
+
+
+def entry_duration_hits(text: str, line_of, swift: bool) -> list:
+    """(call offset, line, call line, reason) for each number passed as the duration of a Senko motion entry point."""
+    hits = []
+    for call in (SWIFT_MOTION_ENTRY if swift else KT_MOTION_ENTRY).finditer(text):
+        name = call.group(1) or call.group(2)
+        position = 1 if name in ("enter", "exit") else 0  # reduceMotion comes first there
+        for index, (at, arg) in enumerate(top_args(text, call.end())):
+            named = None if swift else KT_DURATION_NAME.match(arg)
+            value = arg[named.end():] if named else arg
+            if (named or index == position) and NUMBER_ONLY.fullmatch(value):
+                start = at + len(arg) - len(value.lstrip())
+                hits.append((call.start(), line_of(start), line_of(call.start()),
+                             f"{name} {' '.join(value.split())}: {MOTION_TOKEN}"))
+    return hits
+
+
+def motion_hits(codes: list, swift: bool) -> list:
+    """(line, call line, reason) for each raw motion value; lines are 0-based. One finding per call."""
+    text, line_of = join_lines(codes)
+    hits = []
+    if not swift:
+        spans = []  # a number inside a raw spec (the pass of a loop) belongs to that spec's finding
+        for spec in KT_SPEC.finditer(text):
+            head = text[text.rfind("\n", 0, spec.start()) + 1:spec.start()]
+            if DECLARED_BEFORE.search(head):
+                continue
+            spans.append((spec.start(), bracket_end(text, spec.end())))
+            hits.append((line_of(spec.start()), line_of(spec.start()), f"{spec.group(1)}: {MOTION_TOKEN}"))
+        hits += [hit for at, *hit in entry_duration_hits(text, line_of, swift) if not any(a < at < b for a, b in spans)]
+        return hits + [(line, call_line, MOTION_PRESS) for line, call_line in kt_press_scale_hits(codes)]
+    hits += [hit for _, *hit in entry_duration_hits(text, line_of, swift)]
+    for call in SWIFT_ANIMATE_CALL.finditer(text):
+        at, first = top_args(text, call.end())[0]
+        raw = SWIFT_RAW_CURVE.search(first)
+        if raw:
+            hits.append((line_of(at + raw.start()), line_of(call.start()), f"{raw.group(0)}: {MOTION_TOKEN}"))
+    for call in SWIFT_UIVIEW_ANIMATE.finditer(text):
+        hits.append((line_of(call.start(1)), line_of(call.start()), f"UIView.animate {call.group(1)}: {MOTION_TOKEN}"))
+    for i, code in enumerate(codes):
+        made = SWIFT_CA_ANIMATION.search(code or "")
+        if made:
+            duration = re.compile(r"\b" + made.group(1) + r"\.duration\s*=\s*\.?[0-9]")
+            hits += [(j, i, f"{made.group(1)}.duration: {MOTION_TOKEN}") for j in range(i, scope_end(codes, i) + 1)
+                     if duration.search(codes[j] or "")]
+        if code and SWIFT_PRESS_SCALE.search(code):
+            hits.append((i, i, MOTION_PRESS))
     return hits
 
 
@@ -330,10 +455,10 @@ KOTLIN_DECL = re.compile(_DECL_HEAD + r"(?:fun|class|object|interface)\s+(?:<[^>
 # Names a Style component file declares; those starting with Senko/senko are the components a composition may use.
 SWIFT_NAMES = re.compile(r"\b(?:struct|class|enum|actor|protocol|func|var|let|case|typealias)\s+(\w+)")
 KOTLIN_NAMES = re.compile(r"\b(?:fun|class|object|interface|val|var|typealias)\s+(?:<[^>]*>\s*)?(?:[\w.]+\.)?(\w+)")
-TOKEN_FILES = ("src/ios/SenkoStyle/Tokens/", "/ui/theme/")
+TOKEN_FILES = ("src/ios/SenkoStyle/Tokens/", "src/ios/SenkoShell/Motion/", "/ui/theme/")
 IDENT = re.compile(r"\b[A-Za-z_]\w*\b")
 # Rules whose hits are raw values: a Style composition or an allowlisted name may hold none of them.
-RAW_RULES = {"colour", "font", "radius", "border", "raw-control", "icon-size", "shrink", "padding"}
+RAW_RULES = {"colour", "font", "radius", "border", "raw-control", "icon-size", "shrink", "motion", "padding"}
 KT_SHAPE_CALL = re.compile(r"\b(?:RoundedCornerShape|CornerSize)\(")
 KT_SHAPE_NUMBER = re.compile(r"(?<![\w.])([0-9]+(?:\.[0-9]+)?)(f?)(\s*\.dp\b)?")
 HEX_STRING_CALL = re.compile(_COLOUR_CALL + _HEX_STRING + r"|\bparseColor\(\s*" + _HEX_STRING + r"|\bhex:\s*" + _HEX_STRING)
@@ -630,12 +755,13 @@ def check_lines(rel: str, lines: list, swift: bool, colour_excused: bool, compon
         for i in {i for i, _ in drop}:
             hits[i] = [h for k, h in enumerate(hits[i]) if (i, k) not in drop]
 
-    # A glyph size read across lines is excused by a marker on its own line or on the line where its call starts.
+    # A value read across lines is excused by a marker on its own line or on the line where its call starts.
     reach = {}  # (line, position in hits) -> the call's first line
-    for line, call_line, reason in glyph_size_hits(codes, swift):
-        if call_line != line:
-            reach[(line, len(hits[line]))] = call_line
-        hits[line].append(("icon-size", reason))
+    for rule, across in (("icon-size", glyph_size_hits(codes, swift)), ("motion", motion_hits(codes, swift))):
+        for line, call_line, reason in across:
+            if call_line != line:
+                reach[(line, len(hits[line]))] = call_line
+            hits[line].append((rule, reason))
 
     def excusing(markers_by_line, j, k, rule, reason):
         """The class of the valid marker that excuses hit k on line j, or None."""
