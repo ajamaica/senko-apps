@@ -20,12 +20,22 @@ enum SenkoSettle {
         return end + (position - end) * SenkoMotion.dragResistance
     }
 
-    /// The settle spring, carrying on at the release velocity. `distance` is the signed travel left to the
-    /// target. Nil (the change lands at once) under Reduce Motion.
+    /// The speed the settle starts at, in points per second: the release `velocity`, but toward the target no
+    /// faster than would cover the `distance` left in `projectionTime`. A harder flick would carry the surface
+    /// past its stop. `distance` is the signed travel left to the target.
+    static func startVelocity(_ velocity: CGFloat, distance: CGFloat) -> CGFloat {
+        guard velocity.isFinite, distance.isFinite else { return 0 }
+        let limit = abs(distance) / projectionTime
+        // Toward the target is the sign of the distance left.
+        return distance >= 0 ? min(velocity, limit) : max(velocity, -limit)
+    }
+
+    /// The settle spring, carrying on at the release velocity (see `startVelocity`). `distance` is the signed
+    /// travel left to the target. Nil (the change lands at once) under Reduce Motion.
     static func animation(velocity: CGFloat, distance: CGFloat, reduceMotion: Bool) -> Animation? {
         guard !reduceMotion else { return nil }
         // The spring takes its starting velocity as a share of the travel per second.
-        let relative = Double(velocity / distance)
+        let relative = Double(startVelocity(velocity, distance: distance) / distance)
         return .interpolatingSpring(mass: 1,
                                     stiffness: pow(2 * .pi / SenkoMotion.settleResponse, 2),
                                     damping: 4 * .pi * SenkoMotion.settleDamping / SenkoMotion.settleResponse,

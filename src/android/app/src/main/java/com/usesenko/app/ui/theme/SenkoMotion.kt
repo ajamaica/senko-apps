@@ -8,7 +8,12 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.InfiniteRepeatableSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
@@ -36,8 +41,12 @@ object SenkoMotion {
     /** Passing-note visible time, short and long. */
     const val TOAST_SHORT = 1600
     const val TOAST_LONG = 4000
-    /** One pass of an onboarding example; the style guide caps illustrated passes at 5.2 seconds. */
-    const val EXAMPLE_PASS = 2800
+    /** One cycle of a steady loop: a spinner's turn, one step of marching ants. */
+    const val LOOP_CYCLE = 900
+    /** One way of a pulse that breathes while work goes on. */
+    const val LOOP_PULSE = 800
+    /** One pass of a sweep or of an illustrated example; the style guide caps illustrated passes at 5.2 seconds. */
+    const val LOOP_PASS = 2800
 
     /** How far a pressed control shrinks. */
     const val PRESS_SCALE = 0.975f
@@ -102,6 +111,32 @@ object SenkoMotion {
     /** A fade joined by [movement]; reduced motion keeps the fade alone. */
     inline fun exit(reduceMotion: Boolean, durationMillis: Int = STANDARD, movement: () -> ExitTransition): ExitTransition =
         if (reduceMotion) fadeOut(durationMillis) else fadeOut(durationMillis) + movement()
+
+    // Loops, for movement that repeats for as long as real work goes on. None of them reads reduced motion: do not
+    // start one under LocalReduceMotion, and show the resting state instead.
+
+    /** Steady and one way, over [LOOP_CYCLE]: a spinner's turn. */
+    fun cycleLoop(): InfiniteRepeatableSpec<Float> = infiniteRepeatable(linear(LOOP_CYCLE))
+
+    /** There and back on the shared curve, [LOOP_PULSE] each way: a mark that breathes. */
+    fun pulseLoop(): InfiniteRepeatableSpec<Float> = infiniteRepeatable(
+        androidx.compose.animation.core.tween(LOOP_PULSE, easing = Ease), RepeatMode.Reverse)
+
+    /** Steady and one way, over [LOOP_PASS]: a sweep across a surface. */
+    fun passLoop(): InfiniteRepeatableSpec<Float> = infiniteRepeatable(linear(LOOP_PASS))
+
+    /**
+     * One of a row of dots that move one after another: [ENTRANCE] each way, waiting [QUICK] for each dot before it
+     * at the start of every way.
+     */
+    fun waveLoop(order: Int): InfiniteRepeatableSpec<Float> = infiniteRepeatable(
+        androidx.compose.animation.core.tween(ENTRANCE, delayMillis = order.coerceAtLeast(0) * QUICK, easing = Ease), RepeatMode.Reverse)
+
+    /** One steady pass over [LOOP_PASS] that does not repeat: an illustrated example whose steps ease themselves ([step]). */
+    fun pass(): TweenSpec<Float> = linear(LOOP_PASS)
+
+    private fun linear(durationMillis: Int): TweenSpec<Float> =
+        androidx.compose.animation.core.tween(durationMillis, easing = LinearEasing)
 
     /** The eased progress of a step that runs from [start] to [end] within an overall 0…1 [progress]. */
     fun step(progress: Float, start: Float, end: Float): Float {

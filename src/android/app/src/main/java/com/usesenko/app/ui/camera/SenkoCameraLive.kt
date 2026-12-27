@@ -11,14 +11,12 @@ import androidx.annotation.OptIn
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -75,6 +73,7 @@ import com.usesenko.app.ui.components.SenkoCircleButton
 import com.usesenko.app.ui.components.SenkoCircleColors
 import com.usesenko.app.ui.components.SenkoControlMetrics
 import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.senkoPress
 import java.util.concurrent.Executor
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -171,10 +170,7 @@ internal fun CameraModeSwitcher(mode: CameraMode, onSelect: (CameraMode) -> Unit
 @Composable
 internal fun CameraShutter(enabled: Boolean, busy: Boolean, plus: Boolean, description: String, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.9f else 1f, senkoSpec(SenkoMotion.QUICK), label = "shutter")
-    // style: exception (Motion: the camera shutter's own press, to 0.9 where senkoPress goes to its token)
-    Box(Modifier.size(78.dp).graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (enabled) 1f else 0.45f }
+    Box(Modifier.size(78.dp).senkoPress(interaction).graphicsLayer { alpha = if (enabled) 1f else 0.45f }
         .clip(CircleShape).clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
         // style: exception (Camera and media overlays: the shutter ring)

@@ -1979,8 +1979,7 @@ final class SheetPane: UIView {
             let ants = CABasicAnimation(keyPath: "lineDashPhase")
             ants.fromValue = 0
             ants.toValue = 8
-            // style: exception (Motion: the marching ants loop while a copy is marked; 0.6 s is the loop's period)
-            ants.duration = 0.6
+            ants.duration = SenkoMotion.loopCycle
             ants.repeatCount = .infinity
             layer.add(ants, forKey: "ants")
         }

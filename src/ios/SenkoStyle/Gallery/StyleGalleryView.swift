@@ -124,6 +124,8 @@ struct StyleGalleryView: View {
         ("rise", "\(SenkoMotion.rise.formatted()) · how far an arriving element travels"),
         ("stagger", "\(Int((SenkoMotion.staggerStep * 1000).rounded())) ms apart · items after the \(SenkoMotion.staggerMax)th arrive with it"),
         ("drag.resistance", "\(SenkoMotion.dragResistance.formatted()) · finger travel applied past an end stop"),
+        ("loop", "cycle \(Int(SenkoMotion.loopCycle * 1000)) ms · pulse \(Int(SenkoMotion.loopPulse * 1000)) ms each way · "
+            + "pass \(Int(SenkoMotion.loopPass * 1000)) ms"),
     ]
     static let motionNames = motionRows.map(\.name)
 

@@ -2,6 +2,7 @@ package com.usesenko.app.ui.chat
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -91,8 +92,8 @@ internal fun ChatEmptyHint(viewModel: ChatViewModel, modifier: Modifier = Modifi
         }
         // Lifts away as the first message arrives.
         AnimatedVisibility(shown,
-            // style: exception (Motion: the container is there at once; its pieces bring themselves in one after another)
-            enter = fadeIn(SenkoMotion.tween(0)),
+            // The container is there at once; its pieces bring themselves in one after another.
+            enter = EnterTransition.None,
             exit = fadeOut(SenkoMotion.tween(motion)) +
                 slideOutVertically(SenkoMotion.tween(motion)) { if (reduceMotion) 0 else -it / 8 }) {
             // One shape gives way to the next as the keyboard comes and goes.

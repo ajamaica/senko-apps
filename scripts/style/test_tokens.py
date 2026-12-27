@@ -90,6 +90,7 @@ class Tokens(unittest.TestCase):
         self.assertEqual(motion["rise"], 8)
         self.assertEqual(motion["stagger"], {"step": 45, "max": 6})
         self.assertEqual(motion["drag"], {"resistance": 0.3})
+        self.assertEqual(motion["loop"], {"cycle": 900, "pulse": 800, "pass": 2800})
 
     def test_platform_values_only_where_listed(self):
         found = {p for p in platform_objects({k: v for k, v in self.t.items() if k != "type"})}

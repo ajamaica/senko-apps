@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoControl
+import com.usesenko.app.ui.theme.SenkoMotion
 
 /**
  * Senko Style 1.0 spinner: a 270 degree ember arc turning in a 20 dp box (16 small), 2 dp round stroke. It is drawn
@@ -47,7 +48,7 @@ fun SenkoSpinner(
     val turning = !LocalReduceMotion.current
     val transition = rememberInfiniteTransition(label = "senko-spinner")
     val angle = if (turning) {
-        transition.animateFloat(0f, 360f, infiniteRepeatable(tween(SpinnerTurnMillis, easing = LinearEasing)), label = "angle").value
+        transition.animateFloat(0f, 360f, SenkoMotion.cycleLoop(), label = "angle").value
     } else 0f
     val pulse = if (turning) 1f else {
         transition.animateFloat(1f, SpinnerPulseLowAlpha,
@@ -66,7 +67,6 @@ fun SenkoSpinner(
     }
 }
 
-private const val SpinnerTurnMillis = 900
 private const val SpinnerSweep = 270f
 /** Reduce motion: one slow fade down and back every 2.4 s. */
 private const val SpinnerPulseMillis = 1200

@@ -3,11 +3,8 @@ package com.usesenko.app.office.sheets
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.core.AnimationState
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.focusable
@@ -345,8 +342,7 @@ private fun SheetsGridContent(
     // The marching ants move while a copy is marked; reduced motion keeps the dashed border still.
     val antsPhase = if (model.copied != null && !com.usesenko.app.ui.theme.LocalReduceMotion.current) {
         rememberInfiniteTransition(label = "ants").animateFloat( // l10n-ok: an animation label, never shown
-            // style: exception (Motion: the marching ants loop while a copy is marked; ANTS_MS is the loop's period)
-            0f, 1f, infiniteRepeatable(tween(ANTS_MS, easing = LinearEasing)), label = "ants", // l10n-ok: an animation label
+            0f, 1f, com.usesenko.app.ui.theme.SenkoMotion.cycleLoop(), label = "ants", // l10n-ok: an animation label
         )
     } else {
         null
@@ -1136,8 +1132,6 @@ private const val SELECTION = 0xFFAF451F.toInt()
 /** Ember at 12%: the tint over a selected range. */
 private const val SELECTION_TINT = 0x1FAF451F
 
-/** One march of the copy marker's ants. */
-private const val ANTS_MS = 600
 private const val EXTRA_ROWS = 200
 private const val EXTRA_COLS = 26
 

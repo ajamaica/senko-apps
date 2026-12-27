@@ -246,7 +246,7 @@ struct AskSenkoGlyph: View {
     }
 }
 
-/// Around an Ask Senko button while Senko works with the panel minimized (every app with the panel): a quarter-open ember arc turning once a second (still with Reduce Motion: then a full faint ring).
+/// Around an Ask Senko button while Senko works with the panel minimized (every app with the panel): a quarter-open ember arc turning once every `motion.loop.cycle` (still with Reduce Motion: then a full faint ring).
 struct AskSenkoWorkingRing: View {
     let lineWidth: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -263,8 +263,7 @@ struct AskSenkoWorkingRing: View {
                     .padding(lineWidth / 2)
                     .rotationEffect(.degrees(turning ? 360 : 0))
                     // Shown only without Reduce Motion (the branch above).
-                    // style: exception (Motion: a spinner's linear loop, one turn a second while Senko works)
-                    .animation(.linear(duration: 1).repeatForever(autoreverses: false), value: turning)
+                    .animation(SenkoMotion.loop(.cycle, reduceMotion: reduceMotion), value: turning)
                     .onAppear { turning = true }
             }
         }

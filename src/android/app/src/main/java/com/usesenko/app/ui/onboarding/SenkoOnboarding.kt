@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -165,9 +164,8 @@ private fun IdentityDrawing(kind: Int, delayMs: Long, modifier: Modifier) {
     val progress = remember { Animatable(if (reduceMotion) 1f else 0f) }
     LaunchedEffect(reduceMotion) {
         if (reduceMotion) progress.snapTo(1f)
-        // Linear on purpose: each step of the drawing eases itself (SenkoMotion.step) inside this one steady pass.
-        // style: exception (Motion: one pass of an onboarding example, linear at EXAMPLE_PASS)
-        else { delay(delayMs); progress.animateTo(1f, tween(com.usesenko.app.ui.theme.SenkoMotion.EXAMPLE_PASS, easing = LinearEasing)) }
+        // Steady on purpose: each step of the drawing eases itself (SenkoMotion.step) inside this one pass.
+        else { delay(delayMs); progress.animateTo(1f, com.usesenko.app.ui.theme.SenkoMotion.pass()) }
     }
     Canvas(modifier) {
         val t = progress.value

@@ -125,11 +125,8 @@ struct LoadingDotsView: View {
                     .frame(width: dotSize, height: dotSize)
                     .scaleEffect(pulsing || reduceMotion ? 1.0 : 0.55)
                     .opacity(pulsing || reduceMotion ? 0.95 : 0.3)
-                    // Off under Reduce Motion.
-                    // style: exception (Motion: the dots pulse in a staggered loop while a chat loads; 0.5 s is the loop's half-period)
-                    .animation(reduceMotion ? nil
-                               : .easeInOut(duration: 0.5).repeatForever(autoreverses: true).delay(Double(index) * 0.16),
-                               value: pulsing)
+                    // One after another while the chat loads; off under Reduce Motion.
+                    .animation(SenkoMotion.loop(.wave(order: index), reduceMotion: reduceMotion), value: pulsing)
             }
         }
         .onAppear { pulsing = true }
