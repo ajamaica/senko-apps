@@ -251,6 +251,9 @@ Elevation (`SenkoElevation`): `raised` 3 for the passing note, `dialog` 6, `popu
 | `motion.rise` | 8: how far an arriving element travels | `SenkoMotion.rise` | `SenkoMotion.RISE` |
 | `motion.stagger.step` / `motion.stagger.max` | 45 ms / 6: the gap between items of a staggered entrance; items after the sixth arrive with the sixth | `SenkoMotion.staggerStep` / `SenkoMotion.staggerMax` | `SenkoMotion.STAGGER_STEP` / `SenkoMotion.STAGGER_MAX` |
 | `motion.drag.resistance` | 0.3: the fraction of finger travel applied past a drag's end stop | `SenkoMotion.dragResistance` | `SenkoMotion.DRAG_RESISTANCE` |
+| `motion.loop.cycle` | 900 ms: one cycle of a steady loop (a spinner's turn, one step of marching ants) | `SenkoMotion.loopCycle` | `SenkoMotion.LOOP_CYCLE` |
+| `motion.loop.pulse` | 800 ms: one way of a pulse that breathes while work goes on | `SenkoMotion.loopPulse` | `SenkoMotion.LOOP_PULSE` |
+| `motion.loop.pass` | 2800 ms: one pass of a sweep, or of an illustrated example | `SenkoMotion.loopPass` | `SenkoMotion.LOOP_PASS` |
 
 Animate through `withSenkoAnimation` and `SenkoMotion.animation(_:reduceMotion:)` (iOS) or `SenkoMotion.spec`
 and `SenkoMotion.enter` (Android) so reduced motion is respected.
@@ -389,21 +392,38 @@ marks a pattern whose helper is ready but which no component uses yet.
 - **iOS and Android:** inside `SenkoPassingNote` and the iOS in-place form; there is no separate helper.
 - **Not for:** an action whose button stays on screen (Confirm in place).
 
+### Loops
+
+#### Working loop
+- **Use for:** movement that repeats for as long as real work goes on: a turning ring, a mark that breathes, a sweep
+  across a running step, dots that wait for a reply, the marching border of a copied range. Never to suggest work that
+  is not happening.
+- **What moves:** one of four loops. *Cycle*: steady and one way, `motion.loop.cycle` a turn. *Pulse*: there and back on
+  the shared curve, `motion.loop.pulse` each way. *Pass*: steady and one way, `motion.loop.pass` a sweep. *Wave*: dots
+  one after another, `motion.entrance` each way and `motion.quick` apart.
+- **Reduce Motion:** the loop does not start; the view shows its resting state.
+- **iOS:** `SenkoMotion.loop(_:reduceMotion:)` with `.cycle`, `.pulse`, `.pass` or `.wave(order:)`; Core Animation reads
+  `SenkoMotion.loopCycle` and `SenkoMotion.easeTiming`. **Android:** `SenkoMotion.cycleLoop()`, `pulseLoop()`,
+  `passLoop()`, `waveLoop(order)`; `SenkoMotion.pass()` is one pass that does not repeat.
+- **Not for:** a wait with a known fraction (`SenkoProgressBar`), or a plain wait with no surface of its own
+  (`SenkoSpinner`, which turns on `motion.loop.cycle`).
+
 ### Gestures
 
 #### Dragged panel settles
 - **Use for:** a Senko-drawn panel the person drags between resting positions.
 - **What moves:** on release the panel travels to the resting position nearest its projected end point (position plus
-  velocity × 0.2 s), starting at the finger's velocity; past an end stop it follows the finger at
+  velocity × 0.2 s), starting at the finger's velocity, held to the speed that would cover the distance left in those
+  0.2 s so that a hard flick does not carry it past its stop; past an end stop it follows the finger at
   `motion.drag.resistance`. **Token:** `motion.settle`.
 - **Reduce Motion:** it follows the finger and lands at once.
 - **iOS:** `SenkoSettle.target(position:velocity:stops:)`, `SenkoSettle.resisted(_:in:)` and
-  `SenkoSettle.animation(velocity:distance:reduceMotion:)`. **Android:** `SenkoSettle.target(position, velocity, stops)`,
+  `SenkoSettle.animation(velocity:distance:reduceMotion:)` (the starting speed alone: `startVelocity(_:distance:)`). **Android:** `SenkoSettle.target(position, velocity, stops)`,
   `SenkoSettle.resisted(position, min, max)` and `Animatable.senkoSettleTo(target, velocity, reduceMotion)`. Helper only;
   not yet used by a component (iOS `DismissGesture` shares its projection time).
 - **Before adopting it:** the range given to `resisted` must have min ≤ max; compute it so that a panel with no room to
-  travel gives an empty range, not a reversed one. A hard flick let go close to its stop can pass the stop slightly,
-  because the spring starts at the finger's speed: leave room for it, or clip.
+  travel gives an empty range, not a reversed one. Start the spring through the helper, not at the raw release speed:
+  the helper is what keeps a hard flick from passing the stop.
 - **Not for:** system sheets.
 
 #### Swipe row settles
@@ -1584,7 +1604,7 @@ further "exceptions" were sweep matches by name only and are not UI.
 | System alerts, menus and lists | see "System chrome" above |
 | Settings platform metrics (tokens) | iOS 48 row; Android 60 row and 17 group corner |
 | Duo rail glyph (`icon.rail`) | 20 glyph in the 48 rail circle |
-| Motion | a continuous loop tied to real state (spinners, the tool-activity capsule, recording meters); a one-off choreography with its own documented timing (the composer entrance, onboarding examples); and an existing hand-timed movement kept at its current value until it is retimed (as of this change; not for new code) |
+| Motion | a continuous loop tied to real state that none of the working loops fits (a recording meter that follows the sound level); a one-off choreography with its own documented timing (the composer entrance) |
 
 Content colours are excused by path in `scripts/style/excused-paths.txt` (terminal palettes, syntax palettes,
 the Photos canvas, Videos clip colours, Markdown code blocks) and the debug-only inspectors on both platforms

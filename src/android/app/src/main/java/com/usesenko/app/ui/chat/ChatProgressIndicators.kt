@@ -1,12 +1,7 @@
 package com.usesenko.app.ui.chat
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -29,11 +24,12 @@ import androidx.compose.ui.unit.sp
 import com.usesenko.app.R
 import com.usesenko.app.ui.theme.ChatColors
 import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoMotion
 import kotlinx.coroutines.delay
 
 /**
- * Native inline progress uses staggered ping-pong cycles, including each cycle's delay. Reduced motion
- * shows the three dots at rest.
+ * Three dots that lift one after another while a reply is on its way ([SenkoMotion.waveLoop]). Reduced motion shows
+ * them at rest.
  */
 @Composable
 private fun ProgressDots(typing: Boolean) {
@@ -43,12 +39,7 @@ private fun ProgressDots(typing: Boolean) {
             initialValue = 0f,
             targetValue = if (typing) -6f else -3f,
             // Reduced motion never starts it.
-            // style: exception (Motion: the dots loop in a wave while a reply is on its way; its period, stagger and curve)
-            animationSpec = infiniteRepeatable(animation = tween(
-                durationMillis = if (typing) 400 else 350,
-                delayMillis = position * if (typing) 150 else 120,
-                easing = if (typing) LinearEasing else FastOutSlowInEasing,
-            ), repeatMode = RepeatMode.Reverse),
+            animationSpec = SenkoMotion.waveLoop(position),
             label = "dot $position",
         )
         Text(

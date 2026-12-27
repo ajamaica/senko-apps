@@ -74,7 +74,7 @@ final class StyleGalleryTests: XCTestCase {
         // A row is a token or one value of a token group, written `press.scale`.
         XCTAssertEqual(Set(StyleGalleryView.motionNames.map { $0.split(separator: ".").first.map(String.init) ?? $0 }),
                        Set(motion.keys))
-        for name in ["press.scale", "swap.scale", "rise", "stagger", "drag.resistance"] {
+        for name in ["press.scale", "swap.scale", "rise", "stagger", "drag.resistance", "loop"] {
             XCTAssertTrue(StyleGalleryView.motionNames.contains(name), name)
         }
         // The token sections render one per case of this same list; Control and Motion follow the icon sizes.

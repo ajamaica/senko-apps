@@ -866,12 +866,11 @@ struct SenkoCameraTaskView: View {
         .senkoHaptic(.selection, trigger: mode)
     }
 
-    // style: exception (Camera and media overlays: the shutter's press scale over the viewfinder)
+    // style: exception (Camera and media overlays: the shutter's own button over the viewfinder)
     private struct ShutterStyle: ButtonStyle {
         func makeBody(configuration: Configuration) -> some View {
-            // style: exception (Motion: the camera shutter's own press, to 0.9 where senkoPress goes to its token)
-            configuration.label.scaleEffect(configuration.isPressed ? 0.9 : 1)
-                .senkoAnimation(.quick, value: configuration.isPressed)
+            // It shrinks and does not dim: the shutter is white over the viewfinder.
+            configuration.label.senkoPress(configuration.isPressed, dims: false)
         }
     }
 

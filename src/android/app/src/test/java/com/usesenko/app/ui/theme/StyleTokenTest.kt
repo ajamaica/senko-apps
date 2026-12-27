@@ -310,7 +310,7 @@ class StyleTokenTest {
             "a new motion token needs a constant and a line above or in motionMicroTokens",
             setOf(
                 "quick", "standard", "emphasized", "entrance", "ease", "settle", "toast",
-                "press", "swap", "rise", "stagger", "drag",
+                "press", "swap", "rise", "stagger", "drag", "loop",
             ),
             motion.keys().asSequence().toSet(),
         )
@@ -325,6 +325,9 @@ class StyleTokenTest {
         assertEquals(motion.getJSONObject("stagger").getInt("step"), SenkoMotion.STAGGER_STEP)
         assertEquals(motion.getJSONObject("stagger").getInt("max"), SenkoMotion.STAGGER_MAX)
         assertEquals(motion.getJSONObject("drag").getDouble("resistance").toFloat(), SenkoMotion.DRAG_RESISTANCE, 0f)
+        assertEquals(motion.getJSONObject("loop").getInt("cycle"), SenkoMotion.LOOP_CYCLE)
+        assertEquals(motion.getJSONObject("loop").getInt("pulse"), SenkoMotion.LOOP_PULSE)
+        assertEquals(motion.getJSONObject("loop").getInt("pass"), SenkoMotion.LOOP_PASS)
 
         assertEquals(SenkoMotion.EMPHASIZED, SenkoMotion.exitOf(SenkoMotion.ENTRANCE))
         assertEquals(SenkoMotion.STANDARD, SenkoMotion.exitOf(SenkoMotion.EMPHASIZED))

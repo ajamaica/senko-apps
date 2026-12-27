@@ -47,8 +47,41 @@ enum SenkoMotion {
     static let toastShort: Double = 1.6
     /// How long a long passing note stays up (seconds).
     static let toastLong: Double = 4.0
-    /// One pass of an onboarding example; the style guide caps illustrated passes at 5.2 seconds.
-    static let examplePass: Double = 2.8
+    /// One cycle of a steady loop (seconds): a spinner's turn, one step of marching ants.
+    static let loopCycle: Double = 0.9
+    /// One way of a pulse that breathes while work goes on (seconds).
+    static let loopPulse: Double = 0.8
+    /// One pass of a sweep or of an illustrated example (seconds); the style guide caps illustrated passes at 5.2.
+    static let loopPass: Double = 2.8
+
+    /// Movement that repeats for as long as real work goes on.
+    enum Loop: Equatable {
+        /// Steady and one way, over `loopCycle`: a spinner's turn.
+        case cycle
+        /// There and back on the shared curve, `loopPulse` each way: a mark that breathes.
+        case pulse
+        /// Steady and one way, over `loopPass`: a sweep across a surface.
+        case pass
+        /// One of a row of dots that move one after another: `entrance` each way, starting `quick` after the dot
+        /// before it.
+        case wave(order: Int)
+    }
+
+    /// The loop's animation, or nil under Reduce Motion: the view then shows its resting state.
+    static func loop(_ loop: Loop, reduceMotion: Bool) -> Animation? {
+        guard !reduceMotion else { return nil }
+        switch loop {
+        case .cycle: return .linear(duration: loopCycle).repeatForever(autoreverses: false)
+        case .pulse: return ease(loopPulse).repeatForever(autoreverses: true)
+        case .pass: return .linear(duration: loopPass).repeatForever(autoreverses: false)
+        case .wave(let order): return ease(entrance).repeatForever(autoreverses: true).delay(Double(max(order, 0)) * quick)
+        }
+    }
+
+    /// The shared curve for Core Animation.
+    static var easeTiming: CAMediaTimingFunction {
+        CAMediaTimingFunction(controlPoints: Float(easeCurve.x1), Float(easeCurve.y1), Float(easeCurve.x2), Float(easeCurve.y2))
+    }
 
     /// How far a pressed control shrinks; a little less on the Mac.
     #if targetEnvironment(macCatalyst)
@@ -111,8 +144,7 @@ enum SenkoMotion {
                 return
             }
             CATransaction.begin()
-            CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(controlPoints: Float(easeCurve.x1), Float(easeCurve.y1),
-                                                                                   Float(easeCurve.x2), Float(easeCurve.y2)))
+            CATransaction.setAnimationTimingFunction(easeTiming)
             UIView.animate(withDuration: token.duration, delay: delay, options: options.union(.curveEaseOut),
                            animations: animations) { _ in completion?() }
             CATransaction.commit()

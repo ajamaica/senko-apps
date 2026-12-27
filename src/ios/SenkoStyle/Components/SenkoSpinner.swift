@@ -16,6 +16,7 @@ struct SenkoSpinner: View {
     private var diameter: CGFloat { size == .regular ? SenkoControl.Spinner.regular : SenkoControl.Spinner.small }
 
     /// One turn, and one fade down and back under Reduce Motion.
+    // `motion.loop.cycle`, written out: this file is also built where `SenkoMotion` is not.
     private static let turn: TimeInterval = 0.9
     private static let pulse: TimeInterval = 2.4
     private static let pulseLowOpacity = 0.35

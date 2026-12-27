@@ -29,13 +29,28 @@ object SenkoSettle {
         val end = position.coerceIn(minOf(min, max), maxOf(min, max))
         return end + (position - end) * SenkoMotion.DRAG_RESISTANCE
     }
+
+    /**
+     * The speed the settle starts at: the release [velocity], but toward the target no faster than would cover the
+     * [distance] left in [PROJECTION_TIME]. A harder flick would carry the surface past its stop. [distance] is the
+     * signed travel left to the target.
+     */
+    fun startVelocity(velocity: Float, distance: Float): Float {
+        if (!velocity.isFinite() || !distance.isFinite()) return 0f
+        val limit = abs(distance) / PROJECTION_TIME
+        // Toward the target is the sign of the distance left.
+        return if (distance >= 0f) minOf(velocity, limit) else maxOf(velocity, -limit)
+    }
 }
 
-/** Springs to [target], carrying on at the release [velocity]; under reduced motion the value is there at once. */
+/**
+ * Springs to [target], carrying on at the release [velocity] ([SenkoSettle.startVelocity]); under reduced motion the
+ * value is there at once.
+ */
 suspend fun Animatable<Float, AnimationVector1D>.senkoSettleTo(target: Float, velocity: Float, reduceMotion: Boolean) {
     if (reduceMotion) {
         snapTo(target)
     } else {
-        animateTo(target, SenkoMotion.settle(), initialVelocity = if (velocity.isFinite()) velocity else 0f)
+        animateTo(target, SenkoMotion.settle(), initialVelocity = SenkoSettle.startVelocity(velocity, target - value))
     }
 }

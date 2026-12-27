@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Senko
 
@@ -225,6 +226,71 @@ final class SenkoMicroMotionTests: XCTestCase {
                        SenkoSettle.animation(velocity: 2, distance: 1, reduceMotion: false))
         XCTAssertNotEqual(SenkoSettle.animation(velocity: 500, distance: 250, reduceMotion: false),
                           SenkoSettle.animation(velocity: 0, distance: 250, reduceMotion: false))
+    }
+
+    /// A hard flick would carry the surface past its stop, so the settle starts no faster than would cover the
+    /// distance left in the projection time. A gentler release keeps its speed.
+    func testAHardFlickIsHeldToTheSpeedThatDoesNotPassTheStop() {
+        XCTAssertEqual(SenkoSettle.startVelocity(400, distance: 200), 400)
+        XCTAssertEqual(SenkoSettle.startVelocity(1000, distance: 200), 1000)
+        XCTAssertEqual(SenkoSettle.startVelocity(4000, distance: 200), 1000)
+        XCTAssertEqual(SenkoSettle.startVelocity(4000, distance: 20), 100)
+        XCTAssertEqual(SenkoSettle.startVelocity(-4000, distance: -200), -1000)
+        XCTAssertEqual(SenkoSettle.animation(velocity: 4000, distance: 200, reduceMotion: false),
+                       SenkoSettle.animation(velocity: 1000, distance: 200, reduceMotion: false))
+    }
+
+    /// Moving away from the target is not what passes it: that speed is kept.
+    func testAReleaseMovingAwayFromItsTargetKeepsItsSpeed() {
+        XCTAssertEqual(SenkoSettle.startVelocity(-4000, distance: 200), -4000)
+        XCTAssertEqual(SenkoSettle.startVelocity(4000, distance: -200), 4000)
+    }
+
+    func testASettleStartSpeedThatIsNotANumberCountsAsStill() {
+        XCTAssertEqual(SenkoSettle.startVelocity(.nan, distance: 200), 0)
+        XCTAssertEqual(SenkoSettle.startVelocity(.infinity, distance: 200), 0)
+        XCTAssertEqual(SenkoSettle.startVelocity(500, distance: 0), 0)
+    }
+
+    /// The settle spring's own equation, stepped: started at the limit it passes its stop by under 1 % of the
+    /// travel, which is what it does from rest.
+    func testTheSettleSpringAtTheLimitDoesNotVisiblyPassItsStop() {
+        let omega = 2 * Double.pi / SenkoMotion.settleResponse
+        func passes(startingAt relative: Double) -> Double {
+            var left = 1.0, speed = -relative, furthest = 0.0
+            let step = 0.0001
+            for _ in 0..<20_000 {
+                speed += (-omega * omega * left - 2 * SenkoMotion.settleDamping * omega * speed) * step
+                left += speed * step
+                furthest = min(furthest, left)
+            }
+            return -furthest
+        }
+        let limit = Double(SenkoSettle.startVelocity(.greatestFiniteMagnitude, distance: 1))
+        XCTAssertEqual(limit, 1 / SenkoSettle.projectionTime)
+        XCTAssertLessThan(passes(startingAt: limit), 0.01)
+        XCTAssertGreaterThan(passes(startingAt: 30), 0.1, "what a hard flick did before")
+    }
+
+    // MARK: Loops
+
+    func testLoopsStopUnderReduceMotion() {
+        for loop in [SenkoMotion.Loop.cycle, .pulse, .pass, .wave(order: 1)] {
+            XCTAssertNil(SenkoMotion.loop(loop, reduceMotion: true))
+            XCTAssertNotNil(SenkoMotion.loop(loop, reduceMotion: false))
+        }
+    }
+
+    func testLoopsAreBuiltFromTheTokens() {
+        XCTAssertEqual(SenkoMotion.loop(.cycle, reduceMotion: false),
+                       Animation.linear(duration: SenkoMotion.loopCycle).repeatForever(autoreverses: false))
+        XCTAssertEqual(SenkoMotion.loop(.pulse, reduceMotion: false),
+                       SenkoMotion.ease(SenkoMotion.loopPulse).repeatForever(autoreverses: true))
+        XCTAssertEqual(SenkoMotion.loop(.pass, reduceMotion: false),
+                       Animation.linear(duration: SenkoMotion.loopPass).repeatForever(autoreverses: false))
+        XCTAssertEqual(SenkoMotion.loop(.wave(order: 2), reduceMotion: false),
+                       SenkoMotion.ease(SenkoMotion.entrance).repeatForever(autoreverses: true).delay(2 * SenkoMotion.quick))
+        XCTAssertEqual(SenkoMotion.loop(.wave(order: 0), reduceMotion: false), SenkoMotion.loop(.wave(order: -3), reduceMotion: false))
     }
 
     func testASettleWithNowhereToGoHasNoStartingVelocity() {

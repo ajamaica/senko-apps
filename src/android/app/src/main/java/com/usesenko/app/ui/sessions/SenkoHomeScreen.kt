@@ -6,11 +6,9 @@ import com.usesenko.app.ui.components.SenkoMark
 import com.usesenko.app.ui.components.SenkoMenu
 import com.usesenko.app.ui.components.senkoCard
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -65,6 +63,7 @@ import com.usesenko.app.ui.theme.SenkoOpacity
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
+import com.usesenko.app.ui.theme.senkoPress
 import kotlinx.coroutines.launch
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -277,10 +276,6 @@ fun SessionListScreen(
     }
     val homeArtifacts = com.usesenko.app.ui.preview.rememberArtifactStore()
     val entryInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val entryPressed by entryInteraction.collectIsPressedAsState()
-    val entryScale by androidx.compose.animation.core.animateFloatAsState(
-        if (entryPressed) com.usesenko.app.ui.theme.SenkoMotion.PRESS_SCALE else 1f,
-        animationSpec = com.usesenko.app.ui.theme.senkoSpec(com.usesenko.app.ui.theme.SenkoMotion.QUICK), label = "homeEntryPress")
     // BottomSheetScaffold applies its modifier to the body only. Inset the
     // containing layout so the sheet and its drag handle also clear system bars.
     // The grip's label line: the body role at 1.4 times its size, measured so the grip grows with the text size.
@@ -354,8 +349,7 @@ fun SessionListScreen(
                             Surface(
                                 shape = RoundedCornerShape(SenkoRadius.xl), color = MaterialTheme.colorScheme.surfaceContainer,
                                 border = androidx.compose.foundation.BorderStroke(SenkoBorder.regular, MaterialTheme.colorScheme.outlineVariant),
-                                // style: exception (Motion: the press scale of senkoPress, but this box also shrinks, at once, with animations removed)
-                                modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = entryScale; scaleY = entryScale }) {
+                                modifier = Modifier.fillMaxWidth().senkoPress(entryInteraction)) {
                                 Column(Modifier.padding(start = SenkoSpace.s20, end = SenkoSpace.s12,
                                     top = SenkoSpace.s12, bottom = SenkoSpace.s12), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s4)) {
                                     Box(Modifier.fillMaxWidth().heightIn(min = SenkoControl.hitArea)

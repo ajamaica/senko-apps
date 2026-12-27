@@ -133,7 +133,7 @@ final class StyleTokenTests: XCTestCase {
         XCTAssertEqual(SenkoMotion.settleDamping, motion["settle"]["damping"].number, accuracy: 0.0001)
         guard case .object(let keys) = motion else { return XCTFail("no motion group") }
         XCTAssertEqual(Set(keys.keys), ["quick", "standard", "emphasized", "entrance", "ease", "settle", "toast",
-                                        "press", "swap", "rise", "stagger", "drag"],
+                                        "press", "swap", "rise", "stagger", "drag", "loop"],
                        "a new motion token needs a constant and a line above or in testMotionMicroTokens")
     }
 
@@ -149,6 +149,9 @@ final class StyleTokenTests: XCTestCase {
         XCTAssertEqual(SenkoMotion.staggerStep * 1000, motion["stagger"]["step"].number, accuracy: 0.001)
         XCTAssertEqual(Double(SenkoMotion.staggerMax), motion["stagger"]["max"].number)
         XCTAssertEqual(Double(SenkoMotion.dragResistance), motion["drag"]["resistance"].number, accuracy: 0.0001)
+        XCTAssertEqual(SenkoMotion.loopCycle * 1000, motion["loop"]["cycle"].number, accuracy: 0.001)
+        XCTAssertEqual(SenkoMotion.loopPulse * 1000, motion["loop"]["pulse"].number, accuracy: 0.001)
+        XCTAssertEqual(SenkoMotion.loopPass * 1000, motion["loop"]["pass"].number, accuracy: 0.001)
 
         let exits: [SenkoMotion.Token: SenkoMotion.Token] = [
             .entrance: .emphasized, .emphasized: .standard, .standard: .quick, .quick: .quick,

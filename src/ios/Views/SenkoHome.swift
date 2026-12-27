@@ -1574,12 +1574,12 @@ private struct IdentityDrawing: View {
     var body: some View {
         TimelineView(.animation(paused: finished || reduceMotion)) { timeline in
             let elapsed = timeline.date.timeIntervalSince(start) - delay
-            let t = finished || reduceMotion ? 1 : CGFloat(min(max(elapsed / SenkoMotion.examplePass, 0), 1))
+            let t = finished || reduceMotion ? 1 : CGFloat(min(max(elapsed / SenkoMotion.loopPass, 0), 1))
             Canvas { context, size in draw(context, size, t) }
         }
         .task {
             guard !reduceMotion else { return }
-            try? await Task.sleep(for: .seconds(delay + SenkoMotion.examplePass + 0.1))
+            try? await Task.sleep(for: .seconds(delay + SenkoMotion.loopPass + 0.1))
             finished = true
         }
     }

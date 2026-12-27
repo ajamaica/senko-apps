@@ -1,7 +1,11 @@
 package com.usesenko.app.ui.theme
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.SnapSpec
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.geometry.Offset
 import com.usesenko.app.ui.chat.ManualFrameClock
 import com.usesenko.app.ui.components.SenkoCheckDraw
@@ -199,7 +203,77 @@ class SenkoMicroMotionTest {
         assertEquals(0, SenkoMotion.staggerDelay(-3))
     }
 
+    // Loops
+
+    @Test
+    fun loopsAreBuiltFromTheTokens() {
+        assertEquals(infiniteRepeatable(tween<Float>(SenkoMotion.LOOP_CYCLE, easing = LinearEasing)), SenkoMotion.cycleLoop())
+        assertEquals(infiniteRepeatable(tween<Float>(SenkoMotion.LOOP_PASS, easing = LinearEasing)), SenkoMotion.passLoop())
+        assertEquals(
+            infiniteRepeatable(tween<Float>(SenkoMotion.LOOP_PULSE, easing = SenkoMotion.Ease), RepeatMode.Reverse),
+            SenkoMotion.pulseLoop(),
+        )
+        assertEquals(
+            infiniteRepeatable(tween<Float>(SenkoMotion.ENTRANCE, 2 * SenkoMotion.QUICK, SenkoMotion.Ease), RepeatMode.Reverse),
+            SenkoMotion.waveLoop(2),
+        )
+        assertEquals(SenkoMotion.waveLoop(0), SenkoMotion.waveLoop(-3))
+        assertEquals(tween<Float>(SenkoMotion.LOOP_PASS, easing = LinearEasing), SenkoMotion.pass())
+    }
+
     // Settle
+
+    /**
+     * A hard flick would carry the surface past its stop, so the settle starts no faster than would cover the
+     * distance left in the projection time. A gentler release keeps its speed.
+     */
+    @Test
+    fun aHardFlickIsHeldToTheSpeedThatDoesNotPassTheStop() {
+        assertEquals(400f, SenkoSettle.startVelocity(400f, 200f), 0f)
+        assertEquals(1000f, SenkoSettle.startVelocity(1000f, 200f), 0.001f)
+        assertEquals(1000f, SenkoSettle.startVelocity(4000f, 200f), 0.001f)
+        assertEquals(100f, SenkoSettle.startVelocity(4000f, 20f), 0.001f)
+        assertEquals(-1000f, SenkoSettle.startVelocity(-4000f, -200f), 0.001f)
+    }
+
+    /** Moving away from the target is not what passes it: that speed is kept. */
+    @Test
+    fun aReleaseMovingAwayFromItsTargetKeepsItsSpeed() {
+        assertEquals(-4000f, SenkoSettle.startVelocity(-4000f, 200f), 0f)
+        assertEquals(4000f, SenkoSettle.startVelocity(4000f, -200f), 0f)
+    }
+
+    @Test
+    fun aSettleStartSpeedThatIsNotANumberCountsAsStill() {
+        assertEquals(0f, SenkoSettle.startVelocity(Float.NaN, 200f), 0f)
+        assertEquals(0f, SenkoSettle.startVelocity(Float.POSITIVE_INFINITY, 200f), 0f)
+        assertEquals(0f, SenkoSettle.startVelocity(500f, 0f), 0f)
+    }
+
+    /**
+     * The settle spring's own equation, stepped: started at the limit it passes its stop by under 1 % of the travel,
+     * which is what it does from rest.
+     */
+    @Test
+    fun theSettleSpringAtTheLimitDoesNotVisiblyPassItsStop() {
+        val omega = 2 * Math.PI / SenkoMotion.SETTLE_RESPONSE
+        fun passes(relative: Double): Double {
+            var left = 1.0
+            var speed = -relative
+            var furthest = 0.0
+            val step = 0.0001
+            repeat(20_000) {
+                speed += (-omega * omega * left - 2 * SenkoMotion.SETTLE_DAMPING * omega * speed) * step
+                left += speed * step
+                furthest = minOf(furthest, left)
+            }
+            return -furthest
+        }
+        val limit = SenkoSettle.startVelocity(Float.MAX_VALUE, 1f).toDouble()
+        assertEquals(1.0 / SenkoSettle.PROJECTION_TIME, limit, 0.001)
+        assertTrue(passes(limit) < 0.01)
+        assertTrue("what a hard flick did before", passes(30.0) > 0.1)
+    }
 
     @Test
     fun aSlowReleaseRestsAtTheNearestStop() {

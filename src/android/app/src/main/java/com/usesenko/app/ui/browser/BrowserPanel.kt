@@ -15,11 +15,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -574,8 +571,7 @@ private fun BrowserPanelBusy(onTakeover: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             // Reduced motion: a steady dot.
             val pulse = if (com.usesenko.app.ui.theme.LocalReduceMotion.current) null else rememberInfiniteTransition(label = "browser activity")
-                // style: exception (Motion: the dot pulses while Senko drives the page; 800 ms is the loop's half-period)
-                .animateFloat(0.4f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "activity dot")
+                .animateFloat(0.4f, 1f, com.usesenko.app.ui.theme.SenkoMotion.pulseLoop(), label = "activity dot")
             Box(Modifier.size(8.dp).graphicsLayer { alpha = pulse?.value ?: 1f }.background(MaterialTheme.colorScheme.primary, CircleShape))
             Text(stringResource(R.string.browser_senko_browsing), color = palette.onOverlay.copy(alpha = 0.9f), style = SenkoType.emphasis(SenkoType.footnote))
             Box(Modifier.width(1.dp).height(16.dp).background(palette.onOverlay.copy(alpha = 0.3f)))

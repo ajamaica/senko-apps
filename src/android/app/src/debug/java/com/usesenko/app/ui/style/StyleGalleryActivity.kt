@@ -171,6 +171,7 @@ internal object StyleGalleryContent {
         "rise" to "${SenkoMotion.RISE}, how far an arriving element travels",
         "stagger" to "${SenkoMotion.STAGGER_STEP} ms apart, items after the ${SenkoMotion.STAGGER_MAX}th arrive with it",
         "drag.resistance" to "${SenkoMotion.DRAG_RESISTANCE}, finger travel applied past an end stop",
+        "loop" to "cycle ${SenkoMotion.LOOP_CYCLE} ms, pulse ${SenkoMotion.LOOP_PULSE} ms each way, pass ${SenkoMotion.LOOP_PASS} ms",
     )
     /** The micro-animation patterns that have a helper, in the order the Motion section plays them. */
     val microAnimationNames: List<String> get() = microAnimations.keys.toList()

@@ -294,15 +294,14 @@ private fun RowScope.PillTitle(title: String, live: Boolean) {
     }
 }
 
-/** Position of the shimmer band, -1 → 2 widths every 2.8 s. */
+/** Position of the shimmer band, -1 → 2 widths every `motion.loop.pass`. */
 @Composable
 private fun runningSweep(): State<Float> =
     rememberInfiniteTransition(label = "toolPillShimmer").animateFloat(
         initialValue = -1f,
         targetValue = 2f,
-        // Linear so the band never pauses. Callers skip it under reduced motion.
-        // style: exception (Motion: the tool pill's shimmer loops while the tool runs; 2.8 s is the loop's period)
-        animationSpec = infiniteRepeatable(animation = tween(durationMillis = 2800, easing = LinearEasing)),
+        // Steady, so the band never pauses. Callers skip it under reduced motion.
+        animationSpec = SenkoMotion.passLoop(),
         label = "toolPillShimmerTranslate",
     )
 

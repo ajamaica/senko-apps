@@ -49,7 +49,7 @@ class StyleGalleryTest {
         assertEquals(controlPaths(tokens.getJSONObject("control")).sorted(), StyleGalleryContent.controls.keys.sorted())
         // A row is a token or one value of a token group, written `press.scale`.
         assertEquals(keys("motion").sorted(), StyleGalleryContent.motion.keys.map { it.substringBefore('.') }.sorted())
-        for (name in listOf("press.scale", "swap.scale", "rise", "stagger", "drag.resistance")) {
+        for (name in listOf("press.scale", "swap.scale", "rise", "stagger", "drag.resistance", "loop")) {
             assertTrue(name, name in StyleGalleryContent.motion)
         }
         // The token sections are drawn from this map, so a section cannot be listed without being drawn.
