@@ -63,6 +63,11 @@ PARITY_EXCEPTIONS: dict = {
     "deck_tool_headerfooter": {
         "es": "a ribbon face with no short name: only es differs, iOS's \"Encabezado y pie de página\" takes three lines "
               "on the tablet ribbon (SlidesControlsTest), so Android keeps \"Encabezado y pie\"; iOS shows the full name"},
+    "deck_format": {
+        "ja": "iOS's \"Format\" key is one word for the dock's group and the file-format pickers, which read "
+              "\"フォーマット\"; Android's name is only the formatting group's, so it keeps the office word \"書式\"",
+        "ko": "iOS's \"Format\" key is one word for the dock's group and the file-format pickers, which read "
+              "\"형식\"; Android's name is only the formatting group's, so it keeps the office word \"서식\""},
 }
 # Android names paired with an iOS key the Swift code builds without a literal: {name: iOS key}.
 EXPLICIT_PAIRS = {"deck_ask_chip_unnamed": "#%lld", "deck_ask_chip_more": "%@ +%lld"}

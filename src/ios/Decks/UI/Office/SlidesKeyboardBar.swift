@@ -105,7 +105,9 @@ final class SlidesKeyboardBar: UIToolbar {
         barWidth.constant = width
         rowWidth.constant = row
         // Right to left the row starts at its right end.
-        if effectiveUserInterfaceLayoutDirection == .rightToLeft { scroller.contentOffset.x = Self.rowLength - row }
+        if readingStartEdge(in: LayoutDirection(effectiveUserInterfaceLayoutDirection)) == .right {
+            scroller.contentOffset.x = Self.rowLength - row
+        }
     }
 
     /// What the cluster's buttons are made for: they are a snapshot, made again when this changes.

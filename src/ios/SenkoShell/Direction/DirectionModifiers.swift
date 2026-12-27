@@ -15,6 +15,12 @@ func readingStartEdge(in direction: LayoutDirection) -> UIRectEdge {
     direction == .rightToLeft ? .right : .left
 }
 
+/// The alignment that lands on the screen's right edge in both directions: trailing in left-to-right, leading in
+/// right-to-left. For chrome drawn beside something that does not mirror, such as the Duo's side rail.
+func screenRightAlignment(in direction: LayoutDirection) -> Alignment {
+    direction == .rightToLeft ? .leading : .trailing
+}
+
 /// A physical x inside a box `width` wide (a drag's location, a `GeometryReader` point) as the distance from the box's
 /// leading edge: `x` in left-to-right, `width − x` in right-to-left. For chrome tracks drawn with `.offset`/`.position`
 /// (which mirror) and touched with `DragGesture` (which doesn't).
