@@ -151,4 +151,16 @@ final class SenkoMicroMotionTests: XCTestCase {
         XCTAssertEqual(SenkoMotion.chevronDegrees(isOpen: true, rightToLeft: false), 90)
         XCTAssertEqual(SenkoMotion.chevronDegrees(isOpen: true, rightToLeft: true), -90)
     }
+
+    // MARK: Row change
+
+    func testARowChangeRunsItsBodyOnceAndReturnsItsValue() {
+        var runs = 0
+        let result = withSenkoRowChange { () -> String in
+            runs += 1
+            return "removed"
+        }
+        XCTAssertEqual(result, "removed")
+        XCTAssertEqual(runs, 1)
+    }
 }

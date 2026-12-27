@@ -58,6 +58,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import com.usesenko.app.ui.theme.SenkoMotion
+import com.usesenko.app.ui.theme.senkoItemMotion
 import com.usesenko.app.ui.theme.SenkoTheme
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoType
@@ -1701,5 +1705,46 @@ class StyleComponentTest {
         themed { SenkoDisclosureChevron(open = true, Modifier.testTag("chevron")) }
         val config = compose.onNodeWithTag("chevron", useUnmergedTree = true).fetchSemanticsNode().config
         assertNull(config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription))
+    }
+
+    private fun rowList(rows: androidx.compose.runtime.State<List<String>>, reduceMotion: Boolean) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+            LazyColumn {
+                items(rows.value, key = { it }) { row ->
+                    Text(row, senkoItemMotion().fillMaxWidth().height(40.dp).testTag(row))
+                }
+            }
+        }
+    }
+
+    private fun top(tag: String): Float = compose.onNodeWithTag(tag).fetchSemanticsNode().positionInRoot.y
+
+    @Test fun rowsBelowARemovedRowMoveUp() {
+        val rows = mutableStateOf(listOf("first", "second", "third"))
+        compose.mainClock.autoAdvance = false
+        rowList(rows, reduceMotion = false)
+        val target = top("second")
+        val start = top("third")
+        rows.value = listOf("first", "third")
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(64)
+        val moving = top("third")
+        assertTrue("$moving px, not between $target and $start", moving > target && moving < start)
+        compose.mainClock.advanceTimeBy(SenkoMotion.EMPHASIZED + 16L)
+        assertEquals(target, top("third"), 1f)
+    }
+
+    @Test fun underReduceMotionRowsBelowARemovedRowLandAtOnce() {
+        val rows = mutableStateOf(listOf("first", "second", "third"))
+        compose.mainClock.autoAdvance = false
+        rowList(rows, reduceMotion = true)
+        val target = top("second")
+        rows.value = listOf("first", "third")
+        // One frame removes the row; a snap spec still lands on the frame after it.
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(target, top("third"), 1f)
     }
 }
