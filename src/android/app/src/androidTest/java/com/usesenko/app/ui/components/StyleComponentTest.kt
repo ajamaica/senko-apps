@@ -455,6 +455,47 @@ class StyleComponentTest {
         }
     }
 
+    /** A note host under a stopped clock, with its first note one frame in. */
+    private fun shownPassingNote(reduceMotion: Boolean, durationMillis: Long): SenkoPassingNoteState {
+        lateinit var state: SenkoPassingNoteState
+        compose.mainClock.autoAdvance = false
+        themed {
+            CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+                state = rememberSenkoPassingNoteState()
+                SenkoPassingNoteHost(state)
+            }
+        }
+        compose.runOnIdle { state.show("Copied", Icons.Outlined.Check, durationMillis) }
+        compose.mainClock.advanceTimeByFrame()
+        return state
+    }
+
+    @Test fun passingNoteRisesIntoPlace() {
+        shownPassingNote(reduceMotion = false, durationMillis = 60_000)
+        val entering = top("senko-passing-note")
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        val resting = top("senko-passing-note")
+        val rise = with(compose.density) { SenkoMotion.RISE.dp.roundToPx() }
+        assertTrue("starts below its resting place: $entering, rest $resting", entering > resting)
+        assertTrue("starts no further than the rise below: $entering, rest $resting", entering - resting <= rise)
+    }
+
+    @Test fun passingNoteLeavesOverTheQuickExit() {
+        val duration = 1_000L
+        shownPassingNote(reduceMotion = false, durationMillis = duration)
+        compose.mainClock.advanceTimeBy(duration - 100)
+        compose.onNodeWithTag("senko-passing-note").assertExists()
+        compose.mainClock.advanceTimeBy(100 + SenkoMotion.exitOf(SenkoMotion.STANDARD) + 32L)
+        compose.onNodeWithTag("senko-passing-note").assertDoesNotExist()
+    }
+
+    @Test fun passingNoteDoesNotMoveUnderReducedMotion() {
+        shownPassingNote(reduceMotion = true, durationMillis = 60_000)
+        val entering = top("senko-passing-note")
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertEquals(top("senko-passing-note"), entering, 0f)
+    }
+
     @Test fun passingNoteReplacesPrevious() {
         lateinit var state: SenkoPassingNoteState
         compose.mainClock.autoAdvance = false

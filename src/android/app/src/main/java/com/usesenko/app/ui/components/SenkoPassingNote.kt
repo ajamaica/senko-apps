@@ -3,6 +3,7 @@ package com.usesenko.app.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Row
@@ -25,10 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.LocalSenkoPalette
 import com.usesenko.app.ui.theme.SenkoBorder
@@ -70,8 +73,9 @@ val LocalSenkoPassingNotes = staticCompositionLocalOf<SenkoPassingNoteState> {
 
 /**
  * Senko Style 1.0 passing note: a light `surface` capsule with a `line` border, a 16 dp ink icon, ink text and a soft
- * shadow. Place the host where the note should sit; it draws nothing while there is no note, fades in and out over
- * `motion.standard` (no fade under reduce motion), and is read out through a polite live region.
+ * shadow. Place the host where the note should sit; it draws nothing while there is no note, fades in and rises
+ * `motion.rise` over `motion.standard`, fades out over `motion.quick` (no movement and no fade under reduce motion),
+ * and is read out through a polite live region. A note that replaces one still showing takes its place at once.
  */
 @Composable
 fun SenkoPassingNoteHost(state: SenkoPassingNoteState, modifier: Modifier = Modifier) {
@@ -87,10 +91,12 @@ fun SenkoPassingNoteHost(state: SenkoPassingNoteState, modifier: Modifier = Modi
         }
     }
     val reduceMotion = LocalReduceMotion.current
+    val risePx = with(LocalDensity.current) { SenkoMotion.RISE.dp.roundToPx() }
     AnimatedVisibility(
         visible = note != null, modifier = modifier,
-        enter = if (reduceMotion) EnterTransition.None else SenkoMotion.fadeIn(SenkoMotion.STANDARD),
-        exit = if (reduceMotion) ExitTransition.None else SenkoMotion.fadeOut(SenkoMotion.STANDARD),
+        enter = if (reduceMotion) EnterTransition.None else SenkoMotion.fadeIn(SenkoMotion.STANDARD) +
+            slideInVertically(SenkoMotion.tween(SenkoMotion.STANDARD)) { risePx },
+        exit = if (reduceMotion) ExitTransition.None else SenkoMotion.fadeOut(SenkoMotion.exitOf(SenkoMotion.STANDARD)),
     ) {
         if (shown != null) PassingNoteCapsule(shown)
     }

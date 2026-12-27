@@ -405,7 +405,6 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **Use for:** every `SenkoPassingNote`.
 - **What moves:** the note fades in and rises `motion.rise`; it leaves by fading only, over `motion.quick`. A note that
   replaces one still showing takes its place at once, with no exit and no second rise. **Token:** `motion.standard`.
-  Built on iOS; on Android the note still only fades, over `motion.standard` both ways.
 - **Reduce Motion:** no movement and no fade.
 - **iOS and Android:** inside `SenkoPassingNote` and the iOS in-place form; there is no separate helper.
 - **Not for:** an action whose button stays on screen (Confirm in place).
@@ -1059,10 +1058,9 @@ over; the Project 3 clean-up moved their call sites onto it.
   the one showing; read out by VoiceOver and TalkBack.
 - **Look:** `surface` capsule, `line` border 1, 16 horizontal and 10 vertical padding, a 16 `ink` icon and
   `footnote` emphasis `ink` text, `raised` shadow; a long text wraps inside the capsule (no line limit; on iOS the
-  window less 24 is its widest, with no fixed cap); on iOS it fades in and rises `motion.rise` over
-  `motion.standard` and fades out over `motion.quick`, on Android it fades in and out over `motion.standard`
-  (no movement and no fade under reduce motion; see Passing note under Micro animations); shown for
-  `motion.toast.short` by default. Follows the in-app text size.
+  window less 24 is its widest, with no fixed cap); it fades in and rises `motion.rise` over `motion.standard`
+  and fades out over `motion.quick` (no movement and no fade under reduce motion; see Passing note under Micro
+  animations); shown for `motion.toast.short` by default. Follows the in-app text size.
 - **iOS:** `SenkoPassingNote.show(text, systemImage:, duration:)`, over the key window, 48 above the bottom
   safe area and above the keyboard while it is up; touches pass through it. `duration: nil` holds it (a pull still running) until a new
   note replaces it or `SenkoPassingNote.dismiss(id)` takes it away; `show` returns that id, and `dismiss` leaves a
