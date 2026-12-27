@@ -1,7 +1,7 @@
 import XCTest
 @testable import Senko
 
-/// The studio shell's layout and visibility rules (docs/design/senko-style.md, "Studio shell").
+/// The studio shell's layout and visibility rules (docs/design/senko-style.md, "Studio app shell").
 final class StudioShellRulesTests: XCTestCase {
     private let tabletop = StudioForm.tabletop(upper: 320, flatTop: 336)
 
@@ -42,5 +42,6 @@ final class StudioShellRulesTests: XCTestCase {
         XCTAssertEqual(StudioShellRules.panelHeight(content: 500, room: 400, limit: 280, keyboardUp: false), 280)
         XCTAssertEqual(StudioShellRules.panelHeight(content: 500, room: 240, limit: nil, keyboardUp: false), 240)
         XCTAssertEqual(StudioShellRules.panelHeight(content: 500, room: 90, limit: nil, keyboardUp: true), 120)
+        XCTAssertEqual(StudioShellRules.panelHeight(content: 200, room: -10, limit: nil, keyboardUp: false), 0)
     }
 }

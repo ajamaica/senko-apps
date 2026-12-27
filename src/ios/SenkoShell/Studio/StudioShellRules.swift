@@ -8,13 +8,14 @@ enum StudioForm: Equatable {
     case tabletop(upper: CGFloat, flatTop: CGFloat)
 }
 
-/// The studio shell's sizes, in points (docs/design/senko-style.md, "Studio shell").
+/// The studio shell's sizes, in points (docs/design/senko-style.md, "Studio app shell").
 enum StudioShellMetrics {
-    /// The stage bar at the top of the workspace, where the title and the app's own buttons sit.
+    /// The stage's own row of controls, 48 pt. Under the stage in Photos and Videos, above it in Code. The title is
+    /// not here; it is in the project bar.
     static let stageBar: CGFloat = 48
-    /// The context bar above the workspace, when the app has one.
+    /// The row for what is selected, 48 pt, directly above the tool strip and below the workspace.
     static let contextBar: CGFloat = 48
-    /// The status line under the workspace.
+    /// Code's 30 pt form of the context bar, under the editor.
     static let statusLine: CGFloat = 30
     /// The tool strip along the bottom in compact and tabletop: its height.
     static let strip: CGFloat = 64
@@ -36,8 +37,8 @@ enum StudioToolsPlacement: Equatable { case strip, column, rail }
 /// Where a studio's tool panel sits in a form.
 enum StudioPanelPlacement: Equatable { case inPlace, inspector, sheet }
 
-/// The room a panel in place has: the most the stage can give it (`fromStage`, with an optional `limit`), or a panel
-/// that replaces the workspace altogether.
+/// The room a panel in place has: `fromStage` gives the stage's room, where `limit` is the most height, in points,
+/// the panel may take from the stage; `replacesWorkspace` is a panel that replaces the workspace altogether.
 enum StudioPanelRoom: Equatable {
     case fromStage(limit: CGFloat)
     case replacesWorkspace
@@ -93,7 +94,7 @@ enum StudioShellRules {
     /// The height of a panel in place: its content's height, capped by the room the stage leaves and by `limit`. With
     /// the software keyboard up it is never less than `StudioShellMetrics.typingPanelMin`.
     static func panelHeight(content: CGFloat, room: CGFloat, limit: CGFloat?, keyboardUp: Bool) -> CGFloat {
-        let height = min(content, room, limit ?? .infinity)
+        let height = max(0, min(content, room, limit ?? .infinity))
         return keyboardUp ? max(height, StudioShellMetrics.typingPanelMin) : height
     }
 }
