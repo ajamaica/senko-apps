@@ -244,6 +244,8 @@ final class SlidesShellTests: XCTestCase {
             .environment(\.windowSize, size).environment(\.horizontalSizeClass, sizeClass),
                                   width: size.width, height: size.height, safeArea: false)
         try await wait(window, "the editor") { shows("slides.canvas", window) }
+        // Its own load, during which the model takes no other command.
+        try await wait(window, "the editor is free") { !model.busy }
         return window
     }
 
@@ -375,6 +377,156 @@ final class SlidesShellTests: XCTestCase {
         try await wait(window, "Find") { shows("slides.find.text", window) }
         XCTAssertNil(model.openGroup)
         XCTAssertFalse(shows("slides.insert", window))
+    }
+
+    /// A gallery pick runs with its panel still up; only an insert closes the panel.
+    func testAGalleryPickKeepsItsPanelAndAnInsertClosesIt() async throws {
+        let model = try await hosting.model()
+        let window = try await editor(model)
+        model.openGroup = "design"
+        try await wait(window, "the Design panel") { shows("slides.format.theme", window) }
+        XCTAssertTrue(try XCTUnwrap(hosting.element("slides.format.theme", in: window)).accessibilityActivate())
+        try await wait(window, "the gallery") { shows("slides.format.theme.gallery", window) }
+        let revision = model.state["revision"].number
+        let tiles = hosting.elements(in: window).filter {
+            let id = SlidesHosting.identifier($0) ?? ""
+            return id.hasPrefix("slides.format.theme.") && id != "slides.format.theme.gallery"
+        }
+        XCTAssertTrue(try XCTUnwrap(tiles.last, "a theme").accessibilityActivate())
+        try await wait(window, "the theme is applied") { model.state["revision"].number != revision && !model.busy }
+        hosting.settle(window, turns: 12)
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.openGroup, "design")
+        XCTAssertTrue(shows("slides.format.sheet", window), "the panel is still up")
+
+        model.openGroup = "insert"
+        try await wait(window, "the Insert panel") { shows("slides.insert.textbox", window) }
+        XCTAssertTrue(try XCTUnwrap(hosting.element("slides.insert.textbox", in: window)).accessibilityActivate())
+        try await wait(window, "an insert closes the panel") { model.openGroup == nil }
+    }
+
+    // MARK: The text editor's rail tools
+
+    private static func textCoordinator(_ window: UIWindow) -> DeckNativeText.Coordinator? {
+        func find(_ view: UIView) -> DeckTextView? { (view as? DeckTextView) ?? view.subviews.lazy.compactMap(find).first }
+        return ((top(window)?.viewIfLoaded).flatMap(find) ?? find(window))?.delegate as? DeckNativeText.Coordinator
+    }
+
+    /// Undo and Redo from the bar act on the text being edited, what was typed saved first.
+    func testTheTextEditorsUndoAndRedo() async throws {
+        let model = try await hosting.model(textBox: true)
+        let window = try await editor(model, rail: true)
+        await model.beginText()
+        try await wait(window, "the text editor") { Self.textCoordinator(window) != nil }
+        await model.saveText("Changed", selection: NSRange(location: 0, length: 0))
+        try await wait(window, "the new text") { Self.textCoordinator(window)?.view?.text == "Changed" && !model.busy }
+        try XCTUnwrap(Self.textCoordinator(window)).bar.onTool(.undo)
+        try await wait(window, "undone") { Self.textCoordinator(window)?.view?.text == "Text" && !model.busy }
+        try XCTUnwrap(Self.textCoordinator(window)).bar.onTool(.redo)
+        try await wait(window, "redone") { Self.textCoordinator(window)?.view?.text == "Changed" && !model.busy }
+        XCTAssertNil(model.error)
+        model.textEditing = false
+        try await wait(window, "gone") { window.rootViewController?.presentedViewController == nil }
+    }
+
+    /// Ask Senko's panel is drawn in the editor, so every sheet over it goes first.
+    func testAskFromTheTextEditorOpensOnceItHasGone() async throws {
+        let model = try await hosting.model(textBox: true)
+        model.askLoadVM = { _ in AIChatViewModel() }
+        let window = try await editor(model, rail: true)
+        await model.beginText()
+        try await askFromTheTextEditor(model, window)
+    }
+
+    func testAskFromATableCellClosesTheTableToo() async throws {
+        let model = try await hosting.model()
+        model.askLoadVM = { _ in AIChatViewModel() }
+        await model.command("insert.table", ["rows": .number(2), "cols": .number(2)])
+        XCTAssertNil(model.error)
+        let window = try await editor(model, rail: true)
+        await model.beginTable()
+        try await wait(window, "the table sheet") { Self.top(window) !== window.rootViewController }
+        let table = Self.top(window)
+        await model.beginText(["id": model.tableData["id"], "cell": .array([.number(0), .number(0)])])
+        try await wait(window, "the cell's text editor") { Self.top(window) !== table }
+        try await askFromTheTextEditor(model, window)
+        XCTAssertFalse(model.tableEditing)
+    }
+
+    private func askFromTheTextEditor(_ model: DeckModel, _ window: UIWindow) async throws {
+        try await wait(window, "the text editor") { Self.textCoordinator(window) != nil && !model.busy }
+        try XCTUnwrap(Self.textCoordinator(window)).bar.onTool(.ask)
+        var coveredWhenOpened: Bool?
+        try await wait(window, "Ask Senko") {
+            if model.askOpen, coveredWhenOpened == nil { coveredWhenOpened = window.rootViewController?.presentedViewController != nil }
+            return model.askOpen
+        }
+        XCTAssertEqual(coveredWhenOpened, false, "nothing over the editor when Ask Senko opens")
+        XCTAssertFalse(model.textEditing)
+        hosting.settle(window, turns: 12)
+        XCTAssertNil(window.rootViewController?.presentedViewController)
+        XCTAssertTrue(shows("slides.ask.panel", window))
+    }
+
+    /// Folded, a sheet of the editor's covers the whole rail, whatever room the keyboard leaves on it.
+    func testASheetsKeyboardBarHasEveryRailTool() async throws {
+        let model = try await hosting.model(textBox: true)
+        let window = try await editor(model, size: CGSize(width: 480, height: 700), rail: true)
+        await model.beginText()
+        try await wait(window, "the text editor") { Self.textCoordinator(window) != nil }
+        XCTAssertEqual(Self.textCoordinator(window)?.bar.cluster.dropped, [.undo, .redo, .ask])
+        model.textEditing = false
+        try await wait(window, "gone") { window.rootViewController?.presentedViewController == nil }
+    }
+
+    func testAPhonesTextEditorHasNoRailTools() async throws {
+        let model = try await hosting.model(textBox: true)
+        let window = try await editor(model)
+        await model.beginText()
+        try await wait(window, "the text editor") { Self.textCoordinator(window) != nil }
+        XCTAssertEqual(Self.textCoordinator(window)?.bar.cluster, SlidesKeyboardBar.Cluster(), "its bar keeps them")
+        model.textEditing = false
+        try await wait(window, "gone") { window.rootViewController?.presentedViewController == nil }
+    }
+
+    // MARK: Rehearsing
+
+    /// The timings are asked about once the show's cover has gone, and survive until then.
+    func testRehearsalTimingsAreAskedAboutAfterTheShow() async throws {
+        let model = try await hosting.model()
+        let window = try await editor(model)
+        await model.show("start", params: ["rehearse": .bool(true)])
+        XCTAssertTrue(model.presenting)
+        try await wait(window, "the show") { window.rootViewController?.presentedViewController != nil }
+        let cover = try XCTUnwrap(window.rootViewController?.presentedViewController)
+        hosting.settle(window, turns: 12)
+        while model.presenting {
+            await model.show("end")
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertFalse(model.rehearsalTimings.isEmpty)
+        try await wait(window, "the question") {
+            if let alert = Self.top(window) as? UIAlertController {
+                XCTAssertFalse(alert.presentingViewController === cover, "not on the leaving show")
+                XCTAssertNil(cover.presentingViewController, "the show has gone")
+                return true
+            }
+            return false
+        }
+        XCTAssertFalse(model.rehearsalTimings.isEmpty, "still there to keep")
+        await model.saveRehearsal()
+        XCTAssertNil(model.error)
+        try await wait(window, "gone") { window.rootViewController?.presentedViewController == nil }
+    }
+
+    /// A show that ends before its cover was up (the panel still leaving) asks too, and leaves nothing waiting.
+    func testRehearsalTimingsAreAskedAboutWithoutACover() async throws {
+        let model = try await hosting.model()
+        let window = try await editor(model)
+        model.rehearsalTimings = [.object(["index": .number(0), "ms": .number(1000)])]
+        try await wait(window, "the question") { Self.top(window) is UIAlertController }
+        model.rehearsalTimings = []
+        try await wait(window, "gone") { window.rootViewController?.presentedViewController == nil }
     }
 
     /// Every panel has More Tools… at its foot, and no Undo, Redo or Ask Senko of its own.

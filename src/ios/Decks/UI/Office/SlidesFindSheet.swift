@@ -106,7 +106,7 @@ struct SlidesFindSheet: View {
         // The rail's tools the keyboard covers stay in reach, as over the slide.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if model.findFocused {
-                SlidesFieldKeyboardBar(model: model, commands: commands) {
+                SlidesFieldKeyboardBar(dropped: model.sheetRailTools, commands: commands) {
                     findFocused = false
                     replaceFocused = false
                 }

@@ -109,6 +109,8 @@ struct DeckScreen: View {
     @State private var layout = OfficeShellLayout.phone
     /// What the editor presents may show: the tool panel's sheet and the Document menu are out of the way.
     @State private var panelGone = false
+    /// The show's cover is up, or still leaving.
+    @State private var showUp = false
     /// This screen's window, for the print panel.
     @State private var host = SheetsHostWindow()
     // The ribbon's and Format's open tabs, per scene, so they survive rotation, a fold and scene restore (spec §4.1).
@@ -211,12 +213,16 @@ struct DeckScreen: View {
             .sheet(isPresented: afterPanel($model.showingPreferences)) { DeckPreferences(model: model) }
             .sheet(isPresented: afterPanel($model.showingAbout)) { DeckAbout() }
             .sheet(isPresented: afterPanel($model.exportOptions)) { DeckExportOptions(model: model) }
-            .sheet(isPresented: afterPanel($model.tableEditing)) { DeckTableEditor(model: model) }
-            .sheet(isPresented: Binding(get: { panelGone && model.textEditing && !model.tableEditing }, set: { if !$0 { model.textEditing = false } })) {
+            .sheet(isPresented: afterPanel($model.tableEditing), onDismiss: model.openWaitingAsk) { DeckTableEditor(model: model) }
+            .sheet(isPresented: Binding(get: { panelGone && model.textEditing && !model.tableEditing }, set: { if !$0 { model.textEditing = false } }),
+                   onDismiss: model.openWaitingAsk) {
                 DeckTextEditor(model: model)
             }
-            .fullScreenCover(isPresented: afterPanel($model.presenting)) { DeckShowView(model: model) }
-            .alert("Keep rehearsal timings?", isPresented: Binding(get: { panelGone && !model.rehearsalTimings.isEmpty }, set: { if !$0 { model.rehearsalTimings = [] } })) {
+            .fullScreenCover(isPresented: afterPanel($model.presenting), onDismiss: { showUp = false }) {
+                DeckShowView(model: model).onAppear { showUp = true }
+            }
+            // The show ends and leaves its timings in one update: the question waits until the cover has gone.
+            .alert("Keep rehearsal timings?", isPresented: Binding(get: { panelGone && !showUp && !model.rehearsalTimings.isEmpty }, set: { if !$0 { model.rehearsalTimings = [] } })) {
                 Button("Keep timings") { Task { await model.saveRehearsal() } }
                 Button("Discard", role: .cancel) { model.rehearsalTimings = [] }
             } message: { Text("Use the time spent on each slide for automatic playback.") }
@@ -338,7 +344,7 @@ struct DeckScreen: View {
                 .modifier(SlidesStripVisibility(shown: !model.askOpen || askSideWidth > 0))
         }
         if model.notesFocused {
-            SlidesFieldKeyboardBar(model: model, commands: commands, onStrip: true) {
+            SlidesFieldKeyboardBar(dropped: model.droppedRailTools, commands: commands, onStrip: true) {
                 model.notesFocused = false
                 keyReclaim += 1
             }

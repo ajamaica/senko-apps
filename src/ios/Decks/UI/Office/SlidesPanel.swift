@@ -40,7 +40,7 @@ struct SlidesPanel: View {
         }
         .foregroundStyle(SenkoColor.ink)
         .tint(SenkoColor.ember)
-        .modifier(SlidesRouterAfterPanel())
+        .modifier(SlidesRouterAfterPanel(closesPanel: group == "insert"))
     }
 
     private var tabPicker: some View {

@@ -87,8 +87,12 @@ import UIKit
     var notesFocused = false
     /// A field of Find and Replace has the keyboard.
     var findFocused = false
-    /// The rail tools the keyboard covers, for the keyboard bars outside the shell's slots (the text editor, Find).
+    /// The rail tools the keyboard covers, for the notes' keyboard bar.
     var droppedRailTools: [OfficeShellRail.Tool] = []
+    /// The editor has Duo's rail, which a sheet covers whole (`sheetRailTools`).
+    var hasRailTools = false
+    /// Ask Senko opens once the text editor's sheet, and the table's under it, have gone.
+    var asksAfterSheets = false
     /// A new name waiting until the presentation is free (Ask Senko holds it); the title shows it meanwhile.
     var heldRename: String?
     /// What the Document menu asks the editor to present.

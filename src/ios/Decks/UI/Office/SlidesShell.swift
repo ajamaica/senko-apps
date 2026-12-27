@@ -306,6 +306,24 @@ extension DeckModel {
 
     // MARK: Editing text
 
+    /// The rail tools in the keyboard bar of a sheet: it covers the whole rail, not only what the keyboard reaches.
+    var sheetRailTools: [OfficeShellRail.Tool] { hasRailTools ? OfficeShellRail.Tool.allCases : [] }
+
+    /// Ask Senko from the text editor's keyboard bar. Its panel is drawn in the editor, so the text editor goes first, and
+    /// the table's sheet under a cell's; the last one gone opens it (`openWaitingAsk`).
+    func askAfterSheets() {
+        asksAfterSheets = true
+        // The text first: with the table's sheet away it would show over the editor itself.
+        textEditing = false
+        tableEditing = false
+    }
+
+    func openWaitingAsk() {
+        guard asksAfterSheets else { return }
+        asksAfterSheets = false
+        openAsk(withSelection: false)
+    }
+
     /// Slide text, the speaker notes or a find field has the keyboard: the dock gives way.
     var isEditingText: Bool { textEditing || notesFocused || findFocused }
 
@@ -316,13 +334,17 @@ extension DeckModel {
     }
 }
 
-/// Feeds the shell's dropped rail tools to the keyboard bars outside its slots: the text editor's and Find's.
+/// Feeds the rail's state to the keyboard bars outside the shell's slots: the tools the keyboard covers, for the notes',
+/// and whether there is a rail at all, for the sheets' (`DeckModel.sheetRailTools`).
 struct SlidesDroppedTools: ViewModifier {
     let model: DeckModel
     @Environment(\.officeShellDroppedRailTools) private var dropped
+    @Environment(\.officeShellLayout) private var layout
 
     func body(content: Content) -> some View {
-        content.onChange(of: dropped, initial: true) { _, dropped in model.droppedRailTools = dropped }
+        content
+            .onChange(of: dropped, initial: true) { _, dropped in model.droppedRailTools = dropped }
+            .onChange(of: layout == .folded, initial: true) { _, folded in model.hasRailTools = folded }
     }
 }
 
@@ -338,6 +360,8 @@ struct SlidesWideChange: ViewModifier {
 
 /// The router the canvas and the tool panel see: what they ask for opens once the panel's sheet has gone.
 struct SlidesRouterAfterPanel: ViewModifier {
+    /// A command that has run closes the panel's sheet (Insert's do; Format, Design and Animate stay for the next pick).
+    var closesPanel = false
     @Environment(\.slidesRouter) private var router
     @Environment(\.officeShellAfterPanel) private var afterPanel
 
@@ -350,8 +374,8 @@ struct SlidesRouterAfterPanel: ViewModifier {
                             importer: { id, media in after { base.importer(id, media) } },
                             review: { kind in after { base.review(kind) } },
                             tool: { tool in after { base.tool(tool) } },
-                            // The Insert panel's sheet closes after an insert; beside the canvas it stays.
-                            dismiss: { after {} },
+                            // Beside the canvas the panel stays.
+                            dismiss: { if closesPanel { after {} } },
                             present: { action in after { base.present(action) } })
     }
 }
@@ -359,14 +383,14 @@ struct SlidesRouterAfterPanel: ViewModifier {
 /// The shell's keyboard bar for a field with no bar of its own (the notes, Find): the rail's tools the keyboard covers,
 /// and Hide Keyboard. It shows with a hardware keyboard too: the dock is away while the field has the focus.
 struct SlidesFieldKeyboardBar: View {
-    let model: DeckModel
+    let dropped: [OfficeShellRail.Tool]
     let commands: OfficeShellCommands
     /// The bar lies on a strip's hairline.
     var onStrip = false
     let hide: () -> Void
 
     var body: some View {
-        OfficeKeyboardBar(dropped: model.droppedRailTools, commands: commands, hide: hide) {}
+        OfficeKeyboardBar(dropped: dropped, commands: commands, hide: hide) {}
             .padding(.top, onStrip ? -SenkoBorder.regular : 0)
     }
 }

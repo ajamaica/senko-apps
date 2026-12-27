@@ -29,7 +29,7 @@ struct DeckTextEditor: View {
                 }.padding(.horizontal,12) }
                 DeckNativeText(text:$text,selection:$selection,composing:$composing,runs:model.textDraft["runs"],version:model.textDraft["revision"].number,
                                format: model.selectionFormat, enabled: !model.busy && !composing, hardwareKeyboard: hardwareKeyboard.attached,
-                               cluster: .init(dropped: model.droppedRailTools, canUndo: model.enabled("edit.undo"), canRedo: model.enabled("edit.redo")),
+                               cluster: .init(dropped: model.sheetRailTools, model: model),
                                onTool: run,
                                onFormat: { id, on in guard !composing, !model.busy else { return }; await save(format: id, on: on) }).padding(12)
                 if let error=model.error {Text(SlidesMessages.shown(error)).senkoType(.headline, plain: true).foregroundStyle(SenkoColor.error).padding(SenkoSpace.s12)}
@@ -74,7 +74,7 @@ struct DeckTextEditor: View {
     private func save(format: String? = nil, on: Bool? = nil) async { lastSubmitted = text; lastSentSelection = selection; await model.saveText(text, selection: selection, format: format, on: on) }
 
     /// The keyboard bar's rail tools: what is typed is saved first. An undo that takes the text away closes the editor;
-    /// Ask Senko opens over the slide.
+    /// Ask Senko opens over the slide once the sheets have gone.
     private func run(_ tool: OfficeShellRail.Tool) {
         guard !composing, !model.busy else { return }
         Task {
@@ -91,8 +91,7 @@ struct DeckTextEditor: View {
                 }
             case .ask:
                 await model.command("text.exit")
-                dismiss()
-                model.openAsk(withSelection: false)
+                model.askAfterSheets()
             }
         }
     }
