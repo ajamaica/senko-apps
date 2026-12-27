@@ -7,6 +7,8 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextReplacement
 import org.junit.Assert.assertNotEquals
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.foundation.layout.padding
@@ -1991,5 +1993,96 @@ class StyleComponentTest {
             }
         }
         assertKeepsItsSizeWhilePressed("icon")
+    }
+
+    /** A heart that is selected while [on] is, on a stage. */
+    private fun favourite(on: androidx.compose.runtime.State<Boolean>) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+            Stage("heart") {
+                SenkoIconButton(Icons.Outlined.FavoriteBorder, "Favourite", {}, selected = on.value,
+                    selectedIcon = Icons.Filled.Favorite, modifier = Modifier.testTag("heart"))
+            }
+        }
+    }
+
+    /** The heart's unselected and selected pictures at rest; it is left unselected. The clock is stopped. */
+    private fun restingHearts(on: androidx.compose.runtime.MutableState<Boolean>): Pair<android.graphics.Bitmap, android.graphics.Bitmap> {
+        fun settle(selected: Boolean): android.graphics.Bitmap {
+            on.value = selected
+            compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+            return pixelsOf("heart")
+        }
+        val off = settle(false)
+        val selected = settle(true)
+        assertTrue("comes back to rest unselected", settle(false).sameAs(off))
+        assertFalse(off.sameAs(selected))
+        return off to selected
+    }
+
+    @Test fun iconButtonSwapsToItsSelectedGlyphOverTime() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        favourite(on)
+        val (off, selected) = restingHearts(on)
+        on.value = true
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK / 2L)
+        val mid = pixelsOf("heart")
+        assertFalse("still unselected mid-swap", mid.sameAs(off))
+        assertFalse("already selected mid-swap", mid.sameAs(selected))
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("ends selected", pixelsOf("heart").sameAs(selected))
+    }
+
+    @Test fun iconButtonSelectionChangedTwiceEndsUnselected() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        favourite(on)
+        val (off, selected) = restingHearts(on)
+        on.value = true
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK / 2L)
+        val mid = pixelsOf("heart")
+        assertFalse("the first change is in flight", mid.sameAs(off))
+        assertFalse("the first change is in flight", mid.sameAs(selected))
+        on.value = false
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("ends unselected", pixelsOf("heart").sameAs(off))
+    }
+
+    @Test fun iconButtonCircleFadesIn() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        favourite(on)
+        val (off, selected) = restingHearts(on)
+        // Just inside the top of the 40 dp circle, clear of the glyph.
+        fun edge(image: android.graphics.Bitmap) = image.getPixel(image.width / 2, with(compose.density) { 6.dp.roundToPx() })
+        assertNotEquals(edge(off), edge(selected))
+        on.value = true
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK / 2L)
+        val mid = edge(pixelsOf("heart"))
+        assertNotEquals("circle not there yet", edge(off), mid)
+        assertNotEquals("circle not full yet", edge(selected), mid)
+        for (channel in listOf<(Int) -> Int>(android.graphics.Color::red, android.graphics.Color::green, android.graphics.Color::blue)) {
+            val ends = listOf(channel(edge(off)), channel(edge(selected)))
+            assertTrue("${Integer.toHexString(mid)} lies between the resting colours", channel(mid) in ends.min()..ends.max())
+        }
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + 32L)
+        assertEquals(edge(selected), edge(pixelsOf("heart")))
+    }
+
+    @Test fun iconButtonWithoutASelectedGlyphDrawsOneIcon() {
+        themed {
+            Column {
+                SenkoIconButton(Icons.Outlined.Add, "Bold", {}, selected = true, modifier = Modifier.testTag("sameGlyph"))
+                SenkoIconButton(Icons.Outlined.FavoriteBorder, "Next", {}, selected = null,
+                    selectedIcon = Icons.Filled.Favorite, modifier = Modifier.testTag("plain"))
+                SenkoIconButton(Icons.Outlined.FavoriteBorder, "Star", {}, selected = false,
+                    selectedIcon = Icons.Filled.Favorite, modifier = Modifier.testTag("pair"))
+            }
+        }
+        // A pair stacks both glyphs; anything else composes only the one it shows.
+        for ((tag, count) in listOf("sameGlyph" to 1, "plain" to 1, "pair" to 2)) {
+            compose.onAllNodes(hasTestTag("senko-icon-glyph") and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+                .assertCountEquals(count)
+        }
     }
 }
