@@ -626,6 +626,23 @@ final class OfficeDocumentsUITests: XCTestCase {
         return false
     }
 
+    /// Turns the device sideways and returns whether the tool panel belongs beside the page then: from a window 700 wide
+    /// (docs/design/senko-style.md, "Office app shell"). The folded Duo's display doesn't turn, in any app: its window
+    /// stays 466 wide, so the panel stays a sheet there.
+    @MainActor
+    private func turnSideways(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        let window = app.windows.firstMatch
+        let foldedDuo = window.frame.size == CGSize(width: 466, height: 678)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let deadline = Date().addingTimeInterval(foldedDuo ? 2 : 8)
+        while window.frame.width <= window.frame.height, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        let size = window.frame.size
+        XCTAssertTrue(size.width > size.height || foldedDuo, "the window turns: \(size)", file: file, line: line)
+        return size.width >= 700
+    }
+
     /// 3T Task 3: the page stopped about 60 pt above the keyboard bar.
     @MainActor
     func testThePageReachesTheKeyboardBar() {
@@ -789,8 +806,8 @@ final class OfficeDocumentsUITests: XCTestCase {
             app.officeTool("format").tap()
             XCTAssertFalse(formatShowsOnce(app))
             if rotate {
-                XCUIDevice.shared.orientation = .landscapeLeft
-                XCTAssertTrue(formatShowsOnce(app))
+                let beside = turnSideways(app)
+                XCTAssertEqual(formatShowsOnce(app), beside, "beside the page from 700 wide, else the sheet")
                 XCUIDevice.shared.orientation = .portrait
                 XCTAssertFalse(formatShowsOnce(app))
             }
@@ -1121,9 +1138,9 @@ final class OfficeDocumentsUITests: XCTestCase {
         assertOnScreen(app, tableCommands, "Table commands", scrolls: true)
         shot("t6-ios-\(language)-table-commands")
 
-        // The same in landscape, beside the page.
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(formatShowsOnce(app), "the panel in landscape")
+        // The same with the device sideways, beside the page where the window is wide enough.
+        let beside = turnSideways(app)
+        XCTAssertEqual(formatShowsOnce(app), beside, "the panel in landscape: beside the page from 700 wide, else the sheet")
         assertOnScreen(app, tableCommands, "Table commands, landscape", scrolls: true)
         shot("t6-ios-\(language)-table-commands-landscape")
         XCUIDevice.shared.orientation = .portrait

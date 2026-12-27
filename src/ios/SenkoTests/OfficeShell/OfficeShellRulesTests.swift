@@ -30,6 +30,7 @@ final class OfficeShellRulesTests: XCTestCase {
         XCTAssertTrue(OfficeShellRules.showsDock(layout: .folded, isEditingText: false, askOpen: false))
         XCTAssertTrue(OfficeShellRules.panelIsSide(layout: .phone, width: 700))
         XCTAssertFalse(OfficeShellRules.panelIsSide(layout: .phone, width: 699))
+        XCTAssertFalse(OfficeShellRules.panelIsSide(layout: .folded, width: 466))   // the folded Duo, however it is held
         XCTAssertFalse(OfficeShellRules.panelIsSide(layout: .wide, width: 900))
     }
 
