@@ -182,7 +182,7 @@ struct SheetsEditorView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.windowSize) private var windowSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The shell's layout, as its slots see it (`SheetsLayoutReader`).
+    /// The shell's layout, as its slots see it (`OfficeShellLayoutReader`).
     @State private var layout = OfficeShellLayout.phone
     /// What the editor presents (a sheet, an alert) may show: the tool panel's sheet is out of the way.
     @State private var panelGone = false
@@ -436,8 +436,8 @@ struct SheetsEditorView: View {
             // Duo: a hairline closes the cells on the right, against the rail.
             if layout == .folded { Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular) }
         }
-        .modifier(SheetsLayoutReader(layout: $layout))
-        .modifier(SheetsPanelGate(wanted: presents, open: $panelGone))
+        .modifier(OfficeShellLayoutReader(layout: $layout))
+        .modifier(OfficeShellPanelGate(wanted: presents, open: $panelGone))
         // Both float over the grid (as Android), so it never moves under the user's finger. With Ask Senko's panel up
         // the note is at the grid's top, clear of the panel (Android twin: SenkoEditNote at TopCenter).
         .overlay(alignment: .bottom) {
@@ -619,17 +619,9 @@ struct SheetsEditorView: View {
             defer { makingPDF = false }
             // The options sheet has gone already (SheetsWave2Presentations runs this on its dismissal).
             guard let data = await model.makePDF(format: format) else { return }
-            SheetsPDF.print(data, title: model.title, from: titleFrame, in: host.window) { message in
+            SheetsPDF.print(data, title: model.title, from: host.window?.officeShellTitleFrame, in: host.window) { message in
                 model.errorMessage = message
             }
-        }
-    }
-
-    /// The document bar's leading end, where the title is: an iPad's print panel points at it, as the Document menu does.
-    private var titleFrame: CGRect? {
-        host.window.map { window in
-            let area = window.bounds.inset(by: window.safeAreaInsets)
-            return CGRect(x: area.minX, y: area.minY, width: min(area.width, OfficeLayout.sidePanelWidth), height: OfficeShellMetrics.bar)
         }
     }
 
@@ -737,40 +729,6 @@ private struct SheetsFileAlerts: ViewModifier {
             } message: {
                 Text(deleteFailureText)
             }
-    }
-}
-
-/// Copies the shell's layout from a slot, where the environment has it, to the editor around the shell. The shell's
-/// preference (`OfficeShellLayoutKey`) could be missed when the layout settled while the editor was opening.
-private struct SheetsLayoutReader: ViewModifier {
-    @Binding var layout: OfficeShellLayout
-    @Environment(\.officeShellLayout) private var shown
-
-    func body(content: Content) -> some View {
-        content.onChange(of: shown, initial: true) { _, shown in layout = shown }
-    }
-}
-
-/// Opens once the tool panel's sheet is out of the way of what the editor presents (`wanted`), and shuts after it. In
-/// the shell's canvas, where the shell's `officeShellAfterPanel` can be read.
-private struct SheetsPanelGate: ViewModifier {
-    let wanted: Bool
-    @Binding var open: Bool
-    @Environment(\.officeShellAfterPanel) private var afterPanel
-    @State private var latest = Latest()
-
-    /// What is wanted when the panel has gone, not when it was asked to go.
-    private final class Latest { var wanted = false }
-
-    func body(content: Content) -> some View {
-        content.onChange(of: wanted, initial: true) { _, wanted in
-            latest.wanted = wanted
-            guard wanted else {
-                open = false
-                return
-            }
-            afterPanel { open = latest.wanted }
-        }
     }
 }
 
