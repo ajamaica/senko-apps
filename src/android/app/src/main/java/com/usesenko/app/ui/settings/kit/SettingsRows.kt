@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +43,7 @@ import com.usesenko.app.ui.direction.inAppDirection
 import com.usesenko.app.ui.direction.leftToRight
 import com.usesenko.app.ui.direction.typesLeftToRight
 import com.usesenko.app.ui.direction.withContentDirection
+import com.usesenko.app.ui.components.SenkoDrawnCheck
 import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoSpace
@@ -257,14 +257,7 @@ fun ChoiceRow(
                 Spacer(Modifier.width(12.dp))
                 // The frame is always there, so the label does not reflow when the selection moves.
                 Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                    if (selected == true) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(SenkoIconSize.large),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                    SenkoDrawnCheck(checked = selected == true, size = 22.dp)
                 }
             }
         },

@@ -2085,4 +2085,80 @@ class StyleComponentTest {
                 .assertCountEquals(count)
         }
     }
+
+    private var ember = 0
+
+    /** A choice row without an icon, selected while [on] is, so its check is all it draws in ember. */
+    private fun choice(on: androidx.compose.runtime.State<Boolean>, reduceMotion: Boolean) = themed {
+        ember = MaterialTheme.colorScheme.primary.toArgb()
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+            SenkoChoiceRow("Never", selected = on.value, onSelect = {}, modifier = Modifier.testTag("choice"))
+        }
+    }
+
+    private fun emberPixels(image: android.graphics.Bitmap): Int {
+        val pixels = IntArray(image.width * image.height)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        return pixels.count { setOf(it).hasNear(ember) }
+    }
+
+    /** The row's unselected and selected pictures at rest; it is left unselected. The clock is stopped. */
+    private fun restingChoices(on: androidx.compose.runtime.MutableState<Boolean>): Pair<android.graphics.Bitmap, android.graphics.Bitmap> {
+        fun settle(selected: Boolean): android.graphics.Bitmap {
+            on.value = selected
+            compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + SenkoMotion.STANDARD + 32L)
+            return pixelsOf("choice")
+        }
+        val off = settle(false)
+        val selected = settle(true)
+        assertTrue("comes back to rest unselected", settle(false).sameAs(off))
+        assertEquals(0, emberPixels(off))
+        assertTrue("a check at rest", emberPixels(selected) > 0)
+        return off to selected
+    }
+
+    @Test fun choiceRowDrawsItsCheckOverTime() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(true)
+        choice(on, reduceMotion = false)
+        compose.mainClock.advanceTimeByFrame()
+        val rest = pixelsOf("choice")
+        assertTrue("a row that starts selected has its check", emberPixels(rest) > 0)
+        on.value = false
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        on.value = true
+        compose.mainClock.advanceTimeByFrame()
+        val first = emberPixels(pixelsOf("choice"))
+        assertTrue("not drawn yet: $first of ${emberPixels(rest)} px", first < emberPixels(rest))
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + SenkoMotion.STANDARD + 32L)
+        assertTrue("ends drawn", pixelsOf("choice").sameAs(rest))
+    }
+
+    @Test fun choiceRowSelectionChangedTwiceEndsUnchecked() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        choice(on, reduceMotion = false)
+        val (off, selected) = restingChoices(on)
+        on.value = true
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + SenkoMotion.STANDARD / 2L)
+        val mid = pixelsOf("choice")
+        assertFalse("the draw has started", mid.sameAs(off))
+        assertFalse("the draw has not finished", mid.sameAs(selected))
+        on.value = false
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("ends unchecked", pixelsOf("choice").sameAs(off))
+    }
+
+    @Test fun choiceRowCheckAppearsAtOnceUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        choice(on, reduceMotion = true)
+        val (off, selected) = restingChoices(on)
+        on.value = true
+        compose.mainClock.advanceTimeBy(32L)
+        assertTrue("checked at once", pixelsOf("choice").sameAs(selected))
+        on.value = false
+        compose.mainClock.advanceTimeBy(32L)
+        assertTrue("unchecked at once", pixelsOf("choice").sameAs(off))
+    }
 }
