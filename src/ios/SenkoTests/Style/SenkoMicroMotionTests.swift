@@ -144,12 +144,9 @@ final class SenkoMicroMotionTests: XCTestCase {
         XCTAssertEqual(SenkoMotion.Token.emphasized.exit, .standard)
     }
 
-    func testChevronTurnsToPointDownInBothDirections() {
-        for rightToLeft in [false, true] {
-            XCTAssertEqual(SenkoMotion.chevronDegrees(isOpen: false, rightToLeft: rightToLeft), 0)
-        }
-        XCTAssertEqual(SenkoMotion.chevronDegrees(isOpen: true, rightToLeft: false), 90)
-        XCTAssertEqual(SenkoMotion.chevronDegrees(isOpen: true, rightToLeft: true), -90)
+    func testChevronTurnsAQuarterToPointDown() {
+        XCTAssertEqual(SenkoMotion.chevronDegrees(isOpen: false), 0)
+        XCTAssertEqual(SenkoMotion.chevronDegrees(isOpen: true), 90)
     }
 
     // MARK: Row change

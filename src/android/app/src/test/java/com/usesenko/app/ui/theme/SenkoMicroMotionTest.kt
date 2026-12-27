@@ -182,12 +182,9 @@ class SenkoMicroMotionTest {
     }
 
     @Test
-    fun chevronTurnsToPointDownInBothDirections() {
-        for (rightToLeft in listOf(false, true)) {
-            assertEquals(0f, SenkoMotion.chevronDegrees(open = false, rightToLeft = rightToLeft), 0f)
-        }
-        assertEquals(90f, SenkoMotion.chevronDegrees(open = true, rightToLeft = false), 0f)
-        assertEquals(-90f, SenkoMotion.chevronDegrees(open = true, rightToLeft = true), 0f)
+    fun chevronTurnsAQuarterToPointDown() {
+        assertEquals(0f, SenkoMotion.chevronDegrees(open = false), 0f)
+        assertEquals(90f, SenkoMotion.chevronDegrees(open = true), 0f)
     }
 
     // Staggered entrance

@@ -9,7 +9,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowRight // direction: absolute (mirrored by mirrorInRtl)
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -17,22 +17,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
+import com.usesenko.app.ui.direction.mirrorInRtl
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.senkoSpec
 
 /**
- * The turn from pointing forward to pointing down. Forward is leftward in right-to-left, so it turns the other
- * way there.
+ * The turn from pointing right to pointing down. The chevron is mirrored as a whole in right-to-left, so there it
+ * turns the other way on screen, from pointing left.
  */
-fun SenkoMotion.chevronDegrees(open: Boolean, rightToLeft: Boolean): Float = when {
-    !open -> 0f
-    rightToLeft -> -90f
-    else -> 90f
-}
+fun SenkoMotion.chevronDegrees(open: Boolean): Float = if (open) 90f else 0f
 
 /**
  * Content that opens downward from its top edge and closes back into it. Closed, it is not composed, so it takes
@@ -69,16 +64,16 @@ fun SenkoReveal(open: Boolean, modifier: Modifier = Modifier, content: @Composab
  */
 @Composable
 fun SenkoDisclosureChevron(open: Boolean, modifier: Modifier = Modifier) {
-    val rightToLeft = LocalLayoutDirection.current == LayoutDirection.Rtl
     val degrees by animateFloatAsState(
-        targetValue = SenkoMotion.chevronDegrees(open, rightToLeft),
+        targetValue = SenkoMotion.chevronDegrees(open),
         animationSpec = senkoSpec(if (open) SenkoMotion.EMPHASIZED else SenkoMotion.exitOf(SenkoMotion.EMPHASIZED)),
         label = "disclosureChevron",
     )
     Icon(
-        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        // Turned first and mirrored after: a glyph that mirrors by itself would turn to point up in right-to-left.
+        Icons.Filled.KeyboardArrowRight, // direction: absolute (mirrored by mirrorInRtl)
         contentDescription = null,
-        modifier = modifier.size(SenkoIconSize.control).graphicsLayer { rotationZ = degrees },
+        modifier = modifier.size(SenkoIconSize.control).mirrorInRtl().graphicsLayer { rotationZ = degrees },
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
