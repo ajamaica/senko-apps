@@ -22,7 +22,7 @@ extension View {
 }
 
 private struct SenkoPressModifier: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     let isPressed: Bool
     let dims: Bool
 

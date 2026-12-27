@@ -28,7 +28,7 @@ extension View {
 }
 
 private struct SenkoEntranceModifier: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     let order: Int
     let entrance: SenkoEntrance
     @State private var hasArrived = false

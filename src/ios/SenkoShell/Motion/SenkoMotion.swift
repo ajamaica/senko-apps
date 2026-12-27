@@ -126,6 +126,14 @@ extension Animation {
     static func senko(_ token: SenkoMotion.Token) -> Animation { SenkoMotion.ease(token.duration) }
 }
 
+extension EnvironmentValues {
+    /// Set by the debug Style gallery only, to preview its samples with or without Reduce Motion.
+    @Entry var senkoReduceMotionPreview: Bool?
+
+    /// The system's Reduce Motion setting, which a view cannot override, or the gallery's preview of it.
+    var senkoReduceMotion: Bool { senkoReduceMotionPreview ?? accessibilityReduceMotion }
+}
+
 /// `withAnimation` on a shared token; under Reduce Motion the change lands at once.
 @discardableResult
 func withSenkoAnimation<Result>(_ token: SenkoMotion.Token = .standard,
@@ -142,7 +150,7 @@ extension View {
 }
 
 private struct SenkoAnimationModifier<Value: Equatable>: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     let token: SenkoMotion.Token
     let value: Value
 

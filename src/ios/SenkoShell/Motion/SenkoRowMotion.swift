@@ -11,12 +11,13 @@ extension View {
 /// Changes the data behind a list so that the rows that stay move to their new places. Under Reduce Motion
 /// the change lands at once.
 @discardableResult
-func withSenkoRowChange<Result>(_ body: () throws -> Result) rethrows -> Result {
-    try withSenkoAnimation(.emphasized, body)
+func withSenkoRowChange<Result>(reduceMotion: Bool = UIAccessibility.isReduceMotionEnabled,
+                                _ body: () throws -> Result) rethrows -> Result {
+    try withSenkoAnimation(.emphasized, reduceMotion: reduceMotion, body)
 }
 
 private struct SenkoRowTransitionModifier: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content.transition(reduceMotion ? .identity : .asymmetric(

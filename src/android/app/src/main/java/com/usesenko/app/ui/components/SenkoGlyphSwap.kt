@@ -69,7 +69,8 @@ fun SenkoGlyphSwap(
 @Composable
 private fun GlyphLayer(look: SenkoGlyphLayer, style: SenkoGlyphSwapStyle, hidden: Boolean, glyph: @Composable () -> Unit) {
     val fade = if (style == SenkoGlyphSwapStyle.Toggle) SenkoMotion.QUICK else SenkoMotion.STANDARD
-    // A plain fade, so it stays under reduced motion as the cross-fade.
+    // A plain fade, which the reduced-motion rule leaves alone. With animations off in the system settings Compose
+    // lands it at once.
     val alpha = animateFloatAsState(look.alpha, SenkoMotion.tween(fade), label = "glyphAlpha")
     val scale = animateFloatAsState(look.scale, senkoSpec(SenkoMotion.STANDARD), label = "glyphScale")
     val degrees = animateFloatAsState(look.degrees, senkoSpec(SenkoMotion.STANDARD), label = "glyphDegrees")

@@ -1586,12 +1586,22 @@ class StyleComponentTest {
         assertTrue(compose.onNodeWithTag("title").heightDp() <= 56f)
     }
 
+    /** A count that rolls, even on a device with animations off. */
+    private fun rolling(value: androidx.compose.runtime.State<Int>) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+            SenkoRollingCount(value.value, Modifier.testTag("rolling"))
+        }
+    }
+
     /** A number that gains digits is not clipped to the width it had before. */
     @Test fun rollingCountMakesRoomForAWiderNumberAtFontScale2() {
         val value = mutableIntStateOf(9)
         compose.setContent {
             SenkoTheme(darkTheme = false) {
-                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f),
+                    com.usesenko.app.ui.theme.LocalReduceMotion provides false,
+                ) {
                     Column {
                         SenkoRollingCount(value.intValue, Modifier.testTag("rolling"))
                         SenkoRollingCount(100, Modifier.testTag("alone"))
@@ -1608,7 +1618,7 @@ class StyleComponentTest {
 
     @Test fun rollingCountEndsOnTheLastOfSeveralChangesInOneFrame() {
         val value = mutableIntStateOf(0)
-        themed { SenkoRollingCount(value.intValue) }
+        rolling(value)
         compose.runOnUiThread {
             value.intValue = 1
             value.intValue = 2
@@ -1623,10 +1633,11 @@ class StyleComponentTest {
     @Test fun rollingCountReadsOnlyTheArrivingNumber() {
         compose.mainClock.autoAdvance = false
         val value = mutableIntStateOf(4)
-        themed { SenkoRollingCount(value.intValue) }
+        rolling(value)
         compose.mainClock.advanceTimeByFrame()
         value.intValue = 5
         compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithTag("rolling", useUnmergedTree = true).onChildren().assertCountEquals(2)
         compose.onNodeWithText("5").assertExists()
         compose.onNodeWithText("4", useUnmergedTree = true).assertDoesNotExist()
     }
@@ -1837,4 +1848,3 @@ class StyleComponentTest {
         for (red in bars()) assertEquals(0f, red, 0.01f)
     }
 }
-

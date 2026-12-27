@@ -50,7 +50,7 @@ extension SenkoGlyphSwapStyle {
 /// Swaps one glyph for another in place. Both stay stacked, so a swap interrupted by the next one reverses from
 /// wherever it is. The hidden glyph is hidden from accessibility; the caller's control names the state.
 struct SenkoGlyphSwap<Off: View, On: View>: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     private let isOn: Bool
     private let style: SenkoGlyphSwapStyle
     private let off: Off

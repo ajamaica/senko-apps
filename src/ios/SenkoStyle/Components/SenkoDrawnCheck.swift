@@ -37,7 +37,7 @@ struct SenkoCheckShape: Shape {
 /// A check mark that draws itself when `isOn` turns true. It is decoration: the row that holds it states the
 /// selection, so it is hidden from accessibility.
 struct SenkoDrawnCheck: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     private let isOn: Bool
     private let size: CGFloat
     private let color: Color
