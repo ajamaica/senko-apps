@@ -61,7 +61,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.usesenko.app.ui.theme.SenkoMotion
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.foundation.background
 import com.usesenko.app.ui.theme.senkoItemMotion
+import com.usesenko.app.ui.theme.SenkoEntranceState
+import com.usesenko.app.ui.theme.rememberSenkoEntrance
+import com.usesenko.app.ui.theme.senkoEntrance
 import com.usesenko.app.ui.theme.SenkoTheme
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoType
@@ -1747,4 +1753,88 @@ class StyleComponentTest {
         compose.mainClock.advanceTimeByFrame()
         assertEquals(target, top("third"), 1f)
     }
+
+    /** Black bars on white, so a pixel at a bar's centre shows how far its entrance has come. */
+    @androidx.compose.runtime.Composable
+    private fun EntranceBars(state: SenkoEntranceState, count: Int = 4) {
+        Column(Modifier.background(Color.White).size(80.dp, 200.dp).testTag("entrance")) {
+            repeat(count) { order ->
+                Box(Modifier.senkoEntrance(order, state).size(80.dp, 40.dp).background(Color.Black))
+            }
+        }
+    }
+
+    /** The red channel at each bar's centre: 1 is not there yet, 0 is fully there. */
+    private fun bars(count: Int = 4): List<Float> {
+        val image = compose.onNodeWithTag("entrance").captureToImage()
+        val pixels = image.toPixelMap()
+        val bar = with(compose.density) { 40.dp.toPx() }
+        return List(count) { pixels[image.width / 2, (bar * it + bar / 2).toInt()].red }
+    }
+
+    private fun entranceContent(reduceMotion: Boolean, content: @androidx.compose.runtime.Composable () -> Unit) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion, content = content)
+    }
+
+    @Test fun entranceItemsArriveInOrderAndThenStayPlayed() {
+        compose.mainClock.autoAdvance = false
+        lateinit var state: SenkoEntranceState
+        val count = mutableIntStateOf(4)
+        entranceContent(reduceMotion = false) {
+            state = rememberSenkoEntrance()
+            EntranceBars(state, count.intValue)
+        }
+        // The fourth waits 135 ms; by 96 ms only the earlier ones have begun.
+        compose.mainClock.advanceTimeBy(96)
+        val early = bars()
+        assertTrue("first has not started: $early", early[0] < 0.9f)
+        assertEquals("fourth started early: $early", 1f, early[3], 0.01f)
+        compose.mainClock.advanceTimeBy(SenkoMotion.ENTRANCE + 225L)
+        for (red in bars()) assertEquals(0f, red, 0.01f)
+        assertTrue(state.played)
+        // An item that appears after the entrance is there at once.
+        count.intValue = 5
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(0f, bars(5)[4], 0.01f)
+    }
+
+    @Test fun underReduceMotionEntranceItemsAreThereOnTheFirstFrame() {
+        compose.mainClock.autoAdvance = false
+        lateinit var state: SenkoEntranceState
+        entranceContent(reduceMotion = true) {
+            state = rememberSenkoEntrance()
+            EntranceBars(state)
+        }
+        compose.mainClock.advanceTimeByFrame()
+        for (red in bars()) assertEquals(0f, red, 0.01f)
+        assertTrue(state.played)
+    }
+
+    /** The holder saves and restores as rotation does, one frame at a time. */
+    @Test fun aRestoredEntranceDoesNotReplay() {
+        compose.mainClock.autoAdvance = false
+        lateinit var state: SenkoEntranceState
+        val shown = mutableStateOf(true)
+        entranceContent(reduceMotion = false) {
+            val holder = rememberSaveableStateHolder()
+            if (shown.value) {
+                holder.SaveableStateProvider("screen") {
+                    state = rememberSenkoEntrance()
+                    EntranceBars(state)
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(SenkoMotion.ENTRANCE + 225L)
+        val first = state
+        assertTrue(first.played)
+        shown.value = false
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag("entrance").assertDoesNotExist()
+        shown.value = true
+        compose.mainClock.advanceTimeByFrame()
+        assertNotSame(first, state)
+        assertTrue(state.played)
+        for (red in bars()) assertEquals(0f, red, 0.01f)
+    }
 }
+

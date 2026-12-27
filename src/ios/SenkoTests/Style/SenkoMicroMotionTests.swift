@@ -163,4 +163,26 @@ final class SenkoMicroMotionTests: XCTestCase {
         XCTAssertEqual(result, "removed")
         XCTAssertEqual(runs, 1)
     }
+
+    // MARK: Staggered entrance
+
+    func testEntranceDelaysStepByOrderAndStopAtTheSixthItem() {
+        XCTAssertEqual(SenkoMotion.staggerDelay(order: 0), 0)
+        XCTAssertEqual(SenkoMotion.staggerDelay(order: 1), 0.045, accuracy: 1e-9)
+        XCTAssertEqual(SenkoMotion.staggerDelay(order: 5), 0.225, accuracy: 1e-9)
+        XCTAssertEqual(SenkoMotion.staggerDelay(order: 6), 0.225, accuracy: 1e-9)
+        XCTAssertEqual(SenkoMotion.staggerDelay(order: 40), 0.225, accuracy: 1e-9)
+        XCTAssertEqual(SenkoMotion.staggerDelay(order: -3), 0)
+    }
+
+    func testANewEntranceHasNotPlayed() {
+        XCTAssertFalse(SenkoEntrance().hasPlayed)
+    }
+
+    func testAPlayedEntranceStaysPlayed() {
+        let entrance = SenkoEntrance()
+        entrance.markPlayed()
+        entrance.markPlayed()
+        XCTAssertTrue(entrance.hasPlayed)
+    }
 }

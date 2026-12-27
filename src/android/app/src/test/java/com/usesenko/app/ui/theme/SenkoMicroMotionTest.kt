@@ -183,4 +183,16 @@ class SenkoMicroMotionTest {
         assertEquals(90f, SenkoMotion.chevronDegrees(open = true, rightToLeft = false), 0f)
         assertEquals(-90f, SenkoMotion.chevronDegrees(open = true, rightToLeft = true), 0f)
     }
+
+    // Staggered entrance
+
+    @Test
+    fun entranceDelaysStepByOrderAndStopAtTheSixthItem() {
+        assertEquals(0, SenkoMotion.staggerDelay(0))
+        assertEquals(45, SenkoMotion.staggerDelay(1))
+        assertEquals(225, SenkoMotion.staggerDelay(5))
+        assertEquals(225, SenkoMotion.staggerDelay(6))
+        assertEquals(225, SenkoMotion.staggerDelay(40))
+        assertEquals(0, SenkoMotion.staggerDelay(-3))
+    }
 }

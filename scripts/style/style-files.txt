@@ -16,6 +16,7 @@ src/android/app/src/main/java/com/usesenko/app/ui/theme/SenkoTheme.kt
 src/android/app/src/main/java/com/usesenko/app/ui/theme/SenkoMotion.kt
 src/android/app/src/main/java/com/usesenko/app/ui/theme/SenkoPress.kt
 src/android/app/src/main/java/com/usesenko/app/ui/theme/SenkoRowMotion.kt
+src/android/app/src/main/java/com/usesenko/app/ui/theme/SenkoEntrance.kt
 
 # Android components (the component table in docs/design/senko-style.md)
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoActionButton.kt
