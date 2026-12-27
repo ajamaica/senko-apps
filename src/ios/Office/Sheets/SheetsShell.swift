@@ -62,8 +62,10 @@ extension SheetsDocumentModel {
                 Task { await self.renameDocument(to: name) }
             },
             share: share,
-            export: [OfficeMenuRow(id: "sheets.menu.exportPDF", title: "PDF", symbol: "doc.richtext", action: exportPDF)],
-            print: print,
+            export: [OfficeMenuRow(id: "sheets.menu.exportPDF", title: "PDF", symbol: "doc.richtext") { [weak self] in
+                if self?.saysSenkoIsWorking() == false { exportPDF() }
+            }],
+            print: { [weak self] in if self?.saysSenkoIsWorking() == false { print() } },
             copy: { [weak self] in
                 guard let self else { return }
                 Task { await self.duplicateDocument() }
@@ -133,10 +135,11 @@ extension SheetsDocumentModel {
 
     // MARK: The file
 
-    /// Copy: the saved file duplicated beside the original as "‹name› copy". The original stays open.
+    /// Copy: the saved file duplicated beside the original as "‹name› copy". The original stays open. While Ask Senko holds
+    /// the sheet it is between two states, so the copy waits.
     @discardableResult
     func duplicateDocument() async -> URL? {
-        guard isOpen, await flush() else { return nil }
+        guard isOpen, !saysSenkoIsWorking(), await flush() else { return nil }
         do {
             let copy = try OfficeEnvironment.store.duplicate(url)
             SenkoPassingNote.show(String(format: AppLocalized("Saved a copy: %@"), copy.deletingPathExtension().lastPathComponent),
