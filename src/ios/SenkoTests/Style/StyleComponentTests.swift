@@ -1046,6 +1046,102 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertEqual(labels(in: controller.view), ["3"])
     }
 
+    private final class RevealModel: ObservableObject {
+        @Published var isOpen = false
+        /// The height the reveal was last laid out at.
+        var height: CGFloat = -1
+    }
+
+    private struct RevealProbe: View {
+        @ObservedObject var model: RevealModel
+        var body: some View {
+            SenkoReveal(isOpen: model.isOpen) {
+                Text("First detail")
+                Text("Second detail")
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.height = $0 }
+        }
+    }
+
+    /// Closed it takes no height; open it is as tall as its content, and a close at once after reverses it.
+    func testRevealTakesItsContentsNaturalHeightOnlyWhileOpen() {
+        let natural = fit(VStack(spacing: 0) { Text("First detail"); Text("Second detail") }, width: 320).height
+        let model = RevealModel()
+        let controller = host(RevealProbe(model: model))
+        func settledHeight() -> CGFloat {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+            controller.view.layoutIfNeeded()
+            return model.height
+        }
+        XCTAssertEqual(settledHeight(), 0, accuracy: 0.5)
+        model.isOpen = true
+        XCTAssertEqual(settledHeight(), natural, accuracy: 0.5)
+        model.isOpen = false
+        XCTAssertEqual(settledHeight(), 0, accuracy: 0.5)
+        model.isOpen = true
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        model.isOpen = false
+        RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        model.isOpen = true
+        XCTAssertEqual(settledHeight(), natural, accuracy: 0.5)
+    }
+
+    func testClosedRevealIsNotReadByAccessibility() throws {
+        try exposeAccessibility()
+        let model = RevealModel()
+        model.isOpen = true
+        let controller = host(RevealProbe(model: model))
+        XCTAssertTrue(waitForLabel("First detail", in: controller.view).contains("First detail"))
+        model.isOpen = false
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        XCTAssertEqual(labels(in: controller.view), [])
+    }
+
+    /// The open chevron is a "v" in both directions: its arms spread across the top and meet at the bottom.
+    func testOpenDisclosureChevronPointsDownInBothDirections() throws {
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            let ink = try inkRows(SenkoDisclosureChevron(isOpen: true).environment(\.layoutDirection, direction))
+            let top = try XCTUnwrap(ink.first), bottom = try XCTUnwrap(ink.last)
+            XCTAssertGreaterThan(top.count, 1)
+            XCTAssertGreaterThan(top.upperBound - top.lowerBound, 2 * (bottom.upperBound - bottom.lowerBound), "\(direction)")
+        }
+    }
+
+    /// Closed, it points the way the language reads.
+    func testClosedDisclosureChevronPointsForward() throws {
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            let ink = try inkRows(SenkoDisclosureChevron(isOpen: false).environment(\.layoutDirection, direction))
+            // The apex is the middle row: further right than the arm's end in left-to-right, further left otherwise.
+            let middle = ink[ink.count / 2], top = try XCTUnwrap(ink.first)
+            if direction == .leftToRight {
+                XCTAssertGreaterThan(middle.upperBound, top.upperBound)
+            } else {
+                XCTAssertLessThan(middle.lowerBound, top.lowerBound)
+            }
+        }
+    }
+
+    /// The drawn pixels of `view`, as the leftmost…rightmost ink of each row that has any, top to bottom.
+    private func inkRows(_ view: some View) throws -> [ClosedRange<Int>] {
+        let side = 40
+        let controller = host(view.frame(width: CGFloat(side), height: CGFloat(side)).background(Color.white)
+            .ignoresSafeArea(), size: CGSize(width: side, height: side))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            controller.view.drawHierarchy(in: CGRect(x: 0, y: 0, width: side, height: side), afterScreenUpdates: true)
+        }
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        let context = try XCTUnwrap(CGContext(data: &pixels, width: side, height: side, bitsPerComponent: 8,
+                                              bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(try XCTUnwrap(image.cgImage), in: CGRect(x: 0, y: 0, width: side, height: side))
+        return (0..<side).compactMap { row in
+            let columns = (0..<side).filter { pixels[(row * side + $0) * 4 + 1] < 200 }
+            return columns.first.map { $0...columns[columns.count - 1] }
+        }
+    }
+
     /// `view` hosted in a key window of `size`, laid out and given a moment to settle.
     private func host<V: View>(_ view: V, size: CGSize = CGSize(width: 320, height: 400)) -> UIHostingController<V> {
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))

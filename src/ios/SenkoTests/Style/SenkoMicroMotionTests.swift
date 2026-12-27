@@ -137,4 +137,18 @@ final class SenkoMicroMotionTests: XCTestCase {
     func testAnUnchangedCountDoesNotRoll() {
         XCTAssertEqual(SenkoMotion.roll(from: 5, to: 5), SenkoRollDirection.none)
     }
+
+    // MARK: Reveal
+
+    func testARevealClosesFasterThanItOpens() {
+        XCTAssertEqual(SenkoMotion.Token.emphasized.exit, .standard)
+    }
+
+    func testChevronTurnsToPointDownInBothDirections() {
+        for rightToLeft in [false, true] {
+            XCTAssertEqual(SenkoMotion.chevronDegrees(isOpen: false, rightToLeft: rightToLeft), 0)
+        }
+        XCTAssertEqual(SenkoMotion.chevronDegrees(isOpen: true, rightToLeft: false), 90)
+        XCTAssertEqual(SenkoMotion.chevronDegrees(isOpen: true, rightToLeft: true), -90)
+    }
 }

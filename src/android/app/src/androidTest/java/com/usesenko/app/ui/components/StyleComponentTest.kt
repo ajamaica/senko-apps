@@ -1635,4 +1635,53 @@ class StyleComponentTest {
         compose.onNodeWithText("5").assertExists()
         compose.onNodeWithText("4", useUnmergedTree = true).assertDoesNotExist()
     }
+
+    private fun revealed(open: androidx.compose.runtime.State<Boolean>) = themed {
+        // Set here, so these run the animated path even on a device with animations off.
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+            SenkoReveal(open.value, Modifier.testTag("reveal")) { Text("Detail", Modifier.height(200.dp)) }
+        }
+    }
+
+    @Test fun closedRevealHasNoContent() {
+        revealed(mutableStateOf(false))
+        compose.onNodeWithText("Detail", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun revealToggledAgainBeforeTheClockAdvancesEndsOpen() {
+        val open = mutableStateOf(true)
+        revealed(open)
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread {
+            open.value = false
+            open.value = true
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        compose.onNodeWithText("Detail").assertIsDisplayed()
+        assertEquals(200f, compose.onNodeWithTag("reveal").heightDp(), 1f)
+    }
+
+    /** Halfway through closing the content is still there at part of its height; reopening carries on from it. */
+    @Test fun revealReopensFromHalfwayThroughClosing() {
+        val open = mutableStateOf(true)
+        revealed(open)
+        compose.mainClock.autoAdvance = false
+        open.value = false
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(64)
+        val closing = compose.onNodeWithTag("reveal").heightDp()
+        assertTrue("$closing dp while closing", closing > 0f && closing < 200f)
+        open.value = true
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(200f, compose.onNodeWithTag("reveal").heightDp(), 1f)
+    }
+
+    /** The row states expanded or collapsed; the chevron adds nothing to it. */
+    @Test fun disclosureChevronSaysNothing() {
+        themed { SenkoDisclosureChevron(open = true, Modifier.testTag("chevron")) }
+        val config = compose.onNodeWithTag("chevron", useUnmergedTree = true).fetchSemanticsNode().config
+        assertNull(config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription))
+    }
 }

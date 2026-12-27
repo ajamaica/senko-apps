@@ -6,6 +6,7 @@ import com.usesenko.app.ui.components.SenkoCheckDraw
 import com.usesenko.app.ui.components.SenkoGlyphLayer
 import com.usesenko.app.ui.components.SenkoGlyphSwapStyle
 import com.usesenko.app.ui.components.SenkoRollDirection
+import com.usesenko.app.ui.components.chevronDegrees
 import com.usesenko.app.ui.components.checkDraw
 import com.usesenko.app.ui.components.layers
 import com.usesenko.app.ui.components.roll
@@ -165,5 +166,21 @@ class SenkoMicroMotionTest {
     @Test
     fun anUnchangedCountDoesNotRoll() {
         assertEquals(SenkoRollDirection.None, SenkoMotion.roll(5, 5))
+    }
+
+    // Reveal
+
+    @Test
+    fun aRevealClosesFasterThanItOpens() {
+        assertEquals(SenkoMotion.STANDARD, SenkoMotion.exitOf(SenkoMotion.EMPHASIZED))
+    }
+
+    @Test
+    fun chevronTurnsToPointDownInBothDirections() {
+        for (rightToLeft in listOf(false, true)) {
+            assertEquals(0f, SenkoMotion.chevronDegrees(open = false, rightToLeft = rightToLeft), 0f)
+        }
+        assertEquals(90f, SenkoMotion.chevronDegrees(open = true, rightToLeft = false), 0f)
+        assertEquals(-90f, SenkoMotion.chevronDegrees(open = true, rightToLeft = true), 0f)
     }
 }
