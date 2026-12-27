@@ -14,7 +14,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -135,9 +134,10 @@ private fun SenkoIconButtonFrame(
     glyph: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    // Clear keeps the raised colour's channels, so the fade does not pass through a darker tint.
-    val circle by animateColorAsState(
-        if (selected == true) colors.surfaceContainerHigh else colors.surfaceContainerHigh.copy(alpha = 0f),
+    // Only a button with a selected state has a circle. Clear keeps the raised colour's channels, so the fade does not
+    // pass through a darker tint.
+    val circle = if (selected == null) null else animateColorAsState(
+        if (selected) colors.surfaceContainerHigh else colors.surfaceContainerHigh.copy(alpha = 0f),
         senkoSpec(SenkoMotion.QUICK), label = "iconCircle",
     )
     val target = if (fillSlot) modifier.sizeIn(minWidth = SenkoControl.hitArea, minHeight = SenkoControl.hitArea)
@@ -159,7 +159,7 @@ private fun SenkoIconButtonFrame(
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.size(SenkoControl.Circle.diameter).drawBehind { drawCircle(circle) },
+            Modifier.size(SenkoControl.Circle.diameter).drawBehind { circle?.let { drawCircle(it.value) } },
             contentAlignment = Alignment.Center,
         ) { glyph() }
     }
