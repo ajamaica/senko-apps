@@ -17,152 +17,104 @@ final class SlidesCanvasToolsTests: XCTestCase {
 
     override func tearDown() async throws { await hosting.tearDown() }
 
-    private struct Host: View {
-        @Bindable var model: DeckModel
-        @State var zoom: CGFloat = 1
-        @State var pan: CGSize = .zero
-        var body: some View { SlidesCanvasTools(model: model, zoom: $zoom, pan: $pan) }
-    }
-
     func testTheControlsIdsLabelsAndState() async throws {
         let model = try await hosting.model()
-        let window = hosting.host(Host(model: model), width: 400, height: 200)
-        let select = try XCTUnwrap(hosting.element("slides.canvas.tool.select", in: window))
-        XCTAssertEqual(select.accessibilityLabel, "Select")
-        XCTAssertTrue(select.accessibilityTraits.contains(.selected))
+        let window = hosting.host(SlidesCanvasTools(model: model), width: 400, height: 200)
+        XCTAssertEqual(hosting.ids(in: window).filter { $0.hasPrefix("slides.canvas.tool.") }.sorted(),
+                       ["slides.canvas.tool.draw", "slides.canvas.tool.select.multiple"], "Select Multiple and Draw only")
         let draw = try XCTUnwrap(hosting.element("slides.canvas.tool.draw", in: window))
         XCTAssertEqual(draw.accessibilityLabel, "Draw")
         XCTAssertEqual(draw.accessibilityValue, "Pen", "Draw shows Pen until another tool is used")
-        let zoom = try XCTUnwrap(hosting.element("slides.canvas.tool.zoom", in: window))
-        XCTAssertEqual(zoom.accessibilityValue, "100%")
-        XCTAssertGreaterThanOrEqual(select.accessibilityFrame.height, 44)
+        XCTAssertGreaterThanOrEqual(draw.accessibilityFrame.height, 44)
+        XCTAssertFalse(draw.accessibilityTraits.contains(.selected))
         model.touchTool = SlideCanvas.Tool.eraser.touchTool
         hosting.settle(window)
         let drawn = try XCTUnwrap(hosting.element("slides.canvas.tool.draw", in: window))
         XCTAssertEqual(drawn.accessibilityValue, "Eraser")
         XCTAssertTrue(drawn.accessibilityTraits.contains(.selected))
-        XCTAssertFalse(try XCTUnwrap(hosting.element("slides.canvas.tool.select", in: window)).accessibilityTraits.contains(.selected))
     }
 
-    /// Ruling (review I2): Select Multiple shows its state, is one tap away (a visible toggle), and a plain tap on Select
-    /// ends it. Select's face changes while it is on.
-    func testSelectMultipleShowsItsStateAndSelectEndsIt() async throws {
+    /// The Pencil's palette is Draw ▾'s list: Select heads it while a draw tool is on, and goes back to selecting.
+    func testSelectIsTheWayBackFromDrawing() async throws {
+        let model = try await hosting.model()
+        let window = hosting.host(SlidesCanvasTools(model: model), width: 400, height: 600)
+        func items() -> Set<String> { hosting.ids(in: window).filter { $0.hasPrefix("slides.canvas.pencil.") } }
+        func open() async throws {
+            model.showsPencilTools = true
+            for _ in 0..<60 where items().isEmpty {
+                hosting.settle(window, turns: 1)
+                try await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        try await open()
+        XCTAssertEqual(items().count, SlideCanvas.drawTools.count)
+        XCTAssertFalse(items().contains("slides.canvas.pencil.select"), "nothing to go back from")
+        model.touchTool = SlideCanvas.Tool.pen.touchTool
+        hosting.settle(window)
+        let select = try XCTUnwrap(hosting.element("slides.canvas.pencil.select", in: window))
+        XCTAssertTrue(select.accessibilityActivate())
+        XCTAssertEqual(model.touchTool, SlideCanvas.Tool.select.touchTool)
+        XCTAssertFalse(model.showsPencilTools)
+    }
+
+    /// Ruling (review I2): Select Multiple shows its state and is one tap away; choosing it goes back to Select, and a
+    /// draw tool ends it.
+    func testSelectMultipleShowsItsStateAndADrawToolEndsIt() async throws {
         let model = try await hosting.model()
         model.touchTool = SlideCanvas.Tool.pen.touchTool
-        let window = hosting.host(Host(model: model), width: 400, height: 200)
-        let multiple = try XCTUnwrap(hosting.element("slides.canvas.tool.select.multiple", in: window), "a visible toggle, no hold needed")
-        XCTAssertEqual(multiple.accessibilityLabel, "Select Multiple")
-        XCTAssertEqual(multiple.accessibilityValue, "Off")
-        XCTAssertEqual(try XCTUnwrap(hosting.element("slides.canvas.tool.select", in: window)).accessibilityValue, "Off")
-        XCTAssertGreaterThanOrEqual(multiple.accessibilityFrame.height, 44)
-        XCTAssertTrue(multiple.accessibilityActivate())
+        let window = hosting.host(SlidesCanvasTools(model: model), width: 400, height: 200)
+        func multiple() throws -> NSObject { try XCTUnwrap(hosting.element("slides.canvas.tool.select.multiple", in: window)) }
+        XCTAssertEqual(try multiple().accessibilityLabel, "Select Multiple")
+        XCTAssertEqual(try multiple().accessibilityValue, "Off")
+        XCTAssertGreaterThanOrEqual(try multiple().accessibilityFrame.height, 44)
+        XCTAssertTrue(try multiple().accessibilityActivate())
         hosting.settle(window)
         XCTAssertTrue(model.multiselect)
         XCTAssertEqual(model.touchTool, SlideCanvas.Tool.select.touchTool, "turning it on chooses Select")
-        let on = try XCTUnwrap(hosting.element("slides.canvas.tool.select.multiple", in: window))
-        XCTAssertEqual(on.accessibilityValue, "On")
-        XCTAssertTrue(on.accessibilityTraits.contains(.selected))
-        let select = try XCTUnwrap(hosting.element("slides.canvas.tool.select", in: window))
-        XCTAssertEqual(select.accessibilityValue, "On")
-        XCTAssertTrue(select.accessibilityTraits.contains(.selected))
-        XCTAssertNotEqual(SlidesCanvasWords.selectSymbol(multiple: true), SlidesCanvasWords.selectSymbol(multiple: false), "a distinct face")
-        XCTAssertTrue(select.accessibilityActivate(), "a plain tap on Select")
-        hosting.settle(window)
-        XCTAssertFalse(model.multiselect, "a plain tap on Select ends Select Multiple")
-        XCTAssertEqual(try XCTUnwrap(hosting.element("slides.canvas.tool.select.multiple", in: window)).accessibilityValue, "Off")
-        // A draw tool chosen from Draw ▾ ends it too: nothing about Select is lit beside the draw tool.
-        XCTAssertTrue(try XCTUnwrap(hosting.element("slides.canvas.tool.select.multiple", in: window)).accessibilityActivate())
-        hosting.settle(window)
-        XCTAssertTrue(model.multiselect)
+        XCTAssertEqual(try multiple().accessibilityValue, "On")
+        XCTAssertTrue(try multiple().accessibilityTraits.contains(.selected))
         SlidesCanvasTools.choose(.highlighter, in: model)
         hosting.settle(window)
         XCTAssertFalse(model.multiselect, "choosing a draw tool ends Select Multiple")
         XCTAssertEqual(model.touchTool, SlideCanvas.Tool.highlighter.touchTool)
-        let afterDraw = try XCTUnwrap(hosting.element("slides.canvas.tool.select.multiple", in: window))
-        XCTAssertEqual(afterDraw.accessibilityValue, "Off")
-        XCTAssertFalse(afterDraw.accessibilityTraits.contains(.selected))
-        let selectAfterDraw = try XCTUnwrap(hosting.element("slides.canvas.tool.select", in: window))
-        XCTAssertEqual(selectAfterDraw.accessibilityValue, "Off")
-        XCTAssertFalse(selectAfterDraw.accessibilityTraits.contains(.selected))
+        XCTAssertEqual(try multiple().accessibilityValue, "Off")
+        XCTAssertFalse(try multiple().accessibilityTraits.contains(.selected))
         XCTAssertTrue(try XCTUnwrap(hosting.element("slides.canvas.tool.draw", in: window)).accessibilityTraits.contains(.selected))
     }
 
-    func testTheZoomFaceShowsTheLevel() {
-        XCTAssertEqual(SlidesCanvasWords.percent(1), "100%")
-        XCTAssertEqual(SlidesCanvasWords.percent(1.25), "125%")
-        XCTAssertEqual(SlidesCanvasWords.percent(0.1), "10%")
-    }
-
-    /// Review M1/M2: the fitted slide never sits under the control (or the path row under it) at zoom 1, on the canvas
-    /// areas the phone actually lays out (measured on Senko Slides Phone S2, iPhone 18 Pro) and across a sweep of window
-    /// sizes, with the control's real size at the default and the largest text size.
-    func testTheFittedSlideKeepsClearOfTheControl() async throws {
-        let model = try await hosting.model()
+    /// No band is kept for the control: the slide is centred with its 16-pt margin in every canvas, and choosing a path
+    /// tool doesn't move it.
+    func testTheSlideKeepsTheWholeCanvas() async throws {
         let aspect: CGFloat = 16 / 9
-        let control = Self.size(Host(model: model), .large)
-        let bigControl = Self.size(Host(model: model), .accessibility5)
-        let row = Self.size(SlidesPathRow(model: model), .large)
-        let withRow = CGSize(width: max(control.width, row.width), height: control.height + 8 + row.height)
-        XCTAssertGreaterThanOrEqual(control.height, 44)
-        XCTAssertLessThan(bigControl.width, 402 - 24, "the control fits a phone at the largest text size: \(bigControl)")
-
-        let portrait = CGSize(width: 402, height: 607.7)
-        let landscape = CGSize(width: 582, height: 304)
-        let landscapeBesideFormat = CGSize(width: 261.7, height: 304)
-        XCTAssertEqual(DeckCanvas.toolsBand(area: portrait, aspect: aspect, tools: control), 0, "a phone in portrait keeps the whole width")
-        XCTAssertEqual(DeckCanvas.slideFrame(area: portrait, aspect: aspect, tools: control).width, 370, accuracy: 0.5)
-        XCTAssertEqual(DeckCanvas.toolsBand(area: CGSize(width: 1600, height: 600), aspect: aspect, tools: control), 0, "a wide window's side margin holds it")
-        XCTAssertGreaterThan(DeckCanvas.toolsBand(area: landscape, aspect: aspect, tools: control), 0, "a phone in landscape makes room")
-
-        var areas = [portrait, landscape, landscapeBesideFormat]
-        for width in stride(from: 240.0, through: 1400, by: 37) {
-            for height in stride(from: 200.0, through: 1000, by: 41) { areas.append(CGSize(width: width, height: height)) }
+        for area in [CGSize(width: 402, height: 607.7), CGSize(width: 582, height: 304), CGSize(width: 1000, height: 700)] {
+            let slide = DeckCanvas.slideFrame(area: area, aspect: aspect)
+            XCTAssertEqual(slide.midX, area.width / 2, accuracy: 0.01)
+            XCTAssertEqual(slide.midY, area.height / 2, accuracy: 0.01)
+            XCTAssertEqual(min(slide.minX, slide.minY), 16, accuracy: 0.01, "\(area)")
         }
-        for tools in [control, bigControl, withRow] {
-            for area in areas {
-                let slide = DeckCanvas.slideFrame(area: area, aspect: aspect, tools: tools)
-                let overlay = DeckCanvas.toolsFrame(area: area, tools: tools)
-                XCTAssertFalse(slide.intersects(overlay), "\(area) with \(tools): slide \(slide) under \(overlay)")
-                XCTAssertGreaterThanOrEqual(slide.minX, 15.9, "\(area)")
-                XCTAssertLessThanOrEqual(slide.maxY, area.height - 15.9, "\(area)")
-            }
-        }
-    }
-
-    /// Review round 2: the path row's room is kept from the moment Freeform or Curve is chosen, so the slide settles then,
-    /// not mid-path. A phone-landscape canvas (582 × 304, measured): the slide is placed lower and smaller with a path tool
-    /// than with Select or Pen, before any point is drawn, and stays clear of the row's room.
-    func testAPathToolKeepsTheRowsRoomBeforeThePathStarts() async throws {
-        XCTAssertEqual(SlideCanvas.Tool.allCases.filter(DeckCanvas.reservesPathRow), [.freeform, .curve])
         let model = try await hosting.model()
         let window = hosting.host(DeckCanvas(model: model), width: 582, height: 304)
-        func slideFrame() throws -> CGRect { try XCTUnwrap(hosting.element("slides.canvas.slide", in: window)).accessibilityFrame }
-        func overlay() throws -> CGRect { try XCTUnwrap(hosting.element("slides.canvas.tools", in: window)).accessibilityFrame }
-        let plain = try slideFrame()
-        for tool in [SlideCanvas.Tool.freeform, .curve] {
-            SlidesCanvasTools.choose(tool, in: model)
-            hosting.settle(window)
-            XCTAssertFalse(model.state["canvas"]["drawingFreeform"].flag, "no path started yet")
-            let reserved = try slideFrame()
-            XCTAssertGreaterThan(reserved.minY, plain.minY + 20, "\(tool): the slide makes room now: \(plain) → \(reserved)")
-            XCTAssertLessThan(reserved.width, plain.width, "\(tool)")
-            let rowHeight = Self.size(SlidesPathRow(model: model), .large).height
-            XCTAssertGreaterThanOrEqual(reserved.minY, try overlay().maxY + 8 + rowHeight - 1, "\(tool): below the row's room")
-        }
-        SlidesCanvasTools.choose(.pen, in: model)
+        func frame() throws -> CGRect { try XCTUnwrap(hosting.element("slides.canvas.slide", in: window)).accessibilityFrame }
+        let plain = try frame()
+        SlidesCanvasTools.choose(.freeform, in: model)
         hosting.settle(window)
-        XCTAssertEqual(try slideFrame(), plain, "Pen keeps no room for the row")
+        XCTAssertEqual(try frame(), plain)
     }
 
-    private static func size<V: View>(_ view: V, _ typeSize: DynamicTypeSize) -> CGSize {
+    func testTheControlFitsAPhoneAtTheLargestText() async throws {
+        let model = try await hosting.model()
+        let size = Self.size(SlidesCanvasTools(model: model), .accessibility5)
+        XCTAssertLessThan(size.width, 402 - 24, "\(size)")
+        XCTAssertLessThan(Self.size(SlidesPathRow(model: model), .accessibility5, width: 402 - 24).width, 402 - 24 + 0.5)
+    }
+
+    private static func size<V: View>(_ view: V, _ typeSize: DynamicTypeSize, width: CGFloat = 1000) -> CGSize {
         let controller = UIHostingController(rootView: view.dynamicTypeSize(typeSize))
-        return controller.sizeThatFits(in: CGSize(width: 1000, height: 1000))
+        return controller.sizeThatFits(in: CGSize(width: width, height: 1000))
     }
 
     func testEverySymbolExists() {
         for tool in SlideCanvas.Tool.allCases { XCTAssertNotNil(UIImage(systemName: SlidesCanvasWords.symbol(tool)), tool.rawValue) }
-        for step in SlideCanvas.Zoom.allCases { XCTAssertNotNil(UIImage(systemName: SlidesCanvasWords.symbol(step)), step.rawValue) }
-        for multiple in [false, true] { XCTAssertNotNil(UIImage(systemName: SlidesCanvasWords.selectSymbol(multiple: multiple))) }
         XCTAssertNotNil(UIImage(systemName: SlidesCanvasWords.multipleSymbol))
     }
 }

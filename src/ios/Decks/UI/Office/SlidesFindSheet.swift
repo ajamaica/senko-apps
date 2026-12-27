@@ -22,7 +22,7 @@ struct SlidesSheetFailure: View {
     }
 }
 
-/// Find and Replace (Home › Editing, Review › Proofing, the phone ⋯ menu): the engine's `ui.find` matches under the
+/// Find and Replace (Home › Editing, Review › Proofing, the Document menu): the engine's `ui.find` matches under the
 /// two fields, refreshed as the text or the toggles change and after every edit; a row goes to its slide and becomes
 /// the one Replace changes. Android twin: SlidesFindSheet.kt.
 struct SlidesFindSheet: View {
@@ -35,7 +35,10 @@ struct SlidesFindSheet: View {
     /// Replace All's count, shown in the count line until the search changes.
     @State private var replaced: Int?
     @State private var failure: String?
+    @FocusState private var findFocused: Bool
     @FocusState private var replaceFocused: Bool
+    /// The keyboard bar's Ask Senko: its panel opens on the slide once this sheet has gone.
+    @State private var asksSenko = false
 
     /// What a search depends on: the text, the toggles and the deck's revision (every edit bumps it).
     private struct Search: Equatable {
@@ -53,10 +56,16 @@ struct SlidesFindSheet: View {
         SenkoSheetScaffold(title: "Find and Replace", // l10n-keys
                            closeID: "slides.find.close", close: { dismiss() }) {
             SlidesSheetFailure(model: model, failure: $failure, owner: "slides.find")
-            SenkoSearchField(text: $query.text, prompt: "Find") // l10n-keys
-                .submitLabel(.search)
-                .accessibilityLabel(AppLocalized("Find"))
-                .accessibilityIdentifier("slides.find.text")
+            SenkoSearchField(focused: findFocused, systemImage: "magnifyingglass") {
+                TextField("Find", text: $query.text) // l10n-keys
+                    .focused($findFocused)
+                    .textFieldStyle(.plain)
+                    .senkoType(.body)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .accessibilityLabel(AppLocalized("Find"))
+                    .accessibilityIdentifier("slides.find.text")
+            }
             SenkoField("Replace with", focused: replaceFocused) { // l10n-keys
                 TextField("Replace with", text: $query.with)
                     .focused($replaceFocused)
@@ -94,12 +103,35 @@ struct SlidesFindSheet: View {
             }
             .disabled(matches.isEmpty || model.busy)
         }
+        // The rail's tools the keyboard covers stay in reach, as over the slide.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if model.findFocused {
+                SlidesFieldKeyboardBar(model: model, commands: commands) {
+                    findFocused = false
+                    replaceFocused = false
+                }
+            }
+        }
+        .onChange(of: findFocused || replaceFocused) { _, focused in model.findFocused = focused }
+        .onDisappear {
+            model.findFocused = false
+            if asksSenko { model.openAsk(withSelection: false) }
+        }
         .task(id: search) { await find() }
         .onChange(of: query.text) { _, _ in replaced = nil }
         .onChange(of: query.matchCase) { _, _ in replaced = nil }
         .onChange(of: query.wholeWords) { _, _ in replaced = nil }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("slides.find")
+    }
+
+    private var commands: OfficeShellCommands {
+        var commands = model.shellCommands(close: {})
+        commands.ask = {
+            asksSenko = true
+            dismiss()
+        }
+        return commands
     }
 
     private func row(_ match: SlideFind.Match) -> some View {

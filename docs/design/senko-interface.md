@@ -68,8 +68,9 @@ template-rendered) on iOS and `R.drawable.senko_mark` tinted with
   - Lock: from Senko's first edit until its message ends, the user's edits wait.
     In Sheets only edits wait (cell input, undo and redo, formats, sheet
     operations); Copy, Share, PDF, selecting, moving and switching sheets keep
-    working. In Slides the hold keeps the deck busy, which also disables the More
-    menu, export, canvas selection and changing slides (selection is an engine
+    working. In Slides the hold keeps the deck busy, which also stops export,
+    print, copying and playing the deck (the iOS Document menu says why; a new
+    name waits), canvas selection and changing slides (selection is an engine
     command in Slides, so it would make Senko's next edit stale). In Photos and
     Videos the hold starts at Senko's first change and lasts until the message
     ends: the person's edits, keys, menu commands and History moves wait, and

@@ -46,8 +46,7 @@ final class SlidesKeyboardBarTests: XCTestCase {
                                                                  "slides.keyboard.strike", "slides.keyboard.bullets", "slides.keyboard.numbering"])
         XCTAssertEqual(SlidesKeyboardBar.Item.allCases.map(\.command), ["format.bold", "format.italic", "format.underline",
                                                                       "format.strikethrough", "format.bullets", "format.numbering"])
-        XCTAssertEqual(bar.hideItem.accessibilityIdentifier, "slides.keyboard.hide")
-        XCTAssertEqual(bar.hideItem.accessibilityLabel, "Hide Keyboard")
+        XCTAssertEqual(Self.cluster(bar), ["office.keyboard.hide"], "nothing dropped: only Hide Keyboard")
         var format = SlideSelectionFormat()
         format.kind = .text
         format.bold = true
@@ -64,6 +63,52 @@ final class SlidesKeyboardBarTests: XCTestCase {
         XCTAssertTrue(bold.accessibilityTraits.contains(.notEnabled), "VoiceOver reads it dimmed")
         XCTAssertTrue(bold.accessibilityTraits.contains(.selected), "and still On")
         for item in SlidesKeyboardBar.Item.allCases { XCTAssertNotNil(UIImage(systemName: item.symbol), item.rawValue) }
+    }
+
+    private static func cluster(_ bar: SlidesKeyboardBar) -> [String] { (bar.items ?? []).compactMap(\.accessibilityIdentifier) }
+
+    /// The rail tools the keyboard covers are in the bar, Ask Senko first, and follow the commands' state.
+    func testTheDroppedRailToolsAreInTheBar() throws {
+        let bar = SlidesKeyboardBar()
+        var ran: [OfficeShellRail.Tool] = []
+        var hid = 0
+        bar.onTool = { ran.append($0) }
+        bar.onHide = { hid += 1 }
+        bar.cluster = .init(dropped: [.redo, .ask], canUndo: true, canRedo: false)
+        XCTAssertEqual(Self.cluster(bar), ["office.keyboard.ask", "office.keyboard.redo", "office.keyboard.hide"])
+        func item(_ id: String) throws -> UIBarButtonItem { try XCTUnwrap(bar.items?.first { $0.accessibilityIdentifier == id }, id) }
+        XCTAssertFalse(try item("office.keyboard.redo").isEnabled)
+        bar.cluster.canRedo = true
+        XCTAssertTrue(try item("office.keyboard.redo").isEnabled, "made again when the state changes")
+        for id in ["office.keyboard.ask", "office.keyboard.redo", "office.keyboard.hide"] {
+            try XCTUnwrap(item(id).primaryAction).performWithSender(nil, target: nil)
+        }
+        XCTAssertEqual(ran, [.ask, .redo])
+        XCTAssertEqual(hid, 1)
+        bar.cluster = .init()
+        XCTAssertEqual(Self.cluster(bar), ["office.keyboard.hide"])
+    }
+
+    /// Every item is in the bar, none in the toolbar's "more", beside the cluster on Duo's outer screen (382 clear of the
+    /// rail) and on a phone; the formatting row scrolls in the room that is left.
+    func testNothingOverflowsBesideTheCluster() throws {
+        let window = hosting.host(Color.clear, width: 402)
+        for width in [CGFloat(382), 402] {
+            for dropped in [[], [.ask], [.ask, .redo]] as [[OfficeShellRail.Tool]] {
+                let bar = SlidesKeyboardBar()
+                bar.cluster = .init(dropped: dropped, canUndo: true, canRedo: true)
+                bar.frame = CGRect(x: 0, y: 0, width: width, height: 60)
+                window.addSubview(bar)
+                hosting.settle(window, turns: 2)
+                let ids = Set(hosting.elements(in: window).compactMap(SlidesHosting.identifier))
+                for id in ["slides.keyboard.bold", "slides.keyboard.numbering", "office.keyboard.hide"] + dropped.map({ "office.keyboard.\($0)" }) {
+                    XCTAssertTrue(ids.contains(id), "\(width) \(dropped): \(id)")
+                }
+                XCTAssertFalse(ids.contains("BottomOverflowBarButtonItem"), "\(width) \(dropped): nothing in more")
+                bar.removeFromSuperview()
+            }
+        }
+        XCTAssertGreaterThanOrEqual(SlidesKeyboardBar.rowWidth(in: 390, items: 1), 6 * 44 + 5 * 2, "a phone shows the whole row")
     }
 
     func testAButtonAsksForItsFormat() throws {
@@ -133,7 +178,7 @@ final class SlidesKeyboardBarTests: XCTestCase {
             XCTAssertEqual(button.largeContentTitle, item.title)
         }
         XCTAssertTrue(largest.interactions.contains { $0 is UILargeContentViewerInteraction }, "the bar shows the viewer on a long press")
-        XCTAssertEqual(largest.hideItem.title, "Hide Keyboard", "Hide Keyboard's name in the viewer")
+        XCTAssertEqual(largest.items?.last?.title, "Hide Keyboard", "Hide Keyboard's name in the viewer")
 
         let dark = UITraitCollection(userInterfaceStyle: .dark), light = UITraitCollection(userInterfaceStyle: .light)
         let surface = UIColor(SenkoColor.surface)

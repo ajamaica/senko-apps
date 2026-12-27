@@ -3,8 +3,7 @@ import UIKit
 import XCTest
 @testable import Senko
 
-/// S4's carried fixes on iOS: ⌦ deletes like ⌫, a pinch reports where the fingers are, Zoom's large content title names
-/// the control. Android twins: SlideCanvasTest, SlidesControlsTest.
+/// S4's carried fixes on iOS: ⌦ deletes like ⌫, a pinch reports where the fingers are. Android twin: SlideCanvasTest.
 @MainActor
 final class SlidesS4CarryTests: XCTestCase {
     private var hosting: SlidesHosting!
@@ -86,28 +85,5 @@ final class SlidesS4CarryTests: XCTestCase {
         XCTAssertEqual(got, CGPoint(x: 50, y: -30))
         view.pinch(.began, scale: 1)
         XCTAssertEqual(got, .zero, "no point: the centre (the S3 behaviour)")
-    }
-
-    /// Ruling 17: the large content viewer names the control ("Zoom, 100%"), in every language.
-    func testZoomsLargeContentTitleNamesTheControl() throws {
-        XCTAssertEqual(SlidesCanvasWords.zoomTitle(1), "Zoom, \(SlidesCanvasWords.percent(1))")
-        let saved = Bundle.main.languageBundle
-        defer { Bundle.main.languageBundle = saved }
-        for language in ["de", "ru", "ja"] {
-            let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"))
-            Bundle.main.languageBundle = try XCTUnwrap(Bundle(path: path))
-            let title = SlidesCanvasWords.zoomTitle(1)
-            XCTAssertTrue(title.contains("100"), "\(language): \(title)")
-            XCTAssertNotEqual(title, SlidesCanvasWords.percent(1), "\(language): more than the number")
-            if language == "de" {
-                // German's word for zoom is "Zoom" too (the catalog's Zoom ▾ key), so its title starts the same and the
-                // fallback would read alike: the de table itself must hold the key (es, fr, id, pt-BR, ro and fil likewise;
-                // slides_strings.py check covers their presence).
-                let bundle = try XCTUnwrap(Bundle.main.languageBundle)
-                XCTAssertEqual(bundle.localizedString(forKey: "Zoom, %@", value: "<missing>", table: nil), "Zoom, %@", "de has the key")
-            } else {
-                XCTAssertFalse(title.hasPrefix("Zoom,"), "\(language): translated")
-            }
-        }
     }
 }

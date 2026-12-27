@@ -67,7 +67,7 @@ final class OfficeAskScreenshotPassUITests: XCTestCase {
         let new = app.buttons[kind == .slides ? "office.add.newPresentation" : "office.add.newSpreadsheet"]
         XCTAssertTrue(new.waitForExistence(timeout: 5))
         new.tap()
-        let ready = kind == .slides ? app.buttons["slides.editor.done"] : any(app, "sheets.nameBox")
+        let ready = kind == .slides ? app.officeClose : any(app, "sheets.nameBox")
         if !ready.waitForExistence(timeout: 8), new.exists { new.tap() }
         XCTAssertTrue(ready.waitForExistence(timeout: 20))
         if kind == .sheets {
@@ -82,7 +82,7 @@ final class OfficeAskScreenshotPassUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot(folder, "ios-\(p)-editor-\(variant)")
 
-        app.buttons["\(p).ask"].tap()
+        app.officeAsk.tap()
         let panel = any(app, "\(p).ask.panel")
         XCTAssertTrue(panel.waitForExistence(timeout: 10))
         RunLoop.current.run(until: Date().addingTimeInterval(1))

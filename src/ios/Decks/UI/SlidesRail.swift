@@ -26,12 +26,10 @@ struct SlidesRailDrag: Codable, Transferable, Equatable {
 struct SlidesRail: View {
     @Bindable var model: DeckModel
     let vertical: Bool
-    /// Beside iPhone Duo's rail (the folded shell): the strip's fill stops at the content's edge, so the rail keeps the
-    /// editor's one colour.
-    var besideRail = false
+    @Environment(\.officeShellLayout) private var layout
     /// The strip grows with text size so the slide number stays legible (capped, so the canvas keeps its room).
-    @ScaledMetric(relativeTo: .caption) private var scaledStrip = SlidesLayout.stripHeight
-    private var stripHeight: Double { min(scaledStrip, 110) }
+    @ScaledMetric(relativeTo: .caption) private var growth = 1.0
+    private var stripHeight: Double { SlidesLayout.stripHeight(layout) * max(1, min(growth, SlidesLayout.stripGrowth)) }
 
     var body: some View {
         let slides = Array(model.state["document"]["slides"].array.enumerated())
@@ -44,16 +42,17 @@ struct SlidesRail: View {
                         tile(index: index, count: slides.count, slide: slide, current: index == current).id(index)
                     }
                 }
-                .padding(vertical ? 12 : 8)
+                .padding(.horizontal, vertical ? SenkoSpace.s12 : SenkoSpace.s8).padding(.vertical, vertical ? SenkoSpace.s12 : SenkoSpace.s6)
             }
             .onAppear { proxy.scrollTo(current, anchor: .center) }
             .onChange(of: current) { _, index in withSenkoAnimation { proxy.scrollTo(index, anchor: .center) } }
         }
         .frame(width: vertical ? SlidesLayout.railWidth : nil, height: vertical ? nil : stripHeight)
-        .background(SenkoColor.surface, ignoresSafeAreaEdges: besideRail ? [] : .all)
-        // A hairline, not a colour shift, separates the cream rail/strip from the grey canvas.
-        .overlay(alignment: vertical ? .trailing : .top) {
-            Rectangle().fill(SenkoColor.line).frame(width: vertical ? 1 : nil, height: vertical ? nil : 1)
+        // The strip keeps to its own bounds, so Duo's rail beside it stays the editor's one colour.
+        .background(SenkoColor.surface, ignoresSafeAreaEdges: vertical ? .all : [])
+        // A hairline, not a colour shift, separates the cream rail from the grey canvas; the strip has the shell's.
+        .overlay(alignment: .trailing) {
+            if vertical { Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular) }
         }
         .accessibilityIdentifier("slides.rail")
     }
@@ -67,7 +66,7 @@ struct SlidesRail: View {
                     Text("\(index + 1)").senkoType(.footnote).monospacedDigit().foregroundStyle(SenkoColor.secondary).frame(width: 24, alignment: .trailing)
                 }
                 DeckThumbnail(model: model, index: index)
-                    .frame(width: vertical ? SlidesLayout.railWidth - 54 : nil, height: vertical ? nil : stripHeight - 16)
+                    .frame(width: vertical ? SlidesLayout.railWidth - 54 : nil, height: vertical ? nil : stripHeight - 2 * SenkoSpace.s6)
                     // Dimmed over a backing, so a hidden slide reads as hidden on the light cream too (white at 45% over cream looked unchanged).
                     .opacity(hidden ? 0.45 : 1)
                     .background(SenkoColor.raised)

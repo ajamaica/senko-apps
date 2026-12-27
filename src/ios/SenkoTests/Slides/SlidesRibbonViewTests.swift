@@ -109,7 +109,7 @@ final class SlidesRibbonViewTests: XCTestCase {
         hosting.settle(window, turns: 16)
         func frame(_ tab: SlideRibbon.Tab) throws -> CGRect { try XCTUnwrap(hosting.element(tab.id, in: window), "\(tab)").accessibilityFrame }
         // In view means left of Ask Senko's pill, not just in the window: the pill ends the tab row on every tab.
-        let pill = try XCTUnwrap(hosting.element("slides.ribbon.asksenko", in: window), "Ask Senko").accessibilityFrame
+        let pill = try XCTUnwrap(hosting.element("office.ask", in: window), "Ask Senko").accessibilityFrame
         var shown = window.bounds
         shown.size.width = pill.minX
         func wholly(_ tab: SlideRibbon.Tab) throws -> Bool { shown.insetBy(dx: -0.5, dy: -0.5).contains(try frame(tab)) }
@@ -130,18 +130,18 @@ final class SlidesRibbonViewTests: XCTestCase {
     /// Task 18 #6 / #7 (Android twin: SlidesControlsTest.labelledToolsAndTheAaHeaderFitInLongLanguages): in de, tr, ms,
     /// es and pt-BR every labelled ribbon tool (View, Review and the Shape, Picture, Table and Chart context tabs included) shows its short label whole in the 72-point
     /// button (caption2, two lines, scaled down at most to 0.85): no word wider than 72 and the label within two lines;
-    /// and the phone Aa header's pills fit one line of a 393-point phone (16 each side), so they don't have to wrap.
-    func testLabelledToolsAndTheAaHeaderFitInLongLanguages() throws {
+    /// and the Format panel's tabs show whole in the segmented control of a 393-point phone (16 each side).
+    func testLabelledToolsAndThePanelTabsFitInLongLanguages() throws {
         let large = UITraitCollection(preferredContentSizeCategory: .large)
         let caption = UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: large)
         let smallest = caption.withSize(caption.pointSize * 0.85)
-        let subheadline = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: large)
-        let pill = UIFont.systemFont(ofSize: subheadline.pointSize, weight: .medium)
+        // UISegmentedControl's own title font.
+        let segment = UIFont.systemFont(ofSize: 13, weight: .medium)
         func width(_ text: String, _ font: UIFont) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
         let contexts: [SlideSelectionFormat.Context] = [.shape, .picture, .table, .chart]
         let tools = Array(Set(contexts.flatMap { SlideRibbon.tabs(context: $0) }.flatMap { SlideRibbon.groups($0).joined() }
             .filter { $0.width == SlideRibbon.labelled })).sorted { $0.rawValue < $1.rawValue }
-        let tabSets: [[SlidesFormatTab]] = [[.slide, .design, .animate], [.text, .shape, .arrange], [.picture, .arrange], [.table, .text], [.chart, .arrange]]
+        let tabSets: [[SlidesFormatTab]] = [[.text, .shape, .arrange], [.picture, .arrange], [.table, .text], [.chart, .arrange]]
         var failures: [String] = []
         for language in ["de", "tr", "ms", "es", "pt-BR"] {
             let path = try XCTUnwrap(Bundle.main.path(forResource: language, ofType: "lproj"), language)
@@ -156,8 +156,9 @@ final class SlidesRibbonViewTests: XCTestCase {
                 if lines > ceil(smallest.lineHeight * 2) + 1 { failures.append("\(language) \(tool.rawValue): \"\(label)\" needs more than two lines") }
             }
             for set in tabSets {
-                let total = set.map { width(SlidesWords.phoneTab($0), pill) + 28 }.reduce(0, +) + CGFloat(set.count - 1) * 6
-                if total > 393 - 32 { failures.append("\(language) Aa header \(set.map { SlidesWords.phoneTab($0) }) is \(total) wide") }
+                for tab in set where width(SlidesWords.phoneTab(tab), segment) > CGFloat(393 - 32) / CGFloat(set.count) - 8 {
+                    failures.append("\(language) panel tab \(SlidesWords.phoneTab(tab)) is cut")
+                }
             }
         }
         Bundle.main.languageBundle = savedLanguage

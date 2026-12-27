@@ -1,24 +1,9 @@
 import SwiftUI
 
-/// The View menu's items (views and display toggles; Preferences and About live in ⋯ itself), inside the top bar's ⋯ on phones (the ribbon's View tab has them when wide).
-/// The editor's theme is the app's (Settings › Appearance), so there is no appearance picker here.
-// style: exception (System alerts, menus and lists: the system Picker and Toggles inside the top bar's ⋯ Menu; draws nothing of its own)
-struct DeckViewMenuItems: View {
-    @Bindable var model: DeckModel
-    var body: some View {
-        Picker("View (Slides tab)", selection: Binding(get: { model.viewMode }, set: { mode in Task { await model.setView(mode) } })) {
-            ForEach(["Normal", "Outline", "Sorter", "Notes page", "Reading"], id: \.self) { Text(LocalizedStringKey($0 == "Normal" ? "Normal (view)" : $0)).tag($0) } // l10n-keys
-        }
-        Toggle("Gridlines", isOn: $model.gridlines)
-        Toggle("Guides", isOn: $model.guides)
-        Toggle("Ruler", isOn: $model.ruler)
-        Toggle("Grayscale slides", isOn: $model.grayscale)
-        Toggle("Speaker notes", isOn: $model.showNotes)
-        Toggle("Object list", isOn: $model.showObjects)
-    }
-}
+/// The canvas slot: the view mode's content. The notes and the object list are in the shell's bottom strip.
 struct DeckMainView: View {
     @Bindable var model: DeckModel
+    @FocusState private var notesFocused: Bool
     var body: some View {
         VStack(spacing: 0) {
             switch model.viewMode {
@@ -62,14 +47,51 @@ struct DeckMainView: View {
                         DeckThumbnail(model: model, index: Int(model.state["document"]["selection"]["slide"].number))
                         Text("Speaker notes").senkoType(.headline)
                         TextEditor(text: $model.draft).frame(minHeight: 200)
-                        Button("Save notes") { Task { await model.command("slide.notes", ["text": .string(model.draft)]) } }.frame(minHeight: 48).disabled(model.busy)
+                            .focused($notesFocused)
+                            .modifier(SlidesNotesFocus(model: model, focused: $notesFocused))
+                            .accessibilityIdentifier("slides.notesPage.text")
+                        Button("Save notes", systemImage: "checkmark") { Task { await model.command("slide.notes", ["text": .string(model.draft)]) } }.frame(minHeight: 48).disabled(model.busy)
                     }.padding(24).frame(maxWidth: 650).background(SenkoColor.surface).padding(16).frame(maxWidth: .infinity)
                 }
             default: DeckCanvas(model: model)
             }
-            if model.showNotes && model.viewMode != "Notes page" { HStack { TextField("Speaker notes", text: $model.draft, axis: .vertical).lineLimit(1...4).accessibilityIdentifier("slides.notes"); Button("Save") { Task { await model.command("slide.notes", ["text": .string(model.draft)]) } }.padding(12) } } // l10n-ok: view-mode id
-            if model.showObjects { DeckObjectList(model: model).frame(maxHeight: 180) }
         }
+    }
+}
+/// The speaker notes' field in the bottom strip (View › Speaker notes); Save writes them to the slide.
+struct SlidesNotesField: View {
+    @Bindable var model: DeckModel
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: SenkoSpace.s8) {
+            TextField("Speaker notes", text: $model.draft, axis: .vertical)
+                .senkoType(.body)
+                .lineLimit(1...4)
+                .focused($focused)
+                .modifier(SlidesNotesFocus(model: model, focused: $focused))
+                .accessibilityIdentifier("slides.notes")
+            Button { Task { await model.command("slide.notes", ["text": .string(model.draft)]) } } label: { Label("Save", systemImage: "checkmark") }
+                .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+                .disabled(model.busy)
+                .accessibilityIdentifier("slides.notes.save")
+        }
+        .padding(.horizontal, SenkoSpace.s12)
+        .frame(minHeight: SenkoControl.hitArea)
+        .background { SenkoColor.surface }
+    }
+}
+
+/// Keeps a notes input's focus and `DeckModel.notesFocused` the same.
+struct SlidesNotesFocus: ViewModifier {
+    let model: DeckModel
+    var focused: FocusState<Bool>.Binding
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: focused.wrappedValue) { _, now in model.notesFocused = now }
+            .onChange(of: model.notesFocused) { _, now in if focused.wrappedValue != now { focused.wrappedValue = now } }
+            .onDisappear { model.notesFocused = false }
     }
 }
 struct DeckThumbnail: View {

@@ -104,7 +104,7 @@ struct SlidesRibbon: View {
                     SenkoAskPill(working: model.askMinimized && model.askWorking) { model.openAsk(withSelection: false) }
                         .disabled(model.snapshot == nil)
                         .accessibilityAddTraits(model.askOpen ? .isSelected : [])
-                        .accessibilityIdentifier("slides.ribbon.asksenko")
+                        .accessibilityIdentifier("office.ask")
                 }
                 OfficeRibbonRow(groups: SlideRibbon.groups(shown), available: width - CGFloat(SlideRibbon.rowPadding),
                                 height: SlideRibbon.rowHeight(largeText: typeSize > .large), moreID: "slides.ribbon.more", resetKey: "\(shown.rawValue).\(moreResets)") { tool in

@@ -200,7 +200,7 @@ final class SlidesAskPanelTests: XCTestCase {
         let id = try XCTUnwrap(model.snapshot?.projectID)
         await model.back()
         return hosting.host(DeckScreen(initialProject: id, opensAsk: opensAsk, sideRailOverride: false)
-                                .environment(\.windowSize, windowSize), width: frame.width, height: frame.height,
+                                .environment(\.windowSize, windowSize).environment(\.horizontalSizeClass, .regular), width: frame.width, height: frame.height,
                             safeArea: false)
     }
 
@@ -223,9 +223,9 @@ final class SlidesAskPanelTests: XCTestCase {
     func testTheRibbonPillOpensTheColumnBesideTheCanvas() async throws {
         let size = CGSize(width: 1000, height: 800)
         let window = try await hostDeck(frame: size, windowSize: size)
-        try await wait(window, "the ribbon's pill") { hosting.element("slides.ribbon.asksenko", in: window) != nil }
+        try await wait(window, "the ribbon's pill") { hosting.element("office.ask", in: window) != nil }
         XCTAssertNil(hosting.element("slides.ask.panel", in: window))
-        try activate("slides.ribbon.asksenko", in: window)
+        try activate("office.ask", in: window)
         try await wait(window, "the pill opened the panel") { hosting.element("slides.ask.composer", in: window) != nil }
         let panel = try XCTUnwrap(hosting.element("slides.ask.panel", in: window)).accessibilityFrame
         let canvas = try XCTUnwrap(hosting.element("slides.canvas", in: window)).accessibilityFrame
@@ -256,13 +256,13 @@ final class SlidesAskPanelTests: XCTestCase {
         let session = try XCTUnwrap(model.askSession)
         model.formatRequests += 1 // what the bar's Aa and the engine's "pane" request do on a window that isn't wide
         try await wait(window, "Aa beside the canvas, the column gone") {
-            hosting.element("slides.format.tabs", in: window) != nil && hosting.element("slides.ask.panel", in: window) == nil
+            hosting.element("slides.format.sheet", in: window) != nil && hosting.element("slides.ask.panel", in: window) == nil
         }
         XCTAssertFalse(model.askOpen)
         XCTAssertTrue(model.askSession === session && session.isOpen, "the chat stays as it is")
         model.openAsk(withSelection: false)
         try await wait(window, "the column back, Aa closed") {
-            hosting.element("slides.ask.composer", in: window) != nil && hosting.element("slides.format.tabs", in: window) == nil
+            hosting.element("slides.ask.composer", in: window) != nil && hosting.element("slides.format.sheet", in: window) == nil
         }
         XCTAssertTrue(model.askSession === session, "the same chat")
         model.closeAsk()

@@ -2,8 +2,8 @@ import XCTest
 
 /// S4 audits (spec §7; ruling 13): XCUITest's accessibility audit over the Slides editor's surfaces in English and German,
 /// and the "every bar button on screen" walks in German, Russian and Japanese (Review Focus 5), as Docs has them
-/// (OfficeDocumentsUITests, OfficeWideUITests). Each test walks what its device shows: the phone's Aa sheet, + grid and
-/// ⋯; the iPad's ribbon tabs and More. Everything is found by id, so the walks are the same in every language. Run on
+/// (OfficeDocumentsUITests, OfficeWideUITests). Each test walks what its device shows: the phone's tool panel;
+/// the iPad's ribbon tabs and More. Everything is found by id, so the walks are the same in every language. Run on
 /// "Senko Slides Phone S2" and "Senko Slides iPad S2". No screenshots are written (the tour is Task 10's).
 final class OfficeSlidesQualityUITests: XCTestCase {
     override func setUp() async throws {
@@ -34,8 +34,8 @@ final class OfficeSlidesQualityUITests: XCTestCase {
         let new = app.buttons["office.add.newPresentation"]
         XCTAssertTrue(new.waitForExistence(timeout: 5))
         new.tap()
-        if !app.buttons["slides.editor.done"].waitForExistence(timeout: 8), new.exists { new.tap() }
-        XCTAssertTrue(app.buttons["slides.editor.done"].waitForExistence(timeout: 20))
+        if !app.officeClose.waitForExistence(timeout: 8), new.exists { new.tap() }
+        XCTAssertTrue(app.officeClose.waitForExistence(timeout: 20))
         return app
     }
 
@@ -106,7 +106,7 @@ final class OfficeSlidesQualityUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(0.6))
     }
 
-    /// The editor, the iPad's ribbon tabs and More (or the phone's Aa tabs and + grid), the Ask card and More Tools.
+    /// The editor, the iPad's ribbon tabs and More (or the phone's Format tabs and Insert panel), the Ask card and More Tools.
     @MainActor
     private func auditWalk(language: String, locale: String) throws {
         let app = openNewPresentation(language: language, locale: locale)
@@ -131,36 +131,42 @@ final class OfficeSlidesQualityUITests: XCTestCase {
                 // A tap while More is still leaving is dropped: wait for it to be gone.
                 XCTAssertTrue(any(app, "slides.ribbon.more.menu").waitForNonExistence(timeout: 5), "More closed")
             }
-            any(app, "slides.ribbon.asksenko").tap()
-            if !any(app, "slides.ask.field").waitForExistence(timeout: 10) { any(app, "slides.ribbon.asksenko").tap() }
+            any(app, "office.ask").tap()
+            if !any(app, "slides.ask.field").waitForExistence(timeout: 10) { any(app, "office.ask").tap() }
         } else {
-            app.buttons["slides.editor.format"].tap()
+            app.officeTool("format").tap()
             XCTAssertTrue(any(app, "slides.format.sheet").waitForExistence(timeout: 5))
-            // The pill buttons only (not elements nested in them), so each tab is tapped and audited once.
-            let tabs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'slides.format.tab.'"))
-            var tabIDs: [String] = []
-            for index in 0..<tabs.count where !tabIDs.contains(tabs.element(boundBy: index).identifier) {
-                tabIDs.append(tabs.element(boundBy: index).identifier)
+            let tabs = app.segmentedControls["slides.format.tab"].firstMatch
+            for index in 0..<(tabs.exists ? tabs.buttons.count : 0) {
+                tabs.buttons.element(boundBy: index).tap()
+                try audit(app, "\(language)-format-\(index)")
             }
-            XCTAssertFalse(tabIDs.isEmpty, "the Aa tabs")
-            for id in tabIDs {
-                app.buttons[id].firstMatch.tap()
-                try audit(app, "\(language)-format-\(id)")
-            }
-            app.buttons["slides.format.close"].tap()
-            app.buttons["slides.editor.insert"].tap()
+            if !tabs.exists { try audit(app, "\(language)-format") }
+            app.buttons["office.panel.close"].tap()
+            app.officeTool("insert").tap()
             XCTAssertTrue(any(app, "slides.insert").waitForExistence(timeout: 5))
             try audit(app, "\(language)-insert")
-            app.buttons["slides.insert.close"].tap()
+            app.buttons["office.panel.close"].tap()
             tapAsk(app)
         }
         XCTAssertTrue(any(app, "slides.ask.field").waitForExistence(timeout: 10))
         try audit(app, "\(language)-ask")
         any(app, "slides.ask.minimize").tap()
-        // More Tools: the editor's ⋯ on both idioms (pre-flight F2: the ribbon has it in More only at the largest sizes).
-        app.buttons["slides.editor.more"].tap()
-        XCTAssertTrue(app.buttons["slides.editor.moretools"].waitForExistence(timeout: 5))
-        app.buttons["slides.editor.moretools"].tap()
+        // More Tools: the ribbon's (in More only at the largest sizes), or the foot of the phone's Design panel.
+        if isPad {
+            let more = app.buttons["slides.ribbon.moretools"]
+            if !more.exists { app.buttons["slides.ribbon.more"].tap() }
+            more.tap()
+        } else {
+            app.openOfficeDocumentMenu()
+            try audit(app, "\(language)-document-menu")
+            app.buttons["office.menu.close"].firstMatch.tap()
+            app.officeTool("design").tap()
+            let more = app.buttons["slides.format.moretools"]
+            XCTAssertTrue(more.waitForExistence(timeout: 5))
+            for _ in 0..<6 where !more.isHittable { any(app, "slides.format.sheet").swipeUp(velocity: .slow) }
+            more.tap()
+        }
         XCTAssertTrue(any(app, "slides.moretools").waitForExistence(timeout: 10))
         // On an iPad More Tools is a form sheet: the editor stays drawn, dimmed, around it but is outside the tree while
         // the sheet is modal, so its text is skipped as behind a popover (elementless findings only; the sheet's own
@@ -197,12 +203,8 @@ final class OfficeSlidesQualityUITests: XCTestCase {
         return checked
     }
 
-    /// Ask Senko: the ribbon's pill in a wide window (the editors' shared shell has no Ask in the bar there), else the bar's.
     @MainActor
-    private func tapAsk(_ app: XCUIApplication) {
-        let pill = any(app, "slides.ribbon.asksenko")
-        (pill.exists ? pill : app.buttons["slides.ask"]).tap()
-    }
+    private func tapAsk(_ app: XCUIApplication) { app.officeAsk.tap() }
 
     /// The ids under `prefix` on screen now (the rows of a sheet, the tools of a ribbon tab).
     @MainActor
@@ -214,10 +216,10 @@ final class OfficeSlidesQualityUITests: XCTestCase {
     @MainActor
     private func barWalk(language: String, locale: String) {
         let app = openNewPresentation(language: language, locale: locale)
-        XCTAssertNotEqual(app.buttons["slides.editor.done"].label, "Done", "the editor is in \(language)")
-        let bar = ["slides.editor.done", "slides.editor.undo", "slides.editor.redo", "slides.editor.insert", "slides.editor.format",
-                   "slides.ask", "slides.editor.play", "slides.editor.share", "slides.editor.more", "slides.editor.title"]
-        XCTAssertGreaterThanOrEqual(assertOnScreen(app, bar, "\(language) top bar").count, 5)
+        XCTAssertNotEqual(app.officeClose.label, "Close", "the editor is in \(language)")
+        let bar = ["office.close", "office.undo", "office.redo", "office.ask", "office.action", "office.title"]
+            + (isPad ? [] : ["office.dock.format", "office.dock.insert", "office.dock.design", "office.dock.animate"])
+        assertOnScreen(app, bar, "\(language) bar and dock", required: true)
         if isPad {
             // The tab strip scrolls when it doesn't fit (S2), so only its tabs are filtered to the ones in view (pre-flight
             // F9): those are whole, the first is in view, and swiping brings the last one in. Every other set is
@@ -243,27 +245,27 @@ final class OfficeSlidesQualityUITests: XCTestCase {
             swipes = 0
             while !app.buttons["slides.ribbon.tab.home"].isHittable && swipes < 6 { strip.swipeRight(); swipes += 1 }
             app.buttons["slides.ribbon.tab.home"].tap()
-            XCTAssertEqual(assertOnScreen(app, ["slides.ribbon.asksenko"], "\(language) Ask Senko").count, 1)
-            any(app, "slides.ribbon.asksenko").tap()
+            XCTAssertEqual(assertOnScreen(app, ["office.ask"], "\(language) Ask Senko").count, 1)
+            any(app, "office.ask").tap()
         } else {
-            app.buttons["slides.editor.format"].tap()
+            app.officeTool("format").tap()
             XCTAssertTrue(any(app, "slides.format.sheet").waitForExistence(timeout: 5))
-            assertOnScreen(app, ids(app, prefix: "slides.format.tab.") + ["slides.format.undo", "slides.format.redo", "slides.format.close"], "\(language) Aa header", required: true)
-            app.buttons["slides.format.close"].tap()
-            app.buttons["slides.editor.insert"].tap()
+            assertOnScreen(app, ["office.panel.close", "slides.format.newslide"], "\(language) Format panel", required: true)
+            app.buttons["office.panel.close"].tap()
+            app.officeTool("insert").tap()
             XCTAssertTrue(any(app, "slides.insert").waitForExistence(timeout: 5))
             // The grid is lazy and scrolls vertically: each of its known tiles (SlideRibbon.insertGrid) is scrolled to
             // until it exists and is hittable, and must then be whole on screen. Afterwards no tile is one the walk
             // doesn't know.
+            let window = app.windows.firstMatch.frame
             for tile in Self.insertGrid {
-                var swipes = 0
-                while !(any(app, tile).exists && any(app, tile).isHittable) && swipes < 4 { any(app, "slides.insert").swipeUp(); swipes += 1 }
-                assertOnScreen(app, [tile], "\(language) + grid", required: true)
+                any(app, "slides.insert").scroll(to: any(app, tile), in: window)
+                assertOnScreen(app, [tile], "\(language) Insert panel", required: true)
             }
-            let unknown = Set(ids(app, prefix: "slides.insert.")).subtracting(Self.insertGrid + ["slides.insert.close"])
-            XCTAssertEqual(unknown, [], "\(language) + grid: tiles the walk doesn't know")
-            assertOnScreen(app, ["slides.insert.close"], "\(language) + grid", required: true)
-            app.buttons["slides.insert.close"].tap()
+            let unknown = Set(ids(app, prefix: "slides.insert.")).subtracting(Self.insertGrid)
+            XCTAssertEqual(unknown, [], "\(language) Insert panel: tiles the walk doesn't know")
+            assertOnScreen(app, ["office.panel.close"], "\(language) Insert panel", required: true)
+            app.buttons["office.panel.close"].tap()
             tapAsk(app)
         }
         XCTAssertTrue(any(app, "slides.ask.field").waitForExistence(timeout: 10))
@@ -275,9 +277,9 @@ final class OfficeSlidesQualityUITests: XCTestCase {
     @MainActor func testEveryBarButtonStaysOnScreenInRussian() { barWalk(language: "ru", locale: "ru_RU") }
     @MainActor func testEveryBarButtonStaysOnScreenInJapanese() { barWalk(language: "ja", locale: "ja_JP") }
 
-    /// The + grid's tiles in order (SlideRibbon.insertGrid; the test target can't see the app's types).
+    /// The Insert panel's tiles in order (SlideRibbon.insertGrid; the test target can't see the app's types).
     private static let insertGrid = ["textbox", "shape", "picture", "table", "chart", "smartart", "wordart", "media", "link",
-                                     "symbol", "datetime", "slidenumber", "moretools"].map { "slides.insert." + $0 }
+                                     "symbol", "datetime", "slidenumber", "icons", "photoalbum", "action", "zoom", "moretools"].map { "slides.insert." + $0 }
 
     // MARK: The row at the largest text size (fix round 1)
 
@@ -294,7 +296,7 @@ final class OfficeSlidesQualityUITests: XCTestCase {
         XCTAssertTrue(ribbon.waitForExistence(timeout: 10))
         let strip = any(app, "slides.ribbon.tabs")
         let toolQuery = NSPredicate(format: "identifier BEGINSWITH 'slides.ribbon.' AND NOT (identifier BEGINSWITH 'slides.ribbon.tab') "
-                                    + "AND identifier != 'slides.ribbon.asksenko'")
+                                    + "AND identifier != 'office.ask'")
         var checked = 0
         for tab in ["home", "insert", "design", "animate", "slideshow", "review", "view"] {
             let button = app.buttons["slides.ribbon.tab.\(tab)"]
