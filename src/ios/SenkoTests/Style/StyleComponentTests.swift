@@ -517,6 +517,59 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertEqual(two.height, one.height, accuracy: 0.5)
     }
 
+    func testCountBadgeUsesTheRollingCount() {
+        XCTAssertTrue(isSet(SenkoRollingCountKey.self, by: SenkoBadge(count: 3)))
+        XCTAssertFalse(isSet(SenkoRollingCountKey.self, by: SenkoBadge(verbatim: "3", tone: .error)))
+    }
+
+    private struct BadgeProbe: View {
+        @ObservedObject var model: CountModel
+        var body: some View { SenkoBadge(count: model.value) }
+    }
+
+    /// Changes that interrupt a roll still end on the last number, with the capsule wide enough for it.
+    func testCountBadgeShowsItsNumberAfterAChange() throws {
+        try exposeAccessibility()
+        let model = CountModel()
+        model.value = 9
+        let controller = host(BadgeProbe(model: model))
+        let offered = UIView.layoutFittingExpandedSize
+        let nine = controller.sizeThatFits(in: offered).width
+        model.value = 10
+        spin(SenkoMotion.standard / 2)
+        model.value = 100
+        spin(0.5)
+        controller.view.layoutIfNeeded()
+        XCTAssertTrue(waitForLabel("100", in: controller.view).contains("100"))
+        XCTAssertGreaterThan(controller.sizeThatFits(in: offered).width, nine)
+    }
+
+    /// The number that left is not read along with the one that arrived.
+    func testCountBadgeReadsOnlyTheCurrentNumber() throws {
+        try exposeAccessibility()
+        let model = CountModel()
+        model.value = 9
+        let controller = host(BadgeProbe(model: model))
+        model.value = 10
+        _ = waitForLabel("10", in: controller.view)
+        spin(0.5)
+        XCTAssertEqual(labels(in: controller.view), ["10"])
+    }
+
+    /// A settled count takes the room its plain text would: rolling adds none.
+    func testSettledCountBadgeIsTheSizeOfItsPlainText() {
+        for size in [DynamicTypeSize.large, .accessibility5] {
+            for count in [3, 10, 100] {
+                let plain = Text(count, format: .number).senkoType(.micro, emphasis: true).monospacedDigit().lineLimit(1)
+                    .padding(.horizontal, SenkoSpace.s4)
+                    .frame(minWidth: SenkoBadge.countMinSide, minHeight: SenkoBadge.countMinSide)
+                let expected = fit(plain, size: size), badge = fit(SenkoBadge(count: count), size: size)
+                XCTAssertEqual(badge.width, expected.width, accuracy: 0.5, "\(count) at \(size)")
+                XCTAssertEqual(badge.height, expected.height, accuracy: 0.5, "\(count) at \(size)")
+            }
+        }
+    }
+
     /// At the largest text size the count grows, and the badge stays on its host's top-trailing corner.
     func testCountBadgeStaysOnItsHostsCornerAtTheLargestTextSize() {
         let host = Color.clear.frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
