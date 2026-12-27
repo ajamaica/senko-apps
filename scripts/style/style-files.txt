@@ -29,6 +29,7 @@ src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoCloseButton.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoDialog.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoEditorChrome.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoEmptyState.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoGlyphSwap.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoField.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoFitText.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoIconButton.kt
