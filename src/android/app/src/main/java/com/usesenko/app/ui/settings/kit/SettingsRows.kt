@@ -256,8 +256,9 @@ fun ChoiceRow(
             if (!action) {
                 Spacer(Modifier.width(12.dp))
                 // The frame is always there, so the label does not reflow when the selection moves.
-                Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                    SenkoDrawnCheck(checked = selected == true, size = 22.dp)
+                val check = 22.dp
+                Box(modifier = Modifier.size(check), contentAlignment = Alignment.Center) {
+                    SenkoDrawnCheck(checked = selected == true, size = check)
                 }
             }
         },
