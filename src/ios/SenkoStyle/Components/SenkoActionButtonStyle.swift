@@ -90,6 +90,11 @@ struct SenkoActionButtonStyle: ButtonStyle {
         }
     }
 
+    /// Whether the button draws as pressed: a disabled or loading one stays still under a finger.
+    static func pressed(_ configurationPressed: Bool, enabled: Bool, loading: Bool) -> Bool {
+        configurationPressed && enabled && !loading
+    }
+
     /// The drawn button is a view of its own, so the enabled and loading states are read from the button's
     /// environment even when another style forwards here by calling `makeBody`.
     func makeBody(configuration: Configuration) -> some View {
@@ -124,7 +129,7 @@ private struct SenkoActionButtonBody: View {
     var body: some View {
         // Keep the ends round at the resting height. A wrapped label needs room in all four corners.
         let face = RoundedRectangle(cornerRadius: SenkoRadius.xl, style: .circular)
-        let pressed = configuration.isPressed
+        let pressed = SenkoActionButtonStyle.pressed(configuration.isPressed, enabled: enabled, loading: loading)
         style.loadingLabel(configuration.label, loading: loading)
             .senkoActionRole(style.appliesLabelRole ? style.labelRole : nil)
             .foregroundStyle(style.foreground)
@@ -152,9 +157,10 @@ private struct SenkoActionButtonBody: View {
             #if targetEnvironment(macCatalyst)
             .onHover { hovered = $0 }
             #endif
-            // Pressed: a filled capsule (primary, destructive, the ember tone fill) dims; a plain secondary turns raised.
-            .opacity(!enabled && !loading ? SenkoOpacity.disabled
-                     : (pressed && (style.kind != .secondary || style.toneFilled)) ? SenkoOpacity.pressed : 1)
+            .opacity(!enabled && !loading ? SenkoOpacity.disabled : 1)
+            // Pressed: every capsule shrinks; a filled one (primary, destructive, the ember tone fill) also dims, and a
+            // plain secondary turns raised.
+            .senkoPress(pressed, dims: style.kind != .secondary || style.toneFilled)
             // Loading: no hit target. `.senkoLoading` also disables the button, which stops VoiceOver's activate.
             .allowsHitTesting(!loading)
     }

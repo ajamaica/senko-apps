@@ -21,6 +21,39 @@ extension View {
     }
 }
 
+/// The press pattern and no other drawing, for a button whose label draws all of its own face. At rest it looks as
+/// `.plain` does, disabled included.
+struct SenkoPressButtonStyle: ButtonStyle {
+    var dims = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        SenkoPressButtonBody(dims: dims, configuration: configuration)
+    }
+}
+
+/// A view of its own, so the disabled state is read where the button sits.
+private struct SenkoPressButtonBody: View {
+    /// What `.plain` draws a disabled label at; a custom style gets no dimming of its own.
+    private static let disabledOpacity = 0.5
+    let dims: Bool
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        configuration.label
+            .opacity(enabled ? 1 : Self.disabledOpacity)
+            .senkoPress(configuration.isPressed, dims: dims)
+    }
+}
+
+#if DEBUG
+/// Set by any view that draws the press pattern, for tests (a hosted test cannot press a button).
+struct SenkoPressAppliedKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+#endif
+
 private struct SenkoPressModifier: ViewModifier {
     @Environment(\.senkoReduceMotion) private var reduceMotion
     let isPressed: Bool
@@ -32,5 +65,8 @@ private struct SenkoPressModifier: ViewModifier {
             .scaleEffect(values.scale)
             .opacity(values.opacity)
             .animation(SenkoMotion.animation(.quick, reduceMotion: reduceMotion), value: isPressed)
+            #if DEBUG
+            .transformPreference(SenkoPressAppliedKey.self) { $0 = true }
+            #endif
     }
 }

@@ -37,6 +37,14 @@ final class SenkoMicroMotionTests: XCTestCase {
         XCTAssertNotNil(SenkoMotion.animation(.quick, reduceMotion: false))
     }
 
+    func testADisabledOrLoadingActionButtonDoesNotScale() {
+        XCTAssertTrue(SenkoActionButtonStyle.pressed(true, enabled: true, loading: false))
+        XCTAssertFalse(SenkoActionButtonStyle.pressed(true, enabled: false, loading: false))
+        XCTAssertFalse(SenkoActionButtonStyle.pressed(true, enabled: true, loading: true))
+        XCTAssertFalse(SenkoActionButtonStyle.pressed(true, enabled: false, loading: true))
+        XCTAssertFalse(SenkoActionButtonStyle.pressed(false, enabled: true, loading: false))
+    }
+
     // MARK: Glyph swap
 
     private let shown = SenkoGlyphLayer(opacity: 1, scale: 1, degrees: 0)

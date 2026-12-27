@@ -32,6 +32,56 @@ final class StyleComponentTests: XCTestCase {
         return result
     }
 
+    /// Whether anything in `view` draws the press pattern.
+    private func drawsPress<V: View>(_ view: V) -> Bool {
+        var applied = false
+        let probe = view.frame(width: 320).onPreferenceChange(SenkoPressAppliedKey.self) { applied = $0 }
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
+        let controller = UIHostingController(rootView: probe)
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.layoutIfNeeded()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        return applied
+    }
+
+    func testPressPatternIsOnEveryButtonTheSpecNames() {
+        func button() -> some View { Button {} label: { Label("Save", systemImage: "checkmark") } }
+        XCTAssertTrue(drawsPress(button().buttonStyle(.senko(.primary))), "primary")
+        XCTAssertTrue(drawsPress(button().buttonStyle(.senko(.secondary))), "secondary")
+        XCTAssertTrue(drawsPress(button().buttonStyle(.senko(.destructive))), "destructive")
+        XCTAssertTrue(drawsPress(SenkoCircleButton("plus", label: "Add") {}), "circle")
+        XCTAssertTrue(drawsPress(SenkoCircleButton("play.fill", spoken: Text(verbatim: "Play"), filled: true) {}), "filled circle")
+        XCTAssertTrue(drawsPress(SenkoCloseButton {}), "close")
+        XCTAssertTrue(drawsPress(SenkoChip("Add an event", systemImage: "calendar", isSelected: false) {}), "icon chip")
+        XCTAssertTrue(drawsPress(SenkoChip(value: "20%", isSelected: false) {}), "value chip")
+        XCTAssertTrue(drawsPress(SenkoChip(status: Text(verbatim: "Ready"), systemImage: "checkmark") {}), "status chip")
+        XCTAssertTrue(drawsPress(button().buttonStyle(SenkoChipButtonStyle())), "chip button style")
+        XCTAssertTrue(drawsPress(button().buttonStyle(SenkoEntryButtonStyle())), "entry")
+    }
+
+    func testPressPatternIsNotOnIconButtonsOrRows() {
+        XCTAssertFalse(drawsPress(SenkoIconButton("star", label: "Favourite") {}), "icon button")
+        XCTAssertFalse(drawsPress(SenkoChoiceRow("Save", isSelected: true) {}), "choice row")
+    }
+
+    /// The press style stands in for `.plain`, so at rest, enabled or disabled, it draws what `.plain` drew.
+    func testPressButtonStyleDrawsAsPlainAtRest() throws {
+        func render<S: ButtonStyle>(_ style: S, enabled: Bool) throws -> Data {
+            try render(Button {} label: { SenkoColor.ink.frame(width: 20, height: 20) }.buttonStyle(style), enabled: enabled)
+        }
+        func render<V: View>(_ view: V, enabled: Bool) throws -> Data {
+            let renderer = ImageRenderer(content: view.disabled(!enabled).environment(\.colorScheme, .light))
+            renderer.scale = 2
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        for enabled in [true, false] {
+            let plain = Button {} label: { SenkoColor.ink.frame(width: 20, height: 20) }.buttonStyle(.plain)
+            XCTAssertEqual(try render(SenkoPressButtonStyle(), enabled: enabled), try render(plain, enabled: enabled),
+                           "enabled \(enabled)")
+        }
+    }
+
     /// Hosted unit tests don't start XCUITest's accessibility automation; without it SwiftUI exposes no accessibility
     /// nodes (the same private API and pattern as CodeLayoutTests and SlidesHosting; tests only). Restored at teardown.
     private func exposeAccessibility() throws {

@@ -33,7 +33,7 @@ struct SenkoCircleButton: View {
                 .accessibilityLabel(spoken)
         } else {
             Button(action: action) { SenkoCircleLabel(symbol: symbol, ember: ember) }
-                .buttonStyle(.plain).accessibilityLabel(spoken)
+                .buttonStyle(SenkoPressButtonStyle()).accessibilityLabel(spoken)
         }
     }
 }
@@ -43,7 +43,7 @@ private struct SenkoCircleFilledStyle: ButtonStyle {
     let progress: Double?
     let glyphSize: CGFloat
     @Environment(\.isEnabled) private var enabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     /// The preparing ring's stroke and its track's opacity.
     private static let ringWidth: CGFloat = 4
     private static let trackOpacity = 0.2
@@ -67,7 +67,7 @@ private struct SenkoCircleFilledStyle: ButtonStyle {
                     .padding(SenkoSpace.s2).accessibilityHidden(true)
                 }
             }
-            .opacity(configuration.isPressed ? SenkoOpacity.pressed : 1)
+            .senkoPress(configuration.isPressed)
             .frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
             .contentShape(Rectangle())
     }
