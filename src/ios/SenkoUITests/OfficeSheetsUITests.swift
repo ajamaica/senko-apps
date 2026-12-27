@@ -101,7 +101,10 @@ final class OfficeSheetsUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app)
         newSpreadsheet(app, ["Tea", "Milk", "Green tea"])
-        for id in ["sheets.more", "sheets.share"] { XCTAssertFalse(any(app, id).exists, "\(id) is gone from the bar") }
+        // The Documents list under the editor stays in the tree, with a More on each of its rows (office.row.actions).
+        let more = app.buttons.matching(NSPredicate(format: "label == 'More' AND identifier != 'office.row.actions'"))
+        XCTAssertTrue(app.officeClose.isHittable, "the bar or the rail shows")
+        XCTAssertEqual(more.count, 0, "no More button around the editor")
         app.openOfficeDocumentMenu()
         for id in ["office.menu.share", "office.menu.name", "office.menu.find", "office.menu.delete"] {
             XCTAssertTrue(any(app, id).waitForExistence(timeout: 5), id)
@@ -122,6 +125,26 @@ final class OfficeSheetsUITests: XCTestCase {
         XCTAssertTrue(eventually { self.any(app, "office.title").label.contains("Groceries") }, any(app, "office.title").label)
         app.officeClose.tap()
         XCTAssertTrue(app.buttons["office.sheet.Groceries.xlsx"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["office.documents.close"].isHittable, "the list's own Close")
+    }
+
+    /// The grid stays usable above the tool panel: editing a cell there closes the panel, which would cover the keyboard bar.
+    @MainActor
+    func testEditingACellAboveThePanelShowsTheKeyboardBar() {
+        let app = XCUIApplication()
+        launch(app)
+        newSpreadsheet(app, ["Tea"])
+        app.officeTool("format").tap()
+        XCTAssertTrue(any(app, "sheets.format.sheet").waitForExistence(timeout: 5))
+        any(app, "sheets.cell.B2").doubleTap()
+        let hide = app.buttons["office.keyboard.hide"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 5), "the keyboard bar")
+        XCTAssertTrue(eventually { hide.isHittable }, "nothing covers it")
+        app.typeText("7")
+        hide.tap()
+        XCTAssertTrue(eventually { self.cellValue(app, "B2") == "7" }, cellValue(app, "B2"))
+        XCTAssertTrue(app.buttons["office.dock.format"].waitForExistence(timeout: 5), "the dock is back")
+        app.officeClose.tap()
     }
 
     /// The shell around a spreadsheet: at rest, with the Document menu, the Format panel, the find bar and a cell's edit.

@@ -46,8 +46,8 @@ struct SheetsWave2Presentations: ViewModifier {
                 }
             }
             // Phones: the field panel as a sheet over the grid, which stays usable above it.
-            .sheet(isPresented: Binding(get: { active && model.pivotPanelOpen && !wide && !model.closing },
-                                        set: { if !$0, active { model.closePivotPanel() } })) {
+            .formatSheet(isPresented: Binding(get: { active && model.pivotPanelOpen && !wide && !model.closing },
+                                              set: { if !$0, active { model.closePivotPanel() } }), queue: model.pivotSheet) {
                 SheetsPivotPanelView(model: model, inSheet: true)
                     .presentationDetents([.medium, .large])
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))

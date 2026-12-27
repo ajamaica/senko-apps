@@ -169,6 +169,50 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertEqual(model.findQuery, "")
     }
 
+    // MARK: While Ask Senko holds the sheet
+
+    /// Delete and Gridlines say why nothing happens.
+    func testDeleteAndGridlinesSayThatSenkoIsWorking() async throws {
+        let model = try await open()
+        XCTAssertTrue(model.holdForAsk(self))
+        menu(model).delete()
+        XCTAssertFalse(model.confirmingDelete)
+        XCTAssertEqual(SenkoPassingNote.currentText, OfficeEditorModel.askBusyMessage)
+        SenkoPassingNote.show("Other", systemImage: "info.circle")
+        try XCTUnwrap(menu(model).view.first { $0.id == "gridlines" }).action()
+        await model.lane.idle()
+        XCTAssertEqual(model.layout?.showGridlines, true)
+        XCTAssertEqual(SenkoPassingNote.currentText, OfficeEditorModel.askBusyMessage)
+        model.releaseAsk(self)
+    }
+
+    /// A name typed meanwhile is kept: the title shows it, and the file takes it when Senko is done.
+    func testARenameWaitsForSenko() async throws {
+        let model = try await open()
+        XCTAssertTrue(model.holdForAsk(self))
+        menu(model).rename("Budget")
+        XCTAssertEqual(model.title, "Book", "the file keeps its name meanwhile")
+        XCTAssertEqual(model.shellDocument.name, "Budget", "the name isn't lost")
+        XCTAssertEqual(SenkoPassingNote.currentText, "Senko is changing this document. It will be renamed when it's done.")
+        model.releaseAsk(self)
+        let deadline = Date().addingTimeInterval(10)
+        while model.title != "Budget", Date() < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(model.title, "Budget")
+        XCTAssertEqual(model.shellDocument.name, "Budget")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: model.url.path))
+    }
+
+    /// Closing while a rename waits still renames the file.
+    func testClosingAppliesAWaitingRename() async throws {
+        let model = try await open()
+        XCTAssertTrue(model.holdForAsk(self))
+        menu(model).rename("Budget")
+        let closed = await model.close()
+        XCTAssertTrue(closed)
+        XCTAssertEqual(model.title, "Budget")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: model.url.path))
+    }
+
     // MARK: The editor on the shell
 
     /// The real editor in a window; `rail`: iPhone Duo's outer display, with the tools on the side rail.
@@ -266,6 +310,60 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertNil(model.openGroup)
         model.errorMessage = nil
         try await wait(window, "the alert gone") { window.rootViewController?.presentedViewController == nil }
+    }
+
+    /// Whether the PivotTable fields' sheet is up: it opens by itself when a report's cell is selected, and leaves the
+    /// title and the grid usable above it.
+    private func showPivotFields(_ model: SheetsDocumentModel, in window: UIWindow) async throws {
+        model.pivotPanelOpen = true
+        try await wait(window, "the PivotTable fields") {
+            window.rootViewController?.presentedViewController.map { !$0.isBeingPresented } == true
+        }
+    }
+
+    /// A tap on the title with the PivotTable fields up: they go, then the Document menu shows.
+    func testTheTitleOpensTheMenuOverThePivotFields() async throws {
+        let model = try await open()
+        let window = try await host(model)
+        try await showPivotFields(model, in: window)
+        XCTAssertTrue(try XCTUnwrap(hosting.element("office.title", in: window)).accessibilityActivate())
+        try await wait(window, "the Document menu") { shows("office.menu.name", window) }
+        XCTAssertFalse(model.pivotPanelOpen, "the fields are closed, not hidden")
+        XCTAssertTrue(try XCTUnwrap(hosting.element("office.menu.close", in: window)).accessibilityActivate())
+        try await wait(window, "the menu gone") { window.rootViewController?.presentedViewController == nil }
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertNil(window.rootViewController?.presentedViewController, "the fields don't come back")
+    }
+
+    /// Format… with the PivotTable fields up: the fields' sheet is gone before the panel is asked for.
+    func testFormatOpensThePanelAfterThePivotFields() async throws {
+        let model = try await open()
+        let window = try await host(model)
+        try await showPivotFields(model, in: window)
+        let fields = try XCTUnwrap(window.rootViewController?.presentedViewController)
+        model.perform(.format)
+        while fields.presentingViewController != nil, !shows("sheets.format.sheet", window), model.openGroup == nil {
+            hosting.settle(window, turns: 1)
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertNil(fields.presentingViewController, "the panel is asked for once the fields have gone")
+        try await wait(window, "the Format panel") { shows("sheets.format.sheet", window) }
+        XCTAssertFalse(model.pivotPanelOpen)
+        XCTAssertEqual(model.openGroup, "format")
+    }
+
+    /// Editing a cell above the tool panel: the panel goes, so the keyboard bar shows.
+    func testEditingACellClosesThePanel() async throws {
+        let model = try await open()
+        let window = try await host(model)
+        model.openGroup = "format"
+        try await wait(window, "the Format panel") { shows("sheets.format.sheet", window) }
+        model.beginEditing(typing: "1")
+        try await wait(window, "the panel gone") { window.rootViewController?.presentedViewController == nil }
+        XCTAssertNil(model.openGroup)
+        XCTAssertTrue(model.editing, "the edit goes on")
+        XCTAssertEqual(model.draft, "1")
+        XCTAssertTrue(shows("office.keyboard.hide", window))
     }
 
     private static func top(_ window: UIWindow) -> UIViewController? {

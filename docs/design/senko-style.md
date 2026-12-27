@@ -1157,7 +1157,7 @@ title on wide. The sections are in the same order in all three apps; a section w
    - Print opens the system print flow. Docs prints its PDF export; where that is not a small job on a platform, Docs
      leaves the tile out.
    - Copy makes a duplicate beside the original. The user stays in the original and sees a `SenkoPassingNote`.
-3. **View.** Zoom (−, value, +), the app's view toggles, then Find and Replace.
+3. **View.** Zoom (−, value, +), the app's view toggles, then Find.
    - Docs shows Zoom in page mode only; the reflowed phone layout has no zoom row. A zoom the user sets overrides the
      automatic fit until the document is closed and is not remembered.
    - Docs: Reading View, Outline. Sheets: Gridlines. Slides: the View items (modes, gridlines, guides, ruler,
@@ -1231,7 +1231,7 @@ The shell decides the layout once (`OfficeShellLayout`) and passes it to its slo
 | --- | --- |
 | Close, Undo, Redo, Ask Senko | Document bar or rail (on wide, Ask Senko is the ribbon's pill) |
 | Share, Export, Print, Copy, Rename | Document menu |
-| Zoom, view options, Find and Replace | Document menu, View |
+| Zoom, view options, Find | Document menu, View |
 | Info, Preferences, About, Delete | Document menu, Document |
 | Formatting and inserting | Tool dock and panel on phone and folded, ribbon on wide |
 | Function, Play | The dock's action on phone and folded; Play is in the bar on wide |

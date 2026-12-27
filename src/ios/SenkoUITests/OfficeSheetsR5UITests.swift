@@ -256,7 +256,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
         settle(2)
         shot("3-pdf-share-sheet")
         // The share sheet's close button, else a swipe down on the sheet itself.
-        // Inside the share sheet: the first "Close" in the app is Office's own, under it (office.close).
+        // Inside the share sheet: the first "Close" in the app is Office's own, under it.
         let close = app.otherElements["ActivityListView"].buttons
             .matching(NSPredicate(format: "label == %@ OR identifier == %@", "Close", "Close")).firstMatch
         for _ in 0..<3 where app.otherElements["ActivityListView"].exists {
@@ -350,7 +350,7 @@ final class OfficeSheetsR5UITests: XCTestCase {
             XCUIDevice.shared.orientation = orientation
             settle(1.5)
             for id in ["office.close", "office.title", "office.undo", "office.redo", "office.ask"] {
-                let button = id == "office.close" ? app.officeClose : app.buttons[id].firstMatch
+                let button = app.buttons[id].firstMatch
                 XCTAssertTrue(button.waitForExistence(timeout: 5), "\(id) is in the bar (\(name))")
                 XCTAssertTrue(button.isHittable, "\(id) can be tapped (\(name))")
                 XCTAssertTrue(app.frame.contains(button.frame), "\(id) is on screen (\(name))")

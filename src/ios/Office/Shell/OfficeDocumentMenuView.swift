@@ -172,7 +172,7 @@ struct OfficeDocumentMenuView: View {
             if let zoom = menu.zoom { zoomRow(zoom) }
             ForEach(menu.view) { row in menuRow(row) }
             if let find = menu.find {
-                menuRow(OfficeMenuRow(id: "office.menu.find", title: "Find and Replace",
+                menuRow(OfficeMenuRow(id: "office.menu.find", title: "Find",
                                       symbol: "magnifyingglass", action: find))
             }
         }

@@ -104,6 +104,11 @@ final class SheetsDocumentModel {
     /// The tool group whose panel is open (the dock, the menu's Format…): one of `shellGroups`' ids. Never on wide
     /// windows, which have the ribbon.
     var openGroup: String?
+    /// The phone's PivotTable fields' sheet: the tool panel waits here until it has gone (`openPanel`).
+    @ObservationIgnored let pivotSheet = OfficeFormatQueue()
+    /// The name typed in the Document menu while Ask Senko holds the sheet: the title shows it, and the file takes it when
+    /// Senko is done or the spreadsheet closes.
+    var heldRename: String?
     /// The Document menu's Delete asks first.
     var confirmingDelete = false
     /// The find bar is up.
@@ -345,6 +350,8 @@ final class SheetsDocumentModel {
         guard askHolding, askHolder == ObjectIdentifier(owner) else { return }
         askHolding = false
         askHolder = nil
+        guard isOpen, let name = heldRename else { return }
+        Task { await renameDocument(to: name) }
     }
 
     // MARK: Ask Senko's panel
@@ -730,7 +737,7 @@ final class SheetsDocumentModel {
         if editing { commitEditing(move: nil) }
         if action == .format {
             // Format…: the panel opens; each format in it asks U-3 itself.
-            openGroup = "format"
+            openPanel("format")
             return
         }
         if action == .askSenko {
@@ -773,7 +780,7 @@ final class SheetsDocumentModel {
                         prelude: [selectHere(selection, sheet: sheet)], keepsCopy: true)
         case .fill: startFill()
         case .fillSeries: break // perform(_:) opens the dialog instead
-        case .format: openGroup = "format"
+        case .format: openPanel("format")
         case .askSenko: openAsk(withSelection: true)
         case .insertChart, .insertPivot, .pivotFields: break // perform(_:) runs them
         case .fillDown: enqueueEdit([Self.step("edit.fillDown", ["range": commandRange(selection), "sheet": sheet])])
@@ -1413,6 +1420,7 @@ final class SheetsDocumentModel {
             self.closed = true
             try? await self.engine.close()
         }
+        renameOnClose()
         dropAsk()
         return true
     }
@@ -1421,6 +1429,7 @@ final class SheetsDocumentModel {
     /// bring the file back), nothing more is saved, and the engine closes.
     func discard() async {
         closing = true
+        heldRename = nil
         if askHost != nil { await stopAsk() }
         changePrompt = nil
         if editing { cancelEditing() }

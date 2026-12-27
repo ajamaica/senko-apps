@@ -21,12 +21,8 @@ extension XCUIApplication {
         return tool
     }
 
-    /// An Office editor's Close, in the shell's bar or on Duo's side rail. The Documents list under the editor has the
-    /// same identifier for its own Close, so this is the last one: the editor's, on top.
-    var officeClose: XCUIElement {
-        let all = buttons.matching(identifier: "office.close")
-        return all.element(boundBy: max(0, all.count - 1))
-    }
+    /// An Office editor's Close, in the shell's bar or on Duo's side rail.
+    var officeClose: XCUIElement { buttons["office.close"] }
 
     /// Opens the Office app shell's Document menu from the title.
     func openOfficeDocumentMenu() {

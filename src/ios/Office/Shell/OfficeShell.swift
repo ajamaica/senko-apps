@@ -182,8 +182,9 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
 
     private static func menuForm(for layout: OfficeShellLayout) -> MenuForm { layout == .wide ? .popover : .sheet }
 
+    /// A sheet of the editor's own that leaves the title usable above it goes first too: one thing is presented at a time.
     private func openMenu() {
-        leavingPanel { menuForm = Self.menuForm(for: layout) }
+        leavingPanel { host.dismissPresented { menuForm = Self.menuForm(for: layout) } }
     }
 
     private func presents(_ form: MenuForm) -> Binding<Bool> {
@@ -282,13 +283,28 @@ private struct OfficeShellStrip<Content: View>: View {
     weak var view: UIView?
 
     /// Something is presented over the shell's screen, its dismissal included.
-    var isPresenting: Bool {
+    var isPresenting: Bool { presented != nil }
+
+    private var presented: UIViewController? {
         var responder: UIResponder? = view
         while let next = responder?.next {
-            if let controller = next as? UIViewController { return controller.presentedViewController != nil }
+            if let controller = next as? UIViewController { return controller.presentedViewController }
             responder = next
         }
-        return false
+        return nil
+    }
+
+    /// Dismisses what is presented over the shell's screen, then runs `action` in an update of its own; at once when
+    /// nothing is.
+    func dismissPresented(then action: @escaping () -> Void) {
+        guard let presented else { return action() }
+        if !presented.isBeingDismissed { presented.presentingViewController?.dismiss(animated: true) }
+        Task { [weak self] in
+            // Longer than any dismissal; what can't be dismissed keeps its place, and the action runs regardless.
+            let end = ContinuousClock.now + .seconds(3)
+            while self?.isPresenting == true, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(30)) }
+            action()
+        }
     }
 }
 

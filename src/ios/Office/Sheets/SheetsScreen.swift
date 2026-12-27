@@ -269,11 +269,11 @@ struct SheetsEditorView: View {
             // The ribbon replaces the panel; its Custom… wait goes with whichever left.
             if old != wide { model.resetCustom() }
         }
-        .onChange(of: model.openGroup) { _, group in
-            // The tool panel and the phone's PivotTable fields are both sheets over the grid: one at a time.
-            if group != nil, !wide, model.pivotPanelOpen { model.closePivotPanel() }
+        .onChange(of: model.editing) { _, editing in
+            // The tool panel would cover the keyboard bar.
+            if editing { model.openGroup = nil }
+            formulaFocused = editing
         }
-        .onChange(of: model.editing) { _, editing in formulaFocused = editing }
         .onChange(of: formulaFocused) { _, focused in
             // Tapping away from the formula bar keeps the edit, as Return does without moving.
             if !focused && model.editing { model.commitEditing(move: nil) }
@@ -382,7 +382,7 @@ struct SheetsEditorView: View {
         OfficeShell(document: model.shellDocument, commands: commands,
                     menu: model.shellMenu(share: share, exportPDF: { requestPDF(.export) }, print: { requestPDF(.print) }),
                     groups: model.shellToolGroups, action: model.shellAction,
-                    selectedGroup: $model.openGroup, isEditingText: editingText,
+                    selectedGroup: openGroup, isEditingText: editingText,
                     openInWindow: OfficeShellWindow(route: { .officeDocument(url: model.url) }, leave: leave),
                     sideRailOverride: sideRailOverride) {
             topStrip
@@ -400,6 +400,13 @@ struct SheetsEditorView: View {
         } panel: { group in
             SheetsPanel(model: model, group: group, onDeleteSheet: deleteShownSheet)
         }
+    }
+
+    /// The open tool group; opening one goes through `openPanel`, after the PivotTable fields' sheet.
+    private var openGroup: Binding<String?> {
+        Binding(get: { model.openGroup }, set: { group in
+            if let group { model.openPanel(group) } else { model.openGroup = nil }
+        })
     }
 
     private var commands: OfficeShellCommands { model.shellCommands(close: close) }

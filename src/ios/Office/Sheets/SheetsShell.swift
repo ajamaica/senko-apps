@@ -15,7 +15,7 @@ extension SheetsDocumentModel {
         case .saving: (state, failed) = (AppLocalized("Saving…"), false)
         case .failed: (state, failed) = (AppLocalized("Not saved"), true)
         }
-        return OfficeShellDocument(app: .sheets, name: title, state: state, stateIsError: failed)
+        return OfficeShellDocument(app: .sheets, name: heldRename ?? title, state: state, stateIsError: failed)
     }
 
     /// The dock's groups; the Data panel also holds the Analyze tools.
@@ -50,12 +50,15 @@ extension SheetsDocumentModel {
                             askWorking: askMinimized && askWorking, askOpen: askOpen)
     }
 
-    /// The Document menu. Its rows can't be disabled, so what changes the file does nothing while Ask Senko holds it.
+    /// The Document menu. Its rows can't be disabled, so while Ask Senko holds the sheet what changes it says so instead,
+    /// and a new name waits (`heldRename`).
     func shellMenu(share: @escaping () -> Void, exportPDF: @escaping () -> Void, print: @escaping () -> Void) -> OfficeDocumentMenu {
         let gridlines = layout?.showGridlines ?? true
         return OfficeDocumentMenu(
             rename: { [weak self] name in
-                guard let self, acceptsInput else { return }
+                guard let self, isOpen else { return }
+                if askHolding { return holdRename(name) }
+                heldRename = nil
                 Task { await self.renameDocument(to: name) }
             },
             share: share,
@@ -75,7 +78,7 @@ extension SheetsDocumentModel {
             find: { [weak self] in self?.openFind() },
             info: shellInfo,
             delete: { [weak self] in
-                guard let self, acceptsInput else { return }
+                guard let self, !saysSenkoIsWorking(), acceptsInput else { return }
                 confirmingDelete = true
             })
     }
@@ -88,7 +91,21 @@ extension SheetsDocumentModel {
         return [("Sheets (count)", sheets.count.formatted()), ("Modified", modified ?? "–"), ("Size", size ?? "–")]
     }
 
+    /// While Ask Senko holds the sheet: a note says so, for a command that can't be shown as off.
+    private func saysSenkoIsWorking() -> Bool {
+        guard isOpen, askHolding else { return false }
+        SenkoPassingNote.show(OfficeEditorModel.askBusyMessage, systemImage: "hourglass", duration: .seconds(4))
+        return true
+    }
+
     // MARK: Presentations
+
+    /// Opens a group of the tool panel. The phone's PivotTable fields are a sheet over the grid too: they close first, and
+    /// the panel is asked for once they have gone.
+    func openPanel(_ group: String) {
+        pivotSheet.run(formatOpen: pivotPanelOpen && formatInMenu, asPanel: false, leave: { closePivotPanel() },
+                       sheetWanted: { [weak self] in self?.pivotPanelOpen == true }) { [weak self] in self?.openGroup = group }
+    }
 
     /// Something asks for a sheet or an alert of the editor's: it shows once the tool panel's sheet has gone.
     func requestsPresentation(wide: Bool) -> Bool {
@@ -106,6 +123,7 @@ extension SheetsDocumentModel {
 
     /// Gridlines are the sheet's own setting: saved with it, and one undo step.
     func setGridlines(_ on: Bool) {
+        guard !saysSenkoIsWorking() else { return }
         let selection = currentSelection, sheet = self.sheet
         requestChange { [weak self] in
             guard let self else { return }
@@ -130,9 +148,31 @@ extension SheetsDocumentModel {
         }
     }
 
-    /// Renames the file once it holds every edit; the screen's claim follows `url`.
+    /// A rename while Ask Senko holds the sheet waits until it is done; the title shows the new name meanwhile.
+    private func holdRename(_ name: String) {
+        heldRename = name == title ? nil : name
+        guard heldRename != nil else { return }
+        SenkoPassingNote.show(AppLocalized("Senko is changing this document. It will be renamed when it's done."),
+                              systemImage: "hourglass", duration: .seconds(4))
+    }
+
+    /// The spreadsheet closed with a rename still waiting: the file takes the name now.
+    func renameOnClose() {
+        guard let name = heldRename else { return }
+        heldRename = nil
+        do {
+            relocate(to: try OfficeEnvironment.store.rename(url, to: name))
+        } catch {
+            SenkoPassingNote.show(error.localizedDescription, systemImage: "exclamationmark.triangle", duration: .seconds(4))
+        }
+    }
+
+    /// Renames the file once it holds every edit; the screen's claim follows `url`. A failed save says so and leaves a
+    /// waiting name for the close.
     func renameDocument(to title: String) async {
-        guard await flush() else { return }
+        guard await flush(), !closed else { return }
+        // A name typed during the save stays.
+        if heldRename == title { heldRename = nil }
         do {
             relocate(to: try OfficeEnvironment.store.rename(url, to: title))
         } catch {

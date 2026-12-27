@@ -81073,6 +81073,149 @@
         }
       }
     },
+    "Senko is changing this document. It will be renamed when it's done." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يغيّر Senko هذا المستند الآن. ستتم إعادة تسميته عندما ينتهي."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko ändert gerade dieses Dokument. Es wird umbenannt, wenn Senko fertig ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko is changing this document. It will be renamed when it's done."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko está cambiando este documento. Se le cambiará el nombre cuando termine."
+          }
+        },
+        "fil" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Binabago ni Senko ang dokumentong ito. Papalitan ang pangalan nito kapag tapos na."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko modifie ce document. Il sera renommé quand Senko aura terminé."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko इस दस्तावेज़ में बदलाव कर रहा है। उसके पूरा होने पर इसका नाम बदल दिया जाएगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko sedang mengubah dokumen ini. Namanya akan diganti setelah selesai."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko sta modificando questo documento. Verrà rinominato quando ha finito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko がこの書類を変更しています。終わると名前が変更されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko가 이 문서를 변경하고 있습니다. 끝나면 이름이 변경됩니다."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko sedang mengubah dokumen ini. Namanya akan ditukar apabila ia selesai."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko wijzigt dit document. De naam wordt gewijzigd als het klaar is."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko zmienia ten dokument. Nazwa zostanie zmieniona, gdy skończy."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Senko está alterando este documento. Ele será renomeado quando o Senko terminar."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko modifică acest document. Va fi redenumit când termină."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko изменяет этот документ. Он будет переименован, когда Senko закончит."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko กำลังเปลี่ยนเอกสารนี้ ชื่อจะถูกเปลี่ยนเมื่อเสร็จแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko bu belgeyi değiştiriyor. Bittiğinde belge yeniden adlandırılacak."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko змінює цей документ. Його буде перейменовано, коли Senko закінчить."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko đang thay đổi tài liệu này. Tài liệu sẽ được đổi tên khi xong."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko 正在更改此文档。完成后将重命名。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senko 正在變更這份文件。完成後將重新命名。"
+          }
+        }
+      }
+    },
     "Senko is working for %@…" : {
       "extractionState" : "manual",
       "localizations" : {
