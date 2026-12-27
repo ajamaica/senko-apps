@@ -435,6 +435,29 @@ final class DocsShellTests: XCTestCase {
         try await wait(window, "the alert gone") { window.rootViewController?.presentedViewController == nil }
     }
 
+    /// The file changes outside Senko while the Document menu is up: the question comes once the menu has gone, and
+    /// Close asks it again.
+    func testAConflictUnderTheMenuIsAskedAfterIt() async throws {
+        let model = try await open()
+        let window = try await host(model)
+        try activate("office.title", window)
+        try await wait(window, "the menu") { shows("office.menu.close", window) }
+        try await type("Mine ", in: model)
+        model.session.externalEdit(try Data(contentsOf: model.session.url))
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: model.session.url.path)
+        model.checkForExternalChange()
+        XCTAssertEqual(model.session.state, .conflict)
+        hosting.settle(window, turns: 20)
+        XCTAssertTrue(shows("office.menu.close", window), "the menu stays up")
+        try activate("office.menu.close", window)
+        func asks() -> Bool { window.rootViewController?.presentedViewController is UIAlertController }
+        try await wait(window, "the question, after the menu") { asks() }
+        window.rootViewController?.presentedViewController?.dismiss(animated: false)
+        try await wait(window, "the alert gone") { window.rootViewController?.presentedViewController == nil }
+        try activate("office.close", window)
+        try await wait(window, "Close asks again") { asks() }
+    }
+
     /// A tap in the page above the panel's sheet starts typing: the panel goes, so the keyboard doesn't cover it.
     func testTypingClosesThePanelOverThePage() async throws {
         let model = try await open()
