@@ -132,11 +132,11 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
         }
         // Safe area rather than padding, so a bar's background still runs to the edge.
         .safeAreaPadding(.bottom, bottomGap)
-        // Over the content, so nothing moves for it, and from edge to edge of the screen.
+        // Over the content, so nothing moves for it, and from edge to edge of the screen, behind a keyboard and the bar on it.
         .overlay(alignment: layoutDirection == .rightToLeft ? .leading : .trailing) {
             if layout == .folded {
                 Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular)
-                    .ignoresSafeArea(.container, edges: .vertical)
+                    .ignoresSafeArea(edges: .vertical)
                     .accessibilityHidden(true).allowsHitTesting(false)
             }
         }
