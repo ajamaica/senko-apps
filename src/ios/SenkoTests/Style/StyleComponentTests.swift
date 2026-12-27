@@ -1944,6 +1944,81 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertNil(SenkoPassingNote.currentText, "dismiss takes a held note away")
     }
 
+    func testPassingNoteEndsAtRestAfterAppearing() throws {
+        let id = try XCTUnwrap(SenkoPassingNote.show("Copied", systemImage: "checkmark", duration: nil))
+        defer { SenkoPassingNote.dismiss(id) }
+        let view = try XCTUnwrap(SenkoPassingNote.hostView)
+        XCTAssertNotNil(view.layer.animation(forKey: "transform"), "it rises into place")
+        XCTAssertNotNil(view.layer.animation(forKey: "opacity"), "and fades in")
+        spin(0.5)
+        XCTAssertEqual(SenkoPassingNote.hostTransform, .identity)
+        XCTAssertEqual(view.alpha, 1)
+    }
+
+    /// A note that takes another's place is there at once: a second rise would read as a bounce.
+    func testAReplacingPassingNoteStandsAtRestAtOnce() throws {
+        SenkoPassingNote.show("Pulling", systemImage: "icloud.and.arrow.down", duration: nil)
+        let first = try XCTUnwrap(SenkoPassingNote.hostView)
+        let id = try XCTUnwrap(SenkoPassingNote.show("Pulled", systemImage: "checkmark", duration: nil))
+        defer { SenkoPassingNote.dismiss(id) }
+        let second = try XCTUnwrap(SenkoPassingNote.hostView)
+        XCTAssertNil(first.superview, "the replaced note goes without an exit")
+        XCTAssertEqual(second.layer.animationKeys() ?? [], [])
+        XCTAssertEqual(second.transform, .identity)
+        XCTAssertEqual(second.alpha, 1)
+    }
+
+    /// Taken away while it is still rising, by the caller, by its time or by a replacement, a note leaves nothing on
+    /// screen and does not come back.
+    func testPassingNoteTakenAwayWhileAppearingLeavesNothingBehind() throws {
+        let dismissed = try XCTUnwrap(SenkoPassingNote.show("Dismissed", systemImage: "checkmark", duration: nil))
+        let first = try XCTUnwrap(SenkoPassingNote.hostView)
+        SenkoPassingNote.dismiss(dismissed)
+        spin(0.6)
+        XCTAssertNil(SenkoPassingNote.currentText)
+        XCTAssertNil(SenkoPassingNote.hostView)
+        XCTAssertNil(first.superview)
+
+        SenkoPassingNote.show("Timed", systemImage: "checkmark", duration: .milliseconds(20))
+        let timed = try XCTUnwrap(SenkoPassingNote.hostView)
+        spin(0.6)
+        XCTAssertEqual(SenkoPassingNote.visibleCount, 0)
+        XCTAssertNil(timed.superview)
+
+        SenkoPassingNote.show("Replaced", systemImage: "checkmark", duration: nil)
+        let replaced = try XCTUnwrap(SenkoPassingNote.hostView)
+        let last = try XCTUnwrap(SenkoPassingNote.show("Last", systemImage: "checkmark", duration: nil))
+        SenkoPassingNote.dismiss(last)
+        spin(0.6)
+        XCTAssertEqual(SenkoPassingNote.visibleCount, 0)
+        XCTAssertNil(replaced.superview)
+        XCTAssertNil(SenkoPassingNote.hostView)
+    }
+
+    private final class NoteModel: ObservableObject { @Published var text: String? }
+
+    private struct NoteProbe: View {
+        @ObservedObject var model: NoteModel
+        var body: some View {
+            SenkoInPlacePassingNote(text: $model.text, systemImage: "checkmark", duration: .milliseconds(200),
+                                    identifier: "leaving-note")
+        }
+    }
+
+    func testInPlacePassingNoteLeavesWithinTheQuickExit() throws {
+        try exposeAccessibility()
+        let model = NoteModel()
+        let controller = host(NoteProbe(model: model))
+        model.text = "Copied"
+        let deadline = Date().addingTimeInterval(10)
+        while !identifiers(in: controller.view).contains("leaving-note"), model.text != nil, Date() < deadline { spin(0.02) }
+        XCTAssertTrue(identifiers(in: controller.view).contains("leaving-note"), "shown")
+        while model.text != nil, Date() < deadline { spin(0.02) }
+        XCTAssertNil(model.text)
+        spin(SenkoMotion.quick + 0.1)
+        XCTAssertFalse(identifiers(in: controller.view).contains("leaving-note"), "gone")
+    }
+
     /// The UIKit twin of a role measures at the size the app draws at: the in-app text size moves it as it moves the
     /// SwiftUI form.
     func testUIFontFollowsTheInAppTextSize() {

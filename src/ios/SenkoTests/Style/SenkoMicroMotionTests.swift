@@ -207,6 +207,14 @@ final class SenkoMicroMotionTests: XCTestCase {
         XCTAssertTrue(entrance.hasPlayed)
     }
 
+    // MARK: Passing note
+
+    func testThePassingNoteRisesByTheRiseTokenAndNotUnderReduceMotion() {
+        XCTAssertEqual(SenkoMotion.noteRise(reduceMotion: false), 8)
+        XCTAssertEqual(SenkoMotion.noteRise(reduceMotion: false), SenkoMotion.rise)
+        XCTAssertEqual(SenkoMotion.noteRise(reduceMotion: true), 0)
+    }
+
     // MARK: Settle
 
     func testASlowReleaseRestsAtTheNearestStop() {
