@@ -90,7 +90,7 @@ struct SenkoModeControl<Value: Hashable>: View {
             guard !reduceMotion, let previous, previous != selection, modes.contains(where: { $0.id == previous }) else { return }
             shown = previous
             Task { @MainActor in
-                withSenkoAnimation(.emphasized) { shown = nil }
+                withSenkoAnimation(.emphasized, reduceMotion: reduceMotion) { shown = nil }
             }
         }
         .onChange(of: selection) { _, value in senkoModeMemory[memoryKey] = AnyHashable(value) }

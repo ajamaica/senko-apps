@@ -327,18 +327,19 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   `motion.standard`.
 - **Reduce Motion:** a cross-fade only, as for Icon toggle.
 - **iOS:** `SenkoGlyphSwap(isOn:, style: .replace)`. **Android:** `SenkoGlyphSwap(on, style =
-  SenkoGlyphSwapStyle.Replace, …)`. Helper only; not yet used by a component.
+  SenkoGlyphSwapStyle.Replace, …)`. On iOS the `.replace` style is not yet used by a component. Helper only on
+  Android.
 - **Not for:** a state of the same action (Icon toggle).
 
 ### State changes
 
 #### Selection slides
 - **Use for:** the selected pill of a segmented control.
-- **What moves:** the pill travels to the new segment and the labels cross-fade their colour. **Token:**
-  `motion.standard`; `SenkoModeControl` slides over `motion.emphasized`.
-- **Reduce Motion:** the pill jumps and the colour fades.
-- **iOS and Android:** inside the component; there is no separate helper. `SenkoModeControl` does it on both platforms.
-  Android `SenkoSegmented` does not yet.
+- **What moves:** the pill travels to the new segment; a label whose selected colour differs from its resting colour
+  cross-fades with it. **Token:** `motion.standard`; `SenkoModeControl` slides over `motion.emphasized`.
+- **Reduce Motion:** the pill jumps; a colour change fades.
+- **iOS and Android:** inside the component; there is no separate helper. `SenkoModeControl` slides its pill on both
+  platforms and its labels keep one colour. Android `SenkoSegmented` does not slide yet.
 - **Not for:** the iOS segmented picker, which keeps the system's motion.
 
 #### Switch
@@ -454,8 +455,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   above and below on iOS. Action buttons and icon and value chips draw a capsule up to 48 high. When text
   wraps, cap the corner radius at 24 (`radius.xl`) to keep the outline clear of the first and last lines.
   Disabled: 40% opacity. Pressed: on iOS
-  it shrinks (Press), secondary filling `raised` and the others dimming to 85%; on Android a ripple clipped to the
-  drawn capsule.
+  it shrinks (Press), a plain secondary filling `raised` and the others dimming to 85%; on Android a ripple clipped to
+  the drawn capsule.
   Loading: a 16 spinner in the label colour replaces the icon at full colour; taps and screen-reader
   activation are ignored and the button reads as dimmed (iOS: the label must be a `Label`).
   Confirmed (iOS): `.senkoConfirms(word, count:)` shows a check and the word in place of the label for a moment, at
@@ -1665,8 +1666,9 @@ in the debug source set, listed when `BuildConfig.DEBUG`); its strings are not l
 ease beside the settle spring on a tap, and has a live sample of each micro animation that has a helper) and every
 component in its states, with appearance, text-size (Android: system scale and the app's own size) and Reduce Motion
 controls that change only the gallery. On iOS the Reduce Motion switch reaches the Motion section, the
-micro-animation helpers and the components that use them; a component that reads the system setting itself keeps
-following the system. Check a component there, in both appearances and at large text, first.
+micro-animation helpers and the components that use them. The window-hosted passing note, `SenkoProgressBar` and
+`SenkoSpinner` read the system setting themselves and keep following the system. Check a component there, in both
+appearances and at large text, first.
 
 ## How to add a token or component
 Add one only for a use case nothing here covers; check the component table and the inventory first. Everything
