@@ -80,6 +80,7 @@ fun SenkoBadge(count: Int, modifier: Modifier = Modifier) {
             .sizeIn(minWidth = CountMinSide, minHeight = CountMinSide).padding(horizontal = SenkoSpace.s4),
         contentAlignment = Alignment.Center,
     ) {
-        SenkoRollingCount(count, style = SenkoType.emphasis(SenkoType.micro), color = colors.onError)
+        SenkoRollingCount(count, style = SenkoType.emphasis(SenkoType.micro), color = colors.onError,
+            contentAlignment = Alignment.Center)
     }
 }

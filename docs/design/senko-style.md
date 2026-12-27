@@ -363,7 +363,7 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   decrease. **Token:** `motion.standard`.
 - **Reduce Motion:** the number is replaced at once.
 - **iOS:** `SenkoRollingCount(value)`, in the caller's font and colour. **Android:** `SenkoRollingCount(value, modifier,
-  style, color)`. `SenkoBadge`'s count form draws it on both platforms (iOS `SenkoBadge(count:)`, Android
+  style, color, contentAlignment)`. `SenkoBadge`'s count form draws it on both platforms (iOS `SenkoBadge(count:)`, Android
   `SenkoBadge(count)`).
 - **Not for:** a number that changes many times a second (a timer, a slider's value).
 

@@ -1062,6 +1062,51 @@ class StyleComponentTest {
         }
     }
 
+    /** While the pill widens for a longer number, the digits stay on its centre line. */
+    @Test fun countBadgeKeepsItsDigitsCentredWhileItWidens() {
+        compose.mainClock.autoAdvance = false
+        val count = mutableIntStateOf(9)
+        var error = Color.Unspecified
+        var onError = Color.Unspecified
+        themed {
+            error = MaterialTheme.colorScheme.error
+            onError = MaterialTheme.colorScheme.onError
+            CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+                Box(Modifier.background(Color.Magenta).size(40.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    SenkoBadge(count.intValue, Modifier.testTag("badge"))
+                }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        // The digits are told from the fill, and from the stage at the rounded corners, by their green.
+        val fill = android.graphics.Color.green(error.toArgb())
+        val ink = android.graphics.Color.green(onError.toArgb())
+        assertTrue("digits are greener than the fill", ink - fill > 60)
+        val threshold = fill + (ink - fill) * 3 / 10
+        /** How far right of the pill's centre the digits' ink is drawn. */
+        fun offCentre(at: String): Float {
+            val image = pixelsOf("badge")
+            val columns = (0 until image.width).filter { x ->
+                (0 until image.height).any { y -> android.graphics.Color.green(image.getPixel(x, y)) > threshold }
+            }
+            assertTrue("digits are drawn at $at", columns.isNotEmpty())
+            return (columns.first() + columns.last() + 1) / 2f - image.width / 2f
+        }
+        count.intValue = 10
+        val steps = mutableListOf<Pair<Long, Float>>()
+        var elapsed = 0L
+        while (elapsed <= SenkoMotion.STANDARD) {
+            compose.mainClock.advanceTimeBy(40L)
+            elapsed += 40L
+            steps += elapsed to offCentre("$elapsed ms")
+        }
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD.toLong())
+        // The ink of "10" is not centred in its own box (the 1 is narrow), so the resting pill is the measure.
+        val resting = offCentre("rest")
+        assertEquals("resting digits", 0f, resting, 1.5f)
+        for ((at, offset) in steps) assertEquals("digits off centre at $at ms", resting, offset, 1.5f)
+    }
+
     /** Halfway through each roll and at rest, the badge reads as the current number alone. */
     @Test fun countBadgeReadsOnlyTheCurrentNumber() {
         compose.mainClock.autoAdvance = false
