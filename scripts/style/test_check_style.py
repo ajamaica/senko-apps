@@ -1021,12 +1021,41 @@ class FollowupRules(unittest.TestCase):
         for text in ("x.animateTo(1f, tween(300))", "val s = spring<Float>(dampingRatio = 0.8f)", "val s = keyframes { }",
                      "val s = keyframes<Float> {", "val s = repeatable(3, SenkoMotion.tween(120))",
                      "val s = infiniteRepeatable(SenkoMotion.tween(120))",
-                     "x.animateTo(1f, androidx.compose.animation.core.tween(300))",
-                     "x.animateTo(1f, androidx.compose.animation.core.snap())"):
+                     "x.animateTo(1f, androidx.compose.animation.core.tween(300))"):
             self.assert_flags(KT, 2, "motion", text)
-        for imported in ("snap", "*"):
-            self.assertEqual(self.motion_lines(KT, f"import androidx.compose.animation.core.{imported}\n"
-                                                   "val s = if (on) snap() else senkoSpec()\n"), [2])
+
+    def test_motion_number_passed_to_an_entry_point_is_flagged(self):
+        for text in ("x.animateTo(1f, SenkoMotion.tween(300))", "x.animateTo(1f, SenkoMotion.tween<Float>(300, 40))",
+                     "x.animateTo(1f, com.usesenko.app.ui.theme.SenkoMotion.tween(0))",
+                     "x.animateTo(1f, SenkoMotion.tween(delayMillis = 40, durationMillis = 1_200))",
+                     "x.animateTo(1f, SenkoMotion.spec(300, reduceMotion))", "val a = SenkoMotion.fadeIn(90)",
+                     "val a = SenkoMotion.fadeOut(durationMillis = 90)",
+                     "val a = SenkoMotion.enter(reduceMotion, 200) { slideInVertically() }",
+                     "val a = SenkoMotion.exit(reduceMotion, durationMillis = 200) { slideOutVertically() }",
+                     "val a by animateFloatAsState(1f, senkoSpec(300))", "val a = senkoSpec<Float>(2 * 150)"):
+            self.assert_flags(KT, 2, "motion", text)
+        for text in ("x.animation(SenkoMotion.ease(0.3), value: open)", "let a = SenkoMotion.ease(.3).delay(0.1)"):
+            self.assert_flags(IOS, 2, "motion", text)
+        self.write(IOS, "let a = 1\n")
+        self.assertEqual(self.motion_lines(KT, "val a = SenkoMotion.tween<Float>(\n    300,\n)\n"), [2])
+        self.assert_clean(KT, "// style: exception (Motion: the hint is there at once)\nval a = SenkoMotion.tween<Float>(\n    300,\n)\n")
+
+    def test_motion_named_duration_passed_to_an_entry_point_is_allowed(self):
+        self.assert_clean(KT, "x.animateTo(1f, SenkoMotion.tween(SenkoMotion.QUICK, 40))\n"
+                              "x.animateTo(1f, SenkoMotion.tween(SenkoMotion.STANDARD * 3 / 4, delayMillis = 40))\n"
+                              "x.animateTo(1f, SenkoMotion.tween(if (reduceMotion) 0 else SenkoMotion.STANDARD))\n"
+                              "x.animateTo(1f, SenkoMotion.spec(SenkoMotion.exitOf(SenkoMotion.QUICK), reduceMotion, 40))\n"
+                              "val a = SenkoMotion.fadeIn() + SenkoMotion.fadeOut(motion)\n"
+                              "val b = SenkoMotion.enter(reduceMotion, SenkoMotion.QUICK) { slideInVertically { 8 } }\n"
+                              "val c = SenkoMotion.exit(reduceMotion) { slideOutVertically { 8 } }\n"
+                              "val d by animateFloatAsState(1f, senkoSpec())\n// senkoSpec(300)\n"
+                              "val e = SenkoMotion.step(progress, 0.2f, 0.6f)\n")
+        self.assert_clean(IOS, "x.animation(SenkoMotion.ease(SenkoMotion.standard * 0.5).delay(0.08), value: open)\n"
+                               "let a = SenkoMotion.ease(token.duration)\nlet b = SenkoMotion.step(progress, 0.2, 0.6)\n")
+
+    def test_motion_snap_is_allowed(self):
+        self.assert_clean(KT, "import androidx.compose.animation.core.snap\nval s = if (on) snap() else senkoSpec()\n"
+                              "x.animateTo(1f, androidx.compose.animation.core.snap())\n")
 
     def test_motion_kotlin_allowed_shapes(self):
         self.assert_clean(KT, "import androidx.compose.animation.core.tween\n"

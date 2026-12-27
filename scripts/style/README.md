@@ -220,12 +220,15 @@ Rules:
   Swift: `withAnimation(` or `.animation(` whose first argument (read across lines) holds a spring,
   `.bouncy`/`.snappy`/`.smooth`, a `.linear`/`.easeIn`/`.easeOut`/`.easeInOut`/`.timingCurve` curve or a numeric
   `duration:`; `UIView.animate(withDuration:` a number; a numeric `duration =` on a `CABasicAnimation` or
-  `CASpringAnimation` made in the same body. Kotlin: `tween(`, `spring(`, `keyframes`, `repeatable(`,
-  `infiniteRepeatable(` and Compose's `snap(` (a bare one only where the file imports it), not reached through
-  `SenkoMotion.`. Both: a scale driven by a pressed state (`scaleEffect(` on a line naming `isPressed`;
-  `graphicsLayer` or `scale(` using a value that comes from `collectIsPressedAsState`), which is `senkoPress`. A
-  marker (class `Motion`) goes on the value's line or the call's first line. Not read: an animation held in a
-  variable, `withAnimation { }` and `.default`, `animate*AsState` without a spec, `CAKeyframeAnimation`, Android
+  `CASpringAnimation` made in the same body; a number passed to `SenkoMotion.ease(`. Kotlin: `tween(`, `spring(`,
+  `keyframes`, `repeatable(` and `infiniteRepeatable(`, not reached through `SenkoMotion.`; a number passed as the
+  duration to `SenkoMotion.tween(`, `.spec(`, `.fadeIn(`, `.fadeOut(`, `.enter(` or `.exit(`, or to `senkoSpec(`
+  (inside one of the raw specs above it is part of that finding). Named durations and expressions built from them are
+  allowed, and so is Compose's `snap(`, which carries no duration, curve or spring. Both: a scale driven by a pressed
+  state (`scaleEffect(` on a line naming `isPressed`; `graphicsLayer` or `scale(` using a value that comes from
+  `collectIsPressedAsState`), which is `senkoPress`. A marker (class `Motion`) goes on the value's line or the call's first line. Not read: an animation held in a
+  variable, a number inside an expression that also names something (`tween(if (open) 90 else motion)`) or held in a
+  variable, delays, `withAnimation { }` and `.default`, `animate*AsState` without a spec, `CAKeyframeAnimation`, Android
   view animators, and a pressed state passed to another function.
 - `padding`: padding or stack spacing not in the space scale (0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 32). Report
   only (`--report-padding`): it never fails.

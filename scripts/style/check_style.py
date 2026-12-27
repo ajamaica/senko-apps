@@ -57,9 +57,10 @@ Rules:
   motion       a raw motion value outside the style files (use the SenkoMotion tokens and helpers). Swift, read across
                lines: withAnimation( or .animation( whose first argument holds a spring, .bouncy/.snappy/.smooth, a
                .linear/.easeIn/.easeOut/.easeInOut/.timingCurve curve or `duration: <n>`; UIView.animate(withDuration:
-               <n>; `<x>.duration = <n>` where <x> is a CABasicAnimation or CASpringAnimation of the same body. Kotlin:
-               tween(, spring(, keyframes, repeatable(, infiniteRepeatable( and Compose's snap( (bare only where the file
-               imports it), unless reached through SenkoMotion. Both: a scale driven by a pressed state
+               <n>; `<x>.duration = <n>` where <x> is a CABasicAnimation or CASpringAnimation of the same body;
+               SenkoMotion.ease(<n>). Kotlin: tween(, spring(, keyframes, repeatable( and infiniteRepeatable(, unless
+               reached through SenkoMotion; and <n> as the duration of SenkoMotion.tween/spec/fadeIn/fadeOut/enter/exit(
+               or senkoSpec(. Both: a scale driven by a pressed state
                (scaleEffect( on a line naming isPressed; graphicsLayer or scale( reading a value that comes from
                collectIsPressedAsState): use senkoPress. A marker on the call's first line or the value's line excuses it.
   bad-marker   an exception marker whose class is not one of EXCEPTION_CLASSES (the spec's table), whose reason is
@@ -303,15 +304,22 @@ def glyph_size_hits(codes: list, swift: bool) -> list:
 # Raw motion values (`motion`), read across lines. Swift: a curve, a spring or a numeric duration in the first argument
 # of `withAnimation(`/`.animation(` (`SenkoMotion.` and `.senko(` never match), a numeric `UIView.animate` duration,
 # and a numeric duration set on a CABasicAnimation or CASpringAnimation held in a variable. Kotlin: Compose's animation
-# specs, bare or with their package. An animation held in a variable or built by a helper elsewhere is not read.
+# specs, bare or with their package; `snap` is allowed, as it carries no duration, curve or spring. Both: a duration
+# written as a number in a call of a Senko entry point. An animation held in a variable or built by a helper elsewhere
+# is not read.
 SWIFT_ANIMATE_CALL = re.compile(r"(?:\bwithAnimation|\.animation)\s*\(")
 SWIFT_RAW_CURVE = re.compile(r"(?:\bAnimation|(?<![\w)\]]))\.(?:spring|interpolatingSpring|interactiveSpring|bouncy|snappy|"
                              r"smooth|linear|easeInOut|easeIn|easeOut|timingCurve)\b|\bduration:\s*\.?[0-9]")
 SWIFT_UIVIEW_ANIMATE = re.compile(r"\bUIView\.animate\(\s*(withDuration:\s*\.?[0-9])")
 SWIFT_CA_ANIMATION = re.compile(r"\b(\w+)\s*(?::[^=\n]*)?=\s*CA(?:Basic|Spring)Animation\s*\(")
 KT_SPEC = re.compile(r"(?:(?<![\w.])|(?<=animation\.core\.))(tween|spring|keyframes(?:WithSpline)?|repeatable|"
-                     r"infiniteRepeatable|snap)\s*(?:<[^<>()]*>\s*)?[({]")
-KT_SNAP_IMPORT = re.compile(r"^\s*import\s+androidx\.compose\.animation\.core\.(?:snap|\*)\s*$", re.M)
+                     r"infiniteRepeatable)\s*(?:<[^<>()]*>\s*)?[({]")
+SWIFT_MOTION_ENTRY = re.compile(r"\bSenkoMotion\s*\.\s*(ease)\s*\(")
+KT_MOTION_ENTRY = re.compile(r"(?:\bSenkoMotion\s*\.\s*(tween|spec|fadeIn|fadeOut|enter|exit)|\b(senkoSpec))\s*"
+                             r"(?:<[^()\n]*>\s*)?\(")
+KT_DURATION_NAME = re.compile(r"\s*durationMillis\s*=")
+# An argument made of numbers alone (`300`, `0.3`, `2 * 150`); one that names anything is not read further.
+NUMBER_ONLY = re.compile(r"(?=.*\d)[\s\d._()*/+\-fFL]+", re.S)
 # A scale driven by a pressed state: Swift reads one line; Kotlin follows the pressed value through the `val`s of the
 # body it is read in, up to a `graphicsLayer` or `scale(`.
 SWIFT_PRESS_SCALE = re.compile(r"\bscaleEffect\(.*\bisPressed\b|\bisPressed\b.*\bscaleEffect\(")
@@ -362,18 +370,37 @@ def kt_press_scale_hits(codes: list) -> list:
     return sorted((line, line) for line in hits)
 
 
+def entry_duration_hits(text: str, line_of, swift: bool) -> list:
+    """(call offset, line, call line, reason) for each number passed as the duration of a Senko motion entry point."""
+    hits = []
+    for call in (SWIFT_MOTION_ENTRY if swift else KT_MOTION_ENTRY).finditer(text):
+        name = call.group(1) or call.group(2)
+        position = 1 if name in ("enter", "exit") else 0  # reduceMotion comes first there
+        for index, (at, arg) in enumerate(top_args(text, call.end())):
+            named = None if swift else KT_DURATION_NAME.match(arg)
+            value = arg[named.end():] if named else arg
+            if (named or index == position) and NUMBER_ONLY.fullmatch(value):
+                start = at + len(arg) - len(value.lstrip())
+                hits.append((call.start(), line_of(start), line_of(call.start()),
+                             f"{name} {' '.join(value.split())}: {MOTION_TOKEN}"))
+    return hits
+
+
 def motion_hits(codes: list, swift: bool) -> list:
     """(line, call line, reason) for each raw motion value; lines are 0-based. One finding per call."""
     text, line_of = join_lines(codes)
     hits = []
     if not swift:
-        snaps = bool(KT_SNAP_IMPORT.search(text))
+        spans = []  # a number inside a raw spec (the pass of a loop) belongs to that spec's finding
         for spec in KT_SPEC.finditer(text):
             head = text[text.rfind("\n", 0, spec.start()) + 1:spec.start()]
-            if DECLARED_BEFORE.search(head) or (spec.group(1) == "snap" and not snaps and not head.endswith(".")):
+            if DECLARED_BEFORE.search(head):
                 continue
+            spans.append((spec.start(), bracket_end(text, spec.end())))
             hits.append((line_of(spec.start()), line_of(spec.start()), f"{spec.group(1)}: {MOTION_TOKEN}"))
+        hits += [hit for at, *hit in entry_duration_hits(text, line_of, swift) if not any(a < at < b for a, b in spans)]
         return hits + [(line, call_line, MOTION_PRESS) for line, call_line in kt_press_scale_hits(codes)]
+    hits += [hit for _, *hit in entry_duration_hits(text, line_of, swift)]
     for call in SWIFT_ANIMATE_CALL.finditer(text):
         at, first = top_args(text, call.end())[0]
         raw = SWIFT_RAW_CURVE.search(first)
