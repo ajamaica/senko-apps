@@ -612,7 +612,7 @@ final class DocsAskPanelTests: XCTestCase {
         XCTAssertEqual(row.arrangedSubviews.map(\.accessibilityIdentifier),
                        ["office.editor.bold", "office.editor.italic", "office.editor.underline",
                         "office.editor.strike", "office.editor.bullets"])
-        XCTAssertEqual(bar.items?.count, 3, "the formatting row, a flexible space and the cluster")
+        XCTAssertEqual(bar.items?.count, 1, "one item: the formatting row and the cluster")
         for width in [CGFloat(375), 466] {
             let window = hosting.host(Color.clear, width: width)
             bar.frame = CGRect(x: 0, y: 0, width: width, height: 60)

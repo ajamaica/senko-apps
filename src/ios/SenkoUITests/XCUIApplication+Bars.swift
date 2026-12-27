@@ -31,6 +31,16 @@ extension XCUIApplication {
         return covered.waitForExistence(timeout: 1) ? covered : buttons["office.ask"].firstMatch
     }
 
+    /// Scrolls a keyboard bar's formatting row until its button `id` is whole beside the shell's cluster, as a person would.
+    /// Does nothing for a button that isn't in the row or already is whole.
+    func showInKeyboardRow(_ id: String) {
+        let row = scrollViews["office.keyboard.row"].firstMatch
+        let button = row.buttons[id].firstMatch
+        for _ in 0..<4 where button.exists && !row.frame.insetBy(dx: -1, dy: -1).contains(button.frame) {
+            if button.frame.midX > row.frame.midX { row.swipeLeft(velocity: .slow) } else { row.swipeRight(velocity: .slow) }
+        }
+    }
+
     /// Whether the open tool panel's sheet is over `element`, as over Duo's lower rail buttons: XCUITest still calls such
     /// a button hittable.
     func officeToolPanelCovers(_ element: XCUIElement) -> Bool {

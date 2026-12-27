@@ -71,43 +71,13 @@ final class SlidesKeyboardBar: UIToolbar {
     private(set) var buttons: [Item: UIButton] = [:]
     /// Undo, Redo or Ask Senko of the cluster.
     var onTool: (OfficeShellRail.Tool) -> Void = { _ in }
-    private let scroller = UIScrollView()
-    /// The bar's one item: the formatting row, the space left over and the shell's cluster.
-    private let content = UIStackView()
-    private var clusterView: OfficeKeyboardClusterView?
-    private var rowWidth: NSLayoutConstraint!
-    private var barWidth: NSLayoutConstraint!
-    var clusterButtons: [UIButton] { clusterView?.buttons ?? [] }
-
-    private static let rowLength = CGFloat(Item.allCases.count) * target
-    /// What UIToolbar keeps on each side of the bar's one item.
-    private static let margin: CGFloat = 25
-    /// How much of the next button shows where the row is cut: half of it and of its glyph, so the row is seen to scroll.
-    private static let peek = target / 2
-    /// Between the row and the cluster, so a button cut in half doesn't touch the first tool.
-    private static let gap = SenkoSpace.s8
-
-    /// The formatting row's width where `room` is left beside the cluster: all of it, else whole buttons and part of the next.
-    static func rowWidth(in room: CGFloat) -> CGFloat {
-        guard room < rowLength else { return rowLength }
-        return max(0, ((room - peek) / target).rounded(.down)) * target + peek
-    }
+    /// The formatting row and the shell's cluster: the bar's one item.
+    private var content: OfficeKeyboardBarContent!
+    var clusterButtons: [UIButton] { content.cluster?.buttons ?? [] }
 
     override func layoutSubviews() {
-        fitRow()
+        content.fit(in: self)
         super.layoutSubviews()
-    }
-
-    private func fitRow() {
-        let width = max(0, bounds.width - safeAreaInsets.left - safeAreaInsets.right - 2 * Self.margin)
-        let row = Self.rowWidth(in: width - OfficeKeyboardClusterView.width(dropped: cluster.dropped.count) - Self.gap)
-        guard barWidth.constant != width || rowWidth.constant != row else { return }
-        barWidth.constant = width
-        rowWidth.constant = row
-        // Right to left the row starts at its right end.
-        if readingStartEdge(in: LayoutDirection(effectiveUserInterfaceLayoutDirection)) == .right {
-            scroller.contentOffset.x = Self.rowLength - row
-        }
     }
 
     /// What the cluster's buttons are made for: they are a snapshot, made again when this changes.
@@ -159,27 +129,7 @@ final class SlidesKeyboardBar: UIToolbar {
             buttons[item] = button
             return button
         })
-        row.axis = .horizontal
-        row.alignment = .center
-        // One bar item for everything: the toolbar pads every item, and separate items overflowed into "more" (Docs).
-        // The row scrolls in the room the cluster leaves.
-        scroller.showsHorizontalScrollIndicator = false
-        scroller.addSubview(row)
-        row.translatesAutoresizingMaskIntoConstraints = false
-        content.addArrangedSubview(scroller)
-        content.addArrangedSubview(UIView())
-        content.axis = .horizontal
-        content.alignment = .center
-        rowWidth = scroller.widthAnchor.constraint(equalToConstant: Self.rowLength)
-        barWidth = content.widthAnchor.constraint(equalToConstant: 320 - 2 * Self.margin)
-        NSLayoutConstraint.activate([
-            rowWidth, barWidth,
-            scroller.heightAnchor.constraint(equalTo: row.heightAnchor),
-            row.leadingAnchor.constraint(equalTo: scroller.contentLayoutGuide.leadingAnchor),
-            row.trailingAnchor.constraint(equalTo: scroller.contentLayoutGuide.trailingAnchor),
-            row.topAnchor.constraint(equalTo: scroller.contentLayoutGuide.topAnchor),
-            row.bottomAnchor.constraint(equalTo: scroller.contentLayoutGuide.bottomAnchor),
-        ])
+        content = OfficeKeyboardBarContent(row: row, target: Self.target)
         let item = UIBarButtonItem(customView: content)
         item.hidesSharedBackground = true
         items = [item]
@@ -202,10 +152,7 @@ final class SlidesKeyboardBar: UIToolbar {
     private func refreshCluster() {
         let commands = OfficeShellCommands(close: {}, undo: { [weak self] in self?.onTool(.undo) }, redo: { [weak self] in self?.onTool(.redo) },
                                            canUndo: cluster.canUndo, canRedo: cluster.canRedo, ask: { [weak self] in self?.onTool(.ask) })
-        clusterView?.removeFromSuperview()
-        let view = OfficeKeyboardClusterView(dropped: cluster.dropped, commands: commands) { [weak self] in self?.onHide() }
-        clusterView = view
-        content.addArrangedSubview(view)
+        content.show(OfficeKeyboardClusterView(dropped: cluster.dropped, commands: commands) { [weak self] in self?.onHide() })
         setNeedsLayout()
     }
 

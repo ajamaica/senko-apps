@@ -446,22 +446,73 @@ final class OfficeShellTests: XCTestCase {
         XCTAssertNotNil(hosting.element("panel", in: window))
     }
 
-    /// Docs' formatting row and the whole cluster fit beside Duo's rail: 466 is the folded screen's width and 86 the side
-    /// rail's. Docs' bar has no constant for its row's least width, so the row's own fitting width is measured.
-    func testClusterViewFitsTheFoldedWidth() throws {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).docx")
-        let editor = OfficeEditorModel(url: file)
-        let row = try XCTUnwrap(DocsKeyboardBar(editor: editor).formattingRow)
-        let least = row.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
-        XCTAssertGreaterThan(least, 0)
-        XCTAssertLessThanOrEqual(OfficeKeyboardClusterView.width(dropped: 3) + least, 466 - 86, "row \(least)")
-        // The width it says is the width it takes, whatever is dropped.
+    /// Docs' real bar clear of Duo's rail: 466 is the folded screen's width and 86 the side rail's. The row and the cluster
+    /// don't both fit once two tools are dropped, so the cluster stays whole and the row scrolls beside it.
+    func testTheRowScrollsBesideAWholeClusterAtTheFoldedWidth() throws {
+        for dropped in [[], [.redo, .ask], [.undo, .redo, .ask]] as [[OfficeShellRail.Tool]] {
+            let (bar, scroller) = try foldedBar(dropped)
+            let label = "\(dropped)"
+            let shown = scroller.convert(scroller.bounds, to: bar)
+            let cluster = bar.clusterButtons.map { $0.convert($0.bounds, to: bar) }
+            XCTAssertEqual(cluster.count, dropped.count + 1, label)
+            for frame in cluster {
+                XCTAssertEqual(frame.width, OfficeShellMetrics.keyboardTool, accuracy: 0.5, label)
+                XCTAssertTrue(bar.bounds.contains(frame), "\(label): \(frame)")
+                XCTAssertGreaterThanOrEqual(frame.minX, shown.maxX, "\(label): the row ends before the cluster")
+            }
+            let buttons = bar.formattingRow.arrangedSubviews.map { $0.convert($0.bounds, to: bar) }
+            for frame in buttons { XCTAssertGreaterThan(frame.width, 30, "\(label): not squeezed") }
+            XCTAssertTrue(shown.insetBy(dx: -0.5, dy: -0.5).contains(try XCTUnwrap(buttons.first)), "\(label): Bold is whole")
+            let length = bar.formattingRow.bounds.width
+            XCTAssertEqual(scroller.contentSize.width, length, accuracy: 0.5, label)
+            if dropped.isEmpty {
+                XCTAssertEqual(shown.width, length, accuracy: 0.5, "nothing dropped: the whole row")
+            } else {
+                XCTAssertLessThan(shown.width, length - 1, "\(label): the row scrolls")
+                // Scrolled to its end, the last button is whole.
+                scroller.contentOffset.x = length - shown.width
+                let last = try XCTUnwrap(bar.formattingRow.arrangedSubviews.last)
+                XCTAssertTrue(shown.insetBy(dx: -0.5, dy: -0.5).contains(last.convert(last.bounds, to: bar)), "\(label): Bullets")
+            }
+        }
+    }
+
+    /// Right to left the cut row shows its first button, Bold, at the right, and the cluster is at the left.
+    func testTheCutRowStartsAtTheReadingStartRightToLeft() throws {
+        let (bar, scroller) = try foldedBar([.undo, .redo, .ask], direction: .rightToLeft)
+        let shown = scroller.convert(scroller.bounds, to: bar)
+        XCTAssertLessThan(shown.width, bar.formattingRow.bounds.width - 1, "the row is cut")
+        let buttons = bar.formattingRow.arrangedSubviews.map { $0.convert($0.bounds, to: bar) }
+        let bold = try XCTUnwrap(buttons.first)
+        XCTAssertEqual(bold.maxX, shown.maxX, accuracy: 0.5, "Bold at the reading start")
+        XCTAssertTrue(shown.insetBy(dx: -0.5, dy: -0.5).contains(bold))
+        XCTAssertLessThan(try XCTUnwrap(buttons.last).minX, shown.minX, "Bullets is past the cut")
+        for button in bar.clusterButtons { XCTAssertLessThanOrEqual(button.convert(button.bounds, to: bar).maxX, shown.minX) }
+    }
+
+    /// The cluster is as wide as it says, whatever is dropped.
+    func testTheClustersWidth() {
         let commands = OfficeShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})
         for dropped in [[], [.ask], [.redo, .ask], [.undo, .redo, .ask]] as [[OfficeShellRail.Tool]] {
             let view = OfficeKeyboardClusterView(dropped: dropped, commands: commands, hide: {})
             XCTAssertEqual(view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width,
                            OfficeKeyboardClusterView.width(dropped: dropped.count), accuracy: 0.5, "\(dropped)")
         }
+    }
+
+    /// Docs' bar at the folded width clear of the side rail, and the row's scroll view.
+    private func foldedBar(_ dropped: [OfficeShellRail.Tool], direction: UITraitEnvironmentLayoutDirection = .leftToRight)
+        throws -> (DocsKeyboardBar, UIScrollView) {
+        let editor = OfficeEditorModel(url: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).docx"))
+        let bar = DocsKeyboardBar(editor: editor)
+        let window = hosting.host(Color.clear, width: 466, height: 678, safeArea: true)
+        window.traitOverrides.layoutDirection = direction
+        bar.dropped = dropped
+        bar.frame = CGRect(x: 0, y: 0, width: 466 - 86, height: OfficeShellMetrics.keyboardBar)
+        window.addSubview(bar)
+        hosting.settle(window, turns: 4)
+        XCTAssertEqual(bar.safeAreaInsets.left + bar.safeAreaInsets.right, 0, "clear of the rail")
+        return (bar, try XCTUnwrap(bar.formattingRow.superview as? UIScrollView))
     }
 
     func testTheCommandsRun() throws {

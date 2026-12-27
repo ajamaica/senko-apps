@@ -192,6 +192,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         canvas.tap()
         let bullets = app.buttons["office.editor.bullets"]
         XCTAssertTrue(bullets.waitForExistence(timeout: 5))
+        app.showInKeyboardRow("office.editor.bullets")
         bullets.tap()
         app.typeText("Apples\nPears")
         XCTAssertEqual(bullets.value as? String, "On")
@@ -1026,6 +1027,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         for id in ids {
             let element = app.descendants(matching: .any)[id].firstMatch
             guard element.exists else { continue }
+            app.showInKeyboardRow(id)
             // A system menu taller than a landscape window scrolls: only its visible items are checked.
             if scrolls, !element.isHittable { continue }
             // A command the sheet's scroll leaves partly under the window's edge (longer labels wrap to more rows):

@@ -12,8 +12,8 @@ enum OfficeKeyboardCluster {
     }
 }
 
-/// The cluster in the UIKit input accessory bars (Docs, Slides): its buttons side by side in one view, for one bar item. A
-/// UIToolbar pads every item, so four of their own would leave the app's buttons too little room on Duo. The buttons take
+/// The cluster in the UIKit input accessory bars (Docs, Slides): its buttons side by side in one view, at
+/// the end of the bar's one item (`OfficeKeyboardBarContent`). The buttons take
 /// `commands` as they are now: the bar makes a new view when the dropped tools, `canUndo` or `canRedo` change.
 final class OfficeKeyboardClusterView: UIView {
     /// The dropped tools in the bar's order, then Hide Keyboard.
@@ -21,6 +21,7 @@ final class OfficeKeyboardClusterView: UIView {
 
     /// The view's width with `dropped` tools before Hide Keyboard.
     static func width(dropped: Int) -> CGFloat { CGFloat(dropped + 1) * OfficeShellMetrics.keyboardTool }
+    var buttonsWidth: CGFloat { Self.width(dropped: buttons.count - 1) }
 
     init(dropped: [OfficeShellRail.Tool], commands: OfficeShellCommands, hide: @escaping () -> Void) {
         buttons = OfficeKeyboardCluster.items(dropped: dropped).map { tool in

@@ -1450,10 +1450,14 @@ otherwise.
   side panel stays. On iOS an editor passes `closesPanelOnEdit: false` while its field may keep the sheet open: Sheets
   does for its find field, so only editing a cell or formula closes the panel there.
 - One rule decides on iOS whether a keyboard bar shows (`OfficeShellRules.showsKeyboardBar`): only while text is edited,
-  and then over a software keyboard, or with a hardware one when the bar holds something besides Hide Keyboard: a rail
-  tool there is no room for, or the app's own buttons where they are nowhere else on screen (Docs' formatting in the phone
-  layout; on wide the ribbon has it). So a hardware keyboard never leaves a strip with only Hide Keyboard. Slides' Edit
-  Text sheet has no bar with a hardware keyboard, on Duo neither.
+  and then whenever no hardware keyboard is attached, or with one attached when the bar holds something besides Hide
+  Keyboard: a rail tool there is no room for, or the app's own buttons where they are nowhere else on screen (Docs'
+  formatting in the phone layout; on wide the ribbon has it). So a hardware keyboard never leaves a strip with only Hide
+  Keyboard. The rule asks whether a hardware keyboard is attached, not whether the software keyboard is on screen. One bar
+  is outside it: Slides' Edit Text sheet hides its bar, formatting buttons included, whenever a hardware keyboard is
+  attached.
+- In a UIKit keyboard bar on iOS the cluster always stays whole. When the app's row does not fit beside it, the row
+  scrolls, cut through the middle of a button. On Duo folded that is Docs' row once two rail tools are in the bar.
 - On phone the document bar always stays.
 - The side rail with the keyboard up or Ask Senko open, and the keyboard bar's trailing cluster, follow
   [App shell top](#app-shell-top). Sheets has the keyboard bar with no app buttons, as does a focused find field in
@@ -1496,7 +1500,7 @@ never a Material default in its place.
 | Dock | `SenkoToolDock` | to be added |
 | Tool panel header | `SenkoPanelHeader` with the segmented `Picker` (`SenkoSegmented`), `SenkoCloseButton` | `SenkoPanelHeader` with `SenkoPanelTabs`, `SenkoCloseButton` |
 | Find bar | `SenkoFindBar` | `SenkoFindBar` |
-| Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardClusterView` at the end of a UIKit input accessory | `SenkoKeyboardBar` |
+| Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardBarContent` with `OfficeKeyboardClusterView` in a UIKit input accessory | `SenkoKeyboardBar` |
 
 **Android** has the same zones and the same command homes, and its implementation follows the iOS one. It has no side
 rail, so it uses the `phone` and `wide` forms; on a hinge it keeps its two-pane layout and uses one of them inside it.
@@ -1526,8 +1530,8 @@ the Document menu.
    the Document menu together. Print goes through one `OfficePrint` and `.officePrint(_:ready:in:failed:)`, which waits
    in the same way.
 8. Give the keyboard bar the app's formatting buttons only; the shell adds the trailing cluster. On iOS, ask
-   `OfficeShellRules.showsKeyboardBar` whether the bar shows, with `OfficeHardwareKeyboard` for the keyboard. In a UIKit
-   bar the formatting row scrolls where `OfficeKeyboardClusterView.width(dropped:)` leaves it too little room.
+   `OfficeShellRules.showsKeyboardBar` whether the bar shows, with `OfficeHardwareKeyboard` for the keyboard. A UIKit
+   bar's one item is `OfficeKeyboardBarContent(row:)`, which scrolls the row beside the cluster.
 9. Delete the editor's navigation bar items, `sideRailActions`, bottom bars, More menu, hide rules and layout checks.
 10. Check the three layouts (phone, folded, wide) on iOS, with the keyboard up and Ask Senko open, at the largest text
     size and in right-to-left, and compare them with the gallery's shell states.
