@@ -1077,6 +1077,8 @@ over; the Project 3 clean-up moved their call sites onto it.
 
 ### SenkoChoiceRow
 - **Use for:** pick one from a list; the chosen row shows a trailing ember check; at least 48 tall.
+- **Check (iOS):** its room is always reserved, so choosing never rewraps the title, and it draws (pattern "Check
+  mark draws").
 - **iOS:** `SenkoChoiceRow(title, detail:, isSelected:, action:)`. **Android:** `SenkoChoiceRow(title,
   selected, onSelect, subtitle, icon)`, forwarding to the Settings kit `ChoiceRow`; `leading` replaces the icon with
   the caller's content, and `userContent = true` marks title and subtitle as the person's or data text (a chat title,

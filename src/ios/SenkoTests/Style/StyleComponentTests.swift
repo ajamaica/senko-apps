@@ -657,41 +657,101 @@ final class StyleComponentTests: XCTestCase {
         var body: some View { SenkoIconButton("heart", label: "Like", isSelected: model.isSelected) {} }
     }
 
+    private func spin(_ seconds: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
+
+    /// Hosts `view` in a window of the app's scene, so its animations run on a real render loop, and returns a
+    /// closure that captures what is on screen.
+    private func capture<V: View>(hosting view: V, size: CGSize) throws -> () -> Data {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        let controller = UIHostingController(rootView: view.ignoresSafeArea())
+        window.rootViewController = controller
+        window.makeKeyAndVisible()
+        controller.view.layoutIfNeeded()
+        spin(SenkoMotion.standard)
+        return {
+            UIGraphicsImageRenderer(size: size).pngData { _ in
+                controller.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+            }
+        }
+    }
+
     /// A selection cleared while its swap is still running leaves the button as if it had never been selected.
     @MainActor func testIconButtonSelectionChangedTwiceEndsInTheLastState() throws {
         let size = CGSize(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
-        // A window in the app's scene, so the swap runs on a real render loop.
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        func wait(_ seconds: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
-        func hosted(_ model: SelectionModel) -> () -> Data {
-            let window = UIWindow(windowScene: scene)
-            window.frame = CGRect(origin: .zero, size: size)
-            addTeardownBlock { @MainActor in window.isHidden = true }
-            let controller = UIHostingController(rootView: SelectionProbe(model: model).ignoresSafeArea())
-            window.rootViewController = controller
-            window.makeKeyAndVisible()
-            controller.view.layoutIfNeeded()
-            wait(SenkoMotion.standard)
-            return {
-                UIGraphicsImageRenderer(size: size).pngData { _ in
-                    controller.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
-                }
-            }
-        }
         let selected = SelectionModel()
         selected.isSelected = true
-        let selectedShot = hosted(selected)()
+        let selectedShot = try capture(hosting: SelectionProbe(model: selected), size: size)()
         let model = SelectionModel()
-        let shot = hosted(model)
+        let shot = try capture(hosting: SelectionProbe(model: model), size: size)
         let never = shot()
         // Two blank captures would compare equal too.
         XCTAssertNotEqual(selectedShot, never)
 
         model.isSelected = true
-        wait(SenkoMotion.quick / 2)
+        spin(SenkoMotion.quick / 2)
         model.isSelected = false
-        wait(SenkoMotion.emphasized + SenkoMotion.quick)
+        spin(SenkoMotion.emphasized + SenkoMotion.quick)
         XCTAssertEqual(shot(), never)
+    }
+
+    private struct ChoiceProbe: View {
+        @ObservedObject var model: SelectionModel
+        var body: some View { SenkoChoiceRow("Save", isSelected: model.isSelected) {} }
+    }
+
+    /// The check's room is reserved, so choosing a row never rewraps its title. This one takes two lines at this
+    /// width, and would take a third if the check took its room only when chosen.
+    func testChoiceRowKeepsItsSizeWhenSelected() {
+        func row(_ isSelected: Bool) -> some View {
+            SenkoChoiceRow("Ask before running a command that changes your files", isSelected: isSelected) {}
+        }
+        XCTAssertEqual(fit(row(true), width: 240), fit(row(false), width: 240))
+    }
+
+    func testChoiceRowSelectedDrawsAnEmberCheckAtTheEnd() throws {
+        let ember = UIColor(SenkoColor.ember).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        func hasEmberAtTheEnd(isSelected: Bool) throws -> Bool {
+            let renderer = ImageRenderer(content: SenkoChoiceRow("Save", isSelected: isSelected) {}
+                .frame(width: 240).environment(\.colorScheme, .light))
+            renderer.scale = 2
+            let image = try XCTUnwrap(renderer.cgImage)
+            return (image.width - 80..<image.width).contains { x in
+                (0..<image.height).contains { y in pixel(image, x: x, y: y).map { close($0, ember) } ?? false }
+            }
+        }
+        XCTAssertTrue(try hasEmberAtTheEnd(isSelected: true))
+        XCTAssertFalse(try hasEmberAtTheEnd(isSelected: false))
+    }
+
+    /// A choice cleared while its check is still drawing leaves the row as if it had never been chosen.
+    @MainActor func testChoiceRowSelectionChangedTwiceEndsUnchecked() throws {
+        let size = CGSize(width: 240, height: SenkoControl.hitArea)
+        let selected = SelectionModel()
+        selected.isSelected = true
+        let selectedShot = try capture(hosting: ChoiceProbe(model: selected), size: size)()
+        let model = SelectionModel()
+        let shot = try capture(hosting: ChoiceProbe(model: model), size: size)
+        let never = shot()
+        // Two blank captures would compare equal too.
+        XCTAssertNotEqual(selectedShot, never)
+
+        model.isSelected = true
+        // The check waits `quick`, then draws for `standard`: this is halfway along the stroke.
+        spin(SenkoMotion.quick + SenkoMotion.standard / 2)
+        model.isSelected = false
+        // Longer than the whole arrival, so a draw that carried on would show.
+        spin(SenkoMotion.emphasized + SenkoMotion.quick)
+        XCTAssertEqual(shot(), never)
+    }
+
+    func testChoiceRowReadsSelectedAndHidesTheCheck() throws {
+        try exposeAccessibility()
+        let elements = nodes(in: host(SenkoChoiceRow("Save", isSelected: true) {}, width: 320))
+        XCTAssertEqual(elements.map { $0.accessibilityLabel ?? "" }, ["Save"])
+        XCTAssertEqual(elements.first?.accessibilityTraits.contains(.selected), true)
     }
 
     /// The chip button style: a 48 touch height, and with `fillsWidth` the whole width it is offered.
