@@ -107,7 +107,6 @@ final class OfficeShellTests: XCTestCase {
             XCTAssertEqual(try frame("canvas", in: window).maxX, edge, accuracy: 0.5)
             let dock = try frame("office.dock.format", in: window)
             let title = try frame("office.title", in: window)
-            XCTAssertGreaterThan(window.bounds.maxY - dock.maxY, 4, "there is a stretch below the dock")
             for y in [1, title.midY, try frame("canvas", in: window).midY, dock.midY, dock.maxY + 2, window.bounds.maxY - 1] {
                 XCTAssertTrue(isLine(in: window, x: edge - SenkoBorder.regular / 2, y: y), "y \(y)")
                 XCTAssertFalse(isLine(in: window, x: edge - 4, y: y), "only the hairline, y \(y)")
@@ -120,6 +119,33 @@ final class OfficeShellTests: XCTestCase {
             let canvas = try frame("canvas", in: window)
             XCTAssertFalse(isLine(in: window, x: canvas.maxX - SenkoBorder.regular / 2, y: canvas.midY))
         }
+    }
+
+    /// Folded, whatever is last (the dock, or the bottom strip while it is hidden) sits just clear of the home
+    /// indicator, not above the whole bottom safe area; on the keyboard while that is up. A phone keeps the safe area.
+    func testFoldedSitsJustAboveTheHomeIndicator() throws {
+        let window = folded()
+        XCTAssertGreaterThan(window.safeAreaInsets.bottom, OfficeShellMetrics.foldedBottom, "the screen has an inset")
+        let bottom = window.bounds.maxY - OfficeShellMetrics.foldedBottom
+        let item = try frame("office.dock.format", in: window)
+        XCTAssertGreaterThanOrEqual(item.height, 44)
+        XCTAssertGreaterThanOrEqual(item.width, 44)
+        XCTAssertEqual(item.maxY, bottom - (OfficeShellMetrics.dock - item.height) / 2, accuracy: 0.5)
+        XCTAssertEqual(item.minY - (try frame("bottom", in: window)).maxY, (OfficeShellMetrics.dock - item.height) / 2, accuracy: 0.5)
+
+        let editing = folded(editing: true)
+        XCTAssertEqual(try frame("bottom", in: editing).maxY, bottom, accuracy: 0.5)
+        postKeyboard(CGRect(x: 0, y: 400, width: editing.bounds.width, height: editing.bounds.height - 400))
+        hosting.settle(editing)
+        XCTAssertEqual(try frame("bottom", in: editing).maxY, editing.bounds.maxY, accuracy: 0.5, "no gap over a keyboard")
+        NotificationCenter.default.post(name: UIResponder.keyboardWillHideNotification, object: nil)
+        hosting.settle(editing)
+        XCTAssertEqual(try frame("bottom", in: editing).maxY, bottom, accuracy: 0.5)
+
+        let phone = host(Log(), size: CGSize(width: 390, height: 844), sideRail: false, safeArea: true)
+        let phoneItem = try frame("office.dock.format", in: phone)
+        XCTAssertEqual(phoneItem.maxY, phone.bounds.maxY - phone.safeAreaInsets.bottom - (OfficeShellMetrics.dock - phoneItem.height) / 2,
+                       accuracy: 0.5)
     }
 
     /// What the keyboard covers leaves the rail and reaches the slots, Ask Senko and then Redo first.

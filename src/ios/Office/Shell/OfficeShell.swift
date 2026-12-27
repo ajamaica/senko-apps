@@ -94,6 +94,11 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
             && !(groups.isEmpty && action == nil)
     }
 
+    /// Folded: the space under the dock, or under what is last without it; none on top of a keyboard.
+    private var bottomGap: CGFloat {
+        layout == .folded && (commands.askOpen || keyboardTop.top == nil) ? OfficeShellMetrics.foldedBottom : 0
+    }
+
     /// How the tool panel shows now: nil while no group is open, in the wide layout (the ribbon has the tools) and under
     /// Ask Senko.
     private var panelForm: PanelForm? {
@@ -125,6 +130,8 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
                 }
             }
         }
+        // Safe area rather than padding, so a bar's background still runs to the edge.
+        .safeAreaPadding(.bottom, bottomGap)
         // Over the content, so nothing moves for it, and from edge to edge of the screen.
         .overlay(alignment: layoutDirection == .rightToLeft ? .leading : .trailing) {
             if layout == .folded {
@@ -135,6 +142,8 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
         }
         // Ask Senko's panel rides up on its own keyboard: nothing under it moves.
         .ignoresSafeArea(.keyboard, edges: commands.askOpen ? .bottom : [])
+        // Folded, `bottomGap` stands in for the screen's bottom inset; a keyboard still pushes the content up.
+        .ignoresSafeArea(.container, edges: layout == .folded ? .bottom : [])
         .background(SenkoColor.paper.ignoresSafeArea())
         .background(OfficeShellHostReader(host: host))
         // A slow dismissal: what waits doesn't present over the leaving sheet.

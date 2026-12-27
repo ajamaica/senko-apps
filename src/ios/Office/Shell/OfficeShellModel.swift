@@ -9,6 +9,11 @@ enum OfficeShellMetrics {
     static let keyboardBar: CGFloat = 60
     /// Between two buttons on the folded rail, as `sideRailActions` stacks them.
     static let railGap: CGFloat = 12
+    /// The top of the system's home indicator, measured from the bottom edge of Duo's cover screen (it has no API).
+    static let homeIndicator: CGFloat = 13
+    /// Folded: under the dock, or what is last without it, in place of the bottom safe area (34): clear of the home
+    /// indicator. The dock's own 4 under its labels makes it 8 above the indicator.
+    static let foldedBottom = homeIndicator + SenkoSpace.s4
 }
 
 /// The open document, as the title shows it.
