@@ -46,4 +46,12 @@ enum OfficeShellRules {
     static func panelIsSide(layout: OfficeShellLayout, width: Double) -> Bool {
         layout != .wide && width >= OfficeLayout.sidePanelMinWidth
     }
+
+    /// The keyboard bar: only while text is edited, and then over a software keyboard, or with a hardware one
+    /// (`softwareKeyboardUp` false) when it holds something besides Hide Keyboard: a rail tool there is no room for
+    /// (`dropped`), or the app's own buttons where they are nowhere else on screen (`hasAppTools`).
+    static func showsKeyboardBar(isEditingText: Bool, softwareKeyboardUp: Bool, dropped: [OfficeShellRail.Tool],
+                                 hasAppTools: Bool) -> Bool {
+        isEditingText && (softwareKeyboardUp || !dropped.isEmpty || hasAppTools)
+    }
 }

@@ -18,6 +18,9 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
     private let action: OfficeShellAction?
     @Binding private var selectedGroup: String?
     private let isEditingText: Bool
+    /// Editing takes the tool panel's sheet away, as the keyboard would cover it; false while the editor's text field and
+    /// the sheet can share the screen (Sheets' find field).
+    private let closesPanelOnEdit: Bool
     private let supportsWide: Bool
     private let openInWindow: OfficeShellWindow?
     /// Tests: the Duo side rail as given instead of the window's.
@@ -52,7 +55,7 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
 
     init(document: OfficeShellDocument, commands: OfficeShellCommands, menu: OfficeDocumentMenu,
          groups: [OfficeToolGroup], action: OfficeShellAction? = nil,
-         selectedGroup: Binding<String?>, isEditingText: Bool, supportsWide: Bool = true,
+         selectedGroup: Binding<String?>, isEditingText: Bool, closesPanelOnEdit: Bool = true, supportsWide: Bool = true,
          openInWindow: OfficeShellWindow? = nil, sideRailOverride: Bool? = nil,
          @ViewBuilder topStrip: () -> TopStrip, @ViewBuilder canvas: () -> Canvas,
          @ViewBuilder bottomStrip: () -> BottomStrip, @ViewBuilder ribbon: () -> Ribbon,
@@ -64,6 +67,7 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
         self.action = action
         _selectedGroup = selectedGroup
         self.isEditingText = isEditingText
+        self.closesPanelOnEdit = closesPanelOnEdit
         self.supportsWide = supportsWide
         self.openInWindow = openInWindow
         self.sideRailOverride = sideRailOverride
@@ -104,11 +108,14 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
         layout == .folded && (commands.askOpen || keyboardTop.top == nil) ? OfficeShellMetrics.foldedBottom : 0
     }
 
+    /// The tool panel goes beside the content in this window, not over it.
+    private var panelIsSide: Bool { OfficeShellRules.panelIsSide(layout: layout, width: window.width) }
+
     /// How the tool panel shows now: nil while no group is open, in the wide layout (the ribbon has the tools) and under
     /// Ask Senko.
     private var panelForm: PanelForm? {
         guard layout != .wide, !commands.askOpen, groups.contains(where: { $0.id == selectedGroup }) else { return nil }
-        return OfficeShellRules.panelIsSide(layout: layout, width: window.width) ? .side : .sheet
+        return panelIsSide ? .side : .sheet
     }
 
     // MARK: Body
@@ -179,6 +186,8 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
             if layout == .wide { selectedGroup = nil }
         }
         .onChange(of: commands.askOpen) { _, open in if open { selectedGroup = nil } }
+        // The keyboard and the panel's sheet would share the screen; beside the content the panel stays.
+        .onChange(of: isEditingText && closesPanelOnEdit && !panelIsSide) { _, covers in if covers { selectedGroup = nil } }
         .task(id: menuForm) {
             guard menuForm == nil, menuUp else { return }
             await host.waitUntilClear()

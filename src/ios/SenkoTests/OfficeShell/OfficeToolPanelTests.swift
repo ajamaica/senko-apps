@@ -12,36 +12,37 @@ final class OfficeToolPanelTests: XCTestCase {
         XCTAssertEqual(OfficeKeyboardCluster.items(dropped: []), [])
     }
 
-    func testBarItemsEndWithHideKeyboard() {
-        let items = OfficeKeyboardCluster.barButtonItems(dropped: [.redo, .ask], commands: commands(), hide: {})
-        XCTAssertEqual(items.count, 3)
-        XCTAssertEqual(items.last?.accessibilityIdentifier, "office.keyboard.hide")
+    func testTheClusterEndsWithHideKeyboard() {
+        let view = OfficeKeyboardClusterView(dropped: [.redo, .ask], commands: commands(), hide: {})
+        XCTAssertEqual(view.buttons.count, 3)
+        XCTAssertEqual(view.buttons.last?.accessibilityIdentifier, "office.keyboard.hide")
     }
 
-    /// A hardware keyboard on the foldable: an accessory bar, no keyboard frame. Every dropped tool is still reachable.
-    func testEveryDroppedToolIsReachableThroughTheBarItems() throws {
+    /// Every dropped tool is still reachable in a UIKit bar, with its name, a glyph and a whole target.
+    func testEveryDroppedToolIsReachableThroughTheCluster() throws {
         var asked = 0, hidden = 0
         var commands = commands()
         commands.ask = { asked += 1 }
-        let items = OfficeKeyboardCluster.barButtonItems(dropped: [.undo, .redo, .ask], commands: commands,
-                                                         hide: { hidden += 1 })
-        XCTAssertEqual(items.map(\.accessibilityIdentifier),
+        let view = OfficeKeyboardClusterView(dropped: [.undo, .redo, .ask], commands: commands, hide: { hidden += 1 })
+        view.layoutIfNeeded()
+        XCTAssertEqual(view.buttons.map(\.accessibilityIdentifier),
                        ["office.keyboard.ask", "office.keyboard.undo", "office.keyboard.redo", "office.keyboard.hide"])
-        XCTAssertEqual(items.map(\.accessibilityLabel),
-                       ["Ask Senko", "Undo", "Redo", "Hide Keyboard"].map { AppLocalized(String.LocalizationValue($0)) })
-        XCTAssertTrue(items.allSatisfy { $0.image != nil })
+        let names = ["Ask Senko", "Undo", "Redo", "Hide Keyboard"].map { AppLocalized(String.LocalizationValue($0)) }
+        XCTAssertEqual(view.buttons.map(\.accessibilityLabel), names)
+        XCTAssertEqual(view.buttons.map(\.largeContentTitle), names)
+        XCTAssertTrue(view.buttons.allSatisfy { $0.configuration?.image != nil && $0.bounds.size == CGSize(width: 44, height: 44) })
 
-        try XCTUnwrap(items.first?.primaryAction).performWithSender(nil, target: nil)
+        view.buttons.first?.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(asked, 1)
-        try XCTUnwrap(items.last?.primaryAction).performWithSender(nil, target: nil)
+        view.buttons.last?.sendActions(for: .primaryActionTriggered)
         XCTAssertEqual(hidden, 1)
     }
 
-    func testBarItemsFollowCanUndoAndCanRedo() {
+    func testTheClusterFollowsCanUndoAndCanRedo() {
         var commands = commands()
         commands.canUndo = false
-        let items = OfficeKeyboardCluster.barButtonItems(dropped: [.undo, .redo], commands: commands, hide: {})
-        XCTAssertEqual(items.map(\.isEnabled), [false, true, true])
+        let view = OfficeKeyboardClusterView(dropped: [.undo, .redo], commands: commands, hide: {})
+        XCTAssertEqual(view.buttons.map(\.isEnabled), [false, true, true])
     }
 
     /// The SwiftUI bar (Sheets): 60 tall, the dropped tools and Hide keyboard at its end.

@@ -56,6 +56,8 @@ struct DocsCanvasRepresentable: UIViewRepresentable {
     func updateUIView(_ view: DocsCanvasView, context: Context) {
         view.pageColumnWidth = pageColumnWidth
         view.coveredFrom = coveredFrom
+        // SwiftUI's accessibilityHidden leaves a view's own accessibilityElements, the paragraphs, in the tree.
+        view.accessibilityElementsHidden = context.environment.officeCanvasCovered
     }
 
     /// The page for `model`'s WordCraft session, wired to the editor (tests host it on its own too).

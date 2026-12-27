@@ -372,16 +372,21 @@ struct SlidesRouterAfterPanel: ViewModifier {
 }
 
 /// The shell's keyboard bar for a field with no bar of its own (the notes, Find): the rail's tools the keyboard covers,
-/// and Hide Keyboard. It shows with a hardware keyboard too: the dock is away while the field has the focus.
+/// and Hide Keyboard.
 struct SlidesFieldKeyboardBar: View {
     let dropped: [OfficeShellRail.Tool]
     let commands: OfficeShellCommands
+    let isEditing: Bool
+    let softwareKeyboardUp: Bool
     /// The bar lies on a strip's hairline.
     var onStrip = false
     let hide: () -> Void
 
     var body: some View {
-        OfficeKeyboardBar(dropped: dropped, commands: commands, hide: hide) {}
-            .padding(.top, onStrip ? -SenkoBorder.regular : 0)
+        if OfficeShellRules.showsKeyboardBar(isEditingText: isEditing, softwareKeyboardUp: softwareKeyboardUp, dropped: dropped,
+                                             hasAppTools: false) {
+            OfficeKeyboardBar(dropped: dropped, commands: commands, hide: hide) {}
+                .padding(.top, onStrip ? -SenkoBorder.regular : 0)
+        }
     }
 }

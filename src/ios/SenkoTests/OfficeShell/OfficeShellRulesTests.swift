@@ -32,4 +32,21 @@ final class OfficeShellRulesTests: XCTestCase {
         XCTAssertFalse(OfficeShellRules.panelIsSide(layout: .phone, width: 699))
         XCTAssertFalse(OfficeShellRules.panelIsSide(layout: .wide, width: 900))
     }
+
+    /// The keyboard bar: while text is edited, over a software keyboard, or for what has no other home. A hardware keyboard
+    /// with nothing to show leaves no 60 pt strip.
+    func testKeyboardBarRule() {
+        XCTAssertFalse(OfficeShellRules.showsKeyboardBar(isEditingText: true, softwareKeyboardUp: false, dropped: [], hasAppTools: false))
+        XCTAssertTrue(OfficeShellRules.showsKeyboardBar(isEditingText: true, softwareKeyboardUp: true, dropped: [], hasAppTools: false))
+        XCTAssertTrue(OfficeShellRules.showsKeyboardBar(isEditingText: true, softwareKeyboardUp: false, dropped: [.ask], hasAppTools: false))
+        XCTAssertTrue(OfficeShellRules.showsKeyboardBar(isEditingText: true, softwareKeyboardUp: false, dropped: [], hasAppTools: true))
+        for up in [false, true] {
+            for dropped in [[], [.ask], OfficeShellRail.Tool.allCases] as [[OfficeShellRail.Tool]] {
+                for tools in [false, true] {
+                    XCTAssertFalse(OfficeShellRules.showsKeyboardBar(isEditingText: false, softwareKeyboardUp: up, dropped: dropped,
+                                                                     hasAppTools: tools), "\(up) \(dropped) \(tools)")
+                }
+            }
+        }
+    }
 }

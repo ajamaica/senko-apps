@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The keyboard bar while editing slide text (spec §4.3; ruling 13): B · I · U · S · Bullets · Numbering, then the shell's
-/// cluster (`OfficeKeyboardCluster`): the rail tools the keyboard covers and Hide Keyboard, above the software keyboard,
+/// cluster (`OfficeKeyboardClusterView`): the rail tools the keyboard covers and Hide Keyboard, above the software keyboard,
 /// as Docs' bar (DocsKeyboardBar). Each button asks the editor to save
 /// with its format; its On/Off is the selection's `format.state`. The editor leaves it out while a hardware keyboard is
 /// attached. No glass (`.impeccable.md`): a `surface` bar with a `line` hairline, ink glyphs, ember when on. At large text
@@ -72,12 +72,12 @@ final class SlidesKeyboardBar: UIToolbar {
     /// Undo, Redo or Ask Senko of the cluster.
     var onTool: (OfficeShellRail.Tool) -> Void = { _ in }
     private let scroller = UIScrollView()
-    /// The shell's cluster, side by side in the bar's one item: as items of its own UIToolbar gave each 60 points, and on
-    /// Duo four of them left the formatting row room for one button.
-    private let clusterRow = UIStackView()
+    /// The bar's one item: the formatting row, the space left over and the shell's cluster.
+    private let content = UIStackView()
+    private var clusterView: OfficeKeyboardClusterView?
     private var rowWidth: NSLayoutConstraint!
     private var barWidth: NSLayoutConstraint!
-    var clusterButtons: [UIButton] { clusterRow.arrangedSubviews.compactMap { $0 as? UIButton } }
+    var clusterButtons: [UIButton] { clusterView?.buttons ?? [] }
 
     private static let rowLength = CGFloat(Item.allCases.count) * target
     /// What UIToolbar keeps on each side of the bar's one item.
@@ -100,7 +100,7 @@ final class SlidesKeyboardBar: UIToolbar {
 
     private func fitRow() {
         let width = max(0, bounds.width - safeAreaInsets.left - safeAreaInsets.right - 2 * Self.margin)
-        let row = Self.rowWidth(in: width - CGFloat(clusterButtons.count) * Self.target - Self.gap)
+        let row = Self.rowWidth(in: width - OfficeKeyboardClusterView.width(dropped: cluster.dropped.count) - Self.gap)
         guard barWidth.constant != width || rowWidth.constant != row else { return }
         barWidth.constant = width
         rowWidth.constant = row
@@ -166,12 +166,12 @@ final class SlidesKeyboardBar: UIToolbar {
         scroller.showsHorizontalScrollIndicator = false
         scroller.addSubview(row)
         row.translatesAutoresizingMaskIntoConstraints = false
-        clusterRow.axis = .horizontal
-        let bar = UIStackView(arrangedSubviews: [scroller, UIView(), clusterRow])
-        bar.axis = .horizontal
-        bar.alignment = .center
+        content.addArrangedSubview(scroller)
+        content.addArrangedSubview(UIView())
+        content.axis = .horizontal
+        content.alignment = .center
         rowWidth = scroller.widthAnchor.constraint(equalToConstant: Self.rowLength)
-        barWidth = bar.widthAnchor.constraint(equalToConstant: 320 - 2 * Self.margin)
+        barWidth = content.widthAnchor.constraint(equalToConstant: 320 - 2 * Self.margin)
         NSLayoutConstraint.activate([
             rowWidth, barWidth,
             scroller.heightAnchor.constraint(equalTo: row.heightAnchor),
@@ -180,7 +180,7 @@ final class SlidesKeyboardBar: UIToolbar {
             row.topAnchor.constraint(equalTo: scroller.contentLayoutGuide.topAnchor),
             row.bottomAnchor.constraint(equalTo: scroller.contentLayoutGuide.bottomAnchor),
         ])
-        let item = UIBarButtonItem(customView: bar)
+        let item = UIBarButtonItem(customView: content)
         item.hidesSharedBackground = true
         items = [item]
         refreshCluster()
@@ -202,29 +202,11 @@ final class SlidesKeyboardBar: UIToolbar {
     private func refreshCluster() {
         let commands = OfficeShellCommands(close: {}, undo: { [weak self] in self?.onTool(.undo) }, redo: { [weak self] in self?.onTool(.redo) },
                                            canUndo: cluster.canUndo, canRedo: cluster.canRedo, ask: { [weak self] in self?.onTool(.ask) })
-        let items = OfficeKeyboardCluster.barButtonItems(dropped: cluster.dropped, commands: commands) { [weak self] in self?.onHide() }
-        clusterRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        items.map(Self.button).forEach(clusterRow.addArrangedSubview)
+        clusterView?.removeFromSuperview()
+        let view = OfficeKeyboardClusterView(dropped: cluster.dropped, commands: commands) { [weak self] in self?.onHide() }
+        clusterView = view
+        content.addArrangedSubview(view)
         setNeedsLayout()
-    }
-
-    /// One of the cluster's items as a button of the bar's own size.
-    private static func button(_ item: UIBarButtonItem) -> UIButton {
-        let button = UIButton(configuration: look(item.image, ink: item.isEnabled ? item.tintColor : UIColor(SenkoColor.secondary)),
-                              primaryAction: item.primaryAction)
-        button.isEnabled = item.isEnabled
-        button.accessibilityLabel = item.accessibilityLabel
-        button.accessibilityIdentifier = item.accessibilityIdentifier
-        button.isPointerInteractionEnabled = true
-        button.showsLargeContentViewer = true
-        button.largeContentTitle = item.title
-        button.largeContentImage = item.largeContentSizeImage
-        button.scalesLargeContentImage = true
-        NSLayoutConstraint.activate([
-            button.widthAnchor.constraint(equalToConstant: target),
-            button.heightAnchor.constraint(equalToConstant: target),
-        ])
-        return button
     }
 
     /// The selection's state, and whether the buttons can run (not while the model is busy or the keyboard composes).
@@ -249,14 +231,10 @@ final class SlidesKeyboardBar: UIToolbar {
     /// Plain ink when off; an ember-tinted rounded fill when on (Docs' look); the secondary ink while disabled.
     private static func look(_ symbol: String, on: Bool, enabled: Bool) -> UIButton.Configuration {
         let ink = enabled ? (on ? SenkoColor.ember : SenkoColor.ink) : SenkoColor.secondary
-        return look(UIImage(systemName: symbol), ink: UIColor(ink), on: on)
-    }
-
-    private static func look(_ image: UIImage?, ink: UIColor?, on: Bool = false) -> UIButton.Configuration {
         var configuration: UIButton.Configuration = on ? .tinted() : .plain()
-        configuration.image = image
+        configuration.image = UIImage(systemName: symbol)
         configuration.preferredSymbolConfigurationForImage = glyph
-        configuration.baseForegroundColor = ink
+        configuration.baseForegroundColor = UIColor(ink)
         configuration.baseBackgroundColor = UIColor(SenkoColor.ember)
         configuration.cornerStyle = .medium
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)

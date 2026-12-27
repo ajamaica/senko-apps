@@ -458,6 +458,30 @@ final class DocsAskPanelTests: XCTestCase {
         model.closeAsk()
     }
 
+    /// Under the phone's sheet with the keyboard up the page answers nothing to VoiceOver; beside the side column it does.
+    func testThePageIsHiddenUnderAskAndTheKeyboard() async throws {
+        for (title, size, covered) in [("Phone", CGSize(width: 402, height: 874), true), ("Beside", CGSize(width: 1000, height: 800), false)] {
+            let model = try await open(title: title)
+            model.askLoadVM = { _ in AIChatViewModel() }
+            let window = try await hostEditor(model, size: size)
+            try await wait(window, "the editor") { hosting.element("office.ask", in: window) != nil }
+            let canvas = try XCTUnwrap(model.wordcraftCanvas)
+            canvas.accessibilityElements = [UIAccessibilityElement(accessibilityContainer: canvas)]
+            await model.openAsk(withSelection: false)
+            try await wait(window, "the panel") { hosting.element("docs.ask.composer", in: window) != nil }
+            NotificationCenter.default.post(name: UIResponder.keyboardWillShowNotification, object: nil)
+            hosting.settle(window, turns: 4)
+            XCTAssertEqual(canvas.accessibilityElementsHidden, covered, title)
+            XCTAssertEqual(canvas.accessibilityElements?.count, covered ? 0 : 1, title)
+            NotificationCenter.default.post(name: UIResponder.keyboardWillHideNotification, object: nil)
+            hosting.settle(window, turns: 4)
+            XCTAssertFalse(canvas.accessibilityElementsHidden, title)
+            XCTAssertEqual(canvas.accessibilityElements?.count, 1, title)
+            model.closeAsk()
+            window.isHidden = true
+        }
+    }
+
     // MARK: The top bar and the keyboard (phase 5 Task 4, ruling R6)
 
     /// Ask Senko is on the screen once: in the bar on a phone, on the ribbon in the page view.
@@ -577,42 +601,49 @@ final class DocsAskPanelTests: XCTestCase {
 
     // MARK: The keyboard bar
 
-    /// The keyboard bar with Ask Senko, Undo and Redo in it (Duo, where the keyboard covers the rail's): one row that fits a
-    /// 375 pt phone.
+    /// The keyboard bar with what the keyboard covers on the rail in it: every button at its full size, on a 375 pt phone and
+    /// on Duo's folded screen (466, its rail in the safe area), as the tools come and go. The formatting row is whole, or cut
+    /// in the middle of a button so it is seen to scroll; the toolbar would squeeze the first buttons away.
     func testTheKeyboardBarFitsAPhoneWidth() async throws {
+        try await hosting.waitForScene()
         let model = try await open()
         let bar = model.keyboardBar
-        bar.dropped = [.undo, .redo, .ask]
-        let ask = try XCTUnwrap(bar.items?.first { $0.accessibilityIdentifier == "office.keyboard.ask" })
-        XCTAssertEqual(ask.accessibilityLabel, "Ask Senko")
-        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 120))
-        let controller = UIViewController()
-        controller.view.backgroundColor = .white
-        window.rootViewController = controller
-        window.makeKeyAndVisible()
-        defer { window.isHidden = true }
-        bar.frame = CGRect(x: 0, y: 20, width: 375, height: 60)
-        controller.view.addSubview(bar)
-        for _ in 0..<3 {
-            bar.setNeedsLayout()
-            bar.layoutIfNeeded()
-            spinRunLoop(0.1)
-        }
         let row = try XCTUnwrap(bar.formattingRow)
-        XCTAssertEqual(bar.items?.count, 6, "the formatting row, a flexible space, Ask Senko, Undo, Redo and Hide Keyboard")
         XCTAssertEqual(row.arrangedSubviews.map(\.accessibilityIdentifier),
                        ["office.editor.bold", "office.editor.italic", "office.editor.underline",
                         "office.editor.strike", "office.editor.bullets"])
-        let buttons = row.arrangedSubviews.map { $0.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width }
-        XCTAssertTrue(buttons.allSatisfy { $0 > 20 && $0 < 50 }, "\(buttons)")
-        let rowWidth = row.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
-        XCTAssertGreaterThan(row.window == nil ? 0 : row.frame.width, 0, "the row is on the bar, not in an overflow menu")
-        XCTAssertLessThan(rowWidth, 375 / 2 + 20, "\(buttons)")
-        // Every item is on the bar: the last one ends inside it.
-        let hide = try XCTUnwrap(hosting.element("office.keyboard.hide", in: window)).accessibilityFrame
-        XCTAssertLessThanOrEqual(hide.maxX, 375)
-        XCTAssertNotNil(hosting.element("office.keyboard.ask", in: window))
-        bar.removeFromSuperview()
+        XCTAssertEqual(bar.items?.count, 3, "the formatting row, a flexible space and the cluster")
+        for width in [CGFloat(375), 466] {
+            let window = hosting.host(Color.clear, width: width)
+            bar.frame = CGRect(x: 0, y: 0, width: width, height: 60)
+            window.addSubview(bar)
+            for dropped in [[], [.redo, .ask], [.undo, .redo, .ask], [.ask], []] as [[OfficeShellRail.Tool]] {
+                let label = "\(width) \(dropped)"
+                bar.dropped = dropped
+                hosting.settle(window, turns: 4)
+                let usable = bar.bounds.inset(by: bar.safeAreaInsets)
+                let cluster = bar.clusterButtons.map { $0.convert($0.bounds, to: bar) }
+                XCTAssertEqual(cluster.count, dropped.count + 1, label)
+                for frame in cluster {
+                    XCTAssertEqual(frame.width, OfficeShellMetrics.keyboardTool, accuracy: 0.5, label)
+                    XCTAssertTrue(usable.contains(frame), "\(label): \(frame) in \(usable)")
+                }
+                for button in row.arrangedSubviews {
+                    let whole = button.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
+                    XCTAssertEqual(button.bounds.width, whole, accuracy: 1, "\(label): \(button.accessibilityIdentifier ?? "")")
+                }
+                let scroller = try XCTUnwrap(row.superview)
+                let shown = scroller.convert(scroller.bounds, to: bar)
+                XCTAssertTrue(usable.contains(shown), "\(label): \(shown)")
+                XCTAssertLessThanOrEqual(shown.maxX, try XCTUnwrap(cluster.first).minX, "\(label): \(shown)")
+                if let cut = row.arrangedSubviews.first(where: { $0.frame.maxX > shown.width + 1 }) {
+                    XCTAssertEqual(cut.frame.midX, shown.width, accuracy: 1, "\(label): half of the next button shows")
+                }
+                // From the narrowest phone up (the test window's rail inset can leave less).
+                if dropped.isEmpty, usable.width >= 320 { XCTAssertEqual(shown.width, row.bounds.width, accuracy: 1, "\(label): the whole row") }
+            }
+            bar.removeFromSuperview()
+        }
     }
 
     // MARK: The scripted chat (-docsAskFake)

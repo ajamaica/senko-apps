@@ -72,7 +72,8 @@ enum OfficeLayout {
         var mode: Mode = .phone
         /// The page view's geometry; nil in the phone layout.
         var page: PageFrame? = nil
-        /// The keyboard bar; hidden in the page view while a hardware keyboard is attached.
+        /// The page's keyboard bar (`OfficeShellRules.showsKeyboardBar`); hidden in the page view while a hardware keyboard is
+        /// attached.
         var showsKeyboardBar = true
     }
 
@@ -86,7 +87,9 @@ enum OfficeLayout {
         chrome.mode = .page
         chrome.page = pageFrame(width: input.width, page: input.page, zoom: zoom)
         chrome.pageColumnWidth = input.width
-        chrome.showsKeyboardBar = !input.hardwareKeyboard
+        // The ribbon has the bar's tools here; in the phone layout the bar is their one place while typing.
+        chrome.showsKeyboardBar = OfficeShellRules.showsKeyboardBar(isEditingText: true, softwareKeyboardUp: !input.hardwareKeyboard,
+                                                                    dropped: [], hasAppTools: false)
         return chrome
     }
 

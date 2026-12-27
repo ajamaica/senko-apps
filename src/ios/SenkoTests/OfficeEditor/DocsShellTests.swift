@@ -13,11 +13,13 @@ final class DocsShellTests: XCTestCase {
     override func setUp() async throws {
         try requireEnglishStrings()
         hosting = SlidesHosting()
+        OfficeHardwareKeyboard.testValue = false
         try FileManager.default.createDirectory(at: OfficeEnvironment.documentsURL, withIntermediateDirectories: true)
         store = DocumentStore(root: OfficeEnvironment.documentsURL)
     }
 
     override func tearDown() async throws {
+        OfficeHardwareKeyboard.testValue = nil
         for model in models {
             model.dropAsk()
             OfficeOpenDocuments.unregister(model)
@@ -310,17 +312,17 @@ final class DocsShellTests: XCTestCase {
     func testTheKeyboardBarEndsWithTheShellsCluster() async throws {
         let model = try await open()
         let bar = model.keyboardBar
-        func trailing() -> [String?] { (bar.items ?? []).dropFirst(2).map(\.accessibilityIdentifier) }
+        func trailing() -> [String?] { bar.clusterButtons.map(\.accessibilityIdentifier) }
         XCTAssertEqual(bar.formattingRow.arrangedSubviews.map(\.accessibilityIdentifier),
                        ["office.editor.bold", "office.editor.italic", "office.editor.underline", "office.editor.strike", "office.editor.bullets"])
         XCTAssertEqual(trailing(), ["office.keyboard.hide"])
         bar.dropped = [.undo, .redo, .ask]
         XCTAssertEqual(trailing(), ["office.keyboard.ask", "office.keyboard.undo", "office.keyboard.redo", "office.keyboard.hide"])
-        XCTAssertEqual(bar.items?.first { $0.accessibilityIdentifier == "office.keyboard.undo" }?.isEnabled, false)
+        XCTAssertEqual(bar.clusterButtons.first { $0.accessibilityIdentifier == "office.keyboard.undo" }?.isEnabled, false)
         try await type("New ", in: model)
-        XCTAssertEqual(bar.items?.first { $0.accessibilityIdentifier == "office.keyboard.undo" }?.isEnabled, true, "there is something to undo now")
+        XCTAssertEqual(bar.clusterButtons.first { $0.accessibilityIdentifier == "office.keyboard.undo" }?.isEnabled, true, "there is something to undo now")
         XCTAssertTrue(model.holdForAsk(self))
-        XCTAssertEqual(bar.items?.first { $0.accessibilityIdentifier == "office.keyboard.undo" }?.isEnabled, false, "Undo waits for Senko")
+        XCTAssertEqual(bar.clusterButtons.first { $0.accessibilityIdentifier == "office.keyboard.undo" }?.isEnabled, false, "Undo waits for Senko")
         model.releaseAsk(self)
         bar.dropped = []
         XCTAssertEqual(trailing(), ["office.keyboard.hide"])
@@ -426,6 +428,21 @@ final class DocsShellTests: XCTestCase {
         try await wait(window, "the replacement field") { replacement() != nil }
         XCTAssertTrue(try XCTUnwrap(replacement()).becomeFirstResponder())
         try await wait(window, "the keyboard bar under Replace") { shows("office.keyboard.hide", window) }
+    }
+
+    /// With a hardware keyboard the find field has no bar, unless the rail lost a tool: a strip with only Hide Keyboard says
+    /// nothing.
+    func testAHardwareKeyboardLeavesTheFindFieldNoEmptyBar() async throws {
+        OfficeHardwareKeyboard.testValue = true
+        let model = try await open()
+        let window = try await host(model, size: CGSize(width: 466, height: 678), rail: true)
+        menu(model).find?()
+        try await wait(window, "the find field is edited") { !shows("office.dock.format", window) }
+        XCTAssertFalse(shows("office.keyboard.hide", window))
+        postKeyboard(CGRect(x: 0, y: 300, width: 466, height: 378))
+        try await wait(window, "Ask Senko is in the bar") { shows("office.keyboard.ask", window) }
+        XCTAssertTrue(shows("office.keyboard.hide", window))
+        NotificationCenter.default.post(name: UIResponder.keyboardWillHideNotification, object: nil)
     }
 
     /// Ask Senko from the find field's bar opens the panel, and the field gives the keyboard up.

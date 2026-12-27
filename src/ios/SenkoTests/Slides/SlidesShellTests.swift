@@ -11,10 +11,14 @@ final class SlidesShellTests: XCTestCase {
     override func setUp() async throws {
         try requireEnglishStrings()
         hosting = SlidesHosting()
+        OfficeHardwareKeyboard.testValue = false
         try await hosting.waitForScene()
     }
 
-    override func tearDown() async throws { await hosting.tearDown() }
+    override func tearDown() async throws {
+        OfficeHardwareKeyboard.testValue = nil
+        await hosting.tearDown()
+    }
 
     private func menu(_ model: DeckModel, print: @escaping () -> Void = {}) -> OfficeDocumentMenu { model.shellMenu(print: print) }
 
@@ -312,6 +316,19 @@ final class SlidesShellTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(hosting.element("office.keyboard.hide", in: window)).accessibilityActivate())
         try await wait(window, "the dock is back") { shows("office.dock.format", window) }
         XCTAssertFalse(model.notesFocused)
+    }
+
+    /// With a hardware keyboard the notes have no bar while the rail has all its tools.
+    func testAHardwareKeyboardLeavesTheNotesNoEmptyBar() async throws {
+        OfficeHardwareKeyboard.testValue = true
+        let model = try await hosting.model()
+        let window = try await editor(model, rail: true)
+        model.showNotes = true
+        try await wait(window, "the notes") { shows("slides.notes", window) }
+        model.notesFocused = true
+        try await wait(window, "typing") { !shows("office.dock.format", window) }
+        XCTAssertFalse(shows("office.keyboard.hide", window))
+        model.notesFocused = false
     }
 
     /// The panel is a sheet, and so is the text editor: the panel goes first.

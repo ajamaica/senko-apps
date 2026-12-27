@@ -45,7 +45,7 @@ final class OfficeSheetsAskUITests: XCTestCase {
     @MainActor
     private func openNewSpreadsheet(_ extra: [String] = [], fake: String = "YES") -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3",
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3", "-officeHardwareKeyboard", "NO",
                                 "-permissionWelcomeCompletedV2", "YES", "-sheetsAskFake", fake,
                                 "-appearanceMode", theme == "dark" ? "2" : "1",
                                 "-officeDocumentsTestFolder", "office-uitest-\(UUID().uuidString)"] + extra
@@ -251,7 +251,7 @@ final class OfficeSheetsAskUITests: XCTestCase {
     func testTheSpreadsheetCardOpensTheFileAtItsSheet() {
         let app = XCUIApplication()
         let card = #"{"v":1,"path":"/var/senko/shared/Documents/f10-sizes.xlsx","title":"f10-sizes","sheets":3,"sheet":"Archive","range":"A1:C3","preview":[["Region","Q1","Q2"],["North","120","135"],["South","98","110"]]}"#
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3",
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3", "-officeHardwareKeyboard", "NO",
                                 "-permissionWelcomeCompletedV2", "YES",
                                 "-appearanceMode", theme == "dark" ? "2" : "1",
                                 "-officeDocumentsTestFolder", "office-uitest-\(UUID().uuidString)",

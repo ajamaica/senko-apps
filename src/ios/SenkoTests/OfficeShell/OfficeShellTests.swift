@@ -413,6 +413,57 @@ final class OfficeShellTests: XCTestCase {
         XCTAssertEqual(log.canvases, 1)
     }
 
+    /// Editing would put the keyboard over the tool panel's sheet: the shell closes it, unless the editor keeps it open.
+    func testEditingClosesThePanelSheet() async throws {
+        for closes in [true, false] {
+            let log = Log()
+            log.closesPanelOnEdit = closes
+            let window = host(log, size: CGSize(width: 390, height: 844), sideRail: false)
+            log.selection = "format"
+            try await wait(window) { self.presented("panel") != nil }
+            log.editing = true
+            if closes {
+                try await wait(window) { log.selection == nil && self.presented("panel") == nil }
+            } else {
+                hosting.settle(window, turns: 20)
+                XCTAssertEqual(log.selection, "format")
+                XCTAssertNotNil(presented("panel"))
+                log.selection = nil
+                try await wait(window) { self.presenter(in: window)?.presentedViewController == nil }
+            }
+        }
+    }
+
+    /// Beside the content the panel covers nothing: it stays while text is edited.
+    func testEditingKeepsTheSidePanel() throws {
+        let log = Log()
+        log.selection = "format"
+        let window = host(log, size: CGSize(width: 820, height: 700), sideRail: false)
+        XCTAssertNotNil(hosting.element("panel", in: window))
+        log.editing = true
+        hosting.settle(window, turns: 10)
+        XCTAssertEqual(log.selection, "format")
+        XCTAssertNotNil(hosting.element("panel", in: window))
+    }
+
+    /// Docs' formatting row and the whole cluster fit beside Duo's rail: 466 is the folded screen's width and 86 the side
+    /// rail's. Docs' bar has no constant for its row's least width, so the row's own fitting width is measured.
+    func testClusterViewFitsTheFoldedWidth() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).docx")
+        let editor = OfficeEditorModel(url: file)
+        let row = try XCTUnwrap(DocsKeyboardBar(editor: editor).formattingRow)
+        let least = row.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
+        XCTAssertGreaterThan(least, 0)
+        XCTAssertLessThanOrEqual(OfficeKeyboardClusterView.width(dropped: 3) + least, 466 - 86, "row \(least)")
+        // The width it says is the width it takes, whatever is dropped.
+        let commands = OfficeShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})
+        for dropped in [[], [.ask], [.redo, .ask], [.undo, .redo, .ask]] as [[OfficeShellRail.Tool]] {
+            let view = OfficeKeyboardClusterView(dropped: dropped, commands: commands, hide: {})
+            XCTAssertEqual(view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width,
+                           OfficeKeyboardClusterView.width(dropped: dropped.count), accuracy: 0.5, "\(dropped)")
+        }
+    }
+
     func testTheCommandsRun() throws {
         let log = Log()
         let window = phone(log)
@@ -463,6 +514,9 @@ final class OfficeShellTests: XCTestCase {
         var selection: String?
         var strips = true
         var folded = false
+        /// Text editing begun after the shell shows, and whether it closes the panel's sheet.
+        var editing = false
+        var closesPanelOnEdit = true
         /// How many times a canvas was made.
         @ObservationIgnored var canvases = 0
         @ObservationIgnored var events: [String] = []
@@ -525,7 +579,8 @@ final class OfficeShellTests: XCTestCase {
                                  OfficeToolGroup(id: "insert", title: "Insert", symbol: "plus")],
                         action: OfficeShellAction(id: "play", title: "Play", symbol: "play", action: { log.events.append("action") },
                                                   menu: [OfficeMenuRow(id: "row", title: "Rename", symbol: "pencil") {}]),
-                        selectedGroup: $log.selection, isEditingText: editing, supportsWide: supportsWide,
+                        selectedGroup: $log.selection, isEditingText: editing || log.editing,
+                        closesPanelOnEdit: log.closesPanelOnEdit, supportsWide: supportsWide,
                         sideRailOverride: sideRail) {
                 if log.strips { slot("top") }
             } canvas: {

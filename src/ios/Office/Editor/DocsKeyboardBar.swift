@@ -1,7 +1,8 @@
+import SwiftUI
 import UIKit
 
 /// Docs' keyboard bar on phones (plan ruling 13), above the software keyboard while the WordCraft
-/// canvas has it: B I U S and Bullets, then the shell's cluster (`OfficeKeyboardCluster`): what the rail has no room for,
+/// canvas has it: B I U S and Bullets, then the shell's cluster (`OfficeKeyboardClusterView`): what the rail has no room for,
 /// and Hide Keyboard. Each formatting button runs the editor's command (`OfficeEditorModel.perform`), as the tool panel
 /// and the ribbon do.
 final class DocsKeyboardBar: UIToolbar {
@@ -10,21 +11,28 @@ final class DocsKeyboardBar: UIToolbar {
     private(set) var bulletButton: UIButton!
     /// B I U S and bullets, as one bar item.
     private(set) var formattingRow: UIStackView!
-    private var formattingItem: UIBarButtonItem!
     static let rowSpacing: CGFloat = 4
+    /// The row scrolls where the cluster leaves less room than it needs: the toolbar squeezed its first button away.
+    private let scroller = UIScrollView()
+    private var formattingItem: UIBarButtonItem!
+    private var rowWidth: NSLayoutConstraint!
+    /// What UIToolbar keeps on each side of its items, and between the row and the cluster.
+    private static let margin: CGFloat = 25, gap: CGFloat = 22
 
     /// The rail tools the keyboard covers (`DocsKeyboardBarTools`), in the bar meanwhile.
     var dropped: [OfficeShellRail.Tool] = [] {
         didSet { if dropped != oldValue { refresh() } }
     }
 
-    /// What the cluster's items were made for: they are a snapshot, made again when this changes.
+    /// What the cluster's buttons were made for: they are a snapshot, made again when this changes.
     private struct Cluster: Equatable {
         var dropped: [OfficeShellRail.Tool]
         var canUndo: Bool
         var canRedo: Bool
     }
     private var cluster: Cluster?
+    private var clusterView: OfficeKeyboardClusterView?
+    var clusterButtons: [UIButton] { clusterView?.buttons ?? [] }
 
     init(editor: OfficeEditorModel) {
         self.editor = editor
@@ -60,12 +68,50 @@ final class DocsKeyboardBar: UIToolbar {
         row.spacing = Self.rowSpacing
         row.alignment = .center
         formattingRow = row
-        formattingItem = UIBarButtonItem(customView: row)
+        row.translatesAutoresizingMaskIntoConstraints = false
+        scroller.showsHorizontalScrollIndicator = false
+        scroller.addSubview(row)
+        rowWidth = scroller.widthAnchor.constraint(equalToConstant: 0)
+        NSLayoutConstraint.activate([
+            rowWidth,
+            scroller.heightAnchor.constraint(equalTo: row.heightAnchor),
+            row.leadingAnchor.constraint(equalTo: scroller.contentLayoutGuide.leadingAnchor),
+            row.trailingAnchor.constraint(equalTo: scroller.contentLayoutGuide.trailingAnchor),
+            row.topAnchor.constraint(equalTo: scroller.contentLayoutGuide.topAnchor),
+            row.bottomAnchor.constraint(equalTo: scroller.contentLayoutGuide.bottomAnchor),
+        ])
+        formattingItem = UIBarButtonItem(customView: scroller)
         tintColor = UIColor(SenkoColor.ember)
+        addInteraction(UILargeContentViewerInteraction())
         refresh()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func layoutSubviews() {
+        fitRow()
+        super.layoutSubviews()
+    }
+
+    /// All of the row, else whole buttons and half of the next, so the row is seen to scroll.
+    private func fitRow() {
+        let room = bounds.width - safeAreaInsets.left - safeAreaInsets.right - 2 * Self.margin - Self.gap
+            - OfficeKeyboardClusterView.width(dropped: dropped.count)
+        var end: CGFloat = 0, cut: CGFloat = 0
+        for button in formattingRow.arrangedSubviews {
+            let start = end == 0 ? 0 : end + Self.rowSpacing
+            let width = button.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width
+            if start + width / 2 <= room { cut = start + width / 2 }
+            end = start + width
+        }
+        let width = end <= room ? end : cut
+        guard rowWidth.constant != width else { return }
+        rowWidth.constant = width
+        // Right to left the row starts at its right end.
+        if readingStartEdge(in: LayoutDirection(effectiveUserInterfaceLayoutDirection)) == .right {
+            scroller.contentOffset.x = end - width
+        }
+    }
 
     /// The command a trait button runs (plan ruling 8).
     static func command(for trait: OfficeEditorModel.Trait) -> OfficeCommand {
@@ -102,9 +148,13 @@ final class DocsKeyboardBar: UIToolbar {
         let next = Cluster(dropped: dropped, canUndo: commands.canUndo, canRedo: commands.canRedo)
         guard cluster != next else { return }
         cluster = next
-        items = [formattingItem, .flexibleSpace()] + OfficeKeyboardCluster.barButtonItems(dropped: dropped, commands: commands) {
-            [weak editor] in editor?.endEditing()
-        }
+        let view = OfficeKeyboardClusterView(dropped: dropped, commands: commands) { [weak editor] in editor?.endEditing() }
+        clusterView = view
+        let item = UIBarButtonItem(customView: view)
+        item.hidesSharedBackground = true
+        // The row first: the toolbar measures its items when they are set or its width changes.
+        fitRow()
+        items = [formattingItem, .flexibleSpace(), item]
     }
 
     func refresh() {

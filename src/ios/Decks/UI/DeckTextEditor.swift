@@ -272,7 +272,11 @@ struct DeckNativeText: UIViewRepresentable {
         /// only without one (ruling 13), and the same bar comes back when it is detached.
         func hardwareKeyboard(attached: Bool) {
             guard let view else { return }
-            let accessory: UIView? = attached ? nil : bar
+            // Ruling 13: a hardware keyboard's keys and this sheet's More menu do the bar's work, and the rail the sheet covers
+            // on Duo is back when it closes, so nothing keeps the bar.
+            let shows = OfficeShellRules.showsKeyboardBar(isEditingText: true, softwareKeyboardUp: !attached, dropped: [],
+                                                          hasAppTools: false)
+            let accessory: UIView? = shows ? bar : nil
             guard view.inputAccessoryView !== accessory else { return }
             view.inputAccessoryView = accessory
             // Not inside updateUIView: a reload there makes the hosting view render mid-update (CodeTextView.showsKeyboardBar).

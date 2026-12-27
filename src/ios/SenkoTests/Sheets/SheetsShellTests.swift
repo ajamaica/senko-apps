@@ -19,10 +19,12 @@ final class SheetsShellTests: XCTestCase {
     override func setUp() async throws {
         try requireEnglishStrings()
         hosting = SlidesHosting()
+        OfficeHardwareKeyboard.testValue = false
         try FileManager.default.createDirectory(at: OfficeEnvironment.documentsURL, withIntermediateDirectories: true)
     }
 
     override func tearDown() async throws {
+        OfficeHardwareKeyboard.testValue = nil
         for model in models { await model.close(discarding: true) }
         models = []
         await hosting.tearDown()
@@ -226,7 +228,21 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: model.url.path))
     }
 
-    // Export, Print and Copy while Ask Senko holds the sheet: a note says why nothing happens.
+    // Share, Export, Print and Copy while Ask Senko holds the sheet: a note says why nothing happens.
+
+    func testShareSaysSenkoIsWorking() async throws {
+        let model = try await open()
+        XCTAssertTrue(model.holdForAsk(self))
+        SenkoPassingNote.show("Other", systemImage: "info.circle")
+        var shared = 0
+        let menu = menu(model, share: { shared += 1 })
+        menu.share?()
+        XCTAssertEqual(SenkoPassingNote.currentText, OfficeEditorModel.askBusyMessage)
+        XCTAssertEqual(shared, 0)
+        model.releaseAsk(self)
+        menu.share?()
+        XCTAssertEqual(shared, 1, "and once Senko is done it shares")
+    }
 
     func testExportSaysSenkoIsWorking() async throws {
         let model = try await open()
@@ -357,6 +373,32 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertEqual(model.selection.a1, "A1", "the selection stays")
         await model.lane.idle()
         XCTAssertEqual(model.selectedInput, "=1+2", "the edit is kept")
+    }
+
+    /// With a hardware keyboard there is no strip with only Hide Keyboard under the grid, on a phone or on a wide window.
+    func testAHardwareKeyboardLeavesNoEmptyBar() async throws {
+        OfficeHardwareKeyboard.testValue = true
+        for (size, sizeClass) in [(CGSize(width: 390, height: 844), UserInterfaceSizeClass.compact),
+                                  (CGSize(width: 1000, height: 800), .regular)] {
+            let model = try await open()
+            let window = try await host(model, size: size, sizeClass: sizeClass)
+            model.beginEditing(typing: "1")
+            try await wait(window, "the edit") { shows("sheets.formula.field", window) }
+            XCTAssertFalse(shows("office.keyboard.hide", window), "\(size)")
+            window.isHidden = true
+        }
+    }
+
+    /// Find works beside the panel's sheet: focusing its field leaves the panel open, as only a cell's edit closes it.
+    func testTheFindFieldLeavesThePanelOpen() async throws {
+        let model = try await open()
+        let window = try await host(model)
+        model.openGroup = "format"
+        try await wait(window, "the Format panel") { shows("sheets.format.sheet", window) }
+        model.openFind()
+        try await wait(window, "the find field is edited") { !shows("office.dock.format", window) }
+        XCTAssertEqual(model.openGroup, "format")
+        model.closeFind()
     }
 
     /// The panel is a sheet, and so is the size field: the panel goes first, then the field shows.

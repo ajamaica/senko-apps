@@ -14,7 +14,7 @@ final class OfficeSheetsUITests: XCTestCase {
 
     @MainActor
     private func launch(_ app: XCUIApplication, seed: [String] = []) {
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3",
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3", "-officeHardwareKeyboard", "NO",
                                 "-permissionWelcomeCompletedV2", "YES",
                                 "-officeDocumentsTestFolder", "office-uitest-\(UUID().uuidString)"]
         if !seed.isEmpty {

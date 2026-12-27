@@ -706,7 +706,7 @@ final class OfficeSlidesUITests: XCTestCase {
     @MainActor
     func testTheNotesFieldKeepsAskInReach() throws {
         try XCTSkipIf(isPad, "phones: the keyboard covers the dock and Duo's rail")
-        let app = openNewPresentation(["-slidesAskFake", "YES"])
+        let app = openNewPresentation(["-slidesAskFake", "YES", "-officeHardwareKeyboard", "NO"])
         app.openOfficeDocumentMenu()
         app.menuRow("notes").tap()
         let notes = app.descendants(matching: .any)["slides.notes"].firstMatch

@@ -214,10 +214,6 @@ struct OfficeEditorView: View {
                 model.wordcraftCanvas?.showsKeyboardBar = chrome.showsKeyboardBar
             }
             .onChange(of: panelIsSide, initial: true) { _, side in model.panelIsSide = side }
-            .onChange(of: editingText && !panelIsSide) { _, covered in
-                // The tool panel's sheet would be under the keyboard; beside the page the panel stays.
-                if covered { model.openGroup = nil }
-            }
             .onChange(of: model.openGroup) { group, open in
                 // Into the page view with the panel open: the ribbon has replaced it, on the same tools.
                 if open == nil, pageMode, let group { ribbonTab = OfficeRibbon.Tab(group: group) }
@@ -319,9 +315,8 @@ struct OfficeEditorView: View {
         } canvas: {
             canvas
         } bottomStrip: {
-            if findFocused || replacementFocused {
-                DocsFindKeyboardBar(commands: model.shellCommands(close: done), always: chrome.showsKeyboardBar, hide: endFindEditing)
-            }
+            DocsFindKeyboardBar(commands: model.shellCommands(close: done), isEditing: findFocused || replacementFocused,
+                                softwareKeyboardUp: !hardwareKeyboard.attached, hide: endFindEditing)
         } ribbon: {
             OfficeRibbon(model: model, tab: $ribbonTab)
         } panel: { group in
@@ -352,6 +347,7 @@ struct OfficeEditorView: View {
             .ignoresSafeArea(.keyboard, edges: .bottom)
             .ignoresSafeArea(.container, edges: .bottom)
             .background(Color(OfficeChrome.chromeSurround))
+            .modifier(OfficeCanvasUnderAsk(covered: model.askOpen && askSideWidth == 0))
             .modifier(OfficeShellLayoutReader(layout: $layout))
             .modifier(OfficeShellPanelGate(wanted: presents, open: $panelGone))
             .modifier(DocsKeyboardBarTools(bar: model.keyboardBar))

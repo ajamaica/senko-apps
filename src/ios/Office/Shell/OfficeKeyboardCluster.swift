@@ -10,39 +10,67 @@ enum OfficeKeyboardCluster {
         let inRailOrder = OfficeShellRail.Tool.allCases.filter(dropped.contains)
         return inRailOrder.filter { $0 == .ask } + inRailOrder.filter { $0 != .ask }
     }
+}
 
-    /// The cluster for the UIKit input accessory bars (Docs, Slides). The items take `commands` as they are now: the
-    /// bar makes new ones when the dropped tools, `canUndo` or `canRedo` change.
-    @MainActor static func barButtonItems(dropped: [OfficeShellRail.Tool], commands: OfficeShellCommands,
-                                          hide: @escaping () -> Void) -> [UIBarButtonItem] {
-        items(dropped: dropped).map { tool in
+/// The cluster in the UIKit input accessory bars (Docs, Slides): its buttons side by side in one view, for one bar item. A
+/// UIToolbar pads every item, so four of their own would leave the app's buttons too little room on Duo. The buttons take
+/// `commands` as they are now: the bar makes a new view when the dropped tools, `canUndo` or `canRedo` change.
+final class OfficeKeyboardClusterView: UIView {
+    /// The dropped tools in the bar's order, then Hide Keyboard.
+    let buttons: [UIButton]
+
+    /// The view's width with `dropped` tools before Hide Keyboard.
+    static func width(dropped: Int) -> CGFloat { CGFloat(dropped + 1) * OfficeShellMetrics.keyboardTool }
+
+    init(dropped: [OfficeShellRail.Tool], commands: OfficeShellCommands, hide: @escaping () -> Void) {
+        buttons = OfficeKeyboardCluster.items(dropped: dropped).map { tool in
             switch tool {
             case .ask:
-                item("ask", AppLocalized("Ask Senko"), SenkoMark.uiImage(size: .control), tint: SenkoColor.ember,
-                     action: commands.ask)
+                Self.button("ask", AppLocalized("Ask Senko"), SenkoMark.uiImage(size: .control), tint: SenkoColor.ember,
+                            action: commands.ask)
             case .undo:
-                item("undo", AppLocalized("Undo"), UIImage(systemName: "arrow.uturn.backward"),
-                     enabled: commands.canUndo, action: commands.undo)
+                Self.button("undo", AppLocalized("Undo"), UIImage(systemName: "arrow.uturn.backward"),
+                            enabled: commands.canUndo, action: commands.undo)
             case .redo:
-                item("redo", AppLocalized("Redo"), UIImage(systemName: "arrow.uturn.forward"),
-                     enabled: commands.canRedo, action: commands.redo)
+                Self.button("redo", AppLocalized("Redo"), UIImage(systemName: "arrow.uturn.forward"),
+                            enabled: commands.canRedo, action: commands.redo)
             }
-        } + [item("hide", AppLocalized("Hide Keyboard"), UIImage(systemName: "keyboard.chevron.compact.down"),
-                  action: hide)]
+        } + [Self.button("hide", AppLocalized("Hide Keyboard"), UIImage(systemName: "keyboard.chevron.compact.down"), action: hide)]
+        super.init(frame: CGRect(x: 0, y: 0, width: Self.width(dropped: dropped.count), height: OfficeShellMetrics.keyboardTool))
+        let row = UIStackView(arrangedSubviews: buttons)
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: leadingAnchor), row.trailingAnchor.constraint(equalTo: trailingAnchor),
+            row.topAnchor.constraint(equalTo: topAnchor), row.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
     }
 
-    /// A plain bar item on the bar's own surface (no glass), as the Slides bar's Hide Keyboard.
-    @MainActor private static func item(_ name: String, _ title: String, _ image: UIImage?, tint: Color = SenkoColor.ink,
-                                        enabled: Bool = true, action: @escaping () -> Void) -> UIBarButtonItem {
-        let item = UIBarButtonItem(image: image, primaryAction: UIAction { _ in action() })
-        item.title = title
-        item.accessibilityLabel = title
-        item.accessibilityIdentifier = "office.keyboard." + name
-        item.largeContentSizeImage = image
-        item.hidesSharedBackground = true
-        item.tintColor = UIColor(tint)
-        item.isEnabled = enabled
-        return item
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Plain ink on the bar's own surface, the secondary ink while it is off. The glyph keeps its size at large text, when a
+    /// long press shows the button in the large content viewer.
+    private static func button(_ name: String, _ title: String, _ image: UIImage?, tint: Color = SenkoColor.ink,
+                               enabled: Bool = true, action: @escaping () -> Void) -> UIButton {
+        var look = UIButton.Configuration.plain()
+        look.image = image
+        look.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: SenkoIconSize.control, weight: .medium)
+        look.baseForegroundColor = UIColor(enabled ? tint : SenkoColor.secondary)
+        look.contentInsets = .zero
+        let button = UIButton(configuration: look, primaryAction: UIAction { _ in action() })
+        button.isEnabled = enabled
+        button.accessibilityLabel = title
+        button.accessibilityIdentifier = "office.keyboard." + name
+        button.isPointerInteractionEnabled = true
+        button.showsLargeContentViewer = true
+        button.largeContentTitle = title
+        button.largeContentImage = image
+        button.scalesLargeContentImage = true
+        NSLayoutConstraint.activate([
+            button.widthAnchor.constraint(equalToConstant: OfficeShellMetrics.keyboardTool),
+            button.heightAnchor.constraint(equalToConstant: OfficeShellMetrics.keyboardTool),
+        ])
+        return button
     }
 }
 
