@@ -185,4 +185,59 @@ final class SenkoMicroMotionTests: XCTestCase {
         entrance.markPlayed()
         XCTAssertTrue(entrance.hasPlayed)
     }
+
+    // MARK: Settle
+
+    func testASlowReleaseRestsAtTheNearestStop() {
+        XCTAssertEqual(SenkoSettle.target(position: 100, velocity: 0, stops: [0, 300]), 0)
+    }
+
+    func testAFlickCarriesToTheStopItIsHeadingFor() {
+        XCTAssertEqual(SenkoSettle.target(position: 100, velocity: 400, stops: [0, 300]), 300)
+    }
+
+    func testATieGoesToTheLowerStopInAnyOrder() {
+        XCTAssertEqual(SenkoSettle.target(position: 150, velocity: 0, stops: [0, 300]), 0)
+        XCTAssertEqual(SenkoSettle.target(position: 150, velocity: 0, stops: [300, 0, 300, 0]), 0)
+    }
+
+    func testWithNoStopsTheSurfaceStaysWhereItIs() {
+        XCTAssertEqual(SenkoSettle.target(position: 50, velocity: 0, stops: []), 50)
+        XCTAssertEqual(SenkoSettle.target(position: 50, velocity: 900, stops: []), 50)
+    }
+
+    func testTheOnlyStopAlwaysWins() {
+        XCTAssertEqual(SenkoSettle.target(position: 50, velocity: 900, stops: [70]), 70)
+    }
+
+    func testAVelocityThatIsNotANumberCountsAsStill() {
+        for velocity in [CGFloat.nan, .infinity, -.infinity] {
+            XCTAssertEqual(SenkoSettle.target(position: 200, velocity: velocity, stops: [0, 300]), 300, "\(velocity)")
+            XCTAssertEqual(SenkoSettle.target(position: 50, velocity: velocity, stops: [0, 300]), 0, "\(velocity)")
+        }
+    }
+
+    func testADragPastAnEndIsResisted() {
+        XCTAssertEqual(SenkoSettle.resisted(-10, in: 0...300), -3, accuracy: 1e-9)
+        XCTAssertEqual(SenkoSettle.resisted(310, in: 0...300), 303, accuracy: 1e-9)
+        XCTAssertEqual(SenkoSettle.resisted(120, in: 0...300), 120)
+    }
+
+    func testTheSettleSpringStartsAtTheReleaseVelocityRelativeToTheDistance() {
+        XCTAssertEqual(SenkoSettle.animation(velocity: 500, distance: 250, reduceMotion: false),
+                       SenkoSettle.animation(velocity: 2, distance: 1, reduceMotion: false))
+        XCTAssertNotEqual(SenkoSettle.animation(velocity: 500, distance: 250, reduceMotion: false),
+                          SenkoSettle.animation(velocity: 0, distance: 250, reduceMotion: false))
+    }
+
+    func testASettleWithNowhereToGoHasNoStartingVelocity() {
+        let still = SenkoSettle.animation(velocity: 0, distance: 1, reduceMotion: false)
+        XCTAssertNotNil(still)
+        XCTAssertEqual(SenkoSettle.animation(velocity: 500, distance: 0, reduceMotion: false), still)
+        XCTAssertEqual(SenkoSettle.animation(velocity: .nan, distance: 100, reduceMotion: false), still)
+    }
+
+    func testReduceMotionLandsASettleAtOnce() {
+        XCTAssertNil(SenkoSettle.animation(velocity: 500, distance: 100, reduceMotion: true))
+    }
 }

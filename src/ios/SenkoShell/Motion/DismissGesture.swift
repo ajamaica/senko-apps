@@ -10,9 +10,6 @@ enum DismissGesture {
         case small
     }
 
-    /// Seconds of release velocity carried forward to find where a flick would land.
-    static let projectionTime: CGFloat = 0.2
-
     /// Travel in the dismiss direction at which letting go dismisses.
     static func distance(for surface: Surface) -> CGFloat {
         switch surface {
@@ -34,6 +31,6 @@ enum DismissGesture {
     static func shouldDismiss(translation: CGFloat, velocity: CGFloat = 0, surface: Surface = .fullScreen) -> Bool {
         guard translation > 0 else { return false }
         if isArmed(translation: translation, surface: surface) { return true }
-        return translation + velocity * projectionTime >= flickDistance(for: surface)
+        return translation + velocity * SenkoSettle.projectionTime >= flickDistance(for: surface)
     }
 }

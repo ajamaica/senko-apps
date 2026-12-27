@@ -1,7 +1,9 @@
 package com.usesenko.app.ui.theme
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.SnapSpec
 import androidx.compose.ui.geometry.Offset
+import com.usesenko.app.ui.chat.ManualFrameClock
 import com.usesenko.app.ui.components.SenkoCheckDraw
 import com.usesenko.app.ui.components.SenkoGlyphLayer
 import com.usesenko.app.ui.components.SenkoGlyphSwapStyle
@@ -11,6 +13,10 @@ import com.usesenko.app.ui.components.checkDraw
 import com.usesenko.app.ui.components.layers
 import com.usesenko.app.ui.components.roll
 import com.usesenko.app.ui.components.senkoCheckPoints
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -194,5 +200,77 @@ class SenkoMicroMotionTest {
         assertEquals(225, SenkoMotion.staggerDelay(6))
         assertEquals(225, SenkoMotion.staggerDelay(40))
         assertEquals(0, SenkoMotion.staggerDelay(-3))
+    }
+
+    // Settle
+
+    @Test
+    fun aSlowReleaseRestsAtTheNearestStop() {
+        assertEquals(0f, SenkoSettle.target(100f, 0f, listOf(0f, 300f)), 0f)
+    }
+
+    @Test
+    fun aFlickCarriesToTheStopItIsHeadingFor() {
+        assertEquals(300f, SenkoSettle.target(100f, 400f, listOf(0f, 300f)), 0f)
+    }
+
+    @Test
+    fun aTieGoesToTheLowerStopInAnyOrder() {
+        assertEquals(0f, SenkoSettle.target(150f, 0f, listOf(0f, 300f)), 0f)
+        assertEquals(0f, SenkoSettle.target(150f, 0f, listOf(300f, 0f, 300f, 0f)), 0f)
+    }
+
+    @Test
+    fun withNoStopsTheSurfaceStaysWhereItIs() {
+        assertEquals(50f, SenkoSettle.target(50f, 0f, emptyList()), 0f)
+        assertEquals(50f, SenkoSettle.target(50f, 900f, emptyList()), 0f)
+    }
+
+    @Test
+    fun theOnlyStopAlwaysWins() {
+        assertEquals(70f, SenkoSettle.target(50f, 900f, listOf(70f)), 0f)
+    }
+
+    @Test
+    fun aVelocityThatIsNotANumberCountsAsStill() {
+        for (velocity in listOf(Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)) {
+            assertEquals(300f, SenkoSettle.target(200f, velocity, listOf(0f, 300f)), 0f)
+            assertEquals(0f, SenkoSettle.target(50f, velocity, listOf(0f, 300f)), 0f)
+        }
+    }
+
+    @Test
+    fun aDragPastAnEndIsResisted() {
+        assertEquals(-3f, SenkoSettle.resisted(-10f, 0f, 300f), 0.001f)
+        assertEquals(303f, SenkoSettle.resisted(310f, 0f, 300f), 0.001f)
+        assertEquals(120f, SenkoSettle.resisted(120f, 0f, 300f), 0f)
+    }
+
+    @Test
+    fun reducedMotionLandsASettleWithoutWaitingForAFrame() = runTest {
+        val value = Animatable(100f)
+        // No frame clock here, so anything that animated would fail.
+        value.senkoSettleTo(target = 300f, velocity = 500f, reduceMotion = true)
+        assertEquals(300f, value.value, 0f)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun aSettleSpringsToTheTargetFromTheReleaseVelocity() = runTest {
+        val clock = ManualFrameClock()
+        val value = Animatable(100f)
+        val settling = launch(clock) { value.senkoSettleTo(target = 300f, velocity = 500f, reduceMotion = false) }
+        runCurrent()
+        var frames = 0
+        var early = 0f
+        while (settling.isActive && frames < 300) {
+            clock.frame(frames * 16_000_000L)
+            runCurrent()
+            if (frames == 1) early = value.value
+            frames++
+        }
+        assertTrue("moves over several frames, was $early", early > 100f && early < 300f)
+        assertTrue(settling.isCompleted)
+        assertEquals(300f, value.value, 0f)
     }
 }
