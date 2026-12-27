@@ -2430,9 +2430,10 @@ class StyleComponentTest {
     private var confirmation: SenkoConfirmationState? = null
 
     /** A "Copy" button tagged `copy` that confirms when tapped. */
-    private fun copyButton(reduceMotion: Boolean = false, durationMillis: Long = SenkoMotion.TOAST_SHORT.toLong(), loading: androidx.compose.runtime.State<Boolean>? = null) = themed {
+    private fun copyButton(reduceMotion: Boolean = false, durationMillis: Long = SenkoMotion.TOAST_SHORT.toLong(), loading: androidx.compose.runtime.State<Boolean>? = null, now: (() -> Long)? = null) = themed {
         CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
-            val copied = rememberSenkoConfirmation("Copied", durationMillis)
+            val copied = if (now == null) rememberSenkoConfirmation("Copied", durationMillis)
+            else rememberSenkoConfirmation("Copied", durationMillis, now)
             confirmation = copied
             SenkoActionButton("Copy", Icons.Outlined.Add, { clicks++; copied.confirm() }, modifier = Modifier.testTag("copy"),
                 loading = loading?.value == true, confirmation = copied)
@@ -2512,21 +2513,18 @@ class StyleComponentTest {
     }
 
     @Test fun aSecondConfirmationWhileShowingDoesNotRestart() {
-        // Long enough that a slow host cannot use it up in real time between the two taps.
-        val duration = 8_000L
         compose.mainClock.autoAdvance = false
-        copyButton(durationMillis = duration)
+        copyButton(now = { compose.mainClock.currentTime })
         val width = copyNode().fetchSemanticsNode().size.width
+        val first = compose.mainClock.currentTime
         copyNode().performClick()
-        compose.mainClock.advanceTimeBy(duration / 2)
+        compose.mainClock.advanceTimeBy(800L)
         copyNode().assertTextEquals("Copied")
         copyNode().performClick()
         assertEquals("the second tap still runs", 2, clicks)
-        compose.mainClock.advanceTimeBy(duration / 2 + SenkoMotion.STANDARD + 64L)
+        compose.mainClock.advanceTimeBy(first + SenkoMotion.TOAST_SHORT + SenkoMotion.STANDARD + 64L - compose.mainClock.currentTime)
         copyNode().assertTextEquals("Copy")
         assertEquals(width, copyNode().fetchSemanticsNode().size.width)
-        compose.mainClock.advanceTimeBy(duration)
-        copyNode().assertTextEquals("Copy")
     }
 
     @Test fun confirmedActionButtonStillRunsItsClick() {
@@ -2542,12 +2540,14 @@ class StyleComponentTest {
     @Test fun confirmedWordIsAPoliteLiveRegion() {
         compose.mainClock.autoAdvance = false
         copyButton()
-        assertLiveRegion(copyNode(), false)
+        // The button's own node, not what it merges from its children.
+        fun node() = compose.onNodeWithTag("copy", useUnmergedTree = true)
+        assertLiveRegion(node(), false)
         copyNode().performClick()
         compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
-        assertLiveRegion(copyNode(), true)
+        assertLiveRegion(node(), true)
         compose.mainClock.advanceTimeBy(SenkoMotion.TOAST_SHORT + 64L)
-        assertLiveRegion(copyNode(), false)
+        assertLiveRegion(node(), false)
     }
 
     @Test fun loadingWinsOverConfirmed() {

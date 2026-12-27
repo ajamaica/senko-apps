@@ -36,7 +36,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoRadius
@@ -98,6 +101,7 @@ fun SenkoActionButton(
     val forward = arrangement == SenkoActionArrangement.Forward
     val narrow = dense && size == SenkoActionSize.Compact
     val gap = if (narrow) SenkoSpace.s6 else SenkoSpace.s8
+    val confirmed = confirmation?.showing == true && !loading
     SenkoActionCapsule(
         onClick, kind, size, enabled, loading, modifier,
         visualModifier = when {
@@ -108,6 +112,7 @@ fun SenkoActionButton(
         narrow = narrow,
         bodyLabel = bodyLabel,
         onClickLabel = onClickLabel,
+        announces = confirmed,
     ) {
         val content = if (emberLabel && kind == SenkoActionKind.Secondary) MaterialTheme.colorScheme.primary else LocalContentColor.current
         val lines = if (singleLine) 1 else Int.MAX_VALUE
@@ -128,7 +133,7 @@ fun SenkoActionButton(
             }
         }
         if (confirmation == null) face(label, icon, loading, true)
-        else SenkoConfirmationSwap(confirmation.showing && !loading) { isConfirmation, shown, layer ->
+        else SenkoConfirmationSwap(confirmed) { isConfirmation, shown, layer ->
             // Forward keeps both labels across the button, so the shorter one still ends at the far side.
             Row(if (forward) layer.fillMaxWidth() else layer, horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically) {
@@ -151,6 +156,7 @@ private fun SenkoActionCapsule(
     narrow: Boolean,
     bodyLabel: Boolean = false,
     onClickLabel: String? = null,
+    announces: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -171,7 +177,9 @@ private fun SenkoActionCapsule(
     val presses = remember { MutableInteractionSource() }
     Box(
         modifier.heightIn(min = SenkoControl.hitArea).defaultMinSize(minWidth = SenkoControl.hitArea)
-            .clickable(presses, indication = null, enabled = enabled && !loading, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick),
+            .clickable(presses, indication = null, enabled = enabled && !loading, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+            // The confirmation word, read out while it shows.
+            .then(if (announces) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Row(
