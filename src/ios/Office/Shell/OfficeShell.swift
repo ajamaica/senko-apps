@@ -29,6 +29,8 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
 
     @Environment(\.windowSize) private var windowSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// The side rail is on the physical right in right-to-left too.
+    @Environment(\.layoutDirection) private var layoutDirection
     @State private var sideRail = WindowMetrics.hasSideRail()
     @State private var keyboardTop = OfficeKeyboardTop()
     /// How the Document menu is presented, fixed while it is open.
@@ -121,6 +123,13 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
                     Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular).accessibilityHidden(true)
                     toolPanel.frame(width: OfficeLayout.sidePanelWidth)
                 }
+            }
+        }
+        // Over the content, so nothing moves for it.
+        .overlay(alignment: layoutDirection == .rightToLeft ? .leading : .trailing) {
+            if layout == .folded {
+                Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular)
+                    .accessibilityHidden(true).allowsHitTesting(false)
             }
         }
         // Ask Senko's panel rides up on its own keyboard: nothing under it moves.

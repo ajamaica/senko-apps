@@ -1138,7 +1138,7 @@ Wide (Duo unfolded, iPad):
 | Layout | Form |
 | --- | --- |
 | Phone | One 48 row: ✕, the title (`.bar`), Undo, Redo, Ask Senko. There is no navigation bar above it. |
-| Folded | The side rail holds ✕ in its own circle, then Undo, Redo, Ask Senko. The title is one 44 line (`.line`), leading-aligned. No ⋯ and no Share in the rail. |
+| Folded | The side rail holds ✕ in its own circle, then Undo, Redo, Ask Senko. The title is one 44 line (`.line`), leading-aligned. No ⋯ and no Share in the rail. A hairline (`line`, `border.regular`) separates the content from the rail, from the title line to the bottom of the dock. |
 | Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one (Slides' Play). The ribbon follows, with the Ask Senko pill at the end of its tab row. No ⋯, no Share, no Find button. On iPad, where the screen opts in with `opensInWindow`, ✕ is joined with "Open in new window" (`SenkoJoinedControl`) at the bar's leading end, in its own capsule. |
 
 - Close is ✕, labelled "Close", in all three apps and all layouts. There is no ✓ "Done" form. A failed save still

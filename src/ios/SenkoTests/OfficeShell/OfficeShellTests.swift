@@ -99,6 +99,28 @@ final class OfficeShellTests: XCTestCase {
         XCTAssertEqual(try frame("office.close", in: window).midX, WindowMetrics.sideRailSlot(window).midX, accuracy: 1)
     }
 
+    /// A hairline between the content and the rail, from the title line to the end of the dock, on the rail's side in
+    /// right-to-left too and with the keyboard up; it takes no width. Phones and the wide layout have none.
+    func testOnlyFoldedHasAHairlineAtTheRail() throws {
+        for window in [folded(), folded(direction: .rightToLeft)] {
+            let edge = window.bounds.width - window.safeAreaInsets.right
+            XCTAssertEqual(try frame("canvas", in: window).maxX, edge, accuracy: 0.5)
+            let dock = try frame("office.dock.format", in: window)
+            let title = try frame("office.title", in: window)
+            for y in [title.minY + 2, title.midY, try frame("canvas", in: window).midY, dock.midY, dock.maxY - 2] {
+                XCTAssertTrue(isLine(in: window, x: edge - SenkoBorder.regular / 2, y: y), "y \(y)")
+                XCTAssertFalse(isLine(in: window, x: edge - 4, y: y), "only the hairline, y \(y)")
+            }
+        }
+        let editing = folded(editing: true)
+        let edge = editing.bounds.width - editing.safeAreaInsets.right
+        XCTAssertTrue(isLine(in: editing, x: edge - SenkoBorder.regular / 2, y: try frame("canvas", in: editing).midY))
+        for window in [phone(), wide()] {
+            let canvas = try frame("canvas", in: window)
+            XCTAssertFalse(isLine(in: window, x: canvas.maxX - SenkoBorder.regular / 2, y: canvas.midY))
+        }
+    }
+
     /// What the keyboard covers leaves the rail and reaches the slots, Ask Senko and then Redo first.
     func testTheKeyboardDropsRailToolsIntoTheSlots() throws {
         let window = folded(editing: true)
@@ -284,6 +306,23 @@ final class OfficeShellTests: XCTestCase {
     #endif
 
     // MARK: Helpers
+
+    /// Whether the pixel at the point has the hairlines' colour.
+    private func isLine(in window: UIWindow, x: CGFloat, y: CGFloat) -> Bool {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let scale = image.scale
+        guard let cropped = image.cgImage?.cropping(to: CGRect(x: floor(x * scale), y: floor(y * scale), width: 1, height: 1)),
+              let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        context.draw(cropped, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        var (red, green, blue): (CGFloat, CGFloat, CGFloat) = (0, 0, 0)
+        UIColor(SenkoColor.line).resolvedColor(with: window.traitCollection).getRed(&red, green: &green, blue: &blue, alpha: nil)
+        return zip(pixel, [red, green, blue]).allSatisfy { abs(CGFloat($0) - $1 * 255) <= 4 }
+    }
 
     private static let barItems = ["office.close", "office.title", "office.undo", "office.redo", "office.ask"]
 
