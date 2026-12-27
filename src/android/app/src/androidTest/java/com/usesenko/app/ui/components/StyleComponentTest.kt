@@ -485,7 +485,9 @@ class StyleComponentTest {
         shownPassingNote(reduceMotion = false, durationMillis = duration)
         compose.mainClock.advanceTimeBy(duration - 100)
         compose.onNodeWithTag("senko-passing-note").assertExists()
-        compose.mainClock.advanceTimeBy(100 + SenkoMotion.exitOf(SenkoMotion.STANDARD) + 32L)
+        compose.mainClock.advanceTimeBy(100 + SenkoMotion.QUICK / 2L)
+        compose.onNodeWithTag("senko-passing-note").assertExists()
+        compose.mainClock.advanceTimeBy(SenkoMotion.exitOf(SenkoMotion.STANDARD) + 32L - SenkoMotion.QUICK / 2L)
         compose.onNodeWithTag("senko-passing-note").assertDoesNotExist()
     }
 
@@ -2063,6 +2065,7 @@ class StyleComponentTest {
         for (tag in tags) {
             val (rest, pressed) = restingAndPressedWidth(tag)
             assertEquals("$tag pressed, from $rest px", rest * SenkoMotion.PRESS_SCALE, pressed.toFloat(), 1f)
+            assertTrue("$tag is narrower pressed: $pressed px, from $rest px", pressed < rest)
         }
     }
 
