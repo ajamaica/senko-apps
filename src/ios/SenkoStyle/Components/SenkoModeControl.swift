@@ -18,7 +18,7 @@ struct SenkoModeControl<Value: Hashable>: View {
     let modes: [SenkoMode<Value>]
     @Binding var selection: Value
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     /// The selection pill slides between modes instead of jumping.
     @Namespace private var pill
     /// Where the pill is drawn; nil follows `selection`.

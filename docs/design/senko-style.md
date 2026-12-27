@@ -267,18 +267,21 @@ curves and springs, and a hand-written press scale, outside the style files. Eve
 bounces or overshoots for effect, and never delays the next tap: a control takes input while it animates. Horizontal
 movement mirrors in right-to-left; vertical movement does not. "Reduce Motion" below also means Android's Remove
 animations. The patterns move and fade what is drawn, so a component's size at rest does not change. "Helper only"
-marks a pattern whose helper is ready but which no component uses yet.
+marks a helper that is ready but which no component uses yet, on both platforms or on the one named.
 
 ### Feedback
 
 #### Press
 - **Use for:** a control or tappable card while a finger is on it.
 - **What moves:** it dims to `opacity.pressed` and scales to `motion.press.scale` while held. **Token:** `motion.quick`.
-  Android keeps the ripple, which already marks the press, so it does not dim unless asked.
+  Android keeps the ripple, which already marks the press, so it does not dim unless asked. On iOS a control whose
+  fill turns `raised` while held (a secondary action, `SenkoChipButtonStyle`) only shrinks.
 - **Reduce Motion:** it dims (where it dims) and does not scale.
-- **iOS:** `.senkoPress(configuration.isPressed, dims: true)` in a `ButtonStyle`. **Android:**
-  `Modifier.senkoPress(interactionSource, dims = false)`, before the clip and background. Helper only; not yet used by a
-  component. `SenkoEntryButtonStyle` has the same look written out.
+- **iOS:** `.senkoPress(configuration.isPressed, dims: true)` in a `ButtonStyle`, or
+  `.buttonStyle(SenkoPressButtonStyle())` for a button whose label draws its whole face. Used by `SenkoActionButton`,
+  `SenkoCircleButton` (and so `SenkoCloseButton`), `SenkoChip`, `SenkoChipButtonStyle` and `SenkoEntryButtonStyle`.
+  **Android:** `Modifier.senkoPress(interactionSource, dims = false)`, before the clip and background. Helper only on
+  Android.
 - **Not for:** list rows, menu rows, `SenkoIconButton` (scaling a bare 18 glyph reads as a flicker) or anything inside
   system chrome.
 
@@ -288,8 +291,9 @@ marks a pattern whose helper is ready but which no component uses yet.
   `motion.quick` for the fade, `motion.standard` for the scale.
 - **Reduce Motion:** a cross-fade only. On Android the system's Remove animations setting lands it at once.
 - **iOS:** `SenkoGlyphSwap(isOn:, style: .toggle) { off } on: { on }`. **Android:** `SenkoGlyphSwap(on, style =
-  SenkoGlyphSwapStyle.Toggle, off = { … }, onGlyph = { … })`. The caller's control names the state. Helper only; not yet
-  used by a component.
+  SenkoGlyphSwapStyle.Toggle, off = { … }, onGlyph = { … })`. The caller's control names the state. On iOS the
+  symbol forms of `SenkoIconButton` use it for the selected glyph; the drawn-glyph form does not. Helper only on
+  Android.
 - **Not for:** two different actions (Glyph replace). The colours stay the component's: `ink` on `raised`, or its tone.
 
 #### Check mark draws
@@ -298,7 +302,8 @@ marks a pattern whose helper is ready but which no component uses yet.
   `motion.standard`, after a `motion.quick` delay.
 - **Reduce Motion:** it appears at once.
 - **iOS:** `SenkoDrawnCheck(isOn:, size:, color:)`. **Android:** `SenkoDrawnCheck(checked, modifier, size, color)`. It is
-  decoration: the row states the selection. Helper only; not yet used by a component.
+  decoration: the row states the selection. On iOS `SenkoChoiceRow` draws it. Helper only on Android, where the row's
+  check appears at once.
 - **Not for:** `SenkoCheckbox`, the platform check box, which draws its own check.
 
 #### Confirm in place
@@ -309,10 +314,10 @@ marks a pattern whose helper is ready but which no component uses yet.
 - **Reduce Motion:** it fades and does not move.
 - **iOS:** `.senkoConfirms("Copied", count: copies)` on a button with `.buttonStyle(.senko(…))` or on a
   `SenkoIconButton`; raise the count when the action has happened. The word is a `LocalizedStringResource`, a plain
-  phrase with no values in it (a debug build asserts on a format specifier), looked up in the app's language. A rise while the
-  word shows is ignored and the button stays enabled; loading wins over it. A label style that hides icons shows the
-  word only. The `SenkoIconButton` form that draws its own glyph does not confirm. **Android:** a confirmed state of
-  `SenkoActionButton` and `SenkoIconButton`; not in either component yet.
+  phrase with no values in it (a debug build asserts on a format specifier), looked up in the app's language. A rise
+  while the word shows is ignored and the button stays enabled; loading wins over it. A label style that hides icons
+  shows the word only. The `SenkoIconButton` form that draws its own glyph does not confirm. **Android:** a confirmed
+  state of `SenkoActionButton` and `SenkoIconButton`; not in either component yet.
 - **Not for:** an action from a menu or from a control that goes away: that shows a passing note. One action never does
   both. The confirmation is read out, as the passing note is.
 
@@ -347,7 +352,7 @@ marks a pattern whose helper is ready but which no component uses yet.
   decrease. **Token:** `motion.standard`.
 - **Reduce Motion:** the number is replaced at once.
 - **iOS:** `SenkoRollingCount(value)`, in the caller's font and colour. **Android:** `SenkoRollingCount(value, modifier,
-  style, color)`. Helper only; not yet used by a component.
+  style, color)`. On iOS `SenkoBadge(count:)` draws it. Helper only on Android, whose `SenkoBadge` has no count form.
 - **Not for:** a number that changes many times a second (a timer, a slider's value).
 
 ### Layout changes
@@ -449,7 +454,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   above and below on iOS. Action buttons and icon and value chips draw a capsule up to 48 high. When text
   wraps, cap the corner radius at 24 (`radius.xl`) to keep the outline clear of the first and last lines.
   Disabled: 40% opacity. Pressed: on iOS
-  secondary fills `raised` and the others dim to 85%; on Android a ripple clipped to the drawn capsule.
+  it shrinks (Press), secondary filling `raised` and the others dimming to 85%; on Android a ripple clipped to the
+  drawn capsule.
   Loading: a 16 spinner in the label colour replaces the icon at full colour; taps and screen-reader
   activation are ignored and the button reads as dimmed (iOS: the label must be a `Label`).
   Confirmed (iOS): `.senkoConfirms(word, count:)` shows a check and the word in place of the label for a moment, at
@@ -531,6 +537,7 @@ over; the Project 3 clean-up moved their call sites onto it.
 ### SenkoCircleButton and SenkoCloseButton
 - **Use for:** close, back, add, pencil and more as a circle in a bar or sheet corner.
 - **Look:** 40 circle, 18 glyph, 48 touch area, `surface` fill, `line` hairline.
+  Pressed (iOS): `SenkoCircleButton` and `SenkoCloseButton` shrink and dim (Press).
 - **iOS:** `SenkoCircleButton(symbol, label:, action:)`, `SenkoCloseButton(label:action:)`;
   `SenkoCircleLabel(symbol:)` is the bare label and draws the rail circle inside `sideRailActions`.
   **Android:** `SenkoCircleButton(icon, description, onClick)`, `SenkoCloseButton(onClick)`.
@@ -576,6 +583,7 @@ over; the Project 3 clean-up moved their call sites onto it.
 - **Use for:** a bare icon in a tool bar or panel header.
 - **Look:** 18 `ink` glyph in a 48 touch area, 40% when disabled. Selected draws the filled glyph, still
   `ink`, on a `raised` 40 circle (`control.circle.diameter`).
+  On iOS the symbol forms swap to the filled glyph (Icon toggle); the button does not press.
   Confirmed (iOS): `.senkoConfirms(word, count:)` swaps the symbol for a check for a moment; the spoken name stays
   (Confirm in place).
 - **iOS:** `SenkoIconButton(symbol, label:, isSelected:, fillSlot:, action:)` (the `.fill` variant of the
@@ -612,6 +620,7 @@ over; the Project 3 clean-up moved their call sites onto it.
 - **Look:** capsule drawn at least 48 tall, 14 horizontal padding, 18 icon leading, 8 gap, `footnote` emphasis
   label. Selected: `raised` fill, `ink` label and icon, no border (not sage). Unselected: `surface` fill,
   `line` border 1. The label wraps and the capsule grows at large text sizes.
+  Pressed (iOS): every form shrinks and dims; `SenkoChipButtonStyle` turns `raised` and shrinks (Press).
 - **iOS:** `SenkoChip(title, systemImage:, isSelected:, action:)`; `SenkoChip(verbatim:systemImage:isSelected:action:)`
   for the person's own text, and `SenkoChip(verbatim:isSelected:action:icon:)` for a drawn icon in the 18 box;
   `SenkoChip(title, image:, isSelected:, action:)` takes an asset template image in the 18 box (Code's Whole word and
@@ -663,6 +672,7 @@ over; the Project 3 clean-up moved their call sites onto it.
 - **Look:** 58 tall, radius 24, `surface` with a `line` border; the `raised` selected pill (radius 18) slides
   between modes over `motion.emphasized`. Icon over a `micro` label; the icon is drawn 20 (iOS
   `SenkoIconSize.large - 4`, Android `20.dp`), its size before 1.0, which is not an icon token.
+  Under Reduce Motion the pill jumps (Selection slides).
 - **iOS:** `SenkoModeControl(modes:selection:)` with `SenkoMode` values. **Android:** `SenkoModeControl(modes,
   selection, onSelect)` with `SuiteMode` values.
 - **Not for:** navigation tabs or settings choices. **Replaces:** nothing; moved unchanged from
@@ -1040,7 +1050,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   `footnote` emphasis `ink` text, `raised` shadow; a long text wraps inside the capsule (no line limit; on iOS the
   window less 24 is its widest, with no fixed cap); on iOS it fades in and rises `motion.rise` over
   `motion.standard` and fades out over `motion.quick`, on Android it fades in and out over `motion.standard`
-  (no movement and no fade under reduce motion; see Passing note under Micro animations); shown for `motion.toast.short` by default. Follows the in-app text size.
+  (no movement and no fade under reduce motion; see Passing note under Micro animations); shown for
+  `motion.toast.short` by default. Follows the in-app text size.
 - **iOS:** `SenkoPassingNote.show(text, systemImage:, duration:)`, over the key window, 48 above the bottom
   safe area and above the keyboard while it is up; touches pass through it. `duration: nil` holds it (a pull still running) until a new
   note replaces it or `SenkoPassingNote.dismiss(id)` takes it away; `show` returns that id, and `dismiss` leaves a
@@ -1068,7 +1079,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   word (a score card's period, a parcel's status). `systemImage:` adds the `icon.small` glyph in the tone before the
   label, 4 gap, as Android's `icon` (Code's ↑ to push and ↓ to pull). `SenkoBadge(count:)` is the filled count form for a number of
   new things on a control's corner (the chat's downloads button): an `error` capsule at least `icon.control` (18) square, the count
-  in `micro` emphasis `onError` with monospaced digits. **Android:** `SenkoBadge(text, tone)` with `SenkoTone`;
+  in `micro` emphasis `onError` with monospaced digits; it rolls to a new number (Count rolls).
+  **Android:** `SenkoBadge(text, tone)` with `SenkoTone`;
   `icon` adds an `icon.small` (12) glyph in the tone before the label, 4 gap, for a badge whose direction the glyph
   carries (Code's commits to push ↑ and to pull ↓); the badge reads as one item.
 - **Not for:** chips the user taps. **Replaces:** `TrackStatusChip` and the Git and server badges.
@@ -1132,7 +1144,7 @@ over; the Project 3 clean-up moved their call sites onto it.
 ### SenkoEntryButtonStyle (iOS)
 - **Use for:** a large tappable entry drawn by its own label (Home tiles, template and app cards). **Look:** the
   label as drawn, dimmed to `pressed` (85%) and scaled to 97.5% while pressed (no scale under Reduce Motion,
-  over `motion.quick`); nothing else. **Not for:** actions (`SenkoActionButton`).
+  over `motion.quick`; Press); nothing else. **Not for:** actions (`SenkoActionButton`).
 
 ### SenkoMark
 - **Use for:** Senko's own actions, recommendations and answers, in ember. Never sparkles.
@@ -1652,8 +1664,9 @@ in the debug source set, listed when `BuildConfig.DEBUG`); its strings are not l
 (the Control section draws each metric; the Motion section lists the motion tokens, plays the emphasized
 ease beside the settle spring on a tap, and has a live sample of each micro animation that has a helper) and every
 component in its states, with appearance, text-size (Android: system scale and the app's own size) and Reduce Motion
-controls that change only the gallery. On iOS the Reduce Motion switch reaches the Motion section and the
-micro-animation helpers; a component that reads the system setting itself keeps following the system. Check a component there, in both appearances and at large text, first.
+controls that change only the gallery. On iOS the Reduce Motion switch reaches the Motion section, the
+micro-animation helpers and the components that use them; a component that reads the system setting itself keeps
+following the system. Check a component there, in both appearances and at large text, first.
 
 ## How to add a token or component
 Add one only for a use case nothing here covers; check the component table and the inventory first. Everything

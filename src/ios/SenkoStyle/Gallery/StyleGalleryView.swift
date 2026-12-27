@@ -635,7 +635,7 @@ struct StyleGalleryView: View {
     @ViewBuilder private func componentSection(_ component: Component) -> some View {
         switch component {
         case .SenkoActionButton:
-            section("SenkoActionButton", "SenkoActionButton", caption: "Pressed look not shown (no static rendering).") {
+            section("SenkoActionButton", "SenkoActionButton") {
                 VStack(alignment: .leading, spacing: SenkoSpace.s12) {
                     state("primary, regular") { Button {} label: { label("Continue", "arrow.forward") }.buttonStyle(.senko(.primary)) }
                     state("secondary, regular") { Button {} label: { label("Share", "square.and.arrow.up") }.buttonStyle(.senko(.secondary)) }
