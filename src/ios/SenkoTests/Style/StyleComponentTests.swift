@@ -851,7 +851,7 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertEqual(shot(), never)
     }
 
-    func testChoiceRowReadsSelectedAndHidesTheCheck() throws {
+    func testChoiceRowIsOneElementReadAsSelected() throws {
         try exposeAccessibility()
         let elements = nodes(in: host(SenkoChoiceRow("Save", isSelected: true) {}, width: 320))
         XCTAssertEqual(elements.map { $0.accessibilityLabel ?? "" }, ["Save"])
@@ -2179,14 +2179,14 @@ final class StyleComponentTests: XCTestCase {
     func testConfirmedActionButtonShowsTheWordAndReturns() throws {
         try exposeAccessibility()
         let model = ConfirmModel()
-        let controller = host(ConfirmProbe(model: model, duration: 0.3))
+        let controller = host(ConfirmProbe(model: model, duration: 1))
         XCTAssertEqual(waitForLabel("Copy", in: controller.view), ["Copy"], "only the caller's label is read while idle")
         model.count += 1
         var found: [String] = []
         poll { found = labels(in: controller.view); return found.contains("Copied") }
         XCTAssertEqual(found, ["Copied"])
-        spin(0.8)
-        XCTAssertEqual(labels(in: controller.view), ["Copy"])
+        poll(15) { found = labels(in: controller.view); return found == ["Copy"] }
+        XCTAssertEqual(found, ["Copy"])
     }
 
     /// The button draws, and announces, the one string `SenkoConfirmation.resolve` returns: the app's own lookup, in the
@@ -2232,17 +2232,27 @@ final class StyleComponentTests: XCTestCase {
     /// A second rise while the word shows leaves the first confirmation's end where it was.
     func testASecondConfirmationWhileShowingDoesNotRestart() throws {
         try exposeAccessibility()
+        let duration: TimeInterval = 3
         let model = ConfirmModel()
-        let controller = host(ConfirmProbe(model: model, duration: 0.6))
+        let controller = host(ConfirmProbe(model: model, duration: duration))
         _ = waitForLabel("Copy", in: controller.view)
-        let start = Date()
+        let firstRise = Date()
         model.count += 1
-        spin(0.3)
+        var found: [String] = []
+        poll { found = labels(in: controller.view); return found == ["Copied"] }
+        XCTAssertEqual(found, ["Copied"])
+        // The first confirmation ends at most `duration` from here.
+        spin(2)
+        let secondRise = Date()
+        model.count += 1
+        spin(0.02)
         // A host slow enough to end the first confirmation before the second rise would rightly start another.
-        try XCTSkipIf(Date().timeIntervalSince(start) >= 0.55, "the host is too slow to raise the count twice in time")
-        model.count += 1
-        spin(max(0.75 - Date().timeIntervalSince(start), 0.05))
-        XCTAssertEqual(labels(in: controller.view), ["Copy"])
+        try XCTSkipIf(Date().timeIntervalSince(firstRise) >= duration, "the host is too slow to raise the count twice in time")
+        poll(15) { found = labels(in: controller.view); return found == ["Copy"] }
+        XCTAssertEqual(found, ["Copy"])
+        // A restarted confirmation could not end before `duration` after the second rise. The first one's end is 2 s
+        // before that, which leaves a slow host 1.5 s to show it.
+        XCTAssertLessThan(Date().timeIntervalSince(secondRise), duration - 0.5)
     }
 
     func testConfirmedActionButtonStillRunsItsAction() throws {
@@ -2280,6 +2290,14 @@ final class StyleComponentTests: XCTestCase {
     /// The check gives way to the glyph of the current selection.
     func testConfirmedSelectedIconButtonReturnsToItsSelectedGlyph() throws {
         let side = CGSize(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+        // One that stays confirmed shows that the check is drawn over the selection at all.
+        let held = ConfirmModel()
+        let heldShot = try capture(hosting: ConfirmIconProbe(model: held, isSelected: true), size: side)
+        let heldSelected = heldShot()
+        held.count += 1
+        spin(SenkoMotion.emphasized + SenkoMotion.quick)
+        XCTAssertNotEqual(heldShot(), heldSelected, "the check is drawn")
+
         let model = ConfirmModel()
         let shot = try capture(hosting: ConfirmIconProbe(model: model, isSelected: true, duration: 0.3), size: side)
         let selected = shot()
