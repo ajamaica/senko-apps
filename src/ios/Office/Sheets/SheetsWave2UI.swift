@@ -10,6 +10,8 @@ import UIKit
 struct SheetsWave2Presentations: ViewModifier {
     @Bindable var model: SheetsDocumentModel
     let wide: Bool
+    /// The tool panel's sheet is out of the way.
+    let active: Bool
     /// U-3's Edit a Copy, for the prompts the phone's field panel hosts while it is up.
     let editCopy: () async -> Void
     /// The options were chosen: make the PDF and share or print it.
@@ -18,18 +20,22 @@ struct SheetsWave2Presentations: ViewModifier {
     /// leaving goes with it (nothing shows, though UIKit says it presented).
     @State private var chosenPDF: (action: SheetsPdfRequest.Action, options: SheetPdfOptions)?
 
+    private func item<T>(_ keyPath: ReferenceWritableKeyPath<SheetsDocumentModel, T?>) -> Binding<T?> {
+        Binding(get: { active ? model[keyPath: keyPath] : nil }, set: { if active { model[keyPath: keyPath] = $0 } })
+    }
+
     func body(content: Content) -> some View {
         content
-            .sheet(item: $model.chartTypeRequest) { request in
+            .sheet(item: item(\.chartTypeRequest)) { request in
                 SheetsChartTypePicker(request: request) { choice in model.chooseChartType(request, choice) }
             }
-            .sheet(item: $model.chartTitleRequest) { request in
+            .sheet(item: item(\.chartTitleRequest)) { request in
                 SheetsChartTitleSheet(title: request.title) { model.setChartTitle(request.chart, $0) }
             }
-            .sheet(item: $model.pivotSourceRequest) { request in
+            .sheet(item: item(\.pivotSourceRequest)) { request in
                 SheetsPivotSourceSheet(source: request.source) { model.changePivotSource(request, to: $0) }
             }
-            .sheet(item: $model.pdfRequest, onDismiss: {
+            .sheet(item: item(\.pdfRequest), onDismiss: {
                 guard let chosen = chosenPDF else { return }
                 chosenPDF = nil
                 onPDF(chosen.action, chosen.options)
@@ -40,15 +46,15 @@ struct SheetsWave2Presentations: ViewModifier {
                 }
             }
             // Phones: the field panel as a sheet over the grid, which stays usable above it.
-            .sheet(isPresented: Binding(get: { model.pivotPanelOpen && !wide && !model.closing },
-                                        set: { if !$0 { model.closePivotPanel() } })) {
+            .sheet(isPresented: Binding(get: { active && model.pivotPanelOpen && !wide && !model.closing },
+                                        set: { if !$0, active { model.closePivotPanel() } })) {
                 SheetsPivotPanelView(model: model, inSheet: true)
                     .presentationDetents([.medium, .large])
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .modifier(SheetsPromptHost(model: model, editCopy: editCopy))
                     .modifier(SheetsPivotReplacePrompt(model: model, active: true))
             }
-            .modifier(SheetsPivotReplacePrompt(model: model, active: model.promptHosts == 0))
+            .modifier(SheetsPivotReplacePrompt(model: model, active: active && model.promptHosts == 0))
     }
 }
 

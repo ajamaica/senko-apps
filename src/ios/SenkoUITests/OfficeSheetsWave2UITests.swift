@@ -142,7 +142,7 @@ final class OfficeSheetsWave2UITests: XCTestCase {
         shot("chart-menu")
         item(app, "sheets.chart.delete", "Delete Chart").tap()
         XCTAssertTrue(eventually { self.charts(app).count == 0 }, "deleted")
-        app.buttons["sheets.undo"].tap()
+        app.buttons["office.undo"].tap()
         XCTAssertTrue(eventually { self.charts(app).count == 1 }, "one undo brings it back")
     }
 
@@ -224,26 +224,21 @@ final class OfficeSheetsWave2UITests: XCTestCase {
         let field = app.textFields["sheets.formula.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("edited\n")
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(app.buttons["office.sheet.s05-legacy.xlsx"].waitForExistence(timeout: 15), "the .xlsx is made")
         XCTAssertTrue(app.buttons["office.sheet.s05-legacy.xls"].exists, "the .xls stays")
     }
 
     // MARK: PDF options
 
-    /// Share › Export as PDF…: the options (pages, fit, orientation, paper), then the share sheet.
+    /// The Document menu's Export: the options (pages, fit, orientation, paper), then the share sheet.
     @MainActor
     func testExportAsPDFWithOptions() throws {
         let app = XCUIApplication()
         launch(app)
         newSpreadsheet(app, [["Rent", "Food"], ["1200", "450"]])
-        if any(app, "sheets.share").exists {
-            any(app, "sheets.share").tap()
-        } else {
-            any(app, "sheets.more").tap()
-            item(app, "sheets.more.share", "Share").tap()
-        }
-        item(app, "sheets.share.pdf", "Export as PDF…").tap()
+        app.openOfficeDocumentMenu()
+        any(app, "office.menu.export").tap()
         XCTAssertTrue(any(app, "sheets.pdf").waitForExistence(timeout: 10), "the PDF options")
         let thisSheet = app.buttons["This sheet"].firstMatch
         if thisSheet.exists { thisSheet.tap() } else { app.staticTexts["This sheet"].firstMatch.tap() }

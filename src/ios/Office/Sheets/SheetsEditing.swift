@@ -231,7 +231,7 @@ enum SheetsAction: String, CaseIterable, Hashable {
     case clearContents
     case insertRows, insertColumns, deleteRows, deleteColumns
     case sortAscending, sortDescending, filter
-    /// Phones (R3 Part 2): opens the format sheet; each format in it is its own command.
+    /// Phones (R3 Part 2): opens the Format panel; each format in it is its own command.
     case format
     /// R4: opens Ask Senko on the selection (its edits arrive as the agent's).
     case askSenko

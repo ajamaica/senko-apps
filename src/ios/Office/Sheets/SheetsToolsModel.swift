@@ -68,8 +68,11 @@ struct SheetsToolsState {
     /// The arrows on the grid, and the revision they were read at (an edit clears them).
     var trace: SheetTools.Trace?
     var traceRevision: UInt64 = 0
-    /// The phone's tools sheet is up: it presents the tools' sheets and prompts (the editor can't, under it).
-    var hostedBySheet = false
+
+    /// A sheet or a prompt of the tools is asked for.
+    var requestsPresentation: Bool {
+        totals != nil || replace != nil || pickList != nil || chartRange != nil || move != nil || solver != nil || outlineOpen
+    }
 }
 
 extension SheetsDocumentModel {

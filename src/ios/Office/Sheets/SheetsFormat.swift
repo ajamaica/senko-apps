@@ -5,7 +5,7 @@ import Foundation
 // number format categories with the device locale's currency and accounting codes, the merge
 // check, and the wide ribbon's tabs, groups and controls. Android: SheetFormat.kt.
 
-/// The active cell's format, as the format sheet and the ribbon show it ("Format state"). The
+/// The active cell's format, as the Format panel and the ribbon show it ("Format state"). The
 /// toggles, the font, the alignment, wrap and the number format come from GridCraft's own style
 /// (`cell.get`'s `style`); the colours come from the viewport, which resolves theme colours.
 struct SheetCellFormat: Equatable {
@@ -160,7 +160,7 @@ enum SheetFormats {
         }
     }
 
-    /// The border presets the format sheet offers (`home.borders`' `preset`).
+    /// The border presets the Format panel offers (`home.borders`' `preset`).
     enum Border: String, CaseIterable {
         case all, outside, none, bottom, top, left, right
         var preset: String { rawValue }

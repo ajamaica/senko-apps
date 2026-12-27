@@ -1,6 +1,6 @@
 import SwiftUI
 
-// R3 Part 2 (R3d): the phone format sheet, the wide ribbon (Home, Cells, Data) and their dialogs. They
+// R3 Part 2 (R3d): the tool panel's groups, the wide ribbon (Home, Cells, Data) and their dialogs. They
 // reuse Docs' format controls (OfficeFormatControls' buttons, fields and swatches, OfficeRibbonRow,
 // OfficeRibbonTabStrip, OfficeRibbonFit) in the Sheets theme. Every control runs one command on the
 // selection through the model (U-3, the lane, one undo step), and is disabled while its command
@@ -196,12 +196,46 @@ func sheetsColor(_ hex: String?) -> UIColor? {
     return UIColor(sheet: SheetColor(rgb: value))
 }
 
-// MARK: The phone format sheet
+// MARK: The tool panel
 
-/// Phones: the format sheet, after Docs' OfficeFormatSheet: the tabs (Text, Cell, Number) beside Undo,
-/// Redo and Close, over the open tab, which scrolls. The grid stays usable above it, and the selection
-/// is kept above the sheet (the editor reports the sheet's top to the grid).
-struct SheetsFormatSheet: View {
+/// One group of the shell's tool panel (docs/design/senko-style.md, "Office app shell"): Format, or the ribbon's tools
+/// for Cells, Data (with Analyze) or Insert. The grid stays usable above the panel's sheet, with the selection kept
+/// above it. What a tool presents is a request on the model: the editor presents it once the panel is out of the way.
+struct SheetsPanel: View {
+    @Bindable var model: SheetsDocumentModel
+    let group: String
+    let onDeleteSheet: () -> Void
+    @Environment(\.officeShellLayout) private var layout
+    @Environment(\.windowSize) private var windowSize
+
+    /// The panel's header over this body: its controls and the padding around them.
+    private static let header = SenkoControl.hitArea + 2 * SenkoSpace.s8
+
+    var body: some View {
+        Group {
+            if let kind = SheetsToolsPanel.Kind(rawValue: group) {
+                SheetsToolsPanel(model: model, kind: kind, onDeleteSheet: onDeleteSheet)
+            } else {
+                SheetsFormatPanel(model: model)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top in keepSelectionAbove(top - Self.header) }
+        .onDisappear { model.grid.setObscuredBottom(0) }
+    }
+
+    /// The panel's sheet starts at `top` in the window; the side panel covers nothing. Pulled up to its large detent the
+    /// panel leaves no grid to use: that counts as its resting height, so the grid doesn't scroll away under it.
+    private func keepSelectionAbove(_ top: CGFloat) {
+        let grid = model.grid
+        guard let window = grid.window else { return }
+        let side = OfficeShellRules.panelIsSide(layout: layout, width: windowSize.orKeyWindowSize.width)
+        let resting = window.bounds.maxY - window.safeAreaInsets.bottom - OfficeShellMetrics.panelDetent
+        grid.setObscuredBottom(side ? 0 : max(0, grid.convert(grid.bounds, to: window).maxY - max(top, resting)))
+    }
+}
+
+/// The Format group, after Docs' format sheet: the tabs (Text, Cell, Number) over the open tab, which scrolls.
+struct SheetsFormatPanel: View {
     enum Tab: String, CaseIterable, Identifiable {
         case text, cell, number
         var id: String { rawValue }
@@ -215,18 +249,14 @@ struct SheetsFormatSheet: View {
     }
 
     @Bindable var model: SheetsDocumentModel
-    /// U-3's Edit a Copy (the sheet hosts the prompt while it is up).
-    let editCopy: () async -> Void
     @State private var tab = Tab.text
-    @State private var sizing: SheetsSizeSheet.Kind?
-    /// The size typed in the size field, applied once its sheet has gone (U-3 may ask then).
-    @State private var pendingSize: (kind: SheetsSizeSheet.Kind, points: Double)?
-    @State private var customOpen = false
+    /// Custom was picked: its field shows before the cell has a custom code.
+    @State private var showsCustom = false
     private let palette = OfficeFormatPalette.sheets
 
     var body: some View {
-        VStack(spacing: 12) {
-            header
+        VStack(spacing: SenkoSpace.s12) {
+            tabPicker
             ScrollView {
                 Group {
                     switch tab {
@@ -235,33 +265,14 @@ struct SheetsFormatSheet: View {
                     case .number: numberTab
                     }
                 }
-                .padding(.bottom, 24)
+                .padding(.bottom, SenkoSpace.s24)
             }
         }
-        .padding(.top, 16)
-        .padding(.horizontal, 16)
-        .background(SenkoColor.surface.ignoresSafeArea())
+        .padding(.horizontal, SenkoSpace.s16)
         .foregroundStyle(SenkoColor.ink)
         .tint(SenkoColor.ember)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sheets.format.sheet")
-        .modifier(SheetsPromptHost(model: model, editCopy: editCopy))
-        .sheet(item: $sizing, onDismiss: applyPendingSize) { kind in
-            SheetsSizeSheet(kind: kind, points: kind == .row ? model.rowHeightPoints : model.columnWidthPoints) { points in
-                pendingSize = (kind, points)
-            }
-        }
-    }
-
-    private func applyPendingSize() {
-        guard let pending = pendingSize else { return }
-        pendingSize = nil
-        if pending.kind == .row { model.setRowHeight(pending.points) } else { model.setColumnWidth(pending.points) }
-    }
-
-    /// The tabs beside the buttons when they fit, else on a row of their own (as Docs' sheet).
-    private var header: some View {
-        SenkoPanelHeader { tabPicker } actions: { headerButtons }
     }
 
     private var tabPicker: some View {
@@ -270,17 +281,6 @@ struct SheetsFormatSheet: View {
         }
         .pickerStyle(.segmented)
         .accessibilityIdentifier("sheets.format.tab")
-    }
-
-    @ViewBuilder private var headerButtons: some View {
-        SenkoIconButton("arrow.uturn.backward", label: "Undo", tone: .ember) { model.undo() }
-            .disabled(!model.canUndo || !model.acceptsInput)
-            .accessibilityIdentifier("sheets.format.undo")
-        SenkoIconButton("arrow.uturn.forward", label: "Redo", tone: .ember) { model.redo() }
-            .disabled(!model.canRedo || !model.acceptsInput)
-            .accessibilityIdentifier("sheets.format.redo")
-        SenkoCloseButton { model.formatOpen = false }
-            .accessibilityIdentifier("sheets.format.close")
     }
 
     // MARK: Text
@@ -385,7 +385,7 @@ struct SheetsFormatSheet: View {
             OfficeFormatControls.toggleButton("minus", row ? AppLocalized("Decrease Row Height") : AppLocalized("Decrease Column Width"),
                                               id: id + ".smaller", on: false, isToggle: false, enabled: enabled && points > 0,
                                               palette: palette) { set(points - 1) }
-            Button { sizing = kind } label: {
+            Button { model.sizeRequest = kind } label: {
                 Text(value)
                     .lineLimit(1)
                     .fixedSize()
@@ -415,7 +415,7 @@ struct SheetsFormatSheet: View {
             ForEach(SheetNumberFormats.Category.allCases, id: \.self) { category in
                 let selected = current == category
                 Button {
-                    if category == .custom { customOpen = true } else { model.setNumberFormat(category) }
+                    if category == .custom { showsCustom = true } else { model.setNumberFormat(category) }
                 } label: {
                     HStack(spacing: 8) {
                         Text(category.title)
@@ -440,7 +440,7 @@ struct SheetsFormatSheet: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("sheets.format.number.\(category.rawValue)")
             }
-            if customOpen || current == .custom {
+            if showsCustom || current == .custom {
                 SheetsCustomCodeField(model: model)
                     .padding(.top, 8)
             }
@@ -745,11 +745,7 @@ struct SheetsRibbon: View {
     @Bindable var model: SheetsDocumentModel
     @Binding var tab: SheetRibbon.Tab
     let onDeleteSheet: () -> Void
-    /// U-3's Edit a Copy (the Custom… sheet hosts the prompt while it is up).
-    var editCopy: () async -> Void = {}
     @State private var width: CGFloat = 0
-    @State private var sizing: SheetsSizeSheet.Kind?
-    @State private var customOpen = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -766,21 +762,15 @@ struct SheetsRibbon: View {
                     SenkoAskPill(working: model.askMinimized && model.askWorking) { model.openAsk(withSelection: false) }
                         .disabled(!model.isOpen)
                         .accessibilityAddTraits(model.askOpen ? .isSelected : [])
-                        .accessibilityIdentifier("sheets.ribbon.ask")
+                        .accessibilityIdentifier("office.ask")
                 }
                 OfficeRibbonRow(groups: SheetRibbon.groups(tab), available: width - CGFloat(SheetRibbon.rowPadding),
                                 height: typeSize > .large ? 64 : 56, moreID: "sheets.ribbon.more", resetKey: tab) { tool in
-                    SheetsRibbonTool(model: model, tool: tool, onSize: { sizing = $0 }, onCustom: {
-                        model.resetCustom()
-                        customOpen = true
-                    }, onDeleteSheet: onDeleteSheet)
+                    SheetsRibbonTool(model: model, tool: tool, onDeleteSheet: onDeleteSheet)
                 } overflow: { tools in
                     OfficeFlowLayout(spacing: 8) {
                         ForEach(tools, id: \.self) { tool in
-                            SheetsRibbonTool(model: model, tool: tool, onSize: { sizing = $0 }, onCustom: {
-                                model.resetCustom()
-                                customOpen = true
-                            }, onDeleteSheet: onDeleteSheet)
+                            SheetsRibbonTool(model: model, tool: tool, onDeleteSheet: onDeleteSheet)
                         }
                     }
                     .padding(12)
@@ -795,28 +785,26 @@ struct SheetsRibbon: View {
             .padding(.bottom, 6)
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if width != $0 { width = $0 } }
-        // `paper`, as the editors' header around it (its own bounds only: the header fills up to the top and beside Duo's rail).
         .background { SenkoColor.paper }
         .foregroundStyle(SenkoColor.ink)
         .tint(SenkoColor.ember)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sheets.ribbon")
-        .modifier(SheetsToolSheets(model: model, sizing: $sizing, customOpen: $customOpen, editCopy: editCopy))
     }
 }
 
-/// What a ribbon tool presents (the ribbon's and the folded tool bar's sheets): the row height or column width field,
+/// What a size or number format control presents (in the panel and on the ribbon): the row height or column width field,
 /// applied once it has gone (U-3 may ask then), and the Custom… number format.
 struct SheetsToolSheets: ViewModifier {
     @Bindable var model: SheetsDocumentModel
-    @Binding var sizing: SheetsSizeSheet.Kind?
-    @Binding var customOpen: Bool
+    /// The tool panel's sheet is out of the way.
+    let active: Bool
     var editCopy: () async -> Void
     @State private var pendingSize: (kind: SheetsSizeSheet.Kind, points: Double)?
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $sizing, onDismiss: {
+            .sheet(item: Binding(get: { active ? model.sizeRequest : nil }, set: { model.sizeRequest = $0 }), onDismiss: {
                 guard let pending = pendingSize else { return }
                 pendingSize = nil
                 if pending.kind == .row { model.setRowHeight(pending.points) } else { model.setColumnWidth(pending.points) }
@@ -825,27 +813,17 @@ struct SheetsToolSheets: ViewModifier {
                     pendingSize = (kind, points)
                 }
             }
-            .sheet(isPresented: $customOpen) {
+            .sheet(isPresented: Binding(get: { active && model.customOpen }, set: { model.customOpen = $0 })) {
                 SheetsCustomFormatSheet(model: model)
                     .modifier(SheetsPromptHost(model: model, editCopy: editCopy))
             }
     }
 }
 
-/// The folded shell's tools for one bottom tool bar tab (Cells, Data, Insert): the ribbon's controls for it, group by
-/// group, in a sheet over the grid, which stays usable above it.
-struct SheetsToolsSheet: View {
-    enum Kind: String, Identifiable {
+/// The Cells, Data and Insert groups: the ribbon's controls, group by group.
+struct SheetsToolsPanel: View {
+    enum Kind: String {
         case cells, data, insert
-        var id: String { rawValue }
-
-        var title: String {
-            switch self {
-            case .cells: AppLocalized("Cells")
-            case .data: AppLocalized("Data")
-            case .insert: AppLocalized("Insert")
-            }
-        }
 
         /// The ribbon tab's groups; Insert gathers the inserts from Cells and Data.
         var groups: [[SheetRibbon.Tool]] {
@@ -865,15 +843,10 @@ struct SheetsToolsSheet: View {
     @Bindable var model: SheetsDocumentModel
     let kind: Kind
     let onDeleteSheet: () -> Void
-    var editCopy: () async -> Void = {}
-    @State private var sizing: SheetsSizeSheet.Kind?
-    @State private var customOpen = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SenkoSpace.s16) {
-                Text(kind.title).senkoType(.headline).foregroundStyle(SenkoColor.ink)
-                    .accessibilityAddTraits(.isHeader)
                 groups(kind.groups)
                 if let more = kind.more {
                     Text(more.title).senkoType(.headline).foregroundStyle(SenkoColor.ink)
@@ -881,32 +854,23 @@ struct SheetsToolsSheet: View {
                     groups(more.groups)
                 }
             }
-            .padding(SenkoSpace.s20)
+            .padding(.horizontal, SenkoSpace.s16)
+            .padding(.vertical, SenkoSpace.s8)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(SenkoColor.paper)
         .foregroundStyle(SenkoColor.ink)
         .tint(SenkoColor.ember)
-        .presentationDetents([.height(280), .large])
-        .presentationBackgroundInteraction(.enabled(upThrough: .height(280)))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sheets.tools." + kind.rawValue)
-        .modifier(SheetsToolSheets(model: model, sizing: $sizing, customOpen: $customOpen, editCopy: editCopy))
-        // The Analyze tools' sheets and prompts show over this sheet while it is up.
-        .modifier(SheetsToolsPresentations(model: model, level: 1, editCopy: editCopy))
-        .modifier(SheetsPromptHost(model: model, editCopy: editCopy))
-        .onAppear { model.tools.hostedBySheet = true }
-        .onDisappear { model.tools.hostedBySheet = false }
+        // Another group starts at its top.
+        .id(kind)
     }
 
     private func groups(_ groups: [[SheetRibbon.Tool]]) -> some View {
         ForEach(Array(groups.enumerated()), id: \.offset) { _, tools in
             OfficeFlowLayout(spacing: SenkoSpace.s8) {
                 ForEach(tools, id: \.self) { tool in
-                    SheetsRibbonTool(model: model, tool: tool, onSize: { sizing = $0 }, onCustom: {
-                        model.resetCustom()
-                        customOpen = true
-                    }, onDeleteSheet: onDeleteSheet)
+                    SheetsRibbonTool(model: model, tool: tool, onDeleteSheet: onDeleteSheet)
                 }
             }
         }
@@ -918,8 +882,6 @@ struct SheetsToolsSheet: View {
 struct SheetsRibbonTool: View {
     @Bindable var model: SheetsDocumentModel
     let tool: SheetRibbon.Tool
-    let onSize: (SheetsSizeSheet.Kind) -> Void
-    let onCustom: () -> Void
     let onDeleteSheet: () -> Void
     private let palette = OfficeFormatPalette.sheets
 
@@ -1028,8 +990,8 @@ struct SheetsRibbonTool: View {
         case .deleteColumns: labelled(enabled) { model.perform(.deleteColumns) }
         case .insertSheet: labelled(enabled && model.canAddSheets) { model.addSheet() }
         case .deleteSheet: labelled(enabled && model.canDeleteSheet(model.sheet)) { onDeleteSheet() }
-        case .rowHeight: labelled(enabled) { onSize(.row) }
-        case .columnWidth: labelled(enabled) { onSize(.column) }
+        case .rowHeight: labelled(enabled) { model.sizeRequest = .row }
+        case .columnWidth: labelled(enabled) { model.sizeRequest = .column }
         case .autofitRows: labelled(enabled) { model.autofitRows() }
         case .autofitColumns: labelled(enabled) { model.autofitColumns() }
         case .sortAscending: labelled(enabled) { model.perform(.sortAscending) }
@@ -1074,6 +1036,11 @@ struct SheetsRibbonTool: View {
         case .moveCells: labelled(enabled) { model.requestMove() }
         case .solver: labelled(enabled) { model.requestSolver() }
         }
+    }
+
+    private func openCustom() {
+        model.resetCustom()
+        model.customOpen = true
     }
 
     /// A labelled control that opens a menu (Precedents ▾, Dependents ▾): the labelled button's look.
@@ -1132,7 +1099,7 @@ struct SheetsRibbonTool: View {
         return Menu {
             ForEach(SheetNumberFormats.Category.allCases, id: \.self) { category in
                 Button {
-                    if category == .custom { onCustom() } else { model.setNumberFormat(category) }
+                    if category == .custom { openCustom() } else { model.setNumberFormat(category) }
                 } label: {
                     if category == .custom {
                         Text(AppLocalized("Custom…"))

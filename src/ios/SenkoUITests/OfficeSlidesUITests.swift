@@ -1299,7 +1299,7 @@ final class OfficeSlidesUITests: XCTestCase {
         app.buttons["office.add.newSpreadsheet"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["sheets.nameBox"].waitForExistence(timeout: 20))
         settleShot(folder, "\(stem)-sheets-editor")
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
     }
 
     @MainActor

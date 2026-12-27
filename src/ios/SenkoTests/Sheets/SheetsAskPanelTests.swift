@@ -388,9 +388,9 @@ final class SheetsAskPanelTests: XCTestCase {
         model.askLoadVM = { _ in AIChatViewModel() }
         let size = CGSize(width: 1000, height: 800)
         let window = try await hostEditor(model, size: size)
-        try await wait(window, "the ribbon's pill") { hosting.element("sheets.ribbon.ask", in: window) != nil }
+        try await wait(window, "the ribbon's pill") { hosting.element("office.ask", in: window) != nil }
         XCTAssertNil(hosting.element("sheets.ask.panel", in: window))
-        let pill = try XCTUnwrap(hosting.element("sheets.ribbon.ask", in: window))
+        let pill = try XCTUnwrap(hosting.element("office.ask", in: window))
         XCTAssertTrue(pill.accessibilityActivate(), "the pill activates")
         try await wait(window, "the pill opened the panel") { hosting.element("sheets.ask.composer", in: window) != nil }
         let panel = try XCTUnwrap(hosting.element("sheets.ask.panel", in: window)).accessibilityFrame

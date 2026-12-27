@@ -81,17 +81,80 @@ final class OfficeSheetsUITests: XCTestCase {
         enter(app, "=1+2")
         XCTAssertTrue(eventually { self.cellValue(app, "A1").hasPrefix("3") }, cellValue(app, "A1"))
         XCTAssertEqual(any(app, "sheets.nameBox").label, "Cell A2", "Return moves down")
-        XCTAssertTrue(app.buttons["sheets.undo"].isEnabled)
+        XCTAssertTrue(app.buttons["office.undo"].isEnabled)
 
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
         let row = app.buttons["office.sheet.Spreadsheet.xlsx"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(eventually { self.cellValue(app, "A1").hasPrefix("3") }, cellValue(app, "A1"))
         any(app, "sheets.cell.A1").tap()
         XCTAssertTrue(eventually { (self.any(app, "sheets.formula.content").value as? String) == "=1+2" })
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 10))
+    }
+
+    /// The shell's Document menu, from the title: Share, the name, Find and Delete (the old More and Share menus are gone).
+    /// Find goes through the matches, and a rename shows in the title.
+    @MainActor
+    func testDocumentMenuHoldsShareRenameFindDelete() {
+        let app = XCUIApplication()
+        launch(app)
+        newSpreadsheet(app, ["Tea", "Milk", "Green tea"])
+        for id in ["sheets.more", "sheets.share"] { XCTAssertFalse(any(app, id).exists, "\(id) is gone from the bar") }
+        app.openOfficeDocumentMenu()
+        for id in ["office.menu.share", "office.menu.name", "office.menu.find", "office.menu.delete"] {
+            XCTAssertTrue(any(app, id).waitForExistence(timeout: 5), id)
+        }
+        any(app, "office.menu.find").tap()
+        let field = app.textFields["sheets.find.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the find bar")
+        XCTAssertFalse(app.buttons["office.dock.format"].exists, "no dock while the find field has the keyboard")
+        field.tap()
+        field.typeText("tea\n")
+        XCTAssertTrue(eventually { self.any(app, "sheets.nameBox").label == "Cell A1" })
+        XCTAssertTrue(eventually { app.staticTexts["sheets.find.status"].label == "1 of 2" }, app.staticTexts["sheets.find.status"].label)
+        app.buttons["sheets.find.next"].tap()
+        XCTAssertTrue(eventually { self.any(app, "sheets.nameBox").label == "Cell A3" })
+        app.buttons["sheets.find.done"].tap()
+        XCTAssertTrue(app.buttons["office.dock.format"].waitForExistence(timeout: 5), "the dock is back")
+        app.renameOfficeDocument(to: "Groceries")
+        XCTAssertTrue(eventually { self.any(app, "office.title").label.contains("Groceries") }, any(app, "office.title").label)
+        app.officeClose.tap()
+        XCTAssertTrue(app.buttons["office.sheet.Groceries.xlsx"].waitForExistence(timeout: 10))
+    }
+
+    /// The shell around a spreadsheet: at rest, with the Document menu, the Format panel, the find bar and a cell's edit.
+    @MainActor
+    func testShellScreenshotTour() throws {
+        let folder = ProcessInfo.processInfo.environment["SENKO_SHOT_DIR"]
+        try XCTSkipIf(folder == nil, "set TEST_RUNNER_SENKO_SHOT_DIR to take the tour")
+        let prefix = "shell-" + (ProcessInfo.processInfo.environment["SENKO_SHOT_PREFIX"] ?? "phone-light")
+        let app = XCUIApplication()
+        app.launchArguments += ["-appearanceMode", prefix.hasSuffix("dark") ? "2" : "1"]
+        launch(app)
+        newSpreadsheet(app, ["Item", "Rent", "Groceries", "Transport"])
+        any(app, "sheets.cell.A1").tap()
+        settle()
+        shot(folder, "\(prefix)-rest")
+        app.openOfficeDocumentMenu()
+        settle()
+        shot(folder, "\(prefix)-menu")
+        any(app, "office.menu.find").tap()
+        XCTAssertTrue(app.textFields["sheets.find.field"].waitForExistence(timeout: 5))
+        settle()
+        shot(folder, "\(prefix)-find")
+        app.buttons["sheets.find.done"].tap()
+        app.officeTool("format").tap()
+        XCTAssertTrue(any(app, "sheets.format.sheet").waitForExistence(timeout: 5))
+        settle()
+        shot(folder, "\(prefix)-format")
+        app.buttons["office.panel.close"].tap()
+        XCTAssertTrue(app.buttons["office.action"].waitForExistence(timeout: 5))
+        app.buttons["office.action"].tap()
+        XCTAssertTrue(app.buttons["office.keyboard.hide"].waitForExistence(timeout: 5))
+        settle()
+        shot(folder, "\(prefix)-editing")
     }
 
     /// An item of the grid's edit menu (paging through it) or of a context menu, by its title.
@@ -162,8 +225,8 @@ final class OfficeSheetsUITests: XCTestCase {
         XCTAssertTrue(eventually { (self.any(app, "sheets.nameBox").value as? String) == "1:1" })
         menu(app, on: row1, "Insert Rows Above")
         XCTAssertTrue(eventually { self.cellValue(app, "A2") == "Tea" && self.cellValue(app, "A1") == "" })
-        XCTAssertTrue(app.buttons["sheets.undo"].isEnabled)
-        app.buttons["sheets.back"].tap()
+        XCTAssertTrue(app.buttons["office.undo"].isEnabled)
+        app.officeClose.tap()
         XCTAssertTrue(app.buttons["office.sheet.Spreadsheet.xlsx"].waitForExistence(timeout: 10))
     }
 
@@ -197,7 +260,7 @@ final class OfficeSheetsUITests: XCTestCase {
         app.buttons["sheets.addSheet"].tap()
         let tabs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sheets.tab.'"))
         XCTAssertTrue(eventually { tabs.count == 2 }, "\(tabs.count) tabs")
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(app.buttons["office.sheet.Spreadsheet.xlsx"].waitForExistence(timeout: 10))
     }
 
@@ -209,7 +272,7 @@ final class OfficeSheetsUITests: XCTestCase {
         launch(app, seed: ["viewer/v01-date-filter.xlsx"])
         open(app, "v01-date-filter.xlsx")
         XCTAssertTrue(any(app, "sheets.notice").exists)
-        XCTAssertTrue(app.buttons["sheets.undo"].exists)
+        XCTAssertTrue(app.buttons["office.undo"].exists)
         XCTAssertTrue(eventually { self.cellValue(app, "B2") == "Tea" })
         let content = any(app, "sheets.formula.content")
         content.tap()
@@ -233,12 +296,12 @@ final class OfficeSheetsUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertFalse(prompt.exists, "asked once")
         app.buttons["sheets.formula.cancel"].tap()
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
         // Saved: the next open has nothing to warn about.
         open(app, "v01-date-filter.xlsx")
         XCTAssertTrue(eventually { self.cellValue(app, "A1") == "Edited" })
         XCTAssertFalse(any(app, "sheets.notice").exists)
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
     }
 
     /// U-3's Edit a Copy: the copy opens in place of the original, which stays as it was.
@@ -252,18 +315,18 @@ final class OfficeSheetsUITests: XCTestCase {
         let prompt = app.alerts["Editing will change this file"]
         XCTAssertTrue(prompt.waitForExistence(timeout: 5))
         prompt.buttons["Edit a Copy"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["v01-date-filter copy"].waitForExistence(timeout: 15))
+        XCTAssertTrue(eventually(15) { self.any(app, "office.title").label.contains("v01-date-filter copy") })
         XCTAssertFalse(app.textFields["sheets.formula.field"].exists, "the action isn't replayed")
         enter(app, "In the copy")
         XCTAssertFalse(prompt.exists, "the copy edits without asking")
         XCTAssertTrue(eventually { self.cellValue(app, "A1") == "In the copy" })
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(app.buttons["office.sheet.v01-date-filter copy.xlsx"].waitForExistence(timeout: 10))
         open(app, "v01-date-filter.xlsx")
         XCTAssertTrue(eventually { self.cellValue(app, "B2") == "Tea" })
         XCTAssertNotEqual(cellValue(app, "A1"), "In the copy", "the original is untouched")
         XCTAssertTrue(any(app, "sheets.notice").exists, "and still warns")
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
     }
 
     /// The screenshots for the report: the list, a new spreadsheet with edits, the styled fixture
@@ -294,7 +357,7 @@ final class OfficeSheetsUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot(folder, "\(prefix)-3-editing")
         app.buttons["sheets.formula.cancel"].tap()
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
         XCTAssertTrue(app.buttons["office.sheet.Spreadsheet.xlsx"].waitForExistence(timeout: 10))
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot(folder, "\(prefix)-1-list")
@@ -305,7 +368,7 @@ final class OfficeSheetsUITests: XCTestCase {
             XCTAssertTrue(eventually { self.cellValue(app, "A1") != "" && self.cellValue(app, "A1") != "<missing>" })
             RunLoop.current.run(until: Date().addingTimeInterval(1.5))
             shot(folder, "\(prefix)-\(index + 4)-\(name)")
-            app.buttons["sheets.back"].tap()
+            app.officeClose.tap()
             XCTAssertTrue(app.buttons["office.sheet.\(name).xlsx"].waitForExistence(timeout: 10))
         }
     }
@@ -404,7 +467,7 @@ final class OfficeSheetsUITests: XCTestCase {
         settle()
         shot(folder, "\(prefix)-9-delete-sheet")
         app.alerts.firstMatch.buttons["Cancel"].firstMatch.tap()
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
 
         // U-3: the notice, then the prompt.
         open(app, "v01-date-filter.xlsx")
@@ -416,7 +479,7 @@ final class OfficeSheetsUITests: XCTestCase {
         settle()
         shot(folder, "\(prefix)-11-u3-prompt")
         app.alerts["Editing will change this file"].buttons["Cancel"].firstMatch.tap()
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
     }
 
     // MARK: R3 Part 2 (R3d)
@@ -455,7 +518,7 @@ final class OfficeSheetsUITests: XCTestCase {
     @MainActor
     private func formatSheet(_ app: XCUIApplication, tab: String) {
         if !any(app, "sheets.format.sheet").exists {
-            app.buttons["sheets.format"].tap()
+            app.officeTool("format").tap()
             XCTAssertTrue(any(app, "sheets.format.sheet").waitForExistence(timeout: 5))
         }
         let picker = app.segmentedControls["sheets.format.tab"]
@@ -469,7 +532,7 @@ final class OfficeSheetsUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app)
         newSpreadsheet(app, ["Tea"])
-        try XCTSkipIf(!app.buttons["sheets.format"].exists, "a wide window has the ribbon")
+        try XCTSkipIf(!app.buttons["office.dock.format"].exists, "a wide window has the ribbon")
         any(app, "sheets.cell.A1").tap()
         XCTAssertTrue(eventually { self.any(app, "sheets.nameBox").label == "Cell A1" })
         formatSheet(app, tab: "Text")
@@ -478,8 +541,8 @@ final class OfficeSheetsUITests: XCTestCase {
         XCTAssertEqual(bold.value as? String, "Off")
         bold.tap()
         XCTAssertTrue(eventually { (bold.value as? String) == "On" }, "\(bold.value ?? "")")
-        app.buttons["sheets.format.close"].tap()
-        app.buttons["sheets.back"].tap()
+        app.buttons["office.panel.close"].tap()
+        app.officeClose.tap()
         let row = app.buttons["office.sheet.Spreadsheet.xlsx"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
@@ -487,17 +550,18 @@ final class OfficeSheetsUITests: XCTestCase {
         any(app, "sheets.cell.A1").tap()
         formatSheet(app, tab: "Text")
         XCTAssertTrue(eventually { (app.buttons["sheets.format.bold"].value as? String) == "On" }, "bold after reopening")
-        app.buttons["sheets.format.close"].tap()
-        app.buttons["sheets.back"].tap()
+        app.buttons["office.panel.close"].tap()
+        app.officeClose.tap()
     }
 
-    /// Phones: a format from the sheet, in a file with dropped content, asks U-3 over the sheet; Keep Editing applies it.
+    /// Phones: a format from the sheet, in a file with dropped content, asks U-3 once the panel has gone; Keep Editing
+    /// applies it.
     @MainActor
     func testAFormatFromTheSheetAsksFirst() throws {
         let app = XCUIApplication()
         launch(app, seed: ["viewer/v01-date-filter.xlsx"])
         open(app, "v01-date-filter.xlsx")
-        try XCTSkipIf(!app.buttons["sheets.format"].exists, "a wide window has the ribbon")
+        try XCTSkipIf(!app.buttons["office.dock.format"].exists, "a wide window has the ribbon")
         XCTAssertTrue(eventually { self.cellValue(app, "B2") == "Tea" })
         any(app, "sheets.cell.B2").tap()
         formatSheet(app, tab: "Text")
@@ -505,11 +569,13 @@ final class OfficeSheetsUITests: XCTestCase {
         XCTAssertTrue(bold.waitForExistence(timeout: 5))
         bold.tap()
         let prompt = app.alerts["Editing will change this file"]
-        XCTAssertTrue(prompt.waitForExistence(timeout: 5), "U-3 shows over the format sheet")
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5), "U-3 shows")
+        XCTAssertTrue(eventually { !self.any(app, "sheets.format.sheet").exists }, "the panel left for it")
         prompt.buttons["Keep Editing"].firstMatch.tap()
+        formatSheet(app, tab: "Text")
         XCTAssertTrue(eventually { (bold.value as? String) == "On" }, "\(bold.value ?? "")")
-        app.buttons["sheets.format.close"].tap()
-        app.buttons["sheets.back"].tap()
+        app.buttons["office.panel.close"].tap()
+        app.officeClose.tap()
     }
 
     /// Phones: Format › Number › Currency shows the locale's currency (en_US here).
@@ -518,7 +584,7 @@ final class OfficeSheetsUITests: XCTestCase {
         let app = XCUIApplication()
         launch(app)
         newSpreadsheet(app, ["1234.5"])
-        try XCTSkipIf(!app.buttons["sheets.format"].exists, "a wide window has the ribbon")
+        try XCTSkipIf(!app.buttons["office.dock.format"].exists, "a wide window has the ribbon")
         any(app, "sheets.cell.A1").tap()
         formatSheet(app, tab: "Number")
         let currency = app.buttons["sheets.format.number.currency"]
@@ -527,8 +593,8 @@ final class OfficeSheetsUITests: XCTestCase {
         currency.tap()
         XCTAssertTrue(eventually { self.cellValue(app, "A1") == "$1,234.50" }, cellValue(app, "A1"))
         XCTAssertTrue(eventually { currency.isSelected }, "Currency is the cell's category")
-        app.buttons["sheets.format.close"].tap()
-        app.buttons["sheets.back"].tap()
+        app.buttons["office.panel.close"].tap()
+        app.officeClose.tap()
     }
 
     /// Wide windows (the iPad): the ribbon, no Format button. Bold, then Number › Percent, then Data ›
@@ -539,7 +605,7 @@ final class OfficeSheetsUITests: XCTestCase {
         launch(app)
         newSpreadsheet(app, ["3", "1", "2"])
         try XCTSkipUnless(any(app, "sheets.ribbon").waitForExistence(timeout: 5), "a phone has the format sheet")
-        XCTAssertFalse(app.buttons["sheets.format"].exists)
+        XCTAssertFalse(app.buttons["office.dock.format"].exists)
         // Landscape: the iPad's full width, where every Home group fits (portrait's 834 points puts Number into More).
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
@@ -556,10 +622,10 @@ final class OfficeSheetsUITests: XCTestCase {
         XCTAssertTrue(percent.waitForExistence(timeout: 5))
         percent.tap()
         XCTAssertTrue(eventually { self.cellValue(app, "A1") == "300.00%" }, cellValue(app, "A1"))
-        app.buttons["sheets.undo"].tap()
+        app.buttons["office.undo"].tap()
         XCTAssertTrue(eventually { self.cellValue(app, "A1") == "3" })
         // Undo the bold too: GridCraft (as Excel) takes a bold first row as the header and wouldn't sort it.
-        app.buttons["sheets.undo"].tap()
+        app.buttons["office.undo"].tap()
         XCTAssertTrue(eventually { (bold.value as? String) == "Off" })
         any(app, "sheets.ribbon.tab.data").tap()
         any(app, "sheets.cell.A2").tap()
@@ -570,7 +636,7 @@ final class OfficeSheetsUITests: XCTestCase {
                       "\(cellValue(app, "A1")) \(cellValue(app, "A2")) \(cellValue(app, "A3"))")
         any(app, "sheets.ribbon.tab.cells").tap()
         XCTAssertTrue(app.buttons["sheets.ribbon.insertrows"].waitForExistence(timeout: 5))
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
     }
 
     /// A hardware-keyboard shortcut: ⌘B bolds the selection and ⌘B again takes it off.
@@ -594,7 +660,7 @@ final class OfficeSheetsUITests: XCTestCase {
             if wide { return app.buttons["sheets.ribbon.bold"].value as? String }
             formatSheet(app, tab: "Text")
             let value = app.buttons["sheets.format.bold"].value as? String
-            app.buttons["sheets.format.close"].tap()
+            app.buttons["office.panel.close"].tap()
             return value
         }
         app.typeKey("b", modifierFlags: .command)
@@ -607,7 +673,7 @@ final class OfficeSheetsUITests: XCTestCase {
         a1.tap()
         app.typeKey(XCUIKeyboardKey.downArrow, modifierFlags: .shift)
         XCTAssertTrue(eventually { (self.any(app, "sheets.nameBox").value as? String) == "A1:A2" })
-        app.buttons["sheets.back"].tap()
+        app.officeClose.tap()
     }
 
     /// R3d's screenshots: phone (the Format button, the Text, Cell and Number tabs, Custom, the size field,
@@ -687,7 +753,7 @@ final class OfficeSheetsUITests: XCTestCase {
             XCTAssertTrue(app.textFields["sheets.format.custom.field"].waitForExistence(timeout: 5))
             settle()
             shot(folder, "\(prefix)-5-custom")
-            app.buttons["sheets.format.close"].tap()
+            app.buttons["office.panel.close"].tap()
             // Format… in the long-press menu; A40 near the bottom is kept above the sheet.
             let a2 = any(app, "sheets.cell.A2")
             a2.press(forDuration: 0.8)
@@ -698,7 +764,7 @@ final class OfficeSheetsUITests: XCTestCase {
             XCTAssertTrue(any(app, "sheets.format.sheet").waitForExistence(timeout: 5))
             settle()
             shot(folder, "\(prefix)-8-sheet-from-menu")
-            app.buttons["sheets.format.close"].tap()
+            app.buttons["office.panel.close"].tap()
         }
         // The merge question over A2:B3.
         let a2 = any(app, "sheets.cell.A2"), b3 = any(app, "sheets.cell.B3")
@@ -708,8 +774,8 @@ final class OfficeSheetsUITests: XCTestCase {
                    withVelocity: .slow, thenHoldForDuration: 0.3)
         // The handle drag doesn't take on the iPad simulator (Part 1's handle test fails there too, at its own commit).
         guard eventually(10, { (self.any(app, "sheets.nameBox").value as? String) == "A2:B3" }) else {
-            if app.buttons["sheets.format.close"].exists { app.buttons["sheets.format.close"].tap() }
-            app.buttons["sheets.back"].tap()
+            if app.buttons["office.panel.close"].exists { app.buttons["office.panel.close"].tap() }
+            app.officeClose.tap()
             return
         }
         if any(app, "sheets.ribbon").exists {
@@ -724,8 +790,8 @@ final class OfficeSheetsUITests: XCTestCase {
         settle()
         shot(folder, "\(prefix)-9-merge-question")
         app.alerts["Merge these cells?"].buttons["Cancel"].firstMatch.tap()
-        if app.buttons["sheets.format.close"].exists { app.buttons["sheets.format.close"].tap() }
-        app.buttons["sheets.back"].tap()
+        if app.buttons["office.panel.close"].exists { app.buttons["office.panel.close"].tap() }
+        app.officeClose.tap()
     }
 
     private func settle() {

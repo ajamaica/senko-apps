@@ -3391,32 +3391,24 @@ final class StyleTourUITests: XCTestCase {
         walk("editor", ["sheets-editor", "sheets-format-sheet", "sheets-share-menu", "sheets-more-menu"]) {
             try openWorkbook()
             capture("sheets-editor", "populated")
-            // Wide windows (Duo inner display) have the ribbon and no Format button (SheetsScreen.topBar: !wide).
-            if ok(button("sheets.format")) {
-                try go("sheets.format")
+            // Wide windows (Duo inner display) have the ribbon and no dock.
+            if ok(button("office.dock.format")) {
+                try go("office.dock.format")
                 capture("sheets-format-sheet", "populated", settle: 1)
-                if !tap("sheets.format.close") { dismiss() }
+                if !tap("office.panel.close") { dismiss() }
             }
-            // Narrower than the wide bar: Redo and Share sit inside ⋯.
-            try go("sheets.more")
-            capture("sheets-more-menu", "populated", menu: true)
-            // Share sits in ⋯ only when Redo does not fit the bar; on the Duo outer display it fits, so there is no Share.
-            if tapPointIfLabel("Share") { capture("sheets-share-menu", "populated", menu: true) }
-            dismissMenu()
-            // The wide bar (Duo inner display) has its own Share menu (sheets.share).
-            if ok(button("sheets.share")) {
-                try go("sheets.share")
-                capture("sheets-share-menu", "populated", menu: true)
-                dismissMenu()
-            }
+            // The Document menu holds what More and Share did.
+            try go("office.title")
+            capture("sheets-more-menu", "populated", settle: 1)
+            capture("sheets-share-menu", "populated")
+            dismiss()
         }
         walk("pdf", ["sheets-pdf-options", "sheets-export"]) {
             try openWorkbook()
-            let wide = ok(button("sheets.share"))
-            if wide { try go("sheets.share", "sheets.share.pdf") } else { try go("sheets.more", "sheets.more.share", "sheets.share.pdf") }
+            try go("office.title", "office.menu.export")
             capture("sheets-pdf-options", "populated", settle: 1)
             dismiss()
-            if wide { try go("sheets.share", "sheets.share.file") } else { try go("sheets.more", "sheets.more.share", "sheets.share.file") }
+            try go("office.title", "office.menu.share")
             capture("sheets-export", "populated", settle: 2.5)
         }
         walk("ribbon", ["sheets-format-menus", "sheets-merge", "sheets-size-sheet", "sheets-custom-format"]) {
@@ -3459,7 +3451,7 @@ final class StyleTourUITests: XCTestCase {
         }
         walk("rename", ["sheets-rename-delete"]) {
             try openWorkbook()
-            try go("sheets.more", "sheets.more.rename")
+            try go("office.title", "office.menu.name")
             capture("sheets-rename-delete", "keyboard", settle: 1)
         }
         walk("tabs", ["sheets-tab-menus", "sheets-rename-tab", "sheets-delete-tab"]) {
