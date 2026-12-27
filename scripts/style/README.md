@@ -216,6 +216,11 @@ Rules:
 - `shrink`: iOS `minimumScaleFactor(` (SwiftUI, also as the end of a chain) and `minimumScaleFactor =` (UIKit) outside
   the style files. Use `.senkoFit(_:)` with a `SenkoFitScale`; the content classes mark theirs on the line or the
   comment line right above it.
+- `office-shell`: iOS `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(` or `SenkoToolDock(` in a file under
+  `src/ios/Office/` or `src/ios/Decks/UI/`: the Office app shell (`src/ios/Office/Shell/`, not read) draws an editor's
+  chrome. The documents list (`src/ios/Office/UI/`) is not an editor and is not read. A sheet's own navigation bar
+  keeps its buttons with a marker. Not seen: a `ToolbarItem {` with no parentheses, and chrome behind a helper that
+  lives outside these folders.
 - `padding`: padding or stack spacing not in the space scale (0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 32). Report
   only (`--report-padding`): it never fails.
 

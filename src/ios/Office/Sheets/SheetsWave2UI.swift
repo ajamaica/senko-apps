@@ -109,6 +109,7 @@ struct SheetsChartTypePicker: View {
             .background(SenkoColor.paper.ignoresSafeArea())
             .senkoNavigationTitle(Text(title))
             .toolbar {
+                // style: exception (System alerts, menus and lists: Cancel in the chart type sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.accessibilityIdentifier("sheets.chartType.cancel")
                 }
@@ -153,7 +154,9 @@ struct SheetsChartTitleSheet: View {
             .background(SenkoColor.paper.ignoresSafeArea())
             .senkoNavigationTitle(Text(AppLocalized("Chart Title")))
             .toolbar {
+                // style: exception (System alerts, menus and lists: Cancel in the Chart Title sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                // style: exception (System alerts, menus and lists: Save in the Chart Title sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .confirmationAction) {
                     Button(AppLocalized("Save")) { onSave(title) }.accessibilityIdentifier("sheets.chartTitle.save")
                 }
@@ -188,7 +191,9 @@ struct SheetsPivotSourceSheet: View {
             .background(SenkoColor.paper.ignoresSafeArea())
             .senkoNavigationTitle(Text(AppLocalized("Change Source")))
             .toolbar {
+                // style: exception (System alerts, menus and lists: Cancel in the Change Source sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                // style: exception (System alerts, menus and lists: Change in the Change Source sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .confirmationAction) {
                     Button(AppLocalized("Change")) { onSave(source) }
                         .disabled(source.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -258,6 +263,7 @@ struct SheetsPivotPanelView: View {
             .background(SenkoColor.paper.ignoresSafeArea())
             .senkoNavigationTitle(Text(AppLocalized("PivotTable Fields")))
             .toolbar {
+                // style: exception (System alerts, menus and lists: Close in the PivotTable Fields panel's own navigation bar, not the editor's)
                 ToolbarItem(placement: .confirmationAction) {
                     Button { model.closePivotPanel() } label: { Image(systemName: "xmark") }
                         .accessibilityLabel(AppLocalized("Close"))
@@ -397,9 +403,11 @@ struct SheetsPdfOptionsSheet: View {
             .background(SenkoColor.paper.ignoresSafeArea())
             .senkoNavigationTitle(Text(request.action == .export ? AppLocalized("Export as PDF") : AppLocalized("Print")))
             .toolbar {
+                // style: exception (System alerts, menus and lists: Cancel in the PDF options sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.accessibilityIdentifier("sheets.pdf.cancel")
                 }
+                // style: exception (System alerts, menus and lists: Export or Print in the PDF options sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .confirmationAction) {
                     Button(request.action == .export ? AppLocalized("Export") : AppLocalized("Print")) { onDone(options) }
                         .accessibilityIdentifier("sheets.pdf.go")

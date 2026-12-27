@@ -36,7 +36,9 @@ struct DeckTextEditor: View {
                 Text("Select text to format it. Changes save on this device as you type.").senkoType(.caption).foregroundStyle(SenkoColor.secondary).padding(SenkoSpace.s12)
             }.background(SenkoColor.paper).senkoNavigationTitle(Text("Edit text"))
                 .toolbar {
+                    // style: exception (System alerts, menus and lists: Close in the Edit text sheet's own navigation bar, not the editor's)
                     ToolbarItem(placement:.cancellationAction) { Button("Close") { Task { await save(); if model.error == nil {await model.command("text.exit"); dismiss()} } }.disabled(model.busy || composing) }
+                    // style: exception (System alerts, menus and lists: Done in the Edit text sheet's own navigation bar, not the editor's)
                     ToolbarItem(placement:.confirmationAction) { Button("Done") {
                         Task { await save(); if model.error == nil { await model.command("text.exit"); dismiss() } }
                     }.disabled(model.busy || composing) }

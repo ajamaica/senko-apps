@@ -54,12 +54,14 @@ struct SlidesMoreTools: View {
             .senkoNavigationTitle(Text(AppLocalized("More Tools")))
             .toolbar {
                 if model.busy {
+                    // style: exception (System alerts, menus and lists: the working spinner in the More Tools sheet's own navigation bar, not the editor's)
                     ToolbarItem(placement: .cancellationAction) {
                         SenkoSpinner()
                             .accessibilityLabel(AppLocalized("Editing…"))
                             .accessibilityIdentifier("slides.moretools.busy")
                     }
                 }
+                // style: exception (System alerts, menus and lists: Done in the More Tools sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .confirmationAction) {
                     Button(AppLocalized("Done")) { dismiss() }.accessibilityIdentifier("slides.moretools.done")
                 }

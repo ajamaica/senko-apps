@@ -483,9 +483,11 @@ struct SheetsSeriesSheet: View {
             .background(SenkoColor.paper.ignoresSafeArea())
             .senkoNavigationTitle(Text(AppLocalized("Series (Series dialog)")))
             .toolbar {
+                // style: exception (System alerts, menus and lists: Cancel in the Series dialog's own navigation bar, not the editor's)
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.accessibilityIdentifier("sheets.series.cancel")
                 }
+                // style: exception (System alerts, menus and lists: Fill in the Series dialog's own navigation bar, not the editor's)
                 ToolbarItem(placement: .confirmationAction) {
                     Button(AppLocalized("Fill (Series button)"), action: fill).accessibilityIdentifier("sheets.series.fill")
                 }

@@ -453,6 +453,7 @@ private struct SlidesPresenter<Panel: View>: ViewModifier {
                 NavigationStack {
                     panel()
                         .senkoNavigationTitle(Text(title))
+                        // style: exception (System alerts, menus and lists: Done in the sheet a control opens, in its own navigation bar, not the editor's)
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button(AppLocalized("Done")) { isPresented = false } } }
                 }
                 .presentationDetents([.medium, .large])
@@ -1554,6 +1555,7 @@ struct SlidesReviewSheet: View {
         NavigationStack {
             ScrollView { DeckReview(model: model).padding(16) }
                 .senkoNavigationTitle(Text(AppLocalized("Review")))
+                // style: exception (System alerts, menus and lists: Done in the Review sheet's own navigation bar, not the editor's)
                 .toolbar { ToolbarItem(placement: .confirmationAction) {
                     Button(AppLocalized("Done")) { dismiss() }.accessibilityIdentifier("slides.review.done")
                 } }

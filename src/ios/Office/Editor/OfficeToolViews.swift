@@ -120,11 +120,13 @@ struct OfficeToolFormSheet: View {
             .background(SenkoColor.paper.ignoresSafeArea())
             .senkoNavigationTitle(Text(form.title))
             .toolbar {
+                // style: exception (System alerts, menus and lists: Cancel in a tool form's own navigation bar, not the editor's)
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Label("Cancel", systemImage: "xmark") }
                         .help("Cancel").accessibilityLabel("Cancel")
                         .accessibilityIdentifier("office.form.cancel")
                 }
+                // style: exception (System alerts, menus and lists: Done in a tool form's own navigation bar, not the editor's)
                 ToolbarItem(placement: .confirmationAction) {
                     Button(action: done) { Label("Done", systemImage: "checkmark") }
                         .help("Done").accessibilityLabel("Done")

@@ -645,6 +645,7 @@ struct SheetsCustomFormatSheet: View {
             .background(SenkoColor.surface.ignoresSafeArea())
             .senkoNavigationTitle(Text(AppLocalized("Custom (number format)")))
             .toolbar {
+                // style: exception (System alerts, menus and lists: Close in the custom number format sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .cancellationAction) {
                     Button(AppLocalized("Close")) {
                         model.customAwaiting = nil
@@ -712,9 +713,11 @@ struct SheetsSizeSheet: View {
             .background(SenkoColor.paper.ignoresSafeArea())
             .senkoNavigationTitle(Text(kind.title))
             .toolbar {
+                // style: exception (System alerts, menus and lists: Cancel in the row and column size sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.accessibilityIdentifier("sheets.size.cancel")
                 }
+                // style: exception (System alerts, menus and lists: Apply in the row and column size sheet's own navigation bar, not the editor's)
                 ToolbarItem(placement: .confirmationAction) {
                     Button(AppLocalized("Apply"), action: apply).accessibilityIdentifier("sheets.size.apply")
                 }

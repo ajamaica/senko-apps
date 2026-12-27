@@ -28,7 +28,9 @@ struct DeckControlForm: View {
                 .accessibilityIdentifier("slides.form")
                 .senkoNavigationTitle(Text(SlideCatalogNames.command(control)))
                 .toolbar {
+                    // style: exception (System alerts, menus and lists: Cancel in a command form's own navigation bar, not the editor's)
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(model.busy).accessibilityIdentifier("slides.form.cancel") }
+                    // style: exception (System alerts, menus and lists: Apply in a command form's own navigation bar, not the editor's)
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Apply") {
                             do {
@@ -40,6 +42,7 @@ struct DeckControlForm: View {
                         }.disabled(model.busy || stale || !ready || revision == nil || !model.enabled(control["id"].text))
                         .accessibilityIdentifier("slides.form.apply")
                     }
+                    // style: exception (System alerts, menus and lists: Done over the keyboard in a command form, not the editor's keyboard bar)
                     ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Done") { keyboard = false }.frame(minHeight: 48) }
                 }
         }.tint(SenkoColor.ember).interactiveDismissDisabled(model.busy)

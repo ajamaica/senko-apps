@@ -50,6 +50,7 @@ struct DeckShowView: View {
                 NavigationStack {
                     List(Array(model.state["document"]["slides"].array.enumerated()), id: \.offset) { index, slide in
                         Button("\(index + 1). \(slide["title"].text)") { slides = false; Task { await model.show("goto", slide: index) } }.frame(minHeight: 48)
+                    // style: exception (System alerts, menus and lists: Close in the show's Go to slide sheet, in its own navigation bar, not the editor's)
                     }.senkoNavigationTitle(Text("Go to slide")).toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { slides = false } } }
                 }
             }

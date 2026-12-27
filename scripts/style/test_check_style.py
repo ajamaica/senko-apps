@@ -961,5 +961,49 @@ class FollowupRules(unittest.TestCase):
         self.assertRegex(out, r"icon-size:\s+ios 1,\s+android 1")
 
 
+class OfficeShellChrome(unittest.TestCase):
+    """The `office-shell` rule: a Docs, Sheets or Slides editor draws no bar, rail button or dock of its own."""
+
+    setUp, write, run_check, assert_clean = CheckStyle.setUp, CheckStyle.write, CheckStyle.run_check, CheckStyle.assert_clean
+
+    SHEETS = "src/ios/Office/Sheets/X.swift"
+    DECK = "src/ios/Decks/UI/DeckScreen.swift"
+    CHROME = (".sideRailActions(true) {", "ToolbarItem(placement: .topBarTrailing) {", "ToolbarItemGroup(placement: .bottomBar) {",
+              "SenkoToolDock(items: items)")
+
+    def hits(self, rel, text):
+        self.write(rel, text)
+        return [line for line in self.run_check().stdout.splitlines() if line.startswith(rel + ":") and ": office-shell:" in line]
+
+    def test_office_shell_flags_editor_chrome(self):
+        for rel in (self.SHEETS, "src/ios/Office/Editor/X.swift", self.DECK, "src/ios/Decks/UI/Office/X.swift"):
+            for text in self.CHROME:
+                found = self.hits(rel, f"let a = 1\n    {text}\n")
+                self.assertEqual(len(found), 1, f"{rel} {text}: {found}")
+                self.assertTrue(found[0].startswith(f"{rel}:2: office-shell:"), found[0])
+                self.assertEqual(self.run_check().returncode, 1)
+
+    def test_office_shell_leaves_the_shell_and_the_documents_list(self):
+        for rel in ("src/ios/Office/Shell/OfficeShell.swift", "src/ios/Office/UI/OfficeDocumentsView.swift",
+                    "src/ios/Decks/Core/X.swift", "src/ios/Views/Home/X.swift", "src/ios/SenkoTests/Office/X.swift"):
+            for text in self.CHROME:
+                self.assertEqual(self.hits(rel, text + "\n"), [], f"{rel} {text}")
+
+    def test_office_shell_reads_code_only(self):
+        self.assert_clean(self.SHEETS, "// no ToolbarItem( here\nlet a = \"ToolbarItem(\"\nx.toolbar(.hidden, for: .navigationBar)\n")
+
+    def test_office_shell_marker(self):
+        marker = "// style: exception (System alerts, menus and lists: the Rename Sheet dialog's own Cancel)"
+        self.assert_clean(self.SHEETS, f"{marker}\nToolbarItem(placement: .cancellationAction) {{\n")
+        self.assertIn("System alerts, menus and lists 1", self.run_check().stdout)
+        # One marker is for one line, and a marker with no named class excuses nothing.
+        self.assertEqual(len(self.hits(self.SHEETS, f"{marker}\nToolbarItem(a) {{\n}}\nToolbarItem(b) {{\n")), 1)
+        self.assertEqual(len(self.hits(self.SHEETS, "// style: exception (Dialog: x)\nToolbarItem(a) {\n")), 1)
+
+    def test_office_shell_is_in_the_summary(self):
+        self.write(self.SHEETS, "x.sideRailActions(true) {\n")
+        self.assertRegex(self.run_check("--summary").stdout, r"office-shell:\s+ios 1,\s+android 0")
+
+
 if __name__ == "__main__":
     unittest.main()
