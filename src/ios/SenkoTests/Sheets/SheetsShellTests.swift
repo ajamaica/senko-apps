@@ -70,9 +70,10 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertNotNil(menu.find)
         XCTAssertNil(menu.preferences)
         XCTAssertNil(menu.about)
-        XCTAssertEqual(menu.info.count, 3, "sheets, modified, size")
-        XCTAssertEqual(menu.info.first?.value, "1")
-        XCTAssertTrue(menu.info.allSatisfy { !$0.value.isEmpty })
+        let info = try XCTUnwrap(menu.info)()
+        XCTAssertEqual(info.count, 3, "sheets, modified, size")
+        XCTAssertEqual(info.first?.value, "1")
+        XCTAssertTrue(info.allSatisfy { !$0.value.isEmpty })
         menu.share?()
         menu.export.first?.action()
         menu.print?()
@@ -167,6 +168,18 @@ final class SheetsShellTests: XCTestCase {
         model.closeFind()
         XCTAssertFalse(model.finding)
         XCTAssertEqual(model.findQuery, "")
+    }
+
+    /// A search the engine couldn't run is not a search that found nothing.
+    func testAFailedSearchSaysSo() async throws {
+        let model = try await open()
+        await model.setCell(try cellAt("A1"), sheet: 0, input: "apple")
+        menu(model).find?()
+        model.findQuery = "apple"
+        try await model.engine.close()
+        await model.find(forward: true)
+        XCTAssertNotEqual(model.findStatus, "0 matches")
+        XCTAssertNotNil(model.errorMessage)
     }
 
     // MARK: While Ask Senko holds the sheet

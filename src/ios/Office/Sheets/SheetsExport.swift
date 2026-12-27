@@ -72,45 +72,12 @@ enum SheetsPDF {
         }
     }
 
-    /// Why the PDF can't be printed here, or nil when it can.
+    /// What the alert says when nothing was printed.
     @MainActor
-    static func printProblem(_ data: Data) -> String? {
-        guard UIPrintInteractionController.isPrintingAvailable else { return AppLocalized("Printing isn't available on this device.") }
-        guard UIPrintInteractionController.canPrint(data) else { return failed(AppLocalized("The PDF can't be printed.")) }
-        return nil
-    }
-
-    /// The system's print panel for the PDF, named after the spreadsheet. On an iPad it points at
-    /// `source` (the Share button) when one is given. The PDF goes to the panel as bytes, so no file
-    /// is left behind; a print that fails reports its error through `failed`.
-    @MainActor
-    static func print(_ data: Data, title: String, from source: CGRect?, in view: UIView?, failed: @escaping @MainActor (String) -> Void) {
-        if let problem = printProblem(data) { return failed(problem) }
-        present(data, title: title, from: source, in: view) { error in
-            failed(String(format: AppLocalized("Senko couldn't print this spreadsheet: %@"), error.localizedDescription))
-        }
-    }
-
-    /// The print panel for a PDF that can be printed (Docs' PDF goes through here too).
-    @MainActor
-    static func present(_ data: Data, title: String, from source: CGRect?, in view: UIView?, failed: @escaping @MainActor (Error) -> Void) {
-        let controller = UIPrintInteractionController.shared
-        let info = UIPrintInfo.printInfo()
-        info.jobName = title
-        info.outputType = .general
-        controller.printInfo = info
-        controller.printingItem = data
-        let done: UIPrintInteractionController.CompletionHandler = { _, _, error in
-            MainActor.assumeIsolated {
-                // The panel let go of the PDF: nothing of it stays.
-                UIPrintInteractionController.shared.printingItem = nil
-                if let error { failed(error) }
-            }
-        }
-        if let source, let view, UIDevice.current.userInterfaceIdiom == .pad || UIDevice.current.userInterfaceIdiom == .mac {
-            controller.present(from: source, in: view, animated: true, completionHandler: done)
-        } else {
-            controller.present(animated: true, completionHandler: done)
+    static func failed(_ failure: OfficePrint.Failure) -> String {
+        switch failure {
+        case .refused(let reason): failed(reason)
+        case .failed(let error): String(format: AppLocalized("Senko couldn't print this spreadsheet: %@"), error.localizedDescription)
         }
     }
 }

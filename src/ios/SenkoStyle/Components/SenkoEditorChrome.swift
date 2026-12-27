@@ -72,7 +72,7 @@ struct SenkoEditorTitle: View {
     }
 
     /// The bar and line forms: a fixed room, so text stops growing at `largest`, the biggest size that still fits it
-    /// (the large content viewer shows the name beyond that).
+    /// (the large content viewer shows the name and state beyond that).
     private func menuButton<Content: View>(height: CGFloat, largest: DynamicTypeSize,
                                            @ViewBuilder _ content: () -> Content) -> some View {
         Button(action: action) {
@@ -83,7 +83,10 @@ struct SenkoEditorTitle: View {
         }
         .buttonStyle(.plain)
         .dynamicTypeSize(...largest)
-        .accessibilityShowsLargeContentViewer { Text(verbatim: title) }
+        .accessibilityShowsLargeContentViewer {
+            Text(verbatim: title)
+            Text(verbatim: state)
+        }
         .accessibilityHint(Text("Document menu"))
     }
 

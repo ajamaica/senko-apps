@@ -5,10 +5,11 @@ import UIKit
 /// Slides editor. The editor fills the slots and draws no bars, rail buttons, dock or More menu of its own; the shell
 /// has no per-app switches.
 ///
-/// The shell works out one layout and gives it to the slots (`\.officeShellLayout`) and, for what sits beside the shell,
-/// to `OfficeShellLayoutKey`. The canvas keeps its identity when the layout changes. Ask Senko's panel isn't part of it:
-/// the editor draws it over or beside the shell, with `railTopInset: OfficeShellRail.askPanelTopInset(layout:)`, and
-/// reports it in `commands.askOpen`. What a slot or a panel body presents goes through `\.officeShellAfterPanel`. Ask Senko's pill in the wide layout is in the editor's `ribbon`.
+/// The shell works out one layout and gives it to the slots (`\.officeShellLayout`); the editor around the shell copies it
+/// out of its canvas slot (`OfficeShellLayoutReader`). The canvas keeps its identity when the layout changes. Ask Senko's
+/// panel isn't part of the shell: the editor draws it over or beside, with
+/// `railTopInset: OfficeShellRail.askPanelTopInset(layout:)`, and reports it in `commands.askOpen`; its pill in the wide
+/// layout is in the editor's `ribbon`. What a slot or a panel body presents goes through `\.officeShellAfterPanel`.
 struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View, Panel: View>: View {
     private let document: OfficeShellDocument
     private let commands: OfficeShellCommands
@@ -43,6 +44,8 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
     @State private var afterPanel = OfficeFormatQueue()
     /// Where the shell is, to tell whether something is still presented over it.
     @State private var host = OfficeShellHost()
+    /// What the editor's gate says it wants to present.
+    @State private var editorWants = OfficeShellWanted()
 
     private enum MenuForm { case sheet, popover }
     private enum PanelForm { case sheet, side }
@@ -186,7 +189,7 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
         .environment(\.officeShellDroppedRailTools, rail.dropped)
         .environment(\.officeShellAfterPanel, OfficeShellAfterPanel(perform: leavingPanel))
         .environment(\.officeShellMenuUp, menuUp)
-        .preference(key: OfficeShellLayoutKey.self, value: layout)
+        .environment(\.officeShellWanted, editorWants)
     }
 
     // MARK: Commands
@@ -210,11 +213,12 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
     private static func menuForm(for layout: OfficeShellLayout) -> MenuForm { layout == .wide ? .popover : .sheet }
 
     /// A sheet of the editor's own that leaves the title usable above it goes first too: one thing is presented at a time.
-    /// Taps while the menu is up, or waits to be, do nothing.
+    /// Taps while the menu is up, or waits to be, do nothing. An alert the editor raises while the menu waits comes instead
+    /// of it: two at once would lose the alert.
     private func openMenu() {
         leavingPanel {
             guard menuForm == nil else { return }
-            host.dismissPresented {
+            host.dismissPresented(unless: editorWants) {
                 menuUp = true
                 menuForm = Self.menuForm(for: layout)
             }
@@ -284,12 +288,15 @@ extension EnvironmentValues {
     @Entry var officeShellAfterPanel = OfficeShellAfterPanel()
     /// The Document menu is on screen, set by the shell for `OfficeShellPanelGate`.
     @Entry var officeShellMenuUp = false
+    /// Where `OfficeShellPanelGate` tells the shell what the editor wants to present.
+    @Entry var officeShellWanted: OfficeShellWanted?
 }
 
-/// The shell's layout, for the editor around it (Ask Senko's panel is placed there).
-struct OfficeShellLayoutKey: PreferenceKey {
-    static let defaultValue: OfficeShellLayout? = nil
-    static func reduce(value: inout OfficeShellLayout?, nextValue: () -> OfficeShellLayout?) { value = value ?? nextValue() }
+/// Whether the editor wants to present something, what is on screen already included.
+@MainActor final class OfficeShellWanted {
+    var isWanted = false
+
+    nonisolated init() {}
 }
 
 /// A slot of the editor's own bars with its hairline on `line`'s side; an empty slot takes no room and has none.
@@ -334,16 +341,21 @@ private struct OfficeShellStrip<Content: View>: View {
     private var isWaiting = false
 
     /// Dismisses what is presented over the shell's screen, then runs `action` in an update of its own; at once when
-    /// nothing is, and not at all while an earlier one waits.
-    func dismissPresented(then action: @escaping () -> Void) {
+    /// nothing is, and not at all while an earlier one waits or when the editor has something else to show by then.
+    func dismissPresented(unless wanted: OfficeShellWanted, then action: @escaping () -> Void) {
         guard !isWaiting else { return }
-        guard let presented else { return action() }
+        guard let leaving = presented else { return wanted.isWanted ? () : action() }
         isWaiting = true
-        if !presented.isBeingDismissed { presented.presentingViewController?.dismiss(animated: true) }
-        Task { [weak self] in
-            await self?.waitUntilClear()
-            self?.isWaiting = false
-            action()
+        if !leaving.isBeingDismissed { leaving.presentingViewController?.dismiss(animated: true) }
+        Task { [weak self, weak leaving] in
+            // The editor stops wanting the sheet a moment after it has gone; what it wants still, it presents next.
+            let end = ContinuousClock.now + .seconds(3)
+            while let self, ContinuousClock.now < end, wanted.isWanted || isPresenting, presented == nil || presented === leaving {
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+            guard let self else { return }
+            isWaiting = false
+            if presented == nil || presented === leaving { action() }
         }
     }
 

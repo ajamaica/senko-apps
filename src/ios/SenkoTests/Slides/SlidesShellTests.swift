@@ -70,9 +70,10 @@ final class SlidesShellTests: XCTestCase {
         XCTAssertNotNil(menu.find)
         XCTAssertNotNil(menu.preferences)
         XCTAssertNotNil(menu.about)
-        XCTAssertEqual(menu.info.count, 3, "slides, modified, size")
-        XCTAssertEqual(menu.info.first?.value, "1")
-        XCTAssertTrue(menu.info.allSatisfy { !$0.value.isEmpty })
+        let info = try XCTUnwrap(menu.info)()
+        XCTAssertEqual(info.count, 3, "slides, modified, size")
+        XCTAssertEqual(info.first?.value, "1")
+        XCTAssertTrue(info.allSatisfy { !$0.value.isEmpty })
         menu.print?()
         try await until("print asked") { printed }
         menu.delete()

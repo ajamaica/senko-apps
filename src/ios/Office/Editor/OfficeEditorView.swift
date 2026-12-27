@@ -111,6 +111,7 @@ struct OfficeEditorView: View {
     @State private var closeBlocked = false
     @State private var showingConflict = false
     @State private var sharing: SharedFile?
+    @State private var printing = OfficePrint()
     /// The page view's ribbon tab; a crossing from the phone layout with the tool panel open takes its group.
     @State private var ribbonTab = OfficeRibbon.Tab.home
     @State private var hardwareKeyboard = OfficeHardwareKeyboard()
@@ -165,7 +166,7 @@ struct OfficeEditorView: View {
     /// Something of the editor's own is to be presented: the tool panel's sheet goes first (`panelGone`).
     private var presents: Bool {
         model.formRequest != nil || model.pictureRequest != nil || model.findRequested || model.focusRequested || model.errorMessage != nil
-            || model.confirmingDelete || sharing != nil || showingConflict || closeBlocked
+            || model.confirmingDelete || sharing != nil || printing.isWaiting || showingConflict || closeBlocked
     }
 
     /// `value` once the tool panel's sheet has gone.
@@ -268,6 +269,7 @@ struct OfficeEditorView: View {
                     .presentationDetents([.medium, .large])
             }
             .sheet(item: afterPanel($sharing)) { file in DocumentExportView(fileURL: file.url) }
+            .officePrint(printing, ready: panelGone, in: { model.wordcraftCanvas?.window }) { model.errorMessage = $0.message }
             .modifier(pictures)
             .modifier(alerts)
     }
@@ -475,23 +477,7 @@ struct OfficeEditorView: View {
     }
 
     /// Print: the document's PDF in the system's print panel.
-    private func printDocument() {
-        Task {
-            guard let data = await model.makePDF() else { return }
-            guard UIPrintInteractionController.isPrintingAvailable else {
-                model.errorMessage = AppLocalized("Printing isn't available on this device.")
-                return
-            }
-            guard UIPrintInteractionController.canPrint(data) else {
-                model.errorMessage = AppLocalized("The PDF can't be printed.")
-                return
-            }
-            let window = model.wordcraftCanvas?.window
-            SheetsPDF.present(data, title: model.title, from: window?.officeShellTitleFrame, in: window) { error in
-                model.errorMessage = error.localizedDescription
-            }
-        }
-    }
+    private func printDocument() { printing.start(title: model.title) { await model.makePDF() } }
 
     // MARK: Leaving
 

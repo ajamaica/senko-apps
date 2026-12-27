@@ -1319,7 +1319,8 @@ the Document menu.
    the same update: the new presentation can be dropped. The Document menu's rows already wait. Call the action the
    environment has when it is needed; never store it: one kept from an earlier update sees the panel as it was then.
    For what the editor itself presents, `OfficeShellPanelGate(wanted:open:)` on the canvas waits for the panel and
-   the Document menu together.
+   the Document menu together. Print goes through one `OfficePrint` and `.officePrint(_:ready:in:failed:)`, which waits
+   in the same way.
 8. Give the keyboard bar the app's formatting buttons only; the shell adds the trailing cluster.
 9. Delete the editor's navigation bar items, `sideRailActions`, bottom bars, More menu, hide rules and layout checks.
 10. Check the three layouts (phone, folded, wide) on iOS, with the keyboard up and Ask Senko open, at the largest text

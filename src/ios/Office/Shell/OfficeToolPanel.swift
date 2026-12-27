@@ -104,13 +104,25 @@ private struct OfficeSegmentsByName: UIViewRepresentable {
         }
 
         private func fit() {
-            guard window != nil, let control = sequence(first: self as UIView, next: \.superview).lazy.compactMap(Self.control).first else { return }
+            guard window != nil, let control = nearestControl() else { return }
             if !control.apportionsSegmentWidthsByContent {
                 control.apportionsSegmentWidthsByContent = true
                 control.setNeedsLayout()
                 control.layoutIfNeeded()
             }
             found(control.intrinsicContentSize.width.rounded(.up))
+        }
+
+        /// The picker's control beside this view, looked for no further out than the row that scrolls: another segmented
+        /// control on the screen is not this one.
+        private func nearestControl() -> UISegmentedControl? {
+            var view: UIView? = self
+            while let current = view {
+                if let control = Self.control(in: current) { return control }
+                if current is UIScrollView { return nil }
+                view = current.superview
+            }
+            return nil
         }
 
         private static func control(in view: UIView) -> UISegmentedControl? {

@@ -27,7 +27,9 @@ final class OfficeShellRulesTests: XCTestCase {
         XCTAssertFalse(OfficeShellRules.showsDock(layout: .folded, isEditingText: true, askOpen: false))   // also the hardware-keyboard case
         XCTAssertFalse(OfficeShellRules.showsDock(layout: .phone, isEditingText: false, askOpen: true))
         XCTAssertFalse(OfficeShellRules.showsDock(layout: .wide, isEditingText: false, askOpen: false))
+        XCTAssertTrue(OfficeShellRules.showsDock(layout: .folded, isEditingText: false, askOpen: false))
         XCTAssertTrue(OfficeShellRules.panelIsSide(layout: .phone, width: 700))
+        XCTAssertFalse(OfficeShellRules.panelIsSide(layout: .phone, width: 699))
         XCTAssertFalse(OfficeShellRules.panelIsSide(layout: .wide, width: 900))
     }
 }

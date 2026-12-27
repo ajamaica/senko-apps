@@ -190,7 +190,7 @@ struct OfficeDocumentMenuView: View {
     private var documentSection: some View {
         VStack(alignment: .leading, spacing: SenkoSpace.s0) {
             SenkoSectionHeader(title: "Document")
-            if !menu.info.isEmpty { infoRows }
+            if let info = menu.info { infoRows(info) }
             if let preferences = menu.preferences {
                 menuRow(OfficeMenuRow(id: "office.menu.preferences", title: "Preferences", symbol: "gearshape",
                                       action: preferences))
@@ -246,7 +246,7 @@ struct OfficeDocumentMenuView: View {
     }
 
     /// Info opens in place: the row, then each label over its value.
-    private var infoRows: some View {
+    private func infoRows(_ info: () -> [(label: LocalizedStringKey, value: String)]) -> some View {
         VStack(alignment: .leading, spacing: SenkoSpace.s0) {
             Button { showingInfo.toggle() } label: {
                 HStack(spacing: SenkoSpace.s8) {
@@ -260,7 +260,7 @@ struct OfficeDocumentMenuView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("office.menu.info")
             if showingInfo {
-                ForEach(Array(menu.info.enumerated()), id: \.offset) { _, line in
+                ForEach(Array(info().enumerated()), id: \.offset) { _, line in
                     VStack(alignment: .leading, spacing: SenkoSpace.s2) {
                         Text(line.label).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                         Text(verbatim: line.value).senkoType(.body).foregroundStyle(SenkoColor.ink)

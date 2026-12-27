@@ -72,7 +72,7 @@ extension DeckModel {
             view: viewRows,
             find: { [weak self] in self?.flowRequest = .find },
             appSection: OfficeMenuSection(title: "Review", rows: reviewRows),
-            info: shellInfo,
+            info: { [weak self] in self?.shellInfo ?? [] },
             preferences: { [weak self] in self?.whenAvailable { await self?.loadPreferences() } },
             about: { [weak self] in self?.showingAbout = true },
             delete: { [weak self] in self?.whenAvailable { self?.confirmingDelete = true } })
@@ -187,20 +187,11 @@ extension DeckModel {
     }
 
     /// The presentation as a PDF, for the print panel; nil when it failed, which the banner says.
-    func printablePDF() async -> Data? {
+    func makePDF() async -> Data? {
         guard let url = await exported("pdf") else { return nil }
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         do {
-            let data = try Data(contentsOf: url)
-            guard UIPrintInteractionController.isPrintingAvailable else {
-                error = AppLocalized("Printing isn't available on this device.")
-                return nil
-            }
-            guard UIPrintInteractionController.canPrint(data) else {
-                error = AppLocalized("The PDF can't be printed.")
-                return nil
-            }
-            return data
+            return try Data(contentsOf: url)
         } catch {
             self.error = error.localizedDescription
             return nil

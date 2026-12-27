@@ -1429,7 +1429,8 @@ final class SheetGridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDele
     private var rowHeaderCache: [Int: SheetHeaderElement] = [:]
 
     override var accessibilityElements: [Any]? {
-        get { visibleElements() }
+        // Covered by Ask Senko's sheet (`accessibilityElementsHidden`), the cells would still answer where the sheet is.
+        get { accessibilityElementsHidden ? [] : visibleElements() }
         set {}
     }
 

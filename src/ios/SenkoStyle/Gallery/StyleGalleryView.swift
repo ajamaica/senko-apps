@@ -1010,7 +1010,7 @@ struct StyleGalleryView: View {
                 }
             }
         case .SenkoEditorTitle:
-            section("SenkoEditorTitle", "SenkoEditorTitle", caption: "An editor's title over its save state; a tap renames.") {
+            section("SenkoEditorTitle", "SenkoEditorTitle", caption: "An editor's title over its save state; a tap renames, or opens the Document menu.") {
                 VStack(alignment: .leading, spacing: SenkoSpace.s8) {
                     SenkoEditorTitle(app: .sheets, title: "Trip budget", state: "Saved") {}
                     SenkoEditorTitle(app: .docs, title: "Launch brief", state: "Saved") {}
@@ -1136,7 +1136,7 @@ struct StyleGalleryShell: View {
         menu.print = {}
         menu.copy = {}
         menu.find = {}
-        menu.info = [(label: "Sheets", value: "3")]
+        menu.info = { [(label: "Sheets", value: "3")] }
         return menu
     }
 

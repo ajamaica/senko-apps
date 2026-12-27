@@ -76,7 +76,7 @@ extension SheetsDocumentModel {
                 self?.setGridlines(!gridlines)
             }],
             find: { [weak self] in self?.openFind() },
-            info: shellInfo,
+            info: { [weak self] in self?.shellInfo ?? [] },
             delete: { [weak self] in
                 guard let self, !saysSenkoIsWorking(), acceptsInput else { return }
                 confirmingDelete = true
@@ -217,10 +217,18 @@ extension SheetsDocumentModel {
         await lane.run { [weak self] in await self?.findStep(query, forward: forward) }
     }
 
-    /// Lane step. GridCraft answers an error when nothing matches.
+    /// How GridCraft's error for a search that matches nothing starts; every other error is a search that couldn't run.
+    private static let nothingFound = "We couldn't find what you were looking for"
+
+    /// Lane step. GridCraft answers an error when nothing matches too.
     private func findStep(_ query: String, forward: Bool) async {
         let answer = await readOnShownSheet("edit.find", ["what": query, "all": true, "within": "workbook", "lookIn": "values"])
         guard isOpen, findQuery == query else { return }
+        if let error = answer.error, !error.message.hasPrefix(Self.nothingFound) {
+            findStatus = ""
+            errorMessage = Self.message(for: error)
+            return
+        }
         let results = ((answer.result as? [String: Any])?["results"] as? [[String: Any]]) ?? []
         let hits = results.compactMap { hit -> SheetFindHit? in
             guard let name = hit["sheet"] as? String, let cell = (hit["cell"] as? String).flatMap(SheetRange.init(a1:)),

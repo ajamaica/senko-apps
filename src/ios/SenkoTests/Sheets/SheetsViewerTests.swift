@@ -416,6 +416,11 @@ final class SheetsViewerTests: XCTestCase {
                                         context: context.cgContext)
             }
         }
+        // Under Ask Senko's sheet and the keyboard the cells give way to the sheet's field.
+        model.grid.accessibilityElementsHidden = true
+        XCTAssertEqual(model.grid.accessibilityElements?.count, 0)
+        model.grid.accessibilityElementsHidden = false
+        XCTAssertEqual(model.grid.accessibilityElements?.count, all.count)
         await model.close()
     }
 

@@ -113,6 +113,7 @@ struct DeckScreen: View {
     @State private var showUp = false
     /// This screen's window, for the print panel.
     @State private var host = SheetsHostWindow()
+    @State private var printing = OfficePrint()
     // The ribbon's and Format's open tabs, per scene, so they survive rotation, a fold and scene restore (spec §4.1).
     @SceneStorage("slides.ribbonTab") private var ribbonTabRaw = SlideRibbon.Tab.home.rawValue
     @SceneStorage("slides.formatTab") private var formatTabRaw = SlidesFormatTab.text.rawValue
@@ -205,6 +206,7 @@ struct DeckScreen: View {
     /// so one thing is presented at a time.
     private var presented: some View {
         content
+            .officePrint(printing, ready: panelGone, in: { host.window }) { model.error = $0.message }
             .modifier(SlidesRouting(model: model, review: afterPanel($model.reviewRequest), flow: afterPanel($model.flowRequest),
                                     ended: { keyReclaim += 1 }))
             .sheet(isPresented: Binding(get: { panelGone && model.exportURL != nil && !model.exportOptions }, set: { if !$0 { model.exportURL = nil } })) {
@@ -323,10 +325,10 @@ struct DeckScreen: View {
             // A container element, so "slides.canvas" names it and not every child (the objects carry
             // slides.canvas.object.<id>).
             .accessibilityElement(children: .contain).accessibilityIdentifier("slides.canvas")
-            .modifier(SlidesCanvasUnderAsk(covered: model.askOpen && askSideWidth == 0))
+            .modifier(OfficeCanvasUnderAsk(covered: model.askOpen && askSideWidth == 0))
         }
         .modifier(OfficeShellLayoutReader(layout: $layout))
-        .modifier(OfficeShellPanelGate(wanted: model.requestsPresentation, open: $panelGone))
+        .modifier(OfficeShellPanelGate(wanted: model.requestsPresentation || printing.isWaiting, open: $panelGone))
         .modifier(SlidesDroppedTools(model: model))
         .modifier(SlidesWideChange(changed: carryTab))
         .modifier(SlidesRouterAfterPanel())
@@ -465,14 +467,7 @@ struct DeckScreen: View {
     // MARK: Print
 
     /// The whole presentation as a PDF in the system's print panel; Export Options prints handouts and ranges.
-    private func printPresentation() {
-        Task {
-            guard let data = await model.printablePDF() else { return }
-            SheetsPDF.present(data, title: model.title, from: host.window?.officeShellTitleFrame, in: host.window) { error in
-                model.error = error.localizedDescription
-            }
-        }
-    }
+    private func printPresentation() { printing.start(title: model.title) { await model.makePDF() } }
 }
 struct DeckShare: UIViewControllerRepresentable {
     let url: URL
@@ -489,18 +484,5 @@ struct SlidesStripVisibility: ViewModifier {
     func body(content: Content) -> some View {
         content.opacity(shown ? 1 : 0).allowsHitTesting(shown).disabled(!shown).accessibilityHidden(!shown)
             .padding(.bottom, shown ? 0 : OfficeShellMetrics.dock)
-    }
-}
-
-/// The canvas under Ask Senko's sheet: with the keyboard up the sheet lies over the slide, whose objects would otherwise
-/// answer VoiceOver where the message field and Send are.
-struct SlidesCanvasUnderAsk: ViewModifier {
-    let covered: Bool
-    @State private var keyboardUp = false
-
-    func body(content: Content) -> some View {
-        content.accessibilityHidden(covered && keyboardUp)
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
-            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
     }
 }
