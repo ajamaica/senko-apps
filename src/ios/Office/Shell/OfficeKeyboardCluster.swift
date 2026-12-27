@@ -72,8 +72,9 @@ struct OfficeKeyboardBar<Tools: View>: View {
         }
         .padding(.horizontal, SenkoSpace.s8)
         .frame(height: OfficeShellMetrics.keyboardBar)
-        .background(SenkoColor.surface)
-        .overlay(alignment: .top) { Divider().overlay(SenkoColor.line) }
+        // Its own width and down under a home indicator, never beside it: Duo's rail keeps its tools clear of the bar.
+        .background(SenkoColor.surface, ignoresSafeAreaEdges: .bottom)
+        .overlay(alignment: .top) { Rectangle().fill(SenkoColor.line).frame(height: SenkoBorder.regular) }
     }
 
     @ViewBuilder private func button(_ tool: OfficeShellRail.Tool) -> some View {
