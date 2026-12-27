@@ -29,6 +29,8 @@ struct DeckTextEditor: View {
                 }.padding(.horizontal,12) }
                 DeckNativeText(text:$text,selection:$selection,composing:$composing,runs:model.textDraft["runs"],version:model.textDraft["revision"].number,
                                format: model.selectionFormat, enabled: !model.busy && !composing, hardwareKeyboard: hardwareKeyboard.attached,
+                               cluster: .init(dropped: model.sheetRailTools, model: model),
+                               onTool: run,
                                onFormat: { id, on in guard !composing, !model.busy else { return }; await save(format: id, on: on) }).padding(12)
                 if let error=model.error {Text(SlidesMessages.shown(error)).senkoType(.headline, plain: true).foregroundStyle(SenkoColor.error).padding(SenkoSpace.s12)}
                 Text("Select text to format it. Changes save on this device as you type.").senkoType(.caption).foregroundStyle(SenkoColor.secondary).padding(SenkoSpace.s12)
@@ -71,6 +73,29 @@ struct DeckTextEditor: View {
     }
     private func save(format: String? = nil, on: Bool? = nil) async { lastSubmitted = text; lastSentSelection = selection; await model.saveText(text, selection: selection, format: format, on: on) }
 
+    /// The keyboard bar's rail tools: what is typed is saved first. An undo that takes the text away closes the editor;
+    /// Ask Senko opens over the slide once the sheets have gone.
+    private func run(_ tool: OfficeShellRail.Tool) {
+        guard !composing, !model.busy else { return }
+        Task {
+            await save()
+            guard model.error == nil else { return }
+            switch tool {
+            case .undo, .redo:
+                await model.command(tool == .undo ? "edit.undo" : "edit.redo")
+                guard model.error == nil else { return }
+                await model.refreshText()
+                if model.error != nil {
+                    model.error = nil
+                    dismiss()
+                }
+            case .ask:
+                await model.command("text.exit")
+                model.askAfterSheets()
+            }
+        }
+    }
+
     /// The paragraphs the selection starts and ends in (their indexes), so typing within one paragraph keeps the key and
     /// crossing into another changes it.
     static func paragraphs(_ text: String, _ selection: NSRange) -> [Int] {
@@ -94,6 +119,9 @@ struct DeckNativeText: UIViewRepresentable {
     let enabled: Bool
     /// A hardware keyboard is attached: no bar (ruling 13, Docs' rule).
     let hardwareKeyboard: Bool
+    /// The shell's rail tools the keyboard covers, in the bar meanwhile.
+    var cluster = SlidesKeyboardBar.Cluster()
+    var onTool: (OfficeShellRail.Tool) -> Void = { _ in }
     /// Saves the text with a format (the bar's buttons, ⌘B/⌘I/⌘U in the text view) and whether it turns On (the opposite
     /// of what the bar shows, as the ribbon and SlideKeys send it: a mixed range, shown Off, turns all On); returns when
     /// the save is done.
@@ -191,6 +219,7 @@ struct DeckNativeText: UIViewRepresentable {
             super.init()
             bar.onHide = { [weak self] in self?.hide() }
             bar.onFormat = { [weak self] id in self?.format(id) }
+            bar.onTool = { [weak self] tool in self?.parent.onTool(tool) }
         }
         /// The bar's buttons, ⌘B, ⌘I and ⌘U: one save at a time, not while busy or composing. The flag is set before the
         /// save's task starts, so a second tap in the same run-loop turn is already ignored.
@@ -212,6 +241,7 @@ struct DeckNativeText: UIViewRepresentable {
         func refresh() {
             let enabled = parent.enabled && !formatting
             bar.refresh(shown(), enabled: enabled)
+            bar.cluster = parent.cluster
             (view as? DeckTextView)?.formatEnabled = enabled
         }
         /// The state the bar shows: B/I/U/S from the text view at its selection (DeckNativeText.textFormat); Bullets and

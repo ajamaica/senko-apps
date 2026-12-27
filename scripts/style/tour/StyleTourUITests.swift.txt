@@ -3541,10 +3541,10 @@ final class StyleTourUITests: XCTestCase {
 
     /// Slides' Insert › Text Box: the phone bar's + grid, or the wide ribbon's Insert tab (DeckScreen.topBar `if !chrome.wide`).
     func slidesInsertTextBox() throws {
-        if ok(button("slides.editor.insert")) { try go("slides.editor.insert", "slides.insert.textbox") }
+        if ok(button("office.dock.insert")) { try go("office.dock.insert", "slides.insert.textbox") }
         else { try go("slides.ribbon.tab.insert", "slides.ribbon.textbox") }
     }
-    var slidesWide: Bool { !ok(button("slides.editor.format")) && any("slides.ribbon").exists }
+    var slidesWide: Bool { !ok(button("office.dock.format")) && any("slides.ribbon").exists }
     func selectRange(_ from: String, _ to: String) {
         let a = any("sheets.cell.\(from)"), b = any("sheets.cell.\(to)")
         a.tap()
@@ -3748,15 +3748,14 @@ final class StyleTourUITests: XCTestCase {
         walk("editor", ["slides-editor", "slides-share-menu", "slides-more-menu", "slides-play-menu"]) {
             try openDeck()
             capture("slides-editor", "populated")
-            // Under 480 pt wide (the Duo's outer display) Play and Share lead the ⋯ menu.
-            try go("slides.editor.more")
-            capture("slides-more-menu", "populated", menu: true)
-            try go("slides.editor.share")
+            try go("office.title")
+            capture("slides-more-menu", "populated", settle: 1)
+            try go("office.menu.export")
             capture("slides-share-menu", "populated", menu: true)
             dismissMenu()
-            // From 480 pt wide (the Duo inner display) Play is the bar's own Menu with a primary action
-            // (DeckScreen.topBar): a tap starts the show, a long press opens the menu.
-            let play = button("slides.editor.play")
+            dismiss()
+            // Play (the dock's action slot, the bar's in a wide window): a tap starts the show, a long press opens the menu.
+            let play = button("office.action")
             if ok(play) {
                 play.press(forDuration: 1.0); Thread.sleep(forTimeInterval: 0.8)
                 capture("slides-play-menu", "populated", menu: true)
@@ -3766,11 +3765,10 @@ final class StyleTourUITests: XCTestCase {
         walk("format", ["slides-format-sheet", "slides-more-tools"]) {
             try openDeck()
             if !slidesWide {
-                try go("slides.editor.format")
+                try go("office.dock.format")
                 capture("slides-format-sheet", "populated", settle: 1)
             }
-            if !slidesWide, !tap("slides.format.close") { dismiss() }
-            try go("slides.editor.more", "slides.editor.moretools")
+            try openMoreTools()
             capture("slides-more-tools", "populated", settle: 1)
         }
         walk("rail", ["slides-rail-menu"]) {
@@ -3780,15 +3778,14 @@ final class StyleTourUITests: XCTestCase {
         }
         walk("more", ["slides-preferences", "slides-about", "slides-info", "slides-rename"]) {
             try openDeck()
-            try go("slides.editor.more", "slides.editor.preferences"); capture("slides-preferences", "populated", settle: 1); dismiss()
-            try go("slides.editor.more", "slides.editor.about"); capture("slides-about", "populated", settle: 1); dismiss()
-            try go("slides.editor.more", "slides.editor.info"); capture("slides-info", "populated", settle: 1); dismiss()
-            try go("slides.editor.more", "slides.editor.rename"); capture("slides-rename", "keyboard", settle: 1)
+            try go("office.title", "office.menu.preferences"); capture("slides-preferences", "populated", settle: 1); dismiss()
+            try go("office.title", "office.menu.about"); capture("slides-about", "populated", settle: 1); dismiss()
+            try go("office.title", "office.menu.info"); capture("slides-info", "populated", settle: 1); dismiss()
+            try go("office.title", "office.menu.name"); capture("slides-rename", "keyboard", settle: 1)
         }
         walk("show", ["slides-show"]) {
             try openDeck()
-            // Wide: Play's primary action starts the show at once; phones: ⋯ › Play from Start.
-            if ok(button("slides.editor.play")) { try go("slides.editor.play") } else { try go("slides.editor.more", "Play from Start") }
+            try go("office.action")
             capture("slides-show", "populated", settle: 2)
         }
         try slidesMore()
@@ -3811,8 +3808,22 @@ final class StyleTourUITests: XCTestCase {
         return any("slides.canvas").coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.2 + y * 0.5))
     }
 
+    /// More Tools…: the ribbon's, in its row or in More; on a phone the foot of the open (else the Format) panel.
+    func openMoreTools() throws {
+        if slidesWide {
+            if !tap("slides.ribbon.moretools", swipes: 0) { try go("slides.ribbon.more", "slides.ribbon.moretools") }
+            return
+        }
+        let sheet = any("slides.format.sheet")
+        if !sheet.exists { try go("office.dock.format") }
+        try need(sheet.waitForExistence(timeout: 10), "Format panel")
+        let more = app.buttons["slides.format.moretools"]
+        for _ in 0..<6 where !ok(more) { sheet.swipeUp(velocity: .slow) }
+        try act(more, "More Tools") { $0.tap() }
+    }
+
     func moreTool(_ name: String) throws {
-        if !any("slides.moretools").exists { try go("slides.editor.more", "slides.editor.moretools") }
+        if !any("slides.moretools").exists { try openMoreTools() }
         try need(any("slides.moretools").waitForExistence(timeout: 10), "More Tools")
         let search = app.textFields["slides.moretools.search"]
         try act(search, "tools search") { field in
@@ -3854,19 +3865,10 @@ final class StyleTourUITests: XCTestCase {
             if any("slides.menu.duplicate").exists { capture("slides-canvas-menu", "selected", menu: true, settle: 0.6) }
         }
         walk("notes-keyboard", ["slides-editor"]) {
-            // More › View (Slides tab) › Speaker notes shows the notes field under the slide; typing there is the
-            // editor's own keyboard state (text on the canvas is edited in the Edit text sheet).
+            // The Document menu's View section › Speaker notes shows the notes field over the thumbnails; typing there is
+            // the editor's own keyboard state (text on the canvas is edited in the Edit text sheet).
             try newDeck()
-            if slidesWide { try go("slides.ribbon.tab.view", "slides.ribbon.notes") }
-            else { try go("slides.editor.more") }
-            if !slidesWide, tapPointIfLabel("View (Slides tab)") {
-                probeShot("slides-view-menu")
-                // A Toggle in a menu shows as a button (or a menu item) labelled "Speaker notes".
-                if !tapPointIfLabel("Speaker notes") {
-                    let item = app.menuItems["Speaker notes"].exists ? app.menuItems["Speaker notes"] : app.switches["Speaker notes"]
-                    if item.exists { item.tap(); Thread.sleep(forTimeInterval: 1) }
-                }
-            }
+            if slidesWide { try go("slides.ribbon.tab.view", "slides.ribbon.notes") } else { try go("office.title", "notes") }
             let notes = app.textFields["slides.notes"].exists ? app.textFields["slides.notes"] : app.textViews["slides.notes"]
             dump("slides-notes")
             if notes.waitForExistence(timeout: 4) {
@@ -3887,13 +3889,13 @@ final class StyleTourUITests: XCTestCase {
             try slidesInsertTextBox()
             Thread.sleep(forTimeInterval: 1)
             if slidesWide {
-                // Wide: the ribbon's Home (Text) tab holds the same font menu as the Aa sheet.
+                // Wide: the ribbon's Home (Text) tab holds the same font menu as the Format panel.
                 _ = tap("slides.ribbon.tab.home", swipes: 0)
                 if tap("slides.ribbon.font", swipes: 0) { capture("slides-controls", "populated", menu: true, settle: 0.8) }
                 return
             }
-            try go("slides.editor.format")
-            try need(any("slides.format.sheet").waitForExistence(timeout: 10), "Aa sheet")
+            try go("office.dock.format")
+            try need(any("slides.format.sheet").waitForExistence(timeout: 10), "Format panel")
             if tap("slides.format.font") { capture("slides-controls", "populated", menu: true, settle: 0.8) }
         }
         walk("text-editor", ["slides-text-editor"]) {
@@ -3904,7 +3906,7 @@ final class StyleTourUITests: XCTestCase {
                 // Wide: a selected text box opens the Shape context tab, whose first tool is Edit Text.
                 if !tap("slides.ribbon.edittext", swipes: 0) { try go("slides.ribbon.tab.shape", "slides.ribbon.edittext") }
             } else {
-                try go("slides.editor.format")
+                try go("office.dock.format")
                 let sheet = any("slides.format.sheet")
                 try need(sheet.waitForExistence(timeout: 10), "Aa sheet")
                 let edit = app.buttons["slides.format.edittext"]
@@ -3913,7 +3915,7 @@ final class StyleTourUITests: XCTestCase {
             }
             try need(any("decks.slide.text").waitForExistence(timeout: 10), "text editor")
             capture("slides-text-editor", app.keyboards.firstMatch.exists ? "keyboard" : "populated", settle: 1)
-            if app.keyboards.firstMatch.exists { _ = tap("slides.keyboard.hide") } else { any("decks.slide.text").tap() }
+            if app.keyboards.firstMatch.exists { _ = tap("office.keyboard.hide") } else { any("decks.slide.text").tap() }
             Thread.sleep(forTimeInterval: 0.8)
             capture("slides-text-editor", app.keyboards.firstMatch.exists ? "keyboard" : "populated")
         }
@@ -3930,10 +3932,7 @@ final class StyleTourUITests: XCTestCase {
                 if any("slides.review").waitForExistence(timeout: 10) { capture("slides-review-sheet", "populated", settle: 1) }
                 return
             }
-            try go("slides.editor.more")
-            let item = app.buttons["slides.editor.showcomments"]
-            for _ in 0..<4 where item.exists && !ok(item) { app.collectionViews.firstMatch.swipeUp() }
-            try act(item, "Show comments") { $0.tap() }
+            try go("office.title", "comments")
             if any("slides.review").waitForExistence(timeout: 10) { capture("slides-review-sheet", "populated", settle: 1) }
         }
         walk("control-form", ["slides-control-form"]) {
@@ -3972,7 +3971,7 @@ final class StyleTourUITests: XCTestCase {
                 capture("slides-table-editor", app.keyboards.firstMatch.exists ? "keyboard" : "populated")
                 return
             }
-            try go("slides.editor.format")
+            try go("office.dock.format")
             let sheet = any("slides.format.sheet")
             try need(sheet.waitForExistence(timeout: 10), "Aa sheet")
             // A selected table's Aa sheet opens on Text; Edit Cells is on its Table tab.
@@ -3988,7 +3987,7 @@ final class StyleTourUITests: XCTestCase {
         }
         walk("export", ["slides-export-options"]) {
             try newDeck()
-            try go("slides.editor.more", "slides.editor.share")
+            try go("office.title", "office.menu.export")
             guard tapPointIfLabel("Export Options and Print…") else { throw Stop(description: "no Export Options") }
             capture("slides-export-options", "populated", settle: 1.5)
             if tap("Export", swipes: 0), app.activityIndicators.firstMatch.exists { capture("slides-export-options", "loading", settle: 0) }

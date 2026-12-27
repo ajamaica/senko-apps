@@ -1,40 +1,23 @@
 import SwiftUI
 
-/// The canvas's floating control (spec §5.1; rulings 9–12): Select · Select Multiple · Draw ▾ · Zoom ▾ at the canvas's
-/// top-trailing corner. A tap on Select chooses it and ends Select Multiple. Select Multiple (the old chip) is a visible
-/// toggle beside it, and holding Select offers it too; while it is on, Select shows `cursorarrow.rays` and says On. Draw ▾
-/// lists the six draw tools and shows the current or last one. Zoom ▾ shows the zoom and fits, zooms in and out
-/// (10 %–400 %). `surface` fill, `line` stroke, radius 12, 44-pt targets, no glass (`.impeccable.md`). Its glyphs stop
-/// growing at xxxLarge (a toolbar's; the large content viewer shows each control's name and symbol bigger), so at the
-/// largest text size it still fits a phone and DeckCanvas keeps the slide clear of it. Android twin: SlidesCanvasTools.kt.
+/// The canvas's floating control (docs/design/senko-style.md, "Office app shell"): Select Multiple and Draw ▾ in one
+/// capsule at the canvas's top-trailing corner, over the slide's surround, with no room kept for it. Draw ▾ lists the six
+/// draw tools and shows the current or last one; while one is on, Select heads the list and goes back to selecting. The
+/// zoom is in the Document menu. Its glyphs stop growing at xxxLarge (a toolbar's; the large content viewer shows each
+/// control's name and symbol bigger). Android twin: SlidesCanvasTools.kt.
 struct SlidesCanvasTools: View {
     @Bindable var model: DeckModel
-    @Binding var zoom: CGFloat
-    @Binding var pan: CGSize
     /// The last draw tool used, for Draw's face, per scene.
     @SceneStorage("slides.lastDrawTool") private var lastDrawRaw = SlideCanvas.Tool.pen.rawValue
 
     private var tool: SlideCanvas.Tool { SlideCanvas.tool(touchTool: model.touchTool) }
     private var face: SlideCanvas.Tool { SlideCanvas.drawFace(current: tool, last: SlideCanvas.Tool(rawValue: lastDrawRaw)) }
-    private var selectSymbol: String { SlidesCanvasWords.selectSymbol(multiple: model.multiselect) }
     private var multipleState: String { model.multiselect ? AppLocalized("On") : AppLocalized("Off") }
-    private var zoomText: String { SlidesCanvasWords.percent(zoom) }
+    /// Draw ▾'s items: Select, the way back, only while something is being drawn.
+    private var choices: [SlideCanvas.Tool] { (tool.isDraw ? [.select] : []) + SlideCanvas.drawTools }
 
     var body: some View {
         HStack(spacing: 0) {
-            Menu {
-                Toggle(isOn: multiple) { Label(AppLocalized("Select Multiple"), systemImage: SlidesCanvasWords.multipleSymbol) }
-            } label: {
-                segment(on: tool == .select) { Image(systemName: selectSymbol) }
-            } primaryAction: {
-                model.touchTool = SlideCanvas.Tool.select.touchTool
-                model.multiselect = false
-            }
-            .accessibilityShowsLargeContentViewer { Label(SlidesCanvasWords.tool(.select), systemImage: selectSymbol) }
-            .accessibilityLabel(SlidesCanvasWords.tool(.select))
-            .accessibilityValue(multipleState)
-            .accessibilityAddTraits(tool == .select ? .isSelected : [])
-            .accessibilityIdentifier(SlideCanvas.Tool.select.id)
             Button { multiple.wrappedValue.toggle() } label: {
                 segment(on: model.multiselect) { Image(systemName: SlidesCanvasWords.multipleSymbol) }
             }
@@ -46,7 +29,7 @@ struct SlidesCanvasTools: View {
             .accessibilityIdentifier("slides.canvas.tool.select.multiple")
             separator
             Menu {
-                ForEach(SlideCanvas.drawTools, id: \.self) { item in
+                ForEach(choices, id: \.self) { item in
                     Button { choose(item) } label: {
                         Label(SlidesCanvasWords.tool(item), systemImage: item == tool ? "checkmark" : SlidesCanvasWords.symbol(item))
                     }
@@ -61,24 +44,10 @@ struct SlidesCanvasTools: View {
             .accessibilityAddTraits(tool.isDraw ? .isSelected : [])
             .accessibilityIdentifier("slides.canvas.tool.draw")
             .popover(isPresented: $model.showsPencilTools) { pencilTools }
-            separator
-            Menu {
-                ForEach(SlideCanvas.Zoom.allCases, id: \.self) { step in
-                    Button { apply(step) } label: { Label(SlidesCanvasWords.zoom(step), systemImage: SlidesCanvasWords.symbol(step)) }
-                        .disabled(!SlideCanvas.canZoom(step, from: Double(zoom)))
-                        .accessibilityIdentifier(step.id)
-                }
-            } label: {
-                segment(on: false) { Text(zoomText).monospacedDigit().lineLimit(1).fixedSize(); chevron }
-            }
-            .accessibilityShowsLargeContentViewer { Label(SlidesCanvasWords.zoomTitle(zoom), systemImage: SlidesCanvasWords.symbol(.zoomIn)) }
-            .accessibilityLabel(AppLocalized("Zoom"))
-            .accessibilityValue(zoomText)
-            .accessibilityIdentifier("slides.canvas.tool.zoom")
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .background(SenkoColor.surface, in: RoundedRectangle(cornerRadius: SenkoRadius.md))
-        .overlay(RoundedRectangle(cornerRadius: SenkoRadius.md).strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular))
+        .background(SenkoColor.surface, in: Capsule())
+        .overlay(Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(AppLocalized("Canvas Tools"))
         .accessibilityIdentifier("slides.canvas.tools")
@@ -89,7 +58,7 @@ struct SlidesCanvasTools: View {
     /// Draw ▾'s list for the Pencil's palette action (a SwiftUI `Menu` can't be opened from code).
     private var pencilTools: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(SlideCanvas.drawTools, id: \.self) { item in
+            ForEach(choices, id: \.self) { item in
                 Button {
                     choose(item)
                     model.showsPencilTools = false
@@ -123,10 +92,10 @@ struct SlidesCanvasTools: View {
     private func segment<Face: View>(on: Bool, @ViewBuilder _ face: () -> Face) -> some View {
         HStack(spacing: 2) { face() }
             .foregroundStyle(on ? SenkoColor.ember : SenkoColor.ink)
-            .padding(.horizontal, 8)
-            .frame(minWidth: 44, minHeight: 44)
-            .background(on ? SenkoColor.ember.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: SenkoRadius.md))
-            .contentShape(Rectangle())
+            .padding(.horizontal, SenkoSpace.s8)
+            .frame(minWidth: SenkoControl.hitArea, minHeight: SenkoControl.hitArea)
+            .background(on ? SenkoColor.ember.opacity(SenkoOpacity.toneFill) : .clear, in: Capsule())
+            .contentShape(Capsule())
             .hoverEffect(.highlight)
     }
 
@@ -142,15 +111,10 @@ struct SlidesCanvasTools: View {
         model.touchTool = item.touchTool
         if item.isDraw { model.multiselect = false }
     }
-
-    private func apply(_ step: SlideCanvas.Zoom) {
-        zoom = CGFloat(SlideCanvas.zoom(step, from: Double(zoom)))
-        if step == .fit { pan = .zero }
-    }
 }
 
 /// The freeform path's Finish / Close / Cancel while a path is being drawn (ruling 12). A row, or a column when the row
-/// doesn't fit (a phone at a large text size). DeckCanvas counts it in the band it keeps clear of the slide.
+/// doesn't fit (a phone at a large text size).
 struct SlidesPathRow: View {
     let model: DeckModel
 
@@ -194,23 +158,7 @@ enum SlidesCanvasWords {
         }
     }
 
-    static func zoom(_ step: SlideCanvas.Zoom) -> String {
-        switch step {
-        case .fit: AppLocalized("Fit to Window")
-        case .zoomIn: AppLocalized("Zoom In")
-        case .zoomOut: AppLocalized("Zoom Out")
-        }
-    }
-
-    /// Select's face: a distinct symbol while Select Multiple is on.
-    static func selectSymbol(multiple: Bool) -> String { multiple ? "cursorarrow.rays" : symbol(.select) }
     static let multipleSymbol = "checklist"
-
-    /// The zoom as the control shows and speaks it ("100%").
-    static func percent(_ zoom: CGFloat) -> String { Double(zoom).formatted(.percent.precision(.fractionLength(0))) }
-
-    /// What the large content viewer shows for Zoom ▾: its name and the zoom ("Zoom, 100%"); the value stays the bare number.
-    static func zoomTitle(_ zoom: CGFloat) -> String { AppLocalized("Zoom, \(percent(zoom))") }
 
     static func symbol(_ tool: SlideCanvas.Tool) -> String {
         switch tool {
@@ -221,14 +169,6 @@ enum SlidesCanvasWords {
         case .scribble: "scribble"
         case .freeform: "pencil.and.scribble"
         case .curve: "point.topleft.down.curvedto.point.bottomright.up"
-        }
-    }
-
-    static func symbol(_ step: SlideCanvas.Zoom) -> String {
-        switch step {
-        case .fit: "arrow.down.right.and.arrow.up.left"
-        case .zoomIn: "plus.magnifyingglass"
-        case .zoomOut: "minus.magnifyingglass"
         }
     }
 }

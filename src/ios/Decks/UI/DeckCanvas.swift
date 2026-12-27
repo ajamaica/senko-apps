@@ -4,8 +4,6 @@ struct DeckCanvas: View {
     @Bindable var model: DeckModel
     @Environment(\.slidesRouter) private var router
     @Environment(\.slidesReclaimKeys) private var reclaimKeys
-    @State private var zoom: CGFloat = 1
-    @State private var pan: CGSize = .zero
     @State private var points: [CGPoint] = []
     /// The Pencil's pressure at each of `points` (nil from a finger).
     @State private var pressures: [Double?] = []
@@ -18,16 +16,13 @@ struct DeckCanvas: View {
     @State private var gestureRevision: Double = 0
     /// This canvas's menu presses: a newer press or the menu ending makes an earlier press's waiting work stale.
     @State private var menuPresses = SlidesCanvasMenu.Presses()
-    /// The floating control's size (SlidesCanvasTools, with the path row while a freeform path is drawn), so the fitted
-    /// slide keeps clear of it.
-    @State private var toolsSize = CGSize(width: 150, height: 44)
     @State private var hover = CanvasHover()
     var body: some View {
         GeometryReader { geometry in
             if let png = model.gesturePreview?.png ?? model.snapshot?.png, let image = UIImage(data: png) {
                 let aspect = image.size.width / image.size.height
-                let fitted = Self.slideFrame(area: geometry.size, aspect: aspect, tools: toolsSize)
-                let width = fitted.width * zoom
+                let fitted = Self.slideFrame(area: geometry.size, aspect: aspect)
+                let width = fitted.width * model.zoom
                 let height = width / aspect
                 let slideSize = model.state["document"]["slideSize"].array
                 let scale = width / max(1, CGFloat(slideSize.first?.number ?? 960))
@@ -89,64 +84,27 @@ struct DeckCanvas: View {
                     // The slide box (spec §6), as a container around the representation (an id on the representation
                     // would rename every object in it), before `.position`, which fills the area.
                     .accessibilityElement(children: .contain).accessibilityIdentifier("slides.canvas.slide")
-                    .position(x: fitted.midX + pan.width + pinchShift.width, y: fitted.midY + pan.height + pinchShift.height)
+                    .position(x: fitted.midX + model.pan.width + pinchShift.width, y: fitted.midY + model.pan.height + pinchShift.height)
             } else { SenkoSectionEmpty("Add a slide", systemImage: "rectangle.badge.plus").frame(maxWidth: .infinity, maxHeight: .infinity) }
         }.clipped()
         // The slide is content: its `.position`ed handles and pan follow the engine's (physical) geometry; the tools mirror.
         .keepsLeftToRight()
         .overlay(alignment: .topTrailing) {
             if model.snapshot != nil {
-                VStack(alignment: .trailing, spacing: 8) {
-                    SlidesCanvasTools(model: model, zoom: $zoom, pan: $pan)
-                    if model.state["canvas"]["drawingFreeform"].flag {
-                        SlidesPathRow(model: model)
-                    } else if Self.reservesPathRow(SlideCanvas.tool(touchTool: model.touchTool)) {
-                        // Its room, kept from the moment a path tool is chosen, so the slide settles then, not mid-path.
-                        SlidesPathRow(model: model).hidden().allowsHitTesting(false).accessibilityHidden(true)
-                    }
+                VStack(alignment: .trailing, spacing: SenkoSpace.s8) {
+                    SlidesCanvasTools(model: model)
+                    if model.state["canvas"]["drawingFreeform"].flag { SlidesPathRow(model: model) }
                 }
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { toolsSize = $0 }
-                .padding(Self.toolsInset)
+                .padding(SenkoSpace.s12)
             }
         }
     }
 
-    /// The control's inset from the canvas's top-trailing corner.
-    static let toolsInset: CGFloat = 12
-
-    /// The fitted slide's width (zoom 1): the area inset 16 pt on every side, at the slide's aspect.
-    static func fitWidth(_ area: CGSize, aspect: CGFloat) -> CGFloat {
-        min(max(1, area.width - 32), max(1, area.height - 32) * aspect)
-    }
-
-    /// The band at the top of the canvas the fitted slide leaves to the floating control: none when the slide, centred in
-    /// the whole area, already misses it (a wide window's side margin), else the control's height, so the slide fits in
-    /// what is left below with its usual 16-pt margin, 4 pt under the control (a phone in landscape, a narrow window, or
-    /// the control grown at a large text size). The slide never sits under it at zoom 1; zooming in or panning may move
-    /// it there, as in PowerPoint.
-    /// `tools` is the whole overlay: the control, and the path row under it while a freeform path is drawn (the slide may
-    /// move down then, once, so the row never hides the corner the path is being drawn in).
-    static func toolsBand(area: CGSize, aspect: CGFloat, tools: CGSize) -> CGFloat {
-        let width = fitWidth(area, aspect: aspect)
+    /// The slide's frame in the canvas area at zoom 1, unpanned: 16 pt clear on every side, at the slide's aspect.
+    static func slideFrame(area: CGSize, aspect: CGFloat) -> CGRect {
+        let width = min(max(1, area.width - 2 * SenkoSpace.s16), max(1, area.height - 2 * SenkoSpace.s16) * aspect)
         let height = width / aspect
-        let slide = CGRect(x: (area.width - width) / 2, y: (area.height - height) / 2, width: width, height: height)
-        return slide.intersects(toolsFrame(area: area, tools: tools)) ? tools.height : 0
-    }
-
-    /// The tools whose paths are drawn point by point and finished from the path row (the engine's `drawingFreeform`).
-    static func reservesPathRow(_ tool: SlideCanvas.Tool) -> Bool { tool == .freeform || tool == .curve }
-
-    /// Where the overlay sits in the canvas area.
-    static func toolsFrame(area: CGSize, tools: CGSize) -> CGRect {
-        CGRect(x: area.width - toolsInset - tools.width, y: toolsInset, width: tools.width, height: tools.height)
-    }
-
-    /// The slide's frame in the canvas area at zoom 1, unpanned: what `body` lays out.
-    static func slideFrame(area: CGSize, aspect: CGFloat, tools: CGSize) -> CGRect {
-        let band = toolsBand(area: area, aspect: aspect, tools: tools)
-        let width = fitWidth(CGSize(width: area.width, height: area.height - band), aspect: aspect)
-        let height = width / aspect
-        return CGRect(x: area.width / 2 - width / 2, y: band + (area.height - band) / 2 - height / 2, width: width, height: height)
+        return CGRect(x: (area.width - width) / 2, y: (area.height - height) / 2, width: width, height: height)
     }
 
     /// One finger on the slide: the same select / draw gesture as before (the engine's ops are unchanged).
@@ -195,8 +153,10 @@ struct DeckCanvas: View {
     /// Two fingers, a trackpad or a mouse wheel move the slide (ruling 9).
     private func panned(_ translation: CGSize, _ state: UIGestureRecognizer.State) {
         switch state {
-        case .began: panStart = pan
-        case .changed, .ended: pan = CGSize(width: panStart.width + translation.width, height: panStart.height + translation.height)
+        case .began: panStart = model.pan
+        case .changed, .ended:
+            model.pan = CGSize(width: panStart.width + translation.width, height: panStart.height + translation.height)
+            if state == .ended { model.settleZoom() }
         default: break
         }
     }
@@ -206,11 +166,11 @@ struct DeckCanvas: View {
     private func pinched(_ scale: CGFloat, _ state: UIGestureRecognizer.State, _ point: CGPoint) {
         switch state {
         case .began:
-            zoomStart = zoom
+            zoomStart = model.zoom
             pinchOffset = CGSize(width: point.x, height: point.y)
         case .changed, .ended:
-            zoom = CGFloat(SlideCanvas.pinch(Double(zoomStart), scale: Double(scale)))
-            let shift = SlideCanvas.focalShift(Double(pinchOffset.width), Double(pinchOffset.height), from: Double(zoomStart), to: Double(zoom))
+            model.zoom = CGFloat(SlideCanvas.pinch(Double(zoomStart), scale: Double(scale)))
+            let shift = SlideCanvas.focalShift(Double(pinchOffset.width), Double(pinchOffset.height), from: Double(zoomStart), to: Double(model.zoom))
             pinchShift = CGSize(width: shift.dx, height: shift.dy)
             if state == .ended { commitPinchShift() }
         case .cancelled, .failed:
@@ -222,9 +182,10 @@ struct DeckCanvas: View {
 
     /// The pinch's shift joins the pan, and a two-finger pan still in progress continues from it.
     private func commitPinchShift() {
-        pan = CGSize(width: pan.width + pinchShift.width, height: pan.height + pinchShift.height)
+        model.pan = CGSize(width: model.pan.width + pinchShift.width, height: model.pan.height + pinchShift.height)
         panStart = CGSize(width: panStart.width + pinchShift.width, height: panStart.height + pinchShift.height)
         pinchShift = .zero
+        model.settleZoom()
     }
 
     /// What a canvas touch does about the keys.

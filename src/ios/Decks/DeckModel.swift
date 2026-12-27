@@ -62,6 +62,44 @@ import UIKit
     var reviewKind = ""
     /// The engine asked for the format pane: DeckScreen opens Aa (phone) or Home (ribbon).
     var formatRequests = 0
+
+    // MARK: The shell (SlidesShell)
+
+    /// The tool panel's open group on phones and the folded screen; nil: closed.
+    var openGroup: String? {
+        didSet {
+            guard oldValue != nil, openGroup == nil else { return }
+            closedGroup = oldValue
+            Task { closedGroup = nil }
+        }
+    }
+    /// The group that closed in this same update: the shell closes the panel as the window turns wide, and the ribbon
+    /// opens on its tab.
+    @ObservationIgnored private(set) var closedGroup: String?
+    /// The slide's zoom (1: fitted) and how far it is moved from the centre.
+    var zoom: CGFloat = 1
+    var pan: CGSize = .zero
+    /// The zoom and "the slide isn't fitted" as the Document menu shows them: settled after a pinch or a pan, so the
+    /// editor around the canvas isn't drawn again for each of their frames.
+    var settledZoom: CGFloat = 1
+    var isUnfitted = false
+    /// The speaker notes have the keyboard (the bottom strip's field, or the notes page).
+    var notesFocused = false
+    /// A field of Find and Replace has the keyboard.
+    var findFocused = false
+    /// The rail tools the keyboard covers, for the notes' keyboard bar.
+    var droppedRailTools: [OfficeShellRail.Tool] = []
+    /// The editor has Duo's rail, which a sheet covers whole (`sheetRailTools`).
+    var hasRailTools = false
+    /// Ask Senko opens once the text editor's sheet, and the table's under it, have gone.
+    var asksAfterSheets = false
+    /// A new name waiting until the presentation is free (Ask Senko holds it); the title shows it meanwhile.
+    var heldRename: String?
+    /// What the Document menu asks the editor to present.
+    var confirmingDelete = false
+    var exportOptions = false
+    var reviewRequest: String?
+    var flowRequest: SlidesRouter.Flow?
     /// The engine's `format.state` for the selection (plan ruling 7): read after every change, so the ribbon and
     /// the Aa sheet never show a stale selection. A read-only query on a fork; `.null` when it fails.
     var formatState: DeckValue = .null
@@ -105,6 +143,8 @@ import UIKit
         askHolding = false
         askHolder = nil
         busy = false
+        // A name typed while Senko worked.
+        if heldRename != nil, !closing { Task { await applyHeldRename() } }
     }
 
     /// One Ask Senko step while `owner` holds the deck. `work` runs on the worker, and the snapshot it returns is published
@@ -472,9 +512,19 @@ import UIKit
         do { try await worker.preferences(values, projectID:snapshot?.projectID); preferences = values; showingPreferences = false } catch { self.error = error.localizedDescription }
     }
     func export(_ format: String, options: [String: DeckValue] = [:]) async {
-        guard !busy else { return }; busy = true; defer { busy = false }
-        do { exportURL = try await worker.export(format: format, options: options, projectID:snapshot?.projectID); error = nil }
-        catch { self.error = error.localizedDescription }
+        if let url = await exported(format, options: options) { exportURL = url }
+    }
+    /// The exported file; nil when a task runs or the export failed, which the banner says.
+    func exported(_ format: String, options: [String: DeckValue] = [:]) async -> URL? {
+        guard !busy else { return nil }; busy = true; defer { busy = false }
+        do {
+            let url = try await worker.export(format: format, options: options, projectID:snapshot?.projectID)
+            error = nil
+            return url
+        } catch {
+            self.error = error.localizedDescription
+            return nil
+        }
     }
     func show(_ action: String, from: Int? = nil, slide: Int? = nil, params: [String: DeckValue] = [:]) async {
         if busy {
@@ -532,6 +582,7 @@ import UIKit
             while busy, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(30)) }
         }
         guard !busy else { return }
+        await renameOnClose()
         audio.stop(); _ = try? await worker.media("stopAll", projectID:snapshot?.projectID); await worker.close(projectID:snapshot?.projectID); mediaState = .null;videoFrames = [:];snapshot = nil; formatState = .null; noteDrafts = [:]; await load()
         dropAsk()
     }

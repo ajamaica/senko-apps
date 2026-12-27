@@ -2,22 +2,15 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Presents what Slides controls ask for — a typed form, More Tools, the review sheet, a file import — from the view
-/// it's attached to. DeckScreen's root and the Aa sheet each attach one, so a sheet opens over the sheet it was asked
-/// from (SwiftUI presents one sheet per view). The + grid has none of its own: it closes on a hand-off, so its requests
-/// go to the root's, which waits for the grid to leave (`after`, Docs' OfficeFormatQueue) before presenting.
-/// One sheet for all three kinds (and the top bar's ⋯ › More Tools…, `moreTools`, and the phone ⋯ › Review, `review`),
-/// so the editor's chain of presentations stays short.
+/// Presents what Slides controls ask for — a typed form, More Tools, the review sheet, a file import — from DeckScreen's
+/// root, around the shell. What the canvas and the tool panel ask for comes here once the panel's sheet has gone
+/// (`SlidesRouterAfterPanel`), and the Document menu's Review and Find through `review` and `flow`, once the editor may
+/// present. One sheet for all the kinds, so the editor's chain of presentations stays short.
 struct SlidesRouting: ViewModifier {
     @Bindable var model: DeckModel
-    var dismiss: () -> Void = {}
-    /// Runs a presentation now, or once whatever sheet is in its way has gone.
-    var after: (@escaping () -> Void) -> Void = { $0() }
-    /// More Tools asked for from outside the routed views (the top bar's ⋯), on this catalog group.
-    var moreTools: Binding<String?>
-    /// The review sheet asked for from outside the routed views (the phone ⋯ menu's Review), on this native query.
+    /// The review sheet asked for from outside the routed views (the Document menu's Review), on this native query.
     var review: Binding<String?>
-    /// One of the tools with a flow of their own asked for from outside the routed views (the phone ⋯ menu's Find and Compare).
+    /// One of the tools with a flow of their own asked for from outside the routed views (the Document menu's Find and Compare).
     var flow: Binding<SlidesRouter.Flow?>
     /// Something this router presented has gone (DeckScreen takes its ⌘Z responder back).
     var ended: () -> Void = {}
@@ -46,35 +39,30 @@ struct SlidesRouting: ViewModifier {
     }
     private struct Import { let id: String; let media: DeckValue?; let revision: Double }
 
-    init(model: DeckModel, dismiss: @escaping () -> Void = {}, after: @escaping (@escaping () -> Void) -> Void = { $0() },
-         moreTools: Binding<String?> = .constant(nil), review: Binding<String?> = .constant(nil),
+    init(model: DeckModel, review: Binding<String?> = .constant(nil),
          flow: Binding<SlidesRouter.Flow?> = .constant(nil), ended: @escaping () -> Void = {}) {
         self.model = model
-        self.dismiss = dismiss
-        self.after = after
-        self.moreTools = moreTools
         self.review = review
         self.flow = flow
         self.ended = ended
     }
 
     private var shown: Binding<Route?> {
-        Binding(get: { route ?? moreTools.wrappedValue.map(Route.moreTools) ?? review.wrappedValue.map(Route.review) },
-                set: { if $0 == nil { route = nil; moreTools.wrappedValue = nil; review.wrappedValue = nil } })
+        Binding(get: { route ?? review.wrappedValue.map(Route.review) },
+                set: { if $0 == nil { route = nil; review.wrappedValue = nil } })
     }
 
     func body(content: Content) -> some View {
         content
             .environment(\.slidesRouter, SlidesRouter(
-                form: { control in after { route = .form(SlidesFormRequest(control: control)) } },
-                moreTools: { group in after { route = .moreTools(group) } },
+                form: { control in route = .form(SlidesFormRequest(control: control)) },
+                moreTools: { group in route = .moreTools(group) },
                 importer: { id, media in
-                    let request = Import(id: id, media: media, revision: model.state["revision"].number)
-                    after { pendingImport = request; importing = true }
+                    pendingImport = Import(id: id, media: media, revision: model.state["revision"].number)
+                    importing = true
                 },
-                review: { kind in after { route = .review(kind) } },
-                tool: { tool in after { start(tool) } },
-                dismiss: dismiss))
+                review: { kind in route = .review(kind) },
+                tool: { tool in start(tool) }))
             .sheet(item: shown, onDismiss: {
                 ended()
                 if let id = pickNext { pickNext = nil; pick(id) }
@@ -106,7 +94,7 @@ struct SlidesRouting: ViewModifier {
                             await model.importMedia(url, id: request.id, media: nil, expected: request.revision, panes: false)
                             if model.error == nil { route = .compare(another: false) }
                         }
-                    default: Task { await model.importMedia(url, id: request.id, media: request.media, expected: request.revision); dismiss() }
+                    default: Task { await model.importMedia(url, id: request.id, media: request.media, expected: request.revision) }
                     }
                 case .failure(let error): model.error = error.localizedDescription
                 }
@@ -120,7 +108,7 @@ struct SlidesRouting: ViewModifier {
             .onChange(of: flow.wrappedValue) { _, asked in
                 guard let asked else { return }
                 flow.wrappedValue = nil
-                after { start(asked) }
+                start(asked)
             }
     }
 

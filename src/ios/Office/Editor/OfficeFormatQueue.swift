@@ -60,14 +60,9 @@ import SwiftUI
 
     func sheetAppeared() { sheetOnScreen = true }
 
-    /// Runs when the sheet has gone — its onDismiss or the fallback — before what waited for it. A no-op unless a screen
-    /// sets it (Slides: the text and table editors wait for it; Docs and Sheets don't use it).
-    var onGone: () -> Void = {}
-
     /// The sheet's onDismiss: everything that waited runs, in order.
     func sheetDismissed() {
         sheetOnScreen = false
-        onGone()
         let actions = pending
         pending = []
         actions.forEach { $0.action() }

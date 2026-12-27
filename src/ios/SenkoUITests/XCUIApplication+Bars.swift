@@ -55,6 +55,14 @@ extension XCUIApplication {
         _ = textFields["office.menu.name"].waitForExistence(timeout: 5)
     }
 
+    /// The open Document menu's row `id` (or one of its buttons), scrolled into reach.
+    func menuRow(_ id: String) -> XCUIElement {
+        let row = descendants(matching: .any)[id].firstMatch
+        _ = row.waitForExistence(timeout: 2)
+        for _ in 0..<8 where !(row.exists && row.isHittable) { swipeUp(velocity: .slow) }
+        return row
+    }
+
     /// Renames the document in the Document menu's name field, and closes the menu.
     func renameOfficeDocument(to name: String) {
         openOfficeDocumentMenu()
@@ -64,5 +72,18 @@ extension XCUIApplication {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + name + "\n")
         buttons["office.menu.close"].firstMatch.tap()
         _ = field.waitForNonExistence(timeout: 5)
+    }
+}
+
+extension XCUIElement {
+    /// Scrolls this element up in short drags (a swipe throws a tile past a low panel) until `target` is there, hittable
+    /// and wholly inside `bounds`.
+    @MainActor
+    func scroll(to target: XCUIElement, in bounds: CGRect, drags: Int = 12) {
+        for _ in 0..<drags where !(target.exists && target.isHittable && bounds.contains(target.frame)) {
+            coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+                .press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
+                       withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
     }
 }

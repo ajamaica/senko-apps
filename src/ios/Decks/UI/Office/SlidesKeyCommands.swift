@@ -12,20 +12,17 @@ import UIKit
 /// canvas is touched while something else holds the keys, and the host looks 0.3 s after it is asked to resign. It never
 /// takes the keys from a text input on screen (speaker notes, a rename field), treats one off screen as free, and waits
 /// while a presentation blocks the editor (`blocks`: a sheet still leaving gets 10 looks, 0.1 s apart;
-/// the phone's Aa at its undimmed detent doesn't block). The keyboard focus belongs to the user: the host moves it to
+/// the tool panel at its undimmed detent doesn't block). The keyboard focus belongs to the user: the host moves it to
 /// itself only from nothing or from an item off screen, so with Full Keyboard Access the control UIKit gives the focus
 /// back to after a sheet keeps it.
 struct SlidesKeyCommandHost: UIViewRepresentable {
     let model: DeckModel
     /// A counter DeckScreen bumps when the editor may have lost the first responder.
     var reclaim: Int
-    /// A reclaim looked and nothing at all is presented over the editor (DeckScreen's backstop for the Aa sheet's flag).
-    var nothingPresented: () -> Void = {}
 
     func makeUIView(context: Context) -> HostView {
         let view = HostView()
         view.model = model
-        view.nothingPresented = nothingPresented
         view.isAccessibilityElement = false
         view.reclaimed = reclaim
         return view
@@ -33,7 +30,6 @@ struct SlidesKeyCommandHost: UIViewRepresentable {
 
     func updateUIView(_ view: HostView, context: Context) {
         view.model = model
-        view.nothingPresented = nothingPresented
         if view.reclaimed != reclaim {
             view.reclaimed = reclaim
             view.reclaim()
@@ -64,7 +60,7 @@ struct SlidesKeyCommandHost: UIViewRepresentable {
     }
 
     /// Whether what is presented over the editor keeps the keys from it (ruling 14; pre-flight D12): anything modal, or a
-    /// presentation still coming or going. A sheet resting at its largest undimmed detent (the phone's Aa at 360 pt,
+    /// presentation still coming or going. A sheet resting at its largest undimmed detent (the tool panel's,
     /// `.presentationBackgroundInteraction(.enabled(upThrough:))`) leaves the canvas usable, so it doesn't.
     static func blocks(_ presented: UIViewController?) -> Bool {
         guard let presented else { return false }
@@ -89,8 +85,6 @@ struct SlidesKeyCommandHost: UIViewRepresentable {
     final class HostView: UIView {
         var model: DeckModel?
         var reclaimed = 0
-        /// Called when a reclaim looks and nothing at all is presented over the editor (DeckScreen's Aa backstop).
-        var nothingPresented: () -> Void = {}
         /// Edit › Undo / Redo reach the deck's undo manager as the main menu's path.
         private lazy var deckUndo = EngineUndoManager(enabled: { [weak self] id in self?.model?.enabled(id) == true }) { [weak self] id in
             self?.perform(id == "edit.redo" ? .redo : .undo, via: .standardAction) ?? false
@@ -99,6 +93,10 @@ struct SlidesKeyCommandHost: UIViewRepresentable {
         private var claimingFocus = false
 
         override var canBecomeFirstResponder: Bool { true }
+        /// Nothing to type here: with no input view of its own the system's keyboard rises behind a context menu opened
+        /// while the host has the first responder (a slide's, Play's).
+        private let noKeyboard = UIView()
+        override var inputView: UIView? { noKeyboard }
         override var undoManager: UndoManager? { deckUndo }
         /// The focus system's item too (iPadOS sends menu shortcuts to the focused item's chain first), but only while
         /// nothing else has the focus or the host is claiming it: Tab never lands on this invisible view.
@@ -311,7 +309,6 @@ struct SlidesKeyCommandHost: UIViewRepresentable {
         func reclaim(after delay: TimeInterval = 0.1, tries: Int = 10) {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                 guard let self, let window else { return }
-                if presentsNothing { nothingPresented() }
                 let current = SlidesFirstResponder.current
                 let textInput: SlidesKeyCommandHost.Holder = current is UIKeyInput && current !== self
                     ? SlidesKeyCommandHost.holder(current, host: self, window: window) : .none
@@ -333,14 +330,6 @@ struct SlidesKeyCommandHost: UIViewRepresentable {
             defer { claimingFocus = false }
             system.requestFocusUpdate(to: self)
             system.updateFocusIfNeeded()
-        }
-
-        /// Nothing at all is presented over the editor: its outermost containing controller (the window's root, or the
-        /// cover Documents › Slides presents) presents nothing, so no sheet is up, coming or still leaving.
-        private var presentsNothing: Bool {
-            guard var controller = hostingController else { return false }
-            while let parent = controller.parent { controller = parent }
-            return controller.presentedViewController == nil
         }
 
         private var hostingController: UIViewController? {

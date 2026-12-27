@@ -98,44 +98,24 @@ struct DeckScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.senkoWindow) private var window
     @Environment(\.windowSize) private var windowSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var model: DeckModel
-    /// iPhone Duo's outer display: Ask Senko's panel is the sheet, with its ✕ and model in the side rail.
-    @State private var sideRail = WindowMetrics.hasSideRail()
-    /// The keyboard's top with its input bar, for the folded rail and tool bar (OfficeFoldedChrome).
-    @State private var keyboardTop = OfficeKeyboardTop()
     /// Lets go of Ask when the editor really leaves (its state is released on dismissal, not when a sheet or the consent
     /// prompt covers it); DeckModel.dropAsk.
     @State private var askTeardown = DeckAskTeardown()
-    /// The Senko mark grows with the text size, as the SF Symbols beside it do.
-    @State private var exportOptions = false
-    @State private var renamingTitle = false
-    @State private var showingInfo = false
-    @State private var confirmingDelete = false
     @State private var loaded = false
     @State private var closing = false
-    @State private var chrome = SlidesLayout.chrome(width: 393, height: 852)
-    @State private var visibleSize = CGSize(width: 393, height: 852)
-    @State private var fullHeight: CGFloat = 0
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    // The ribbon's and Aa's open tabs, per scene, so they survive rotation, a fold and scene restore (spec §4.1).
+    /// The shell's layout, as its slots see it (`OfficeShellLayoutReader`).
+    @State private var layout = OfficeShellLayout.phone
+    /// What the editor presents may show: the tool panel's sheet and the Document menu are out of the way.
+    @State private var panelGone = false
+    /// The show's cover is up, or still leaving.
+    @State private var showUp = false
+    /// This screen's window, for the print panel.
+    @State private var host = SheetsHostWindow()
+    // The ribbon's and Format's open tabs, per scene, so they survive rotation, a fold and scene restore (spec §4.1).
     @SceneStorage("slides.ribbonTab") private var ribbonTabRaw = SlideRibbon.Tab.home.rawValue
     @SceneStorage("slides.formatTab") private var formatTabRaw = SlidesFormatTab.text.rawValue
-    @State private var formatOpen = false
-    @State private var insertOpen = false
-    @State private var moreToolsGroup: String?
-    /// The review sheet the phone ⋯ menu asked for (its native query): phones have no Review tab.
-    @State private var reviewKind: String?
-    @State private var toolFlow: SlidesRouter.Flow?
-    /// Aa's height: 360 over the canvas, or the whole height at an accessibility text size (360 shows a row or two there).
-    @State private var formatDetent = PresentationDetent.height(360)
-    /// One presentation at a time (Docs' OfficeFormatQueue): what the + grid hands on, and what the top bar opens
-    /// while the Aa sheet is up, presents once that sheet has gone.
-    @State private var insertQueue = OfficeFormatQueue()
-    @State private var formatQueue = OfficeFormatQueue()
-    /// The Aa sheet is on screen, from its appearance until the queue says it has gone (onDismiss or the fallback), or,
-    /// as a backstop, until a reclaim finds nothing presented over the editor while Aa isn't wanted (`formatSheetBackstop`).
-    @State private var formatSheetUp = false
     /// Bumped whenever the editor may have lost the first responder its key host needs (SlidesKeyCommandHost).
     @State private var keyReclaim = 0
 
@@ -145,206 +125,40 @@ struct DeckScreen: View {
     private var formatTab: Binding<SlidesFormatTab> {
         Binding(get: { SlidesFormatTab(rawValue: formatTabRaw) ?? .text }, set: { formatTabRaw = $0.rawValue })
     }
-    /// Aa as the bottom sheet (phones in portrait); the side panel otherwise, and nothing with the ribbon.
-    private var formatSheetWanted: Bool { formatOpen && !chrome.wide && !chrome.formatBeside && !closing }
-    private var insertSheetWanted: Bool { insertOpen && !chrome.wide && !closing }
-    /// The Aa sheet is up or still leaving.
-    private var formatInTheWay: Bool { formatSheetWanted || formatSheetUp }
-    /// A reclaim (a revision, a presentation closing, a canvas touch) found nothing presented over the
-    /// editor. If Aa isn't wanted but its flag is still up, SwiftUI dropped the sheet's onDismiss: the sheet has gone, so
-    /// the queue hears it now (which clears the flag through `onGone` and runs what waited). Never while any sheet is up
-    /// or leaving, so the text editor can't present over a leaving Aa (the early-onDisappear bug).
-    private func formatSheetBackstop() {
-        guard formatSheetUp, !formatSheetWanted else { return }
-        if formatQueue.sheetOnScreen { formatQueue.sheetDismissed() } else { formatSheetUp = false }
-    }
+
     /// Changes whenever something presented over the editor opens or closes.
     private var presentationKey: [Bool] {
-        [formatSheetUp, insertOpen, moreToolsGroup != nil, reviewKind != nil, renamingTitle, showingInfo, exportOptions, confirmingDelete,
-         model.textEditing, model.tableEditing, model.showingPreferences, model.showingAbout, model.exportURL != nil, model.presenting]
+        [model.openGroup != nil, model.reviewRequest != nil, model.exportOptions, model.confirmingDelete, model.textEditing,
+         model.tableEditing, model.showingPreferences, model.showingAbout, model.exportURL != nil, model.presenting]
     }
 
-    /// A top-bar action that presents something: at once, or after the Aa sheet has gone (it closes Aa first).
-    private func afterFormat(_ action: @escaping () -> Void) {
-        formatQueue.run(formatOpen: formatOpen, asPanel: chrome.formatBeside, leave: { formatOpen = false },
-                        sheetWanted: { formatSheetWanted }, action)
-    }
+    private var size: CGSize { windowSize.orKeyWindowSize }
 
-    /// The chrome for the window: wide from its height without the keyboard, roomy from the room the keyboard leaves.
-    private func updateChrome() {
-        chrome = SlidesLayout.chrome(visible: visibleSize, fullHeight: fullHeight)
-    }
+    /// The tool panel goes beside the canvas, not over it (the shell's own rule).
+    private var panelIsSide: Bool { OfficeShellRules.panelIsSide(layout: layout, width: size.width) }
 
-    /// Where Ask Senko's panel sits (the panel resolves the same): the phone's sheet, or a side column in an expanded
-    /// window, where the editor makes room for it.
-    private var askPlacement: EditorChatPanelPlacement {
-        EditorChatPanelPlacement.resolve(windowSize: windowSize.orKeyWindowSize, idiom: UIDevice.current.userInterfaceIdiom,
-                                         hasSideRail: hasSideRail)
-    }
-
-    /// iPhone Duo's outer display with the panel open: the editor's bar and the panel's model and ✕ share the side rail
-    /// as one column (`railDone`, the panel, `railTools`).
-    private var askOnRail: Bool { model.askOpen && hasSideRail && askPlacement == .sheet }
-
-    private var hasSideRail: Bool { sideRailOverride ?? sideRail }
-    /// iPhone Duo's outer display (the folded shell, OfficeFoldedChrome): ✕ and the tools on the rail, placed here, and the
-    /// ribbon's tabs in the bottom tool bar.
-    private var folded: Bool { hasSideRail && !chrome.wide }
-
-    /// The side column's width while the panel is open there; 0 otherwise.
+    /// The side column's width while Ask Senko's panel is open in one (an expanded window; the panel resolves the same);
+    /// 0 otherwise.
     private var askSideWidth: CGFloat {
-        guard model.askOpen, case .side(let width) = askPlacement else { return 0 }
+        guard model.askOpen else { return 0 }
+        let placement = EditorChatPanelPlacement.resolve(windowSize: size, idiom: UIDevice.current.userInterfaceIdiom,
+                                                         hasSideRail: sideRailOverride ?? (layout == .folded))
+        guard case .side(let width) = placement else { return 0 }
         return width
     }
 
-    private var currentProject: DeckProject? { model.projects.first { $0.id == model.snapshot?.projectID } }
+    /// `value` once the tool panel's sheet and the Document menu have gone.
+    private func afterPanel<T>(_ value: Binding<T?>) -> Binding<T?> {
+        Binding(get: { panelGone ? value.wrappedValue : nil }, set: { if panelGone { value.wrappedValue = $0 } })
+    }
+
+    private func afterPanel(_ shows: Binding<Bool>) -> Binding<Bool> {
+        Binding(get: { panelGone && shows.wrappedValue }, set: { if !$0 { shows.wrappedValue = false } })
+    }
 
     var body: some View {
-        NavigationStack {
-            GeometryReader { geometry in
-                VStack(spacing: 0) {
-                    if let error = model.error {
-                        // A localized lead line, then the message: a boundary message in the app language, the engine's own text as it is.
-                        SenkoBanner(text: Text("Couldn't apply that change"), message: Text(verbatim: SlidesMessages.shown(error)),
-                                    symbol: "exclamationmark.triangle", lines: .wrap, severity: .warning) {
-                            SenkoIconButton("xmark", label: "Dismiss", tone: .ember) { model.error = nil }
-                                .hoverEffect(.highlight)
-                        }
-                        .padding(.top, SenkoSpace.s8)
-                        .accessibilityIdentifier("slides.editor.error")
-                    }
-                    if model.snapshot != nil { editor }
-                    else if loaded && !model.busy && !closing { unavailable }
-                    else { SenkoSpinner().frame(maxWidth: .infinity, maxHeight: .infinity) }
-                }
-                .background(SenkoColor.paper.ignoresSafeArea())
-                .onChange(of: geometry.size, initial: true) { _, size in
-                    visibleSize = size
-                    updateChrome()
-                }
-                // The same window without the keyboard: the soft keyboard must not swap the iPad's ribbon for the phone bar.
-                .background(GeometryReader { full in
-                    Color.clear.onChange(of: full.size, initial: true) { _, size in
-                        fullHeight = size.height
-                        updateChrome()
-                    }
-                }.ignoresSafeArea(.keyboard))
-            }
-            // Phones: Aa over the canvas, which stays usable above it (SheetsScreen). A rotation that makes Aa the side
-            // panel dismisses the sheet; that write-back must not close Format (OfficeEditorView).
-            .formatSheet(isPresented: Binding(get: { formatSheetWanted }, set: { if !$0, !chrome.formatBeside { formatOpen = false } }),
-                         queue: formatQueue) {
-                SlidesFormatSheet(model: model, tab: formatTab) { formatOpen = false }
-                    .modifier(SlidesRouting(model: model))
-                    .onAppear { formatSheetUp = true }
-                    .presentationDetents([.height(360), .large], selection: $formatDetent)
-                    .presentationBackgroundInteraction(.enabled(upThrough: .height(360)))
-                    .presentationContentInteraction(.scrolls)
-            }
-            // The + grid: an insert closes it; a form, More Tools or a picker it asks for opens after it has gone.
-            .formatSheet(isPresented: Binding(get: { insertSheetWanted }, set: { if !$0 { insertOpen = false } }), queue: insertQueue) {
-                SlidesInsertGrid(model: model) { insertOpen = false }
-                    .presentationDetents([.medium, .large])
-            }
-            // The root router (ribbon, side panel, + grid); its presentations wait for the + grid.
-            .modifier(SlidesRouting(model: model, after: { action in
-                insertQueue.run(formatOpen: insertOpen, asPanel: false, leave: { insertOpen = false },
-                                sheetWanted: { insertSheetWanted }, action)
-            }, moreTools: $moreToolsGroup, review: $reviewKind, flow: $toolFlow, ended: { keyReclaim += 1 }))
-            .onChange(of: chrome.wide) { _, wide in
-                if wide {
-                    // Into the ribbon with Aa open: the ribbon takes its tab and Aa closes (OfficeEditorView.follow).
-                    if formatOpen { ribbonTab.wrappedValue = SlideRibbon.Tab(carrying: formatTab.wrappedValue) }
-                    formatOpen = false
-                    insertOpen = false
-                } else if let tab = SlidesFormatTab(carrying: ribbonTab.wrappedValue) {
-                    formatTabRaw = tab.rawValue
-                }
-            }
-            .onChange(of: formatOpen) { _, open in
-                // Aa's side panel and Ask's column never share the room beside the canvas: Aa hides the column, and the
-                // chat stays as it is, so Ask reopens on it (a running message goes on).
-                if open, chrome.formatBeside, askSideWidth > 0 { model.hideAsk() }
-                // Aa opens on the kept tab while the selection has it (Review Focus 2), else on the selection's own.
-                if open { formatDetent = dynamicTypeSize.isAccessibilitySize ? .large : .height(360) }
-                let format = model.selectionFormat
-                if open, format.editingText || !format.phoneTabs.contains(formatTab.wrappedValue) { formatTabRaw = format.phoneTab.rawValue }
-            }
-            .onChange(of: model.formatRequests) { _, _ in if chrome.wide { ribbonTab.wrappedValue = .home } else { formatOpen = true } }
-            // Ask's column opening closes Aa's side panel (see formatOpen above).
-            .onChange(of: model.askOpen) { _, open in
-                if open, chrome.formatBeside, formatOpen, askSideWidth > 0 { formatOpen = false }
-            }
-            .navigationTitle("").navigationBarTitleDisplayMode(.inline)
-            // Wide: the header's paper runs up behind the bar (OfficeEditorHeader), so the bar has no fill of its own.
-            .toolbarBackground(SenkoColor.paper, for: .navigationBar)
-            .toolbarBackground(chrome.wide ? .hidden : .visible, for: .navigationBar)
-            // Folded: the title row is the top; the rail holds the bar's items.
-            .toolbar(folded ? .hidden : .automatic, for: .navigationBar)
-            .toolbar {
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") {
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                        keyReclaim += 1
-                    }
-                        .frame(minHeight: 44)
-                }
-                if !askOnRail && !folded {
-                    // iPhone Duo's rail: the same ink ✕ as every other screen's close there.
-                    ToolbarItem(placement: .topBarLeading) {
-                        if hasSideRail {
-                            doneButton(Image(systemName: "xmark").foregroundStyle(SenkoColor.ink)).tint(SenkoColor.ink)
-                        } else if !chrome.wide {
-                            // Phones: ✕ in its circle, as Docs and Sheets (the editors' shared shell).
-                            doneButton(SenkoCircleLabel(symbol: "xmark")).buttonStyle(.plain)
-                        } else {
-                            // Joined with the window button it is ✕, as every app's. Saved and closed (as Done) before
-                            // the window opens the deck.
-                            doneButton(SenkoJoinedClose { Image(systemName: "checkmark") })
-                                .opensInWindow(ownsSurface: false, leave: {
-                                    guard model.canClose else { return false }
-                                    closing = true
-                                    if model.snapshot != nil { await model.back() }
-                                    if let closeWindow { closeWindow() } else { dismiss() }
-                                    return true
-                                }, route: {
-                                    model.snapshot.map { .deck(projectId: $0.projectID, opensAsk: false) }
-                                })
-                        }
-                    }
-                    .sharedBackgroundVisibility(!chrome.wide && !hasSideRail ? .hidden : .automatic)
-                }
-                if model.snapshot != nil, !chrome.showsTitleRow {
-                    // Short windows (phone landscape) hide the title row: the name and save state move into the bar, still one tap to rename.
-                    ToolbarItem(placement: .principal) {
-                        Button { afterFormat { renamingTitle = true } } label: {
-                            VStack(spacing: 0) {
-                                Text(model.title).senkoType(.headline).foregroundStyle(SenkoColor.ink).lineLimit(1)
-                                Text(saveState).senkoType(.caption).foregroundStyle(saveStateColor)
-                            }
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(model.busy)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityHint("Renames the presentation")
-                        .accessibilityIdentifier("slides.editor.title")
-                    }
-                }
-                if model.snapshot != nil, !askOnRail, !folded {
-                    if compactBar {
-                        // A phone at an accessibility text size: the bar's own spacing would push
-                        // Ask Senko and ⋯ into the system overflow. One item with 44-pt buttons side by side keeps all
-                        // six controls in the bar (Ask plan ruling 13).
-                        ToolbarItem(placement: .topBarTrailing) { HStack(spacing: 0) { topBar } }
-                    } else {
-                        ToolbarItemGroup(placement: .topBarTrailing) { topBar }
-                    }
-                }
-            }
-        }.tint(SenkoColor.ember)
-             .task {
-                formatQueue.onGone = { formatSheetUp = false }
+        presented
+            .task {
                 model.audio.session = audioSession
                 model.audio.onFailure = { model.error = $0 }
                 model.audio.onInterruption = { Task {await model.interruptPlayback()} }
@@ -377,68 +191,65 @@ struct DeckScreen: View {
                     }
                 }
             }
-            .tracksSideRail($sideRail)
-            // Duo's rail while the panel is open (`askOnRail`): Done on top, the panel's model and Minimize next (its
-            // `railTopInset`), then the editor's tools.
-            .sideRailActions(askOnRail) { railDone }
-            .sideRailActions(askOnRail, topInset: railStep * 3) { railTools }
-            // Folded: ✕ on top, then Undo, Redo, Ask Senko, Share and ⋯, what the keyboard would cover inside ⋯.
-            .sideRailActions(folded && !askOnRail) { railDone }
-            .sideRailActions(folded && !askOnRail && model.snapshot != nil, topInset: railStep) { foldedRailTools }
-            .sheet(isPresented: Binding(get: { model.exportURL != nil && !exportOptions }, set: { if !$0 { model.exportURL = nil } })) {
-                if let url = model.exportURL { DeckShare(url: url) }
-            }
-            .sheet(isPresented: $model.showingPreferences) { DeckPreferences(model: model) }
-            .sheet(isPresented: $model.showingAbout) { DeckAbout() }
-            .sheet(isPresented: $exportOptions) { DeckExportOptions(model: model) }
-            // The text and table editors wait for the Aa sheet to go (Aa › Edit Text, Edit Cells, a canvas edit under
-            // Aa): one sheet at a time from the root, and Aa closes first.
-            .sheet(isPresented: Binding(get: { model.tableEditing && !formatInTheWay }, set: { model.tableEditing = $0 })) { DeckTableEditor(model: model) }
-            .sheet(isPresented: Binding(get: { model.textEditing && !model.tableEditing && !formatInTheWay }, set: { model.textEditing = $0 })) {
-                DeckTextEditor(model: model)
-            }
-            .onChange(of: model.textEditing || model.tableEditing) { _, editing in if editing, formatSheetWanted { formatOpen = false } }
+            .onChange(of: model.openGroup) { _, group in opened(group) }
+            .onChange(of: model.formatRequests) { _, _ in showFormat() }
+            .onChange(of: model.askOpen) { _, open in if open { model.notesFocused = false } }
+            // The tool panel's sheet would cover the keyboard bar; beside the canvas the panel stays.
+            .onChange(of: model.isEditingText && !panelIsSide) { _, covered in if covered { model.openGroup = nil } }
             // Anything presented over the editor closing, or a command running, may leave no first responder.
             .onChange(of: presentationKey) { _, _ in keyReclaim += 1 }
             .onChange(of: model.state["revision"].number) { _, _ in keyReclaim += 1 }
-            .fullScreenCover(isPresented: $model.presenting) { DeckShowView(model: model) }
-            .alert("Keep rehearsal timings?", isPresented: Binding(get: { !model.rehearsalTimings.isEmpty }, set: { if !$0 { model.rehearsalTimings = [] } })) {
+    }
+
+    /// The editor with everything it presents. Each waits for the tool panel's sheet and the Document menu (`panelGone`),
+    /// so one thing is presented at a time.
+    private var presented: some View {
+        content
+            .modifier(SlidesRouting(model: model, review: afterPanel($model.reviewRequest), flow: afterPanel($model.flowRequest),
+                                    ended: { keyReclaim += 1 }))
+            .sheet(isPresented: Binding(get: { panelGone && model.exportURL != nil && !model.exportOptions }, set: { if !$0 { model.exportURL = nil } })) {
+                if let url = model.exportURL { DeckShare(url: url) }
+            }
+            .sheet(isPresented: afterPanel($model.showingPreferences)) { DeckPreferences(model: model) }
+            .sheet(isPresented: afterPanel($model.showingAbout)) { DeckAbout() }
+            .sheet(isPresented: afterPanel($model.exportOptions)) { DeckExportOptions(model: model) }
+            .sheet(isPresented: afterPanel($model.tableEditing), onDismiss: model.openWaitingAsk) { DeckTableEditor(model: model) }
+            .sheet(isPresented: Binding(get: { panelGone && model.textEditing && !model.tableEditing }, set: { if !$0 { model.textEditing = false } }),
+                   onDismiss: model.openWaitingAsk) {
+                DeckTextEditor(model: model)
+            }
+            .fullScreenCover(isPresented: afterPanel($model.presenting), onDismiss: { showUp = false }) {
+                DeckShowView(model: model).onAppear { showUp = true }
+            }
+            // The show ends and leaves its timings in one update: the question waits until the cover has gone.
+            .alert("Keep rehearsal timings?", isPresented: Binding(get: { panelGone && !showUp && !model.rehearsalTimings.isEmpty }, set: { if !$0 { model.rehearsalTimings = [] } })) {
                 Button("Keep timings") { Task { await model.saveRehearsal() } }
                 Button("Discard", role: .cancel) { model.rehearsalTimings = [] }
             } message: { Text("Use the time spent on each slide for automatic playback.") }
-            .sheet(isPresented: $renamingTitle) {
-                OfficeRenameSheet(title: model.title, heading: LocalizedStringKey("Rename Presentation")) { title in
-                    guard let project = currentProject else { return }
-                    Task {
-                        await model.perform(mutating: true) { try await $0.rename(project, title: title); return nil }
-                        await model.refresh()
-                    }
-                }
-            }
-            .sheet(isPresented: $showingInfo) { SlidesInfoSheet(model: model) }
-            .alert("Delete Presentation?", isPresented: $confirmingDelete) {
-                Button("Delete", role: .destructive) {
-                    guard let project = currentProject, !model.busy else { return }
-                    Task {
-                        closing = true
-                        await model.back()
-                        await model.perform { try await $0.delete(project); return nil }
-                        if model.error == nil && !model.projects.contains(where: { $0.id == project.id }) { dismiss() }
-                        else {
-                            // Keep the editor open with the error banner: reopen the deck that back() closed.
-                            let error = model.error
-                            await model.open(project)
-                            if let error { model.error = error }
-                            closing = false
-                        }
-                    }
-                }
+            .alert("Delete Presentation?", isPresented: afterPanel($model.confirmingDelete)) {
+                Button("Delete", role: .destructive) { Task { await delete() } }
                 Button("Cancel", role: .cancel) {}
             } message: { Text("This presentation will be deleted from Documents.") }
     }
 
+    /// The shell once the presentation is open, and while it closes; before that a spinner, or why there is none.
+    @ViewBuilder private var content: some View {
+        if model.snapshot != nil || closing {
+            editor
+        } else {
+            NavigationStack {
+                Group {
+                    if loaded && !model.busy { unavailable } else { SenkoSpinner().frame(maxWidth: .infinity, maxHeight: .infinity) }
+                }
+                .background(SenkoColor.paper.ignoresSafeArea())
+                .senkoSheetClose(accessibilityID: "slides.opening.close", action: leaveScreen)
+            }
+            .tint(SenkoColor.ember)
+        }
+    }
+
     /// Opened from a chat card or the agent for a presentation that is no longer in Documents.
-    /// The toolbar's Close button returns to the previous screen, as in the editor.
+    /// Close returns to the previous screen, as in the editor.
     private var unavailable: some View {
         SenkoSectionEmpty("This presentation isn't available", systemImage: "rectangle.on.rectangle.slash",
                           message: "It may have been deleted or renamed in Documents.") // l10n-keys
@@ -447,406 +258,198 @@ struct DeckScreen: View {
         .accessibilityIdentifier("slides.editor.unavailable")
     }
 
-    /// The top bar: Undo · Redo · Ask · Share · ⋯ on a phone (the editors' shared shell; Format, Insert, Design, Animate and
-    /// Play are in the bottom tool bar); Undo · Redo · Play · Share · ⋯ when wide, where the ribbon has the rest.
-    /// What presents waits for the Aa sheet to go.
-    @ViewBuilder private var topBar: some View {
-        Button { Task { await model.command("edit.undo") } } label: { barIcon(Image(systemName: "arrow.uturn.backward")) }
-            .disabled(!model.enabled("edit.undo"))
-            .accessibilityLabel("Undo")
-            .accessibilityIdentifier("slides.editor.undo")
-        if redoShown {
-            Button { Task { await model.command("edit.redo") } } label: { barIcon(Image(systemName: "arrow.uturn.forward")) }
-                .disabled(!model.enabled("edit.redo"))
-                .accessibilityLabel("Redo")
-                .accessibilityIdentifier("slides.editor.redo")
-        }
-        // Ask Senko (spec §4): the Senko mark, before Play and Share (Ask plan ruling 13). With the ribbon up it is on the
-        // ribbon's tab row (the editors' shared shell), so the bar and Duo's rail don't repeat it.
-        // While Senko works with the panel minimized, the ember ring turns around the mark.
-        if !chrome.wide {
-        Button { model.openAsk(withSelection: false) } label: {
-            barIcon(SenkoMark.scaledImage(base: .control, relativeTo: .body, upTo: .display)
-                .askSenkoWorkingRing(model.askMinimized && model.askWorking, inset: -6))
-        }
-            .foregroundStyle(SenkoColor.ember)
-            .disabled(model.snapshot == nil)
-            .accessibilityLabel(AppLocalized("Ask Senko"))
-            .accessibilityAddTraits(model.askOpen ? .isSelected : [])
-            .askSenkoWorkingValue(model.askMinimized && model.askWorking)
-            .accessibilityIdentifier("slides.ask")
-        }
-        if chrome.playInBar && chrome.wide {
-            Menu { playItems() } label: {
-                barIcon(Image(systemName: "play.fill"))
-            } primaryAction: {
-                play()
-            }
-            .disabled(model.busy)
-            .accessibilityLabel("Play")
-            .accessibilityIdentifier("slides.editor.play")
-        }
-        if shareShown {
-            Menu { shareItems } label: { barIcon(Image(systemName: "square.and.arrow.up")) }
-                .disabled(model.busy)
-                .accessibilityLabel("Share")
-                .accessibilityIdentifier("slides.editor.share")
-        }
-        moreMenu(barIcon(Image(systemName: "ellipsis")))
-    }
+    // MARK: The shell
 
-    /// Done: every change is saved, so the editor closes (checkmark and "Done", never a Close ✕, so it can't be taken for
-    /// Ask Senko's ✕ beside it in Duo's rail). Usable while Ask Senko holds the deck: back() stops it, waits for the
-    /// squash, then closes (ruling 4).
-    private func doneButton(_ label: some View) -> some View {
-        Button {
-            Task {
-                closing = true
-                if model.snapshot != nil { await model.back() }
-                if let closeWindow { closeWindow() } else { dismiss() }
-            }
-        } label: { label }
-            .disabled(!model.canClose)
-            .accessibilityLabel("Done")
-            .accessibilityIdentifier("slides.editor.done")
-    }
-
-    /// ⋯: everything the bar has no room for.
-    private func moreMenu(_ label: some View, railShows: [OfficeFoldedRail.Tool]? = nil) -> some View {
-        Menu {
-            if let railShows {
-                // Folded: what the rail has no room for above the keyboard.
-                if !railShows.contains(.undo) {
-                    Button { Task { await model.command("edit.undo") } } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
-                        .disabled(!model.enabled("edit.undo"))
-                }
-            }
-            if !chrome.playInBar {
-                // Phones in portrait: the bar has no room for Play (spec §10), so it leads ⋯.
-                playItems(currentID: "slides.editor.play")
-                Divider()
-            }
-            if !shareShown, !(railShows?.contains(.share) ?? false) {
-                // Phones in portrait: Ask Senko took Share's place in the bar (Ask plan ruling 13).
-                Menu { shareItems } label: { Label("Share", systemImage: "square.and.arrow.up") }
-                    .accessibilityIdentifier("slides.editor.share")
-            }
-            if !redoShown, !(railShows?.contains(.redo) ?? false) {
-                Button { Task { await model.command("edit.redo") } } label: { Label("Redo", systemImage: "arrow.uturn.forward") }
-                    .disabled(!model.enabled("edit.redo"))
-                    .accessibilityIdentifier("slides.editor.redo")
-            }
-            if let railShows, !railShows.contains(.ask) {
-                Button { model.openAsk(withSelection: false) } label: { OfficeFoldedRail.askLabel }
-                    .disabled(model.snapshot == nil)
-            }
-            Button { afterFormat { renamingTitle = true } } label: { Label("Rename", systemImage: "pencil") }
-                .disabled(model.busy)
-                .accessibilityIdentifier("slides.editor.rename")
-            Button { afterFormat { showingInfo = true } } label: { Label("Presentation Info", systemImage: "info.circle") }
-                .accessibilityIdentifier("slides.editor.info")
-            Button { afterFormat { Task { await model.loadPreferences() } } } label: { Label("Preferences", systemImage: "slider.horizontal.3") }
-                .accessibilityIdentifier("slides.editor.preferences")
-            Button { afterFormat { model.showingAbout = true } } label: { Label("About Slides", systemImage: "questionmark.circle") }
-                .accessibilityIdentifier("slides.editor.about")
-            Button {
-                let group = chrome.wide ? SlideRibbon.moreToolsGroup(ribbonTab.wrappedValue, kind: model.selectionFormat.kind)
-                                        : SlideRibbon.moreToolsGroup(formatTab.wrappedValue, kind: model.selectionFormat.kind)
-                afterFormat { moreToolsGroup = group }
-            } label: { Label(AppLocalized("More Tools…"), systemImage: "ellipsis.rectangle") }
-                .accessibilityIdentifier("slides.editor.moretools")
-            if !chrome.wide {
-                // Phones have no ribbon: its View and Slide Show tabs stay here.
-                Divider()
-                Menu { DeckViewMenuItems(model: model) } label: { Label("View (Slides tab)", systemImage: "rectangle.split.3x1") }
-                Menu {
-                    Button("Rehearse Timings") { afterFormat { Task { await model.show("start", params: ["rehearse": .bool(true)]) } } }
-                    ForEach(model.state["document"]["customShows"].array, id: \.self) { show in
-                        Button(show["name"].text) { afterFormat { Task { await model.show("start", params: ["customShow": show["name"]]) } } }
-                    }
-                } label: { Label("Slide Show", systemImage: "play.rectangle") }
-                // …and its Review tab: comments, spelling and accessibility (SlideRibbon.phoneMenu; Android: the Review section).
-                // Written out, not in a ForEach or a Section: a menu drops the identifiers of rows inside either.
-                Divider()
-                reviewItem(SlideRibbon.phoneMenu[0])
-                reviewItem(SlideRibbon.phoneMenu[1])
-                reviewItem(SlideRibbon.phoneMenu[2])
-                reviewItem(SlideRibbon.phoneMenu[3])
-                reviewItem(SlideRibbon.phoneMenu[4])
-            }
-            Divider()
-            Button(role: .destructive) { afterFormat { confirmingDelete = true } } label: { Label("Delete", systemImage: "trash") }
-                .accessibilityIdentifier("slides.editor.delete")
-        } label: { label }
-        .disabled(model.busy)
-        .accessibilityLabel("More")
-        .accessibilityIdentifier("slides.editor.more")
-    }
-
-    /// iPhone Duo's outer display with Ask Senko's panel open: the editor's bar moves into the side rail around the
-    /// panel's own model and ✕ (DeckScreen's toolbar is empty meanwhile, so the system puts nothing there). Done keeps
-    /// the first slot; Undo, +, Aa and ⋯ go under the panel's two.
-    private var railDone: some View {
-        // The same ✕ circle as every rail close (`sideRailCircle`).
-        doneButton(Image(systemName: "xmark").sideRailCircle())
-            .buttonStyle(.plain)
-    }
-
-    @ViewBuilder private var railTools: some View {
-        Button { Task { await model.command("edit.undo") } } label: { SenkoCircleLabel(symbol: "arrow.uturn.backward") }
-            .buttonStyle(.plain)
-            .disabled(!model.enabled("edit.undo"))
-            .accessibilityLabel("Undo")
-            .accessibilityIdentifier("slides.editor.undo")
-        Button { afterFormat { insertOpen = true } } label: { SenkoCircleLabel(symbol: "plus") }
-            .buttonStyle(.plain)
-            .disabled(model.busy)
-            .accessibilityLabel(AppLocalized("Insert"))
-            .accessibilityIdentifier("slides.editor.insert")
-        Button { formatOpen.toggle() } label: { SenkoCircleLabel(symbol: "textformat") }
-            .buttonStyle(.plain)
-            .accessibilityLabel(AppLocalized("Format (Slides)"))
-            .accessibilityAddTraits(formatOpen ? .isSelected : [])
-            .accessibilityIdentifier("slides.editor.format")
-        moreMenu(SenkoCircleLabel(symbol: "ellipsis"))
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-    }
-
-    /// The folded rail under ✕ (OfficeFoldedRail): Undo, Redo, Ask Senko and Share while they fit above the keyboard, then
-    /// ⋯ (Play leads it) holding the rest.
-    @ViewBuilder private var foldedRailTools: some View {
-        let toolsTop = (WindowMetrics.keyWindow.map { WindowMetrics.sideRailSlot($0).minY } ?? 0) + railStep
-        let shown = OfficeFoldedRail.shown(toolsTop: toolsTop, step: railStep, keyboardTop: keyboardTop.top)
-        if shown.contains(.undo) {
-            Button { Task { await model.command("edit.undo") } } label: { SenkoCircleLabel(symbol: "arrow.uturn.backward") }
-                .buttonStyle(.plain)
-                .disabled(!model.enabled("edit.undo"))
-                .accessibilityLabel("Undo")
-                .accessibilityIdentifier("slides.editor.undo")
-        }
-        if shown.contains(.redo) {
-            Button { Task { await model.command("edit.redo") } } label: { SenkoCircleLabel(symbol: "arrow.uturn.forward") }
-                .buttonStyle(.plain)
-                .disabled(!model.enabled("edit.redo"))
-                .accessibilityLabel("Redo")
-                .accessibilityIdentifier("slides.editor.redo")
-        }
-        if shown.contains(.ask) {
-            Button { model.openAsk(withSelection: false) } label: {
-                SenkoMark.image(size: .control).askSenkoWorkingRing(model.askMinimized && model.askWorking, inset: -7)
-                    .foregroundStyle(SenkoColor.ember).sideRailCircle()
-            }
-                .buttonStyle(.plain)
-                .accessibilityLabel(AppLocalized("Ask Senko"))
-                .accessibilityAddTraits(model.askOpen ? .isSelected : [])
-                .askSenkoWorkingValue(model.askMinimized && model.askWorking)
-                .accessibilityIdentifier("slides.ask")
-        }
-        if shown.contains(.share) {
-            Menu { shareItems } label: { SenkoCircleLabel(symbol: "square.and.arrow.up") }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .disabled(model.busy)
-                .accessibilityLabel("Share")
-                .accessibilityIdentifier("slides.editor.share")
-        }
-        moreMenu(SenkoCircleLabel(symbol: "ellipsis"), railShows: shown)
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-    }
-
-    /// The folded bottom tool bar: Format and Insert open Aa and the + grid; Design and Animate open Aa on their tab;
-    /// Play plays from the current slide.
-    private var toolBarItems: [OfficeToolBar.Item] {
-        let tab = formatTab.wrappedValue
-        func format(_ to: SlidesFormatTab?) {
-            if let to { formatTabRaw = to.rawValue }
-            afterFormat { formatOpen = true }
-        }
-        let busy = model.busy
-        return [
-            .init(title: "Format", symbol: "textformat", id: "slides.editor.format",
-                  selected: formatOpen && tab != .design && tab != .animate) { format(nil) },
-            .init(title: "Insert", symbol: "plus", id: "slides.editor.insert", selected: insertOpen, enabled: !busy) {
-                afterFormat { insertOpen = true }
-            },
-            .init(title: "Design", symbol: "paintpalette", id: "slides.tool.design", selected: formatOpen && tab == .design) { format(.design) },
-            .init(title: "Animate", symbol: "circle.dashed.inset.filled", id: "slides.tool.animate", selected: formatOpen && tab == .animate) { format(.animate) },
-            .init(title: "Play", symbol: "play.fill", id: "slides.tool.play", enabled: !busy) { play() },
-        ]
-    }
-
-    /// One rail item and the gap under it: the system's slot height plus 12 (WindowMetrics.sideRailSlot).
-    private var railStep: CGFloat {
-        (WindowMetrics.keyWindow.map { WindowMetrics.sideRailSlot($0).height } ?? SenkoControl.hitArea) + 12
-    }
-
-    /// One of the phone ⋯ menu's Review items: the review sheet on its native query, once Aa has gone.
-    /// Find and Replace and Compare open their own sheets (SlidesRouter.Flow) the same way.
-    private func reviewItem(_ tool: SlideRibbon.Tool) -> some View {
-        Button {
-            afterFormat {
-                switch tool.action {
-                case .find: toolFlow = .find
-                case .compare: toolFlow = .compare
-                default: reviewKind = tool.native[0]
-                }
-            }
-        } label: {
-            Label(SlidesWords.tool(tool).name, systemImage: SlidesSymbols.tool(tool))
-        }
-        .disabled(!SlideRibbon.enabled(tool, busy: model.busy, command: model.enabled))
-        .accessibilityIdentifier("slides.editor." + tool.rawValue)
-    }
-
-    /// A phone at an accessibility text size: the trailing controls share one bar item (see the toolbar).
-    private var compactBar: Bool { !chrome.wide && dynamicTypeSize.isAccessibilitySize }
-
-    /// A bar icon; in the compact bar, a 44-pt target of its own (the bar item no longer pads it).
-    @ViewBuilder private func barIcon(_ icon: some View) -> some View {
-        if compactBar { icon.frame(width: 44, height: 44).contentShape(Rectangle()) } else { icon }
-    }
-
-    /// Share in the bar from 480 wide, and on phones (the editors' shared shell: Close · Undo · Redo · Ask · Share · ⋯, with
-    /// Format, Insert and Play in the bottom tool bar) unless the text is at an accessibility size.
-    private var shareInBar: Bool { chrome.playInBar }
-    private var shareShown: Bool { chrome.wide ? shareInBar : !compactBar }
-    /// Redo in the bar: as the chrome says when wide; on phones unless the text is at an accessibility size.
-    private var redoShown: Bool { chrome.wide ? chrome.redoInBar : !compactBar }
-
-    @ViewBuilder private var shareItems: some View {
-        Button { export("pptx") } label: { Label("PowerPoint", systemImage: "rectangle.on.rectangle") }
-        Button { export("pdf") } label: { Label("PDF", systemImage: "doc.richtext") }
-        Button { export("png") } label: { Label("Images", systemImage: "photo.on.rectangle") }
-        Menu("More Formats") {
-            ForEach([("potx", AppLocalized("PowerPoint Template (.potx)")), ("ppsx", AppLocalized("PowerPoint Show (.ppsx)")),
-                     ("deckcraft", AppLocalized("Slides File (.deckcraft)")), ("jpeg", AppLocalized("JPEG Images")),
-                     ("outline", AppLocalized("Text Outline"))], id: \.0) { format, label in
-                Button { export(format) } label: { Text(label) }
-            }
-        }
-        Divider()
-        Button { afterFormat { exportOptions = true } } label: { Label("Export Options and Print…", systemImage: "printer") }
-    }
-
-    /// Play from the current slide or from the start: the bar's Play menu, or the head of ⋯ on phones.
-    @ViewBuilder private func playItems(currentID: String? = nil) -> some View {
-        let current = Button { play() } label: { Label("Play from Current Slide", systemImage: "play") }
-        if let currentID { current.accessibilityIdentifier(currentID) } else { current }
-        Button { play(fromStart: true) } label: { Label("Play from Start", systemImage: "backward.end") }
-    }
-
-    private func play(fromStart: Bool = false) {
-        let from = fromStart ? nil : currentSlide
-        afterFormat { Task { await model.show("start", from: from) } }
-    }
-
-    private func export(_ format: String) { afterFormat { Task { await model.export(format) } } }
-
-    /// Saved, Editing… while a task runs, or Not saved after a failed command (spec §3.2).
-    private var saveState: String { model.saveFailed ? AppLocalized("Not saved") : model.busy ? AppLocalized("Editing…") : AppLocalized("Saved") }
-    private var saveStateColor: Color { model.saveFailed ? SenkoColor.error : SenkoColor.secondary }
-
-    private var currentSlide: Int { Int(model.state["document"]["selection"]["slide"].number) }
-
-    /// The editor, with Ask Senko's panel over it (phone sheet) or beside it (side column, the editor moved over).
+    /// The shell and Ask Senko's panel over it, or beside it (the shell makes room).
     private var editor: some View {
-        ZStack {
-            editorContent
-                .padding(.trailing, askSideWidth)
-            if model.askOpen, let session = model.askSession, let host = model.askHost {
-                // Done keeps the rail's first slot; model and Minimize go under it (Minimize, not a second ✕: the panel
-                // hides and Senko keeps working; Ask brings it back). Both give the key host its first responder back.
-                EditorChatPanel(session: session, state: host.state, idPrefix: "slides.ask", sideRail: sideRailOverride,
-                                railTopInset: askOnRail ? railStep : 0, onOpenSettings: openAISettings,
-                                onMinimize: {
-                                    model.minimizeAsk()
-                                    keyReclaim += 1
-                                }) {
-                    model.closeAsk()
-                    keyReclaim += 1
-                }
-                .id(host.projectID)
-                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+        NavigationStack {
+            ZStack {
+                shell.padding(.trailing, askSideWidth)
+                askPanel
+            }
+            .background(SheetsSceneReader { host.window = $0 })
+            .background(SenkoColor.paper.ignoresSafeArea())
+            // Close is letting go of the presentation: nothing else may start.
+            .disabled(closing)
+        }
+        .tint(SenkoColor.ember)
+    }
+
+    private var commands: OfficeShellCommands { model.shellCommands(close: { Task { await leave() } }) }
+
+    private var shell: some View {
+        OfficeShell(document: model.shellDocument, commands: commands, menu: model.shellMenu(print: printPresentation),
+                    groups: model.shellToolGroups, action: model.shellAction, selectedGroup: $model.openGroup,
+                    isEditingText: model.isEditingText,
+                    openInWindow: OfficeShellWindow(route: {
+                        await model.projectForNewWindow().map { .deck(projectId: $0, opensAsk: false) }
+                    }, leave: leave),
+                    sideRailOverride: sideRailOverride) {
+            if model.state["document"]["selection"]["target"]["kind"].text != "slides", model.snapshot != nil { DeckMasterRail(model: model) }
+            if let error = model.error { errorBanner(error) }
+        } canvas: {
+            canvas
+        } bottomStrip: {
+            bottomStrip
+        } ribbon: {
+            SlidesRibbon(model: model, tab: ribbonTab)
+        } panel: { group in
+            SlidesPanel(model: model, group: group, tab: formatTab)
+        }
+    }
+
+    /// A localized lead line, then the message: a boundary message in the app language, the engine's own text as it is.
+    private func errorBanner(_ error: String) -> some View {
+        SenkoBanner(text: Text("Couldn't apply that change"), message: Text(verbatim: SlidesMessages.shown(error)),
+                    symbol: "exclamationmark.triangle", lines: .wrap, severity: .warning) {
+            SenkoIconButton("xmark", label: "Dismiss", tone: .ember) { model.error = nil }
+                .hoverEffect(.highlight)
+        }
+        .accessibilityIdentifier("slides.editor.error")
+    }
+
+    /// The view mode's content, with the thumbnails beside it where there is no strip.
+    private var canvas: some View {
+        HStack(spacing: 0) {
+            if SlidesLayout.usesRail(layout, size: size) { SlidesRail(model: model, vertical: true) }
+            Group {
+                if model.snapshot != nil { DeckMainView(model: model) } else { SenkoSpinner() }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(SlidesKeyCommandHost(model: model, reclaim: keyReclaim).accessibilityHidden(true))
+            // Down to the screen's bottom edge, but not into Duo's rail beside it, so the rail keeps one colour from
+            // the clock down (the shared shell).
+            .background { SlidesLayout.surround.ignoresSafeArea(.container, edges: .bottom) }
+            // A container element, so "slides.canvas" names it and not every child (the objects carry
+            // slides.canvas.object.<id>).
+            .accessibilityElement(children: .contain).accessibilityIdentifier("slides.canvas")
+            .modifier(SlidesCanvasUnderAsk(covered: model.askOpen && askSideWidth == 0))
+        }
+        .modifier(OfficeShellLayoutReader(layout: $layout))
+        .modifier(OfficeShellPanelGate(wanted: model.requestsPresentation, open: $panelGone))
+        .modifier(SlidesDroppedTools(model: model))
+        .modifier(SlidesWideChange(changed: carryTab))
+        .modifier(SlidesRouterAfterPanel())
+        // A canvas touch while something else holds the keys (DeckCanvas.touched) asks for the host's own reclaim.
+        .environment(\.slidesReclaimKeys, { keyReclaim += 1 })
+    }
+
+    /// The object list and the notes while View shows them, then the thumbnails.
+    @ViewBuilder private var bottomStrip: some View {
+        if model.showObjects { DeckObjectList(model: model).frame(maxHeight: 180) }
+        if model.showNotes && model.viewMode != "Notes page" { SlidesNotesField(model: model) } // l10n-ok: view-mode id
+        if SlidesLayout.usesStrip(layout, size: size, typing: model.notesFocused) {
+            // Under the phone's Ask sheet the strip goes, but keeps its room (S4 #16, fix round 1).
+            SlidesRail(model: model, vertical: false)
+                .modifier(SlidesStripVisibility(shown: !model.askOpen || askSideWidth > 0))
+        }
+        if model.notesFocused {
+            SlidesFieldKeyboardBar(dropped: model.droppedRailTools, commands: commands, onStrip: true) {
+                model.notesFocused = false
+                keyReclaim += 1
             }
         }
     }
+
+    /// Ask Senko's chat panel over the editor (the phone's sheet) or beside it (a side column; the editor moves over).
+    @ViewBuilder private var askPanel: some View {
+        if model.askOpen, let session = model.askSession, let host = model.askHost {
+            // On Duo's rail Close keeps the first slot; model and Minimize go under it (Minimize, not a second ✕: the panel
+            // hides and Senko keeps working; Ask brings it back). Both give the key host its first responder back.
+            EditorChatPanel(session: session, state: host.state, idPrefix: "slides.ask", sideRail: sideRailOverride,
+                            railTopInset: OfficeShellRail.askPanelTopInset(layout: layout), onOpenSettings: openAISettings,
+                            onMinimize: {
+                                model.minimizeAsk()
+                                keyReclaim += 1
+                            }) {
+                model.closeAsk()
+                keyReclaim += 1
+            }
+            .id(host.projectID)
+            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    // MARK: The tool panel
+
+    /// Format opens on the kept tab while the selection has it, else on the selection's own.
+    private func opened(_ group: String?) {
+        guard group == "format" else { return }
+        let format = model.selectionFormat
+        if format.editingText || !SlidesPanel.formatTabs(format).contains(formatTab.wrappedValue) { formatTabRaw = format.phoneTab.rawValue }
+    }
+
+    /// The engine asks for its format pane: the Home tab with the ribbon, else the Format panel, unless something is
+    /// presented. The panel and Ask Senko's column never share the room beside the canvas: the column hides, and the chat
+    /// stays as it is, so Ask reopens on it (a running message goes on). Ask's sheet stays.
+    private func showFormat() {
+        if layout == .wide { return ribbonTab.wrappedValue = .home }
+        guard !model.requestsPresentation else { return }
+        if model.askOpen {
+            guard askSideWidth > 0 else { return }
+            model.hideAsk()
+        }
+        model.openGroup = "format"
+    }
+
+    /// Between the ribbon and the panel the open tab goes along (OfficeEditorView.follow).
+    private func carryTab(wide: Bool) {
+        if wide {
+            guard let group = model.openGroup ?? model.closedGroup else { return }
+            ribbonTab.wrappedValue = switch group {
+            case "insert": .insert
+            case "design": .design
+            case "animate": .animate
+            default: SlideRibbon.Tab(carrying: formatTab.wrappedValue)
+            }
+        } else if let tab = SlidesFormatTab(carrying: ribbonTab.wrappedValue) {
+            formatTabRaw = tab.rawValue
+        }
+    }
+
+    // MARK: Leaving
+
+    /// Close: every change is saved, so the editor lets go of the presentation and the screen goes. Usable while Ask
+    /// Senko holds it: `back()` stops it, waits for its one step, then closes (ruling 4). False when a task that never
+    /// finished keeps the presentation open.
+    @discardableResult
+    private func leave() async -> Bool {
+        guard !closing else { return false }
+        closing = true
+        _ = await model.whenFree()
+        await model.back()
+        guard model.snapshot == nil else {
+            closing = false
+            return false
+        }
+        leaveScreen()
+        return true
+    }
+
+    private func leaveScreen() { if let closeWindow { closeWindow() } else { dismiss() } }
 
     /// "Open AI Settings" (the panel's no-model route; Ask plan ruling 12): the editor closes (every change is saved, Ask
     /// stops) and Settings › Providers opens, as Android's DeckScreen does.
     private func openAISettings() {
-        guard !closing else { return }
         Task {
-            closing = true
-            if model.snapshot != nil { await model.back() }
-            dismiss()
+            guard await leave() else { return }
             try? await Task.sleep(for: .milliseconds(500))
             await UIApplication.shared.open(EditorChatSettings.url)
         }
     }
 
-    private var editorContent: some View {
-        VStack(spacing: 0) {
-            // The editors' shared shell (Docs, Slides, Sheets): the title row on top, then the ribbon (Ask Senko on its tab row).
-            if chrome.wide {
-                OfficeEditorHeader {
-                    if chrome.showsTitleRow { titleRow }
-                } ribbon: {
-                    SlidesRibbon(model: model, tab: ribbonTab)
-                }
-                Divider()
-            } else if chrome.showsTitleRow {
-                titleRow.padding(.horizontal, SenkoSpace.s20).padding(.vertical, SenkoSpace.s8)
-                Divider()
-            }
-            if model.state["document"]["selection"]["target"]["kind"].text != "slides" { DeckMasterRail(model: model) }
-            HStack(spacing: 0) {
-                if chrome.rail { SlidesRail(model: model, vertical: true) }
-                VStack(spacing: 0) {
-                    canvas.frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(SlidesKeyCommandHost(model: model, reclaim: keyReclaim, nothingPresented: formatSheetBackstop)
-                            .accessibilityHidden(true))
-                        // A container element, so "slides.canvas" names it and not every child (the objects carry
-                        // slides.canvas.object.<id>).
-                        // Down to the screen's bottom edge, but not into Duo's rail beside it, so the rail keeps one colour from
-                        // the clock down (the shared shell).
-                        .background { SlidesLayout.surround.ignoresSafeArea(.container, edges: .bottom) }.accessibilityElement(children: .contain).accessibilityIdentifier("slides.canvas")
-                    if chrome.strip {
-                        // Under the phone's Ask sheet the strip goes, but keeps its room, so the slide doesn't resize (S4 #16, fix round 1).
-                        let shown = SlidesLayout.showsStrip(chrome, askOpen: model.askOpen && askPlacement == .sheet)
-                        SlidesRail(model: model, vertical: false, besideRail: folded).modifier(SlidesStripVisibility(shown: shown))
-                    }
-                }
-                if chrome.formatBeside && formatOpen {
-                    Divider()
-                    SlidesFormatSheet(model: model, presentation: .panel, tab: formatTab) { formatOpen = false }
-                        .frame(width: chrome.inspectorWidth)
-                }
-                // Folded: a hairline closes the content on the right, against the rail (as Sheets' grid).
-                if folded { Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.hairline) }
-            }
-            // Phones: the ribbon's tabs at the bottom. The keyboard covers them (they never ride up on it): hidden while
-            // something is being typed (the keyboard's own bar is up, software or hardware keyboard), and under Ask Senko.
-            if !chrome.wide && !model.askOpen && !model.textEditing { OfficeToolBar(items: toolBarItems) }
-        }
-        // A canvas touch while something else holds the keys (DeckCanvas.touched) asks for the host's own reclaim.
-        .environment(\.slidesReclaimKeys, { keyReclaim += 1 })
+    private func delete() async {
+        guard let project = model.currentProject, await model.whenFree() else { return }
+        closing = true
+        await model.back()
+        await model.perform { try await $0.delete(project); return nil }
+        if model.error == nil && !model.projects.contains(where: { $0.id == project.id }) { return leaveScreen() }
+        // Keep the editor open with the error banner: reopen the deck that back() closed.
+        let error = model.error
+        await model.open(project)
+        if let error { model.error = error }
+        closing = false
     }
-
-    private var titleRow: some View {
-        // The editors' shared title row (as Docs and Sheets).
-        SenkoEditorTitle(app: .slides, title: model.title, state: saveState, stateIsError: model.saveFailed) {
-            afterFormat { renamingTitle = true }
-        }
-        .hoverEffect(.highlight)
-        .disabled(model.busy)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Renames the presentation")
-        .accessibilityIdentifier("slides.editor.title")
-    }
-
-    private var canvas: some View { DeckMainView(model: model) }
 
     /// The app went to the background (plan ruling 4): Ask stops now (the panel's chat closes itself too), and the squash
     /// and playback suspend run under a background-task assertion so iOS gives them time to finish.
@@ -858,6 +461,18 @@ struct DeckScreen: View {
             assertion.end()
         }
     }
+
+    // MARK: Print
+
+    /// The whole presentation as a PDF in the system's print panel; Export Options prints handouts and ranges.
+    private func printPresentation() {
+        Task {
+            guard let data = await model.printablePDF() else { return }
+            SheetsPDF.present(data, title: model.title, from: host.window?.officeShellTitleFrame, in: host.window) { error in
+                model.error = error.localizedDescription
+            }
+        }
+    }
 }
 struct DeckShare: UIViewControllerRepresentable {
     let url: URL
@@ -866,11 +481,26 @@ struct DeckShare: UIViewControllerRepresentable {
 }
 
 /// The phone strip under Ask Senko's card (S4 #16): hidden, it keeps its room but takes no touches, no VoiceOver and no
-/// keyboard focus (disabled, so Full Keyboard Access skips it; fix round 2). Android twin: DeckScreen.kt's strip Box.
+/// keyboard focus (disabled, so Full Keyboard Access skips it; fix round 2). The dock goes while Ask Senko is open, so its
+/// room is kept here too and the slide stays where it was. Android twin: DeckScreen.kt's strip Box.
 struct SlidesStripVisibility: ViewModifier {
     let shown: Bool
 
     func body(content: Content) -> some View {
         content.opacity(shown ? 1 : 0).allowsHitTesting(shown).disabled(!shown).accessibilityHidden(!shown)
+            .padding(.bottom, shown ? 0 : OfficeShellMetrics.dock)
+    }
+}
+
+/// The canvas under Ask Senko's sheet: with the keyboard up the sheet lies over the slide, whose objects would otherwise
+/// answer VoiceOver where the message field and Send are.
+struct SlidesCanvasUnderAsk: ViewModifier {
+    let covered: Bool
+    @State private var keyboardUp = false
+
+    func body(content: Content) -> some View {
+        content.accessibilityHidden(covered && keyboardUp)
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
     }
 }
