@@ -356,7 +356,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   decrease. **Token:** `motion.standard`.
 - **Reduce Motion:** the number is replaced at once.
 - **iOS:** `SenkoRollingCount(value)`, in the caller's font and colour. **Android:** `SenkoRollingCount(value, modifier,
-  style, color)`. On iOS `SenkoBadge(count:)` draws it. Helper only on Android, whose `SenkoBadge` has no count form.
+  style, color)`. `SenkoBadge`'s count form draws it on both platforms (iOS `SenkoBadge(count:)`, Android
+  `SenkoBadge(count)`).
 - **Not for:** a number that changes many times a second (a timer, a slider's value).
 
 ### Layout changes
@@ -1087,7 +1088,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   in `micro` emphasis `onError` with monospaced digits; it rolls to a new number (Count rolls).
   **Android:** `SenkoBadge(text, tone)` with `SenkoTone`;
   `icon` adds an `icon.small` (12) glyph in the tone before the label, 4 gap, for a badge whose direction the glyph
-  carries (Code's commits to push ↑ and to pull ↓); the badge reads as one item.
+  carries (Code's commits to push ↑ and to pull ↓); the badge reads as one item. `SenkoBadge(count)` is the filled
+  count form, with the same look and roll as iOS.
 - **Not for:** chips the user taps. **Replaces:** `TrackStatusChip` and the Git and server badges.
 
 ### senkoCard

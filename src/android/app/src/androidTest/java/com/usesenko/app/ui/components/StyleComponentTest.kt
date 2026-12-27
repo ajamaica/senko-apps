@@ -959,6 +959,84 @@ class StyleComponentTest {
         compose.onNodeWithTag("arrow").assertTextEquals("2 to push")
     }
 
+    private fun countBadge(count: androidx.compose.runtime.State<Int>, reduceMotion: Boolean = false) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+            Box(Modifier.testTag("badge.stage").background(Color.Magenta).size(40.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                SenkoBadge(count.value, Modifier.testTag("badge"))
+            }
+        }
+    }
+
+    @Test fun countBadgeIsAtLeastEighteenSquare() {
+        themed {
+            Column {
+                SenkoBadge(1, Modifier.testTag("one"))
+                SenkoBadge(100, Modifier.testTag("hundred"))
+            }
+        }
+        assertEquals(18f, compose.onNodeWithTag("one").widthDp(), 0.5f)
+        assertEquals(18f, compose.onNodeWithTag("one").heightDp(), 0.5f)
+        assertEquals(18f, compose.onNodeWithTag("hundred").heightDp(), 0.5f)
+        assertTrue("100 is wider than 1", compose.onNodeWithTag("hundred").widthDp() > 18.5f)
+    }
+
+    /** Everything around the pill is still the stage's colour at each step of each roll. */
+    @Test fun countBadgeKeepsItsDigitsInsideThePill() {
+        compose.mainClock.autoAdvance = false
+        val count = mutableIntStateOf(9)
+        countBadge(count)
+        compose.mainClock.advanceTimeByFrame()
+        for (next in listOf(10, 100, 0)) {
+            val from = count.intValue
+            count.intValue = next
+            var elapsed = 0L
+            while (elapsed <= SenkoMotion.STANDARD) {
+                compose.mainClock.advanceTimeBy(40L)
+                elapsed += 40L
+                val stage = compose.onNodeWithTag("badge.stage").fetchSemanticsNode().positionInRoot
+                // One pixel wider than the badge, for the anti-aliased edge of its own fill.
+                val pill = compose.onNodeWithTag("badge").fetchSemanticsNode().boundsInRoot.translate(-stage.x, -stage.y).inflate(1f)
+                val image = pixelsOf("badge.stage")
+                val outside = (0 until image.width).sumOf { x ->
+                    (0 until image.height).count { y ->
+                        !pill.contains(androidx.compose.ui.geometry.Offset(x + 0.5f, y + 0.5f)) && image.getPixel(x, y) != Color.Magenta.toArgb()
+                    }
+                }
+                assertEquals("pixels outside the pill, $from to $next at $elapsed ms", 0, outside)
+            }
+            compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD.toLong())
+        }
+    }
+
+    /** Halfway through each roll and at rest, the badge reads as the current number alone. */
+    @Test fun countBadgeReadsOnlyTheCurrentNumber() {
+        compose.mainClock.autoAdvance = false
+        val count = mutableIntStateOf(9)
+        countBadge(count)
+        compose.mainClock.advanceTimeByFrame()
+        for (next in listOf(10, 100, 0)) {
+            count.intValue = next
+            compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD / 2L)
+            compose.onNodeWithTag("badge").assertTextEquals("$next")
+        }
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        compose.onNodeWithTag("badge").assertTextEquals("0")
+    }
+
+    @Test fun countBadgeChangesAtOnceUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        val count = mutableIntStateOf(9)
+        countBadge(count, reduceMotion = true)
+        compose.mainClock.advanceTimeByFrame()
+        val nine = pixelsOf("badge.stage")
+        count.intValue = 10
+        compose.mainClock.advanceTimeBy(32L)
+        val atOnce = pixelsOf("badge.stage")
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertFalse("the new number is drawn", atOnce.sameAs(nine))
+        assertTrue("nothing is left to move", atOnce.sameAs(pixelsOf("badge.stage")))
+    }
+
     /** onClickLabel is the tap's spoken description; without it the click action has no label. */
     @Test fun actionButtonOnClickLabelIsSpoken() {
         themed {

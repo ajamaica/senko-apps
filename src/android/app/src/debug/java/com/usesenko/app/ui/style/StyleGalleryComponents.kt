@@ -557,6 +557,15 @@ internal val componentSections: Map<String, @Composable GalleryState.() -> Unit>
                     SenkoBadge("1 to pull", SenkoTone.Neutral, icon = Icons.Outlined.ArrowDownward)
                 }
             }
+            State("Count") {
+                var count by remember { mutableIntStateOf(9) }
+                SenkoBadge(count)
+                Wrap {
+                    SenkoActionButton("Fewer", Icons.Outlined.Remove, { count = (count - 1).coerceAtLeast(0) },
+                        kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
+                    SenkoActionButton("More", Icons.Outlined.Add, { count++ }, kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
+                }
+            }
         }
     },
     section("senkoCard") {
