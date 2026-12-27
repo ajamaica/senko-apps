@@ -11,7 +11,7 @@ struct SlidesRibbon: View {
     @Environment(\.slidesRouter) private var router
     /// Bumped to close More (OfficeRibbonRow's resetKey) before one of its tools hands on.
     @State private var moreResets = 0
-    /// What More's tools hand on waits for its popover to have gone (final review I3; the + grid's OfficeFormatQueue).
+    /// What More's tools hand on waits for its popover to have gone (final review I3).
     @State private var moreQueue = OfficeFormatQueue()
 
     /// The router More's tools see: each request closes More first and presents once its popover has gone. A sheet asked
@@ -21,7 +21,7 @@ struct SlidesRibbon: View {
         let queue = moreQueue
         let close = $moreResets
         let after: (@escaping () -> Void) -> Void = { action in
-            queue.run(formatOpen: true, asPanel: false, leave: { close.wrappedValue += 1 }, sheetWanted: { false }, action)
+            queue.run(sheetOpen: true, leave: { close.wrappedValue += 1 }, sheetWanted: { false }, action)
         }
         var wrapped = base
         wrapped.form = { control in after { base.form(control) } }

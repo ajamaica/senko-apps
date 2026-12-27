@@ -193,7 +193,7 @@ struct OfficeShell<TopStrip: View, Canvas: View, BottomStrip: View, Ribbon: View
 
     /// Runs `command` once the tool panel's sheet is out of the way, closing it; at once when there is none.
     private func leavingPanel(_ command: @escaping () -> Void) {
-        afterPanel.run(formatOpen: panelForm == .sheet, asPanel: false, leave: { selectedGroup = nil },
+        afterPanel.run(sheetOpen: panelForm == .sheet, leave: { selectedGroup = nil },
                        sheetWanted: { panelForm == .sheet }, command)
     }
 

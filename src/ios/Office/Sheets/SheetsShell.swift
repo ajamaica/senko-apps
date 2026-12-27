@@ -103,7 +103,7 @@ extension SheetsDocumentModel {
     /// Opens a group of the tool panel. The phone's PivotTable fields are a sheet over the grid too: they close first, and
     /// the panel is asked for once they have gone.
     func openPanel(_ group: String) {
-        pivotSheet.run(formatOpen: pivotPanelOpen && formatInMenu, asPanel: false, leave: { closePivotPanel() },
+        pivotSheet.run(sheetOpen: pivotPanelOpen && formatInMenu, leave: { closePivotPanel() },
                        sheetWanted: { [weak self] in self?.pivotPanelOpen == true }) { [weak self] in self?.openGroup = group }
     }
 

@@ -2,7 +2,8 @@ import XCTest
 @testable import Senko
 
 /// The editor's layout rules (plan rulings 6, 7 and 9; SPEC "Accessibility" 3),
-/// pinned by layout/cases.json. Android mirror: OfficeLayoutTest.kt.
+/// pinned by layout/cases.json. Android mirror: OfficeLayoutTest.kt, which also reads the cases' bar fields: on iOS the
+/// Office app shell decides those.
 final class OfficeLayoutTests: XCTestCase {
     private func root() throws -> [String: Any] {
         try XCTUnwrap(OfficeFixtures.json("layout/cases.json") as? [String: Any])
@@ -14,14 +15,8 @@ final class OfficeLayoutTests: XCTestCase {
         for c in cases {
             let i = c["input"] as! [String: Any], e = c["expected"] as! [String: Any], name = c["name"] as! String
             let chrome = OfficeLayout.chrome(.init(
-                width: i["width"] as! Double, height: i["height"] as! Double, keyboard: i["keyboard"] as! Double,
-                textWidthTwips: i["textWidthTwips"] as! Int, editingCell: i["editingCell"] as! Bool,
-                formatOpen: i["formatOpen"] as! Bool, saveError: i["saveError"] as! Bool))
+                width: i["width"] as! Double, textWidthTwips: i["textWidthTwips"] as! Int, formatOpen: i["formatOpen"] as! Bool))
             XCTAssertEqual(chrome.pageColumnWidth, e["pageColumnWidth"] as! Double, accuracy: 0.001, name)
-            XCTAssertEqual(chrome.formatAsSidePanel, e["formatAsSidePanel"] as! Bool, name)
-            XCTAssertEqual(chrome.showsTitleRow, e["showsTitleRow"] as! Bool, name)
-            XCTAssertEqual(chrome.cellBar.rawValue, e["cellBar"] as! String, name)
-            XCTAssertEqual(chrome.draftCardWidth, e["draftCardWidth"] as! Double, accuracy: 0.001, name)
         }
     }
 
@@ -50,17 +45,12 @@ final class OfficeLayoutTests: XCTestCase {
             let i = c["input"] as! [String: Any], e = c["expected"] as! [String: Any], name = c["name"] as! String
             let p = i["page"] as! [String: Any]
             let chrome = OfficeLayout.chrome(.init(
-                width: i["width"] as! Double, height: i["height"] as! Double, keyboard: i["keyboard"] as! Double,
-                textWidthTwips: i["textWidthTwips"] as! Int, editingCell: i["editingCell"] as! Bool,
-                formatOpen: i["formatOpen"] as! Bool, saveError: i["saveError"] as! Bool,
+                width: i["width"] as! Double, textWidthTwips: i["textWidthTwips"] as! Int, formatOpen: i["formatOpen"] as! Bool,
                 wideClass: i["wideClass"] as! Bool,
                 page: .init(width: p["width"] as! Int, left: p["left"] as! Int, right: p["right"] as! Int),
                 hardwareKeyboard: i["hardwareKeyboard"] as! Bool))
             XCTAssertEqual(chrome.mode.rawValue, e["mode"] as! String, name)
             XCTAssertEqual(chrome.pageColumnWidth, e["pageColumnWidth"] as! Double, accuracy: 0.001, name)
-            XCTAssertEqual(chrome.formatAsSidePanel, e["formatAsSidePanel"] as! Bool, name)
-            XCTAssertEqual(chrome.showsTitleRow, e["showsTitleRow"] as! Bool, name)
-            XCTAssertEqual(chrome.cellBar.rawValue, e["cellBar"] as! String, name)
             XCTAssertEqual(chrome.showsKeyboardBar, e["showsKeyboardBar"] as! Bool, name)
             if let expected = e["page"] as? [String: Any] {
                 guard let frame = chrome.page else { XCTFail("\(name): no page frame"); continue }
@@ -90,9 +80,7 @@ final class OfficeLayoutTests: XCTestCase {
         for c in cases {
             let i = c["input"] as! [String: Any], name = c["name"] as! String
             let chrome = OfficeLayout.chrome(.init(
-                width: i["width"] as! Double, height: i["height"] as! Double, keyboard: i["keyboard"] as! Double,
-                textWidthTwips: i["textWidthTwips"] as! Int, editingCell: i["editingCell"] as! Bool,
-                formatOpen: i["formatOpen"] as! Bool, saveError: i["saveError"] as! Bool))
+                width: i["width"] as! Double, textWidthTwips: i["textWidthTwips"] as! Int, formatOpen: i["formatOpen"] as! Bool))
             XCTAssertEqual(chrome.mode, .phone, name)
             XCTAssertNil(chrome.page, name)
             XCTAssertTrue(chrome.showsKeyboardBar, name)

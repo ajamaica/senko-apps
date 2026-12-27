@@ -132,8 +132,7 @@ struct OfficeEditorView: View {
     /// The layout rules for this window (plan rulings 7–9; Phase 6 rulings 3 and 13).
     private var chrome: OfficeLayout.Chrome {
         OfficeLayout.chrome(OfficeLayout.Input(
-            width: window.width, height: window.height, keyboard: 0, textWidthTwips: model.textWidth,
-            editingCell: false, formatOpen: model.openGroup != nil, saveError: false,
+            width: window.width, textWidthTwips: model.textWidth, formatOpen: model.openGroup != nil,
             wideClass: horizontalSizeClass == .regular && verticalSizeClass == .regular
                 && OfficeLayout.isWideWindow(width: window.width, height: window.height),
             page: model.page, hardwareKeyboard: hardwareKeyboard.attached))

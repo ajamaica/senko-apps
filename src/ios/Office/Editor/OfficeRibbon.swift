@@ -377,30 +377,6 @@ struct OfficeFlowLayout: Layout {
     }
 }
 
-/// The editors' one header over the content, the same in Docs, Slides and Sheets (the approved editor shell): the title
-/// row on top (name and save state, a tap renames), then the ribbon (its tab row with Ask Senko, then the tab's tools).
-/// The app's own bar (Sheets' formula bar, Slides' canvas tools) and the content follow it.
-struct OfficeEditorHeader<Title: View, Ribbon: View>: View {
-    @ViewBuilder let title: () -> Title
-    @ViewBuilder let ribbon: () -> Ribbon
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            title()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, SenkoSpace.s16)
-                .padding(.top, SenkoSpace.s6)
-            ribbon()
-        }
-        // `paper`, the screen's own colour, up behind the navigation bar and the status bar (the screens hide the bar's
-        // own fill while the header shows) and beside Duo's rail: the header, the bar and the rail are one colour, so no
-        // seam or corner shows; the raised tools and the divider under the header set it apart from the content.
-        .background {
-            SenkoColor.paper.ignoresSafeArea(.container, edges: [.top, .horizontal])
-        }
-    }
-}
-
 /// A ribbon's tab row, the same in the three editors: the tabs from the leading edge at their titles' width, then Ask
 /// Senko at the end, on every tab (the editors' bars and Duo's rail have no Ask of their own while the ribbon shows).
 struct OfficeRibbonTabRow<Tabs: View, Trailing: View>: View {

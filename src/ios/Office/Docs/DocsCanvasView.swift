@@ -98,37 +98,22 @@ final class DocsCanvasView: UIScrollView, UITextInput, UIGestureRecognizerDelega
     /// Dragging the selected picture's corner handle resizes it; it never starts anywhere else.
     private var resizeRecognizer: UIPanGestureRecognizer?
 
-    /// The editor's bars over the canvas, edge to edge (the canvas runs from the window's top to its bottom): the
-    /// height of the chrome above the page from the canvas's top (status bar, navigation bar, ribbon, title row, find,
-    /// the agent banner) and below it from the canvas's bottom (the Draft card with what is under it). The pages fit
-    /// between them at rest and pass under them when scrolled or zoomed. The keyboard and the home indicator are
-    /// measured here (updateInsets).
-    var bars: (top: CGFloat, bottom: CGFloat) = (0, 0) {
-        didSet { if bars != oldValue { updateInsets() } }
+    /// The top of what lies over the canvas's foot (Ask Senko's collapsed sheet), in the window's coordinates; nil:
+    /// nothing does. The canvas works its own inset out from where it really is in the window. The pages end above it at
+    /// rest and pass under it when scrolled or zoomed. The keyboard and the home indicator are measured in `updateInsets`.
+    var coveredFrom: CGFloat? {
+        didSet { if coveredFrom != oldValue { updateInsets() } }
     }
 
-    /// The same bars as window coordinates: the header's bottom and the Draft card's top. The canvas works its own
-    /// insets out from where it really is in the window, which SwiftUI's frame for it doesn't always say (the
-    /// header's safe area inset can leave that frame below the header although the view runs under it).
-    var barEdges: (headerBottom: CGFloat, cardTop: CGFloat?)? {
-        didSet { if barEdges?.headerBottom != oldValue?.headerBottom || barEdges?.cardTop != oldValue?.cardTop { updateInsets() } }
+    /// How much of the canvas's foot lies under `coveredFrom`.
+    private var coveredHeight: CGFloat {
+        guard let coveredFrom, window != nil else { return 0 }
+        return max(0, convert(bounds, to: nil).maxY - coveredFrom)
     }
 
-    /// The bars' heights over the page: from the window's coordinates when the editor gave them, else `bars`.
-    private var barHeights: (top: CGFloat, bottom: CGFloat) {
-        guard let edges = barEdges, window != nil else { return bars }
-        let frame = convert(bounds, to: nil)
-        return (max(0, edges.headerBottom - frame.minY), edges.cardTop.map { max(0, frame.maxY - $0) } ?? 0)
-    }
-
-    /// The bars over the canvas take the touches on them: the canvas runs under the header and the Draft card,
-    /// and UIKit would otherwise give it every touch there, so their SwiftUI buttons (the title row's Rename,
-    /// the card's chips) never saw one.
+    /// What lies over the canvas's foot takes the touches on it: UIKit would otherwise give the canvas every touch there.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        guard super.point(inside: point, with: event) else { return false }
-        let y = point.y - bounds.minY
-        let heights = barHeights
-        return y >= heights.top && y <= bounds.height - heights.bottom
+        super.point(inside: point, with: event) && point.y - bounds.minY <= bounds.height - coveredHeight
     }
 
     /// The page column's width on a wide window (ruling 6): the pages fit to it at rest, gray beside it; nil: the
@@ -144,7 +129,7 @@ final class DocsCanvasView: UIScrollView, UITextInput, UIGestureRecognizerDelega
 
     /// Docs' keyboard bar on phones (DocsKeyboardBar), above the software keyboard.
     var keyboardBar: UIView?
-    /// A tap or press on the page (not the focus given back after a sheet): the editor puts the format sheet away.
+    /// A tap or press on the page (not the focus given back after a sheet): the editor puts the tool panel's sheet away.
     var onBeganEditing: (() -> Void)?
     override var inputAccessoryView: UIView? { showsKeyboardBar ? keyboardBar : nil }
 
@@ -186,7 +171,7 @@ final class DocsCanvasView: UIScrollView, UITextInput, UIGestureRecognizerDelega
         alwaysBounceVertical = true
         // At the fit a drag scrolls up and down; zoomed in it pans both ways (relayout, DocsViewport.pansBothWays).
         isDirectionalLockEnabled = true
-        // Edge to edge: every inset is the canvas's own (the bars, the keyboard, the home indicator; updateInsets).
+        // Every inset is the canvas's own (Ask Senko's sheet, the keyboard, the home indicator; updateInsets).
         contentInsetAdjustmentBehavior = .never
         keyboardDismissMode = .interactive
         accessibilityIdentifier = "office.editor.canvas"
@@ -272,8 +257,7 @@ final class DocsCanvasView: UIScrollView, UITextInput, UIGestureRecognizerDelega
     }
 
     /// The element's frame (Voice Control, Switch Control and the UI tests; VoiceOver reads the lines instead): the page
-    /// area the bars leave, as the canvas's own frame was before it ran edge to edge: below the top chrome, the page
-    /// column wide, down to the canvas's bottom (under the keyboard bar, as before).
+    /// column wide, down to the canvas's bottom (under the keyboard bar too).
     override var accessibilityFrame: CGRect {
         get {
             let inset = contentInset
@@ -466,26 +450,24 @@ final class DocsCanvasView: UIScrollView, UITextInput, UIGestureRecognizerDelega
         revealCaret()
     }
 
-    /// The canvas's content insets, edge to edge (the scroll view adds none itself: contentInsetAdjustmentBehavior is
-    /// never). Top: the chrome above the page (`bars.top`). Bottom: the most of the chrome below it (`bars.bottom`),
+    /// The canvas's content insets (the scroll view adds none itself: contentInsetAdjustmentBehavior is never). None at
+    /// the top: the shell's bars are above the canvas. Bottom: the most of what lies over its foot (`coveredFrom`),
     /// the part of the canvas the docked keyboard and its accessory (the keyboard bar) cover, and the home indicator.
     /// Sides: the gutter beside the page column. Run again on every layout and safe-area change: a rotation or resize
     /// can reach the canvas before or after the keyboard's notification. A floating or split keyboard covers nothing
-    /// (OfficeKeyboard.covered). The content keeps its place under the top chrome's edge, and a caret that showed
-    /// between the bars is kept clear of them.
+    /// (OfficeKeyboard.covered). A caret that showed is kept clear of what comes to cover it.
     private func updateInsets() {
         var covered: CGFloat = 0
         if let keyboardFrame, let window {
             covered = OfficeKeyboard.covered(by: keyboardFrame, in: window, of: convert(bounds, to: window))
         }
         let side = pageColumnWidth.map { max(0, (bounds.width - $0) / 2) } ?? 0
-        let heights = barHeights
-        let insets = UIEdgeInsets(top: max(0, heights.top), left: side, bottom: max(heights.bottom, covered, safeAreaInsets.bottom), right: side)
+        let insets = UIEdgeInsets(top: 0, left: side, bottom: max(coveredHeight, covered, safeAreaInsets.bottom), right: side)
         guard contentInset != insets else { return }
         let old = viewport
         let caretShown = caretShows()
         contentInset = insets
-        verticalScrollIndicatorInsets = UIEdgeInsets(top: insets.top, left: 0, bottom: insets.bottom, right: 0)
+        verticalScrollIndicatorInsets = UIEdgeInsets(top: 0, left: 0, bottom: insets.bottom, right: 0)
         horizontalScrollIndicatorInsets = UIEdgeInsets(top: 0, left: 0, bottom: insets.bottom, right: 0)
         // The side insets change the width the pages fit to.
         if geometry.width != viewport.fitWidth { relayout() }
@@ -503,13 +485,13 @@ final class DocsCanvasView: UIScrollView, UITextInput, UIGestureRecognizerDelega
         updateInsets()
     }
 
-    /// Whether the caret shows between the bars.
+    /// Whether the caret shows, clear of what covers the canvas.
     private func caretShows() -> Bool {
         guard let caret = session.focusCaret, caret.page < geometry.pages.count else { return false }
         return viewport.shows(geometry.viewRect(caret.rect, page: caret.page), at: contentOffset)
     }
 
-    /// Scrolls the caret into the part of the canvas the bars and the keyboard leave visible (sideways too, zoomed in).
+    /// Scrolls the caret into the part of the canvas that nothing covers (sideways too, zoomed in).
     private func revealCaret(animated: Bool = true) {
         guard isFirstResponder, let caret = session.focusCaret, caret.page < geometry.pages.count else { return }
         let rect = geometry.viewRect(caret.rect, page: caret.page)

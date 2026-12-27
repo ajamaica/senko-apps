@@ -17,7 +17,7 @@ struct SlidesRouter {
     var review: (String) -> Void = { _ in }
     /// Start one of the tools with a sheet and a flow of their own (Find and Replace, Reuse Slides, Photo Album, Compare).
     var tool: (Flow) -> Void = { _ in }
-    /// Close the + grid / Aa sheet after an insert on a phone.
+    /// Close the Insert panel after an insert on a phone.
     var dismiss: () -> Void = {}
     /// Runs something that presents over the editor without the router (the text or table editor, a slide show): at
     /// once, or, from the ribbon's More popover, once More has closed (final review I3).
@@ -428,7 +428,7 @@ private func slidesColor(_ hex: String?) -> Color? {
 private func slidesUIColor(_ hex: String?) -> UIColor? { slidesColor(hex).map(UIColor.init) }
 
 /// Presents `content` as a popover in the ribbon and as a medium/large sheet elsewhere. With a `queue`, what the panel
-/// hands on (a form, a file importer) waits for the popover or sheet to have gone (the + grid's OfficeFormatQueue):
+/// hands on (a form, a file importer) waits for the popover or sheet to have gone:
 /// presented while it is still leaving, UIKit drops it (final review I3).
 private struct SlidesPresenter<Panel: View>: ViewModifier {
     @Binding var isPresented: Bool
@@ -523,7 +523,7 @@ enum SlidesCaptionLayout {
 }
 
 /// One Slides control, drawn by its SlideRibbon.Action at its declared width in the ribbon (`.ribbon`), as a wide
-/// row in the Aa sheet (`.sheet`), or as a tile in the + grid (`.grid`). Ids are `<owner>.<tool>`.
+/// row in the tool panel (`.sheet`), or as a tile in the Insert panel (`.grid`). Ids are `<owner>.<tool>`.
 struct SlidesToolView: View {
     enum Style { case ribbon, sheet, grid }
 
@@ -671,8 +671,8 @@ struct SlidesToolView: View {
         }
     }
 
-    /// In the + grid every insert closes the grid once it has run and succeeded or been handed to the router (a form,
-    /// importer or More Tools opens over the editor, not over the grid). The ribbon and the Aa sheet stay open.
+    /// In the Insert panel every insert closes the panel once it has run and succeeded or been handed to the router (a form,
+    /// importer or More Tools opens over the editor, not over the panel). The ribbon and the other panels stay open.
     private func handOff() {
         if style == .grid { router.dismiss() }
     }
@@ -992,7 +992,7 @@ struct SlidesToolView: View {
         }
     }
 
-    /// The Aa sheet's Arrange: the same items as buttons, four to a row, Align and Distribute as wide rows.
+    /// The Format panel's Arrange: the same items as buttons, four to a row, Align and Distribute as wide rows.
     private var arrangeGrid: some View {
         let items = SlideRibbon.arrangeItems
         let small = items.filter { $0.id != "align" && $0.id != "distribute" }
@@ -1050,7 +1050,7 @@ struct SlidesToolView: View {
             .modifier(SlidesPresenter(isPresented: $showingPlayback, ribbon: style == .ribbon, title: words.name, queue: playbackQueue) {
                 SlidesPlaybackPanel(model: model, id: id, ribbon: style == .ribbon, openForm: { openForm($0) }) { action in
                     // Close Playback first; the form or importer presents once it has gone (I3).
-                    playbackQueue.run(formatOpen: showingPlayback, asPanel: false, leave: { showingPlayback = false },
+                    playbackQueue.run(sheetOpen: showingPlayback, leave: { showingPlayback = false },
                                       sheetWanted: { showingPlayback }, action)
                 }
             })
@@ -1237,7 +1237,7 @@ struct SlidesGalleryGrid: View {
     }
 }
 
-/// The Icons gallery (Insert › Graphics, the + grid): a search field over the engine's icons (`ui.icons`), grouped under
+/// The Icons gallery (Insert › Graphics, the Insert panel): a search field over the engine's icons (`ui.icons`), grouped under
 /// their categories. Read when it opens; a failed read shows the empty gallery. Android twin: SlidesIconsGallery.
 struct SlidesIconsGallery: View {
     @Bindable var model: DeckModel
@@ -1493,7 +1493,7 @@ struct SlideShapeGlyph: Shape {
 
 // MARK: Swatches
 
-/// The Aa sheet's colour row: a wrapping grid of swatches, then Custom… (a typed colour form, never raw hex here).
+/// The tool panel's colour row: a wrapping grid of swatches, then Custom… (a typed colour form, never raw hex here).
 struct SlidesSwatchGrid: View {
     @Bindable var model: DeckModel
     let kind: SlideSwatches.Kind
@@ -1544,7 +1544,7 @@ struct SlidesSwatchGrid: View {
 
 // MARK: Review
 
-/// Comments, spelling and accessibility results (DeckReview), opened by the Review tab's tools (and the phone ⋯ menu).
+/// Comments, spelling and accessibility results (DeckReview), opened by the Review tab's tools (and the Document menu).
 /// Its query waits for a busy model, and closing the sheet ends the review (final review M6).
 struct SlidesReviewSheet: View {
     @Bindable var model: DeckModel

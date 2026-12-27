@@ -141,7 +141,7 @@ struct SlidesMoreTools: View {
 
 /// A one-shot command from a Slides screen (Android twin: SlidesOneShot in SlidesMoreTools.kt). The model drops a
 /// command while it is busy, so a busy tap is `.skipped` (nothing ran: no failure to show, nothing to close); a run
-/// that ends with the model's error `.failed`; otherwise `.succeeded`. The + grid closes and More Tools clears its
+/// that ends with the model's error `.failed`; otherwise `.succeeded`. The Insert panel closes and More Tools clears its
 /// banner only on `.succeeded`. Dismiss clears the model's error only while it is still the failure the screen shows.
 @MainActor
 enum SlidesOneShot {

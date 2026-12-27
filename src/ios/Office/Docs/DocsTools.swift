@@ -42,7 +42,7 @@ struct DocsToolChoice: Equatable {
 }
 
 /// A tool of the editor's Review, Layout, View and contextual tabs, and the extra ones of Home and Insert: a button,
-/// a switch, a menu or a form over WordCraft commands. The ribbon and the format sheet draw the same list.
+/// a switch, a menu or a form over WordCraft commands. The ribbon and the tool panel draw the same list.
 struct DocsEditorTool: Identifiable {
     enum Action {
         case run([DocsToolStep])

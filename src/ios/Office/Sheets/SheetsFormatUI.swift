@@ -234,7 +234,7 @@ struct SheetsPanel: View {
     }
 }
 
-/// The Format group, after Docs' format sheet: the tabs (Text, Cell, Number) over the open tab, which scrolls.
+/// The Format panel: the tabs (Text, Cell, Number) over the open tab, which scrolls.
 struct SheetsFormatPanel: View {
     enum Tab: String, CaseIterable, Identifiable {
         case text, cell, number

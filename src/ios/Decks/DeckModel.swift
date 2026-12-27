@@ -13,7 +13,7 @@ import UIKit
     var suspended = false
     var busy = false
     var error: String?
-    /// The last mutating command or rename failed: the title row says "Not saved" until the next one succeeds (UI-only; the engine is untouched).
+    /// The last mutating command or rename failed: the title says "Not saved" until the next one succeeds (UI-only; the engine is untouched).
     var saveFailed = false
     var exportURL: URL?
     var tableEditing = false
@@ -60,7 +60,7 @@ import UIKit
     var slideMultiselect = false
     var reviewResult: DeckValue = .null
     var reviewKind = ""
-    /// The engine asked for the format pane: DeckScreen opens Aa (phone) or Home (ribbon).
+    /// The engine asked for the format pane: DeckScreen opens the Format panel (phone) or Home (ribbon).
     var formatRequests = 0
 
     // MARK: The shell (SlidesShell)
@@ -101,9 +101,9 @@ import UIKit
     var reviewRequest: String?
     var flowRequest: SlidesRouter.Flow?
     /// The engine's `format.state` for the selection (plan ruling 7): read after every change, so the ribbon and
-    /// the Aa sheet never show a stale selection. A read-only query on a fork; `.null` when it fails.
+    /// the tool panel never show a stale selection. A read-only query on a fork; `.null` when it fails.
     var formatState: DeckValue = .null
-    /// The selection as the ribbon and the Aa sheet show it.
+    /// The selection as the ribbon and the tool panel show it.
     var selectionFormat: SlideSelectionFormat { SlideSelectionFormat.of(state: state, format: formatState) }
 
     /// Ask Senko on the open deck (phase 3): the chat engine's host for it, made when the panel first opens and dropped by
@@ -211,7 +211,7 @@ import UIKit
         askMinimized = false
     }
 
-    /// Takes the panel off screen and leaves its chat as it is (attached, a running message going on): Aa's side panel
+    /// Takes the panel off screen and leaves its chat as it is (attached, a running message going on): the tool panel beside the canvas
     /// needs the room beside the canvas. `openAsk` brings it back on the same chat.
     func hideAsk() {
         askOpen = false
@@ -230,10 +230,6 @@ import UIKit
         askMinimized = false
         askWorking = false
     }
-
-    /// Done (and Back) can close the deck: no task runs, or Ask Senko holds it (back() stops Ask, waits for the squash,
-    /// then closes; plan ruling 4).
-    var canClose: Bool { !busy || askHolding }
 
     /// Stops Ask's running message (the chat detaches, so the message ends `.stopped`) and waits, up to `bound`, until the
     /// host has squashed it into one step and let go of the deck. The host lets go last in its `endMessage`, after the

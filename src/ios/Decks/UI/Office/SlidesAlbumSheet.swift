@@ -1,7 +1,7 @@
 import PhotosUI
 import SwiftUI
 
-/// Photo Album (Insert › Media, the + grid): the photos picked in the system picker, how they are laid out and framed,
+/// Photo Album (Insert › Media, the Insert panel): the photos picked in the system picker, how they are laid out and framed,
 /// and Create Album, which adds the album's slides to the open presentation (`insert.photoAlbum`). Each photo is
 /// re-encoded small enough for the command's input (SlideAlbum). Android twin: SlidesAlbumSheet.kt.
 struct SlidesAlbumSheet: View {

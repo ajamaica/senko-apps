@@ -633,7 +633,7 @@ enum DocsAccessibility {
 }
 
 /// WordCraft's paragraph and character state in the Docs model's words, for the chrome's toggles
-/// (D2: the format sheet, the ribbon and the keyboard bar show what WordCraft has at the caret).
+/// (D2: the tool panel, the ribbon and the keyboard bar show what WordCraft has at the caret).
 /// Android: DocsParagraphState in DocsCanvasModel.kt.
 enum DocsParagraphState {
     /// WordCraft's `Align` ("left", "center", "right", "justify", "distribute") as the Docs model's
