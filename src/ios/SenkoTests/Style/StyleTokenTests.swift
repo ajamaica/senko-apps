@@ -132,8 +132,29 @@ final class StyleTokenTests: XCTestCase {
         XCTAssertEqual(SenkoMotion.settleResponse, motion["settle"]["response"].number, accuracy: 0.0001)
         XCTAssertEqual(SenkoMotion.settleDamping, motion["settle"]["damping"].number, accuracy: 0.0001)
         guard case .object(let keys) = motion else { return XCTFail("no motion group") }
-        XCTAssertEqual(Set(keys.keys), ["quick", "standard", "emphasized", "entrance", "ease", "settle", "toast"],
-                       "a new motion token needs a constant and a line above")
+        XCTAssertEqual(Set(keys.keys), ["quick", "standard", "emphasized", "entrance", "ease", "settle", "toast",
+                                        "press", "swap", "rise", "stagger", "drag"],
+                       "a new motion token needs a constant and a line above or in testMotionMicroTokens")
+    }
+
+    func testMotionMicroTokens() throws {
+        let motion = try tokens()["motion"]
+        #if targetEnvironment(macCatalyst)
+        XCTAssertEqual(SenkoMotion.pressScale, 0.985, accuracy: 0.0001, "the Mac's smaller press")
+        #else
+        XCTAssertEqual(Double(SenkoMotion.pressScale), motion["press"]["scale"].number, accuracy: 0.0001)
+        #endif
+        XCTAssertEqual(Double(SenkoMotion.swapScale), motion["swap"]["scale"].number, accuracy: 0.0001)
+        XCTAssertEqual(Double(SenkoMotion.rise), motion["rise"].number, accuracy: 0.0001)
+        XCTAssertEqual(SenkoMotion.staggerStep * 1000, motion["stagger"]["step"].number, accuracy: 0.001)
+        XCTAssertEqual(Double(SenkoMotion.staggerMax), motion["stagger"]["max"].number)
+        XCTAssertEqual(Double(SenkoMotion.dragResistance), motion["drag"]["resistance"].number, accuracy: 0.0001)
+
+        let exits: [SenkoMotion.Token: SenkoMotion.Token] = [
+            .entrance: .emphasized, .emphasized: .standard, .standard: .quick, .quick: .quick,
+        ]
+        XCTAssertEqual(Set(exits.keys), Set(SenkoMotion.Token.allCases))
+        for (token, exit) in exits { XCTAssertEqual(token.exit, exit, "\(token)") }
     }
 
     func testOpacityEqualsTokenFile() throws {

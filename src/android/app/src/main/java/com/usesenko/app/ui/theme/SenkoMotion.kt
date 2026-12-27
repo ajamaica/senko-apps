@@ -39,6 +39,26 @@ object SenkoMotion {
     /** One pass of an onboarding example; the style guide caps illustrated passes at 5.2 seconds. */
     const val EXAMPLE_PASS = 2800
 
+    /** How far a pressed control shrinks. */
+    const val PRESS_SCALE = 0.975f
+    /** The size an arriving glyph starts from. */
+    const val SWAP_SCALE = 0.6f
+    /** How far an arriving element travels up to its place, in dp. */
+    const val RISE = 8
+    /** The gap between items of a staggered entrance (ms); items after the [STAGGER_MAX]th arrive with it. */
+    const val STAGGER_STEP = 45
+    const val STAGGER_MAX = 6
+    /** The fraction of finger travel applied past a drag's end stop. */
+    const val DRAG_RESISTANCE = 0.3f
+
+    /** The duration for leaving: one token shorter than arriving. A value that is not a token returns itself. */
+    fun exitOf(durationMillis: Int): Int = when (durationMillis) {
+        ENTRANCE -> EMPHASIZED
+        EMPHASIZED -> STANDARD
+        STANDARD -> QUICK
+        else -> durationMillis
+    }
+
     /** The shared curve's control points, cubic-bezier(0.25, 1, 0.5, 1). */
     val EaseCurve: List<Float> = listOf(0.25f, 1f, 0.5f, 1f)
 

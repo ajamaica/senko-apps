@@ -83,6 +83,14 @@ class Tokens(unittest.TestCase):
         self.assertEqual(set(settle), {"response", "damping"})
         self.assertTrue(0 < settle["response"] and 0 < settle["damping"] <= 1)
 
+    def test_motion_micro(self):
+        motion = self.t["motion"]
+        self.assertEqual(motion["press"], {"scale": 0.975})
+        self.assertEqual(motion["swap"], {"scale": 0.6})
+        self.assertEqual(motion["rise"], 8)
+        self.assertEqual(motion["stagger"], {"step": 45, "max": 6})
+        self.assertEqual(motion["drag"], {"resistance": 0.3})
+
     def test_platform_values_only_where_listed(self):
         found = {p for p in platform_objects({k: v for k, v in self.t.items() if k != "type"})}
         self.assertEqual(
