@@ -33,9 +33,12 @@ final class StyleComponentTests: XCTestCase {
     }
 
     /// Whether anything in `view` draws the press pattern.
-    private func drawsPress<V: View>(_ view: V) -> Bool {
+    private func drawsPress<V: View>(_ view: V) -> Bool { isSet(SenkoPressAppliedKey.self, by: view) }
+
+    /// Whether anything in `view` sets the flag `key`.
+    private func isSet<V: View, K: PreferenceKey>(_ key: K.Type, by view: V) -> Bool where K.Value == Bool {
         var applied = false
-        let probe = view.frame(width: 320).onPreferenceChange(SenkoPressAppliedKey.self) { applied = $0 }
+        let probe = view.frame(width: 320).onPreferenceChange(key) { applied = $0 }
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 400))
         let controller = UIHostingController(rootView: probe)
         window.rootViewController = controller
@@ -634,6 +637,17 @@ final class StyleComponentTests: XCTestCase {
         let edge = Int((SenkoControl.hitArea - SenkoControl.Circle.diameter) / 2) + 2
         let raised = UIColor(SenkoColor.raised).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
         XCTAssertTrue(close(try XCTUnwrap(pixel(selected, x: edge, y: selected.height / 2)), raised))
+    }
+
+    /// Both symbol forms keep the outline and filled glyphs stacked, selected or not; a drawn glyph has no pair.
+    @MainActor func testIconButtonSymbolFormsUseTheGlyphSwap() {
+        func swaps(_ view: some View) -> Bool { isSet(SenkoGlyphSwapKey.self, by: view) }
+        for isSelected in [false, true] {
+            XCTAssertTrue(swaps(SenkoIconButton("heart", label: "Like", isSelected: isSelected) {}), "label \(isSelected)")
+            XCTAssertTrue(swaps(SenkoIconButton("heart", spoken: Text(verbatim: "Like"), isSelected: isSelected) {}),
+                          "spoken \(isSelected)")
+        }
+        XCTAssertFalse(swaps(SenkoIconButton(label: Text(verbatim: "3 open tabs")) {} glyph: { Text(verbatim: "3") }), "glyph")
     }
 
     private final class SelectionModel: ObservableObject { @Published var isSelected = false }
