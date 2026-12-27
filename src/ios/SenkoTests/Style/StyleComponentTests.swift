@@ -620,6 +620,46 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertEqual(fit(SenkoIconButton("xmark", label: "Close", tone: .muted) {}), fit(SenkoIconButton("xmark", label: "Close") {}))
     }
 
+    /// Selected draws a different look: the filled glyph on a `raised` circle.
+    @MainActor func testSelectedIconButtonDrawsTheFilledGlyphOnARaisedCircle() throws {
+        func render(isSelected: Bool) throws -> CGImage {
+            let renderer = ImageRenderer(content: SenkoIconButton("heart", label: "Like", isSelected: isSelected) {}
+                .environment(\.colorScheme, .light))
+            renderer.scale = 1
+            return try XCTUnwrap(renderer.cgImage)
+        }
+        let selected = try render(isSelected: true)
+        XCTAssertNotEqual(UIImage(cgImage: selected).pngData(), UIImage(cgImage: try render(isSelected: false)).pngData())
+        // Just inside the circle's leading edge, clear of the glyph.
+        let edge = Int((SenkoControl.hitArea - SenkoControl.Circle.diameter) / 2) + 2
+        let raised = UIColor(SenkoColor.raised).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        XCTAssertTrue(close(try XCTUnwrap(pixel(selected, x: edge, y: selected.height / 2)), raised))
+    }
+
+    private final class SelectionModel: ObservableObject { @Published var isSelected = false }
+
+    private struct SelectionProbe: View {
+        @ObservedObject var model: SelectionModel
+        var body: some View { SenkoIconButton("heart", label: "Like", isSelected: model.isSelected) {} }
+    }
+
+    /// A selection set and cleared again at once leaves the button as if it had never been selected.
+    @MainActor func testIconButtonSelectionChangedTwiceEndsInTheLastState() {
+        let model = SelectionModel()
+        let size = CGSize(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
+        let controller = host(SelectionProbe(model: model).ignoresSafeArea(), size: size)
+        func shot() -> Data {
+            UIGraphicsImageRenderer(size: size).pngData { _ in
+                controller.view.drawHierarchy(in: CGRect(origin: .zero, size: size), afterScreenUpdates: true)
+            }
+        }
+        let never = shot()
+        model.isSelected = true
+        model.isSelected = false
+        RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        XCTAssertEqual(shot(), never)
+    }
+
     /// The chip button style: a 48 touch height, and with `fillsWidth` the whole width it is offered.
     func testChipButtonStyleHitHeightAndFill() {
         let filled = fit(Button {} label: { Text(verbatim: "Left") }.buttonStyle(SenkoChipButtonStyle(fillsWidth: true)), width: 200)

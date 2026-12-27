@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A bare toolbar icon: an 18 pt glyph in a 48 pt target. Selected draws the `.fill` symbol variant on a `raised`
+/// A bare toolbar icon: an 18 pt glyph in a 48 pt target. Selected swaps to the `.fill` symbol variant on a `raised`
 /// circle. The label is spoken and shown in the large content viewer. `fillSlot` makes the target the whole space the
 /// parent gives it, at least 48 (a weighted tool bar slot: the browser's back, forward and menu). The glyph form draws
 /// a glyph no symbol can be (the browser's open-tabs count) in the 18 pt box, in `ink`. `tone` keeps a glyph's colour
@@ -48,13 +48,11 @@ struct SenkoIconButton: View {
                 if let glyph {
                     glyph
                 } else if let symbol {
-                    #if targetEnvironment(macCatalyst)
-                    Image(systemName: symbol).symbolVariant(isSelected ? .fill : .none)
-                        .font(.system(size: 16, weight: .regular))
-                    #else
-                    Image(systemName: symbol).symbolVariant(isSelected ? .fill : .none)
-                        .font(.system(size: SenkoControl.Circle.glyph, weight: .regular))
-                    #endif
+                    SenkoGlyphSwap(isOn: isSelected) {
+                        symbolGlyph(symbol, .none)
+                    } on: {
+                        symbolGlyph(symbol, .fill)
+                    }
                 }
             }
             .foregroundStyle(tone.color)
@@ -67,7 +65,10 @@ struct SenkoIconButton: View {
             .onHover { hovered = $0 }
             #else
             .frame(width: SenkoControl.Circle.diameter, height: SenkoControl.Circle.diameter)
-            .background(isSelected ? SenkoColor.raised : .clear, in: Circle())
+            .background {
+                Circle().fill(isSelected ? SenkoColor.raised : .clear)
+                    .senkoAnimation(.quick, value: isSelected)
+            }
             .frame(minWidth: SenkoControl.hitArea, maxWidth: fillSlot ? .infinity : SenkoControl.hitArea,
                    minHeight: SenkoControl.hitArea, maxHeight: fillSlot ? nil : SenkoControl.hitArea)
             .contentShape(Rectangle())
@@ -80,6 +81,16 @@ struct SenkoIconButton: View {
         .accessibilityShowsLargeContentViewer {
             if let label, let symbol { Label(label, systemImage: symbol) } else { spoken }
         }
+    }
+
+    private func symbolGlyph(_ symbol: String, _ variant: SymbolVariants) -> some View {
+        #if targetEnvironment(macCatalyst)
+        let size: CGFloat = 16
+        #else
+        let size = SenkoControl.Circle.glyph
+        #endif
+        return Image(systemName: symbol).symbolVariant(variant)
+            .font(.system(size: size, weight: .regular))
     }
 }
 
