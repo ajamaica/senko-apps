@@ -2161,4 +2161,136 @@ class StyleComponentTest {
         compose.mainClock.advanceTimeBy(32L)
         assertTrue("unchecked at once", pixelsOf("choice").sameAs(off))
     }
+
+    private var pill = 0
+    private var track = 0
+
+    /** A segmented control 300 dp wide unless [width] says otherwise, keeping the pill's and the track's colours. */
+    private fun segmented(
+        options: androidx.compose.runtime.State<List<Int>>,
+        selection: androidx.compose.runtime.State<Int>,
+        reduceMotion: Boolean = false,
+        direction: LayoutDirection = LayoutDirection.Ltr,
+        width: androidx.compose.runtime.State<androidx.compose.ui.unit.Dp> = mutableStateOf(300.dp),
+    ) = themed {
+        pill = MaterialTheme.colorScheme.surfaceContainerHigh.toArgb()
+        track = MaterialTheme.colorScheme.surfaceContainer.toArgb()
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion, LocalLayoutDirection provides direction) {
+            Box(Modifier.width(width.value)) {
+                SenkoSegmented(options.value.map { it to "$it" }, selection.value, {}, modifier = Modifier.testTag("seg"))
+            }
+        }
+    }
+
+    /** From the first to the last pill-coloured pixel on the control's middle row; empty when there is none. */
+    private fun pillRun(): IntRange {
+        val image = pixelsOf("seg")
+        val found = (0 until image.width).filter { setOf(image.getPixel(it, image.height / 2)).hasNear(pill, tolerance = 1) }
+        return if (found.isEmpty()) IntRange.EMPTY else found.first()..found.last()
+    }
+
+    /** The pill rests 2 dp inside segment [index] of [count], counted from the left. */
+    private fun assertPillRestsAt(index: Int, count: Int, run: IntRange = pillRun()) {
+        val width = compose.onNodeWithTag("seg").fetchSemanticsNode().size.width.toFloat()
+        val inset = with(compose.density) { 2.dp.toPx() }
+        assertFalse("no pill under segment $index of $count", run.isEmpty())
+        assertEquals("left edge under segment $index of $count", width / count * index + inset, run.first.toFloat(), 2f)
+        assertEquals("right edge under segment $index of $count", width / count * (index + 1) - inset, run.last + 1f, 2f)
+    }
+
+    @Test fun segmentedRestingLookIsUnchanged() {
+        segmented(mutableStateOf(listOf(1, 2, 3)), mutableIntStateOf(2))
+        assertNotEquals(pill, track)
+        val image = pixelsOf("seg")
+        val inset = with(compose.density) { 2.dp.roundToPx() }
+        val segment = image.width / 3
+        fun assertColour(what: String, colour: Int, x: Int, y: Int) =
+            assertTrue("$what at $x,$y was ${Integer.toHexString(image.getPixel(x, y))}", setOf(image.getPixel(x, y)).hasNear(colour, tolerance = 1))
+        val middle = image.height / 2
+        assertColour("selected, centre left", pill, segment + inset + 2, middle)
+        assertColour("unselected, centre left", track, inset + 2, middle)
+        assertColour("unselected, centre left", track, 2 * segment + inset + 2, middle)
+        // 2 dp inside the segment on every side, with rounded corners.
+        assertColour("left of the pill", track, segment + inset - 2, middle)
+        assertColour("above the pill", track, segment + segment / 2, inset - 2)
+        assertColour("top of the pill", pill, segment + segment / 2, inset + 1)
+        assertColour("below the pill", track, segment + segment / 2, image.height - inset + 1)
+        assertColour("bottom of the pill", pill, segment + segment / 2, image.height - inset - 2)
+        assertColour("rounded corner", track, segment + inset + 1, inset + 1)
+    }
+
+    @Test fun segmentedPillTravelsToTheNewSegment() {
+        compose.mainClock.autoAdvance = false
+        val chosen = mutableIntStateOf(1)
+        segmented(mutableStateOf(listOf(1, 2, 3)), chosen)
+        val first = pillRun()
+        assertPillRestsAt(0, 3, first)
+        chosen.intValue = 3
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD / 2L)
+        val mid = pillRun()
+        assertFalse("no pill mid-travel", mid.isEmpty())
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        val third = pillRun()
+        assertPillRestsAt(2, 3, third)
+        assertTrue("$mid is between $first and $third", mid.first > first.first + 4 && mid.first < third.first - 4)
+        assertTrue("$mid is between $first and $third", mid.last > first.last + 4 && mid.last < third.last - 4)
+    }
+
+    @Test fun segmentedPillMirrorsInRightToLeft() {
+        compose.mainClock.autoAdvance = false
+        val chosen = mutableIntStateOf(1)
+        segmented(mutableStateOf(listOf(1, 2, 3)), chosen, direction = LayoutDirection.Rtl)
+        val first = pillRun()
+        assertPillRestsAt(2, 3, first)
+        chosen.intValue = 2
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD / 2L)
+        val mid = pillRun()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        val second = pillRun()
+        assertPillRestsAt(1, 3, second)
+        assertTrue("$mid is between $second and $first", mid.first > second.first + 4 && mid.first < first.first - 4)
+    }
+
+    @Test fun segmentedPillJumpsUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        val chosen = mutableIntStateOf(1)
+        segmented(mutableStateOf(listOf(1, 2, 3)), chosen, reduceMotion = true)
+        chosen.intValue = 3
+        compose.mainClock.advanceTimeByFrame()
+        assertPillRestsAt(2, 3)
+    }
+
+    @Test fun segmentedPillFollowsAChangeOfOptions() {
+        compose.mainClock.autoAdvance = false
+        val options = mutableStateOf(listOf(1, 2, 3))
+        val chosen = mutableIntStateOf(3)
+        val width = mutableStateOf(300.dp)
+        segmented(options, chosen, width = width)
+        assertPillRestsAt(2, 3)
+        // Fewer options and a narrower control at once.
+        options.value = listOf(1, 2)
+        chosen.intValue = 2
+        width.value = 240.dp
+        compose.mainClock.advanceTimeByFrame()
+        assertPillRestsAt(1, 2)
+        // As many options as before, but different ones.
+        options.value = listOf(4, 5)
+        chosen.intValue = 4
+        compose.mainClock.advanceTimeByFrame()
+        assertPillRestsAt(0, 2)
+    }
+
+    @Test fun segmentedDrawsNoPillWhenNothingIsSelected() {
+        compose.mainClock.autoAdvance = false
+        val chosen = mutableIntStateOf(0)
+        segmented(mutableStateOf(listOf(1, 2, 3)), chosen)
+        assertTrue("a pill with nothing selected", pillRun().isEmpty())
+        // The first choice appears under its segment, not sliding in from outside the track.
+        chosen.intValue = 3
+        compose.mainClock.advanceTimeByFrame()
+        assertPillRestsAt(2, 3)
+        chosen.intValue = 0
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue("a pill left behind", pillRun().isEmpty())
+    }
 }

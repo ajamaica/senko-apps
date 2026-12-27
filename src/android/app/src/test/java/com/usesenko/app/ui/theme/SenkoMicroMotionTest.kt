@@ -16,6 +16,7 @@ import com.usesenko.app.ui.components.chevronDegrees
 import com.usesenko.app.ui.components.checkDraw
 import com.usesenko.app.ui.components.layers
 import com.usesenko.app.ui.components.roll
+import com.usesenko.app.ui.components.segmentedPill
 import com.usesenko.app.ui.components.senkoCheckPoints
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -219,6 +220,15 @@ class SenkoMicroMotionTest {
         )
         assertEquals(SenkoMotion.waveLoop(0), SenkoMotion.waveLoop(-3))
         assertEquals(tween<Float>(SenkoMotion.LOOP_PASS, easing = LinearEasing), SenkoMotion.pass())
+    }
+
+    // Selection slides
+
+    @Test
+    fun segmentedPillSitsInsideItsSegment() {
+        assertEquals(2f to 96f, segmentedPill(0f, 3, 300f, 2f))
+        assertEquals(202f to 96f, segmentedPill(2f, 3, 300f, 2f))
+        assertEquals(52f to 96f, segmentedPill(0.5f, 2, 200f, 2f))
     }
 
     // Settle
