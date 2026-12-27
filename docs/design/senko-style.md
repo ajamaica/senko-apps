@@ -275,11 +275,14 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **Use for:** a control or tappable card while a finger is on it.
 - **What moves:** it dims to `opacity.pressed` and scales to `motion.press.scale` while held. **Token:** `motion.quick`.
   Android keeps the ripple, which already marks the press, so it does not dim unless asked. On iOS a control whose
-  fill turns `raised` while held (a secondary action, `SenkoChipButtonStyle`) only shrinks.
+  fill turns `raised` while held (a plain secondary action, `SenkoChipButtonStyle`) only shrinks.
+  A circle presses when it draws its own surface circle; a half of a joined control and a circle in the side rail do
+  not.
 - **Reduce Motion:** it dims (where it dims) and does not scale.
 - **iOS:** `.senkoPress(configuration.isPressed, dims: true)` in a `ButtonStyle`, or
   `.buttonStyle(SenkoPressButtonStyle())` for a button whose label draws its whole face. Used by `SenkoActionButton`,
   `SenkoCircleButton` (and so `SenkoCloseButton`), `SenkoChip`, `SenkoChipButtonStyle` and `SenkoEntryButtonStyle`.
+  `.buttonStyle(.senkoCircle)` is the circle's rule for a button whose label is a `SenkoCircleLabel`.
   **Android:** `Modifier.senkoPress(interactionSource, dims = false)`, before the clip and background. Helper only on
   Android.
 - **Not for:** list rows, menu rows, `SenkoIconButton` (scaling a bare 18 glyph reads as a flicker) or anything inside
@@ -538,7 +541,8 @@ over; the Project 3 clean-up moved their call sites onto it.
 ### SenkoCircleButton and SenkoCloseButton
 - **Use for:** close, back, add, pencil and more as a circle in a bar or sheet corner.
 - **Look:** 40 circle, 18 glyph, 48 touch area, `surface` fill, `line` hairline.
-  Pressed (iOS): `SenkoCircleButton` and `SenkoCloseButton` shrink and dim (Press).
+  Pressed (iOS): `SenkoCircleButton` and `SenkoCloseButton` shrink and dim (Press) when they draw their own surface
+  circle; a half of a joined control and a circle in the side rail do not.
 - **iOS:** `SenkoCircleButton(symbol, label:, action:)`, `SenkoCloseButton(label:action:)`;
   `SenkoCircleLabel(symbol:)` is the bare label and draws the rail circle inside `sideRailActions`.
   **Android:** `SenkoCircleButton(icon, description, onClick)`, `SenkoCloseButton(onClick)`.
@@ -556,8 +560,8 @@ over; the Project 3 clean-up moved their call sites onto it.
   `onEmber` glyph and no hairline, `raised` with a 40% `ink` glyph when disabled. `progress` (0…1) draws a 4 ember
   ring over a 20% ember track around an ember glyph on a `raised` disc (Play's preparing ring; Stop cancels).
   `glyphSize` sets the glyph (18 by default; a transport glyph is `icon.large`, 24). iOS:
-  `SenkoCircleButton(symbol, spoken:, filled: true, progress:, glyphSize:, action:)`, dimmed to `pressed` while
-  pressed (Videos' transport, its 40 disc in a 44 slot; iOS Videos keeps the 18 default glyph, its base size).
+  `SenkoCircleButton(symbol, spoken:, filled: true, progress:, glyphSize:, action:)`, which shrinks and dims
+  while pressed (Videos' transport, its 40 disc in a 44 slot; iOS Videos keeps the 18 default glyph, its base size).
 - **Not for:** inline clear, status, formatting or composer controls, or camera and media chrome. X dismisses
   a sheet or workspace; a pushed page uses the system Back. **Replaces:** hand-drawn circles and Android
   `FilledIconButton`, `FilledTonalButton` and floating action buttons.

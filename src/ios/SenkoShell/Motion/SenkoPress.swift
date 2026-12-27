@@ -62,9 +62,11 @@ private struct SenkoPressModifier: ViewModifier {
     func body(content: Content) -> some View {
         let values = SenkoMotion.press(isPressed: isPressed, dims: dims, reduceMotion: reduceMotion)
         content
-            .scaleEffect(values.scale)
-            .opacity(values.opacity)
-            .animation(SenkoMotion.animation(.quick, reduceMotion: reduceMotion), value: isPressed)
+            // Only these two effects: a tap often changes the control's label or size in the update that ends the press,
+            // and that change keeps its own timing.
+            .animation(SenkoMotion.animation(.quick, reduceMotion: reduceMotion)) {
+                $0.scaleEffect(values.scale).opacity(values.opacity)
+            }
             #if DEBUG
             .transformPreference(SenkoPressAppliedKey.self) { $0 = true }
             #endif

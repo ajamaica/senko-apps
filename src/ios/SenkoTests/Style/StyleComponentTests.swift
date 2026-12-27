@@ -68,6 +68,51 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertFalse(drawsPress(SenkoChoiceRow("Save", isSelected: true) {}), "choice row")
     }
 
+    /// Half of a joined control is a bare glyph on a shared surface, and a circle in the side rail is the rail's glass:
+    /// neither presses. Only a circle that draws its own surface does.
+    func testPressPatternIsOnlyOnACircleThatDrawsItsOwnSurface() {
+        func circle() -> some View { SenkoCircleButton("plus", label: "Add") {} }
+        func close() -> some View { SenkoCloseButton {} }
+        XCTAssertTrue(drawsPress(circle()), "circle")
+        XCTAssertTrue(drawsPress(close()), "close")
+        XCTAssertFalse(drawsPress(circle().environment(\.isInJoinedControl, true)), "circle, joined")
+        XCTAssertFalse(drawsPress(close().environment(\.isInJoinedControl, true)), "close, joined")
+        XCTAssertFalse(drawsPress(circle().environment(\.isInSideRail, true)), "circle, side rail")
+        XCTAssertFalse(drawsPress(close().environment(\.isInSideRail, true)), "close, side rail")
+    }
+
+    /// The ✕ of a sheet's bar is a circle built by hand, and presses as the circle button does.
+    func testSheetClosePresses() {
+        XCTAssertTrue(drawsPress(NavigationStack { Color.clear.senkoSheetClose(usesRail: false) {} }))
+    }
+
+    private final class PressModel: ObservableObject {
+        @Published var isPressed = true
+        /// The animation each update of the control's own content ran with; nil where it lands at once.
+        var animations: [Animation?] = []
+    }
+
+    /// A control that turns wider in the same update as its press ends, as a button whose tap changes its label does.
+    private struct PressProbe: View {
+        @ObservedObject var model: PressModel
+        var body: some View {
+            SenkoColor.ink.frame(width: model.isPressed ? 60 : 160, height: 40)
+                .transaction { model.animations.append($0.animation) }
+                .senkoPress(model.isPressed)
+        }
+    }
+
+    /// The press animates its own scale and fade; a change of the control's size in the same update lands at once.
+    func testPressDoesNotAnimateTheControlsOwnSize() throws {
+        let model = PressModel()
+        _ = try hostInScene(PressProbe(model: model), size: CGSize(width: 200, height: 60))
+        model.animations = []
+        model.isPressed = false
+        poll { !model.animations.isEmpty }
+        XCTAssertFalse(model.animations.isEmpty, "the content was updated")
+        XCTAssertEqual(model.animations.compactMap { $0 }, [], "the content's own animations")
+    }
+
     /// The press style stands in for `.plain`, so at rest, enabled or disabled, it draws what `.plain` drew.
     func testPressButtonStyleDrawsAsPlainAtRest() throws {
         func render<S: ButtonStyle>(_ style: S, enabled: Bool) throws -> Data {
