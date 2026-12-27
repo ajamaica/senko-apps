@@ -9,6 +9,7 @@ import org.junit.Assert.assertNotEquals
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.onNodeWithText
@@ -1883,5 +1884,112 @@ class StyleComponentTest {
         assertNotSame(first, state)
         assertTrue(state.played)
         for (red in bars()) assertEquals(0f, red, 0.01f)
+    }
+
+    /** One control on a magenta stage, so whatever is not magenta on the stage's middle row is the control's face. */
+    @androidx.compose.runtime.Composable
+    private fun Stage(tag: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+        Box(Modifier.testTag("$tag.stage").background(Color.Magenta).padding(8.dp)) { content() }
+    }
+
+    private fun pressables(reduceMotion: Boolean) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+            Column {
+                for (kind in SenkoActionKind.entries) Stage(kind.name) {
+                    SenkoActionButton("Keep this document", Icons.Outlined.Check, {}, kind = kind, modifier = Modifier.testTag(kind.name))
+                }
+                Stage("circle") { SenkoCircleButton(Icons.Outlined.Add, "New", {}, Modifier.testTag("circle")) }
+                Stage("chip") { SenkoChip("Filter by date", Icons.Outlined.Info, false, {}, Modifier.testTag("chip")) }
+                Stage("value") { SenkoChip("15 %", null, false, {}, Modifier.testTag("value"), value = true) }
+                Stage("status") { SenkoChip("Language server", Icons.Outlined.Info, null, {}, Modifier.testTag("status"), status = true) }
+            }
+        }
+    }
+
+    /** How wide the face is drawn on the stage's middle row. The faint ripple around a face does not count as face. */
+    private fun drawnWidth(tag: String): Int {
+        val image = compose.onNodeWithTag("$tag.stage").captureToImage().asAndroidBitmap()
+        val face = (0 until image.width).filter {
+            val pixel = image.getPixel(it, image.height / 2)
+            255 - android.graphics.Color.red(pixel) + android.graphics.Color.green(pixel) + 255 - android.graphics.Color.blue(pixel) > 100
+        }
+        return face.last() - face.first() + 1
+    }
+
+    /** The face's width at rest and under a finger that has been down long enough to settle. */
+    private fun restingAndPressedWidth(tag: String): Pair<Int, Int> {
+        val rest = drawnWidth(tag)
+        compose.onNodeWithTag(tag).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + 32L)
+        val pressed = drawnWidth(tag)
+        compose.onNodeWithTag(tag).performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + 32L)
+        return rest to pressed
+    }
+
+    private fun assertShrinksWhilePressed(vararg tags: String) {
+        for (tag in tags) {
+            val (rest, pressed) = restingAndPressedWidth(tag)
+            assertEquals("$tag pressed, from $rest px", rest * SenkoMotion.PRESS_SCALE, pressed.toFloat(), 1f)
+        }
+    }
+
+    private fun assertKeepsItsSizeWhilePressed(vararg tags: String) {
+        for (tag in tags) {
+            val (rest, pressed) = restingAndPressedWidth(tag)
+            assertEquals("$tag pressed", rest, pressed)
+        }
+    }
+
+    @Test fun actionButtonShrinksWhilePressed() {
+        compose.mainClock.autoAdvance = false
+        pressables(reduceMotion = false)
+        assertShrinksWhilePressed("Primary", "Secondary", "Destructive")
+    }
+
+    @Test fun circleButtonDiscShrinksWhilePressed() {
+        compose.mainClock.autoAdvance = false
+        pressables(reduceMotion = false)
+        assertShrinksWhilePressed("circle")
+    }
+
+    @Test fun chipShrinksWhilePressed() {
+        compose.mainClock.autoAdvance = false
+        pressables(reduceMotion = false)
+        assertShrinksWhilePressed("chip", "value", "status")
+    }
+
+    @Test fun pressedButtonsDoNotShrinkUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        pressables(reduceMotion = true)
+        assertKeepsItsSizeWhilePressed("Primary", "Secondary", "Destructive", "circle", "chip", "value", "status")
+    }
+
+    @Test fun disabledAndLoadingActionButtonsDoNotShrink() {
+        compose.mainClock.autoAdvance = false
+        themed {
+            CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+                Column {
+                    Stage("disabled") {
+                        SenkoActionButton("Keep this document", Icons.Outlined.Check, {}, enabled = false, modifier = Modifier.testTag("disabled"))
+                    }
+                    Stage("loading") {
+                        SenkoActionButton("Keep this document", Icons.Outlined.Check, {}, loading = true, modifier = Modifier.testTag("loading"))
+                    }
+                }
+            }
+        }
+        assertKeepsItsSizeWhilePressed("disabled", "loading")
+    }
+
+    /** A selected icon button, whose raised disc is the face to measure. */
+    @Test fun iconButtonDoesNotShrinkWhilePressed() {
+        compose.mainClock.autoAdvance = false
+        themed {
+            CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+                Stage("icon") { SenkoIconButton(Icons.Outlined.Info, "Details", {}, selected = true, modifier = Modifier.testTag("icon")) }
+            }
+        }
+        assertKeepsItsSizeWhilePressed("icon")
     }
 }

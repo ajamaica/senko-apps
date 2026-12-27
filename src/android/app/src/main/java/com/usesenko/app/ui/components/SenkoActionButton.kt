@@ -41,6 +41,7 @@ import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.SenkoOpacity
+import com.usesenko.app.ui.theme.senkoPress
 
 enum class SenkoActionKind { Primary, Secondary, Destructive }
 enum class SenkoActionSize { Regular, Compact }
@@ -160,7 +161,7 @@ private fun SenkoActionCapsule(
         Row(
             Modifier.testTag("senko-action-visual").then(visualModifier)
                 .alpha(if (enabled) 1f else SenkoOpacity.disabled)
-                .heightIn(min = visualHeight).clip(shape).background(fill, shape).indication(presses, LocalIndication.current)
+                .heightIn(min = visualHeight).senkoPress(presses).clip(shape).background(fill, shape).indication(presses, LocalIndication.current)
                 .then(if (kind == SenkoActionKind.Secondary) Modifier.border(SenkoControl.Action.border, colors.outlineVariant, shape) else Modifier)
                 .padding(horizontal = if (narrow) SenkoSpace.s12 else SenkoControl.Action.paddingHorizontal, vertical = SenkoSpace.s8),
             horizontalArrangement = Arrangement.Center,
