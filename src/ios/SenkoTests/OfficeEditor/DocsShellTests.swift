@@ -37,7 +37,7 @@ final class DocsShellTests: XCTestCase {
 
     private func menu(_ model: OfficeEditorModel, pageMode: Bool = false, share: @escaping () -> Void = {},
                       exportPDF: @escaping () -> Void = {}, exportMarkdown: @escaping () -> Void = {},
-                      print: @escaping () -> Void = {}) -> OfficeDocumentMenu {
+                      print: @escaping () -> Void = {}) -> ShellMenu {
         model.shellMenu(pageMode: pageMode, share: share, exportPDF: exportPDF, exportMarkdown: exportMarkdown, print: print)
     }
 
@@ -63,7 +63,7 @@ final class DocsShellTests: XCTestCase {
 
     func testTheTitleShowsTheNameAndTheSaveState() async throws {
         let model = try await open()
-        XCTAssertEqual(model.shellDocument, OfficeShellDocument(app: .docs, name: "Doc", state: "Saved"))
+        XCTAssertEqual(model.shellDocument, ShellDocument(app: .docs, name: "Doc", state: "Saved"))
         try await type("New ", in: model)
         XCTAssertEqual(model.shellDocument.state, "Editing…")
         XCTAssertFalse(model.shellDocument.stateIsError)
@@ -113,7 +113,7 @@ final class DocsShellTests: XCTestCase {
     /// The user's zoom stays through a canvas made again for the document, and goes with the document.
     func testAZoomTheUserSetStaysUntilTheDocumentCloses() async throws {
         let model = try await open()
-        func zoom() throws -> OfficeZoom { try XCTUnwrap(menu(model, pageMode: true).zoom) }
+        func zoom() throws -> ShellZoom { try XCTUnwrap(menu(model, pageMode: true).zoom) }
         let (window, canvas) = WordCraftTestEditor.showCanvas(model)
         let fit = canvas.pageZoom
         try zoom().zoomIn()
@@ -141,7 +141,7 @@ final class DocsShellTests: XCTestCase {
 
     func testReadingViewAndOutlineToggleFromTheMenu() async throws {
         let model = try await open("# Title\n\nText")
-        func row(_ id: String) throws -> OfficeMenuRow { try XCTUnwrap(menu(model).view.first { $0.id == id }) }
+        func row(_ id: String) throws -> ShellMenuRow { try XCTUnwrap(menu(model).view.first { $0.id == id }) }
         XCTAssertEqual(try row("readingView").isOn, false)
         XCTAssertEqual(try row("outline").isOn, false)
         XCTAssertTrue(OfficeFormatControls.groups(.view, model: model).joined().isEmpty, "nothing to set in the page's own view")
@@ -370,7 +370,7 @@ final class DocsShellTests: XCTestCase {
         XCTAssertFalse(shows("office.action", window))
         let canvas = try XCTUnwrap(hosting.element("office.editor.canvas", in: window)).accessibilityFrame
         let dock = try XCTUnwrap(hosting.element("office.dock.format", in: window)).accessibilityFrame
-        XCTAssertEqual(canvas.minY, OfficeShellMetrics.bar, accuracy: 1, "the page starts under the bar: no top strip at rest")
+        XCTAssertEqual(canvas.minY, ShellMetrics.bar, accuracy: 1, "the page starts under the bar: no top strip at rest")
         XCTAssertLessThanOrEqual(canvas.maxY, dock.minY + 1)
     }
 

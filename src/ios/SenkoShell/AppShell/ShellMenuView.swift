@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// The Document menu, opened from the editor's title: a sheet on phone and folded, a popover on wide. Every row and
+/// An app shell's menu, opened from the editor's title: a sheet on phone and folded, a popover on wide. Every row and
 /// tile closes the menu and runs once it has gone, so an action can present its own sheet; Zoom and Info work in place.
 /// The name field renames on Return and when the menu closes. `dismiss` must take this view away.
-// style: exception (Style composition: the Office app shell's Document menu (senko-style.md), only Style components)
-struct OfficeDocumentMenuView: View {
-    let document: OfficeShellDocument
-    let menu: OfficeDocumentMenu
+// style: exception (Style composition: the app shells' menu (senko-style.md), only Style components)
+struct ShellMenuView: View {
+    let document: ShellDocument
+    let menu: ShellMenu
     let isPopover: Bool
     let dismiss: () -> Void
 
@@ -21,7 +21,7 @@ struct OfficeDocumentMenuView: View {
     @State private var showingInfo = false
     @FocusState private var editingName: Bool
 
-    init(document: OfficeShellDocument, menu: OfficeDocumentMenu, isPopover: Bool, dismiss: @escaping () -> Void) {
+    init(document: ShellDocument, menu: ShellMenu, isPopover: Bool, dismiss: @escaping () -> Void) {
         self.document = document; self.menu = menu; self.isPopover = isPopover; self.dismiss = dismiss
         _name = State(initialValue: document.name)
         _current = State(initialValue: document.name)
@@ -102,7 +102,7 @@ struct OfficeDocumentMenuView: View {
     }
 
     private func commitName() {
-        guard let accepted = OfficeDocumentMenu.acceptedName(name, current: current) else {
+        guard let accepted = ShellMenu.acceptedName(name, current: current) else {
             name = current
             return
         }
@@ -172,8 +172,8 @@ struct OfficeDocumentMenuView: View {
             if let zoom = menu.zoom { zoomRow(zoom) }
             ForEach(menu.view) { row in menuRow(row) }
             if let find = menu.find {
-                menuRow(OfficeMenuRow(id: "office.menu.find", title: "Find",
-                                      symbol: "magnifyingglass", action: find))
+                menuRow(ShellMenuRow(id: "office.menu.find", title: "Find",
+                                     symbol: "magnifyingglass", action: find))
             }
         }
     }
@@ -192,22 +192,22 @@ struct OfficeDocumentMenuView: View {
             SenkoSectionHeader(title: "Document")
             if let info = menu.info { infoRows(info) }
             if let preferences = menu.preferences {
-                menuRow(OfficeMenuRow(id: "office.menu.preferences", title: "Preferences", symbol: "gearshape",
-                                      action: preferences))
+                menuRow(ShellMenuRow(id: "office.menu.preferences", title: "Preferences", symbol: "gearshape",
+                                     action: preferences))
             }
             if let about = menu.about {
-                menuRow(OfficeMenuRow(id: "office.menu.about", title: "About", symbol: "questionmark.circle",
-                                      action: about))
+                menuRow(ShellMenuRow(id: "office.menu.about", title: "About", symbol: "questionmark.circle",
+                                     action: about))
             }
-            menuRow(OfficeMenuRow(id: "office.menu.delete", title: "Delete", symbol: "trash", destructive: true,
-                                  action: { deleting = true; close(then: menu.delete) }), closesFirst: false)
+            menuRow(ShellMenuRow(id: "office.menu.delete", title: "Delete", symbol: "trash", destructive: true,
+                                 action: { deleting = true; close(then: menu.delete) }), closesFirst: false)
         }
     }
 
     // MARK: Rows
 
     /// A row of the menu. `closesFirst` false is for a row whose action closes the menu itself (Delete).
-    private func menuRow(_ row: OfficeMenuRow, closesFirst: Bool = true) -> some View {
+    private func menuRow(_ row: ShellMenuRow, closesFirst: Bool = true) -> some View {
         Button(role: row.destructive ? .destructive : nil) {
             if closesFirst { run(row.action) } else { row.action() }
         } label: {
@@ -230,7 +230,7 @@ struct OfficeDocumentMenuView: View {
         .accessibilityIdentifier(row.id)
     }
 
-    private func zoomRow(_ zoom: OfficeZoom) -> some View {
+    private func zoomRow(_ zoom: ShellZoom) -> some View {
         HStack(spacing: SenkoSpace.s4) {
             SenkoSettingsRowLabel(title: "Zoom", symbol: "plus.magnifyingglass")
             Spacer(minLength: SenkoSpace.s0)

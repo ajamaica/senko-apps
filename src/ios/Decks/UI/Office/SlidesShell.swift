@@ -7,9 +7,9 @@ extension DeckModel {
     // MARK: The slots
 
     /// The document bar's title: the name (a new one still waiting included) and its save state.
-    var shellDocument: OfficeShellDocument {
+    var shellDocument: ShellDocument {
         let state = saveFailed ? AppLocalized("Not saved") : busy ? AppLocalized("Editing…") : AppLocalized("Saved")
-        return OfficeShellDocument(app: .slides, name: heldRename ?? title, state: state, stateIsError: saveFailed)
+        return ShellDocument(app: .slides, name: heldRename ?? title, state: state, stateIsError: saveFailed)
     }
 
     /// The dock's groups.
@@ -31,38 +31,38 @@ extension DeckModel {
     }
 
     /// Play: a tap plays from the current slide; holding it offers the start, rehearsing and the custom shows.
-    var shellAction: OfficeShellAction {
+    var shellAction: ShellAction {
         var menu = [
-            OfficeMenuRow(id: "playFromStart", title: LocalizedStringKey("Play from Start"), symbol: "backward.end") { [weak self] in self?.play() },
-            OfficeMenuRow(id: "rehearse", title: LocalizedStringKey("Rehearse Timings"), symbol: "stopwatch") { [weak self] in
+            ShellMenuRow(id: "playFromStart", title: LocalizedStringKey("Play from Start"), symbol: "backward.end") { [weak self] in self?.play() },
+            ShellMenuRow(id: "rehearse", title: LocalizedStringKey("Rehearse Timings"), symbol: "stopwatch") { [weak self] in
                 self?.play(params: ["rehearse": .bool(true)])
             },
         ]
         for (index, show) in state["document"]["customShows"].array.enumerated() {
-            menu.append(OfficeMenuRow(id: "customShow.\(index)", title: "\(show["name"].text)", symbol: "play.rectangle") { [weak self] in
+            menu.append(ShellMenuRow(id: "customShow.\(index)", title: "\(show["name"].text)", symbol: "play.rectangle") { [weak self] in
                 self?.play(params: ["customShow": show["name"]])
             })
         }
-        return OfficeShellAction(id: "play", title: "Play", symbol: "play.fill", enabled: !askHolding, action: { [weak self] in
+        return ShellAction(id: "play", title: "Play", symbol: "play.fill", enabled: !askHolding, action: { [weak self] in
             guard let self else { return }
             play(from: currentSlide)
         }, menu: menu)
     }
 
     /// Undo and Redo follow the engine's commands; Close and Ask Senko work while Ask Senko holds the presentation.
-    func shellCommands(close: @escaping () -> Void) -> OfficeShellCommands {
-        OfficeShellCommands(close: close, undo: { [weak self] in self?.runCommand("edit.undo") }, redo: { [weak self] in self?.runCommand("edit.redo") },
-                            canUndo: enabled("edit.undo"), canRedo: enabled("edit.redo"),
-                            ask: { [weak self] in self?.openAsk(withSelection: false) },
-                            askWorking: askMinimized && askWorking, askOpen: askOpen)
+    func shellCommands(close: @escaping () -> Void) -> ShellCommands {
+        ShellCommands(close: close, undo: { [weak self] in self?.runCommand("edit.undo") }, redo: { [weak self] in self?.runCommand("edit.redo") },
+                      canUndo: enabled("edit.undo"), canRedo: enabled("edit.redo"),
+                      ask: { [weak self] in self?.openAsk(withSelection: false) },
+                      askWorking: askMinimized && askWorking, askOpen: askOpen)
     }
 
     private func runCommand(_ id: String) { Task { await command(id) } }
 
     /// The Document menu. Its rows can't be disabled, so while Ask Senko holds the presentation what needs it says so
     /// instead, and a new name waits (`heldRename`). `print` puts up the system's print panel.
-    func shellMenu(print: @escaping () -> Void) -> OfficeDocumentMenu {
-        OfficeDocumentMenu(
+    func shellMenu(print: @escaping () -> Void) -> ShellMenu {
+        ShellMenu(
             rename: { [weak self] in self?.renameFromMenu(to: $0) },
             share: { [weak self] in self?.share("pptx") },
             export: exportRows,
@@ -71,7 +71,7 @@ extension DeckModel {
             zoom: shellZoom,
             view: viewRows,
             find: { [weak self] in self?.flowRequest = .find },
-            appSection: OfficeMenuSection(title: "Review", rows: reviewRows),
+            appSection: ShellMenuSection(title: "Review", rows: reviewRows),
             info: { [weak self] in self?.shellInfo ?? [] },
             preferences: { [weak self] in self?.whenAvailable { await self?.loadPreferences() } },
             about: { [weak self] in self?.showingAbout = true },
@@ -79,22 +79,22 @@ extension DeckModel {
     }
 
     /// PowerPoint is Share's own format; the rest are here, and Export Options has their pages and sizes.
-    private var exportRows: [OfficeMenuRow] {
+    private var exportRows: [ShellMenuRow] {
         let formats: [(String, LocalizedStringKey, String)] = [
             ("pdf", "PDF", "doc.richtext"), ("png", "Images", "photo.on.rectangle"),
             ("potx", "PowerPoint Template (.potx)", "rectangle.on.rectangle"), ("ppsx", "PowerPoint Show (.ppsx)", "play.rectangle"),
             ("deckcraft", "Slides File (.deckcraft)", "doc"), ("jpeg", "JPEG Images", "photo"), ("outline", LocalizedStringKey("Text Outline"), "list.bullet.indent"),
         ]
         return formats.map { format, title, symbol in
-            OfficeMenuRow(id: format, title: title, symbol: symbol) { [weak self] in self?.share(format) }
-        } + [OfficeMenuRow(id: "exportOptions", title: LocalizedStringKey("Export Options and Print…"), symbol: "slider.horizontal.3") { [weak self] in
+            ShellMenuRow(id: format, title: title, symbol: symbol) { [weak self] in self?.share(format) }
+        } + [ShellMenuRow(id: "exportOptions", title: LocalizedStringKey("Export Options and Print…"), symbol: "slider.horizontal.3") { [weak self] in
             self?.whenAvailable { self?.exportOptions = true }
         }]
     }
 
-    private var reviewRows: [OfficeMenuRow] {
-        func row(_ id: String, _ title: LocalizedStringKey, _ tool: SlideRibbon.Tool, _ run: @escaping @MainActor (DeckModel) -> Void) -> OfficeMenuRow {
-            OfficeMenuRow(id: id, title: title, symbol: SlidesSymbols.tool(tool)) { [weak self] in
+    private var reviewRows: [ShellMenuRow] {
+        func row(_ id: String, _ title: LocalizedStringKey, _ tool: SlideRibbon.Tool, _ run: @escaping @MainActor (DeckModel) -> Void) -> ShellMenuRow {
+            ShellMenuRow(id: id, title: title, symbol: SlidesSymbols.tool(tool)) { [weak self] in
                 self?.whenAvailable { if let self { run(self) } }
             }
         }
@@ -107,15 +107,15 @@ extension DeckModel {
     }
 
     /// The view modes, then what the canvas shows; Fit to Window while the slide isn't fitted.
-    private var viewRows: [OfficeMenuRow] {
-        func mode(_ id: String, _ title: LocalizedStringKey, _ symbol: String, _ mode: String) -> OfficeMenuRow {
-            OfficeMenuRow(id: id, title: title, symbol: symbol, isOn: viewMode == mode) { [weak self] in self?.chooseView(mode) }
+    private var viewRows: [ShellMenuRow] {
+        func mode(_ id: String, _ title: LocalizedStringKey, _ symbol: String, _ mode: String) -> ShellMenuRow {
+            ShellMenuRow(id: id, title: title, symbol: symbol, isOn: viewMode == mode) { [weak self] in self?.chooseView(mode) }
         }
-        func toggle(_ id: String, _ title: LocalizedStringKey, _ symbol: String, _ value: ReferenceWritableKeyPath<DeckModel, Bool>) -> OfficeMenuRow {
-            OfficeMenuRow(id: id, title: title, symbol: symbol, isOn: self[keyPath: value]) { [weak self] in self?[keyPath: value].toggle() }
+        func toggle(_ id: String, _ title: LocalizedStringKey, _ symbol: String, _ value: ReferenceWritableKeyPath<DeckModel, Bool>) -> ShellMenuRow {
+            ShellMenuRow(id: id, title: title, symbol: symbol, isOn: self[keyPath: value]) { [weak self] in self?[keyPath: value].toggle() }
         }
         let fit = isUnfitted && showsCanvas
-            ? [OfficeMenuRow(id: "fit", title: LocalizedStringKey("Fit to Window"), symbol: "arrow.down.right.and.arrow.up.left") { [weak self] in self?.fitSlide() }] : []
+            ? [ShellMenuRow(id: "fit", title: LocalizedStringKey("Fit to Window"), symbol: "arrow.down.right.and.arrow.up.left") { [weak self] in self?.fitSlide() }] : []
         return fit + [
             mode("normal", "Normal (view)", "rectangle", "Normal"),
             mode("outlineView", "Outline", "list.bullet.indent", "Outline"),
@@ -203,12 +203,12 @@ extension DeckModel {
     /// The canvas is on screen: the other view modes have no zoom.
     var showsCanvas: Bool { !["Sorter", "Outline", "Notes page"].contains(viewMode) } // l10n-ok: view-mode ids
 
-    private var shellZoom: OfficeZoom? {
+    private var shellZoom: ShellZoom? {
         guard showsCanvas else { return nil }
         let zoom = Double(settledZoom)
-        return OfficeZoom(percent: Int((zoom * 100).rounded()),
-                          canZoomOut: SlideCanvas.canZoom(.zoomOut, from: zoom), canZoomIn: SlideCanvas.canZoom(.zoomIn, from: zoom),
-                          zoomOut: { [weak self] in self?.stepZoom(.zoomOut) }, zoomIn: { [weak self] in self?.stepZoom(.zoomIn) })
+        return ShellZoom(percent: Int((zoom * 100).rounded()),
+                         canZoomOut: SlideCanvas.canZoom(.zoomOut, from: zoom), canZoomIn: SlideCanvas.canZoom(.zoomIn, from: zoom),
+                         zoomOut: { [weak self] in self?.stepZoom(.zoomOut) }, zoomIn: { [weak self] in self?.stepZoom(.zoomIn) })
     }
 
     private func stepZoom(_ step: SlideCanvas.Zoom) { setZoom(SlideCanvas.zoom(step, from: Double(zoom))) }
@@ -298,7 +298,7 @@ extension DeckModel {
     // MARK: Editing text
 
     /// The rail tools in the keyboard bar of a sheet: it covers the whole rail, not only what the keyboard reaches.
-    var sheetRailTools: [OfficeShellRail.Tool] { hasRailTools ? OfficeShellRail.Tool.allCases : [] }
+    var sheetRailTools: [ShellRail.Tool] { hasRailTools ? ShellRail.Tool.allCases : [] }
 
     /// Ask Senko from the text editor's keyboard bar. Its panel is drawn in the editor, so the text editor goes first, and
     /// the table's sheet under a cell's; the last one gone opens it (`openWaitingAsk`).
@@ -329,7 +329,7 @@ extension DeckModel {
 /// and whether there is a rail at all, for the sheets' (`DeckModel.sheetRailTools`).
 struct SlidesDroppedTools: ViewModifier {
     let model: DeckModel
-    @Environment(\.officeShellDroppedRailTools) private var dropped
+    @Environment(\.shellDroppedRailTools) private var dropped
     @Environment(\.officeShellLayout) private var layout
 
     func body(content: Content) -> some View {
@@ -354,7 +354,7 @@ struct SlidesRouterAfterPanel: ViewModifier {
     /// A command that has run closes the panel's sheet (Insert's do; Format, Design and Animate stay for the next pick).
     var closesPanel = false
     @Environment(\.slidesRouter) private var router
-    @Environment(\.officeShellAfterPanel) private var afterPanel
+    @Environment(\.shellAfterPanel) private var afterPanel
 
     func body(content: Content) -> some View { content.environment(\.slidesRouter, gated) }
 
@@ -374,8 +374,8 @@ struct SlidesRouterAfterPanel: ViewModifier {
 /// The shell's keyboard bar for a field with no bar of its own (the notes, Find): the rail's tools the keyboard covers,
 /// and Hide Keyboard.
 struct SlidesFieldKeyboardBar: View {
-    let dropped: [OfficeShellRail.Tool]
-    let commands: OfficeShellCommands
+    let dropped: [ShellRail.Tool]
+    let commands: ShellCommands
     let isEditing: Bool
     let softwareKeyboardUp: Bool
     /// The bar lies on a strip's hairline.

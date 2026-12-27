@@ -341,7 +341,7 @@ struct StyleGalleryView: View {
                     .init(title: "Data", symbol: "line.3.horizontal.decrease", id: "style-dock-data", enabled: false) {},
                     .init(title: "Insert", symbol: "plus", id: "style-dock-insert") {},
                     .init(title: "Function", symbol: "function", id: "style-dock-function", isAction: true,
-                          menu: [OfficeMenuRow(id: "style-dock-sum", title: "Sum", symbol: "sum") {}]) {},
+                          menu: [ShellMenuRow(id: "style-dock-sum", title: "Sum", symbol: "sum") {}]) {},
                 ])
             case .shellPhone, .shellFolded, .shellWide:
                 Button { shownShell = shell } label: { label("Open", "rectangle.expand.vertical") }
@@ -1160,15 +1160,15 @@ struct StyleGalleryShell: View {
     @State private var group: String?
 
     var body: some View {
-        OfficeShell(document: OfficeShellDocument(app: .sheets, name: "Trip budget", state: "Saved"),
-                    commands: OfficeShellCommands(close: close, undo: {}, redo: {}, canUndo: true, canRedo: false, ask: {}),
+        OfficeShell(document: ShellDocument(app: .sheets, name: "Trip budget", state: "Saved"),
+                    commands: ShellCommands(close: close, undo: {}, redo: {}, canUndo: true, canRedo: false, ask: {}),
                     menu: menu,
                     groups: [OfficeToolGroup(id: "format", title: "Format", symbol: "textformat"),
                              OfficeToolGroup(id: "cells", title: "Cells", symbol: "tablecells"),
                              OfficeToolGroup(id: "data", title: "Data", symbol: "line.3.horizontal.decrease"),
                              OfficeToolGroup(id: "insert", title: "Insert", symbol: "plus")],
-                    action: OfficeShellAction(id: "function", title: "Function", symbol: "function", action: {},
-                                              menu: [OfficeMenuRow(id: "sum", title: "Sum", symbol: "sum") {}]),
+                    action: ShellAction(id: "function", title: "Function", symbol: "function", action: {},
+                                        menu: [ShellMenuRow(id: "sum", title: "Sum", symbol: "sum") {}]),
                     selectedGroup: $group, isEditingText: false, sideRailOverride: state == .shellFolded) {
             slot("Top strip").frame(height: OfficeShellMetrics.strip)
         } canvas: {
@@ -1191,8 +1191,8 @@ struct StyleGalleryShell: View {
         .environment(\.horizontalSizeClass, state == .shellWide ? .regular : .compact)
     }
 
-    private var menu: OfficeDocumentMenu {
-        var menu = OfficeDocumentMenu(rename: { _ in }, share: {}, delete: {})
+    private var menu: ShellMenu {
+        var menu = ShellMenu(rename: { _ in }, share: {}, delete: {})
         menu.print = {}
         menu.copy = {}
         menu.find = {}

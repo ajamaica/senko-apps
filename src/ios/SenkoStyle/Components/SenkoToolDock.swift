@@ -11,7 +11,7 @@ struct SenkoToolDock: View {
         var selected = false
         var enabled = true
         var isAction = false
-        var menu: [OfficeMenuRow] = []
+        var menu: [ShellMenuRow] = []
         let action: () -> Void
     }
 
@@ -61,7 +61,7 @@ struct SenkoToolDock: View {
 extension View {
     /// The rows a bar or dock button shows while held (the system context menu), and VoiceOver's actions for it. No rows:
     /// no menu.
-    @ViewBuilder func senkoHoldMenu(_ rows: [OfficeMenuRow]) -> some View {
+    @ViewBuilder func senkoHoldMenu(_ rows: [ShellMenuRow]) -> some View {
         if rows.isEmpty {
             self
         } else {
@@ -73,7 +73,7 @@ extension View {
 
 /// The rows of a hold menu: a checked row as the system's toggle.
 private struct SenkoHoldRows: View {
-    let rows: [OfficeMenuRow]
+    let rows: [ShellMenuRow]
 
     var body: some View {
         ForEach(rows) { row in
@@ -85,7 +85,7 @@ private struct SenkoHoldRows: View {
         }
     }
 
-    @ViewBuilder private func label(_ row: OfficeMenuRow) -> some View {
+    @ViewBuilder private func label(_ row: ShellMenuRow) -> some View {
         Label(row.title, systemImage: row.symbol)
         if let value = row.value { Text(verbatim: value) }
     }

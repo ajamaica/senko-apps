@@ -138,7 +138,7 @@ final class StyleComponentTests: XCTestCase {
     /// Holding an item shows its rows; VoiceOver has them as actions. An item with no rows has none of them.
     func testToolDockHoldMenu() throws {
         var ran = 0
-        let rows = [OfficeMenuRow(id: "rename", title: "Rename", symbol: "pencil") { ran += 1 }]
+        let rows = [ShellMenuRow(id: "rename", title: "Rename", symbol: "pencil") { ran += 1 }]
         let dock = SenkoToolDock(items: [.init(title: "Format", symbol: "textformat", id: "a") {},
                                          .init(title: "Play", symbol: "play", id: "fn", isAction: true, menu: rows) {}])
         XCTAssertEqual(fit(dock, width: 380).height, 52, accuracy: 0.5)

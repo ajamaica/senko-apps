@@ -7,7 +7,7 @@ extension OfficeEditorModel {
     // MARK: The slots
 
     /// The document bar's title: the name (a new one waiting for Senko included) and its save state.
-    var shellDocument: OfficeShellDocument {
+    var shellDocument: ShellDocument {
         let state: String, failed: Bool
         switch session.state {
         case .saved: (state, failed) = (AppLocalized("Saved"), false)
@@ -15,7 +15,7 @@ extension OfficeEditorModel {
         case .conflict: (state, failed) = (AppLocalized("Changed elsewhere"), true)
         case .failed: (state, failed) = (AppLocalized("Not saved"), true)
         }
-        return OfficeShellDocument(app: .docs, name: heldRename ?? title, state: state, stateIsError: failed)
+        return ShellDocument(app: .docs, name: heldRename ?? title, state: state, stateIsError: failed)
     }
 
     /// The dock's groups; the Format panel also holds the Layout tools.
@@ -37,22 +37,22 @@ extension OfficeEditorModel {
     }
 
     /// Ask Senko takes the text selection along, when there is one.
-    func shellCommands(close: @escaping () -> Void) -> OfficeShellCommands {
-        OfficeShellCommands(close: close, undo: { [weak self] in self?.undo() }, redo: { [weak self] in self?.redo() },
-                            canUndo: canPerform(.undo), canRedo: canPerform(.redo),
-                            ask: { [weak self] in self?.requestAsk(withSelection: true) },
-                            askWorking: askMinimized && askWorking, askOpen: askOpen)
+    func shellCommands(close: @escaping () -> Void) -> ShellCommands {
+        ShellCommands(close: close, undo: { [weak self] in self?.undo() }, redo: { [weak self] in self?.redo() },
+                      canUndo: canPerform(.undo), canRedo: canPerform(.redo),
+                      ask: { [weak self] in self?.requestAsk(withSelection: true) },
+                      askWorking: askMinimized && askWorking, askOpen: askOpen)
     }
 
     /// The Document menu; `pageMode`: the page view, where the page has a zoom. Its rows can't be disabled, so while Ask
     /// Senko holds the document what changes it says so instead, and a new name waits (`heldRename`).
     func shellMenu(pageMode: Bool, share: @escaping () -> Void, exportPDF: @escaping () -> Void,
-                   exportMarkdown: @escaping () -> Void, print: @escaping () -> Void) -> OfficeDocumentMenu {
-        OfficeDocumentMenu(
+                   exportMarkdown: @escaping () -> Void, print: @escaping () -> Void) -> ShellMenu {
+        ShellMenu(
             rename: { [weak self] in self?.renameFromMenu(to: $0) },
             share: share,
-            export: [OfficeMenuRow(id: "docs.menu.exportPDF", title: "PDF", symbol: "doc.richtext", action: exportPDF),
-                     OfficeMenuRow(id: "docs.menu.exportMarkdown", title: "Markdown", symbol: "text.document", action: exportMarkdown)],
+            export: [ShellMenuRow(id: "docs.menu.exportPDF", title: "PDF", symbol: "doc.richtext", action: exportPDF),
+                     ShellMenuRow(id: "docs.menu.exportMarkdown", title: "Markdown", symbol: "text.document", action: exportMarkdown)],
             print: print,
             copy: { [weak self] in
                 guard let self else { return }
@@ -89,9 +89,9 @@ extension OfficeEditorModel {
 
     /// A switch of WordCraft's between the page and another view of the same document; it changes nothing in the file, so it
     /// works while Ask Senko holds the document too.
-    private func viewRow(_ id: String, tool: String, title: LocalizedStringKey, symbol: String) -> OfficeMenuRow {
+    private func viewRow(_ id: String, tool: String, title: LocalizedStringKey, symbol: String) -> ShellMenuRow {
         let isOn = tools(.view).first { $0.id == tool }?.on ?? false
-        return OfficeMenuRow(id: id, title: title, symbol: symbol, isOn: isOn) { [weak self] in
+        return ShellMenuRow(id: id, title: title, symbol: symbol, isOn: isOn) { [weak self] in
             guard let self, let tool = tools(.view).first(where: { $0.id == tool }) else { return }
             run(tool)
         }
@@ -104,13 +104,13 @@ extension OfficeEditorModel {
 
     /// The user's zoom over the page's automatic fit (100%), as pinching sets it. WordCraft's session holds it, so it goes
     /// with the document.
-    private var shellZoom: OfficeZoom {
+    private var shellZoom: ShellZoom {
         let zoom = wordcraft?.zoom ?? 1
-        return OfficeZoom(percent: Int((zoom * 100).rounded()),
-                          canZoomOut: zoom > DocsPageGeometry.minUserScale + 0.001,
-                          canZoomIn: zoom < DocsPageGeometry.maxUserScale - 0.001,
-                          zoomOut: { [weak self] in self?.stepZoom(-Self.zoomStep) },
-                          zoomIn: { [weak self] in self?.stepZoom(Self.zoomStep) })
+        return ShellZoom(percent: Int((zoom * 100).rounded()),
+                         canZoomOut: zoom > DocsPageGeometry.minUserScale + 0.001,
+                         canZoomIn: zoom < DocsPageGeometry.maxUserScale - 0.001,
+                         zoomOut: { [weak self] in self?.stepZoom(-Self.zoomStep) },
+                         zoomIn: { [weak self] in self?.stepZoom(Self.zoomStep) })
     }
 
     private func stepZoom(_ step: CGFloat) { setUserZoom((wordcraft?.zoom ?? 1) + step) }
@@ -216,7 +216,7 @@ struct DocsTextCounts: Equatable, Sendable {
 /// slot of the shell, where they can be read.
 struct DocsKeyboardBarTools: ViewModifier {
     let bar: DocsKeyboardBar
-    @Environment(\.officeShellDroppedRailTools) private var dropped
+    @Environment(\.shellDroppedRailTools) private var dropped
 
     func body(content: Content) -> some View {
         content.onChange(of: dropped, initial: true) { _, dropped in bar.dropped = dropped }
@@ -226,11 +226,11 @@ struct DocsKeyboardBarTools: ViewModifier {
 /// The shell's keyboard bar while a field of the find bar is edited (the page has its own, `DocsKeyboardBar`): what the
 /// rail has no room for, and Hide Keyboard.
 struct DocsFindKeyboardBar: View {
-    let commands: OfficeShellCommands
+    let commands: ShellCommands
     let isEditing: Bool
     let softwareKeyboardUp: Bool
     let hide: () -> Void
-    @Environment(\.officeShellDroppedRailTools) private var dropped
+    @Environment(\.shellDroppedRailTools) private var dropped
 
     var body: some View {
         if OfficeShellRules.showsKeyboardBar(isEditingText: isEditing, softwareKeyboardUp: softwareKeyboardUp, dropped: dropped,

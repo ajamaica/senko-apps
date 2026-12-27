@@ -1,31 +1,31 @@
 import SwiftUI
 
-/// The Office app shell's document bar (docs/design/senko-style.md, "Office app shell"): phone, ✕, title, Undo, Redo
-/// and Ask Senko; wide, the app's action in Ask Senko's place; folded, the title line alone (the rail has the rest).
-/// The title is one view in every layout, so the Document menu's popover keeps its anchor.
-struct OfficeShellBar<Menu: View>: View {
-    let layout: OfficeShellLayout
-    let document: OfficeShellDocument
-    let commands: OfficeShellCommands
-    let action: OfficeShellAction?
-    let openInWindow: OfficeShellWindow?
-    let openMenu: () -> Void
-    @Binding var menuPopover: Bool
-    @ViewBuilder let menu: () -> Menu
+/// The bar of an app shell (docs/design/senko-style.md, "App shell top"): phone, ✕, title, Undo, Redo and Ask Senko;
+/// wide, the app's action in Ask Senko's place; folded, the title line alone (the rail has the rest: `.shellTop(…)`).
+/// The title is one view in every form, so the menu's popover keeps its anchor.
+struct ShellBar: View {
+    let form: ShellTopForm
+    let document: ShellDocument
+    let commands: ShellCommands
+    let action: ShellAction?
+    let openInWindow: ShellWindow?
+    let state: ShellTopState
+    let menu: ShellMenu
 
-    private var folded: Bool { layout == .folded }
+    private var folded: Bool { form == .folded }
 
     var body: some View {
         HStack(spacing: SenkoSpace.s0) {
             if !folded { close }
             SenkoEditorTitle(title: document.name, state: document.state, stateIsError: document.stateIsError,
-                             form: folded ? .line : .bar, action: openMenu)
+                             form: folded ? .line : .bar, action: state.openMenu)
                 .accessibilityIdentifier("office.title")
                 // The popover points at the name's start, not at the middle of the bar.
                 .background(alignment: .leading) {
                     Color.clear.frame(width: SenkoControl.hitArea)
-                        .popover(isPresented: $menuPopover, arrowEdge: .top) {
-                            menu().presentationCompactAdaptation(.popover)
+                        .popover(isPresented: state.menuPopover, arrowEdge: .top) {
+                            ShellMenuView(document: document, menu: menu, isPopover: true, dismiss: state.closeMenu)
+                                .presentationCompactAdaptation(.popover)
                         }
                 }
                 .padding(.horizontal, folded ? SenkoSpace.s0 : SenkoSpace.s4)
@@ -36,8 +36,8 @@ struct OfficeShellBar<Menu: View>: View {
                 SenkoIconButton("arrow.uturn.forward", label: "Redo", action: commands.redo)
                     .disabled(!commands.canRedo)
                     .accessibilityIdentifier("office.redo")
-                if layout == .phone {
-                    OfficeShellAsk(commands: commands).accessibilityIdentifier("office.ask")
+                if form == .phone {
+                    ShellAsk(commands: commands).accessibilityIdentifier("office.ask")
                 } else if let action {
                     SenkoIconButton(action.symbol, label: action.title, tone: .ember, action: action.action)
                         .senkoHoldMenu(action.menu)
@@ -47,7 +47,7 @@ struct OfficeShellBar<Menu: View>: View {
             }
         }
         .padding(.horizontal, folded ? SenkoSpace.s16 : SenkoSpace.s8)
-        .frame(height: folded ? OfficeShellMetrics.titleLine : OfficeShellMetrics.bar)
+        .frame(height: folded ? ShellMetrics.titleLine : ShellMetrics.bar)
         .overlay(alignment: .bottom) {
             Rectangle().fill(SenkoColor.line).frame(height: SenkoBorder.regular).accessibilityHidden(true)
         }
@@ -65,9 +65,9 @@ struct OfficeShellBar<Menu: View>: View {
     }
 }
 
-/// Ask Senko as a bar button (the document bar, the keyboard bar): the ember mark, its ring turning while Senko works.
-struct OfficeShellAsk: View {
-    let commands: OfficeShellCommands
+/// Ask Senko as a bar button (an app shell's bar, the keyboard bar): the ember mark, its ring turning while Senko works.
+struct ShellAsk: View {
+    let commands: ShellCommands
 
     var body: some View {
         SenkoIconButton(label: Text(AppLocalized("Ask Senko")), action: commands.ask) {
@@ -83,7 +83,7 @@ struct OfficeShellAsk: View {
 // MARK: The folded rail
 
 /// ✕ in the rail's first slot.
-struct OfficeShellRailClose: View {
+struct ShellRailClose: View {
     let close: () -> Void
 
     var body: some View {
@@ -92,9 +92,9 @@ struct OfficeShellRailClose: View {
 }
 
 /// The rail's tools under ✕, each in its own circle.
-struct OfficeShellRailTools: View {
-    let tools: [OfficeShellRail.Tool]
-    let commands: OfficeShellCommands
+struct ShellRailTools: View {
+    let tools: [ShellRail.Tool]
+    let commands: ShellCommands
 
     var body: some View {
         ForEach(tools, id: \.self) { tool in
@@ -119,19 +119,4 @@ struct OfficeShellRailTools: View {
             }
         }
     }
-}
-
-extension OfficeShellRail {
-    /// One rail button and the gap under it.
-    @MainActor static var step: CGFloat {
-        (WindowMetrics.keyWindow.map { WindowMetrics.sideRailSlot($0).height } ?? SenkoControl.hitArea) + OfficeShellMetrics.railGap
-    }
-
-    /// How far down the rail the shell's tools start: under ✕, and under the Ask Senko panel's Model and Minimize while
-    /// it is open.
-    @MainActor static func toolsTopInset(askOpen: Bool) -> CGFloat { step * (askOpen ? 3 : 1) }
-
-    /// The `railTopInset` for the editor's Ask Senko panel (`EditorChatPanel`): its Model and Minimize go under the
-    /// shell's ✕ on the folded rail; in the other layouts the shell has nothing on the rail.
-    @MainActor static func askPanelTopInset(layout: OfficeShellLayout) -> CGFloat { layout == .folded ? step : 0 }
 }

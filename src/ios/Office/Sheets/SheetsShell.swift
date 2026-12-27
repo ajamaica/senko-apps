@@ -7,7 +7,7 @@ extension SheetsDocumentModel {
     // MARK: The slots
 
     /// The document bar's title: the name and its save state.
-    var shellDocument: OfficeShellDocument {
+    var shellDocument: ShellDocument {
         let state: String, failed: Bool
         switch saveState {
         case .saved: (state, failed) = (AppLocalized("Saved"), false)
@@ -15,7 +15,7 @@ extension SheetsDocumentModel {
         case .saving: (state, failed) = (AppLocalized("Saving…"), false)
         case .failed: (state, failed) = (AppLocalized("Not saved"), true)
         }
-        return OfficeShellDocument(app: .sheets, name: heldRename ?? title, state: state, stateIsError: failed)
+        return ShellDocument(app: .sheets, name: heldRename ?? title, state: state, stateIsError: failed)
     }
 
     /// The dock's groups; the Data panel also holds the Analyze tools.
@@ -37,24 +37,24 @@ extension SheetsDocumentModel {
     }
 
     /// Function: starts a formula in the active cell.
-    var shellAction: OfficeShellAction {
-        OfficeShellAction(id: "function", title: "Function", symbol: "function", enabled: acceptsInput,
-                          action: { [weak self] in self?.beginEditing(typing: "=") })
+    var shellAction: ShellAction {
+        ShellAction(id: "function", title: "Function", symbol: "function", enabled: acceptsInput,
+                    action: { [weak self] in self?.beginEditing(typing: "=") })
     }
 
     /// Undo and Redo follow `SS_COMMANDS`; Close and Ask Senko work while Ask Senko holds the sheet.
-    func shellCommands(close: @escaping () -> Void) -> OfficeShellCommands {
-        OfficeShellCommands(close: close, undo: { [weak self] in self?.undo() }, redo: { [weak self] in self?.redo() },
-                            canUndo: canUndo && acceptsInput, canRedo: canRedo && acceptsInput,
-                            ask: { [weak self] in self?.openAsk(withSelection: false) },
-                            askWorking: askMinimized && askWorking, askOpen: askOpen)
+    func shellCommands(close: @escaping () -> Void) -> ShellCommands {
+        ShellCommands(close: close, undo: { [weak self] in self?.undo() }, redo: { [weak self] in self?.redo() },
+                      canUndo: canUndo && acceptsInput, canRedo: canRedo && acceptsInput,
+                      ask: { [weak self] in self?.openAsk(withSelection: false) },
+                      askWorking: askMinimized && askWorking, askOpen: askOpen)
     }
 
     /// The Document menu. Its rows can't be disabled, so while Ask Senko holds the sheet what changes it says so instead,
     /// and a new name waits (`heldRename`).
-    func shellMenu(share: @escaping () -> Void, exportPDF: @escaping () -> Void, print: @escaping () -> Void) -> OfficeDocumentMenu {
+    func shellMenu(share: @escaping () -> Void, exportPDF: @escaping () -> Void, print: @escaping () -> Void) -> ShellMenu {
         let gridlines = layout?.showGridlines ?? true
-        return OfficeDocumentMenu(
+        return ShellMenu(
             rename: { [weak self] name in
                 guard let self, isOpen else { return }
                 if askHolding { return holdRename(name) }
@@ -62,7 +62,7 @@ extension SheetsDocumentModel {
                 Task { await self.renameDocument(to: name) }
             },
             share: { [weak self] in if self?.saysSenkoIsWorking() == false { share() } },
-            export: [OfficeMenuRow(id: "sheets.menu.exportPDF", title: "PDF", symbol: "doc.richtext") { [weak self] in
+            export: [ShellMenuRow(id: "sheets.menu.exportPDF", title: "PDF", symbol: "doc.richtext") { [weak self] in
                 if self?.saysSenkoIsWorking() == false { exportPDF() }
             }],
             print: { [weak self] in if self?.saysSenkoIsWorking() == false { print() } },
@@ -70,11 +70,11 @@ extension SheetsDocumentModel {
                 guard let self else { return }
                 Task { await self.duplicateDocument() }
             },
-            zoom: OfficeZoom(percent: Int((zoom * 100).rounded()),
-                             canZoomOut: zoom > SheetGridView.minZoom, canZoomIn: zoom < SheetGridView.maxZoom,
-                             zoomOut: { [weak self] in self?.stepZoom(-Self.zoomStep) },
-                             zoomIn: { [weak self] in self?.stepZoom(Self.zoomStep) }),
-            view: [OfficeMenuRow(id: "gridlines", title: "Gridlines", symbol: "grid", isOn: gridlines) { [weak self] in
+            zoom: ShellZoom(percent: Int((zoom * 100).rounded()),
+                            canZoomOut: zoom > SheetGridView.minZoom, canZoomIn: zoom < SheetGridView.maxZoom,
+                            zoomOut: { [weak self] in self?.stepZoom(-Self.zoomStep) },
+                            zoomIn: { [weak self] in self?.stepZoom(Self.zoomStep) }),
+            view: [ShellMenuRow(id: "gridlines", title: "Gridlines", symbol: "grid", isOn: gridlines) { [weak self] in
                 self?.setGridlines(!gridlines)
             }],
             find: { [weak self] in self?.openFind() },

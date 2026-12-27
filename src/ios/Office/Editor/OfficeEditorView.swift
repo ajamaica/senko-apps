@@ -304,7 +304,7 @@ struct OfficeEditorView: View {
                                           exportPDF: { share { await model.exportPDF() } },
                                           exportMarkdown: { share { await model.exportMarkdown() } }, print: printDocument),
                     groups: model.shellToolGroups, selectedGroup: openGroup, isEditingText: editingText, supportsWide: pageMode,
-                    openInWindow: OfficeShellWindow(route: {
+                    openInWindow: ShellWindow(route: {
                         model.endEditing()
                         await model.wordcraft?.idle()
                         return await model.fileForNewWindow().map { .officeDocument(url: $0) }
@@ -349,7 +349,7 @@ struct OfficeEditorView: View {
             .background(Color(OfficeChrome.chromeSurround))
             .modifier(OfficeCanvasUnderAsk(covered: model.askOpen && askSideWidth == 0))
             .modifier(OfficeShellLayoutReader(layout: $layout))
-            .modifier(OfficeShellPanelGate(wanted: presents, open: $panelGone))
+            .modifier(ShellPanelGate(wanted: presents, open: $panelGone))
             .modifier(DocsKeyboardBarTools(bar: model.keyboardBar))
             #if DEBUG
             .overlay(alignment: .topLeading) { if Self.exposesZoom { probe } }
@@ -430,7 +430,7 @@ struct OfficeEditorView: View {
             // keyboard back as the ✕ it replaced did (ruling R6), and only when the page takes typing and Senko is idle: a
             // Minimize mid-message leaves it down (final review M2, as Android's Back).
             EditorChatPanel(session: session, state: host.state, idPrefix: "docs.ask", sideRail: sideRailOverride,
-                            railTopInset: OfficeShellRail.askPanelTopInset(layout: layout), onOpenSettings: openAISettings,
+                            railTopInset: ShellRail.askPanelTopInset(layout: layout.top), onOpenSettings: openAISettings,
                             onMinimize: {
                                 let idle = model.acceptsInput && !model.askWorking
                                 model.minimizeAsk()

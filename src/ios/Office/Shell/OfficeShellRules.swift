@@ -12,27 +12,15 @@ enum OfficeShellLayout: Equatable {
         if supportsWide, regularWidth, OfficeLayout.isWideWindow(width: width, height: height) { return .wide }
         return hasSideRail ? .folded : .phone
     }
-}
 
-/// The folded rail's tools under ✕. The shell has no ⋯ slot: what the keyboard covers is dropped.
-enum OfficeShellRail {
-    enum Tool: CaseIterable { case undo, redo, ask }
-
-    /// The tools shown when they start at `toolsTop` (window coordinates), a step apart, and the keyboard's
-    /// top is at `keyboardTop` (nil: no keyboard).
-    static func shown(toolsTop: CGFloat, step: CGFloat, keyboardTop: CGFloat?) -> [Tool] {
-        guard let keyboardTop else { return Tool.allCases }
-        // Slots whose button ends above the keyboard (each step is the button and the gap under it).
-        let slots = Int(((keyboardTop - toolsTop + OfficeShellMetrics.railGap) / step).rounded(.down))
-        return Array(Tool.allCases.prefix(max(0, slots)))
+    /// The form of the shared top in this layout.
+    var top: ShellTopForm {
+        switch self {
+        case .phone: .phone
+        case .folded: .folded
+        case .wide: .wide
+        }
     }
-
-    static func dropped(toolsTop: CGFloat, step: CGFloat, keyboardTop: CGFloat?) -> [Tool] {
-        Array(Tool.allCases.dropFirst(shown(toolsTop: toolsTop, step: step, keyboardTop: keyboardTop).count))
-    }
-
-    /// The tools kept while Ask Senko is open.
-    static func askOpenTools() -> [Tool] { [.undo] }
 }
 
 enum OfficeShellRules {
@@ -51,7 +39,7 @@ enum OfficeShellRules {
     /// something besides Hide Keyboard: a rail tool there is no room for (`dropped`), or the app's own buttons where they
     /// are nowhere else on screen (`hasAppTools`). Callers pass `softwareKeyboardUp` as "no hardware keyboard is attached"
     /// (`OfficeHardwareKeyboard`); the keyboard's frame isn't read.
-    static func showsKeyboardBar(isEditingText: Bool, softwareKeyboardUp: Bool, dropped: [OfficeShellRail.Tool],
+    static func showsKeyboardBar(isEditingText: Bool, softwareKeyboardUp: Bool, dropped: [ShellRail.Tool],
                                  hasAppTools: Bool) -> Bool {
         isEditingText && (softwareKeyboardUp || !dropped.isEmpty || hasAppTools)
     }

@@ -20,9 +20,9 @@ final class SlidesShellTests: XCTestCase {
         await hosting.tearDown()
     }
 
-    private func menu(_ model: DeckModel, print: @escaping () -> Void = {}) -> OfficeDocumentMenu { model.shellMenu(print: print) }
+    private func menu(_ model: DeckModel, print: @escaping () -> Void = {}) -> ShellMenu { model.shellMenu(print: print) }
 
-    private func row(_ id: String, _ rows: [OfficeMenuRow]) throws -> OfficeMenuRow { try XCTUnwrap(rows.first { $0.id == id }, id) }
+    private func row(_ id: String, _ rows: [ShellMenuRow]) throws -> ShellMenuRow { try XCTUnwrap(rows.first { $0.id == id }, id) }
 
     private func until(_ what: String, _ done: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(15)
@@ -52,7 +52,7 @@ final class SlidesShellTests: XCTestCase {
 
     func testTheTitleShowsTheNameAndTheSaveState() async throws {
         let model = try await hosting.model()
-        XCTAssertEqual(model.shellDocument, OfficeShellDocument(app: .slides, name: "Ribbon", state: "Saved"))
+        XCTAssertEqual(model.shellDocument, ShellDocument(app: .slides, name: "Ribbon", state: "Saved"))
         model.busy = true
         XCTAssertEqual(model.shellDocument.state, "Editing…")
         model.busy = false
@@ -457,7 +457,7 @@ final class SlidesShellTests: XCTestCase {
         try await wait(window, "the new text") { Self.textCoordinator(window)?.view?.text == "Changed" && !model.busy }
         model.busy = true
         let bar = try XCTUnwrap(Self.textCoordinator(window)).bar
-        for tool in [OfficeShellRail.Tool.undo, .redo, .undo] { bar.onTool(tool) }
+        for tool in [ShellRail.Tool.undo, .redo, .undo] { bar.onTool(tool) }
         hosting.settle(window, turns: 4)
         XCTAssertEqual(Self.textCoordinator(window)?.view?.text, "Changed", "not during the save")
         model.busy = false

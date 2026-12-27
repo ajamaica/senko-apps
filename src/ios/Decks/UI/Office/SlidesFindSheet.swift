@@ -126,7 +126,7 @@ struct SlidesFindSheet: View {
         .accessibilityIdentifier("slides.find")
     }
 
-    private var commands: OfficeShellCommands {
+    private var commands: ShellCommands {
         var commands = model.shellCommands(close: {})
         commands.ask = {
             asksSenko = true

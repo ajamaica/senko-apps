@@ -55,14 +55,14 @@ struct SenkoEditorTitle: View {
         switch form {
         case .row: row
         case .bar:
-            menuButton(height: OfficeShellMetrics.bar, largest: .xLarge) {
+            menuButton(height: ShellMetrics.bar, largest: .xLarge) {
                 VStack(alignment: .leading, spacing: SenkoSpace.s2) {
                     nameAndChevron
                     stateText
                 }
             }
         case .line:
-            menuButton(height: OfficeShellMetrics.titleLine, largest: .xxLarge) {
+            menuButton(height: ShellMetrics.titleLine, largest: .xxLarge) {
                 HStack(spacing: SenkoSpace.s8) {
                     nameAndChevron
                     stateText.layoutPriority(1)

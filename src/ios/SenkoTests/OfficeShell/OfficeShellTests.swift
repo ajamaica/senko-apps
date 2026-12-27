@@ -83,7 +83,7 @@ final class OfficeShellTests: XCTestCase {
         let rail = try frames(["office.close", "office.undo", "office.redo", "office.ask"], in: window)
         for (above, below) in zip(rail, rail.dropFirst()) {
             XCTAssertEqual(above.midX, below.midX, accuracy: 0.5)
-            XCTAssertEqual(below.minY - above.maxY, OfficeShellMetrics.railGap, accuracy: 0.5)
+            XCTAssertEqual(below.minY - above.maxY, ShellMetrics.railGap, accuracy: 0.5)
         }
         XCTAssertGreaterThan(try XCTUnwrap(rail.first).minY, title.maxY, "on the rail, not in the title line")
         XCTAssertEqual(label("canvas", in: window), "folded 0")
@@ -138,8 +138,8 @@ final class OfficeShellTests: XCTestCase {
     /// indicator, not above the whole bottom safe area; on the keyboard while that is up. A phone keeps the safe area.
     func testFoldedSitsJustAboveTheHomeIndicator() throws {
         let window = folded()
-        XCTAssertGreaterThan(window.safeAreaInsets.bottom, OfficeShellMetrics.foldedBottom, "the screen has an inset")
-        let bottom = window.bounds.maxY - OfficeShellMetrics.foldedBottom
+        XCTAssertGreaterThan(window.safeAreaInsets.bottom, ShellMetrics.foldedBottom, "the screen has an inset")
+        let bottom = window.bounds.maxY - ShellMetrics.foldedBottom
         let item = try frame("office.dock.format", in: window)
         XCTAssertGreaterThanOrEqual(item.height, 44)
         XCTAssertGreaterThanOrEqual(item.width, 44)
@@ -164,8 +164,8 @@ final class OfficeShellTests: XCTestCase {
     /// What the keyboard covers leaves the rail and reaches the slots, Ask Senko and then Redo first.
     func testTheKeyboardDropsRailToolsIntoTheSlots() throws {
         let window = folded(editing: true)
-        let toolsTop = WindowMetrics.sideRailSlot(window).minY + OfficeShellRail.step
-        let top = toolsTop + OfficeShellRail.step
+        let toolsTop = WindowMetrics.sideRailSlot(window).minY + ShellRail.step
+        let top = toolsTop + ShellRail.step
         postKeyboard(CGRect(x: 0, y: top, width: window.bounds.width, height: window.bounds.height - top))
         hosting.settle(window)
         XCTAssertNotNil(hosting.element("office.close", in: window))
@@ -182,12 +182,12 @@ final class OfficeShellTests: XCTestCase {
     func testAskOpenLeavesRoomForThePanelOnTheRail() throws {
         let window = folded(askOpen: true)
         let rail = try frames(["office.close", "office.undo"], in: window)
-        XCTAssertEqual(rail[1].minY - rail[0].minY, OfficeShellRail.step * 3, accuracy: 0.5)
+        XCTAssertEqual(rail[1].minY - rail[0].minY, ShellRail.step * 3, accuracy: 0.5)
         XCTAssertNil(hosting.element("office.redo", in: window))
         XCTAssertNil(hosting.element("office.ask", in: window))
         XCTAssertNil(hosting.element("office.dock.format", in: window))
-        XCTAssertEqual(OfficeShellRail.askPanelTopInset(layout: .folded), OfficeShellRail.step)
-        XCTAssertEqual(OfficeShellRail.askPanelTopInset(layout: .wide), 0)
+        XCTAssertEqual(ShellRail.askPanelTopInset(layout: .folded), ShellRail.step)
+        XCTAssertEqual(ShellRail.askPanelTopInset(layout: .wide), 0)
     }
 
     // MARK: Wide
@@ -329,7 +329,7 @@ final class OfficeShellTests: XCTestCase {
         XCTAssertNil(presented("office.menu.preferences"))
     }
 
-    /// A panel body opens the editor's own sheet through `officeShellAfterPanel`: the panel leaves, then the sheet comes.
+    /// A panel body opens the editor's own sheet through `shellAfterPanel`: the panel leaves, then the sheet comes.
     func testAnEditorSheetFromAPanelBodyComesAfterThePanelHasGone() async throws {
         let log = Log()
         let window = phone(log)
@@ -368,7 +368,7 @@ final class OfficeShellTests: XCTestCase {
         let window = phone(log)
         try activate("office.dock.format", in: window)
         try await wait(window) { self.presented("panel.present") != nil }
-        let opens = OfficeShellWindow(route: { nil }, leave: {
+        let opens = ShellWindow(route: { nil }, leave: {
             log.runs.append(self.presenter(in: window)?.presentedViewController == nil)
             return false
         }).leaving(after: try XCTUnwrap(log.afterPanel))
@@ -449,14 +449,14 @@ final class OfficeShellTests: XCTestCase {
     /// Docs' real bar clear of Duo's rail: 466 is the folded screen's width and 86 the side rail's. The row and the cluster
     /// don't both fit once two tools are dropped, so the cluster stays whole and the row scrolls beside it.
     func testTheRowScrollsBesideAWholeClusterAtTheFoldedWidth() throws {
-        for dropped in [[], [.redo, .ask], [.undo, .redo, .ask]] as [[OfficeShellRail.Tool]] {
+        for dropped in [[], [.redo, .ask], [.undo, .redo, .ask]] as [[ShellRail.Tool]] {
             let (bar, scroller) = try foldedBar(dropped)
             let label = "\(dropped)"
             let shown = scroller.convert(scroller.bounds, to: bar)
             let cluster = bar.clusterButtons.map { $0.convert($0.bounds, to: bar) }
             XCTAssertEqual(cluster.count, dropped.count + 1, label)
             for frame in cluster {
-                XCTAssertEqual(frame.width, OfficeShellMetrics.keyboardTool, accuracy: 0.5, label)
+                XCTAssertEqual(frame.width, ShellMetrics.keyboardTool, accuracy: 0.5, label)
                 XCTAssertTrue(bar.bounds.contains(frame), "\(label): \(frame)")
                 XCTAssertGreaterThanOrEqual(frame.minX, shown.maxX, "\(label): the row ends before the cluster")
             }
@@ -507,23 +507,23 @@ final class OfficeShellTests: XCTestCase {
 
     /// The cluster is as wide as it says, whatever is dropped.
     func testTheClustersWidth() {
-        let commands = OfficeShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})
-        for dropped in [[], [.ask], [.redo, .ask], [.undo, .redo, .ask]] as [[OfficeShellRail.Tool]] {
-            let view = OfficeKeyboardClusterView(dropped: dropped, commands: commands, hide: {})
+        let commands = ShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})
+        for dropped in [[], [.ask], [.redo, .ask], [.undo, .redo, .ask]] as [[ShellRail.Tool]] {
+            let view = ShellKeyboardClusterView(dropped: dropped, commands: commands, hide: {})
             XCTAssertEqual(view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width,
-                           OfficeKeyboardClusterView.width(dropped: dropped.count), accuracy: 0.5, "\(dropped)")
+                           ShellKeyboardClusterView.width(dropped: dropped.count), accuracy: 0.5, "\(dropped)")
         }
     }
 
     /// Docs' bar at the folded width clear of the side rail, and the row's scroll view.
-    private func foldedBar(_ dropped: [OfficeShellRail.Tool], direction: UITraitEnvironmentLayoutDirection = .leftToRight)
+    private func foldedBar(_ dropped: [ShellRail.Tool], direction: UITraitEnvironmentLayoutDirection = .leftToRight)
         throws -> (DocsKeyboardBar, UIScrollView) {
         let editor = OfficeEditorModel(url: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).docx"))
         let bar = DocsKeyboardBar(editor: editor)
         let window = hosting.host(Color.clear, width: 466, height: 678, safeArea: true)
         window.traitOverrides.layoutDirection = direction
         bar.dropped = dropped
-        bar.frame = CGRect(x: 0, y: 0, width: 466 - 86, height: OfficeShellMetrics.keyboardBar)
+        bar.frame = CGRect(x: 0, y: 0, width: 466 - 86, height: ShellMetrics.keyboardBar)
         window.addSubview(bar)
         hosting.settle(window, turns: 4)
         XCTAssertEqual(bar.safeAreaInsets.left + bar.safeAreaInsets.right, 0, "clear of the rail")
@@ -593,7 +593,7 @@ final class OfficeShellTests: XCTestCase {
         var alert = false
         var gate = false
         /// The shell's action, as the canvas slot has it.
-        @ObservationIgnored var afterPanel: OfficeShellAfterPanel?
+        @ObservationIgnored var afterPanel: ShellAfterPanel?
         /// One entry per run of an action that waited: whether nothing was presented then.
         @ObservationIgnored var runs: [Bool] = []
         @ObservationIgnored var whenRun: () -> Void = {}
@@ -617,8 +617,8 @@ final class OfficeShellTests: XCTestCase {
     private struct Canvas: View {
         @Bindable var log: Log
         @Environment(\.officeShellLayout) private var layout
-        @Environment(\.officeShellDroppedRailTools) private var dropped
-        @Environment(\.officeShellAfterPanel) private var afterPanel
+        @Environment(\.shellDroppedRailTools) private var dropped
+        @Environment(\.shellAfterPanel) private var afterPanel
 
         var body: some View {
             Color.clear
@@ -627,7 +627,7 @@ final class OfficeShellTests: XCTestCase {
                 .accessibilityElement()
                 .accessibilityLabel(Text(verbatim: "\(layout) \(dropped.count)"))
                 .accessibilityIdentifier("canvas")
-                .modifier(OfficeShellPanelGate(wanted: log.form || log.alert, open: $log.gate))
+                .modifier(ShellPanelGate(wanted: log.form || log.alert, open: $log.gate))
         }
     }
 
@@ -639,12 +639,12 @@ final class OfficeShellTests: XCTestCase {
         var sideRail: Bool
 
         var body: some View {
-            OfficeShell(document: OfficeShellDocument(app: .sheets, name: "A trip budget with a very long name", state: "Saved"),
+            OfficeShell(document: ShellDocument(app: .sheets, name: "A trip budget with a very long name", state: "Saved"),
                         commands: commands, menu: menu,
                         groups: [OfficeToolGroup(id: "format", title: "Format", symbol: "textformat"),
                                  OfficeToolGroup(id: "insert", title: "Insert", symbol: "plus")],
-                        action: OfficeShellAction(id: "play", title: "Play", symbol: "play", action: { log.events.append("action") },
-                                                  menu: [OfficeMenuRow(id: "row", title: "Rename", symbol: "pencil") {}]),
+                        action: ShellAction(id: "play", title: "Play", symbol: "play", action: { log.events.append("action") },
+                                            menu: [ShellMenuRow(id: "row", title: "Rename", symbol: "pencil") {}]),
                         selectedGroup: $log.selection, isEditingText: editing || log.editing,
                         closesPanelOnEdit: log.closesPanelOnEdit, supportsWide: supportsWide,
                         sideRailOverride: sideRail) {
@@ -673,13 +673,13 @@ final class OfficeShellTests: XCTestCase {
             Color.clear.frame(height: 30).accessibilityElement().accessibilityIdentifier(id)
         }
 
-        private var commands: OfficeShellCommands {
-            OfficeShellCommands(close: { log.events.append("close") }, undo: { log.events.append("undo") }, redo: {},
-                                canUndo: true, canRedo: false, ask: { log.events.append("ask") }, askOpen: askOpen)
+        private var commands: ShellCommands {
+            ShellCommands(close: { log.events.append("close") }, undo: { log.events.append("undo") }, redo: {},
+                          canUndo: true, canRedo: false, ask: { log.events.append("ask") }, askOpen: askOpen)
         }
 
-        private var menu: OfficeDocumentMenu {
-            var menu = OfficeDocumentMenu(rename: { _ in }, delete: {})
+        private var menu: ShellMenu {
+            var menu = ShellMenu(rename: { _ in }, delete: {})
             menu.preferences = { log.events.append("preferences") }
             return menu
         }
@@ -688,7 +688,7 @@ final class OfficeShellTests: XCTestCase {
     /// A group's tools: one of them opens the editor's own sheet.
     private struct PanelBody: View {
         let log: Log
-        @Environment(\.officeShellAfterPanel) private var afterPanel
+        @Environment(\.shellAfterPanel) private var afterPanel
 
         var body: some View {
             VStack {

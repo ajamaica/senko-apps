@@ -274,13 +274,13 @@ struct DeckScreen: View {
         .tint(SenkoColor.ember)
     }
 
-    private var commands: OfficeShellCommands { model.shellCommands(close: { Task { await leave() } }) }
+    private var commands: ShellCommands { model.shellCommands(close: { Task { await leave() } }) }
 
     private var shell: some View {
         OfficeShell(document: model.shellDocument, commands: commands, menu: model.shellMenu(print: printPresentation),
                     groups: model.shellToolGroups, action: model.shellAction, selectedGroup: $model.openGroup,
                     isEditingText: model.isEditingText,
-                    openInWindow: OfficeShellWindow(route: {
+                    openInWindow: ShellWindow(route: {
                         await model.projectForNewWindow().map { .deck(projectId: $0, opensAsk: false) }
                     }, leave: leave),
                     sideRailOverride: sideRailOverride) {
@@ -325,7 +325,7 @@ struct DeckScreen: View {
             .modifier(OfficeCanvasUnderAsk(covered: model.askOpen && askSideWidth == 0))
         }
         .modifier(OfficeShellLayoutReader(layout: $layout))
-        .modifier(OfficeShellPanelGate(wanted: model.requestsPresentation || printing.isWaiting, open: $panelGone))
+        .modifier(ShellPanelGate(wanted: model.requestsPresentation || printing.isWaiting, open: $panelGone))
         .modifier(SlidesDroppedTools(model: model))
         .modifier(SlidesWideChange(changed: carryTab))
         .modifier(SlidesRouterAfterPanel())
@@ -355,7 +355,7 @@ struct DeckScreen: View {
             // On Duo's rail Close keeps the first slot; model and Minimize go under it (Minimize, not a second ✕: the panel
             // hides and Senko keeps working; Ask brings it back). Both give the key host its first responder back.
             EditorChatPanel(session: session, state: host.state, idPrefix: "slides.ask", sideRail: sideRailOverride,
-                            railTopInset: OfficeShellRail.askPanelTopInset(layout: layout), onOpenSettings: openAISettings,
+                            railTopInset: ShellRail.askPanelTopInset(layout: layout.top), onOpenSettings: openAISettings,
                             onMinimize: {
                                 model.minimizeAsk()
                                 keyReclaim += 1

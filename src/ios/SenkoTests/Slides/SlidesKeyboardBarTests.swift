@@ -70,7 +70,7 @@ final class SlidesKeyboardBarTests: XCTestCase {
     /// The rail tools the keyboard covers are in the bar, Ask Senko first, and follow the commands' state.
     func testTheDroppedRailToolsAreInTheBar() throws {
         let bar = SlidesKeyboardBar()
-        var ran: [OfficeShellRail.Tool] = []
+        var ran: [ShellRail.Tool] = []
         var hid = 0
         bar.onTool = { ran.append($0) }
         bar.onHide = { hid += 1 }
@@ -94,7 +94,7 @@ final class SlidesKeyboardBarTests: XCTestCase {
     func testNothingOverflowsBesideTheCluster() throws {
         let window = hosting.host(Color.clear, width: 402)
         for width in [CGFloat(320), 375, 382, 402] {
-            for dropped in [[], [.ask], [.redo, .ask], [.undo, .redo, .ask]] as [[OfficeShellRail.Tool]] {
+            for dropped in [[], [.ask], [.redo, .ask], [.undo, .redo, .ask]] as [[ShellRail.Tool]] {
                 let label = "\(width) \(dropped)"
                 let bar = SlidesKeyboardBar()
                 bar.cluster = .init(dropped: dropped, canUndo: true, canRedo: true)
@@ -151,7 +151,7 @@ final class SlidesKeyboardBarTests: XCTestCase {
     /// buttons alone.
     func testASaveLeavesTheClusterAlone() async throws {
         let model = try await hosting.model(textBox: true)
-        let every = OfficeShellRail.Tool.allCases
+        let every = ShellRail.Tool.allCases
         let none = SlidesKeyboardBar.Cluster(dropped: [], model: model), all = SlidesKeyboardBar.Cluster(dropped: every, model: model)
         XCTAssertEqual(none, SlidesKeyboardBar.Cluster())
         XCTAssertTrue(all.canUndo, "the text box can be undone")
