@@ -55,7 +55,12 @@ struct SlidesRibbon: View {
     }
 
     private static let tabSpacing: CGFloat = 20
-    /// The Ask Senko pill's Senko mark grows with the text size.
+
+    /// The tab's tools as the shared table has them, but for Play from Current Slide: the document bar's Play is that
+    /// command, and it shows above every tab.
+    static func groups(_ tab: SlideRibbon.Tab) -> [[SlideRibbon.Tool]] {
+        SlideRibbon.groups(tab).map { $0.filter { $0 != .playCurrent } }
+    }
 
     var body: some View {
         OfficeOfferedWidth {
@@ -106,7 +111,7 @@ struct SlidesRibbon: View {
                         .accessibilityAddTraits(model.askOpen ? .isSelected : [])
                         .accessibilityIdentifier("office.ask")
                 }
-                OfficeRibbonRow(groups: SlideRibbon.groups(shown), available: width - CGFloat(SlideRibbon.rowPadding),
+                OfficeRibbonRow(groups: Self.groups(shown), available: width - CGFloat(SlideRibbon.rowPadding),
                                 height: SlideRibbon.rowHeight(largeText: typeSize > .large), moreID: "slides.ribbon.more", resetKey: "\(shown.rawValue).\(moreResets)") { tool in
                     SlidesToolView(model: model, tool: tool, moreGroup: SlideRibbon.moreToolsGroup(shown, kind: model.selectionFormat.kind))
                         // The row is a fixed 64 at the large sizes: its tools' faces stop growing at the largest

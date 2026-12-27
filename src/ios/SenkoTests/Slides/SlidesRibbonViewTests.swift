@@ -47,7 +47,7 @@ final class SlidesRibbonViewTests: XCTestCase {
     /// is the same a settle apart (the probe must be reset to nil before `window` is hosted, so a previous row's value
     /// can't pass for this one's). Hosting has settled the window once already, so the first reading is taken as it is.
     private func settledFit(_ window: UIWindow, _ tab: SlideRibbon.Tab, _ label: String) throws -> OfficeRibbonFit.Fit {
-        let tools = SlideRibbon.groups(tab).joined().count
+        let tools = SlidesRibbon.groups(tab).joined().count
         var previous: OfficeRibbonFit.Fit?
         for reading in 0...40 {
             if reading > 0 { hosting.settle(window) }
@@ -125,6 +125,19 @@ final class SlidesRibbonViewTests: XCTestCase {
             if visible { XCTAssertEqual(try frame(tab).minX, before.minX, accuracy: 0.5, "\(tab) was visible, so the strip doesn't move") }
         }
         Bundle.main.languageBundle = savedLanguage
+    }
+
+    /// The bar's Play is the one that shows; the Slide Show tab keeps the rest.
+    func testTheSlideShowTabHasNoPlainPlay() async throws {
+        let model = try await hosting.model()
+        let state = RibbonTab()
+        state.tab = .slideShow
+        let window = hosting.host(RibbonHost(model: model, state: state), width: 1100, safeArea: false)
+        let ids = hosting.ids(in: window)
+        XCTAssertFalse(ids.contains("slides.ribbon.playcurrent"))
+        for id in ["playstart", "rehearse", "customshows", "setupshow", "moretools"] {
+            XCTAssertTrue(ids.contains("slides.ribbon." + id), "\(id): \(ids.sorted())")
+        }
     }
 
     /// Task 18 #6 / #7 (Android twin: SlidesControlsTest.labelledToolsAndTheAaHeaderFitInLongLanguages): in de, tr, ms,
