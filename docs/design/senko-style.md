@@ -1332,8 +1332,8 @@ sheet of the editor's own keeps its navigation bar's buttons with a marker that 
 #### Known limitations of the shell
 - The 13 of the home indicator under the folded dock was measured on a screenshot of the simulator; a check on a real
   Duo is owed.
-- On the folded screen the open tool panel covers the rail's Ask Senko and part of Redo. Whether it should is an open
-  decision for the owner.
+- On the folded screen the open tool panel covers the rail's Ask Senko and Redo. The owner has accepted this as it is;
+  no change is planned.
 - On iPad, ✕ joined with "Open in new window" has unit tests for its steps but has not been driven on a device.
 
 ### iPhone Duo side rail (iOS)
