@@ -1,11 +1,10 @@
 import SwiftUI
 
 extension SenkoMotion {
-    /// The turn from pointing forward to pointing down. Forward is leftward in right-to-left, so it turns the
-    /// other way there.
-    static func chevronDegrees(isOpen: Bool, rightToLeft: Bool) -> Double {
-        guard isOpen else { return 0 }
-        return rightToLeft ? -90 : 90
+    /// The turn from pointing right to pointing down. The chevron is mirrored as a whole in right-to-left, so
+    /// there it turns the other way on screen, from pointing left.
+    static func chevronDegrees(isOpen: Bool) -> Double {
+        isOpen ? 90 : 0
     }
 }
 
@@ -57,7 +56,6 @@ private struct RevealLayout: Layout {
 /// The chevron of a row that opens: forward when closed, turned to point down when open. It is decoration: the
 /// row that holds it states expanded or collapsed, so it is hidden from accessibility.
 struct SenkoDisclosureChevron: View {
-    @Environment(\.layoutDirection) private var layoutDirection
     private let isOpen: Bool
 
     init(isOpen: Bool) {
@@ -65,16 +63,14 @@ struct SenkoDisclosureChevron: View {
     }
 
     var body: some View {
-        Image(systemName: "chevron.forward")
+        // Turned first and mirrored after: a forward glyph that mirrors by itself would turn to point up in
+        // right-to-left.
+        Image(systemName: "chevron.right") // direction: absolute (mirrored by mirroredInRightToLeft)
             .senkoIcon(SenkoIconSize.control)
             .foregroundStyle(SenkoColor.secondary)
-            // The glyph mirrors with the language, but the turn is made in screen space: SwiftUI would otherwise
-            // mirror the rotation too and point the open chevron up in right-to-left.
-            .environment(\.layoutDirection, layoutDirection)
-            .rotationEffect(.degrees(SenkoMotion.chevronDegrees(isOpen: isOpen,
-                                                                rightToLeft: layoutDirection == .rightToLeft)))
+            .rotationEffect(.degrees(SenkoMotion.chevronDegrees(isOpen: isOpen)))
             .senkoAnimation(isOpen ? .emphasized : SenkoMotion.Token.emphasized.exit, value: isOpen)
-            .environment(\.layoutDirection, .leftToRight)
+            .mirroredInRightToLeft()
             .accessibilityHidden(true)
     }
 }

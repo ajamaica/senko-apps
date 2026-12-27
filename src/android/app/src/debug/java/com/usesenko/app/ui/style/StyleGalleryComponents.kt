@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import com.usesenko.app.ui.components.SenkoFitText
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import com.usesenko.app.ui.direction.readingDelta
 import com.usesenko.app.ui.theme.SenkoBorder
 import com.usesenko.app.ui.theme.SenkoRadius
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -155,7 +156,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.LayoutDirection
 import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import com.usesenko.app.ui.components.SenkoDrawnCheck
 import com.usesenko.app.ui.components.SenkoGlyphSwap
@@ -860,8 +860,10 @@ private fun SettleSample() {
     val position = remember { Animatable(0f) }
     // Where the finger has taken the handle, before resistance.
     var finger by remember { mutableFloatStateOf(0f) }
+    val direction = LocalLayoutDirection.current
+    // Positions run from the start edge, as the mirrored offset does; the drag reports physical distances.
     val drag = rememberDraggableState { delta ->
-        finger += delta
+        finger += readingDelta(delta, direction)
         scope.launch { position.snapTo(SenkoSettle.resisted(finger, 0f, travel)) }
     }
     Box(
@@ -874,10 +876,9 @@ private fun SettleSample() {
             Modifier.offset { IntOffset(position.value.roundToInt(), 0) }.testTag("style-settle-handle")
                 .draggable(
                     drag, Orientation.Horizontal,
-                    // Positions run from the start edge, as the mirrored offset does.
-                    reverseDirection = LocalLayoutDirection.current == LayoutDirection.Rtl,
                     onDragStarted = { finger = position.value },
-                    onDragStopped = { velocity ->
+                    onDragStopped = { physicalVelocity ->
+                        val velocity = readingDelta(physicalVelocity, direction)
                         scope.launch {
                             val target = SenkoSettle.target(position.value, velocity, listOf(0f, travel))
                             position.senkoSettleTo(target, velocity, reduceMotion)

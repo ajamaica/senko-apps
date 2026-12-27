@@ -1724,6 +1724,43 @@ class StyleComponentTest {
         assertNull(config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription))
     }
 
+    /** Closed it points the way the language reads; open it is a "v" in both directions. */
+    @Test fun disclosureChevronPointsForwardClosedAndDownOpen() {
+        val cases = listOf(LayoutDirection.Ltr, LayoutDirection.Rtl).flatMap { direction -> listOf(false, true).map { direction to it } }
+        themed {
+            Column {
+                for ((direction, open) in cases) {
+                    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                        Box(Modifier.background(Color.White).testTag("chevron.$direction.$open")) { SenkoDisclosureChevron(open) }
+                    }
+                }
+            }
+        }
+        for ((direction, open) in cases) {
+            val ink = inkRows("chevron.$direction.$open")
+            val top = ink.first()
+            val bottom = ink.last()
+            val middle = ink[ink.size / 2]
+            when {
+                // The arms spread across the top and meet at the bottom.
+                open -> assertTrue("$direction open: top $top, bottom $bottom", top.last - top.first > 2 * (bottom.last - bottom.first))
+                // The apex is the middle row: further right than the arm's end in left-to-right, further left otherwise.
+                direction == LayoutDirection.Ltr -> assertTrue("closed: middle $middle, top $top", middle.last > top.last)
+                else -> assertTrue("closed, right-to-left: middle $middle, top $top", middle.first < top.first)
+            }
+        }
+    }
+
+    /** The drawn pixels of the node, as the leftmost..rightmost ink of each row that has any, top to bottom. */
+    private fun inkRows(tag: String): List<IntRange> {
+        val image = compose.onNodeWithTag(tag).captureToImage()
+        val pixels = image.toPixelMap()
+        return (0 until image.height).mapNotNull { y ->
+            val inked = (0 until image.width).filter { x -> pixels[x, y].red < 0.6f }
+            if (inked.isEmpty()) null else inked.first()..inked.last()
+        }
+    }
+
     private fun rowList(rows: androidx.compose.runtime.State<List<String>>, reduceMotion: Boolean) = themed {
         CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
             LazyColumn {
