@@ -1304,8 +1304,10 @@ phones, nothing else.
 | Folded | The side rail holds ✕ in its own circle, then Undo, Redo, Ask Senko. The title is one 44 line (`.line`), leading-aligned. No ⋯ and no Share in the rail. A hairline (`line`, `border.regular`) separates the content from the rail, from the top edge of the screen to the bottom, behind a keyboard and the bar on it. The dock, or whatever is last without it, sits by the screen's bottom edge: its labels keep 8 above the home indicator, in place of the full bottom safe area. |
 | Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one (Slides' Play). The ribbon follows, with the Ask Senko pill at the end of its tab row. No ⋯, no Share, no Find button. On iPad, where the screen opts in with `opensInWindow`, ✕ is joined with "Open in new window" (`SenkoJoinedControl`) at the bar's leading end, in its own capsule. |
 
-- Close is ✕, labelled "Close", in all three apps and all layouts. There is no ✓ "Done" form. A failed save still
-  asks "Close Without Saving".
+- Close is ✕, labelled "Close", in all three apps and all layouts. There is no ✓ "Done" form.
+- When the last save fails on iOS, Close differs by app. Docs and Sheets stay open and offer "Close Without Saving" (Docs asks
+  which version to keep when the file changed elsewhere). Slides saves each change as it is made: one that could not be
+  saved shows "Not saved" in the title, and Close closes without asking.
 - The title is one button that opens the Document menu. It does not rename on tap.
 - The save state keeps each app's words. A save error shows in `error` in the same place.
 - At accessibility text sizes the phone bar keeps all five items; the title truncates first.
@@ -1404,11 +1406,16 @@ counted as a second place, and Ask Senko stays in the context menus. Docs' Find 
 ⌘F still opens it.
 
 #### Hide and keyboard rules
-The shell owns these (`OfficeShellRules`, `OfficeShellRail`); an editor only reports its state.
+The shell owns these (`OfficeShellRules`, `OfficeShellRail`); an editor only reports its state, except where a rule says
+otherwise.
 
 - The dock hides while the app reports text editing and while Ask Senko is open. Each app passes one `isEditingText`
   value (Docs page focus; Sheets cell or formula editing; Slides text editing, the notes field included; in each, a
   focused find field). The rule is editing state, not keyboard frames.
+- When editing starts, the tool panel's sheet closes, as it would share the screen with the keyboard; the 320 side panel
+  stays. The shell does not do this yet: on iOS each editor clears its own selected group when its key turns true and
+  `OfficeShellRules.panelIsSide(layout:width:)` is false. The key is `isEditingText` in Docs and Slides. In Sheets it is
+  cell or formula editing only, so focusing the find field leaves the panel open.
 - On phone the document bar always stays.
 - On folded with the keyboard up, the rail keeps ✕ and as many of Undo, Redo, Ask Senko as fit, in that order. What
   does not fit moves to the trailing end of the keyboard bar, Ask Senko first.
@@ -1469,7 +1476,9 @@ the Document menu.
    section if it has one, Info and Delete.
 4. Declare up to four tool groups and, at most, one action. Give each group a panel body with no header of its own.
 5. Put the ribbon in the `ribbon` slot, and any bar of the app's own in the top or bottom strip at the metrics above.
-6. Pass one `isEditingText` value, and `supportsWide: false` for any state that cannot take the ribbon. On iOS, a
+6. Pass one `isEditingText` value, and `supportsWide: false` for any state that cannot take the ribbon. Close the tool
+   panel when editing starts, as the shell does not: on iOS, `.onChange(of: isEditingText && !panelIsSide)` sets the
+   selected group to nil, with `panelIsSide` from `OfficeShellRules.panelIsSide(layout:width:)`. On iOS, a
    screen that offers "Open in new window" passes `openInWindow: OfficeShellWindow(route:leave:)`; the shell joins it
    to Close with `opensInWindow`. Draw the Ask Senko panel over or beside the shell, report it in `commands.askOpen`,
    and give it `railTopInset: OfficeShellRail.askPanelTopInset(layout:)`. The editor around the shell gets the layout
