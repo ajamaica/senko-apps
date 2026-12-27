@@ -119,4 +119,22 @@ final class SenkoMicroMotionTests: XCTestCase {
         XCTAssertFalse(bounds.isEmpty)
         XCTAssertTrue(rect.contains(bounds), "\(bounds)")
     }
+
+    // MARK: Rolling count
+
+    func testCountRollsUpWhenItGrows() {
+        XCTAssertEqual(SenkoMotion.roll(from: 2, to: 3), .up)
+        XCTAssertEqual(SenkoMotion.roll(from: 9, to: 10), .up)
+        XCTAssertEqual(SenkoMotion.roll(from: Int.max - 1, to: Int.max), .up)
+    }
+
+    func testCountRollsDownWhenItShrinks() {
+        XCTAssertEqual(SenkoMotion.roll(from: 3, to: 2), .down)
+        XCTAssertEqual(SenkoMotion.roll(from: 100, to: 99), .down)
+        XCTAssertEqual(SenkoMotion.roll(from: 0, to: -1), .down)
+    }
+
+    func testAnUnchangedCountDoesNotRoll() {
+        XCTAssertEqual(SenkoMotion.roll(from: 5, to: 5), SenkoRollDirection.none)
+    }
 }

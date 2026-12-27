@@ -1011,6 +1011,41 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertTrue(moved(), "the body scrolled to the revealed row: \(scrolls.map(\.contentOffset.y)) from \(start)")
     }
 
+    private final class CountModel: ObservableObject { @Published var value = 0 }
+
+    private struct CountProbe: View {
+        @ObservedObject var model: CountModel
+        var body: some View { SenkoRollingCount(model.value) }
+    }
+
+    /// A number that gains digits is not clipped to the width it had before.
+    func testRollingCountMakesRoomForAWiderNumberAtTheLargestTextSize() {
+        let model = CountModel()
+        model.value = 9
+        let controller = host(CountProbe(model: model).environment(\.dynamicTypeSize, .accessibility5))
+        let offered = UIView.layoutFittingExpandedSize
+        let nine = controller.sizeThatFits(in: offered).width
+        model.value = 100
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        controller.view.layoutIfNeeded()
+        let alone = fit(Text(100, format: .number).monospacedDigit(), size: .accessibility5).width
+        XCTAssertGreaterThan(alone, nine)
+        XCTAssertGreaterThanOrEqual(controller.sizeThatFits(in: offered).width, alone - 0.5)
+    }
+
+    /// Several changes in one frame end on the last one, read as one value.
+    func testRollingCountEndsOnTheLastOfSeveralChangesInOneFrame() throws {
+        try exposeAccessibility()
+        let model = CountModel()
+        let controller = host(CountProbe(model: model))
+        model.value = 1
+        model.value = 2
+        model.value = 3
+        _ = waitForLabel("3", in: controller.view)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))   // past the roll
+        XCTAssertEqual(labels(in: controller.view), ["3"])
+    }
+
     /// `view` hosted in a key window of `size`, laid out and given a moment to settle.
     private func host<V: View>(_ view: V, size: CGSize = CGSize(width: 320, height: 400)) -> UIHostingController<V> {
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))

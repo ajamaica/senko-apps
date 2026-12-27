@@ -5,8 +5,10 @@ import androidx.compose.ui.geometry.Offset
 import com.usesenko.app.ui.components.SenkoCheckDraw
 import com.usesenko.app.ui.components.SenkoGlyphLayer
 import com.usesenko.app.ui.components.SenkoGlyphSwapStyle
+import com.usesenko.app.ui.components.SenkoRollDirection
 import com.usesenko.app.ui.components.checkDraw
 import com.usesenko.app.ui.components.layers
+import com.usesenko.app.ui.components.roll
 import com.usesenko.app.ui.components.senkoCheckPoints
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -142,5 +144,26 @@ class SenkoMicroMotionTest {
         for (point in points) {
             assertTrue("$point", point.x in 0f..1f && point.y in 0f..1f)
         }
+    }
+
+    // Rolling count
+
+    @Test
+    fun countRollsUpWhenItGrows() {
+        assertEquals(SenkoRollDirection.Up, SenkoMotion.roll(2, 3))
+        assertEquals(SenkoRollDirection.Up, SenkoMotion.roll(9, 10))
+        assertEquals(SenkoRollDirection.Up, SenkoMotion.roll(Int.MAX_VALUE - 1, Int.MAX_VALUE))
+    }
+
+    @Test
+    fun countRollsDownWhenItShrinks() {
+        assertEquals(SenkoRollDirection.Down, SenkoMotion.roll(3, 2))
+        assertEquals(SenkoRollDirection.Down, SenkoMotion.roll(100, 99))
+        assertEquals(SenkoRollDirection.Down, SenkoMotion.roll(0, -1))
+    }
+
+    @Test
+    fun anUnchangedCountDoesNotRoll() {
+        assertEquals(SenkoRollDirection.None, SenkoMotion.roll(5, 5))
     }
 }

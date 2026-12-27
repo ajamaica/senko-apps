@@ -1575,4 +1575,64 @@ class StyleComponentTest {
         compose.onNodeWithTag("lead").assertExists(); compose.onNodeWithTag("trail").assertExists()
         assertTrue(compose.onNodeWithTag("title").heightDp() <= 56f)
     }
+
+    /** A number that gains digits is not clipped to the width it had before. */
+    @Test fun rollingCountMakesRoomForAWiderNumberAtFontScale2() {
+        val value = mutableIntStateOf(9)
+        compose.setContent {
+            SenkoTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                    Column {
+                        SenkoRollingCount(value.intValue, Modifier.testTag("rolling"))
+                        SenkoRollingCount(100, Modifier.testTag("alone"))
+                    }
+                }
+            }
+        }
+        value.intValue = 100
+        compose.waitForIdle()
+        val rolling = compose.onNodeWithTag("rolling", useUnmergedTree = true).fetchSemanticsNode().size.width
+        val alone = compose.onNodeWithTag("alone", useUnmergedTree = true).fetchSemanticsNode().size.width
+        assertTrue("$rolling px for 100, which needs $alone px", rolling >= alone)
+    }
+
+    @Test fun rollingCountEndsOnTheLastOfSeveralChangesInOneFrame() {
+        val value = mutableIntStateOf(0)
+        themed { SenkoRollingCount(value.intValue) }
+        compose.runOnUiThread {
+            value.intValue = 1
+            value.intValue = 2
+            value.intValue = 3
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("3").assertExists()
+        for (gone in listOf("0", "1", "2")) compose.onNodeWithText(gone, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** Halfway through a roll both numbers are drawn, and only the arriving one is read. */
+    @Test fun rollingCountReadsOnlyTheArrivingNumber() {
+        compose.mainClock.autoAdvance = false
+        val value = mutableIntStateOf(4)
+        themed { SenkoRollingCount(value.intValue) }
+        compose.mainClock.advanceTimeByFrame()
+        value.intValue = 5
+        compose.mainClock.advanceTimeBy(100)
+        compose.onNodeWithText("5").assertExists()
+        compose.onNodeWithText("4", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun rollingCountIsReplacedAtOnceUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        val value = mutableIntStateOf(4)
+        themed {
+            CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides true) {
+                SenkoRollingCount(value.intValue)
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        value.intValue = 5
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText("5").assertExists()
+        compose.onNodeWithText("4", useUnmergedTree = true).assertDoesNotExist()
+    }
 }

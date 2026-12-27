@@ -39,6 +39,7 @@ src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoMenu.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoModeControl.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoPassingNote.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoProgress.kt
+src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoRollingCount.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSectionEmpty.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSegmented.kt
 src/android/app/src/main/java/com/usesenko/app/ui/components/SenkoSheetScaffold.kt
