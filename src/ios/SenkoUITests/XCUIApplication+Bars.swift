@@ -24,11 +24,37 @@ extension XCUIApplication {
     /// An Office editor's Close, in the shell's bar or on Duo's side rail.
     var officeClose: XCUIElement { buttons["office.close"] }
 
+    /// Turns the device sideways and returns whether an Office editor's tool panel belongs beside the content then: from a
+    /// window 700 wide (docs/design/senko-style.md, "Office app shell"). The folded Duo's display doesn't turn, in any app:
+    /// its window stays 466 wide, so the panel stays a sheet there.
+    func turnSideways(file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        let window = windows.firstMatch
+        let foldedDuo = window.frame.size == CGSize(width: 466, height: 678)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let deadline = Date().addingTimeInterval(foldedDuo ? 2 : 8)
+        while window.frame.width <= window.frame.height, Date() < deadline {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+        let size = window.frame.size
+        XCTAssertTrue(size.width > size.height || foldedDuo, "the window turns: \(size)", file: file, line: line)
+        return size.width >= 700
+    }
+
     /// An Office editor's one Ask Senko: in the keyboard bar while the keyboard covers Duo's rail, else in the shell's bar,
     /// rail or ribbon.
     var officeAsk: XCUIElement {
         let covered = buttons["office.keyboard.ask"].firstMatch
         return covered.waitForExistence(timeout: 1) ? covered : buttons["office.ask"].firstMatch
+    }
+
+    /// Scrolls a keyboard bar's formatting row until its button `id` is whole beside the shell's cluster, as a person would.
+    /// Does nothing for a button that isn't in the row or already is whole.
+    func showInKeyboardRow(_ id: String) {
+        let row = scrollViews["office.keyboard.row"].firstMatch
+        let button = row.buttons[id].firstMatch
+        for _ in 0..<4 where button.exists && !row.frame.insetBy(dx: -1, dy: -1).contains(button.frame) {
+            if button.frame.midX > row.frame.midX { row.swipeLeft(velocity: .slow) } else { row.swipeRight(velocity: .slow) }
+        }
     }
 
     /// Whether the open tool panel's sheet is over `element`, as over Duo's lower rail buttons: XCUITest still calls such

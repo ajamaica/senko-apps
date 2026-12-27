@@ -1474,10 +1474,20 @@ otherwise.
 - The dock hides while the app reports text editing and while Ask Senko is open. Each app passes one `isEditingText`
   value (Docs page focus; Sheets cell or formula editing; Slides text editing, the notes field included; in each, a
   focused find field). The rule is editing state, not keyboard frames.
-- When editing starts, the tool panel's sheet closes, as it would share the screen with the keyboard; the 320 side panel
-  stays. The shell does not do this yet: on iOS each editor clears its own selected group when its key turns true and
-  `OfficeShellRules.panelIsSide(layout:width:)` is false. The key is `isEditingText` in Docs and Slides. In Sheets it is
-  cell or formula editing only, so focusing the find field leaves the panel open.
+- When editing starts, the shell closes the tool panel's sheet, as it would share the screen with the keyboard; the 320
+  side panel stays. On iOS an editor passes `closesPanelOnEdit: false` while its field may keep the sheet open: Sheets
+  does for its find field, so only editing a cell or formula closes the panel there.
+- One rule decides on iOS whether a keyboard bar shows (`OfficeShellRules.showsKeyboardBar`): only while text is edited,
+  and then whenever no hardware keyboard is attached, or with one attached when the bar holds something besides Hide
+  Keyboard: a rail tool there is no room for, or the app's own buttons where they are nowhere else on screen (Docs'
+  formatting in the phone layout; on wide the ribbon has it). So a hardware keyboard never leaves a strip with only Hide
+  Keyboard. The rule asks whether a hardware keyboard is attached, not whether the software keyboard is on screen. One bar
+  is outside it: Slides' Edit Text sheet hides its bar, formatting buttons included, whenever a hardware keyboard is
+  attached.
+- In a UIKit keyboard bar on iOS the cluster always stays whole. When the app's row does not fit beside it, the row
+  scrolls, cut through the middle of a button. On Duo folded that is Docs' row once two rail tools are in the bar, and
+  always the row of Slides' Edit Text sheet, whose bar has all three rail tools there. The bar is plain: no glass
+  capsule around the buttons (`OfficeKeyboardBarContent.fill`).
 - On phone the document bar always stays.
 - The side rail with the keyboard up or Ask Senko open, and the keyboard bar's trailing cluster, follow
   [App shell top](#app-shell-top). Sheets has the keyboard bar with no app buttons, as does a focused find field in
@@ -1497,6 +1507,7 @@ Points on iOS, dp on Android.
 | Under the dock (folded) | 17: the home indicator's 13 and `space.4` |
 | Tool panel compact detent | 320 |
 | Keyboard bar (iOS) | 60 |
+| Cluster button in a UIKit keyboard bar (iOS) | 44 × 44 |
 | Gap between rail buttons (iOS) | 12 |
 | Side panel | 320, from a window 700 wide |
 
@@ -1519,7 +1530,7 @@ never a Material default in its place.
 | Dock | `SenkoToolDock` | to be added |
 | Tool panel header | `SenkoPanelHeader` with the segmented `Picker` (`SenkoSegmented`), `SenkoCloseButton` | `SenkoPanelHeader` with `SenkoPanelTabs`, `SenkoCloseButton` |
 | Find bar | `SenkoFindBar` | `SenkoFindBar` |
-| Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardCluster` at the end of a UIKit input accessory | `SenkoKeyboardBar` |
+| Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardBarContent` with `OfficeKeyboardClusterView` in a UIKit input accessory | `SenkoKeyboardBar` |
 
 **Android** has the same zones and the same command homes, and its implementation follows the iOS one. It has no side
 rail, so it uses the `phone` and `wide` forms; on a hinge it keeps its two-pane layout and uses one of them inside it.
@@ -1534,10 +1545,9 @@ the Document menu.
    section if it has one, Info and Delete.
 4. Declare up to four tool groups and, at most, one action. Give each group a panel body with no header of its own.
 5. Put the ribbon in the `ribbon` slot, and any bar of the app's own in the top or bottom strip at the metrics above.
-6. Pass one `isEditingText` value, and `supportsWide: false` for any state that cannot take the ribbon. Close the tool
-   panel when editing starts, as the shell does not: on iOS, `.onChange(of: isEditingText && !panelIsSide)` sets the
-   selected group to nil, with `panelIsSide` from `OfficeShellRules.panelIsSide(layout:width:)`. On iOS, a
-   screen that offers "Open in new window" passes `openInWindow: OfficeShellWindow(route:leave:)`; the shell joins it
+6. Pass one `isEditingText` value, and `supportsWide: false` for any state that cannot take the ribbon. The shell
+   closes the tool panel's sheet when editing starts; on iOS, pass `closesPanelOnEdit: false` while a field may share the
+   screen with it. On iOS, a screen that offers "Open in new window" passes `openInWindow: OfficeShellWindow(route:leave:)`; the shell joins it
    to Close with `opensInWindow`. Draw the Ask Senko panel over or beside the shell, report it in `commands.askOpen`,
    and give it `railTopInset: OfficeShellRail.askPanelTopInset(layout:)`. The editor around the shell gets the layout
    from the canvas slot: `.modifier(OfficeShellLayoutReader(layout: $layout))` copies `\.officeShellLayout` out of it.
@@ -1549,7 +1559,9 @@ the Document menu.
    For what the editor itself presents, `OfficeShellPanelGate(wanted:open:)` on the canvas waits for the panel and
    the Document menu together. Print goes through one `OfficePrint` and `.officePrint(_:ready:in:failed:)`, which waits
    in the same way.
-8. Give the keyboard bar the app's formatting buttons only; the shell adds the trailing cluster.
+8. Give the keyboard bar the app's formatting buttons only; the shell adds the trailing cluster. On iOS, ask
+   `OfficeShellRules.showsKeyboardBar` whether the bar shows, with `OfficeHardwareKeyboard` for the keyboard. A UIKit
+   bar's one item is `OfficeKeyboardBarContent(row:)`, which scrolls the row beside the cluster.
 9. Delete the editor's navigation bar items, `sideRailActions`, bottom bars, More menu, hide rules and layout checks.
 10. Check the three layouts (phone, folded, wide) on iOS, with the keyboard up and Ask Senko open, at the largest text
     size and in right-to-left, and compare them with the gallery's shell states.

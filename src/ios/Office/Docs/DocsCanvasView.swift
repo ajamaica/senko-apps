@@ -268,6 +268,12 @@ final class DocsCanvasView: UIScrollView, UITextInput, UIGestureRecognizerDelega
         set {}
     }
 
+    override var accessibilityElements: [Any]? {
+        // Covered by Ask Senko's sheet (`accessibilityElementsHidden`), the paragraphs would still answer where the sheet is.
+        get { accessibilityElementsHidden ? [] : super.accessibilityElements }
+        set { super.accessibilityElements = newValue }
+    }
+
     /// The body's text, tables' cells included, built only when asked (VoiceOver, the UI tests), never per keystroke
     /// (review I-4).
     override var accessibilityValue: String? {

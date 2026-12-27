@@ -224,16 +224,17 @@ struct DocsKeyboardBarTools: ViewModifier {
 }
 
 /// The shell's keyboard bar while a field of the find bar is edited (the page has its own, `DocsKeyboardBar`): what the
-/// rail has no room for, and Hide Keyboard. `always`: a software keyboard is in use; without one the bar shows only for
-/// the rail's tools.
+/// rail has no room for, and Hide Keyboard.
 struct DocsFindKeyboardBar: View {
     let commands: OfficeShellCommands
-    let always: Bool
+    let isEditing: Bool
+    let softwareKeyboardUp: Bool
     let hide: () -> Void
     @Environment(\.officeShellDroppedRailTools) private var dropped
 
     var body: some View {
-        if always || !dropped.isEmpty {
+        if OfficeShellRules.showsKeyboardBar(isEditingText: isEditing, softwareKeyboardUp: softwareKeyboardUp, dropped: dropped,
+                                             hasAppTools: false) {
             // The strip it is in has a hairline over it: the bar's own lies on that one.
             OfficeKeyboardBar(dropped: dropped, commands: commands, hide: hide) {}
                 .padding(.top, -SenkoBorder.regular)

@@ -413,6 +413,123 @@ final class OfficeShellTests: XCTestCase {
         XCTAssertEqual(log.canvases, 1)
     }
 
+    /// Editing would put the keyboard over the tool panel's sheet: the shell closes it, unless the editor keeps it open.
+    func testEditingClosesThePanelSheet() async throws {
+        for closes in [true, false] {
+            let log = Log()
+            log.closesPanelOnEdit = closes
+            let window = host(log, size: CGSize(width: 390, height: 844), sideRail: false)
+            log.selection = "format"
+            try await wait(window) { self.presented("panel") != nil }
+            log.editing = true
+            if closes {
+                try await wait(window) { log.selection == nil && self.presented("panel") == nil }
+            } else {
+                hosting.settle(window, turns: 20)
+                XCTAssertEqual(log.selection, "format")
+                XCTAssertNotNil(presented("panel"))
+                log.selection = nil
+                try await wait(window) { self.presenter(in: window)?.presentedViewController == nil }
+            }
+        }
+    }
+
+    /// Beside the content the panel covers nothing: it stays while text is edited.
+    func testEditingKeepsTheSidePanel() throws {
+        let log = Log()
+        log.selection = "format"
+        let window = host(log, size: CGSize(width: 820, height: 700), sideRail: false)
+        XCTAssertNotNil(hosting.element("panel", in: window))
+        log.editing = true
+        hosting.settle(window, turns: 10)
+        XCTAssertEqual(log.selection, "format")
+        XCTAssertNotNil(hosting.element("panel", in: window))
+    }
+
+    /// Docs' real bar clear of Duo's rail: 466 is the folded screen's width and 86 the side rail's. The row and the cluster
+    /// don't both fit once two tools are dropped, so the cluster stays whole and the row scrolls beside it.
+    func testTheRowScrollsBesideAWholeClusterAtTheFoldedWidth() throws {
+        for dropped in [[], [.redo, .ask], [.undo, .redo, .ask]] as [[OfficeShellRail.Tool]] {
+            let (bar, scroller) = try foldedBar(dropped)
+            let label = "\(dropped)"
+            let shown = scroller.convert(scroller.bounds, to: bar)
+            let cluster = bar.clusterButtons.map { $0.convert($0.bounds, to: bar) }
+            XCTAssertEqual(cluster.count, dropped.count + 1, label)
+            for frame in cluster {
+                XCTAssertEqual(frame.width, OfficeShellMetrics.keyboardTool, accuracy: 0.5, label)
+                XCTAssertTrue(bar.bounds.contains(frame), "\(label): \(frame)")
+                XCTAssertGreaterThanOrEqual(frame.minX, shown.maxX, "\(label): the row ends before the cluster")
+            }
+            let buttons = bar.formattingRow.arrangedSubviews.map { $0.convert($0.bounds, to: bar) }
+            for frame in buttons { XCTAssertGreaterThan(frame.width, 30, "\(label): not squeezed") }
+            XCTAssertTrue(shown.insetBy(dx: -0.5, dy: -0.5).contains(try XCTUnwrap(buttons.first)), "\(label): Bold is whole")
+            let length = bar.formattingRow.bounds.width
+            XCTAssertEqual(scroller.contentSize.width, length, accuracy: 0.5, label)
+            if dropped.isEmpty {
+                XCTAssertEqual(shown.width, length, accuracy: 0.5, "nothing dropped: the whole row")
+            } else {
+                XCTAssertLessThan(shown.width, length - 1, "\(label): the row scrolls")
+                // Scrolled to its end, the last button is whole.
+                scroller.contentOffset.x = length - shown.width
+                let last = try XCTUnwrap(bar.formattingRow.arrangedSubviews.last)
+                XCTAssertTrue(shown.insetBy(dx: -0.5, dy: -0.5).contains(last.convert(last.bounds, to: bar)), "\(label): Bullets")
+            }
+        }
+    }
+
+    /// Docs' bar is Slides': its one item without the glass capsule, and the same appearance.
+    func testTheTextBarsArePlain() throws {
+        let editor = OfficeEditorModel(url: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).docx"))
+        for bar in [DocsKeyboardBar(editor: editor), SlidesKeyboardBar()] as [UIToolbar] {
+            let label = "\(type(of: bar))"
+            XCTAssertEqual(bar.items?.count, 1, label)
+            XCTAssertTrue(try XCTUnwrap(bar.items?.first).hidesSharedBackground, label)
+            let traits = bar.traitCollection
+            for appearance in [bar.standardAppearance, bar.compactAppearance, bar.scrollEdgeAppearance, bar.compactScrollEdgeAppearance] {
+                XCTAssertEqual(appearance?.backgroundColor?.resolvedColor(with: traits), UIColor(SenkoColor.surface).resolvedColor(with: traits), label)
+                XCTAssertEqual(appearance?.shadowColor?.resolvedColor(with: traits), UIColor(SenkoColor.line).resolvedColor(with: traits), label)
+            }
+        }
+    }
+
+    /// Right to left the cut row shows its first button, Bold, at the right, and the cluster is at the left.
+    func testTheCutRowStartsAtTheReadingStartRightToLeft() throws {
+        let (bar, scroller) = try foldedBar([.undo, .redo, .ask], direction: .rightToLeft)
+        let shown = scroller.convert(scroller.bounds, to: bar)
+        XCTAssertLessThan(shown.width, bar.formattingRow.bounds.width - 1, "the row is cut")
+        let buttons = bar.formattingRow.arrangedSubviews.map { $0.convert($0.bounds, to: bar) }
+        let bold = try XCTUnwrap(buttons.first)
+        XCTAssertEqual(bold.maxX, shown.maxX, accuracy: 0.5, "Bold at the reading start")
+        XCTAssertTrue(shown.insetBy(dx: -0.5, dy: -0.5).contains(bold))
+        XCTAssertLessThan(try XCTUnwrap(buttons.last).minX, shown.minX, "Bullets is past the cut")
+        for button in bar.clusterButtons { XCTAssertLessThanOrEqual(button.convert(button.bounds, to: bar).maxX, shown.minX) }
+    }
+
+    /// The cluster is as wide as it says, whatever is dropped.
+    func testTheClustersWidth() {
+        let commands = OfficeShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})
+        for dropped in [[], [.ask], [.redo, .ask], [.undo, .redo, .ask]] as [[OfficeShellRail.Tool]] {
+            let view = OfficeKeyboardClusterView(dropped: dropped, commands: commands, hide: {})
+            XCTAssertEqual(view.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize).width,
+                           OfficeKeyboardClusterView.width(dropped: dropped.count), accuracy: 0.5, "\(dropped)")
+        }
+    }
+
+    /// Docs' bar at the folded width clear of the side rail, and the row's scroll view.
+    private func foldedBar(_ dropped: [OfficeShellRail.Tool], direction: UITraitEnvironmentLayoutDirection = .leftToRight)
+        throws -> (DocsKeyboardBar, UIScrollView) {
+        let editor = OfficeEditorModel(url: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).docx"))
+        let bar = DocsKeyboardBar(editor: editor)
+        let window = hosting.host(Color.clear, width: 466, height: 678, safeArea: true)
+        window.traitOverrides.layoutDirection = direction
+        bar.dropped = dropped
+        bar.frame = CGRect(x: 0, y: 0, width: 466 - 86, height: OfficeShellMetrics.keyboardBar)
+        window.addSubview(bar)
+        hosting.settle(window, turns: 4)
+        XCTAssertEqual(bar.safeAreaInsets.left + bar.safeAreaInsets.right, 0, "clear of the rail")
+        return (bar, try XCTUnwrap(bar.formattingRow.superview as? UIScrollView))
+    }
+
     func testTheCommandsRun() throws {
         let log = Log()
         let window = phone(log)
@@ -463,6 +580,9 @@ final class OfficeShellTests: XCTestCase {
         var selection: String?
         var strips = true
         var folded = false
+        /// Text editing begun after the shell shows, and whether it closes the panel's sheet.
+        var editing = false
+        var closesPanelOnEdit = true
         /// How many times a canvas was made.
         @ObservationIgnored var canvases = 0
         @ObservationIgnored var events: [String] = []
@@ -525,7 +645,8 @@ final class OfficeShellTests: XCTestCase {
                                  OfficeToolGroup(id: "insert", title: "Insert", symbol: "plus")],
                         action: OfficeShellAction(id: "play", title: "Play", symbol: "play", action: { log.events.append("action") },
                                                   menu: [OfficeMenuRow(id: "row", title: "Rename", symbol: "pencil") {}]),
-                        selectedGroup: $log.selection, isEditingText: editing, supportsWide: supportsWide,
+                        selectedGroup: $log.selection, isEditingText: editing || log.editing,
+                        closesPanelOnEdit: log.closesPanelOnEdit, supportsWide: supportsWide,
                         sideRailOverride: sideRail) {
                 if log.strips { slot("top") }
             } canvas: {

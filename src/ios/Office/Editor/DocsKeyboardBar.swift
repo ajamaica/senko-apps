@@ -1,34 +1,34 @@
 import UIKit
 
 /// Docs' keyboard bar on phones (plan ruling 13), above the software keyboard while the WordCraft
-/// canvas has it: B I U S and Bullets, then the shell's cluster (`OfficeKeyboardCluster`): what the rail has no room for,
+/// canvas has it: B I U S and Bullets, then the shell's cluster (`OfficeKeyboardClusterView`): what the rail has no room for,
 /// and Hide Keyboard. Each formatting button runs the editor's command (`OfficeEditorModel.perform`), as the tool panel
 /// and the ribbon do.
 final class DocsKeyboardBar: UIToolbar {
     private weak var editor: OfficeEditorModel?
     private var traitButtons: [(OfficeEditorModel.Trait, UIButton)] = []
     private(set) var bulletButton: UIButton!
-    /// B I U S and bullets, as one bar item.
-    private(set) var formattingRow: UIStackView!
-    private var formattingItem: UIBarButtonItem!
-    static let rowSpacing: CGFloat = 4
+    /// B I U S and bullets, then the shell's cluster: the bar's one item.
+    private var content: OfficeKeyboardBarContent!
+    var formattingRow: UIStackView { content.row }
 
     /// The rail tools the keyboard covers (`DocsKeyboardBarTools`), in the bar meanwhile.
     var dropped: [OfficeShellRail.Tool] = [] {
         didSet { if dropped != oldValue { refresh() } }
     }
 
-    /// What the cluster's items were made for: they are a snapshot, made again when this changes.
+    /// What the cluster's buttons were made for: they are a snapshot, made again when this changes.
     private struct Cluster: Equatable {
         var dropped: [OfficeShellRail.Tool]
         var canUndo: Bool
         var canRedo: Bool
     }
     private var cluster: Cluster?
+    var clusterButtons: [UIButton] { content.cluster?.buttons ?? [] }
 
     init(editor: OfficeEditorModel) {
         self.editor = editor
-        // Taller than the 44 pt bar, so the floating buttons keep a gap above the keyboard.
+        // Taller than the 44 pt bar, so the buttons keep a gap above the keyboard.
         super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 60))
         let traits: [(OfficeEditorModel.Trait, String, String, String)] = [
             (.bold, "bold", AppLocalized("Bold"), "office.editor.bold"),
@@ -36,7 +36,7 @@ final class DocsKeyboardBar: UIToolbar {
             (.underline, "underline", AppLocalized("Underline"), "office.editor.underline"),
             (.strike, "strikethrough", AppLocalized("Strikethrough"), "office.editor.strike"),
         ]
-        // Buttons rather than plain bar items: the glass toolbar ignores item tints,
+        // Buttons rather than plain bar items: a toolbar ignores item tints,
         // so an "on" trait needs its own filled look.
         traitButtons = traits.map { trait, symbol, label, id in
             let button = UIButton(configuration: Self.look(symbol: symbol, on: false), primaryAction: UIAction { [weak self] _ in
@@ -53,19 +53,20 @@ final class DocsKeyboardBar: UIToolbar {
         })
         bulletButton.accessibilityLabel = AppLocalized("Bullets")
         bulletButton.accessibilityIdentifier = "office.editor.bullets"
-        // One bar item for the formatting row: the glass toolbar pads every item, and with each
-        // button its own item the row overflowed into a "more" menu on a phone (Hide Keyboard went there).
         let row = UIStackView(arrangedSubviews: traitButtons.map(\.1) + [bulletButton])
-        row.axis = .horizontal
-        row.spacing = Self.rowSpacing
-        row.alignment = .center
-        formattingRow = row
-        formattingItem = UIBarButtonItem(customView: row)
-        tintColor = UIColor(SenkoColor.ember)
+        row.spacing = SenkoSpace.s4
+        content = OfficeKeyboardBarContent(row: row)
+        content.fill(self)
+        addInteraction(UILargeContentViewerInteraction())
         refresh()
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func layoutSubviews() {
+        content.fit(in: self)
+        super.layoutSubviews()
+    }
 
     /// The command a trait button runs (plan ruling 8).
     static func command(for trait: OfficeEditorModel.Trait) -> OfficeCommand {
@@ -102,9 +103,8 @@ final class DocsKeyboardBar: UIToolbar {
         let next = Cluster(dropped: dropped, canUndo: commands.canUndo, canRedo: commands.canRedo)
         guard cluster != next else { return }
         cluster = next
-        items = [formattingItem, .flexibleSpace()] + OfficeKeyboardCluster.barButtonItems(dropped: dropped, commands: commands) {
-            [weak editor] in editor?.endEditing()
-        }
+        content.show(OfficeKeyboardClusterView(dropped: dropped, commands: commands) { [weak editor] in editor?.endEditing() })
+        setNeedsLayout()
     }
 
     func refresh() {

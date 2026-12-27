@@ -190,6 +190,7 @@ struct SheetsEditorView: View {
     @FocusState private var findFocused: Bool
     @State private var sharing: SharedFile?
     @State private var printing = OfficePrint()
+    @State private var hardwareKeyboard = OfficeHardwareKeyboard()
     @State private var deleteFailure: String?
     /// The sheet whose name the rename field edits.
     @State private var renamingSheet: SheetIndex?
@@ -219,11 +220,6 @@ struct SheetsEditorView: View {
 
     /// The ribbon's layout: the PivotTable fields go beside the grid, and the menu has no Format….
     private var wide: Bool { layout == .wide }
-
-    /// The tool panel goes beside the grid, not over it (the shell's own rule).
-    private var panelIsSide: Bool {
-        OfficeShellRules.panelIsSide(layout: layout, width: windowSize.orKeyWindowSize.width)
-    }
 
     /// A cell or the find field has the keyboard.
     private var editingText: Bool { model.editing || formulaFocused || findFocused }
@@ -258,6 +254,7 @@ struct SheetsEditorView: View {
     var body: some View {
         editor
         .onAppear {
+            hardwareKeyboard.start()
             // The grid takes the keys, unless Ask Senko's composer has them.
             if !model.askOpen { model.grid.becomeFirstResponder() }
             model.askInMenu = true
@@ -274,10 +271,6 @@ struct SheetsEditorView: View {
             model.formatInMenu = !wide
             // The ribbon replaces the panel; its Custom… wait goes with whichever left.
             if old != wide { model.resetCustom() }
-        }
-        .onChange(of: model.editing && !panelIsSide) { _, covered in
-            // The tool panel's sheet would cover the keyboard bar; beside the grid the panel stays.
-            if covered { model.openGroup = nil }
         }
         .onChange(of: model.editing) { _, editing in formulaFocused = editing }
         .onChange(of: formulaFocused) { _, focused in
@@ -389,7 +382,7 @@ struct SheetsEditorView: View {
         OfficeShell(document: model.shellDocument, commands: commands,
                     menu: model.shellMenu(share: share, exportPDF: { requestPDF(.export) }, print: { requestPDF(.print) }),
                     groups: model.shellToolGroups, action: model.shellAction,
-                    selectedGroup: openGroup, isEditingText: editingText,
+                    selectedGroup: openGroup, isEditingText: editingText, closesPanelOnEdit: !findFocused,
                     openInWindow: OfficeShellWindow(route: { await model.fileForNewWindow().map { .officeDocument(url: $0) } }, leave: leave),
                     sideRailOverride: sideRailOverride) {
             topStrip
@@ -401,7 +394,8 @@ struct SheetsEditorView: View {
             } onDelete: { index in
                 afterChangeAllowed(onSheet: index) { deletingSheet = $0 }
             }
-            if editingText { SheetsKeyboardBar(commands: commands, hide: hideKeyboard) }
+            SheetsKeyboardBar(commands: commands, isEditing: editingText, softwareKeyboardUp: !hardwareKeyboard.attached,
+                              hide: hideKeyboard)
         } ribbon: {
             SheetsRibbon(model: model, tab: $ribbonTab, onDeleteSheet: deleteShownSheet)
         } panel: { group in
@@ -736,11 +730,16 @@ private struct SheetsFileAlerts: ViewModifier {
 /// (what the rail has no room for, and Hide Keyboard).
 private struct SheetsKeyboardBar: View {
     let commands: OfficeShellCommands
+    let isEditing: Bool
+    let softwareKeyboardUp: Bool
     let hide: () -> Void
     @Environment(\.officeShellDroppedRailTools) private var dropped
 
     var body: some View {
-        OfficeKeyboardBar(dropped: dropped, commands: commands, hide: hide) {}
+        if OfficeShellRules.showsKeyboardBar(isEditingText: isEditing, softwareKeyboardUp: softwareKeyboardUp, dropped: dropped,
+                                             hasAppTools: false) {
+            OfficeKeyboardBar(dropped: dropped, commands: commands, hide: hide) {}
+        }
     }
 }
 

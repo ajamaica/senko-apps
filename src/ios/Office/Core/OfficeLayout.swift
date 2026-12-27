@@ -72,21 +72,29 @@ enum OfficeLayout {
         var mode: Mode = .phone
         /// The page view's geometry; nil in the phone layout.
         var page: PageFrame? = nil
-        /// The keyboard bar; hidden in the page view while a hardware keyboard is attached.
-        var showsKeyboardBar = true
+        /// The page's keyboard bar (`OfficeShellRules.showsKeyboardBar`); hidden in the page view while a hardware keyboard is
+        /// attached.
+        var showsKeyboardBar: Bool
     }
 
     static func chrome(_ input: Input) -> Chrome {
         let sidePanel = input.width >= sidePanelMinWidth
         let available = input.width - (sidePanel && input.formatOpen ? sidePanelWidth : 0)
-        var chrome = Chrome(pageColumnWidth: pageColumnWidth(available: available, textWidthTwips: input.textWidthTwips))
+        func showsKeyboardBar(hasAppTools: Bool) -> Bool {
+            OfficeShellRules.showsKeyboardBar(isEditingText: true, softwareKeyboardUp: !input.hardwareKeyboard, dropped: [],
+                                              hasAppTools: hasAppTools)
+        }
+        // In the phone layout the formatting buttons are nowhere else on screen while typing.
+        var chrome = Chrome(pageColumnWidth: pageColumnWidth(available: available, textWidthTwips: input.textWidthTwips),
+                            showsKeyboardBar: showsKeyboardBar(hasAppTools: true))
         let zoom = zoom(width: input.width, page: input.page)
         guard input.wideClass && zoom >= minPageZoom else { return chrome }
         // The page view: no tool panel, the page spans the window.
         chrome.mode = .page
         chrome.page = pageFrame(width: input.width, page: input.page, zoom: zoom)
         chrome.pageColumnWidth = input.width
-        chrome.showsKeyboardBar = !input.hardwareKeyboard
+        // The ribbon has them here.
+        chrome.showsKeyboardBar = showsKeyboardBar(hasAppTools: false)
         return chrome
     }
 

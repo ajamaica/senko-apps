@@ -18,7 +18,7 @@ final class OfficeSheetsToolsUITests: XCTestCase {
 
     @MainActor
     private func launch(_ app: XCUIApplication, extra: [String] = []) {
-        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3",
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3", "-officeHardwareKeyboard", "NO",
                                 "-permissionWelcomeCompletedV2", "YES", "-appearanceMode", dark ? "2" : "1",
                                 "-officeDocumentsTestFolder", "office-uitest-\(UUID().uuidString)"] + extra
         XCUIDevice.shared.orientation = .portrait

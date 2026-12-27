@@ -7,6 +7,9 @@ enum OfficeShellMetrics {
     static let bar: CGFloat = 48, titleLine: CGFloat = 44, strip: CGFloat = 44, dock: CGFloat = 52, panelDetent: CGFloat = 320
     /// The keyboard bar, as tall as the Docs and Slides input accessory bars.
     static let keyboardBar: CGFloat = 60
+    /// A button of the cluster in a UIKit keyboard bar, wide and tall: the minimum target, so the app's formatting buttons
+    /// keep their room beside four of them on Duo.
+    static let keyboardTool: CGFloat = 44
     /// Between two buttons on the folded rail, as `sideRailActions` stacks them.
     static let railGap: CGFloat = 12
     /// The top of the system's home indicator, measured from the bottom edge of Duo's cover screen (it has no API).

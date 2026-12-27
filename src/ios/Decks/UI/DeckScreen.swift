@@ -114,6 +114,7 @@ struct DeckScreen: View {
     /// This screen's window, for the print panel.
     @State private var host = SheetsHostWindow()
     @State private var printing = OfficePrint()
+    @State private var hardwareKeyboard = OfficeHardwareKeyboard()
     // The ribbon's and Format's open tabs, per scene, so they survive rotation, a fold and scene restore (spec §4.1).
     @SceneStorage("slides.ribbonTab") private var ribbonTabRaw = SlideRibbon.Tab.home.rawValue
     @SceneStorage("slides.formatTab") private var formatTabRaw = SlidesFormatTab.text.rawValue
@@ -134,9 +135,6 @@ struct DeckScreen: View {
     }
 
     private var size: CGSize { windowSize.orKeyWindowSize }
-
-    /// The tool panel goes beside the canvas, not over it (the shell's own rule).
-    private var panelIsSide: Bool { OfficeShellRules.panelIsSide(layout: layout, width: size.width) }
 
     /// The side column's width while Ask Senko's panel is open in one (an expanded window; the panel resolves the same);
     /// 0 otherwise.
@@ -159,6 +157,7 @@ struct DeckScreen: View {
 
     var body: some View {
         presented
+            .onAppear { hardwareKeyboard.start() }
             .task {
                 model.audio.session = audioSession
                 model.audio.onFailure = { model.error = $0 }
@@ -195,8 +194,6 @@ struct DeckScreen: View {
             .onChange(of: model.openGroup) { _, group in opened(group) }
             .onChange(of: model.formatRequests) { _, _ in showFormat() }
             .onChange(of: model.askOpen) { _, open in if open { model.notesFocused = false } }
-            // The tool panel's sheet would cover the keyboard bar; beside the canvas the panel stays.
-            .onChange(of: model.isEditingText && !panelIsSide) { _, covered in if covered { model.openGroup = nil } }
             // Anything presented over the editor closing, or a command running, may leave no first responder.
             .onChange(of: presentationKey) { _, _ in keyReclaim += 1 }
             .onChange(of: model.state["revision"].number) { _, _ in keyReclaim += 1 }
@@ -345,11 +342,10 @@ struct DeckScreen: View {
             SlidesRail(model: model, vertical: false)
                 .modifier(SlidesStripVisibility(shown: !model.askOpen || askSideWidth > 0))
         }
-        if model.notesFocused {
-            SlidesFieldKeyboardBar(dropped: model.droppedRailTools, commands: commands, onStrip: true) {
-                model.notesFocused = false
-                keyReclaim += 1
-            }
+        SlidesFieldKeyboardBar(dropped: model.droppedRailTools, commands: commands, isEditing: model.notesFocused,
+                               softwareKeyboardUp: !hardwareKeyboard.attached, onStrip: true) {
+            model.notesFocused = false
+            keyReclaim += 1
         }
     }
 

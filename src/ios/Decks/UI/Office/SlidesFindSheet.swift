@@ -37,6 +37,7 @@ struct SlidesFindSheet: View {
     @State private var failure: String?
     @FocusState private var findFocused: Bool
     @FocusState private var replaceFocused: Bool
+    @State private var hardwareKeyboard = OfficeHardwareKeyboard()
     /// The keyboard bar's Ask Senko: its panel opens on the slide once this sheet has gone.
     @State private var asksSenko = false
 
@@ -105,13 +106,13 @@ struct SlidesFindSheet: View {
         }
         // The rail's tools the keyboard covers stay in reach, as over the slide.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if model.findFocused {
-                SlidesFieldKeyboardBar(dropped: model.sheetRailTools, commands: commands) {
-                    findFocused = false
-                    replaceFocused = false
-                }
+            SlidesFieldKeyboardBar(dropped: model.sheetRailTools, commands: commands, isEditing: model.findFocused,
+                                   softwareKeyboardUp: !hardwareKeyboard.attached) {
+                findFocused = false
+                replaceFocused = false
             }
         }
+        .onAppear { hardwareKeyboard.start() }
         .onChange(of: findFocused || replaceFocused) { _, focused in model.findFocused = focused }
         .onDisappear {
             model.findFocused = false

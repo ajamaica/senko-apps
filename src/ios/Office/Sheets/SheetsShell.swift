@@ -61,7 +61,7 @@ extension SheetsDocumentModel {
                 heldRename = nil
                 Task { await self.renameDocument(to: name) }
             },
-            share: share,
+            share: { [weak self] in if self?.saysSenkoIsWorking() == false { share() } },
             export: [OfficeMenuRow(id: "sheets.menu.exportPDF", title: "PDF", symbol: "doc.richtext") { [weak self] in
                 if self?.saysSenkoIsWorking() == false { exportPDF() }
             }],

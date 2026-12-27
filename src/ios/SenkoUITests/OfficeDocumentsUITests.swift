@@ -192,6 +192,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         canvas.tap()
         let bullets = app.buttons["office.editor.bullets"]
         XCTAssertTrue(bullets.waitForExistence(timeout: 5))
+        app.showInKeyboardRow("office.editor.bullets")
         bullets.tap()
         app.typeText("Apples\nPears")
         XCTAssertEqual(bullets.value as? String, "On")
@@ -659,20 +660,25 @@ final class OfficeDocumentsUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         let canvas = openBlank(app)
-        XCUIDevice.shared.orientation = .landscapeLeft
+        // The folded Duo takes the sheet branches: its window doesn't turn.
+        let beside = app.turnSideways()
         let title = app.buttons["office.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 5))
+        let whole = canvas.frame.width
         app.officeTool("format").tap()
         let panel = app.descendants(matching: .any)["office.docs.panel"]
-        XCTAssertTrue(formatShowsOnce(app), "beside the page")
+        XCTAssertEqual(formatShowsOnce(app), beside, "beside the page from 700 wide, else the sheet")
         // min(width − 320 − safe areas, 671.8): the page starts at the left safe edge, and an iPhone's
         // landscape safe areas are the same on both sides.
         let left = canvas.frame.minX
-        let expected = min(app.windows.firstMatch.frame.width - 320 - 2 * left, 671.8)
+        // Under the sheet it keeps its width.
+        let expected = beside ? min(app.windows.firstMatch.frame.width - 320 - 2 * left, 671.8) : whole
         XCTAssertEqual(canvas.frame.width, expected, accuracy: 2, "canvas \(canvas.frame), panel \(panel.frame)")
-        canvas.tap()
+        // The page's middle is under the sheet on the folded Duo: tap above it.
+        canvas.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 60, dy: 60)).tap()
+        if !beside { XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "editing closes the sheet") }
         app.typeText("x")
-        XCTAssertTrue(panel.exists, "typing keeps the panel")
+        if beside { XCTAssertTrue(panel.exists, "typing keeps the panel") }
         XCTAssertEqual((canvas.value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), "x")
         shot("t2-landscape-panel")
     }
@@ -691,8 +697,9 @@ final class OfficeDocumentsUITests: XCTestCase {
 
         app.officeTool("format").tap()
         XCTAssertFalse(formatShowsOnce(app), "the sheet in portrait")
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(formatShowsOnce(app), "the panel in landscape")
+        // The folded Duo keeps the sheet: its window doesn't turn.
+        let beside = app.turnSideways()
+        XCTAssertEqual(formatShowsOnce(app), beside, "the panel in landscape: beside the page from 700 wide, else the sheet")
         XCTAssertTrue((canvas.value as? String)?.hasPrefix("Kept\t\n") == true)
         shot("t2-rotated-sheet-to-panel")
 
@@ -724,8 +731,9 @@ final class OfficeDocumentsUITests: XCTestCase {
         tabs.buttons["Insert"].tap()
         XCTAssertTrue(tabs.buttons["Insert"].isSelected)
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(formatShowsOnce(app), "the panel in landscape")
+        // The folded Duo keeps the sheet: its window doesn't turn.
+        let beside = app.turnSideways()
+        XCTAssertEqual(formatShowsOnce(app), beside, "the panel in landscape: beside the page from 700 wide, else the sheet")
         XCTAssertTrue(tabs.buttons["Insert"].isSelected, "the panel opens on the sheet's tab")
         XCUIDevice.shared.orientation = .portrait
         XCTAssertFalse(formatShowsOnce(app), "the sheet again in portrait")
@@ -737,13 +745,18 @@ final class OfficeDocumentsUITests: XCTestCase {
         XCTAssertTrue(tabs.buttons["Format"].waitForExistence(timeout: 5))
         XCTAssertTrue(tabs.buttons["Format"].isSelected, "the dock opens the group tapped")
 
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(formatShowsOnce(app), "the panel in landscape")
+        XCTAssertEqual(app.turnSideways(), beside)
+        XCTAssertEqual(formatShowsOnce(app), beside, "the panel in landscape")
         tabs.buttons["Insert"].tap()
         app.buttons["office.insert.table"].firstMatch.tap()
         app.buttons["office.insert.table.insert"].tap()
+        let panel = app.descendants(matching: .any)["office.docs.panel"]
+        if !beside {
+            XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "Insert › Table closes the sheet for the table's text")
+            app.officeTool("insert").tap()
+        }
         XCTAssertTrue(app.buttons["office.ribbon.table.rowBelow"].waitForExistence(timeout: 5), "the caret is in the new table")
-        XCTAssertTrue(app.descendants(matching: .any)["office.docs.panel"].exists, "Insert › Table leaves the panel open")
+        XCTAssertTrue(panel.exists, "Insert › Table leaves the side panel open")
     }
 
     /// Inserts a 2 × 2 table from the Insert tab; the caret is then in its first cell (WordCraft's `insert.table`).
@@ -788,8 +801,8 @@ final class OfficeDocumentsUITests: XCTestCase {
             app.officeTool("format").tap()
             XCTAssertFalse(formatShowsOnce(app))
             if rotate {
-                XCUIDevice.shared.orientation = .landscapeLeft
-                XCTAssertTrue(formatShowsOnce(app))
+                let beside = app.turnSideways()
+                XCTAssertEqual(formatShowsOnce(app), beside, "beside the page from 700 wide, else the sheet")
                 XCUIDevice.shared.orientation = .portrait
                 XCTAssertFalse(formatShowsOnce(app))
             }
@@ -1026,6 +1039,7 @@ final class OfficeDocumentsUITests: XCTestCase {
         for id in ids {
             let element = app.descendants(matching: .any)[id].firstMatch
             guard element.exists else { continue }
+            app.showInKeyboardRow(id)
             // A system menu taller than a landscape window scrolls: only its visible items are checked.
             if scrolls, !element.isHittable { continue }
             // A command the sheet's scroll leaves partly under the window's edge (longer labels wrap to more rows):
@@ -1119,9 +1133,9 @@ final class OfficeDocumentsUITests: XCTestCase {
         assertOnScreen(app, tableCommands, "Table commands", scrolls: true)
         shot("t6-ios-\(language)-table-commands")
 
-        // The same in landscape, beside the page.
-        XCUIDevice.shared.orientation = .landscapeLeft
-        XCTAssertTrue(formatShowsOnce(app), "the panel in landscape")
+        // The same with the device sideways, beside the page where the window is wide enough.
+        let beside = app.turnSideways()
+        XCTAssertEqual(formatShowsOnce(app), beside, "the panel in landscape: beside the page from 700 wide, else the sheet")
         assertOnScreen(app, tableCommands, "Table commands, landscape", scrolls: true)
         shot("t6-ios-\(language)-table-commands-landscape")
         XCUIDevice.shared.orientation = .portrait

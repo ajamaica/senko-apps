@@ -272,6 +272,9 @@ struct DeckNativeText: UIViewRepresentable {
         /// only without one (ruling 13), and the same bar comes back when it is detached.
         func hardwareKeyboard(attached: Bool) {
             guard let view else { return }
+            // The one bar outside `OfficeShellRules.showsKeyboardBar`: it has formatting buttons, and on Duo rail tools too, yet
+            // it hides whenever a hardware keyboard is attached. Ruling 13: that keyboard's keys and this sheet's More menu
+            // do the buttons' work, and the rail the sheet covers is back when it closes.
             let accessory: UIView? = attached ? nil : bar
             guard view.inputAccessoryView !== accessory else { return }
             view.inputAccessoryView = accessory
