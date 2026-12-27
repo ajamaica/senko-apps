@@ -1,9 +1,13 @@
 package com.usesenko.app.ui.theme
 
 import androidx.compose.animation.core.SnapSpec
+import androidx.compose.ui.geometry.Offset
+import com.usesenko.app.ui.components.SenkoCheckDraw
 import com.usesenko.app.ui.components.SenkoGlyphLayer
 import com.usesenko.app.ui.components.SenkoGlyphSwapStyle
+import com.usesenko.app.ui.components.checkDraw
 import com.usesenko.app.ui.components.layers
+import com.usesenko.app.ui.components.senkoCheckPoints
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -109,6 +113,34 @@ class SenkoMicroMotionTest {
             val resting = style.layers(on = false, reduceMotion = false)
             style.layers(on = true, reduceMotion = false)
             assertEquals("$style", resting, style.layers(on = false, reduceMotion = false))
+        }
+    }
+
+    // Drawn check
+
+    @Test
+    fun checkDrawsOverStandardAfterAQuickDelay() {
+        assertEquals(SenkoCheckDraw(duration = 220, delay = 120), SenkoMotion.checkDraw(isOn = true, reduceMotion = false))
+    }
+
+    @Test
+    fun checkLeavesQuicklyWithoutDelay() {
+        assertEquals(SenkoCheckDraw(duration = 120, delay = 0), SenkoMotion.checkDraw(isOn = false, reduceMotion = false))
+    }
+
+    @Test
+    fun checkDoesNotDrawUnderReduceMotion() {
+        for (isOn in listOf(true, false)) {
+            assertEquals("isOn $isOn", SenkoCheckDraw(duration = 0, delay = 0), SenkoMotion.checkDraw(isOn, reduceMotion = true))
+        }
+    }
+
+    @Test
+    fun checkPointsAreFractionsInsideTheUnitSquare() {
+        val points = senkoCheckPoints()
+        assertEquals(listOf(Offset(0.21f, 0.52f), Offset(0.40f, 0.71f), Offset(0.79f, 0.31f)), points)
+        for (point in points) {
+            assertTrue("$point", point.x in 0f..1f && point.y in 0f..1f)
         }
     }
 }

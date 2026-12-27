@@ -85,4 +85,38 @@ final class SenkoMicroMotionTests: XCTestCase {
             XCTAssertEqual(after.on, resting.on, "\(style)")
         }
     }
+
+    // MARK: Drawn check
+
+    func testCheckDrawsOverStandardAfterAQuickDelay() {
+        XCTAssertEqual(SenkoMotion.checkDraw(isOn: true, reduceMotion: false),
+                       SenkoCheckDraw(duration: 220, delay: 120))
+    }
+
+    func testCheckLeavesQuicklyWithoutDelay() {
+        XCTAssertEqual(SenkoMotion.checkDraw(isOn: false, reduceMotion: false),
+                       SenkoCheckDraw(duration: 120, delay: 0))
+    }
+
+    func testCheckDoesNotDrawUnderReduceMotion() {
+        for isOn in [true, false] {
+            XCTAssertEqual(SenkoMotion.checkDraw(isOn: isOn, reduceMotion: true),
+                           SenkoCheckDraw(duration: 0, delay: 0), "isOn \(isOn)")
+        }
+    }
+
+    func testCheckPointsAreFractionsInsideTheUnitSquare() {
+        XCTAssertEqual(SenkoCheckShape.points,
+                       [CGPoint(x: 0.21, y: 0.52), CGPoint(x: 0.40, y: 0.71), CGPoint(x: 0.79, y: 0.31)])
+        for point in SenkoCheckShape.points {
+            XCTAssertTrue((0...1).contains(point.x) && (0...1).contains(point.y), "\(point)")
+        }
+    }
+
+    func testCheckPathStaysInsideItsRect() {
+        let rect = CGRect(x: 0, y: 0, width: 18, height: 18)
+        let bounds = SenkoCheckShape().path(in: rect).boundingRect
+        XCTAssertFalse(bounds.isEmpty)
+        XCTAssertTrue(rect.contains(bounds), "\(bounds)")
+    }
 }
