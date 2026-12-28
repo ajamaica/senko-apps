@@ -55,9 +55,10 @@ final class StudioToolPanelTests: XCTestCase {
         let view = panel()
         XCTAssertEqual(UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 390, height: 1000)).height, 240,
                        accuracy: 0.5)
-        var drawn = CGRect.zero
-        let window = host(view.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { drawn = $0 })
-        XCTAssertEqual(drawn.height, 240, accuracy: 0.5)
+        // The layout frame: the accessibility container's also takes in the scroll view's foot margin.
+        var laidOut = CGRect.zero
+        let window = host(view.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { laidOut = $0 })
+        XCTAssertEqual(laidOut.height, 240, accuracy: 0.5)
         let scroll = try scrollView(in: window)
         XCTAssertEqual(scroll.contentSize.height, 600, accuracy: 0.5, "the content is in the scroll view")
         let frame = scroll.convert(scroll.bounds, to: window)
@@ -70,9 +71,7 @@ final class StudioToolPanelTests: XCTestCase {
         let window = host(panel(accessory: 80))
         let accessory = try element("accessory", in: window).accessibilityFrame
         let close = try element("studio.panel.close", in: window).accessibilityFrame
-        let title = try XCTUnwrap(hosting.elements(in: window).first {
-            $0.isAccessibilityElement && $0.accessibilityLabel == AppLocalized("Format")
-        }).accessibilityFrame
+        let title = try title(in: window)
         var scroll = try scrollView(in: window)
         XCTAssertLessThanOrEqual(accessory.maxY, scroll.convert(scroll.bounds, to: window).minY + 0.5, "not in the body")
         XCTAssertEqual(accessory.midY, close.midY, accuracy: 1, "one row")
@@ -88,12 +87,83 @@ final class StudioToolPanelTests: XCTestCase {
         XCTAssertLessThanOrEqual(wide.maxY, scroll.convert(scroll.bounds, to: stacked).minY + 0.5)
     }
 
+    func testAStackedHeaderStartsTheTitleAtTheReadingStart() throws {
+        // Too wide beside Cancel and Apply, narrow enough to share the title's row under them.
+        let window = host(panel(kind: command, accessory: 220), width: 382)
+        let title = try title(in: window), accessory = try element("accessory", in: window).accessibilityFrame
+        XCTAssertGreaterThanOrEqual(title.minY, try element("studio.panel.apply", in: window).accessibilityFrame.maxY - 0.5, "stacked")
+        XCTAssertEqual(accessory.midY, title.midY, accuracy: 1, "one row")
+        XCTAssertEqual(title.minX, SenkoSpace.s16, accuracy: 0.5)
+    }
+
+    /// A header that would leave less body than a control row keeps only its buttons; the title and the accessory lead
+    /// the scrolling content, and come back when there is room. The content is not made again.
+    func testAShortPanelScrollsTheTitleAndAccessoryWithTheContent() throws {
+        let state = PanelState()
+        state.height = 120
+        let window = host(Changing(state: state, kind: command), width: 382)
+        var scroll = try scrollView(in: window)
+        var body = scroll.convert(scroll.bounds, to: window)
+        for id in ["studio.panel.cancel", "studio.panel.apply"] {
+            let button = try element(id, in: window).accessibilityFrame
+            XCTAssertEqual(button.height, SenkoControl.hitArea, accuracy: 0.5, id)
+            XCTAssertGreaterThanOrEqual(button.minY, 0, id)
+            XCTAssertLessThanOrEqual(button.maxY, body.minY + 0.5, "\(id) is pinned")
+        }
+        XCTAssertGreaterThanOrEqual(body.height, SenkoControl.hitArea - 0.5)
+        XCTAssertEqual(body.maxY, 120, accuracy: 0.5)
+        var heading = try title(in: window), accessory = try element("accessory", in: window).accessibilityFrame
+        XCTAssertGreaterThanOrEqual(heading.minY, body.minY - 0.5, "the title scrolls")
+        XCTAssertEqual(heading.minX, SenkoSpace.s16, accuracy: 0.5)
+        XCTAssertGreaterThanOrEqual(accessory.minY, heading.maxY - 0.5, "after the title")
+        XCTAssertGreaterThan(scroll.contentSize.height, 600 + accessory.height + heading.height, "both are in the scroll view")
+
+        scrollToEnd(scroll, in: window)
+        let last = try element("last", in: window).accessibilityFrame
+        XCTAssertGreaterThanOrEqual(last.minY, body.minY - 0.5)
+        XCTAssertLessThanOrEqual(last.maxY, 120, "the last row is reached")
+
+        state.height = 240
+        hosting.settle(window)
+        scroll = try scrollView(in: window)
+        body = scroll.convert(scroll.bounds, to: window)
+        heading = try title(in: window)
+        accessory = try element("accessory", in: window).accessibilityFrame
+        XCTAssertLessThanOrEqual(heading.maxY, body.minY + 0.5, "back in the header")
+        XCTAssertLessThanOrEqual(accessory.maxY, body.minY + 0.5)
+        state.height = 120
+        hosting.settle(window)
+        XCTAssertEqual(state.appearances, 1, "the content keeps its identity")
+    }
+
+    func testAnotherToolStartsAtTheTop() throws {
+        let state = PanelState()
+        let window = host(Changing(state: state, kind: .tool), width: 382)
+        scrollToEnd(try scrollView(in: window), in: window)
+        XCTAssertGreaterThan(try scrollView(in: window).contentOffset.y, 100)
+        state.id = "other"
+        hosting.settle(window)
+        let scroll = try scrollView(in: window)
+        XCTAssertEqual(scroll.contentOffset.y, -scroll.adjustedContentInset.top, accuracy: 0.5)
+    }
+
+    /// Lower than its own buttons, the panel still draws nothing past its bottom edge.
+    func testNothingIsDrawnBelowThePanel() throws {
+        let window = host(panel(kind: command, height: 30), width: 382)
+        XCTAssertGreaterThan(try element("studio.panel.apply", in: window).accessibilityFrame.maxY, 40, "taller than the panel")
+        let below = try pixels(in: window, CGRect(x: 0, y: 31, width: 382, height: 40))
+        XCTAssertEqual(Set(below).count, 1)
+    }
+
     // MARK: Helpers
 
-    /// A 240-point panel over 600 points of content, its accessory `accessory` wide.
-    private func panel(kind: StudioPanel.Kind = .tool, close: @escaping () -> Void = {}, accessory: CGFloat? = nil) -> some View {
+    private var command: StudioPanel.Kind { .command(canApply: true, apply: {}) }
+
+    /// A panel over 600 points of content, its accessory `accessory` wide.
+    private func panel(kind: StudioPanel.Kind = .tool, close: @escaping () -> Void = {}, accessory: CGFloat? = nil,
+                       height: CGFloat = 240) -> some View {
         StudioToolPanel(panel: StudioPanel(id: "panel", title: "Format", kind: kind, room: .replacesWorkspace, close: close),
-                        height: 240) {
+                        height: height) {
             if let accessory {
                 Color.clear.frame(width: accessory, height: 32)
                     .accessibilityElement().accessibilityIdentifier("accessory")
@@ -104,8 +174,64 @@ final class StudioToolPanelTests: XCTestCase {
     }
 
     /// `view` at the top of a window, edge to edge.
-    private func host<V: View>(_ view: V) -> UIWindow {
-        hosting.host(VStack(spacing: 0) { view; Spacer(minLength: 0) }, width: 390, height: 500, safeArea: false)
+    private func host<V: View>(_ view: V, width: CGFloat = 390) -> UIWindow {
+        hosting.host(VStack(spacing: 0) { view; Spacer(minLength: 0) }, width: width, height: 500, safeArea: false)
+    }
+
+    private func title(in window: UIWindow) throws -> CGRect {
+        try XCTUnwrap(hosting.elements(in: window).first {
+            $0.isAccessibilityElement && $0.accessibilityLabel == AppLocalized("Format")
+        }).accessibilityFrame
+    }
+
+    private func scrollToEnd(_ scroll: UIScrollView, in window: UIWindow) {
+        scroll.contentOffset.y = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
+        hosting.settle(window)
+    }
+
+    /// The window's pixels inside `rect` (in points).
+    private func pixels(in window: UIWindow, _ rect: CGRect) throws -> [UInt32] {
+        let scale = window.traitCollection.displayScale
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        let part = try XCTUnwrap(image.cgImage?.cropping(to: rect.applying(CGAffineTransform(scaleX: scale, y: scale)).integral))
+        var data = [UInt32](repeating: 0, count: part.width * part.height)
+        data.withUnsafeMutableBytes { bytes in
+            CGContext(data: bytes.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8,
+                      bytesPerRow: part.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+        }
+        return data
+    }
+
+    @Observable final class PanelState {
+        var id = "panel"
+        var height: CGFloat = 240
+        var appearances = 0
+    }
+
+    /// A panel whose id and height change, over content ending in a row of its own.
+    private struct Changing: View {
+        let state: PanelState
+        let kind: StudioPanel.Kind
+
+        var body: some View {
+            StudioToolPanel(panel: StudioPanel(id: state.id, title: "Format", kind: kind, room: .replacesWorkspace, close: {}),
+                            height: state.height) {
+                Color.clear.frame(width: 340, height: 32)
+                    .accessibilityElement().accessibilityIdentifier("accessory")
+            } content: {
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: 568)
+                    Color.clear.frame(height: 32).accessibilityElement().accessibilityIdentifier("last")
+                }
+                .onAppear { state.appearances += 1 }
+            }
+        }
     }
 
     private func element(_ id: String, in window: UIWindow) throws -> NSObject {

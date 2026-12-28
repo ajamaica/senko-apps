@@ -17,12 +17,17 @@ struct StudioPanel {
 
 /// The studio shell's tool panel (docs/design/senko-style.md, "Studio app shell", zone 7): a header with the title, the
 /// app's accessory and Close (Cancel and Apply for a command), over the app's content, which scrolls. `height` is the
-/// whole panel's, header included; the shell decides it, and reads `panel.room` to do so.
+/// whole panel's, header included; the shell decides it, and reads `panel.room` to do so. The buttons are always pinned
+/// at the top. When the full header would leave less body than a control row, the title and the accessory lead the
+/// scrolling content instead. That makes the accessory's view again, so what it must keep is the app's to hold; the
+/// content stays the same view.
 struct StudioToolPanel<Accessory: View, Content: View>: View {
     private let panel: StudioPanel
     private let height: CGFloat
     private let accessory: Accessory
     private let content: Content
+    /// The height of the header with the title and the accessory in it, once it is known.
+    @State private var fullHeader: CGFloat = 0
 
     init(panel: StudioPanel, height: CGFloat, @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content) {
         self.panel = panel
@@ -31,33 +36,34 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
         self.content = content()
     }
 
+    private var headingScrolls: Bool { fullHeader > 0 && height - fullHeader < SenkoControl.hitArea }
+
     var body: some View {
         VStack(spacing: SenkoSpace.s0) {
-            SenkoPanelHeader {
-                // The title and the accessory: side by side, or the accessory under the title when they don't fit.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: SenkoSpace.s12) {
-                        title
-                        accessory
-                    }
-                    VStack(alignment: .leading, spacing: SenkoSpace.s10) {
-                        title
-                        accessory
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            } actions: {
-                actions
-            }
-            .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8)
+            header(headed: !headingScrolls)
             ScrollView {
-                content.frame(maxWidth: .infinity)
+                VStack(spacing: SenkoSpace.s0) {
+                    if headingScrolls {
+                        heading.padding(.horizontal, SenkoSpace.s16).padding(.bottom, SenkoSpace.s8)
+                    }
+                    content.frame(maxWidth: .infinity)
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
             .contentMargins(.bottom, SenkoSpace.s8, for: .scrollContent)
+            // Each tool starts at its top.
+            .id(panel.id)
         }
         .frame(height: height, alignment: .top)
+        // The full header is measured out of sight, whether or not it is the one that shows.
+        .background(alignment: .top) {
+            header(headed: true)
+                .fixedSize(horizontal: false, vertical: true)
+                .hidden()
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeader = $0 }
+        }
         .clipped()
+        .contentShape(Rectangle())
         .background(SenkoColor.surface)
         .overlay(alignment: .top) {
             Rectangle().fill(SenkoColor.line).frame(height: SenkoBorder.regular).accessibilityHidden(true)
@@ -66,6 +72,32 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
         .accessibilityIdentifier(panel.id)
         .accessibilityAction(.escape, panel.close)
         .transition(.opacity)
+    }
+
+    /// The pinned header: the buttons, after the title and the accessory when `headed`.
+    private func header(headed: Bool) -> some View {
+        SenkoPanelHeader {
+            if headed { heading }
+        } actions: {
+            actions
+        }
+        .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8)
+    }
+
+    /// The title and the accessory at the reading start: side by side, or the accessory under the title when they don't
+    /// fit.
+    private var heading: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: SenkoSpace.s12) {
+                title
+                accessory
+            }
+            VStack(alignment: .leading, spacing: SenkoSpace.s10) {
+                title
+                accessory
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var title: some View {
