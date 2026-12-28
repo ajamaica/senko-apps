@@ -9,6 +9,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +22,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +37,7 @@ import com.usesenko.app.R
 import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoOpacity
+import com.usesenko.app.ui.theme.senkoPress
 
 /** Visible geometry is separate from the 48dp interactive target. */
 object SenkoControlMetrics {
@@ -93,12 +97,13 @@ fun SenkoCircleButton(
         enabled -> scheme.onPrimary
         else -> scheme.onSurface.copy(alpha = SenkoOpacity.disabled)
     }
+    val presses = remember { MutableInteractionSource() }
     Box(
         modifier.size(SenkoControlMetrics.HitArea).clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = description },
+            .clickable(presses, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(SenkoControlMetrics.Diameter).clip(CircleShape).background(disc, CircleShape)
+        Box(Modifier.size(SenkoControlMetrics.Diameter).senkoPress(presses).clip(CircleShape).background(disc, CircleShape)
             .then(if (filled) Modifier else Modifier.border(SenkoBorder.hairline, plain.border, CircleShape)), contentAlignment = Alignment.Center) {
             if (progress != null) {
                 val ember = scheme.primary
