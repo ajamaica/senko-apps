@@ -1409,6 +1409,14 @@ final class StyleComponentTests: XCTestCase {
         }
     }
 
+    /// Its glyph is the control size unless the row asks for another token.
+    func testDisclosureChevronSizeDefaultsToControlAndIsHonoured() {
+        func drawn(_ size: CGFloat) -> CGSize { fit(Image(systemName: "chevron.right").senkoIcon(size)) }
+        XCTAssertEqual(fit(SenkoDisclosureChevron(isOpen: false)), drawn(SenkoIconSize.control))
+        XCTAssertEqual(fit(SenkoDisclosureChevron(isOpen: false, size: SenkoIconSize.small)), drawn(SenkoIconSize.small))
+        XCTAssertNotEqual(drawn(SenkoIconSize.small), drawn(SenkoIconSize.control))
+    }
+
     /// The drawn pixels of `view`, as the leftmost…rightmost ink of each row that has any, top to bottom.
     private func inkRows(_ view: some View) throws -> [ClosedRange<Int>] {
         let side = 40

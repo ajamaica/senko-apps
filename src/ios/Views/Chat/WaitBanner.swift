@@ -27,7 +27,7 @@ struct ChatWaits: View {
             VStack(alignment: .leading, spacing: SenkoSpace.s0) {
                 Button { expanded.toggle() } label: {
                     SenkoBanner(text: Text(verbatim: line(first)), symbol: first.kind == .wait ? "hourglass" : "eye") {
-                        SenkoDisclosureChevron(isOpen: expanded)
+                        SenkoDisclosureChevron(isOpen: expanded, size: SenkoIconSize.small)
                             .frame(minHeight: SenkoControl.hitArea)
                             .padding(.trailing, SenkoSpace.s10)
                     }

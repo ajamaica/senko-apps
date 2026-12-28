@@ -259,7 +259,7 @@ struct OfficeDocumentMenuView: View {
                 HStack(spacing: SenkoSpace.s8) {
                     SenkoSettingsRowLabel(title: "Info", symbol: "info.circle")
                     Spacer(minLength: SenkoSpace.s0)
-                    SenkoDisclosureChevron(isOpen: showingInfo)
+                    SenkoDisclosureChevron(isOpen: showingInfo, size: SenkoIconSize.small)
                 }
                 .contentShape(Rectangle())
             }

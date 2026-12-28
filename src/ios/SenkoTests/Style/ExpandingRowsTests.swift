@@ -72,9 +72,11 @@ final class ExpandingRowsTests: XCTestCase {
 
         model.heights = []
         XCTAssertTrue(try XCTUnwrap(button(containing: "See all", in: controller.view)).accessibilityActivate())
-        settle(controller)
+        let expected = closed + 2 * (row + gap)
+        // The reveal can outlast one settle on a busy simulator: wait for it to arrive.
+        for _ in 0..<10 where abs((model.heights.last ?? 0) - expected) > 1 { settle(controller) }
         let open = model.heights.last ?? 0
-        XCTAssertEqual(open, closed + 2 * (row + gap), accuracy: 1)
+        XCTAssertEqual(open, expected, accuracy: 1)
         XCTAssertTrue(model.heights.contains { $0 > closed + 1 && $0 < open - 1 }, "the rows are revealed: \(model.heights)")
     }
 

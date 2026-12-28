@@ -1789,12 +1789,8 @@ struct SenkoHomeReminderRows: View {
             }
             if reminders.count > 3 {
                 Button { expanded.toggle() } label: {
-                    Label {
-                        Text(expanded ? "Show less" : "See all (\(reminders.count))")
-                    } icon: {
-                        SenkoDisclosureChevron(isOpen: expanded)
-                    }
-                    .senkoType(.body)
+                    Label(expanded ? "Show less" : "See all (\(reminders.count))", systemImage: expanded ? "chevron.up" : "chevron.down")
+                        .senkoType(.body)
                 }.frame(minHeight: SenkoControl.hitArea)
             }
         }

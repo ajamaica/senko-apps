@@ -367,7 +367,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   moves with it. On Android the detail also fades as it opens and closes; on iOS it is clipped only.
   **Token:** `motion.emphasized`; closing uses `motion.standard`.
 - **Reduce Motion:** it opens at once with the chevron already turned.
-- **iOS:** `SenkoReveal(isOpen:) { … }` and `SenkoDisclosureChevron(isOpen:)`. Closed content stays in the hierarchy, so
+- **iOS:** `SenkoReveal(isOpen:) { … }` and `SenkoDisclosureChevron(isOpen:)` (`size:` takes an icon size
+  token; the control size if left out). Closed content stays in the hierarchy, so
   its `onAppear` and `.task` run while closed. **Android:** `SenkoReveal(open, modifier) { … }` and
   `SenkoDisclosureChevron(open, modifier)`; closed content is not composed. The row states expanded or collapsed; the
   chevron is decoration. Helper only; not yet used by a component.
