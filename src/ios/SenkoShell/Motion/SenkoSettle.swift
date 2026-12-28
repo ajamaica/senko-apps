@@ -20,6 +20,12 @@ enum SenkoSettle {
         return end + (position - end) * SenkoMotion.dragResistance
     }
 
+    /// The drag position that is drawn at `drawn`: the reverse of `resisted`.
+    static func unresisted(_ drawn: CGFloat, in range: ClosedRange<CGFloat>) -> CGFloat {
+        let end = min(max(drawn, range.lowerBound), range.upperBound)
+        return end + (drawn - end) / SenkoMotion.dragResistance
+    }
+
     /// The speed the settle starts at, in points per second: the release `velocity`, but toward the target no
     /// faster than would cover the `distance` left in `projectionTime`. A harder flick would carry the surface
     /// past its stop. `distance` is the signed travel left to the target.
@@ -40,5 +46,58 @@ enum SenkoSettle {
                                     stiffness: pow(2 * .pi / SenkoMotion.settleResponse, 2),
                                     damping: 4 * .pi * SenkoMotion.settleDamping / SenkoMotion.settleResponse,
                                     initialVelocity: relative.isFinite ? relative : 0)
+    }
+}
+
+/// Lets a drag take over a panel that is still settling: the panel stops where it is drawn and follows the finger from
+/// there. Without it the settle runs on under the finger. Keep one in `@State` and draw the panel with `senkoPanel`.
+@MainActor final class SenkoPanelCatch {
+    /// Where the panel was last drawn.
+    fileprivate(set) var drawn: CGFloat = 0
+    /// How far from its resting position the drag took the panel over; nil while no finger holds it.
+    private var gap: CGFloat?
+
+    /// Call on every change of the drag. `move` places the panel under the finger; it is given the gap, to add to the
+    /// finger's travel from `rest`. `range` is the one the panel resists past.
+    func follow(rest: CGFloat, in range: ClosedRange<CGFloat>, _ move: (CGFloat) -> Void) {
+        if let gap { return move(gap) }
+        let taken = drawn == rest ? 0 : SenkoSettle.unresisted(drawn, in: range) - rest
+        gap = taken
+        if taken == 0 { move(0) } else { withAnimation(Animation(SenkoStop())) { move(taken) } }
+    }
+
+    /// The drag is over: the gap it had, for the release.
+    @discardableResult func end() -> CGFloat {
+        defer { gap = nil }
+        return gap ?? 0
+    }
+}
+
+/// Ends the animation already running on a value and lands the new value at once. A change with no animation would
+/// leave the running one going.
+private struct SenkoStop: CustomAnimation {
+    func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? { nil }
+
+    func shouldMerge<V: VectorArithmetic>(previous: Animation, value: V, time: TimeInterval,
+                                          context: inout AnimationContext<V>) -> Bool { true }
+}
+
+extension View {
+    /// Draws a panel at `position` with `place`, frame by frame, so that a drag can catch it where it is drawn.
+    func senkoPanel<Placed: View>(at position: CGFloat, catching panel: SenkoPanelCatch,
+                                  @ViewBuilder place: @escaping (Self, CGFloat) -> Placed) -> some View {
+        SenkoPlacedPanel(animatableData: position, panel: panel, content: self, place: place)
+    }
+}
+
+private struct SenkoPlacedPanel<Content: View, Placed: View>: View, @MainActor Animatable {
+    var animatableData: CGFloat
+    let panel: SenkoPanelCatch
+    let content: Content
+    let place: (Content, CGFloat) -> Placed
+
+    var body: some View {
+        let _ = panel.drawn = animatableData
+        place(content, animatableData)
     }
 }

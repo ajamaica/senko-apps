@@ -160,6 +160,7 @@ struct SenkoVideoFullscreenPlayer: View {
     let fileURL: URL
     let externalPlayer: AVPlayer?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var playback: ChatVideoPlayback
     @State private var sharing = false
     @State private var dragOffset: CGFloat = 0
@@ -235,7 +236,7 @@ struct SenkoVideoFullscreenPlayer: View {
         .simultaneousGesture(DragGesture()
             .onChanged { value in
                 guard !playback.scrubbing, abs(value.translation.height) > abs(value.translation.width) else { return }
-                dragOffset = value.translation.height > 0 ? value.translation.height : value.translation.height * 0.3
+                dragOffset = SenkoSettle.resisted(value.translation.height, in: 0 ... .infinity)
                 let armed = DismissGesture.isArmed(translation: dragOffset)
                 if armed, !dismissArmed { SenkoHaptics.play(.thresholdCrossed) }
                 dismissArmed = armed
@@ -245,7 +246,7 @@ struct SenkoVideoFullscreenPlayer: View {
                 // Velocity counts only for a drag this view followed (vertical, not a scrub).
                 if DismissGesture.shouldDismiss(translation: dragOffset, velocity: dragOffset > 0 ? value.velocity.height : 0) {
                     playback.player.pause(); dismiss()
-                } else { withSenkoAnimation(.emphasized) { dragOffset = 0 } }
+                } else { withAnimation(reduceMotion ? nil : SenkoMotion.settle) { dragOffset = 0 } }
             })
         // On iPhone Duo's side rail ✕, Save and Share stack there as rail circles, outside the video, so they stay
         // put while the overlay controls fade.

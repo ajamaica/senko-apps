@@ -171,6 +171,7 @@ private struct EditorChatPanelBody: View {
     @State private var detent: EditorChatDetent
     /// The sheet's height while a finger drags it; nil at rest.
     @State private var dragHeight: CGFloat?
+    @State private var catching = SenkoPanelCatch()
     @State private var composerHeight: CGFloat = 0
     @State private var replyLineHeight: CGFloat = Self.replyLineMinHeight
     /// The sheet's grabber and full header, and its Updated row and chip: with the composer, the parts that keep their
@@ -293,7 +294,10 @@ private struct EditorChatPanelBody: View {
             let room = max(0, container - keyboard - top)
             let rest = EditorChatSheetMetrics.visibleHeight(detent, container: container, topInset: top,
                                                             collapsedHeight: collapsed, keyboard: keyboard, halfFloor: floor)
-            let height = dragHeight.map { min(max($0, min(collapsed, room)), room) } ?? rest
+            let drawn = dragHeight.map { EditorChatSheetMetrics.draggedHeight($0, collapsedHeight: collapsed, room: room) } ?? rest
+            // Pulled shorter than collapsed, the sheet sinks past the bottom edge; its content is laid out as collapsed.
+            let least = min(collapsed, room, rest)
+            let height = max(drawn, least)
             let collapsedNow = detent == .collapsed && dragHeight == nil
             // Half can reach full (large text, small screen): Expand would do nothing there.
             let halfIsFull = EditorChatSheetMetrics.height(.half, container: container, topInset: top,
@@ -316,7 +320,7 @@ private struct EditorChatPanelBody: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .gesture(drag(container: container, top: top, collapsed: collapsed, rest: rest, floor: floor))
+                .gesture(drag(container: container, top: top, collapsed: collapsed, rest: rest, floor: floor, room: room))
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                     // Measured only while the header shows, so hiding it never feeds back into `shortRoom`.
                     if !collapsedNow, shortRoom == .full { headerBlockHeight = height }
@@ -343,7 +347,10 @@ private struct EditorChatPanelBody: View {
                 Color.clear.frame(height: bottom)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: height, alignment: .top)
+            .senkoPanel(at: drawn, catching: catching) { sheet, drawn in
+                sheet.frame(height: max(drawn, least), alignment: .top)
+                    .frame(height: max(drawn, 0), alignment: .top)
+            }
             .background(SenkoColor.paper)
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: SenkoRadius.lg, topTrailingRadius: SenkoRadius.lg))
             .overlay(UnevenRoundedRectangle(topLeadingRadius: SenkoRadius.lg, topTrailingRadius: SenkoRadius.lg)
@@ -869,15 +876,25 @@ private struct EditorChatPanelBody: View {
         }
     }
 
-    private func drag(container: CGFloat, top: CGFloat, collapsed: CGFloat, rest: CGFloat, floor: CGFloat) -> some Gesture {
+    private func drag(container: CGFloat, top: CGFloat, collapsed: CGFloat, rest: CGFloat, floor: CGFloat,
+                      room: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
-            .onChanged { value in dragHeight = rest - value.translation.height }
+            .onChanged { value in
+                // SwiftUI does not report a cancelled drag: a gap kept from one must not reach this one.
+                if dragHeight == nil { catching.end() }
+                catching.follow(rest: rest, in: EditorChatSheetMetrics.dragRange(collapsedHeight: collapsed, room: room)) {
+                    dragHeight = rest + $0 - value.translation.height
+                }
+            }
             .onEnded { value in
-                let lifted = rest - value.translation.height
+                let lifted = rest + catching.end() - value.translation.height
                 let target = EditorChatSheetMetrics.snap(offsetHeight: lifted, velocity: value.velocity.height,
                                                          container: container, topInset: top, collapsedHeight: collapsed,
                                                          halfFloor: floor)
-                move(to: target)
+                withAnimation(reduceMotion ? nil : SenkoMotion.settle) {
+                    detent = target
+                    dragHeight = nil
+                }
             }
     }
 

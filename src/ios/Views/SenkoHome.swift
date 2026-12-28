@@ -1064,6 +1064,21 @@ enum SenkoHistoryLip {
     static let previewHeight: CGFloat = 20
 }
 
+/// Where a drag draws the lip, and where it comes to rest.
+enum HistoryLipRelease {
+    /// Whether a released lip opens. `translation` and `velocity` are positive downward, `progress` is 1 when open.
+    static func rest(progress: CGFloat, translation: CGFloat, velocity: CGFloat, travel: CGFloat) -> Bool {
+        // Measured up from closed: a tie goes to the lower stop, and exactly half way has to close.
+        SenkoSettle.target(position: progress * travel - translation, velocity: -velocity, stops: [0, travel]) > 0
+    }
+
+    /// The drawn distance below fully open. Above open the lip resists, but only as far as the part of the drawer
+    /// below the screen (`topGap`) reaches; below closed it stays: past either, it would leave the bottom edge.
+    static func offset(_ position: CGFloat, travel: CGFloat, topGap: CGFloat) -> CGFloat {
+        min(travel, max(-topGap, SenkoSettle.resisted(position, in: 0...travel)))
+    }
+}
+
 /// One persistent surface: its offset follows the drag continuously, then settles at an edge.
 struct SenkoHistoryDrawer<Content: View>: View {
     @Binding var isExpanded: Bool
@@ -1096,6 +1111,7 @@ struct SenkoHistoryDrawer<Content: View>: View {
     private var screenShaped: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     @State private var progress: CGFloat = 0
     @State private var dragOffset: CGFloat = 0
+    @State private var catching = SenkoPanelCatch()
 
     var body: some View {
         GeometryReader { geometry in
@@ -1113,8 +1129,9 @@ struct SenkoHistoryDrawer<Content: View>: View {
             let topGap: CGFloat = screenShaped ? (statusBar > 0 ? statusBar + 8 : 0) : 0
             let height = screenShaped ? geometry.size.height : max(geometry.size.height - 8, handleHeight + insets.bottom)
             let travel = max(height - topGap - handleHeight - insets.bottom, 1)
-            let offset = min(travel, max(0, (1 - progress) * travel + dragOffset))
-            let openness = 1 - offset / travel
+            let resting = (1 - progress) * travel
+            let offset = HistoryLipRelease.offset(resting + dragOffset, travel: travel, topGap: topGap)
+            let openness = 1 - max(0, offset) / travel
             ZStack(alignment: .bottom) {
                 VStack(spacing: 0) {
                     Button { isExpanded.toggle() } label: {
@@ -1145,11 +1162,12 @@ struct SenkoHistoryDrawer<Content: View>: View {
                     }
                     .buttonStyle(.plain)
                     .gesture(HistoryHandleGesture(onChanged: { translation in
-                        dragOffset = translation
+                        catching.follow(rest: resting, in: 0...travel) { dragOffset = $0 + translation }
                     }, onEnded: { translation, velocity, cancelled in
+                        let moved = catching.end() + translation
                         // A drag the system took over (go Home, switch apps) leaves the drawer where it was.
-                        let projected = (1 - progress) * travel + translation + velocity * 0.2
-                        let expand = cancelled ? isExpanded : projected < travel * 0.5
+                        let expand = HistoryLipRelease.rest(progress: progress, translation: cancelled ? 0 : moved,
+                                                            velocity: cancelled ? 0 : velocity, travel: travel)
                         if expand != isExpanded { isExpanded = expand }
                         else { settle() }
                     }))
@@ -1176,8 +1194,9 @@ struct SenkoHistoryDrawer<Content: View>: View {
                         .allowsHitTesting(openness > 0.01)
                         .accessibilityHidden(openness < 0.95)
                         .gesture(HistoryPullGesture(enabled: isExpanded, onChanged: { translation in
-                            dragOffset = max(0, translation)
+                            catching.follow(rest: resting, in: 0...travel) { dragOffset = $0 + max(0, translation) }
                         }, onEnded: { translation, velocity, cancelled in
+                            catching.end()
                             let projected = translation + velocity * 0.2
                             if !cancelled && projected > min(180, travel * 0.3) {
                                 isExpanded = false
@@ -1212,7 +1231,10 @@ struct SenkoHistoryDrawer<Content: View>: View {
                 }
                 // The slide is an offset, never a layout move: the shape is resolved on the laid-out frame (the whole
                 // screen), so its corners stay the display's wherever the drawer is.
-                .offset(y: topGap + offset)
+                .senkoPanel(at: offset, catching: catching) { drawer, drawn in
+                    // Never above the screen's top: the foot would leave the bottom edge.
+                    drawer.offset(y: max(0, topGap + drawn))
+                }
                 if insets.bottom > 0 && !screenShaped {
                     // Fixed under the handle, so the list never peeks below a collapsed drawer.
                     SenkoColor.paper

@@ -431,10 +431,22 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   0.2 s so that a hard flick does not carry it past its stop; past an end stop it follows the finger at
   `motion.drag.resistance`. **Token:** `motion.settle`.
 - **Reduce Motion:** it follows the finger and lands at once.
-- **iOS:** `SenkoSettle.target(position:velocity:stops:)`, `SenkoSettle.resisted(_:in:)` and
-  `SenkoSettle.animation(velocity:distance:reduceMotion:)` (the starting speed alone: `startVelocity(_:distance:)`). **Android:** `SenkoSettle.target(position, velocity, stops)`,
-  `SenkoSettle.resisted(position, min, max)` and `Animatable.senkoSettleTo(target, velocity, reduceMotion)`. Helper only;
-  not yet used by a component (iOS `DismissGesture` shares its projection time).
+- **Detents:** a panel with several resting heights may choose its stop by its own rule: the editor chat panel moves at
+  most one detent a flick (`EditorChatSheetMetrics.snap`). The release still uses the settle spring, and past the
+  shortest and tallest detent the panel still resists.
+- **Caught mid-flight:** a panel that can be caught while it settles starts its settle with no velocity, because a
+  spring that carries one jumps when it is interrupted. The drag takes the panel over where it is drawn and stops the
+  settle; the release is measured from there. On iOS keep a `SenkoPanelCatch`, draw the panel with
+  `.senkoPanel(at:catching:place:)`, and call `follow(rest:in:_:)` on every change and `end()` on release.
+- **At an edge:** where resisting would lift a panel off the edge it is attached to, or sink it past that edge, it stops
+  there instead. The History lip stops at closed, and resists above open only as far as its foot reaches below the screen.
+- **iOS:** `SenkoSettle.target(position:velocity:stops:)`, `SenkoSettle.resisted(_:in:)` (reversed by `unresisted(_:in:)`) and
+  `SenkoSettle.animation(velocity:distance:reduceMotion:)` (the starting speed alone: `startVelocity(_:distance:)`).
+  Used by the History lip and the editor chat panel, both with `SenkoMotion.settle`. The interrupted-task notice, the video
+  player and the image viewer return on the same spring when a pull does not dismiss them; `DismissGesture` shares its
+  projection time.
+- **Android:** `SenkoSettle.target(position, velocity, stops)`, `SenkoSettle.resisted(position, min, max)` and
+  `Animatable.senkoSettleTo(target, velocity, reduceMotion)`. Helper only; not yet used by a component.
 - **Before adopting it:** the range given to `resisted` must have min ≤ max; compute it so that a panel with no room to
   travel gives an empty range, not a reversed one. Start the spring through the helper, not at the raw release speed:
   the helper is what keeps a hard flick from passing the stop.
