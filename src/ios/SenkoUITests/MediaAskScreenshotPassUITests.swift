@@ -88,7 +88,7 @@ final class MediaAskScreenshotPassUITests: XCTestCase {
     private func selectImagesTool(_ name: String, in app: XCUIApplication) {
         let tool = app.buttons["images.tool.\(name)"]
         XCTAssertTrue(tool.waitForExistence(timeout: 10))
-        let strip = app.scrollViews["images.tools"]
+        let strip = app.descendants(matching: .any)["images.tools"].firstMatch
         XCTAssertTrue(strip.waitForExistence(timeout: 5))
         for _ in 0..<6 {
             if strip.frame.insetBy(dx: 8, dy: 0).contains(tool.frame) { break }

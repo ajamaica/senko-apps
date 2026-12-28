@@ -1,0 +1,374 @@
+import SwiftUI
+import UIKit
+import XCTest
+@testable import Senko
+
+/// Photos on the studio app shell (docs/design/senko-style.md, "Studio app shell"): what the editor puts in the shell's
+/// slots, and what a fold leaves alone.
+@MainActor
+final class ImagesShellTests: XCTestCase {
+    private var hosting: SlidesHosting?
+
+    override func setUp() async throws { try requireEnglishStrings() }
+
+    override func tearDown() async throws {
+        await hosting?.tearDown()
+        UserDefaults.standard.removeObject(forKey: "debug.hingePosture")
+    }
+
+    // MARK: The Project menu
+
+    func testMenuTilesAndOrder() async throws {
+        let model = try await imagesAskEditor(self)
+        var shared: [String] = []
+        let menu = model.shellMenu(actions(share: { shared.append($0) }))
+        XCTAssertEqual(menu.tiles, [.share, .export, .copy])
+        XCTAssertEqual(menu.sections, [.name, .actions, .app, .document])
+        XCTAssertEqual(menu.export.map(\.id), ["jpg", "webp", "tiff", "psd"])
+        menu.share?()
+        try await wait { shared.count == 1 }
+        for row in menu.export { row.action() }
+        try await wait { shared.count == 5 }
+        XCTAssertEqual(shared, ["png", "jpg", "webp", "tiff", "psd"], "Share is the everyday format, Export the others")
+        XCTAssertNotNil(menu.delete)
+        let info = try XCTUnwrap(menu.info)()
+        XCTAssertEqual(info.count, 3, "size, layers and file size")
+        XCTAssertEqual(info[0].value, "64 × 64 px")
+        XCTAssertEqual(info[1].value, "1")
+        XCTAssertNotEqual(info[2].value, "–", "the project is on disk")
+    }
+
+    /// The Image section: Image Size… with the size it has, then every image command, each running what it names.
+    func testImageSectionHasTheSizeAndTheImageCommands() async throws {
+        let model = try await imagesAskEditor(self, width: 64, height: 32)
+        var sizing = 0
+        let section = try XCTUnwrap(model.shellMenu(actions(imageSize: { sizing += 1 })).appSection)
+        let commands = ImagesCommand.supported.filter { $0.inspector == .image }
+        XCTAssertEqual(section.rows.map(\.id), ["images.menu.imageSize"] + commands.map { "images.menu.\($0.id)" })
+        XCTAssertEqual(section.rows[0].value, "64 × 32 px")
+        section.rows[0].action()
+        try await wait { sizing == 1 }
+        let turn = try XCTUnwrap(commands.first { $0.title == "Rotate 90° Clockwise" })
+        section.rows.first { $0.id == "images.menu.\(turn.id)" }?.action()
+        try await wait { model.snapshot.width == 32 && model.snapshot.height == 64 }
+    }
+
+    func testHistoryRowOnlyOffWide() async throws {
+        let model = try await imagesAskEditor(self)
+        for (mode, shows) in [(ImagesLayoutMode.compact, true), (.tabletop, true), (.wide, false)] {
+            model.layoutMode = mode
+            XCTAssertEqual(model.shellMenu(actions()).projectRows.map(\.id).contains("images.menu.history"), shows, "\(mode)")
+        }
+    }
+
+    func testSaveRowOnlyWhileUnsaved() async throws {
+        let model = try await imagesAskEditor(self)
+        XCTAssertTrue(model.snapshot.isSaved)
+        XCTAssertEqual(model.shellMenu(actions()).projectRows.map(\.id), ["images.menu.history"])
+        XCTAssertEqual(model.shellDocument.state, "Saved")
+        await model.run("layer.new.layer")
+        XCTAssertFalse(model.snapshot.isSaved)
+        XCTAssertEqual(model.shellDocument.state, "Editing…")
+        let save = try XCTUnwrap(model.shellMenu(actions()).projectRows.first { $0.id == "images.menu.save" })
+        save.action()
+        try await wait { model.snapshot.isSaved && !model.busy }
+        XCTAssertFalse(model.shellMenu(actions()).projectRows.contains { $0.id == "images.menu.save" })
+    }
+
+    /// The name field renames, and Copy says which copy it saved; the open image stays the open one.
+    func testMenuRenamesAndCopies() async throws {
+        let model = try await imagesAskEditor(self)
+        let updates = Task { await model.observe() }
+        defer { updates.cancel() }
+        let menu = model.shellMenu(actions())
+        menu.rename(" Harbor ")
+        try await wait { model.snapshot.title == "Harbor" }
+        XCTAssertEqual(model.shellDocument, ShellDocument(app: .photos, name: "Harbor", state: "Saved"))
+        await model.run("layer.new.layer")
+        let layers = model.askLayers.count, open = model.id
+        menu.copy?()
+        var copy: ImagesProjectID?
+        for _ in 0..<200 where copy == nil {
+            copy = try await model.coordinator.list().projects.first { $0.title == "Harbor copy" }?.id
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let copied = try await model.coordinator.inspect(XCTUnwrap(copy))
+        XCTAssertEqual(copied.flattenedLayers.count, layers, "the copy has the last change")
+        XCTAssertEqual(model.id, open)
+        XCTAssertEqual(model.snapshot.title, "Harbor")
+        XCTAssertNil(model.error)
+    }
+
+    /// While Ask Senko holds the image, a command that needs it doesn't run (a note says why) and Undo is off.
+    func testMenuWaitsForSenko() async throws {
+        let model = try await imagesAskEditor(self)
+        let holder = NSObject()
+        XCTAssertTrue(model.holdForAsk(holder))
+        var ran = 0
+        let menu = model.shellMenu(actions(share: { _ in ran += 1 }, imageSize: { ran += 1 }, delete: { ran += 1 }))
+        menu.share?()
+        menu.appSection?.rows[0].action()
+        menu.delete?()
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(ran, 0)
+        XCTAssertFalse(model.shellCommands(close: {}).canUndo)
+        model.releaseAsk(holder)
+        menu.share?()
+        try await wait { ran == 1 }
+    }
+
+    // MARK: The bar
+
+    func testCommandsFollowTheEditor() async throws {
+        let model = try await imagesAskEditor(self)
+        var closed = 0
+        XCTAssertFalse(model.shellCommands(close: {}).canUndo)
+        XCTAssertFalse(model.shellCommands(close: {}).canRedo)
+        await model.run("layer.new.layer")
+        let layers = model.askLayers.count
+        let commands = model.shellCommands(close: { closed += 1 })
+        XCTAssertTrue(commands.canUndo)
+        model.agentNotice = true
+        commands.undo()
+        try await wait { model.askLayers.count == layers - 1 && !model.busy }
+        XCTAssertFalse(model.agentNotice, "Undo puts the notice away")
+        XCTAssertTrue(model.shellCommands(close: {}).canRedo)
+        model.shellCommands(close: {}).redo()
+        try await wait { model.askLayers.count == layers && !model.busy }
+        commands.close()
+        XCTAssertEqual(closed, 1)
+        XCTAssertFalse(commands.askOpen || commands.askWorking)
+        model.askLoadVM = { _ in AIChatViewModel() }
+        commands.ask()
+        XCTAssertTrue(model.shellCommands(close: {}).askOpen)
+        model.minimizeAsk()
+        XCTAssertFalse(model.shellCommands(close: {}).askOpen)
+    }
+
+    func testSaveFailureIsAnErrorInTheTitle() async throws {
+        let model = try await imagesAskEditor(self)
+        model.saveFailed = true
+        XCTAssertEqual(model.shellDocument, ShellDocument(app: .photos, name: "Ask", state: "Not saved", stateIsError: true))
+    }
+
+    // MARK: Tools and panel
+
+    func testToolsKeepTheirIds() async throws {
+        let model = try await imagesAskEditor(self)
+        model.openTool(.paint)
+        for compact in [true, false] {
+            let tools = model.shellTools(compact: compact)
+            XCTAssertEqual(tools.map(\.id), ImagesTool.visible(compact: compact).map { "images.tool.\($0.id.rawValue)" })
+            XCTAssertEqual(tools.map(\.symbol), ImagesTool.visible(compact: compact).map(\.symbol))
+            XCTAssertEqual(tools.filter(\.selected).map(\.id), ["images.tool.paint"])
+        }
+        let brush = try XCTUnwrap(model.shellTools(compact: true).first(where: \.selected))
+        brush.action()
+        XCTAssertNil(model.selectedTool, "the open tool's tile puts it away")
+        model.shellTools(compact: true).first { $0.id == "images.tool.layers" }?.action()
+        XCTAssertEqual(model.selectedTool, .layers)
+    }
+
+    func testMoveAndCropAreContextBarsNotPanels() async throws {
+        let model = try await imagesAskEditor(self)
+        XCTAssertNil(model.shellPanel(room: .replacesWorkspace), "no tool, no panel")
+        for tool in ImagesTool.visible(compact: true) {
+            model.openTool(tool.id)
+            let panel = model.shellPanel(room: .fromStage(limit: 200))
+            if tool.id == .move || tool.id == .crop {
+                XCTAssertNil(panel, tool.id.rawValue)
+            } else {
+                XCTAssertEqual(panel?.id, "images.inspector.\(tool.id.rawValue)")
+                XCTAssertEqual(panel?.room, .fromStage(limit: 200))
+                panel?.close()
+                XCTAssertNil(model.selectedTool, "Close puts the tool away")
+            }
+        }
+    }
+
+    // MARK: The form
+
+    func testFormFollowsTheLayoutMode() {
+        let phone = ImagesShellLayout(size: CGSize(width: 390, height: 763), bottomInset: 34, crease: nil, accessibility: false)
+        XCTAssertEqual(phone.mode, .compact)
+        XCTAssertEqual(phone.form, .compact)
+        XCTAssertFalse(phone.keyboardUp)
+        let pad = ImagesShellLayout(size: CGSize(width: 1024, height: 700), bottomInset: 20, crease: nil, accessibility: false)
+        XCTAssertEqual(pad.form, .wide)
+        XCTAssertEqual(ImagesShellLayout(size: CGSize(width: 1024, height: 700), bottomInset: 20, crease: nil, accessibility: true).form, .compact)
+        // The bar is part of the shell now: the thresholds are still those of the editor under it.
+        XCTAssertEqual(ImagesShellLayout(size: CGSize(width: 800, height: 527), bottomInset: 0, crease: nil, accessibility: false).form, .compact)
+        XCTAssertEqual(ImagesShellLayout(size: CGSize(width: 800, height: 528), bottomInset: 0, crease: nil, accessibility: false).form, .wide)
+        // A keyboard never turns a wide window compact.
+        let typing = ImagesShellLayout(size: CGSize(width: 1024, height: 400), bottomInset: 320, crease: nil, accessibility: false)
+        XCTAssertEqual(typing.form, .wide)
+        XCTAssertTrue(typing.keyboardUp)
+    }
+
+    /// On a fold the stage ends at the crease. The keyboard over the flat half pushes that up until the flat half keeps 220.
+    func testTabletopGivesWayToTheKeyboard() {
+        let flat = ImagesShellLayout(size: CGSize(width: 951, height: 649), bottomInset: 20, crease: 334, accessibility: false)
+        XCTAssertEqual(flat.form, .tabletop(upper: 334, flatTop: 334))
+        XCTAssertEqual(flat.panelRoom(.paint), .replacesWorkspace, "the panel has the flat half to itself")
+        let typing = ImagesShellLayout(size: CGSize(width: 951, height: 369), bottomInset: 300, crease: 334, accessibility: false)
+        XCTAssertEqual(typing.form, .tabletop(upper: 149, flatTop: 149))
+        XCTAssertTrue(flat.showsCanvasBar(.layers))
+        XCTAssertFalse(typing.showsCanvasBar(.layers), "the canvas's bar leaves its room to the panel typed in")
+        XCTAssertEqual(typing.layersRowsMax, ImagesLayersPanel.rowHeight, "one row, so the field being typed in is in view")
+        let tall = ImagesShellLayout(size: CGSize(width: 951, height: 700), bottomInset: 300, crease: 334, accessibility: false)
+        XCTAssertEqual(tall.form, .tabletop(upper: 334, flatTop: 334), "room enough above the keyboard")
+    }
+
+    /// Today's limits, header included, and the canvas's 30 % whatever the panel asks for.
+    func testPanelLimits() {
+        for height in [300, 430, 620, 763, 1100] as [CGFloat] {
+            let layout = ImagesShellLayout(size: CGSize(width: 390, height: height), bottomInset: 0, crease: nil, accessibility: false)
+            let editor = height - ShellMetrics.bar
+            XCTAssertEqual(layout.panelRoom(.layers), .fromStage(limit: ImagesLayersPanel.phoneMaxHeight(editor: editor, strip: 64)))
+            XCTAssertEqual(layout.panelRoom(.paint),
+                           .fromStage(limit: ImagesLayersPanel.panelHeader + max(88, min(280, editor * 0.42 - 48))))
+            XCTAssertEqual(layout.stageMinHeight, editor * 0.3, accuracy: 0.01)
+        }
+    }
+
+    // MARK: The store
+
+    func testDuplicateLeavesTheOriginal() async throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        let store = ImagesStore(root: root), coordinator = ImagesCoordinator(store: store), owner = UUID()
+        let original = try await coordinator.create(title: "Harbor", width: 24, height: 16, owner: owner).version.project
+        try await coordinator.close(original, owner: owner)
+        let files = try Self.files(in: root)
+
+        let copy = try store.duplicate(original)
+        XCTAssertNotEqual(copy, original)
+        XCTAssertEqual(try store.load(copy).title, "Harbor copy")
+        XCTAssertEqual(try store.load(original).title, "Harbor")
+        let after = try Self.files(in: root)
+        for (name, bytes) in files { XCTAssertEqual(after[name], bytes, "\(name) is as it was") }
+        XCTAssertEqual(after.count, files.count * 2)
+        let opened = try await coordinator.open(copy, owner: owner)
+        XCTAssertEqual(opened.title, "Harbor copy")
+        XCTAssertEqual([opened.width, opened.height], [24, 16])
+        try await coordinator.close(copy, owner: owner)
+
+        // The longest name still takes " copy".
+        try await coordinator.rename(original, title: String(repeating: "a", count: 120))
+        let long = try store.load(store.duplicate(original)).title
+        XCTAssertEqual(long, String(repeating: "a", count: 115) + " copy")
+    }
+
+    private static func files(in root: URL) throws -> [String: Data] {
+        try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
+            .reduce(into: [:]) { $0[$1.lastPathComponent] = try Data(contentsOf: $1) }
+    }
+
+    // MARK: A fold
+
+    func testFoldKeepsTheToolAndZoom() async throws {
+        let model = try await imagesAskEditor(self)
+        let (hosting, window) = try await host(model)
+        model.openTool(.paint)
+        hosting.settle(window)
+        // After the brush's options have taken their room, which keeps the scale by changing the zoom.
+        model.zoom = 2
+        hosting.settle(window)
+        XCTAssertEqual(model.layoutMode, .compact)
+        XCTAssertNotNil(hosting.element("images.inspector.paint", in: window), "the Brush panel is open")
+        let canvas = try canvas(in: window)
+        for (mode, size) in Self.folds {
+            resize(window, to: size, hosting)
+            XCTAssertEqual(model.layoutMode, mode)
+            XCTAssertEqual(model.selectedTool, .paint, "\(mode)")
+            XCTAssertEqual(model.zoom, 2, accuracy: 0.001, "\(mode)")
+            XCTAssertTrue(try self.canvas(in: window) === canvas, "\(mode): the same canvas")
+            XCTAssertEqual(hosting.element("images.inspector.paint", in: window) != nil, mode != .wide, "\(mode)")
+            XCTAssertEqual(hosting.element("images.panel.tab.properties", in: window) != nil, mode == .wide, "\(mode)")
+            XCTAssertNotNil(hosting.element("images.panel.brush.mode", in: window), "\(mode): the brush's settings are open")
+        }
+    }
+
+    /// A layer's name being typed goes from the panel to the inspector and back with what was typed, and commits nothing.
+    func testFoldKeepsARenameInProgress() async throws {
+        let model = try await imagesAskEditor(self)
+        model.layerRenameGrace = .milliseconds(100)
+        let (hosting, window) = try await host(model)
+        model.openTool(.layers)
+        hosting.settle(window)
+        let layer = try XCTUnwrap(model.snapshot.document?.activeLayer), revision = model.snapshot.version.revision
+        var found: NSObject?
+        try await wait {
+            hosting.settle(window)
+            found = hosting.elements(in: window).first {
+                SlidesHosting.identifier($0) == "images.layers.row.\(layer)" && $0.isAccessibilityElement
+            }
+            return found != nil
+        }
+        let row = try XCTUnwrap(found)
+        XCTAssertTrue(row.accessibilityActivate())
+        hosting.settle(window)
+        let field = try textField(in: window)
+        field.selectAll(nil)
+        field.insertText("Sky")
+        for (mode, size) in Self.folds {
+            resize(window, to: size, hosting)
+            try await Task.sleep(for: .milliseconds(250))
+            hosting.settle(window)
+            XCTAssertEqual(model.layoutMode, mode)
+            XCTAssertEqual(model.selectedTool, .layers, "\(mode)")
+            XCTAssertNotNil(model.layerRename, "\(mode): still renaming")
+            XCTAssertEqual(try textField(in: window).text, "Sky", "\(mode)")
+            XCTAssertEqual(model.snapshot.version.revision, revision, "\(mode): nothing is committed")
+        }
+        model.cancelLayerRename()
+    }
+
+    /// Compact again last: a panel that had to wait for the inspector to go comes back too.
+    private static let folds: [(ImagesLayoutMode, CGSize)] = [
+        (.wide, CGSize(width: 800, height: 1100)), (.compact, CGSize(width: 390, height: 844)),
+        (.tabletop, CGSize(width: 951, height: 669)), (.compact, CGSize(width: 390, height: 844)),
+    ]
+
+    // MARK: Helpers
+
+    private func actions(share: @escaping (String) -> Void = { _ in }, imageSize: @escaping () -> Void = {},
+                         delete: @escaping () -> Void = {}) -> ImagesShellActions {
+        ImagesShellActions(share: share, imageSize: imageSize, history: {}, delete: delete)
+    }
+
+    private func wait(_ done: () -> Bool, line: UInt = #line) async throws {
+        for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertTrue(done(), "timed out", line: line)
+    }
+
+    /// The editor in a phone's window, half open: only a window with the inner display's room and shape has a crease.
+    private func host(_ model: ImagesEditorModel) async throws -> (SlidesHosting, UIWindow) {
+        UserDefaults.standard.set("partiallyOpen", forKey: "debug.hingePosture")
+        let hosting = SlidesHosting()
+        self.hosting = hosting
+        try await hosting.waitForScene()
+        let window = hosting.host(ImagesEditorView(model: model, sideRailOverride: false) {}, width: 390, height: 844, safeArea: false)
+        return (hosting, window)
+    }
+
+    private func resize(_ window: UIWindow, to size: CGSize, _ hosting: SlidesHosting) {
+        window.frame = CGRect(origin: .zero, size: size)
+        window.layoutIfNeeded()
+        hosting.settle(window, turns: 12)
+    }
+
+    private func canvas(in window: UIWindow) throws -> UIView {
+        try XCTUnwrap(views(ImagesCanvasTouchSurface.TouchView.self, in: window).first, "the canvas")
+    }
+
+    private func textField(in window: UIWindow) throws -> UITextField {
+        try XCTUnwrap(views(UITextField.self, in: window).first { $0.accessibilityIdentifier == "images.layers.rename" }
+                      ?? views(UITextField.self, in: window).first, "the layer's name field")
+    }
+
+    private func views<V: UIView>(_ type: V.Type, in view: UIView) -> [V] {
+        (view as? V).map { [$0] } ?? view.subviews.flatMap { views(type, in: $0) }
+    }
+}

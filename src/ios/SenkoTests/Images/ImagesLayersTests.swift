@@ -590,7 +590,7 @@ final class ImagesLayersTests: XCTestCase {
     /// window and still shows three rows; the canvas keeps the rest, never under 30% of the editor (a landscape phone, the
     /// keyboard up for Ask: there the rows give way). Android twin: phoneLayersPanelLeavesCanvasRoom.
     func testPhoneLayersPanelLeavesCanvasRoom() {
-        let strip: CGFloat = 72
+        let strip = StudioShellMetrics.strip
         // The editor's own height (the window less the status bar, navigation bar and home indicator) and, at worst, the
         // whole window.
         for editor: CGFloat in [844 - 47 - 44 - 34, 844] {

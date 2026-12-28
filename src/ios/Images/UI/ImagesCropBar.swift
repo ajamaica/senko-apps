@@ -6,7 +6,6 @@ import SwiftUI
 struct ImagesCropBar: View {
     @Bindable var model: ImagesEditorModel
     let compact: Bool
-    @Environment(\.displayScale) private var displayScale
 
     private var angle: Binding<Double> {
         Binding(get: { model.crop?.angle ?? 0 }, set: { model.setCropAngle(($0 * 10).rounded() / 10) })
@@ -15,11 +14,8 @@ struct ImagesCropBar: View {
     var body: some View {
         Group {
             if compact {
-                row
-                    .padding(.leading, SenkoSpace.s16).padding(.trailing, SenkoSpace.s8)
-                    .frame(minHeight: 56)
-                    .background(SenkoColor.surface)
-                    .overlay(alignment: .top) { SenkoColor.line.frame(height: 1 / displayScale) }
+                // Straighten's label and slider are taller than the bar's least.
+                SenkoStageBar { row.padding(.leading, SenkoSpace.s16).padding(.trailing, SenkoSpace.s8).padding(.vertical, SenkoSpace.s6) }
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     row

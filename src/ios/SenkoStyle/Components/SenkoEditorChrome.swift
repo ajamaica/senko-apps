@@ -224,10 +224,11 @@ struct SenkoPanelHeader<Tabs: View, Actions: View>: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: SenkoSpace.s12) {
+            HStack(spacing: SenkoSpace.s0) {
                 tabs().fixedSize()
-                Spacer(minLength: 0)
-                actions()
+                // One gap between the two, not one on each side of the spacer.
+                Spacer(minLength: SenkoSpace.s12)
+                HStack(spacing: SenkoSpace.s12) { actions() }
             }
             VStack(spacing: SenkoSpace.s10) {
                 HStack(spacing: SenkoSpace.s12) {

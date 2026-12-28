@@ -157,12 +157,15 @@ struct ImagesLayersPanel: View {
     /// The phone panel's share of the editor's height (P3's 55% left the canvas about 15%). Android twin:
     /// ImagesEditorLayout.PHONE_LAYERS_SHARE.
     static let phoneShare: CGFloat = 0.45
-    /// The phone panel around its rows: the tool header (56), Blend + Opacity (44), the hairline and toolbar (1 + 44), the
+    /// The studio shell's panel header on one line: its buttons and the space around them.
+    static let panelHeader = SenkoControl.hitArea + SenkoSpace.s8 * 2
+    /// The phone panel around its rows: the panel's header, Blend + Opacity (44), the hairline and toolbar (1 + 44), the
     /// three 4pt gaps between them and the scroll's 8pt bottom margin.
-    static let phoneChrome: CGFloat = 56 + 44 + 1 + 44 + 3 * 4 + 8
-    /// The Blend + Opacity line and the gap under it: where the rows begin in the panel.
-    static let blendLineHeight: CGFloat = 44 + 4
-    /// The least share of the editor the canvas (with the title row above it) keeps beside the phone panel.
+    static let phoneChrome: CGFloat = panelHeader + 44 + 1 + 44 + 3 * 4 + 8
+    /// The wide panel around its rows: its header (56), the Blend + Opacity line, the hairline and toolbar, the gaps
+    /// between them and the bottom margin.
+    static let wideChrome: CGFloat = 56 + 44 + 1 + 44 + 12 + 8
+    /// The least share of the editor the canvas keeps beside the phone panel.
     static let phoneMinCanvasShare: CGFloat = 0.3
     /// The phone panel's height cap (its header included) for an editor `editor` tall over a tool strip `strip` tall:
     /// 45% of the editor, or enough for three rows if that is more, but never so much that the canvas keeps less than

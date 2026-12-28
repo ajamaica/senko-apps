@@ -23,6 +23,7 @@ struct ImagesStore: Sendable {
     var trustedContainer: URL? = nil
     var fault: Fault = .none
     private static let maximumBytes = 128 * 1024 * 1024
+    private static let maximumTitle = 120
 
     static func applicationRoot() -> URL {
         let base = AIChatViewModel.senkoSharedPersistentDir
@@ -41,7 +42,7 @@ struct ImagesStore: Sendable {
 
     static func title(_ input: String) throws -> String {
         let title = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty, title.count <= 120,
+        guard !title.isEmpty, title.count <= maximumTitle,
               !title.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
             throw ImagesFailure.invalidName
         }
@@ -131,6 +132,14 @@ struct ImagesStore: Sendable {
         guard url.deletingLastPathComponent().standardizedFileURL == root.standardizedFileURL,
               url.pathExtension.lowercased() == "pcraft", let id = UUID(uuidString:url.deletingPathExtension().lastPathComponent) else { throw ImagesFailure.invalidPath }
         return ImagesProjectID(id)
+    }
+
+    /// A copy of the saved project under a new id, titled "‹title› copy". The original's files aren't touched.
+    @discardableResult func duplicate(_ id: ImagesProjectID) throws -> ImagesProjectID {
+        let original = try load(id), copy = ImagesProjectID(), suffix = " copy"
+        try write(Record(id: copy, title: Self.title(original.title.prefix(Self.maximumTitle - suffix.count) + suffix), modified: Date(),
+                         native: original.native, thumbnail: original.thumbnail))
+        return copy
     }
 
     func delete(_ id: ImagesProjectID) throws {

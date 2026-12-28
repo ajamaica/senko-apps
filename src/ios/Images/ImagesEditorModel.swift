@@ -115,7 +115,7 @@ final class ImagesEditorModel: Identifiable {
     /// The arrangement the editor shows (`ImagesLayout.mode` of its area). The view sets it; nothing else depends on
     /// it changing, so a fold, unfold or rotation keeps the tool, zoom, pan, an open transform and every sheet.
     var layoutMode: ImagesLayoutMode = .compact
-    /// The canvas's fit scale (image pixels to points at zoom 1), for the wide header's real zoom percentage.
+    /// The canvas's fit scale (image pixels to points at zoom 1), for the zoom as a percentage of actual pixels.
     var fitScale: CGFloat = 1
     var erasing = false
     /// The tool the Pencil's eraser switch left, to go back to.
@@ -136,7 +136,7 @@ final class ImagesEditorModel: Identifiable {
     var commandSearch = ""
     var selectedCommand: ImagesRegisteredCommand?
     var agentNotice = false
-    /// The last save failed; the header says "Not saved" until a save succeeds.
+    /// The last save failed; the title says "Not saved" until a save succeeds.
     var saveFailed = false
     static let agentNoticeSeconds: Duration = .seconds(6)
     /// How long after the last finished edit the editor saves by itself, as Android and Office do.
@@ -756,7 +756,7 @@ extension ImagesEditorModel {
     }
 
     /// Opens Ask Senko's panel on the open image. `withSelection` puts the image's selection on its chip when there is one:
-    /// the canvas menu, the Move bar and (P4 Task 5 ruling) the header all pass true, so a selection is what Senko works
+    /// the canvas menu, the Move bar and (P4 Task 5 ruling) the bar all pass true, so a selection is what Senko works
     /// on unless the chip is removed. The chip is for the next message: a message still running keeps the one it was sent
     /// with. A layer name being typed is applied first, so the keyboard moves cleanly to the panel's field; a pending
     /// transform or crop frame is left to Senko's first change (`prepareForAsk`). One host and one chat per open image.

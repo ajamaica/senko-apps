@@ -8,18 +8,13 @@ import SwiftUI
 struct ImagesMoveBar: View {
     @Bindable var model: ImagesEditorModel
     let compact: Bool
-    @Environment(\.displayScale) private var displayScale
 
     private var layer: ImagesDocument.Layer? { model.snapshot.document?.active }
 
     var body: some View {
         Group {
             if compact {
-                row
-                    .padding(.leading, 16).padding(.trailing, 8)
-                    .frame(minHeight: 56)
-                    .background(SenkoColor.surface)
-                    .overlay(alignment: .top) { SenkoColor.line.frame(height: 1 / displayScale) }
+                SenkoStageBar { row.padding(.leading, SenkoSpace.s16).padding(.trailing, SenkoSpace.s8) }
             } else {
                 VStack(alignment: .leading, spacing: 12) {
                     row

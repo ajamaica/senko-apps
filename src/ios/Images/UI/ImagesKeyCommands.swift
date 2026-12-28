@@ -145,7 +145,7 @@ extension ImagesEditorModel {
         }
     }
 
-    /// The engine edits a shortcut runs, as the header's Undo / Redo and the canvas menu run them.
+    /// The engine edits a shortcut runs, as the bar's Undo / Redo and the canvas menu run them.
     func runShortcut(_ action: ImagesShortcutAction) async {
         switch action {
         case .undo: agentNotice = false; await apply(.undo)
