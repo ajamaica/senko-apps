@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.size
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.theme.SenkoOpacity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -80,10 +81,8 @@ import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.ui.components.SenkoIconTone
-import com.usesenko.app.ui.components.SenkoPassingNoteHost
 import com.usesenko.app.ui.components.SenkoSheetScaffold
 import com.usesenko.app.ui.components.SenkoSpinner
-import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
 import com.usesenko.app.ui.components.senkoCard
 import com.usesenko.app.ui.direction.ReadsInOwnDirection
 import com.usesenko.app.ui.theme.SenkoBorder
@@ -323,7 +322,7 @@ internal fun PeopleChatInviteSheet(chatId: String, store: PeopleChatStore, onDis
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by store.state.collectAsState()
-    val notes = rememberSenkoPassingNoteState()
+    val copied = rememberSenkoConfirmation(stringResource(R.string.image_copied_toast))
     // Seconds an earlier link (made before this sheet, so it cannot be shown again) still works; null while asking.
     var earlier by remember { mutableStateOf<Int?>(null) }
     var working by remember { mutableStateOf(false) }
@@ -369,9 +368,9 @@ internal fun PeopleChatInviteSheet(chatId: String, store: PeopleChatStore, onDis
                         onClick = {
                             (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                                 .setPrimaryClip(ClipData.newPlainText(context.getString(R.string.people_chat_invitation_link), invite.url))
-                            notes.show(context.getString(R.string.people_chat_link_copied), Icons.Outlined.ContentCopy)
+                            copied.confirm()
                         },
-                        kind = SenkoActionKind.Secondary, fillWidth = true,
+                        kind = SenkoActionKind.Secondary, fillWidth = true, confirmation = copied,
                     )
                 } else SenkoActionButton(
                     stringResource(R.string.people_chat_make_link), Icons.Outlined.AddLink, ::make,
@@ -406,7 +405,6 @@ internal fun PeopleChatInviteSheet(chatId: String, store: PeopleChatStore, onDis
             else -> Box(Modifier.fillMaxWidth().heightIn(min = SenkoControl.hitArea * 2), contentAlignment = Alignment.Center) { SenkoSpinner() }
         }
         error?.let { SheetNote(it, error = true) }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SenkoPassingNoteHost(notes) }
     }
 }
 

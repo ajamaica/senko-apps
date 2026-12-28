@@ -36,7 +36,6 @@
     <string name="people_chat_share_link">Bağlantıyı paylaş</string>
     <string name="people_chat_share_message">Senko\'daki grup sohbetime katıl. Bağlantı 24 saat geçerli.</string>
     <string name="people_chat_copy_link">Bağlantıyı kopyala</string>
-    <string name="people_chat_link_copied">Bağlantı kopyalandı</string>
     <string name="people_chat_earlier_link">Daha önce oluşturulan bir bağlantı %1$s daha geçerli. Bağlantılar tekrar gösterilemez ve yeni bağlantı öncekini geçersiz kılar.</string>
     <string name="people_chat_make_link_body">Bir bağlantı oluşturup burada olmasını istediğiniz kişilere gönderin. 24 saat geçerlidir.</string>
     <string name="people_chat_make_link">Bağlantı oluştur</string>

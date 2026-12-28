@@ -158,7 +158,7 @@ class CodeDeviceKeyDeviceTest {
             AppLogger.info("T7b", "probe-$tag")
             val store = BuildMachineStore(File(base, "machines"))
             val model = BuildMachinesModel(store, CodeBuildMachineEngine({ true }), ensureKey = { key.ensure() }, comment = "senko-test",
-                copy = { copied += it })
+                copy = { copied.add(it) })
             runBlocking { model.load() }
             val ready = model.key.value as BuildMachinesModel.KeyState.Ready
             val blob = byteArrayOf(0, 0, 0, 11) + "ssh-ed25519".toByteArray() + byteArrayOf(0, 0, 0, 32) + PUBLIC_KEY

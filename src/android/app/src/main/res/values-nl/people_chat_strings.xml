@@ -36,7 +36,6 @@
     <string name="people_chat_share_link">Deel link</string>
     <string name="people_chat_share_message">Doe mee aan mijn groepschat in Senko. De link werkt 24 uur.</string>
     <string name="people_chat_copy_link">Kopieer link</string>
-    <string name="people_chat_link_copied">Link gekopieerd</string>
     <string name="people_chat_earlier_link">Een eerder gemaakte link werkt nog %1$s. Links kunnen niet opnieuw worden getoond, en met een nieuwe link vervalt de vorige.</string>
     <string name="people_chat_make_link_body">Maak een link en stuur die naar de mensen die je hier wilt hebben. De link werkt 24 uur.</string>
     <string name="people_chat_make_link">Maak een link</string>

@@ -96,6 +96,8 @@ fun sensitiveClip(text: String): ClipData = ClipData.newPlainText("", text).appl
 }
 
 /** Copies [text] as a [sensitiveClip]: for anything that holds or may hold a secret. */
-fun Context.copySensitive(text: String) {
-    getSystemService(ClipboardManager::class.java)?.setPrimaryClip(sensitiveClip(text))
+fun Context.copySensitive(text: String): Boolean {
+    val clipboard = getSystemService(ClipboardManager::class.java) ?: return false
+    clipboard.setPrimaryClip(sensitiveClip(text))
+    return true
 }

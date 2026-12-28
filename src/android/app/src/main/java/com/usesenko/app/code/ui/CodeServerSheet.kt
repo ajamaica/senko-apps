@@ -65,6 +65,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
 import com.usesenko.app.ui.components.SenkoChip
+import com.usesenko.app.ui.components.SenkoConfirmationState
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoIconSize
@@ -136,9 +138,15 @@ enum class CodeServerAction(val tag: String, val label: Int, val icon: ImageVect
 /** A language-server button in the cards' style: icon and label, at least 48 dp high. */
 @Composable
 // style: exception (Style composition: composes SenkoActionButton with the action's icon, label and tag; draws no control look of its own)
-fun CodeServerButton(action: CodeServerAction, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+fun CodeServerButton(
+    action: CodeServerAction,
+    primary: Boolean = false,
+    enabled: Boolean = true,
+    confirmation: SenkoConfirmationState? = null,
+    onClick: () -> Unit,
+) {
     SenkoActionButton(stringResource(action.label), action.icon, onClick, kind = if (primary) SenkoActionKind.Primary else SenkoActionKind.Secondary,
-        enabled = enabled, singleLine = true, modifier = Modifier.testTag(action.tag))
+        enabled = enabled, singleLine = true, modifier = Modifier.testTag(action.tag), confirmation = confirmation)
 }
 
 /**
@@ -405,8 +413,13 @@ private fun LogView(text: String, context: Context) {
         }
         CodeCardButtonRow {
             // Copy only: the text is never opened, followed or handed on.
-            CodeServerButton(CodeServerAction.COPY_LOG, enabled = text.isNotEmpty()) {
-                (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)?.setPrimaryClip(ClipData.newPlainText("log", text)) // l10n-ok: a clip label no one sees
+            val copied = rememberSenkoConfirmation(stringResource(R.string.image_copied_toast))
+            CodeServerButton(CodeServerAction.COPY_LOG, enabled = text.isNotEmpty(), confirmation = copied) {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("log", text)) // l10n-ok: a clip label no one sees
+                    copied.confirm()
+                }
             }
         }
     }

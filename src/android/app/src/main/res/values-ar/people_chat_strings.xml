@@ -48,7 +48,6 @@
     <string name="people_chat_share_link">مشاركة الرابط</string>
     <string name="people_chat_share_message">انضم إلى محادثتي الجماعية في Senko. الرابط صالح لمدة 24 ساعة.</string>
     <string name="people_chat_copy_link">نسخ الرابط</string>
-    <string name="people_chat_link_copied">تم نسخ الرابط</string>
     <string name="people_chat_earlier_link">هناك رابط أُنشئ سابقًا وما زال صالحًا لمدة %1$s. لا يمكن عرض الروابط مرة أخرى، وإنشاء رابط جديد يوقف الرابط السابق.</string>
     <string name="people_chat_make_link_body">أنشئ رابطًا وأرسله إلى من تريدهم هنا. يبقى صالحًا لمدة 24 ساعة.</string>
     <string name="people_chat_make_link">إنشاء رابط</string>

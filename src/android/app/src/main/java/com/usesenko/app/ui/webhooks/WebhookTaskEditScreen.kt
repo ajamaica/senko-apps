@@ -61,8 +61,8 @@ import com.usesenko.app.ui.components.SenkoDialog
 import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.components.SenkoSpinner
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.scheduled.FormSection
-import com.usesenko.app.ui.settings.kit.LocalSettingsNotes
 import com.usesenko.app.ui.settings.kit.SettingsGroup
 import com.usesenko.app.ui.settings.kit.SettingsItem
 import com.usesenko.app.ui.settings.kit.SettingsPage
@@ -210,9 +210,8 @@ private fun FieldColumn(content: @Composable ColumnScope.() -> Unit) = Column(
 )
 
 @Composable
-private fun UrlSection(model: WebhookTasksViewModel, task: WebhookTask?, busy: Boolean, onPlans: () -> Unit) {
+internal fun UrlSection(model: WebhookTasksViewModel, task: WebhookTask?, busy: Boolean, onPlans: () -> Unit) {
     val context = LocalContext.current
-    val notes = LocalSettingsNotes.current
     val access by model.access.collectAsState()
     val gone by model.gone.collectAsState()
     val readable by model.readable.collectAsState()
@@ -241,15 +240,15 @@ private fun UrlSection(model: WebhookTasksViewModel, task: WebhookTask?, busy: B
             else -> {
                 if (shown) {
                     UrlText(task.url)
-                    val copied = stringResource(R.string.image_copied_toast)
+                    val copied = rememberSenkoConfirmation(stringResource(R.string.image_copied_toast))
                     SenkoActionButton(
                         stringResource(R.string.webhook_copy_url), Icons.Outlined.ContentCopy,
                         {
                             // The address is all it takes to post to the webhook.
-                            context.copySensitive(task.url)
-                            notes.show(copied, Icons.Default.Check)
+                            if (context.copySensitive(task.url)) copied.confirm()
                         },
                         kind = SenkoActionKind.Secondary, fillWidth = true, modifier = Modifier.fillMaxWidth(),
+                        confirmation = copied,
                     )
                 }
                 SenkoActionButton(

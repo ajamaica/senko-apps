@@ -39,7 +39,6 @@
     <string name="people_chat_share_link">Partajează linkul</string>
     <string name="people_chat_share_message">Intră în chatul meu de grup din Senko. Linkul funcționează 24 de ore.</string>
     <string name="people_chat_copy_link">Copiază linkul</string>
-    <string name="people_chat_link_copied">Link copiat</string>
     <string name="people_chat_earlier_link">Un link creat mai devreme mai funcționează %1$s. Linkurile nu pot fi afișate din nou, iar un link nou îl dezactivează pe cel vechi.</string>
     <string name="people_chat_make_link_body">Creează un link și trimite-l persoanelor pe care le vrei aici. Funcționează 24 de ore.</string>
     <string name="people_chat_make_link">Creează un link</string>

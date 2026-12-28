@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.settings
 
+import androidx.compose.runtime.key
+import com.usesenko.app.ui.components.SenkoConfirmationState
 import com.usesenko.app.ui.components.SenkoIconTone
 import com.usesenko.app.ui.components.SenkoIconButton
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +42,7 @@ import com.usesenko.app.R
 import com.usesenko.app.data.EnvVarPrivacyStore
 import com.usesenko.app.data.repository.EnvVarRepository
 import com.usesenko.app.deeplink.DeepLinkCoordinator
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.settings.kit.SecretFieldRow
 import com.usesenko.app.ui.components.SenkoSectionEmpty
 import com.usesenko.app.ui.settings.kit.SettingsGroup
@@ -75,8 +78,15 @@ private sealed interface EnvVarPresentation {
 
 /** An icon-only action in a variable row; ember, or error when destructive. */
 @Composable
-private fun RowAction(icon: ImageVector, label: String, onClick: () -> Unit, destructive: Boolean = false) {
-    SenkoIconButton(icon, label, onClick, selected = null, tone = if (destructive) SenkoIconTone.Error else SenkoIconTone.Ember)
+private fun RowAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    destructive: Boolean = false,
+    confirmation: SenkoConfirmationState? = null,
+) {
+    SenkoIconButton(icon, label, onClick, selected = null, tone = if (destructive) SenkoIconTone.Error else SenkoIconTone.Ember,
+        confirmation = confirmation)
 }
 
 /** Page-owned transient state. Reveals deliberately follow names, including reused names. */
@@ -169,9 +179,12 @@ private fun EnvironmentEntryRow(
     revealed: Boolean,
     edit: () -> Unit,
     reveal: () -> Unit,
-    copy: () -> Unit,
+    copy: () -> Boolean,
     delete: () -> Unit,
 ) {
+    // The word stays with its own row when another is deleted.
+    val word = stringResource(R.string.image_copied_toast)
+    val copied = key(entry.id) { rememberSenkoConfirmation(word) }
     val displayedValue = if (revealed) value else MASKED_VALUE
     val description = if (entry.note.isBlank()) displayedValue else "$displayedValue\n${entry.note}"
     SettingsItem(userContent = true, title = entry.key, subtitle = description, onClick = edit, trailing = {
@@ -181,7 +194,8 @@ private fun EnvironmentEntryRow(
                 label = stringResource(if (revealed) R.string.env_var_hide_value else R.string.env_var_show_value),
                 icon = if (revealed) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
             )
-            RowAction(Icons.Outlined.ContentCopy, stringResource(R.string.common_copy), copy)
+            RowAction(Icons.Outlined.ContentCopy, stringResource(R.string.common_copy), { if (copy()) copied.confirm() },
+                confirmation = copied)
             RowAction(Icons.Outlined.Delete, stringResource(R.string.common_delete), delete, destructive = true)
         }
     })

@@ -33,7 +33,6 @@
     <string name="people_chat_share_link">แชร์ลิงก์</string>
     <string name="people_chat_share_message">มาเข้าร่วมแชตกลุ่มของฉันใน Senko ลิงก์ใช้ได้ 24 ชั่วโมง</string>
     <string name="people_chat_copy_link">คัดลอกลิงก์</string>
-    <string name="people_chat_link_copied">คัดลอกลิงก์แล้ว</string>
     <string name="people_chat_earlier_link">ลิงก์ที่สร้างไว้ก่อนหน้านี้ยังใช้ได้อีก %1$s ลิงก์ไม่สามารถแสดงซ้ำได้ และลิงก์ใหม่จะทำให้ลิงก์เดิมใช้ไม่ได้</string>
     <string name="people_chat_make_link_body">สร้างลิงก์แล้วส่งให้คนที่คุณอยากให้มาอยู่ที่นี่ ลิงก์ใช้ได้ 24 ชั่วโมง</string>
     <string name="people_chat_make_link">สร้างลิงก์</string>

@@ -36,7 +36,6 @@
     <string name="people_chat_share_link">Compartir enlace</string>
     <string name="people_chat_share_message">Únete a mi chat de grupo en Senko. El enlace funciona durante 24 horas.</string>
     <string name="people_chat_copy_link">Copiar enlace</string>
-    <string name="people_chat_link_copied">Enlace copiado</string>
     <string name="people_chat_earlier_link">Un enlace creado antes sigue funcionando durante %1$s más. Los enlaces no se pueden volver a mostrar, y un enlace nuevo anula el anterior.</string>
     <string name="people_chat_make_link_body">Crea un enlace y envíalo a quienes quieras tener aquí. Funciona durante 24 horas.</string>
     <string name="people_chat_make_link">Crear enlace</string>

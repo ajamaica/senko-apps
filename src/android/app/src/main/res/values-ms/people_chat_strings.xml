@@ -33,7 +33,6 @@
     <string name="people_chat_share_link">Kongsi pautan</string>
     <string name="people_chat_share_message">Sertai sembang kumpulan saya di Senko. Pautan sah selama 24 jam.</string>
     <string name="people_chat_copy_link">Salin pautan</string>
-    <string name="people_chat_link_copied">Pautan disalin</string>
     <string name="people_chat_earlier_link">Pautan yang dibuat sebelum ini masih sah selama %1$s lagi. Pautan tidak boleh ditunjukkan semula, dan pautan baharu menghentikan pautan sebelumnya.</string>
     <string name="people_chat_make_link_body">Buat pautan dan hantar kepada orang yang anda mahu di sini. Pautan sah selama 24 jam.</string>
     <string name="people_chat_make_link">Buat pautan</string>

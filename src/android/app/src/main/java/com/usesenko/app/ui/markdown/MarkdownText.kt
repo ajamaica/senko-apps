@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.usesenko.app.R
 import com.usesenko.app.ui.browser.BrowserExternalSchemeHandler
 import com.usesenko.app.ui.chat.text.MarkdownColors
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.markdown.MarkdownParser.Block
 import com.usesenko.app.ui.theme.SenkoIconSize
 
@@ -183,6 +184,7 @@ private fun PreviewTableRow(cells: List<String>, alignments: List<MarkdownParser
 @Composable
 private fun PreviewCode(block: Block.CodeBlock) {
     val context = LocalContext.current
+    val copied = rememberSenkoConfirmation(stringResource(R.string.image_copied_toast))
     // style: exception (Markdown and code: a fenced code block)
     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
         Column(Modifier.fillMaxWidth()) {
@@ -192,7 +194,8 @@ private fun PreviewCode(block: Block.CodeBlock) {
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.labelSmall,
                 )
-                SenkoIconButton(Icons.Default.ContentCopy, stringResource(R.string.markdown_copy_code), onClick = { copyCode(context, block.code) }, selected = null)
+                SenkoIconButton(Icons.Default.ContentCopy, stringResource(R.string.markdown_copy_code), onClick = { copyCode(context, block.code); copied.confirm() }, selected = null,
+                    confirmation = copied)
             }
             Text(
                 text = block.code,
