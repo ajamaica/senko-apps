@@ -196,7 +196,7 @@ fun FileBrowserScreen(viewModel: FileBrowserViewModel, onBack: () -> Unit, onPre
                     state.isEmpty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         SenkoSectionEmpty(stringResource(R.string.filebrowser_empty_folder), icon = Icons.Default.Folder)
                     }
-                    else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(0.dp)) {
+                    else -> key(state.listing) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(0.dp)) {
                         items(state.items, key = { it.file.absolutePath }) { item ->
                             Column(Modifier.senkoItemMotion(this)) {
                                 BrowserFileRow(item, state.currentLinuxPath, selecting, item.file.absolutePath in selected, actionsEnabled,
@@ -213,7 +213,7 @@ fun FileBrowserScreen(viewModel: FileBrowserViewModel, onBack: () -> Unit, onPre
                                 HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = SenkoBorder.hairline, color = MaterialTheme.colorScheme.outlineVariant)
                             }
                         }
-                    }
+                    } }
                 }
             } }
         }

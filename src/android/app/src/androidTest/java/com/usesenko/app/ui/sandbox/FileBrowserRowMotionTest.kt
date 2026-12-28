@@ -31,6 +31,28 @@ class FileBrowserRowMotionTest {
 
     private fun top(name: String) = compose.onNodeWithText(name).fetchSemanticsNode().positionInRoot.y
 
+    /** A list longer than the screen keeps its first row by key, so a file sorting above it must not land out of sight. */
+    @Test fun aPastedFileThatSortsFirstIsDisplayed() = files { model, _ ->
+        val source = File(compose.activity.cacheDir, "row-motion-source-${UUID.randomUUID()}").apply { mkdirs() }
+        val root = model.uiState.value.items.first().file.parentFile!!
+        try {
+            (10..49).forEach { File(root, "file$it").writeText("x") }
+            val pasted = File(source, "aaa").apply { writeText("x") }
+            compose.mainClock.autoAdvance = true
+            compose.runOnUiThread { model.setShowHidden(false) }
+            compose.waitUntil(10_000) { !model.uiState.value.isLoading && model.uiState.value.items.size == 43 }
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            compose.runOnUiThread { model.prepareTransfer(listOf(FileItem.from(pasted)!!), false); model.pasteTransfer() }
+            compose.waitUntil(10_000) { !model.uiState.value.isLoading && model.uiState.value.items.size == 44 }
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            compose.onNodeWithText("aaa").assertIsDisplayed()
+        } finally {
+            source.deleteRecursively()
+        }
+    }
+
     private fun files(reduceMotion: Boolean = false, check: (FileBrowserViewModel, () -> Boolean) -> Unit) {
         val root = File(compose.activity.cacheDir, "row-motion-${UUID.randomUUID()}").apply { mkdirs() }
         listOf("alpha", "beta", "gamma").forEach { File(root, it).writeText(it) }
