@@ -93,7 +93,6 @@ struct VideosEditor: View {
                     // The keyboard seam: the shell loses that height, as under a real keyboard.
                     .padding(.bottom, fakeKeyboard)
                     .overlay(alignment: .bottomTrailing) { if VideoTimelineStateProbe.enabled { VideoTimelineStateProbe(model: model) } }
-                    .overlay(alignment: .topTrailing) { debugToggles.padding(.top, ShellMetrics.bar) }
                     #endif
                     .onChange(of: layout.mode, initial: true) { _, value in model.layoutMode = value }
                     .onChange(of: layout.sheetHeight, initial: true) { _, value in tabletopSheetHeight = value }
@@ -108,6 +107,10 @@ struct VideosEditor: View {
             .padding(.trailing, askSideWidth)
             askPanel
         }
+        #if DEBUG
+        // Over Ask Senko's sheet, which fills the screen while it is typed in.
+        .overlay(alignment: .topTrailing) { debugToggles.padding(.top, ShellMetrics.bar).padding(.trailing, askSideWidth) }
+        #endif
         .onPreferenceChange(EditorChatCollapsedTopKey.self) { askCollapsedTop = $0 }
         .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: model.askOpen)
         // The hardware keyboard's host (VideoKeyCommands.swift): behind every arrangement, so a mode change keeps it.
@@ -222,7 +225,8 @@ struct VideosEditor: View {
         timeline(wide: mode == .wide, clipActions: mode == .wide || mode == .landscape, scrollsTracks: true)
             .padding(.horizontal, SenkoSpace.s8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(SenkoColor.raised.opacity(0.45))
+            // Down to the screen's bottom edge, never under the side rail, whose touches it would take.
+            .background(SenkoColor.raised.opacity(0.45), ignoresSafeAreaEdges: .bottom)
             .accessibilityElement(children: .contain).accessibilityIdentifier("videos.timeline.panel")
     }
     /// `wide`: its toolbar has "+ Media" (the other forms have the Media tool) and the zoom slider; `clipActions`: the

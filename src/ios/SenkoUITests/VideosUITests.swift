@@ -573,11 +573,13 @@ final class VideosUITests: XCTestCase {
         field.typeText("!")
         let typed = field.value as? String ?? ""
         XCTAssertTrue(typed.contains("!"), typed)
-        // The strip waits while the debounced text is on its way (XCUITest is slower than the 0.4 s debounce; the race
-        // inside it is VideoTitleTests.testSplitAfterTypingWritesTextFirst and the FilmCraft test beside it).
-        let split = app.buttons["videos.tool.split"]
-        XCTAssertTrue(waitFor(10) { split.isEnabled })
-        // By coordinate: XCUITest's element tap does not reach the strip while the keyboard is up.
+        // The strip is away while the keyboard is up; the clip's bar is there, and waits while the debounced text is on its
+        // way (XCUITest is slower than the 0.4 s debounce; the race inside it is
+        // VideoTitleTests.testSplitAfterTypingWritesTextFirst and the FilmCraft test beside it).
+        XCTAssertFalse(app.buttons["videos.tool.split"].exists)
+        let split = app.buttons["videos.context.split"]
+        XCTAssertTrue(waitFor(10) { split.exists && split.isEnabled })
+        // By coordinate: XCUITest's element tap does not reach the bar while the keyboard is up.
         split.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // Two title tiles on V2 now (a tile keeps the name the title was made with).
         let halves = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label BEGINSWITH %@",
@@ -1209,6 +1211,15 @@ final class VideosUITests: XCTestCase {
         app.buttons[id].tap()
     }
 
+    /// Drags a list up by its leading margin: over a row the drag may start on a control (a menu), which doesn't scroll.
+    @MainActor
+    private func dragUp(_ list: XCUIElement) {
+        func margin(_ dy: CGFloat) -> XCUICoordinate {
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: dy)).withOffset(CGVector(dx: 8, dy: 0))
+        }
+        margin(0.85).press(forDuration: 0.1, thenDragTo: margin(0.3), withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+
     /// Taps the DEBUG layout toggle: the editor's, or the form sheet's when the sheet covers it.
     @MainActor
     private func toggleLayout(_ app: XCUIApplication) {
@@ -1485,12 +1496,10 @@ final class VideosUITests: XCTestCase {
         // The tools' own list: the one inside the inspector's frame.
         let list = inspector.collectionViews.allElementsBoundByIndex.first { inspector.frame.contains($0.frame.center) }
         XCTAssertNotNil(list)
-        // A row at a time (a swipe's momentum carries the short list past the row), dragged on the rows' leading side:
-        // at the list's centre the drag starts on the Working space menu and does not scroll.
+        // A row at a time (a swipe's momentum carries the short list past the row).
         for _ in 0..<30 where !(all.exists && all.isHittable) {
             guard let list else { break }
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.85))
-                .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            dragUp(list)
         }
         XCTAssertTrue(all.exists, "All editing commands")
         all.tap()
@@ -1530,8 +1539,7 @@ final class VideosUITests: XCTestCase {
                 let list = inspector.exists ? inspector.collectionViews.allElementsBoundByIndex.first(where: { inspector.frame.contains($0.frame.center) })
                     : app.collectionViews.allElementsBoundByIndex.last(where: { $0.isHittable })
                 guard let list else { break }
-                list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.85))
-                    .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.3)
+                dragUp(list)
             }
             XCTAssertTrue(element.exists, "\(element)")
         }
@@ -1681,8 +1689,7 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(list.waitForExistence(timeout: 10), "Properties returns to the clip")
         let controls = app.buttons["Effect controls"]
         for _ in 0..<12 where !(controls.exists && controls.isHittable) {
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.85))
-                .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.3)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            dragUp(list)
         }
         XCTAssertTrue(controls.exists && controls.isHittable, "Effect controls")
         controls.tap()
@@ -1894,9 +1901,10 @@ final class VideosUITests: XCTestCase {
         let any = app.descendants(matching: .any), monitor = any["videos.monitor"].frame
         XCTAssertTrue(monitor.contains(field.frame.center), "field \(field.frame) on the monitor \(monitor)")
         XCTAssertLessThanOrEqual(monitor.maxY, crease - 8 + 0.5, "monitor \(monitor) crease \(crease)")
-        for flat in [any["videos.tools"].frame, app.buttons["videos.transport.play"].frame] {
+        for flat in [any["videos.timeline.panel"].frame, app.buttons["videos.transport.play"].frame] {
             XCTAssertGreaterThanOrEqual(flat.minY, monitor.maxY, "\(flat) stays below the monitor \(monitor)")
         }
+        XCTAssertFalse(any["videos.tools"].exists, "the strip gives the keyboard its room")
         snap(app, "v4-tabletop-typing")
     }
 

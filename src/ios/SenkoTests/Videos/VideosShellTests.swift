@@ -480,6 +480,27 @@ final class VideosShellTests: XCTestCase {
         XCTAssertFalse(isOn("videos.ask", in: window))
     }
 
+    /// Folded beside the Duo's rail: neither the timeline nor Ask Senko's sheet reaches under it, where the shell's ✕ is.
+    /// (A surface that does takes the rail's touches, though its paint is clipped away.)
+    func testNothingTakesTheRailsTouches() async throws {
+        let model = try await videosAskEditor(self)
+        UserDefaults.standard.set("partiallyOpen", forKey: "debug.hingePosture")
+        let hosting = SlidesHosting()
+        self.hosting = hosting
+        try await hosting.waitForScene()
+        let size = CGSize(width: 466, height: 678), edge = size.width - 84
+        let window = hosting.host(VideosEditor(model: model, sideRailOverride: true) {}.environment(\.windowSize, size), width: size.width,
+                                  height: size.height, insets: UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 84))
+        model.askLoadVM = { _ in AIChatViewModel() }
+        model.openAsk()
+        try await wait { hosting.settle(window); return hosting.element("videos.ask.panel", in: window) != nil }
+        for id in ["videos.monitor", "videos.timeline.panel", "videos.ask.panel"] {
+            XCTAssertLessThanOrEqual(try XCTUnwrap(hosting.element(id, in: window), id).accessibilityFrame.maxX, edge + 0.5, id)
+        }
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(hosting.element("videos.editor.done", in: window)).accessibilityFrame.minX, edge)
+        model.closeAsk()
+    }
+
     /// Large text: the picture stays, the viewer's bar and the timeline scroll under it.
     func testLargeTextScrollsTheBarWithTheTimeline() async throws {
         let model = try await videosAskEditor(self)
