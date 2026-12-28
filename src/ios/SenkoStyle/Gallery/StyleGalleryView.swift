@@ -45,6 +45,8 @@ struct StyleGalleryView: View {
         case SenkoEditorTitle
         case SenkoActionTile
         case SenkoToolDock
+        case SenkoToolStrip
+        case SenkoStageBar
         case SenkoAskPill
         case SenkoPanelHeader
         case SenkoFindBar
@@ -66,6 +68,18 @@ struct StyleGalleryView: View {
         var id: String { rawValue }
     }
     static let shellStateNames = ShellState.allCases.map(\.rawValue)
+
+    /// The Studio app shell's component states, each drawn by `StyleGalleryStudioState` under its identifier.
+    enum StudioState: String, CaseIterable {
+        case stripFits = "style-strip-fits"
+        case stripScrolls = "style-strip-scrolls"
+        case stripAction = "style-strip-action"
+        case stripColumn = "style-strip-column"
+        case stripRail = "style-strip-rail"
+        case stageBar = "style-stagebar-bar"
+        case statusLine = "style-stagebar-status"
+    }
+    static let studioStateNames = StudioState.allCases.map(\.rawValue)
 
     /// The token sections in gallery order, after the gallery controls. The names and the rendered sections both come
     /// from this type.
@@ -351,6 +365,10 @@ struct StyleGalleryView: View {
                     .accessibilityIdentifier("style-" + shell.rawValue)
             }
         }
+    }
+
+    private func studioState(_ studio: StudioState) -> some View {
+        state(studio.rawValue) { StyleGalleryStudioState(state: studio) }
     }
 
     private func label(_ title: String, _ symbol: String) -> some View {
@@ -1099,6 +1117,21 @@ struct StyleGalleryView: View {
                 shellState(.shellFolded)
                 shellState(.shellWide)
             }
+        case .SenkoToolStrip:
+            section("SenkoToolStrip", "SenkoToolStrip", caption: "A studio editor's tools or modes: a strip that scrolls by whole tiles, a column or a rail; one action last (hold for its menu).") {
+                studioState(.stripFits)
+                studioState(.stripScrolls)
+                studioState(.stripAction)
+                HStack(alignment: .top, spacing: SenkoSpace.s32) {
+                    studioState(.stripColumn)
+                    studioState(.stripRail)
+                }
+            }
+        case .SenkoStageBar:
+            section("SenkoStageBar", "SenkoStageBar", caption: "The frame of a studio editor's row; the hairline is on the edge the app names.") {
+                studioState(.stageBar)
+                studioState(.statusLine)
+            }
         case .SenkoAskPill:
             section("SenkoAskPill", "SenkoAskPill", caption: "Ask Senko at the end of an editor's tab row.") {
                 wrapping {
@@ -1156,6 +1189,58 @@ struct StyleGalleryView: View {
             }
         }
     }
+}
+
+/// One state of the Studio app shell's Style components.
+struct StyleGalleryStudioState: View {
+    let state: StyleGalleryView.StudioState
+    @State private var selected = "Crop"
+
+    private static let tools: [(name: String, symbol: String)] = [
+        ("Move", "arrow.up.and.down.and.arrow.left.and.right"), ("Crop", "crop"), ("Adjust", "slider.horizontal.3"),
+        ("Effects", "camera.filters"), ("Text", "textformat"), ("Brush", "paintbrush"), ("Shapes", "square.on.circle"),
+        ("Select", "lasso"), ("Retouch", "bandage"), ("Layers", "square.3.layers.3d"), ("More", "ellipsis"),
+    ]
+
+    var body: some View {
+        switch state {
+        case .stripFits: strip(4)
+        case .stripScrolls: strip(Self.tools.count)
+        case .stripAction:
+            strip(3, action: ShellAction(id: "style-strip-run", title: key("Run"), symbol: "play", action: {},
+                                         menu: [ShellMenuRow(id: "style-strip-rerun", title: key("Run again"), symbol: "arrow.clockwise") {}]))
+        case .stripColumn: strip(4, axis: .column).frame(height: SenkoControl.hitArea * 5)
+        case .stripRail: strip(4, axis: .rail).frame(height: SenkoControl.hitArea * 5)
+        case .stageBar:
+            named(SenkoStageBar {
+                SenkoIconButton("plus", label: key("Add")) {}
+                Spacer(minLength: SenkoSpace.s8)
+                Text(verbatim: "100%").senkoType(.footnote).monospacedDigit().foregroundStyle(SenkoColor.ink)
+                    .padding(.trailing, SenkoSpace.s12)
+            })
+        case .statusLine:
+            named(SenkoStageBar(.status) {
+                Text(verbatim: "src/main.swift").padding(.leading, SenkoSpace.s12)
+                Spacer(minLength: SenkoSpace.s8)
+                Text(verbatim: "Ln 12, Col 4").monospacedDigit().padding(.trailing, SenkoSpace.s12)
+            }.senkoType(.caption).foregroundStyle(SenkoColor.secondary))
+        }
+    }
+
+    /// The first `count` tools: one selected (a tap moves it), one the Senko mark, one unavailable.
+    private func strip(_ count: Int, axis: SenkoToolStrip.Axis = .strip, action: ShellAction? = nil) -> some View {
+        SenkoToolStrip(items: Self.tools.prefix(count).map { tool in
+            .init(id: "\(state.rawValue)-\(tool.name.lowercased())", title: key(tool.name), symbol: tool.symbol,
+                  senkoMark: tool.name == "Adjust", selected: tool.name == selected, enabled: tool.name != "Effects") { selected = tool.name }
+        }, axis: axis, action: action, label: key("Tools"), id: state.rawValue)
+    }
+
+    /// A bar has no identifier of its own.
+    private func named<Bar: View>(_ bar: Bar) -> some View {
+        bar.accessibilityElement(children: .contain).accessibilityIdentifier(state.rawValue)
+    }
+
+    private func key(_ text: String) -> LocalizedStringKey { LocalizedStringKey(text) }
 }
 
 /// The Office app shell in one of its layouts, with placeholder slots, over the whole window: its rail is the window's.

@@ -1255,14 +1255,17 @@ The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Cod
 - **Tool strip:** `SenkoToolStrip(items:axis:action:label:id:)`, in three axes: `strip` (64 tall along the bottom),
   `column` (60 wide, 52 tiles) and `rail` (80 wide, labels may take two lines).
   - Use for: the tools or modes of an app on the [Studio app shell](#studio-app-shell): icon over label on `surface`.
-    Selected: the tile on `raised`, icon and label in `ink`, semibold. Unavailable: dimmed to `secondary`. One optional
-    action sits at the trailing end, in `ember`. When the items do not fit, the strip scrolls sideways and snaps to
-    whole tiles, so a label is never cut. It stops growing at the largest standard text size; a long press shows the
-    large-content viewer.
+    Selected: the tile on `raised`, icon and label in `ink`, the icon semibold and the label in Manrope's medium form,
+    its heaviest here (the column's `micro` label is always medium). Unavailable: dimmed to `secondary`. One optional
+    action comes last, in `ember`, with its rows while held. While the items fit, they share the strip's width; when
+    they do not, the strip scrolls sideways and snaps to whole tiles, and brings the selected one into view. It stops
+    growing at the largest standard text size; a long press shows the large-content viewer. A `line` hairline is on the
+    edge toward the stage: the top, the column's trailing edge or the rail's leading edge.
   - Not for: an Office editor's tool groups (`SenkoToolDock`), navigation tabs or settings choices.
   - Replaces: Photos' tool tiles, `VideoToolTile`, and `SenkoModeControl` in Code's workspace.
 - **Stage bar:** `SenkoStageBar(_:line:content:)`, a `.bar` form 48 tall and a `.status` form 30 tall, on `surface`
-  with one `line` hairline on the edge the app names (top unless given).
+  with one `line` hairline on the edge the app names (top unless given). It is a frame only: the row brings its controls
+  and side padding, and makes the bar taller only when it needs more height (it stacks at accessibility text sizes).
   - Use for: the Studio shell's stage bar and context bar, and Code's status line.
   - Not for: the project bar (`ShellBar`), a keyboard bar or a find bar (`SenkoFindBar`).
   - Replaces: the bar frames Photos, Videos and Code draw around these rows.
