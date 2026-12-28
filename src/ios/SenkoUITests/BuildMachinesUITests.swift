@@ -55,7 +55,7 @@ final class BuildMachinesUITests: XCTestCase {
         XCTAssertTrue(line.hasPrefix("ssh-ed25519 AAAA"), line)
         XCTAssertFalse(line.contains(server.deviceSeed), "only the public half shows")
         tap(app, "code.machines.copyKey")
-        XCTAssertTrue(element(app, "code.machines.copied").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Copied"].waitForExistence(timeout: 5))
         shot(app, "ios-public-key")
         XCTAssertEqual(pasted(app, into: app.textFields["code.machines.field.name"]), line,
                        "Copy puts the public key's line on the clipboard")

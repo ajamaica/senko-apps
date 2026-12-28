@@ -342,7 +342,7 @@ struct ChatOptionsButton: View {
             }
         }
         #if targetEnvironment(macCatalyst)
-        .buttonStyle(.plain)
+        .buttonStyle(.senkoCircle)
         #endif
         .accessibilityLabel("More options")
         .sheet(isPresented: $showing, onDismiss: runQueued) {

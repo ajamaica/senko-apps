@@ -18,7 +18,7 @@ struct SenkoModeControl<Value: Hashable>: View {
     let modes: [SenkoMode<Value>]
     @Binding var selection: Value
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     /// The selection pill slides between modes instead of jumping.
     @Namespace private var pill
     /// Where the pill is drawn; nil follows `selection`.
@@ -90,7 +90,7 @@ struct SenkoModeControl<Value: Hashable>: View {
             guard !reduceMotion, let previous, previous != selection, modes.contains(where: { $0.id == previous }) else { return }
             shown = previous
             Task { @MainActor in
-                withSenkoAnimation(.emphasized) { shown = nil }
+                withSenkoAnimation(.emphasized, reduceMotion: reduceMotion) { shown = nil }
             }
         }
         .onChange(of: selection) { _, value in senkoModeMemory[memoryKey] = AnyHashable(value) }

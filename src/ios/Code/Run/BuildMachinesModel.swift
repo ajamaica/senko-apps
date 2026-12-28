@@ -197,7 +197,7 @@ final class BuildMachinesModel: ObservableObject {
     }
 
     @Published private(set) var key: KeyState = .loading
-    @Published private(set) var copiedKey = false
+    @Published private(set) var keyCopies = 0
     /// This session's last test of each machine.
     @Published private(set) var checks: [UUID: BuildMachineCheck] = [:]
     @Published private(set) var testing: Set<UUID> = []
@@ -240,7 +240,7 @@ final class BuildMachinesModel: ObservableObject {
     func copyKey() {
         guard case .ready(let publicKey) = key else { return }
         copy(publicKey.openssh)
-        copiedKey = true
+        keyCopies += 1
     }
 
     /// Tests the machine (SE_SSH_TEST). An unknown host key becomes `prompt` (nothing pinned); a changed one becomes

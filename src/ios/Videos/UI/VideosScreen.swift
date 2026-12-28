@@ -812,10 +812,10 @@ struct VideosScreen: View {
 
     @ViewBuilder private var railTools: some View {
         Button { model.dismissSenkoUpdate(); model.undo() } label: { SenkoCircleLabel(symbol: "arrow.uturn.backward") }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             .accessibilityLabel("Undo").accessibilityIdentifier("videos.undo").disabled(locked || !model.snapshot["canUndo"].flag)
         Button { model.redo() } label: { SenkoCircleLabel(symbol: "arrow.uturn.forward") }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             .accessibilityLabel("Redo").accessibilityIdentifier("videos.redo").disabled(locked || !model.snapshot["canRedo"].flag)
         Menu { shareMenu } label: { SenkoCircleLabel(symbol: "square.and.arrow.up") }
             .menuStyle(.button).buttonStyle(.plain)

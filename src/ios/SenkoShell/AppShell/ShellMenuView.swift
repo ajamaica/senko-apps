@@ -20,6 +20,7 @@ struct ShellMenuView: View {
     @State private var pending: (() -> Void)?
     @State private var choosingExport = false
     @State private var showingInfo = false
+    @State private var readInfo = ShellInfoLines()
     @FocusState private var editingName: Bool
 
     init(document: ShellDocument, menu: ShellMenu, ids: ShellIDs, isPopover: Bool, dismiss: @escaping () -> Void) {
@@ -249,6 +250,12 @@ struct ShellMenuView: View {
         }
     }
 
+    /// Read only while the row is open. A closing row keeps what it had, so it has something to close over.
+    private func infoLines(_ info: () -> [(label: LocalizedStringKey, value: String)]) -> [(label: LocalizedStringKey, value: String)] {
+        if showingInfo { readInfo.lines = info() }
+        return readInfo.lines
+    }
+
     /// Info opens in place: the row, then each label over its value.
     private func infoRows(_ info: () -> [(label: LocalizedStringKey, value: String)]) -> some View {
         VStack(alignment: .leading, spacing: SenkoSpace.s0) {
@@ -256,23 +263,30 @@ struct ShellMenuView: View {
                 HStack(spacing: SenkoSpace.s8) {
                     SenkoSettingsRowLabel(title: "Info", symbol: "info.circle")
                     Spacer(minLength: SenkoSpace.s0)
-                    Image(systemName: showingInfo ? "chevron.up" : "chevron.down").senkoIcon(SenkoIconSize.small)
-                        .foregroundStyle(SenkoColor.secondary).accessibilityHidden(true)
+                    SenkoDisclosureChevron(isOpen: showingInfo, size: SenkoIconSize.small)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityValue(showingInfo ? AppLocalized("Expanded") : AppLocalized("Collapsed"))
             .accessibilityIdentifier("\(ids.menu).info")
-            if showingInfo {
-                ForEach(Array(info().enumerated()), id: \.offset) { _, line in
-                    VStack(alignment: .leading, spacing: SenkoSpace.s2) {
-                        Text(line.label).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                        Text(verbatim: line.value).senkoType(.body).foregroundStyle(SenkoColor.ink)
+            SenkoReveal(isOpen: showingInfo) {
+                VStack(alignment: .leading, spacing: SenkoSpace.s0) {
+                    ForEach(Array(infoLines(info).enumerated()), id: \.offset) { _, line in
+                        VStack(alignment: .leading, spacing: SenkoSpace.s2) {
+                            Text(line.label).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                            Text(verbatim: line.value).senkoType(.body).foregroundStyle(SenkoColor.ink)
+                        }
+                        .padding(.vertical, SenkoSpace.s4)
+                        .accessibilityElement(children: .combine)
                     }
-                    .padding(.vertical, SenkoSpace.s4)
-                    .accessibilityElement(children: .combine)
                 }
             }
         }
     }
+}
+
+/// A plain box, not observed: filling it while the view is built must not build the view again.
+private final class ShellInfoLines {
+    var lines: [(label: LocalizedStringKey, value: String)] = []
 }

@@ -16,12 +16,24 @@ func withSenkoRowChange<Result>(reduceMotion: Bool = UIAccessibility.isReduceMot
     try withSenkoAnimation(.emphasized, reduceMotion: reduceMotion, body)
 }
 
+#if DEBUG
+/// Set by any row that has the row transition, for tests (a resting row looks the same without it).
+struct SenkoRowTransitionKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+#endif
+
 private struct SenkoRowTransitionModifier: ViewModifier {
     @Environment(\.senkoReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        content.transition(reduceMotion ? .identity : .asymmetric(
-            insertion: .opacity.animation(.senko(.emphasized)),
-            removal: .opacity.animation(.senko(.standard))))
+        content
+            #if DEBUG
+            .transformPreference(SenkoRowTransitionKey.self) { $0 = true }
+            #endif
+            .transition(reduceMotion ? .identity : .asymmetric(
+                insertion: .opacity.animation(.senko(.emphasized)),
+                removal: .opacity.animation(.senko(.standard))))
     }
 }

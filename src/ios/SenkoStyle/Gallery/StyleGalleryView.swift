@@ -114,6 +114,7 @@ struct StyleGalleryView: View {
         case press = "Press"
         case iconToggle = "Icon toggle"
         case checkDraws = "Check mark draws"
+        case confirmInPlace = "Confirm in place"
         case glyphReplace = "Glyph replace"
         case countRolls = "Count rolls"
         case disclosureOpens = "Disclosure opens"
@@ -673,6 +674,7 @@ struct StyleGalleryView: View {
         case .press: PressSample()
         case .iconToggle: GlyphSwapSample(style: .toggle, off: ("Star", "star"), on: ("Starred", "star.fill"))
         case .checkDraws: DrawnCheckSample()
+        case .confirmInPlace: ConfirmSample()
         case .glyphReplace: GlyphSwapSample(style: .replace, off: ("Send", "arrow.up"), on: ("Stop", "stop.fill"))
         case .countRolls: RollingCountSample()
         case .disclosureOpens: RevealSample()
@@ -687,7 +689,7 @@ struct StyleGalleryView: View {
     @ViewBuilder private func componentSection(_ component: Component) -> some View {
         switch component {
         case .SenkoActionButton:
-            section("SenkoActionButton", "SenkoActionButton", caption: "Pressed look not shown (no static rendering).") {
+            section("SenkoActionButton", "SenkoActionButton") {
                 VStack(alignment: .leading, spacing: SenkoSpace.s12) {
                     state("primary, regular") { Button {} label: { label("Continue", "arrow.forward") }.buttonStyle(.senko(.primary)) }
                     state("secondary, regular") { Button {} label: { label("Share", "square.and.arrow.up") }.buttonStyle(.senko(.secondary)) }
@@ -729,6 +731,7 @@ struct StyleGalleryView: View {
                             Button {} label: { label("Delete", "trash") }.buttonStyle(.senko(.destructive)).disabled(true)
                         }
                     }
+                    state("confirms in place (tap)") { ConfirmSample(showsIconButton: false) }
                     state("loading") {
                         VStack(alignment: .leading, spacing: SenkoSpace.s8) {
                             Button { loadingTaps += 1 } label: { label("Saving", "checkmark") }
@@ -813,6 +816,7 @@ struct StyleGalleryView: View {
                         }
                     }
                 }
+                state("confirms in place (tap)") { ConfirmSample(showsActionButton: false) }
                 state("fill slot") {
                     HStack(spacing: 0) {
                         SenkoIconButton("chevron.backward", label: key("Back"), fillSlot: true) {}
@@ -1479,6 +1483,30 @@ private struct DrawnCheckSample: View {
     }
 }
 
+/// Copy buttons that answer a tap with a check.
+private struct ConfirmSample: View {
+    var showsActionButton = true
+    var showsIconButton = true
+    @State private var copies = 0
+    @State private var iconCopies = 0
+
+    var body: some View {
+        HStack(spacing: SenkoSpace.s12) {
+            if showsActionButton {
+                Button { copies += 1 } label: {
+                    Label { Text(verbatim: "Copy") } icon: { Image(systemName: "doc.on.doc") }
+                }
+                .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+                .senkoConfirms("Copied", count: copies) // l10n-ok: debug gallery sample
+            }
+            if showsIconButton {
+                SenkoIconButton("doc.on.doc", spoken: Text(verbatim: "Copy")) { iconCopies += 1 }
+                    .senkoConfirms("Copied", count: iconCopies) // l10n-ok: debug gallery sample
+            }
+        }
+    }
+}
+
 private struct RollingCountSample: View {
     @State private var count = 9
 
@@ -1510,6 +1538,7 @@ private struct RevealSample: View {
             Button { isOpen.toggle() } label: {
                 HStack(spacing: SenkoSpace.s8) {
                     SenkoDisclosureChevron(isOpen: isOpen)
+                    SenkoDisclosureChevron(isOpen: isOpen, size: SenkoIconSize.small)
                     Text(verbatim: "Steps").senkoType(.body).foregroundStyle(SenkoColor.ink)
                     Spacer(minLength: SenkoSpace.s0)
                 }

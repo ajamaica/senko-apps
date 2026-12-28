@@ -118,7 +118,7 @@ struct CodeFileTree: View {
 
     private func compact(_ symbol: String, _ label: LocalizedStringKey, _ id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) { SenkoCircleLabel(symbol: symbol) }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             .accessibilityLabel(Text(label))
             .accessibilityIdentifier(id)
     }

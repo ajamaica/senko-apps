@@ -37,6 +37,14 @@ final class SenkoMicroMotionTests: XCTestCase {
         XCTAssertNotNil(SenkoMotion.animation(.quick, reduceMotion: false))
     }
 
+    func testADisabledOrLoadingActionButtonDoesNotScale() {
+        XCTAssertTrue(SenkoActionButtonStyle.pressed(true, enabled: true, loading: false))
+        XCTAssertFalse(SenkoActionButtonStyle.pressed(true, enabled: false, loading: false))
+        XCTAssertFalse(SenkoActionButtonStyle.pressed(true, enabled: true, loading: true))
+        XCTAssertFalse(SenkoActionButtonStyle.pressed(true, enabled: false, loading: true))
+        XCTAssertFalse(SenkoActionButtonStyle.pressed(false, enabled: true, loading: false))
+    }
+
     // MARK: Glyph swap
 
     private let shown = SenkoGlyphLayer(opacity: 1, scale: 1, degrees: 0)
@@ -121,6 +129,21 @@ final class SenkoMicroMotionTests: XCTestCase {
         XCTAssertTrue(rect.contains(bounds), "\(bounds)")
     }
 
+    // MARK: Confirm in place
+
+    func testAConfirmationIsIgnoredWhileOneIsShowing() {
+        let now = Date(timeIntervalSinceReferenceDate: 1000)
+        XCTAssertTrue(SenkoConfirmationClock.starts(showingUntil: nil, now: now))
+        XCTAssertFalse(SenkoConfirmationClock.starts(showingUntil: now.addingTimeInterval(1), now: now))
+        XCTAssertTrue(SenkoConfirmationClock.starts(showingUntil: now.addingTimeInterval(-0.01), now: now))
+    }
+
+    func testAConfirmationWordIsAPlainPhrase() {
+        XCTAssertTrue(SenkoConfirmation.isPlainPhrase("Copied"))
+        XCTAssertFalse(SenkoConfirmation.isPlainPhrase("%lld copied"))
+        XCTAssertFalse(SenkoConfirmation.isPlainPhrase("Copied %@"))
+    }
+
     // MARK: Rolling count
 
     func testCountRollsUpWhenItGrows() {
@@ -182,6 +205,14 @@ final class SenkoMicroMotionTests: XCTestCase {
         entrance.markPlayed()
         entrance.markPlayed()
         XCTAssertTrue(entrance.hasPlayed)
+    }
+
+    // MARK: Passing note
+
+    func testThePassingNoteRisesByTheRiseTokenAndNotUnderReduceMotion() {
+        XCTAssertEqual(SenkoMotion.noteRise(reduceMotion: false), 8)
+        XCTAssertEqual(SenkoMotion.noteRise(reduceMotion: false), SenkoMotion.rise)
+        XCTAssertEqual(SenkoMotion.noteRise(reduceMotion: true), 0)
     }
 
     // MARK: Settle

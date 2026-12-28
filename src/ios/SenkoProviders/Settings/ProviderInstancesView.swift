@@ -66,16 +66,16 @@ import SwiftUI
                 if hasInstances {
                     Button { withSenkoAnimation { editMode = editMode.isEditing ? .inactive : .active } } label: {
                         SenkoCircleLabel(symbol: editMode.isEditing ? "checkmark" : "pencil")
-                    }.buttonStyle(.plain).accessibilityLabel(editMode.isEditing ? "Done" : "Edit")
+                    }.buttonStyle(.senkoCircle).accessibilityLabel(editMode.isEditing ? "Done" : "Edit")
                 }
             }.sharedBackgroundVisibility(.hidden)
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if #available(iOS 17, *), syncEnabled {
                     Button { Task { await synchronize() } } label: { SenkoCircleLabel(symbol: "arrow.triangle.2.circlepath") }
-                        .buttonStyle(.plain).accessibilityLabel("Sync now")
+                        .buttonStyle(.senkoCircle).accessibilityLabel("Sync now")
                         .disabled(syncing)
                 }
-                Button { adding = true } label: { SenkoCircleLabel(symbol: "plus") }.buttonStyle(.plain).accessibilityLabel("Add provider")
+                Button { adding = true } label: { SenkoCircleLabel(symbol: "plus") }.buttonStyle(.senkoCircle).accessibilityLabel("Add provider")
             }.sharedBackgroundVisibility(.hidden)
         }
         .environment(\.editMode, $editMode)

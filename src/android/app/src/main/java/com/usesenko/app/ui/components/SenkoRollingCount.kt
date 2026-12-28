@@ -12,6 +12,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -35,6 +36,9 @@ fun SenkoMotion.roll(old: Int, new: Int): SenkoRollDirection = when {
  * A whole number in the locale's digits that rolls to its new value. The digits are tabular, so the ones that stay
  * do not shift. While two numbers are on screen only the arriving one is read. Under reduced motion the number is
  * replaced at once.
+ *
+ * [contentAlignment] is where the two numbers are held while the width changes from one to the other: the start for a
+ * number in a line of text, the centre for one centred in its container.
  */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -43,6 +47,7 @@ fun SenkoRollingCount(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
     color: Color = LocalContentColor.current,
+    contentAlignment: Alignment = Alignment.TopStart,
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val format = remember(locale) { NumberFormat.getIntegerInstance(locale) }
@@ -54,6 +59,7 @@ fun SenkoRollingCount(
     AnimatedContent(
         targetState = value,
         modifier = modifier,
+        contentAlignment = contentAlignment,
         transitionSpec = {
             // +1: the new number comes from below and the old one leaves upward; -1 is the reverse.
             val from = if (SenkoMotion.roll(initialState, targetState) == SenkoRollDirection.Down) -1 else 1

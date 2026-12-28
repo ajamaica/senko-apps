@@ -22,6 +22,6 @@ struct PrefilledAutomationSheet: View {
 
     private var closeButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel(Text(AppLocalized("Close")))
+            .buttonStyle(.senkoCircle).accessibilityLabel(Text(AppLocalized("Close")))
     }
 }

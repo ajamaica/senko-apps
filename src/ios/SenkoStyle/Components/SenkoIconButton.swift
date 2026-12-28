@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// A bare toolbar icon: an 18 pt glyph in a 48 pt target. Selected draws the `.fill` symbol variant on a `raised`
+/// A bare toolbar icon: an 18 pt glyph in a 48 pt target. Selected swaps to the `.fill` symbol variant on a `raised`
 /// circle. The label is spoken and shown in the large content viewer. `fillSlot` makes the target the whole space the
 /// parent gives it, at least 48 (a weighted tool bar slot: the browser's back, forward and menu). The glyph form draws
 /// a glyph no symbol can be (the browser's open-tabs count) in the 18 pt box, in `ink`. `tone` keeps a glyph's colour
 /// role (Android's `SenkoIconTone`): `ink` by default, `ember` (an editor panel header's Undo and Redo), `muted`
 /// (`secondary`) or `error` (a destructive action); disabled draws the tone at 40%.
+/// `.senkoConfirms(_:count:)` swaps a symbol for a check for a moment; the spoken name stays.
 struct SenkoIconButton: View {
     let symbol: String?
     let label: LocalizedStringKey?
@@ -18,6 +19,8 @@ struct SenkoIconButton: View {
     var role: ButtonRole?
     let action: () -> Void
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.senkoConfirmation) private var confirmation
+    @Environment(\.senkoConfirmationWord) private var confirmationWord
     #if targetEnvironment(macCatalyst)
     @State private var hovered = false
     #endif
@@ -48,13 +51,15 @@ struct SenkoIconButton: View {
                 if let glyph {
                     glyph
                 } else if let symbol {
-                    #if targetEnvironment(macCatalyst)
-                    Image(systemName: symbol).symbolVariant(isSelected ? .fill : .none)
-                        .font(.system(size: 16, weight: .regular))
-                    #else
-                    Image(systemName: symbol).symbolVariant(isSelected ? .fill : .none)
-                        .font(.system(size: SenkoControl.Circle.glyph, weight: .regular))
-                    #endif
+                    if confirmationWord == nil {
+                        selectionGlyph(symbol)
+                    } else {
+                        SenkoGlyphSwap(isOn: confirmation != nil, style: .toggle) {
+                            selectionGlyph(symbol)
+                        } on: {
+                            symbolGlyph(SenkoConfirmation.symbol, .none)
+                        }
+                    }
                 }
             }
             .foregroundStyle(tone.color)
@@ -67,7 +72,10 @@ struct SenkoIconButton: View {
             .onHover { hovered = $0 }
             #else
             .frame(width: SenkoControl.Circle.diameter, height: SenkoControl.Circle.diameter)
-            .background(isSelected ? SenkoColor.raised : .clear, in: Circle())
+            .background {
+                Circle().fill(isSelected ? SenkoColor.raised : .clear)
+                    .senkoAnimation(.quick, value: isSelected)
+            }
             .frame(minWidth: SenkoControl.hitArea, maxWidth: fillSlot ? .infinity : SenkoControl.hitArea,
                    minHeight: SenkoControl.hitArea, maxHeight: fillSlot ? nil : SenkoControl.hitArea)
             .contentShape(Rectangle())
@@ -80,6 +88,25 @@ struct SenkoIconButton: View {
         .accessibilityShowsLargeContentViewer {
             if let label, let symbol { Label(label, systemImage: symbol) } else { spoken }
         }
+    }
+
+    /// The outline glyph, or the filled one while selected.
+    private func selectionGlyph(_ symbol: String) -> some View {
+        SenkoGlyphSwap(isOn: isSelected) {
+            symbolGlyph(symbol, .none)
+        } on: {
+            symbolGlyph(symbol, .fill)
+        }
+    }
+
+    private func symbolGlyph(_ symbol: String, _ variant: SymbolVariants) -> some View {
+        #if targetEnvironment(macCatalyst)
+        let size: CGFloat = 16
+        #else
+        let size = SenkoControl.Circle.glyph
+        #endif
+        return Image(systemName: symbol).symbolVariant(variant)
+            .font(.system(size: size, weight: .regular))
     }
 }
 

@@ -136,7 +136,7 @@ struct PublishedAppsSheet: View {
 
     private var closeButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel(AppLocalized("Close"))
+            .buttonStyle(.senkoCircle).accessibilityLabel(AppLocalized("Close"))
     }
 }
 

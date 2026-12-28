@@ -197,7 +197,7 @@ struct FileBrowserView: View {
         Button { model.isSelecting.toggle() } label: {
             SenkoCircleLabel(symbol: model.isSelecting ? "checkmark" : "checkmark.circle")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.senkoCircle)
         .disabled(model.isTransferring)
         .accessibilityLabel(model.isSelecting ? Text("Done") : Text("Select"))
         .accessibilityIdentifier("files.select")
@@ -206,7 +206,7 @@ struct FileBrowserView: View {
     @ViewBuilder private var selectionAction: some View {
         if model.isSelecting {
             Button { model.selectAll() } label: { SenkoCircleLabel(symbol: "checklist") }
-                .buttonStyle(.plain)
+                .buttonStyle(.senkoCircle)
                 .accessibilityLabel(Text("Select all"))
                 .accessibilityIdentifier("files.selectAll")
         } else {
@@ -241,7 +241,7 @@ struct FileBrowserView: View {
 
     private var closeButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             .accessibilityLabel(Text("Close files"))
             .accessibilityIdentifier("files.close")
             #if targetEnvironment(macCatalyst)

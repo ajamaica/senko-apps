@@ -44,9 +44,9 @@ struct SenkoAudioPreviewView: View {
             .sideRailActions(sideRail) {
                 closeButton
                 Button { destination = .export } label: { SenkoCircleLabel(symbol: "square.and.arrow.down") }
-                    .buttonStyle(.plain).accessibilityLabel("Save").accessibilityIdentifier("audio.save")
+                    .buttonStyle(.senkoCircle).accessibilityLabel("Save").accessibilityIdentifier("audio.save")
                 Button { destination = .share } label: { SenkoCircleLabel(symbol: "square.and.arrow.up") }
-                    .buttonStyle(.plain).accessibilityLabel("Share").accessibilityIdentifier("audio.share")
+                    .buttonStyle(.senkoCircle).accessibilityLabel("Share").accessibilityIdentifier("audio.share")
             }
             .tracksSideRail($sideRail)
         }
@@ -65,7 +65,7 @@ struct SenkoAudioPreviewView: View {
 
     private var closeButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("audio.close")
+            .buttonStyle(.senkoCircle).accessibilityLabel("Close").accessibilityIdentifier("audio.close")
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {

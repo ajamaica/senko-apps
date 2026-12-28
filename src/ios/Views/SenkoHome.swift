@@ -360,15 +360,15 @@ struct SenkoHome: View {
         .sideRailActions(sideRail && showsHistoryDrawer && history) {
             Button { history = false } label: { SenkoCircleLabel(symbol: "xmark") }
                 // Not "Close history": the drawer handle already has that label, and UI tests look it up by name.
-                .buttonStyle(.plain).accessibilityLabel("Close")
+                .buttonStyle(.senkoCircle).accessibilityLabel("Close")
             if selecting {
                 Button { selecting = false; selectedIds = [] } label: { SenkoCircleLabel(symbol: "checkmark") }
-                    .buttonStyle(.plain).accessibilityLabel("Done")
+                    .buttonStyle(.senkoCircle).accessibilityLabel("Done")
             } else {
                 Button { performHistoryAction { onStart("") } } label: {
                     SenkoCircleLabel(symbol: "square.and.pencil")
                 }
-                .buttonStyle(.plain).accessibilityLabel("New chat").disabled(!ready)
+                .buttonStyle(.senkoCircle).accessibilityLabel("New chat").disabled(!ready)
             }
         }
         .foregroundStyle(SenkoColor.ink).tint(SenkoColor.ember)
@@ -1064,6 +1064,21 @@ enum SenkoHistoryLip {
     static let previewHeight: CGFloat = 20
 }
 
+/// Where a drag draws the lip, and where it comes to rest.
+enum HistoryLipRelease {
+    /// Whether a released lip opens. `translation` and `velocity` are positive downward, `progress` is 1 when open.
+    static func rest(progress: CGFloat, translation: CGFloat, velocity: CGFloat, travel: CGFloat) -> Bool {
+        // Measured up from closed: a tie goes to the lower stop, and exactly half way has to close.
+        SenkoSettle.target(position: progress * travel - translation, velocity: -velocity, stops: [0, travel]) > 0
+    }
+
+    /// The drawn distance below fully open. Above open the lip resists, but only as far as the part of the drawer
+    /// below the screen (`topGap`) reaches; below closed it stays: past either, it would leave the bottom edge.
+    static func offset(_ position: CGFloat, travel: CGFloat, topGap: CGFloat) -> CGFloat {
+        min(travel, max(-topGap, SenkoSettle.resisted(position, in: 0...travel)))
+    }
+}
+
 /// One persistent surface: its offset follows the drag continuously, then settles at an edge.
 struct SenkoHistoryDrawer<Content: View>: View {
     @Binding var isExpanded: Bool
@@ -1096,6 +1111,7 @@ struct SenkoHistoryDrawer<Content: View>: View {
     private var screenShaped: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     @State private var progress: CGFloat = 0
     @State private var dragOffset: CGFloat = 0
+    @State private var catching = SenkoPanelCatch()
 
     var body: some View {
         GeometryReader { geometry in
@@ -1113,8 +1129,9 @@ struct SenkoHistoryDrawer<Content: View>: View {
             let topGap: CGFloat = screenShaped ? (statusBar > 0 ? statusBar + 8 : 0) : 0
             let height = screenShaped ? geometry.size.height : max(geometry.size.height - 8, handleHeight + insets.bottom)
             let travel = max(height - topGap - handleHeight - insets.bottom, 1)
-            let offset = min(travel, max(0, (1 - progress) * travel + dragOffset))
-            let openness = 1 - offset / travel
+            let resting = (1 - progress) * travel
+            let offset = HistoryLipRelease.offset(resting + dragOffset, travel: travel, topGap: topGap)
+            let openness = 1 - max(0, offset) / travel
             ZStack(alignment: .bottom) {
                 VStack(spacing: 0) {
                     Button { isExpanded.toggle() } label: {
@@ -1145,11 +1162,12 @@ struct SenkoHistoryDrawer<Content: View>: View {
                     }
                     .buttonStyle(.plain)
                     .gesture(HistoryHandleGesture(onChanged: { translation in
-                        dragOffset = translation
+                        catching.follow(translation, rest: resting, in: 0...travel) { dragOffset = $0 }
                     }, onEnded: { translation, velocity, cancelled in
+                        let moved = catching.end() + translation
                         // A drag the system took over (go Home, switch apps) leaves the drawer where it was.
-                        let projected = (1 - progress) * travel + translation + velocity * 0.2
-                        let expand = cancelled ? isExpanded : projected < travel * 0.5
+                        let expand = HistoryLipRelease.rest(progress: progress, translation: cancelled ? 0 : moved,
+                                                            velocity: cancelled ? 0 : velocity, travel: travel)
                         if expand != isExpanded { isExpanded = expand }
                         else { settle() }
                     }))
@@ -1176,8 +1194,9 @@ struct SenkoHistoryDrawer<Content: View>: View {
                         .allowsHitTesting(openness > 0.01)
                         .accessibilityHidden(openness < 0.95)
                         .gesture(HistoryPullGesture(enabled: isExpanded, onChanged: { translation in
-                            dragOffset = max(0, translation)
+                            catching.follow(max(0, translation), rest: resting, in: 0...travel) { dragOffset = $0 }
                         }, onEnded: { translation, velocity, cancelled in
+                            catching.end()
                             let projected = translation + velocity * 0.2
                             if !cancelled && projected > min(180, travel * 0.3) {
                                 isExpanded = false
@@ -1212,7 +1231,10 @@ struct SenkoHistoryDrawer<Content: View>: View {
                 }
                 // The slide is an offset, never a layout move: the shape is resolved on the laid-out frame (the whole
                 // screen), so its corners stay the display's wherever the drawer is.
-                .offset(y: topGap + offset)
+                .senkoPanel(at: offset, catching: catching) { drawer, drawn in
+                    // Never above the screen's top: the foot would leave the bottom edge.
+                    drawer.offset(y: max(0, topGap + drawn))
+                }
                 if insets.bottom > 0 && !screenShaped {
                     // Fixed under the handle, so the list never peeks below a collapsed drawer.
                     SenkoColor.paper
@@ -1723,14 +1745,7 @@ private struct SenkoHomeReminders: View {
     let ready: Bool
     let onStart: (String) -> Void
     @Environment(\.scenePhase) private var scenePhase
-    @State private var reminders: [HomeReminder] = []
-    @State private var expanded = false
-
-    private struct HomeReminder: Identifiable {
-        let id: String
-        let title: String
-        let date: Date
-    }
+    @State private var reminders: [SenkoHomeReminder] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1743,19 +1758,7 @@ private struct SenkoHomeReminders: View {
                 }.disabled(!ready).accessibilityLabel("Set a reminder")
             }
             Text("Scheduled by Senko").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-            ForEach(expanded ? reminders : Array(reminders.prefix(3))) { reminder in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(reminder.title).senkoType(.headline, plain: true).lineLimit(2)
-                    Text(reminder.date, format: .dateTime.month(.abbreviated).day().hour().minute())
-                        .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                }.padding(.vertical, 8)
-            }
-            if reminders.count > 3 {
-                Button { expanded.toggle() } label: {
-                    Label(expanded ? "Show less" : "See all (\(reminders.count))", systemImage: expanded ? "chevron.up" : "chevron.down")
-                        .senkoType(.body)
-                }.frame(minHeight: SenkoControl.hitArea)
-            }
+            SenkoHomeReminderRows(reminders: reminders)
             }
         }.padding(.top, reminders.isEmpty ? 0 : 12)
         .task(id: scenePhase) {
@@ -1775,8 +1778,52 @@ private struct SenkoHomeReminders: View {
             else if let trigger = request.trigger as? UNTimeIntervalNotificationTrigger { date = trigger.nextTriggerDate() }
             else { date = nil }
             guard let date, date > Date() else { return nil }
-            return HomeReminder(id: request.identifier, title: request.content.title.isEmpty ? "Reminder" : request.content.title, date: date)
+            return SenkoHomeReminder(id: request.identifier, title: request.content.title.isEmpty ? "Reminder" : request.content.title, date: date)
         }.sorted { $0.date < $1.date }
+    }
+}
+
+struct SenkoHomeReminder: Identifiable {
+    let id: String
+    let title: String
+    let date: Date
+}
+
+/// The first three reminders, and the rest behind "See all".
+struct SenkoHomeReminderRows: View {
+    let reminders: [SenkoHomeReminder]
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // No spacing around the reveal: closed, it must add no gap. The gap is inside it.
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(reminders.prefix(3)) { row($0) }
+                }
+                if reminders.count > 3 {
+                    SenkoReveal(isOpen: expanded) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(reminders.dropFirst(3)) { row($0) }
+                        }.padding(.top, 8)
+                    }
+                }
+            }
+            if reminders.count > 3 {
+                Button { expanded.toggle() } label: {
+                    Label(expanded ? "Show less" : "See all (\(reminders.count))", systemImage: expanded ? "chevron.up" : "chevron.down")
+                        .senkoType(.body)
+                }.frame(minHeight: SenkoControl.hitArea)
+            }
+        }
+    }
+
+    private func row(_ reminder: SenkoHomeReminder) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(reminder.title).senkoType(.headline, plain: true).lineLimit(2)
+            Text(reminder.date, format: .dateTime.month(.abbreviated).day().hour().minute())
+                .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+        }.padding(.vertical, 8)
     }
 }
 
@@ -1995,7 +2042,7 @@ private struct SenkoTaskExplorer: View {
     private var closeButton: some View {
         // "Done" stays the accessibility label from the earlier text button.
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel("Done").accessibilityIdentifier("tasks.done")
+            .buttonStyle(.senkoCircle).accessibilityLabel("Done").accessibilityIdentifier("tasks.done")
             #if targetEnvironment(macCatalyst)
             .keyboardShortcut(.escape, modifiers: [])
             #endif
@@ -2193,7 +2240,7 @@ private struct SenkoCustomTaskEditor: View {
 
     private var closeButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("customTask.close")
+            .buttonStyle(.senkoCircle).accessibilityLabel("Close").accessibilityIdentifier("customTask.close")
     }
 
     private var saveButton: some View {
@@ -2480,17 +2527,18 @@ private struct SenkoArtifactsSheet: View {
 
     private var closeButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel("Close artifacts")
+            .buttonStyle(.senkoCircle).accessibilityLabel("Close artifacts")
     }
 }
 
-private struct SenkoHomeArtifacts: View {
+struct SenkoHomeArtifacts: View {
     var expanded = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject private var store = SenkoArtifactStore.shared
     @State private var opened: SenkoArtifact?
     @State private var showingAll = false
     @State private var missingFile = false
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     private var displayed: [SenkoArtifact] { expanded ? store.items : Array(store.items.prefix(4)) }
     var body: some View {
         if !store.items.isEmpty {
@@ -2515,10 +2563,13 @@ private struct SenkoHomeArtifacts: View {
                             .accessibilityLabel(Text(item.title))
                             .accessibilityIdentifier("home.artifact.\(SenkoArtifactStore.widgetID(item.id))")
                             .contextMenu {
-                                Button(role: .destructive) { store.toggle(url, title: item.title) } label: {
+                                Button(role: .destructive) {
+                                    withSenkoRowChange(reduceMotion: reduceMotion) { store.toggle(url, title: item.title) }
+                                } label: {
                                     Label("Remove from Home", systemImage: "trash")
                                 }
                             }
+                            .senkoRowTransition()
                         }
                     }
                 }
@@ -2716,7 +2767,7 @@ struct SenkoSubscriptionSheet: View {
             // On the Duo's side rail the ✕ moves there as the rail circle.
             .sideRailActions(sideRail) {
                 Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-                    .buttonStyle(.plain).accessibilityLabel("Close plans")
+                    .buttonStyle(.senkoCircle).accessibilityLabel("Close plans")
             }
             .tracksSideRail($sideRail)
         }.presentationDragIndicator(.visible)

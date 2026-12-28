@@ -63,7 +63,7 @@ final class ChatScreenshotSheetTests: XCTestCase {
         let actions = makeActions()
         actions.copy()
         XCTAssertTrue(pasteboard.hasImages, "on the pasteboard before any await")
-        XCTAssertNotNil(actions.notice)
+        XCTAssertNil(actions.notice, "the button confirms, not a notice")
         let copied = pasteboard.changeCount
         try await waitUntil { self.pasteboard.changeCount != copied }
         XCTAssertEqual(pasteboard.numberOfItems, 1, "the PNG joins the copied item")

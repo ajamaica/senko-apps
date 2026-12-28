@@ -2,8 +2,10 @@ import SwiftUI
 import UIKit
 
 /// A passing note: a `surface` capsule with a `line` border, a 16 pt ink icon and ink text, over the key window like
-/// `SenkoToast`, 48 above the bottom safe area and above the keyboard while it is up. One at a time; a new note replaces the one showing. Fades in and out over `motion.standard` (no fade
-/// under Reduce Motion), follows the in-app text size, and is announced to VoiceOver.
+/// `SenkoToast`, 48 above the bottom safe area and above the keyboard while it is up. One at a time; a new note replaces
+/// the one showing, and stands in its place at once. A note fades in and rises `motion.rise` over `motion.standard`, and
+/// leaves by fading over `motion.quick` (neither under Reduce Motion), follows the in-app text size, and is announced to
+/// VoiceOver.
 enum SenkoPassingNote {
     /// How long a note shows unless the caller says otherwise.
     static let defaultDuration: Duration = .milliseconds(1600)
@@ -42,7 +44,15 @@ enum SenkoPassingNote {
     /// Whether the window-hosted note takes touches (it must not: taps reach what is under it), for tests. Nil when no
     /// note is hosted.
     @MainActor static var hostTakesTouches: Bool? { PassingNotePresenter.shared.hostTakesTouches }
+    /// The window-hosted note's view, and where its movement has it, for tests. Nil when no note is hosted.
+    @MainActor static var hostView: UIView? { PassingNotePresenter.shared.hostView }
+    @MainActor static var hostTransform: CGAffineTransform? { hostView?.transform }
     #endif
+}
+
+extension SenkoMotion {
+    /// How far below its place a passing note starts: `rise`, or nothing under Reduce Motion.
+    static func noteRise(reduceMotion: Bool) -> CGFloat { reduceMotion ? 0 : rise }
 }
 
 /// The note's capsule, as both forms draw it (internal for its layout tests).
@@ -67,7 +77,8 @@ struct PassingNoteView: View {
 
 /// The in-place form of `SenkoPassingNote`: the same capsule, duration and VoiceOver announcement, drawn where the
 /// caller puts it (above a key bar, over an editor's foot) rather than over the key window. It shows while `text` is
-/// set, fades over `motion.standard` (no fade under Reduce Motion), and sets `text` back to nil after `duration`
+/// set, fades in and rises `motion.rise` over `motion.standard`, leaves by fading over `motion.quick` (neither under
+/// Reduce Motion; a change of text while it shows lands at once), and sets `text` back to nil after `duration`
 /// (`nil` holds it). `restartKey` starts the duration again when the same text is shown again. Touches pass through.
 struct SenkoInPlacePassingNote: View {
     @Binding var text: String?
@@ -75,7 +86,7 @@ struct SenkoInPlacePassingNote: View {
     var duration: Duration? = SenkoPassingNote.defaultDuration
     let identifier: String
     var restartKey: Int = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
 
     private struct Showing: Hashable { let text: String?; let restartKey: Int }
 
@@ -85,11 +96,15 @@ struct SenkoInPlacePassingNote: View {
                 PassingNoteView(text: text, systemImage: systemImage)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier(identifier)
-                    .transition(.opacity)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .offset(y: SenkoMotion.noteRise(reduceMotion: reduceMotion))),
+                        removal: .opacity))
             }
         }
         .allowsHitTesting(false)
-        .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: text)
+        // Keyed on whether a note is up, so a new text for a note already showing is not animated.
+        .animation(SenkoMotion.animation(text == nil ? SenkoMotion.Token.standard.exit : .standard,
+                                         reduceMotion: reduceMotion), value: text != nil)
         .task(id: Showing(text: text, restartKey: restartKey)) {
             guard let shown = text else { return }
             UIAccessibility.post(notification: .announcement, argument: shown)
@@ -112,6 +127,7 @@ struct SenkoInPlacePassingNote: View {
 
     @discardableResult
     func show(_ text: String, systemImage: String, duration: Duration?) -> UUID {
+        let replacing = host != nil
         remove()
         let note = Note(text: text, systemImage: systemImage)
         current = note
@@ -137,7 +153,13 @@ struct SenkoInPlacePassingNote: View {
         host.sizingOptions = [.intrinsicContentSize]
         host.view.backgroundColor = .clear
         host.view.translatesAutoresizingMaskIntoConstraints = false
-        host.view.alpha = 0
+        // A first note starts clear and below its place. One that takes another's place is there at once: a second
+        // rise would read as a bounce.
+        if !replacing {
+            host.view.alpha = 0
+            host.view.transform = CGAffineTransform(
+                translationX: 0, y: SenkoMotion.noteRise(reduceMotion: UIAccessibility.isReduceMotionEnabled))
+        }
         // Touches pass through, as with the in-place form: the note sits over the composer and bottom controls.
         host.view.isUserInteractionEnabled = false
         window.addSubview(host.view)
@@ -156,12 +178,18 @@ struct SenkoInPlacePassingNote: View {
         ])
         window.layoutIfNeeded()
         self.host = host
-        SenkoMotion.animate(.standard) { host.view.alpha = 1 }
+        if !replacing {
+            SenkoMotion.animate(.standard) {
+                host.view.alpha = 1
+                host.view.transform = .identity
+            }
+        }
         return note.id
     }
 
     #if DEBUG
     var hostTakesTouches: Bool? { host?.view.isUserInteractionEnabled }
+    var hostView: UIView? { host?.view }
     #endif
 
     func dismiss(_ id: UUID) {
@@ -172,7 +200,7 @@ struct SenkoInPlacePassingNote: View {
 
     private func fadeOut(_ id: UUID) {
         guard let host else { current = nil; return }
-        SenkoMotion.animate(.standard, animations: { host.view.alpha = 0 }, completion: { [weak self] in
+        SenkoMotion.animate(SenkoMotion.Token.standard.exit, animations: { host.view.alpha = 0 }, completion: { [weak self] in
             guard self?.current?.id == id else { return }
             self?.remove()
         })

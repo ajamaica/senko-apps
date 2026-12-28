@@ -92,6 +92,7 @@ struct ToolSheetHeader: View {
 
     private var closeButton: some View {
         Button(action: onClose) { SenkoCircleLabel(symbol: "xmark") }
+            .buttonStyle(.senkoCircle)
             .accessibilityLabel("Close Senko Computer")
     }
 

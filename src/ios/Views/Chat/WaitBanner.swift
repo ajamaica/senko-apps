@@ -3,9 +3,14 @@ import SwiftUI
 /// The chat's senko-wait waits: a Style banner ("Waiting · resumes 3:40 PM") that opens the list of waits, each with
 /// its Cancel.
 struct ChatWaits: View {
-    let sessionId: String
-    @ObservedObject private var scheduler = WaitScheduler.shared
+    private let sessionId: String
+    @ObservedObject private var scheduler: WaitScheduler
     @State private var expanded = false
+
+    init(sessionId: String, scheduler: WaitScheduler? = nil) {
+        self.sessionId = sessionId
+        self.scheduler = scheduler ?? .shared
+    }
 
     private var mine: [Wait] { scheduler.waits.filter { $0.sessionId == sessionId }.sorted { $0.nextAt < $1.nextAt } }
 
@@ -18,21 +23,20 @@ struct ChatWaits: View {
 
     var body: some View {
         if let first = mine.first {
-            VStack(alignment: .leading, spacing: SenkoSpace.s8) {
-                Button { withSenkoAnimation(.standard) { expanded.toggle() } } label: {
+            // No spacing: a closed reveal would still be given its gap.
+            VStack(alignment: .leading, spacing: SenkoSpace.s0) {
+                Button { expanded.toggle() } label: {
                     SenkoBanner(text: Text(verbatim: line(first)), symbol: first.kind == .wait ? "hourglass" : "eye") {
-                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                            .senkoIcon(SenkoIconSize.small)
-                            .foregroundStyle(SenkoColor.secondary)
+                        SenkoDisclosureChevron(isOpen: expanded, size: SenkoIconSize.small)
                             .frame(minHeight: SenkoControl.hitArea)
                             .padding(.trailing, SenkoSpace.s10)
-                            .accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityValue(expanded ? AppLocalized("Expanded") : AppLocalized("Collapsed"))
                 .accessibilityHint(AppLocalized("Shows what this chat is waiting for"))
-                if expanded {
+                SenkoReveal(isOpen: expanded) {
                     VStack(alignment: .leading, spacing: SenkoSpace.s8) {
                         ForEach(mine) { w in
                             HStack(alignment: .firstTextBaseline) {
@@ -56,7 +60,7 @@ struct ChatWaits: View {
                             .fixedSize()
                         }
                     }
-                    .padding(.horizontal, SenkoSpace.s16).padding(.bottom, SenkoSpace.s8)
+                    .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8)
                 }
             }
         }

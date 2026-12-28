@@ -45,6 +45,7 @@ import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.SenkoOpacity
+import com.usesenko.app.ui.theme.senkoPress
 
 /**
  * Senko Style 1.0 option and filter chip: a 48 dp capsule, an 18 dp icon leading, 8 dp gap, label in `footnote`
@@ -113,7 +114,7 @@ fun SenkoChip(
             contentAlignment = Alignment.Center,
         ) {
             Box(
-                Modifier.heightIn(min = SenkoControl.Action.compactHeight).clip(outline)
+                Modifier.heightIn(min = SenkoControl.Action.compactHeight).senkoPress(presses).clip(outline)
                     .background(if (on) colors.surfaceContainerHigh else colors.surfaceContainer, outline)
                     .indication(presses, LocalIndication.current)
                     .then(if (on) Modifier else Modifier.border(SenkoBorder.regular, colors.outlineVariant, outline))
@@ -127,10 +128,13 @@ fun SenkoChip(
     }
     if (status) {
         val colors = MaterialTheme.colorScheme
+        val presses = remember { MutableInteractionSource() }
         Row(
-            modifier.heightIn(min = STATUS_FACE_HEIGHT).alpha(if (enabled) 1f else SenkoOpacity.disabled).clip(CircleShape)
-                .background(colors.surfaceContainer, CircleShape).border(SenkoBorder.regular, colors.outlineVariant, CircleShape)
-                .clickable(enabled = enabled, role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+            modifier.heightIn(min = STATUS_FACE_HEIGHT)
+                .clickable(presses, indication = null, enabled = enabled, role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+                .senkoPress(presses).alpha(if (enabled) 1f else SenkoOpacity.disabled).clip(CircleShape)
+                .background(colors.surfaceContainer, CircleShape).indication(presses, LocalIndication.current)
+                .border(SenkoBorder.regular, colors.outlineVariant, CircleShape)
                 .then(if (showsLabel) Modifier else Modifier.semantics { contentDescription = label })
                 .padding(horizontal = SenkoSpace.s8),
             verticalAlignment = Alignment.CenterVertically,
@@ -173,6 +177,7 @@ fun SenkoChip(
                 // A scrolling toolbar offers infinite width. Give the weighted label its natural width there.
                 .then(if (trailing != null) Modifier.width(IntrinsicSize.Max) else Modifier)
                 .then(if (compactIcon) Modifier.testTag("senko-chip-visual") else Modifier)
+                .senkoPress(presses)
                 .clip(outline)
                 .background(if (on) colors.surfaceContainerHigh else colors.surfaceContainer, outline)
                 .indication(presses, LocalIndication.current)

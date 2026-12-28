@@ -15,6 +15,7 @@ struct ChatScreenshotPreviewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
     @State private var sideRail = WindowMetrics.hasSideRail()
+    @State private var copies = 0
 
     init(image: UIImage) {
         _actions = StateObject(wrappedValue: ChatScreenshotActions(image: image))
@@ -53,7 +54,7 @@ struct ChatScreenshotPreviewSheet: View {
             // On iPhone Duo's side rail the Close moves there as the rail's ✕ circle.
             .sideRailActions(sideRail) {
                 Button(action: close) { SenkoCircleLabel(symbol: "xmark") }
-                    .buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("chatScreenshot.close")
+                    .buttonStyle(.senkoCircle).accessibilityLabel("Close").accessibilityIdentifier("chatScreenshot.close")
             }
             .tracksSideRail($sideRail)
         }
@@ -90,10 +91,11 @@ struct ChatScreenshotPreviewSheet: View {
     }
 
     @ViewBuilder private var actionButtons: some View {
-        Button { actions.copy() } label: {
+        Button { if actions.copy() { copies += 1 } } label: {
             Label("Copy", systemImage: "doc.on.doc").frame(maxWidth: .infinity)
         }
         .accessibilityIdentifier("chatScreenshot.copy")
+        .senkoConfirms("Copied", count: copies)
         Button { actions.share { [anchor] in anchor.view?.window } } label: {
             Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity)
         }
@@ -172,9 +174,12 @@ final class ChatScreenshotActions: ObservableObject {
     /// The image is on the pasteboard at once. A PNG joins that same item after a background encode,
     /// unless something else was copied in the meantime. It must stay one item: paste handles every
     /// item with an image, so a second one would paste the screenshot twice.
-    func copy() {
+    /// False when there is no image to copy.
+    @discardableResult
+    func copy() -> Bool {
+        // The pasteboard takes an image with no pixels without complaint and then fails to save it.
+        guard image.size.width > 0, image.size.height > 0 else { return false }
         pasteboard.image = image
-        show(notice: AppLocalized("Image copied"))
         let copied = pasteboard.changeCount
         let image = image
         let pasteboard = pasteboard
@@ -185,6 +190,7 @@ final class ChatScreenshotActions: ObservableObject {
             item["public.png"] = png
             pasteboard.items = [item]
         }
+        return true
     }
 
     /// Writes the share file off the main thread, then presents from the window `window` returns at
