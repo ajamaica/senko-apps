@@ -11,304 +11,80 @@ struct ImagesEditorView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
-    @ScaledMetric(relativeTo:.caption) private var toolHeight: CGFloat = 56
-    @ScaledMetric(relativeTo:.caption) private var toolWidth: CGFloat = 64
-    @ScaledMetric(relativeTo:.title3) private var toolIcon: CGFloat = 24
     @State private var addingImage = false
     @State private var pickingPhoto = false
     @State private var photo: PhotosPickerItem?
     @Environment(\.windowSize) private var windowSize
     @State private var sharing: ImagesExportFile?
     @State private var pendingWarnings: [String] = []
-    @State private var renaming = false
     @State private var sizing = false
     @State private var deleting = false
     @State private var showingHistory = false
     /// The wide panel's upper half (Properties | History); kept while the layout switches, as every sheet here is.
     @State private var panelTab: ImagesPanelTab = .properties
+    /// The Text tool's field has the keyboard.
+    @State private var textTyping = false
     /// The colour pair's picker (wide tool column). Presented from the editor, not the chip, so a fold or rotation
     /// that hides the column leaves it open.
     @State private var pickingColor: ImagesColorSlot?
-    @State private var inspectorHeight: CGFloat = 232
-    @State private var stripWidth: CGFloat = 0
     /// The hinge (foldable iPhone): half-open with the inner display in landscape lays the editor out on the fold.
     @State private var hinge: HingePosture = .unavailable
     /// Where the editor's area sits in its window (whole points), measured off the body so a move of the area doesn't
     /// re-run it: with the hinge and the window size it places the crease.
     @State private var areaOrigin: CGPoint = .zero
-    /// The editor's leading and trailing safe-area insets (a landscape notch, a folded Duo's edges): the header's bar
-    /// lays its items out inside them.
-    @State private var headerInsets: (leading: CGFloat, trailing: CGFloat) = (0, 0)
-    /// iPhone Duo's outer display: the header's buttons stack in the side rail, as the Docs editor's (see `tracksSideRail`).
+    /// iPhone Duo's outer display, where the shell's buttons and Ask Senko's share the side rail.
     @State private var sideRail = WindowMetrics.hasSideRail()
     /// Bumped when the keyboard-shortcut host may have lost the first responder (a sheet closed, typing ended, the
     /// scene came back, the canvas was touched): it takes the keys back unless a text input on screen holds them.
     @State private var keyReclaim = 0
-    /// The phone panel's scroll (reset per tool): Layers typing on a fold scrolls its rows into view.
-    @State private var panelScroll = ScrollPosition(edge: .top)
     /// Lets go of Ask Senko when the editor really leaves (ImagesEditorHost holds the editor strongly).
     @State private var askTeardown = ImagesAskTeardown()
 
-    /// The glyph box inside a toolbar button: the system adds ~14pt of padding, so 30 measures a 44pt-wide target.
-    private static let headerGlyphWidth: CGFloat = 30
-    /// Tabletop while typing: the room the open panel keeps above the keyboard (a few rows and the field).
-    private static let tabletopTypingPanel: CGFloat = 220
     /// Where Ask Senko's phone sheet rests (global): the picture fits above it, so its result is in view while you read.
     @State private var askSheetTop: CGFloat?
-    /// A bottom inset above this is an on-screen keyboard (the home indicator and a hardware keyboard's shortcut bar
-    /// stay under it).
-    private static let keyboardInset: CGFloat = 100
+    /// The shell's menu is out of the way of the editor's error.
+    @State private var menuGone = false
+    /// Close was tapped: a second tap waits for the first.
+    @State private var leaving = false
 
     var body: some View {
         NavigationStack {
-            // The editor, with Ask Senko's panel over it (phone sheet) or beside it (side column, the editor moved over).
-            ZStack {
-                GeometryReader { geometry in
-                    // A pure function of the area: switching never touches the document, tool, zoom or an open transform,
-                    // and the canvas keeps its place (and identity) in the row whichever arrangement shows.
-                    // The bottom inset counts: an on-screen keyboard (typing a layer name) must not flip the layout to compact.
-                    // Tabletop (a half-open fold) keys off the crease, which sits at the window's midline.
-                    let area = CGSize(width: geometry.size.width, height: geometry.size.height + geometry.safeAreaInsets.bottom)
-                    let crease = ImagesLayout.crease(posture: hinge, windowSize: windowSize.orKeyWindowSize,
-                                                     frameInWindow: CGRect(origin: areaOrigin, size: area))
-                    let layout = ImagesLayout.mode(width: area.width, height: area.height,
-                                                   accessibility: typeSize.isAccessibilitySize, crease: crease,
-                                                   minWidth: ImagesLayout.debugWideMinWidth)
-                    let wide = layout == .wide
-                    let tabletop = layout == .tabletop
-                    // Tabletop: the upright half (above the crease) holds the title row and the canvas with its floating
-                    // toolbar; the flat half holds the open tool's panel, the Move or Crop bar, and the tool strip. Nothing
-                    // spans the crease. The same views as the phone's, in the same slots: only their frames change, so a
-                    // posture change keeps the canvas, an open panel and any rename or transform in progress.
-                    // Typing (a layer's inline rename): the keyboard rises over the flat half. When what is left below the
-                    // crease can't hold the panel, the canvas gives up height so the panel, and the field in it, stay above
-                    // the keyboard; the tool strip steps aside meanwhile. The split returns when the keyboard goes.
-                    let stripHeight = toolHeight + 16
-                    // A hardware keyboard covers nothing: the strip stays (the inset is the home indicator or the shortcut bar).
-                    let keyboardUp = geometry.safeAreaInsets.bottom > Self.keyboardInset
-                    let typing = tabletop && model.textEditing && keyboardUp
-                    let squeezed = typing && geometry.size.height - (crease ?? 0) < stripHeight + Self.tabletopTypingPanel
-                    let upperHeight: CGFloat? = !tabletop ? nil
-                        : squeezed ? max(0, min(crease ?? 0, geometry.size.height - Self.tabletopTypingPanel)) : crease
-                    let flatHeight = max(0, geometry.size.height - (upperHeight ?? 0))
-                    // Ask Senko's sheet over the phone's tool area (or the fold's flat half): the strip under it steps aside,
-                    // keeping its room, so the canvas doesn't resize (Slides' S4 #16).
-                    let askCovers = !wide && model.askOpen && askPlacement == .sheet
-                    let stripHidden = typing || askCovers
-                    VStack(spacing: 0) {
-                        VStack(spacing: 0) {
-                            header(wide: wide)
-                            HStack(spacing: 0) {
-                                if wide { toolColumn }
-                                // The canvas and the bar under it are one rounded panel, a hairline between them.
-                                VStack(spacing: 0) {
-                                    // Clipped to its frame: squeezed on a fold while typing, its floating toolbar must not
-                                    // draw over the title row.
-                                    ImagesCanvas(model: model, sheetTop: askCovers ? askSheetTop : nil,
-                                                 addPhoto: { pickingPhoto = true }, addFile: { addingImage = true }).clipped()
-                                    // A phone with Layers open: the bar steps aside (the panel has its own +), the canvas
-                                    // takes its room.
-                                    if ImagesCanvasBarRules.shows(layout: layout, tool: model.selectedTool) {
-                                        hairline
-                                        ImagesCanvasBar(model: model, wide: wide, addPhoto: { pickingPhoto = true }, addFile: { addingImage = true })
-                                    }
-                                }
-                                .clipShape(RoundedRectangle(cornerRadius: Self.panelRadius, style: .continuous))
-                                .padding(Self.panelInset)
-                                if wide { widePanel(height: geometry.size.height) }
-                            }
-                        }
-                        .frame(height: upperHeight)
-                        .clipped()
-                        if !wide {
-                            VStack(spacing: 0) {
-                                if model.selectedTool == .move {
-                                    // Move keeps the canvas: its context bar stands in for the panel.
-                                    ImagesMoveBar(model: model, compact: true).transition(.opacity)
-                                } else if model.selectedTool == .crop {
-                                    ImagesCropBar(model: model, compact: true).transition(.opacity)
-                                } else if model.selectedTool != nil {
-                                    // Layers: P3's wide arrangement (Blend + Opacity, the rows in their own scroller, the icon
-                                    // toolbar), header included at most 45% of the editor yet three rows in view while the
-                                    // canvas keeps 30%; the layer's extras scroll in under it. On a fold, the rows take what the flat half leaves over the
-                                    // strip; typing there (the panel squeezed over the keyboard), as little as one row, so the
-                                    // rename field stays above the keyboard.
-                                    let layers = model.selectedTool == .layers
-                                    // Other tools' panel (Adjust's too: its Dials and Looks pages fit it): a share of the
-                                    // editor (the rest scrolls). On a fold, Adjust decides from the flat half's room whether
-                                    // its looks row fits above the dials or waits behind the header's Looks.
-                                    let toolPanelMax = max(88, min(280, geometry.size.height * 0.42 - 48))
-                                    let adjustRoom: CGFloat? = tabletop ? flatHeight - stripHeight - Self.panelHeaderHeight - 24 : nil
-                                    let rowsMax = !tabletop ? ImagesLayersPanel.phoneRowsMaxHeight(editor: geometry.size.height, strip: stripHeight)
-                                        : typing ? max(ImagesLayersPanel.rowHeight, flatHeight - ImagesLayersPanel.phoneChrome)
-                                        : max(ImagesLayersPanel.rowHeight * 3, flatHeight - ImagesLayersPanel.phoneChrome - stripHeight)
-                                    VStack(spacing: 0) {
-                                        inspectorHeader(tool: model.selectedTool, closable: true, adjustRoom: adjustRoom)
-                                        // As tall as the tool's controls, up to a share of the screen; the rest scrolls.
-                                        ScrollView {
-                                            inspector(model.selectedTool, layersRowsMax: rowsMax, adjustRoom: adjustRoom)
-                                                .padding(.horizontal, layers ? 0 : 16)
-                                                // Adjust's ruler carries its own air below the knob.
-                                                .padding(.bottom, layers ? 0 : model.selectedTool == .adjustments ? 4 : 16)
-                                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inspectorHeight = $0 }
-                                        }.id(model.selectedTool)
-                                            .scrollBounceBehavior(.basedOnSize)
-                                            // Room under the last row, so it scrolls clear of the tool strip's edge.
-                                            .contentMargins(.bottom, 8, for: .scrollContent)
-                                            .scrollPosition($panelScroll)
-                                            // A rename on a fold, the panel squeezed over the keyboard: the rows (and the field in
-                                            // them, which their own scroller keeps in view) come up past the Blend line.
-                                            .onChange(of: typing && layers) { _, renaming in
-                                                if renaming { panelScroll.scrollTo(y: ImagesLayersPanel.blendLineHeight) }
-                                            }
-                                            // Layers: its 45% (less the header above); other tools a smaller share.
-                                            // On a fold the panel has the flat half above the strip to itself.
-                                            .frame(height: tabletop ? nil : min(inspectorHeight + 8, max(88, layers
-                                                ? ImagesLayersPanel.phoneMaxHeight(editor: geometry.size.height, strip: stripHeight) - Self.panelHeaderHeight
-                                                : toolPanelMax)))
-                                            .frame(maxHeight: tabletop ? .infinity : nil)
-                                            .accessibilityIdentifier("images.inspector")
-                                    }
-                                        .background(SenkoColor.surface)
-                                        .overlay(alignment: .top) { hairline }
-                                        // A fade in place: a sliding panel would move its buttons under a tap.
-                                        .transition(.opacity)
-                                }
-                                ScrollViewReader { proxy in
-                                    // Whole tiles only: the visible width holds a whole number of slots and scrolling snaps
-                                    // to them, so no label is ever cut mid-word. The scroll indicator says there is more.
-                                    ScrollView(.horizontal) { tools(vertical: false, slot: stripSlot, compact: true).scrollTargetLayout() }
-                                        .contentMargins(.horizontal, 8, for: .scrollContent)
-                                        .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
-                                        .scrollIndicatorsFlash(onAppear: true)
-                                        .frame(height: typing ? 0 : stripHeight)
-                                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { stripWidth = $0 }
-                                        .accessibilityLabel("Image tools").accessibilityIdentifier("images.tools")
-                                        .onChange(of: model.selectedTool) { _, tool in
-                                            guard let tool else { return }
-                                            withSenkoAnimation(.standard, reduceMotion: reduceMotion) { proxy.scrollTo(tool) }
-                                        }
-                                }
-                                .background(SenkoColor.surface)
-                                .overlay(alignment: .top) { hairline }
-                                .opacity(stripHidden ? 0 : 1).allowsHitTesting(!stripHidden).disabled(askCovers).accessibilityHidden(stripHidden)
-                            }
-                            // On a fold, the flat half from the crease down: the bars sit by the strip, near the hands.
-                            .frame(height: tabletop ? flatHeight : nil, alignment: .bottom)
-                            .background(alignment: .top) {
-                                // No tool open: the flat half shows wide Properties' Add and Image, scrolling above the
-                                // strip. Kept out of the panel's if-chain, whose branches hold the inspector a rename is
-                                // typed into.
-                                if tabletop {
-                                    SenkoColor.surface.overlay(alignment: .top) {
-                                        if ImagesNoToolPane.shows(layout: layout, tool: model.selectedTool) {
-                                            ScrollView {
-                                                noToolPane.padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 12)
-                                            }
-                                            .scrollBounceBehavior(.basedOnSize)
-                                            .scrollIndicatorsFlash(onAppear: true)
-                                            .overlay(alignment: .bottom) { scrollFade }
-                                            .padding(.bottom, stripHidden ? 0 : stripHeight)
-                                        }
-                                    }
-                                }
-                            }
-                            .overlay(alignment: .top) { if tabletop { hairline } }
-                        }
+            VStack(spacing: SenkoSpace.s0) {
+                // The shell, with Ask Senko's panel over it (phone sheet) or beside it (side column, the shell moved over).
+                ZStack {
+                    GeometryReader { geometry in
+                        let layout = layout(in: geometry)
+                        shell(layout)
+                            .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: model.askOpen)
+                            .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: model.selectedTool == nil)
+                            // The hardware keyboard's shortcuts (src/shared/images/shortcuts/cases.json): one host behind every
+                            // arrangement (compact, wide, tabletop), so a fold or rotation keeps it.
+                            .background(ImagesKeyCommandHost(model: model, reclaim: keyReclaim))
+                            .foregroundStyle(SenkoColor.ink)
+                            // History stays open as a sheet if it was (the wide layout's tab shows the same list).
+                            .onChange(of: layout.mode, initial: true) { _, value in model.layoutMode = value }
+                            .onHingePostureChange { hinge = $0 }
+                            .onGeometryChange(for: CGPoint.self) { proxy in
+                                let origin = proxy.frame(in: .global).origin
+                                return CGPoint(x: origin.x.rounded(), y: origin.y.rounded())
+                            } action: { areaOrigin = $0 }
                     }
-                    .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: model.askOpen)
-                    .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: model.selectedTool == nil)
-                    // The hardware keyboard's shortcuts (src/shared/images/shortcuts/cases.json): one host behind every
-                    // arrangement (compact, wide, tabletop), so a fold or rotation keeps it.
-                    .background(ImagesKeyCommandHost(model: model, reclaim: keyReclaim))
-                    .foregroundStyle(SenkoColor.ink)
-                    // History stays open as a sheet if it was (the wide layout's tab shows the same list).
-                    .onChange(of: layout, initial: true) { _, value in model.layoutMode = value }
-                    .onHingePostureChange { hinge = $0 }
-                    .onGeometryChange(for: CGPoint.self) { proxy in
-                        let origin = proxy.frame(in: .global).origin
-                        return CGPoint(x: origin.x.rounded(), y: origin.y.rounded())
-                    } action: { areaOrigin = $0 }
-                    .onGeometryChange(for: [CGFloat].self) { proxy in
-                        [proxy.safeAreaInsets.leading.rounded(), proxy.safeAreaInsets.trailing.rounded()]
-                    } action: { headerInsets = ($0[0], $0[1]) }
-                    // In the GeometryReader, so the bar follows the same computed layout as the body (no frame of lag).
-                    .toolbar {
-                        // Duo's outer display with the panel open: Close and the header's buttons move into the side rail
-                        // around the panel's model and ✕ (`askOnRail`), so the bar keeps nothing the system would put there.
-                        if !askOnRail {
-                            // On the Duo the system moves this plain item into the rail in its own circle: ink there,
-                            // not the editor's ember tint, like every other screen's rail ✕ (as the Docs editor's).
-                            ToolbarItem(placement: .topBarLeading) {
-                                if sideRail {
-                                    closeButton(Image(systemName: "xmark").foregroundStyle(SenkoColor.ink)).tint(SenkoColor.ink)
-                                } else {
-                                    closeButton(SenkoJoinedClose { Image(systemName: "xmark") })
-                                        .opensInWindow(ownsSurface: false, leave: {
-                                            guard await model.close() else { return false }
-                                            onClose()
-                                            return true
-                                        }, route: {
-                                            .images(projectURL: await model.coordinator.projectURL(model.id))
-                                        })
-                                }
-                            }
-                        }
-                        // Wide: one header line, Close followed by the title row's name, save state, size and zoom.
-                        if wide {
-                            ToolbarItem(placement: .topBarLeading) { titleLine(wide: true).padding(.horizontal, 8) }
-                                .sharedBackgroundVisibility(.hidden)
-                        }
-                        if askOnRail {
-                            // In the side rail (railClose, railTools).
-                        } else if sideRail {
-                            // iPhone Duo's outer display: a group, as the Docs editor's, which the system stacks in the
-                            // side rail under the clock (a single HStack item stays in the bar).
-                            ToolbarItemGroup(placement: .topBarTrailing) {
-                                ForEach(headerItems, id: \.self) { item in headerButton(item, wide: false) }
-                            }
-                        } else {
-                            // One item, one capsule: the buttons sit side by side with no gaps (P4 fix round 1), so every
-                            // item stays in the bar on every phone.
-                            ToolbarItem(placement: .topBarTrailing) {
-                                HStack(spacing: 0) {
-                                    ForEach(headerItems, id: \.self) { item in headerButton(item, wide: wide) }
-                                }
-                                .padding(.horizontal, ImagesChrome.pillInset)
-                            }
-                        }
-                    }
+                    // Ask Senko's panel rides up on its own keyboard: nothing under it moves (the shell does the same).
+                    .ignoresSafeArea(.keyboard, edges: model.askOpen ? .bottom : [])
+                    .padding(.trailing, askSideWidth)
+                    askPanel
                 }
-                .padding(.trailing, askSideWidth)
-                askPanel
+                #if DEBUG
+                if debugKeyboard > 0 {
+                    SenkoColor.secondary.opacity(0.5).frame(height: debugKeyboard).accessibilityElement()
+                        .accessibilityIdentifier("images.debug.keyboard")
+                }
+                #endif
             }
             .onPreferenceChange(EditorChatSheetTopKey.self) { askSheetTop = $0 }
             .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: model.askOpen)
             .tracksSideRail($sideRail)
-            // Duo's rail while the panel is open (`askOnRail`): Close on top, the panel's model and Minimize next (its
-            // `railTopInset`), then the header's buttons.
-            .sideRailActions(askOnRail) { railClose }
-            .sideRailActions(askOnRail, topInset: railStep * 3) { railTools }
-            .background(SenkoColor.paper)
-            #if DEBUG
-            // `-imagesDebugKeyboardHeight <points>`: a stand-in on-screen keyboard while a field has focus, for the
-            // simulators, which attach a hardware keyboard (no software keyboard rises). It takes the bottom of the
-            // area exactly as the keyboard's safe area does.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                let height = UserDefaults.standard.double(forKey: "imagesDebugKeyboardHeight")
-                if height > 0, model.textEditing {
-                    SenkoColor.secondary.opacity(0.5).frame(height: height).accessibilityElement()
-                        .accessibilityIdentifier("images.debug.keyboard")
-                }
-            }
-            #endif
-            // The title row under the bar shows the name in full; the bar's own copy (which the actions
-            // squeeze to "Untitl…") is removed, but the screen keeps its title for VoiceOver and presentation.
-            .navigationTitle(model.snapshot.title)
-            .toolbar(removing: .title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbarBackground(SenkoColor.paper, for: .navigationBar)
-            .toolbarBackground(.visible, for: .navigationBar)
+            .background(SenkoColor.paper.ignoresSafeArea())
         }
         #if DEBUG
         .frame(maxWidth: ImagesChrome.debugEditorWidth ?? .infinity, maxHeight: ImagesChrome.debugEditorHeight ?? .infinity,
@@ -342,7 +118,7 @@ struct ImagesEditorView: View {
         }
         .onChange(of: presentationKey) { _, _ in keyReclaim += 1 }
         .onChange(of: model.textEditing) { _, typing in if !typing { keyReclaim += 1 } }
-        .onChange(of: model.selectedTool) { _, _ in keyReclaim += 1; panelScroll = ScrollPosition(edge: .top) }
+        .onChange(of: model.selectedTool) { _, _ in keyReclaim += 1 }
         .environment(\.imagesReclaimKeys, { keyReclaim += 1 })
         .photosPicker(isPresented:$pickingPhoto, selection:$photo, matching:.images, preferredItemEncoding:.compatible)
         .onChange(of:photo) { _, item in
@@ -371,9 +147,6 @@ struct ImagesEditorView: View {
                 // The export was written for this sheet only; once it is gone, so is the file.
                 .onDisappear { file.remove() }
         }
-        .sheet(isPresented: $renaming) {
-            OfficeRenameSheet(title: model.snapshot.title, heading: "Rename Image") { title in Task { await model.rename(to: title) } }
-        }
         .sheet(isPresented: $showingHistory) { ImagesHistorySheet(model: model) }
         .sheet(isPresented: $model.positioning) { ImagesMovePositionSheet(model: model) }
         .sheet(item: $pickingColor) { slot in
@@ -392,56 +165,164 @@ struct ImagesEditorView: View {
             try? await Task.sleep(for: ImagesEditorModel.agentNoticeSeconds)
             if !Task.isCancelled { model.agentNotice = false }
         }
-        .sheet(item: $model.selectedCommand) { command in
-            // Half height with the canvas live behind it, so the form's preview shows on the image (undimmed); the
-            // canvas only pans and zooms meanwhile.
-            ImagesCommandForm(model:model, command:command)
-                .presentationDetents([.medium, .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-        }
-        .alert("Images", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+        // A command's settings are Properties' in the wide inspector.
+        .onChange(of: model.selectedCommand?.id) { _, command in if command != nil { panelTab = .properties } }
+        .alert("Images", isPresented: Binding(get: { menuGone && model.error != nil && !formSaysTheError },
+                                              set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(model.error ?? "") }
     }
 
-    /// Ask Senko in the header: the Senko mark on phones, a pill with its name on wide windows. It opens the panel with the
-    /// selection on its chip when there is one (P4 Task 5 ruling; Slides' bar opens it empty). While Senko works with the
-    /// panel minimized, the ember ring turns around the mark.
-    @ViewBuilder private func askButton(wide: Bool) -> some View {
-        let open = { model.openAsk(withSelection: true) }
-        let working = model.askMinimized && model.askWorking
-        if wide {
-            Button(action: open) {
-                HStack(spacing: 6) {
-                    SenkoMark.scaledImage(base: .large, relativeTo: .body, upTo: .display).accessibilityHidden(true)
-                        .askSenkoWorkingRing(working, inset: -5)
-                    Text(AppLocalized("Ask Senko")).lineLimit(1)
+    /// A command's settings on screen say what went wrong in place, so no alert says it again.
+    private var formSaysTheError: Bool {
+        model.commandSettings != nil && (model.layoutMode != .wide || panelTab == .properties)
+    }
+
+    /// A command's field, or the Text tool's, is being typed in.
+    private var propertiesTyping: Bool { model.commandSettings?.typing == true || textTyping }
+
+    // MARK: The shell
+
+    /// The form for the box the shell gets, from the crease across the window (tabletop) and the keyboard over it.
+    private func layout(in geometry: GeometryProxy) -> ImagesShellLayout {
+        #if DEBUG
+        let inset = geometry.safeAreaInsets.bottom + debugKeyboard
+        #else
+        let inset = geometry.safeAreaInsets.bottom
+        #endif
+        // The bar is above what the crease has to leave room for.
+        let bar = ShellMetrics.bar
+        let crease = ImagesLayout.crease(posture: hinge, windowSize: windowSize.orKeyWindowSize,
+                                         frameInWindow: CGRect(x: areaOrigin.x, y: areaOrigin.y + bar, width: geometry.size.width,
+                                                               height: geometry.size.height + inset - bar))
+        return ImagesShellLayout(size: geometry.size, bottomInset: inset, crease: crease.map { $0 + bar },
+                                 accessibility: typeSize.isAccessibilitySize, minWidth: ImagesLayout.debugWideMinWidth)
+    }
+
+    #if DEBUG
+    /// `-imagesDebugKeyboardHeight <points>`: a stand-in on-screen keyboard while a layer is renamed or a command's or the
+    /// Text tool's field is typed in, for the simulators, which attach a hardware keyboard (no software keyboard rises).
+    private var debugKeyboard: CGFloat { model.textEditing || propertiesTyping ? UserDefaults.standard.double(forKey: "imagesDebugKeyboardHeight") : 0 }
+    #endif
+
+    private var commands: ShellCommands { model.shellCommands(close: leave) }
+
+    private var menu: ShellMenu {
+        model.shellMenu(ImagesShellActions(share: share, imageSize: { sizing = true }, history: { showingHistory = true },
+                                           delete: { deleting = true }))
+    }
+
+    /// The same views in the same slots in every form: only their places change, so a fold keeps the canvas, an open panel
+    /// and any rename or transform in progress.
+    private func shell(_ layout: ImagesShellLayout) -> some View {
+        let wide = layout.mode == .wide
+        // A command has the other tools' room, whichever tool it was picked from.
+        let panel = model.shellPanel(room: layout.panelRoom(model.commandSettings == nil ? model.selectedTool : nil))
+        return StudioShell(document: model.shellDocument, commands: commands, menu: menu, ids: .images, form: layout.form,
+                           tools: model.shellTools(compact: true), columnTools: model.shellTools(compact: false),
+                           toolsLabel: "Image tools", toolsID: "images.tools",
+                           panel: panel,
+                           stripCovered: askCovers(layout), keyboardUp: layout.keyboardUp, openInWindow: newWindow,
+                           sideRailOverride: sideRailOverride) {
+            // Clear of the bar's hairline; without a banner there is no room taken.
+            Group { headerBanners }.padding(.top, SenkoSpace.s8)
+        } stage: {
+            canvas(layout)
+        } stageBar: {
+            if layout.showsCanvasBar(model.selectedTool) {
+                SenkoStageBar {
+                    ImagesCanvasBar(model: model, wide: wide, addPhoto: { pickingPhoto = true }, addFile: { addingImage = true })
                 }
-                .senkoType(.body, emphasis: true)
-                .padding(.horizontal, SenkoSpace.s12)
-                .frame(minHeight: 44)
-                .foregroundStyle(SenkoColor.ember)
-                .background(SenkoColor.ember.opacity(SenkoOpacity.toneFill), in: Capsule())
-                .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
-            .hoverEffect(.highlight)
-            .accessibilityAddTraits(model.askOpen ? .isSelected : [])
-            .askSenkoWorkingValue(working)
-            .accessibilityIdentifier("images.ask")
-        } else {
-            Button(action: open) {
-                SenkoMark.image(size: .large).askSenkoWorkingRing(working, inset: -7)
-                    .frame(width: ImagesChrome.headerButton, height: ImagesChrome.headerButton)
-                    .contentShape(Rectangle())
+        } workspace: {
+            // A fold's flat half. No tool open: wide Properties' Add and Image, scrolling above the strip.
+            if layout.mode == .tabletop {
+                SenkoColor.surface.overlay(alignment: .top) {
+                    if ImagesNoToolPane.shows(layout: layout.mode, tool: model.selectedTool) {
+                        ScrollView { noToolPane.padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s12) }
+                            .scrollBounceBehavior(.basedOnSize)
+                            .scrollIndicatorsFlash(onAppear: true)
+                            .overlay(alignment: .bottom) { scrollFade }
+                    }
+                }
             }
-            .foregroundStyle(SenkoColor.ember)
-            .accessibilityLabel(AppLocalized("Ask Senko"))
-            .accessibilityAddTraits(model.askOpen ? .isSelected : [])
-            .askSenkoWorkingValue(working)
-            .accessibilityIdentifier("images.ask")
+        } contextBar: {
+            // In wide they are in the inspector. A command's settings take their place, as any tool's panel would.
+            if !wide, model.commandSettings == nil {
+                switch model.selectedTool {
+                case .move: ImagesMoveBar(model: model, compact: true).transition(.opacity)
+                case .crop: ImagesCropBar(model: model, compact: true).transition(.opacity)
+                default: EmptyView()
+                }
+            }
+        } panelAccessory: {
+            if model.selectedTool == .adjustments, model.commandSettings == nil {
+                ImagesAdjustHeaderActions(model: model, wide: false, tabletop: layout.adjustRoom != nil,
+                                          available: layout.adjustRoom ?? .infinity)
+            }
+        } panelBody: {
+            if let settings = model.commandSettings {
+                ImagesCommandForm(model: model, settings: settings)
+                    .padding(.horizontal, SenkoSpace.s16).padding(.bottom, SenkoSpace.s16)
+            } else {
+                let layers = model.selectedTool == .layers
+                inspector(model.selectedTool, layersRowsMax: layout.layersRowsMax, adjustRoom: layout.adjustRoom)
+                    .padding(.horizontal, layers ? SenkoSpace.s0 : SenkoSpace.s16)
+                    // Adjust's ruler carries its own air below the knob.
+                    .padding(.bottom, layers ? SenkoSpace.s0 : model.selectedTool == .adjustments ? SenkoSpace.s4 : SenkoSpace.s16)
+            }
+        } columnFoot: {
+            hairline
+            ImagesColorPair(model: model) { pickingColor = $0 }
+        } leadingPane: {
+            EmptyView()
+        } inspector: {
+            if wide {
+                widePanel(command: panel, layersRowsMax: layout.wideLayersRowsMax, keyboardUp: layout.keyboardUp)
+            }
         }
     }
+
+    /// The canvas card.
+    private func canvas(_ layout: ImagesShellLayout) -> some View {
+        ImagesCanvas(model: model, sheetTop: askCovers(layout) ? askSheetTop : nil,
+                     addPhoto: { pickingPhoto = true }, addFile: { addingImage = true })
+            // Its floating toolbar must not draw over the bar when a fold's keyboard squeezes it.
+            .clipShape(RoundedRectangle(cornerRadius: SenkoRadius.md, style: .continuous))
+            .padding(SenkoSpace.s8)
+            .frame(maxWidth: .infinity, minHeight: layout.stageMinHeight, maxHeight: .infinity)
+            .modifier(ShellPanelGate(wanted: model.error != nil, open: $menuGone))
+            .modifier(ImagesKeysAfterMenu { keyReclaim += 1 })
+    }
+
+    /// Ask Senko's sheet over the phone's tool area (or the fold's flat half): the strip under it steps aside, keeping its
+    /// room, so the canvas doesn't resize.
+    private func askCovers(_ layout: ImagesShellLayout) -> Bool {
+        layout.mode != .wide && model.askOpen && askPlacement == .sheet
+    }
+
+    /// Close: after the work running now (an autosave), but not after Ask Senko's, which `close()` stops.
+    private func leave() {
+        guard !leaving else { return }
+        leaving = true
+        Task {
+            defer { leaving = false }
+            if !model.askHolding { await model.waitUntilIdle() }
+            if await model.close() { onClose() }
+        }
+    }
+
+    private var newWindow: ShellWindow {
+        ShellWindow(route: {
+            .images(projectURL: await model.coordinator.projectURL(model.id))
+        }, leave: {
+            guard await model.close() else { return false }
+            onClose()
+            return true
+        })
+    }
+
+    // MARK: Ask Senko
 
     /// Where Ask Senko's panel sits (the panel resolves the same): the phone's sheet, or a side column in an expanded
     /// window, where the editor makes room for it. Tabletop uses this placement too (phase 4 plan: the shared placement
@@ -451,11 +332,7 @@ struct ImagesEditorView: View {
                                          hasSideRail: hasSideRail)
     }
 
-    /// iPhone Duo's outer display with the panel open: the editor's bar and the panel's model and ✕ share the side rail
-    /// as one column (`railClose`, the panel, `railTools`).
     private var hasSideRail: Bool { sideRailOverride ?? sideRail }
-
-    private var askOnRail: Bool { model.askOpen && hasSideRail && askPlacement == .sheet }
 
     /// The side column's width while the panel is open there; 0 otherwise.
     private var askSideWidth: CGFloat {
@@ -468,7 +345,7 @@ struct ImagesEditorView: View {
         if model.askOpen, let session = model.askSession, let host = model.askHost {
             // Close keeps the rail's first slot; model and Minimize go under it (Minimize, not a second ✕: the panel hides
             // and Senko keeps working; Ask brings it back). Both give the key host its first responder back.
-            EditorChatPanel(session: session, state: host.state, idPrefix: "images.ask", sideRail: sideRailOverride, railTopInset: askOnRail ? railStep : 0,
+            EditorChatPanel(session: session, state: host.state, idPrefix: "images.ask", sideRail: sideRailOverride, railTopInset: askRailTop,
                             onOpenSettings: openAISettings, onMinimize: {
                                 model.minimizeAsk()
                                 keyReclaim += 1
@@ -481,37 +358,9 @@ struct ImagesEditorView: View {
         }
     }
 
-    /// Close: usable while Ask Senko holds the image (close() stops it and waits for its squash first).
-    private func closeButton<Label: View>(_ label: Label) -> some View {
-        Button { Task { if await model.close() { onClose() } } } label: { label }
-            .accessibilityLabel("Close")
-            .disabled(model.busy && !model.askHolding).accessibilityIdentifier("images.editor.done")
-    }
-
-    /// iPhone Duo's outer display with Ask Senko's panel open: Close keeps the rail's first slot (the panel's model and ✕
-    /// go under it); the header's Undo, Redo, Share and ⋯ follow (`railTools`).
-    private var railClose: some View {
-        closeButton(SenkoCircleLabel(symbol: "xmark")).buttonStyle(.plain)
-    }
-
-    @ViewBuilder private var railTools: some View {
-        Button { Task { model.agentNotice = false; await model.apply(.undo) } } label: { SenkoCircleLabel(symbol: "arrow.uturn.backward") }
-            .buttonStyle(.senkoCircle)
-            .accessibilityLabel("Undo").accessibilityIdentifier("images.undo").disabled(!model.canUndoNow || model.busy)
-        Button { Task { await model.apply(.redo) } } label: { SenkoCircleLabel(symbol: "arrow.uturn.forward") }
-            .buttonStyle(.senkoCircle)
-            .accessibilityLabel("Redo").accessibilityIdentifier("images.redo").disabled(!model.canRedoNow || model.busy)
-        Menu { shareFormats } label: { SenkoCircleLabel(symbol: "square.and.arrow.up") }
-            .menuStyle(.button).buttonStyle(.plain)
-            .accessibilityLabel("Share").accessibilityIdentifier("images.editor.share").disabled(model.busy)
-        Menu { actionsMenu(wide: false) } label: { SenkoCircleLabel(symbol: "ellipsis") }
-            .menuStyle(.button).buttonStyle(.plain)
-            .accessibilityLabel("Image actions").accessibilityIdentifier("images.editor.actions").disabled(model.busy)
-    }
-
-    /// One rail item and the gap under it: the system's slot height plus 12 (WindowMetrics.sideRailSlot).
-    private var railStep: CGFloat {
-        (WindowMetrics.keyWindow.map { WindowMetrics.sideRailSlot($0).height } ?? SenkoControl.hitArea) + 12
+    /// Under the shell's ✕, which keeps the rail's first slot.
+    private var askRailTop: CGFloat {
+        ShellRail.askPanelTopInset(layout: StudioShellRules.top(form: model.layoutMode == .wide ? .wide : .compact, hasSideRail: hasSideRail))
     }
 
     /// "Open AI Settings" (the panel's no-model route): the editor closes (every change is saved, Ask stops) and
@@ -527,67 +376,9 @@ struct ImagesEditorView: View {
 
     /// What is presented over the editor: a change may hand the keys back to the shortcut host.
     private var presentationKey: [Bool] {
-        [sharing != nil, renaming, sizing, deleting, showingHistory, pickingColor != nil, model.positioning,
+        [sharing != nil, sizing, deleting, showingHistory, pickingColor != nil, model.positioning,
          model.selectedCommand != nil, model.error != nil, addingImage, pickingPhoto]
     }
-
-    /// One tile's slot in the phone strip: the strip's width split into the most whole tiles that fit,
-    /// or the natural width when every tool fits.
-    private var stripSlot: CGFloat {
-        ImagesChrome.toolSlot(available: stripWidth - 16, natural: toolWidth, count: ImagesTool.visible(compact: true).count)
-    }
-
-    private func tools(vertical: Bool, slot: CGFloat, compact: Bool) -> some View {
-        let layout = vertical ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 0))
-        return layout {
-            ForEach(ImagesTool.visible(compact: compact)) { tool in
-                let selected = model.selectedTool == tool.id
-                Button { model.openTool(selected ? nil : tool.id) } label: {
-                    if vertical {
-                        // The wide column's 52-pt tile (Videos' wide column): icon over a small label, the open tool on
-                        // `raised` with the ember tint.
-                        VStack(spacing: 2) {
-                            Image(systemName: tool.symbol).senkoIcon(SenkoIconSize.control, weight: selected ? .semibold : .regular).frame(height: 22)
-                            Text(LocalizedStringKey(tool.title)).senkoType(.micro, emphasis: true)
-                                .lineLimit(2).multilineTextAlignment(.center).senkoFit(.strong)
-                        }
-                        .foregroundStyle(selected ? SenkoColor.ember : SenkoColor.secondary)
-                        .frame(width: Self.columnTile).frame(minHeight: Self.columnTile)
-                        .background(selected ? SenkoColor.raised : .clear, in: RoundedRectangle(cornerRadius: SenkoRadius.md))
-                        .contentShape(RoundedRectangle(cornerRadius: SenkoRadius.md))
-                    } else {
-                        // One icon box for every symbol, so the labels share a baseline.
-                        VStack(spacing: 4) {
-                            Image(systemName: tool.symbol).senkoIcon(SenkoIconSize.control, weight: selected ? .semibold : .regular)
-                                .frame(width: toolIcon + 8, height: toolIcon)
-                            Text(LocalizedStringKey(tool.title)).senkoType(.micro, emphasis: true).lineLimit(1).senkoFit(.moderate)
-                        }
-                        .foregroundStyle(selected ? SenkoColor.ember : SenkoColor.secondary)
-                        .frame(width: max(1, slot - 2)).frame(minHeight:toolHeight)
-                        .background(selected ? SenkoColor.ember.opacity(SenkoOpacity.toneFill) : .clear, in: RoundedRectangle(cornerRadius: SenkoRadius.md))
-                        .contentShape(RoundedRectangle(cornerRadius: SenkoRadius.md))
-                    }
-                }.buttonStyle(.plain).hoverEffect(.highlight)
-                    .frame(width: vertical ? nil : slot)
-                    .accessibilityIdentifier("images.tool.\(tool.id.rawValue)")
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-            if vertical { Spacer() }
-        }.padding(.vertical, 8).padding(.horizontal, vertical ? (Self.columnWidth - Self.columnTile) / 2 : 0)
-    }
-
-    /// The wide tool column: 60pt, a 52pt tile per tool (icon over its short label), as Videos'.
-    private static let columnWidth: CGFloat = 60
-    private static let columnTile: CGFloat = 52
-    /// The canvas panel (the canvas and its bar): its corner radius and its inset from the editor's edges.
-    private static let panelRadius: CGFloat = 12
-    private static let panelInset: CGFloat = 8
-    /// The wide panel beside the canvas.
-    private static let panelWidth: CGFloat = 300
-    /// `ImagesPanelHeader`'s height (44pt row and 12pt above it).
-    private static let panelHeaderHeight: CGFloat = 56
-    /// The wide Layers panel's Blend + Opacity line, hairline and toolbar around its rows.
-    private static let wideLayersChrome: CGFloat = 44 + 1 + 44 + 12 + 8
 
     /// The bottom edge of a wide panel's scroll region: content fades into the surface, so a row cut by the edge reads
     /// as "more below" rather than a clipped control.
@@ -596,24 +387,14 @@ struct ImagesEditorView: View {
             .frame(height: 24).allowsHitTesting(false).accessibilityHidden(true)
     }
 
-    /// The wide layout's left column: every tool the wide layout has (Erase; not Layers, whose panel is always open),
-    /// then the foreground/background colour pair.
-    private var toolColumn: some View {
-        VStack(spacing: 0) {
-            ScrollView { tools(vertical: true, slot: Self.columnTile, compact: false) }
-                .scrollBounceBehavior(.basedOnSize)
-                .accessibilityLabel("Image tools").accessibilityIdentifier("images.tools")
-            hairline
-            ImagesColorPair(model: model) { pickingColor = $0 }
-        }
-        .frame(width: Self.columnWidth).background(SenkoColor.surface)
-        .overlay(alignment: .trailing) { SenkoColor.line.frame(width: 1 / displayScale) }
-    }
-
-    /// The wide layout's right panel: Properties | History over the Layers panel, which is always open.
-    private func widePanel(height: CGFloat) -> some View {
+    /// The wide layout's inspector: Properties | History over the Layers panel, which is always open. `command`: the panel of
+    /// the open command, whose settings are Properties until they close. While an on-screen keyboard is up for one of
+    /// Properties' fields it has the whole column; a layer's name is typed in Layers, so there Layers stays. Layers only
+    /// steps aside, it doesn't go: a panel that goes commits the name being typed, which leaves Properties behind the image.
+    private func widePanel(command: StudioPanel?, layersRowsMax: CGFloat, keyboardUp: Bool) -> some View {
         // Layers on Properties is the panel below: the tab says what any other tool would.
         let tool = model.selectedTool == .layers ? nil : model.selectedTool
+        let layersAside = keyboardUp && propertiesTyping
         // The tabs, the 48-pt controls and the body-size labels share a short column: the tabs sit close to the top and
         // to the tool's header (which brings its own 12 above), and the tool's rows sit 8 apart, so the first slider
         // shows whole above Layers on the Duo's inner display.
@@ -622,21 +403,34 @@ struct ImagesEditorView: View {
             Group {
                 switch panelTab {
                 case .properties:
+                    let settings = model.commandSettings
                     VStack(spacing: 0) {
-                        inspectorHeader(tool: tool, closable: false, wide: true)
+                        if settings != nil, let command {
+                            StudioPanelHeader(panel: command) { ImagesPanelTitle(tool: nil, title: command.title) }
+                                .imagesPanelHeaderPlace()
+                        } else {
+                            inspectorHeader(tool: tool)
+                        }
                         ScrollView {
-                            VStack(alignment: .leading, spacing: SenkoSpace.s12) {
-                                inspector(tool, wide: true)
-                                // The selected layer's extras (adjustment settings, mask view, Smart Object) are its
-                                // properties, under their own header (Android's wide Properties).
-                                if model.snapshot.document?.active != nil {
-                                    sectionLabel("Layer")
-                                    layerProperties
+                            Group {
+                                if let settings, let command {
+                                    ImagesCommandForm(model: model, settings: settings)
+                                        .accessibilityElement(children: .contain).accessibilityAction(.escape, command.close)
+                                } else {
+                                    VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+                                        inspector(tool, wide: true)
+                                        // The selected layer's extras (adjustment settings, mask view, Smart Object) are its
+                                        // properties, under their own header (Android's wide Properties).
+                                        if model.snapshot.document?.active != nil {
+                                            sectionLabel("Layer")
+                                            layerProperties
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading).disabled(model.busy)
                                 }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading).disabled(model.busy)
                             .padding(.horizontal, 16).padding(.bottom, 20)
-                        }.id(tool)
+                        }.id(settings?.command.id ?? "tool.\(tool?.rawValue ?? "")")
                             .scrollIndicatorsFlash(onAppear: true)
                             .accessibilityIdentifier("images.inspector")
                             .overlay(alignment: .bottom) { scrollFade }
@@ -648,149 +442,24 @@ struct ImagesEditorView: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            hairline
             VStack(spacing: 0) {
-                ImagesPanelHeader(tool: ImagesTool.supported.first { $0.id == .layers }, title: "Layers", closable: false) {}
+                hairline
+                ImagesPanelHeader(tool: ImagesTool.supported.first { $0.id == .layers }, title: "Layers") {}
                 // Blend and Opacity, the rows (only they scroll; three at least), the icon toolbar: about half the panel.
                 ImagesLayersPanel(model: model, addPhoto: { pickingPhoto = true }, addFile: { addingImage = true },
-                                  rowsMaxHeight: max(ImagesLayersPanel.rowHeight * 3, height * 0.5 - Self.panelHeaderHeight - Self.wideLayersChrome))
-                    // A row drag outlives the rename it commits as it starts (Android keeps it the same way).
-                    .disabled(model.busy && !model.layerDragActive)
+                                  rowsMaxHeight: layersRowsMax)
+                    // A row drag outlives the rename it commits as it starts (Android keeps it the same way). Aside, its
+                    // fields are out of the keyboard's order.
+                    .disabled(layersAside || model.busy && !model.layerDragActive)
                     .padding(.bottom, 8)
             }
+            .frame(height: layersAside ? 0 : nil, alignment: .top)
+            .opacity(layersAside ? 0 : 1).allowsHitTesting(!layersAside)
+            // One container: hiding a stack that isn't one leaves its controls to VoiceOver.
+            .accessibilityElement(children: .contain).accessibilityHidden(layersAside)
         }
         // The column's width bounds its controls: the swatch row and sliders fit it, never spill past the screen.
-        .frame(width: Self.panelWidth).clipped().background(SenkoColor.surface)
-        .overlay(alignment: .leading) { SenkoColor.line.frame(width: 1 / displayScale) }
-    }
-
-    /// The width the header lays out in: the window's inside its horizontal safe-area insets (ImagesChrome.headerWidth),
-    /// or, in UI tests, `-imagesDebugEditorWidth` when that is narrower.
-    private var headerWidth: CGFloat {
-        let safe = ImagesChrome.headerWidth(window: windowSize.orKeyWindowSize.width, leading: headerInsets.leading,
-                                            trailing: headerInsets.trailing)
-        #if DEBUG
-        if let debug = ImagesChrome.debugEditorWidth { return min(debug, safe) }
-        #endif
-        return safe
-    }
-
-    /// The side rail has room for every item; the bar folds Redo into ⋯ when narrow.
-    private var headerItems: [ImagesHeaderItem] {
-        sideRail ? ImagesChrome.allHeaderItems : ImagesChrome.headerItems(width: headerWidth)
-    }
-
-    /// One trailing header button: a 44pt square (the Senko pill on wide windows).
-    @ViewBuilder private func headerButton(_ item: ImagesHeaderItem, wide: Bool) -> some View {
-        let box = ImagesChrome.headerButton
-        switch item {
-        case .undo:
-            Button { Task { model.agentNotice = false; await model.apply(.undo) } } label: {
-                Image(systemName: "arrow.uturn.backward").frame(width: box, height: box).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Undo").accessibilityIdentifier("images.undo").disabled(!model.canUndoNow || model.busy)
-        case .redo:
-            Button { Task { await model.apply(.redo) } } label: {
-                Image(systemName: "arrow.uturn.forward").frame(width: box, height: box).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Redo").accessibilityIdentifier("images.redo").disabled(!model.canRedoNow || model.busy)
-        case .ask:
-            askButton(wide: wide)
-        case .share:
-            Menu { shareFormats } label: {
-                Image(systemName: "square.and.arrow.up").frame(width: box, height: box).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Share").accessibilityIdentifier("images.editor.share").disabled(model.busy)
-        case .more:
-            Menu { actionsMenu(wide: wide) } label: {
-                Image(systemName: "ellipsis").frame(width: box, height: box).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Image actions").accessibilityIdentifier("images.editor.actions").disabled(model.busy)
-        }
-    }
-
-    @ViewBuilder private var shareFormats: some View {
-        ForEach(ImagesChrome.shareFormats, id: \.self) { format in
-            Button(format.uppercased(), systemImage: "photo") { share(format) }
-                .accessibilityIdentifier("images.share.\(format)")
-        }
-    }
-
-    @ViewBuilder private func actionsMenu(wide: Bool) -> some View {
-        // The narrowest bars keep Redo here (ImagesChrome.redoMinWidth), as Slides' phone bar does.
-        if !headerItems.contains(.redo) {
-            Button("Redo", systemImage: "arrow.uturn.forward") { Task { await model.apply(.redo) } }
-                .disabled(!model.canRedoNow).accessibilityIdentifier("images.menu.redo")
-        }
-        Button("Rename…", systemImage: "pencil") { renaming = true }.accessibilityIdentifier("images.menu.rename")
-        Button("Image Size…", systemImage: "arrow.up.left.and.arrow.down.right") { sizing = true }.accessibilityIdentifier("images.menu.imageSize")
-        if !wide {
-            Button("History…", systemImage: "clock.arrow.circlepath") { showingHistory = true }.accessibilityIdentifier("images.menu.history")
-        }
-        Menu("Image", systemImage: "photo") {
-            ForEach(ImagesCommand.supported.filter { $0.inspector == .image }) { command in
-                Button(LocalizedStringKey(command.title), systemImage: command.symbol) { Task { await model.apply(command.operation) } }
-                    .accessibilityIdentifier("images.menu.\(command.id)")
-            }
-        }.accessibilityIdentifier("images.menu.image")
-        addImageSources.accessibilityIdentifier("images.menu.addImage")
-        if !model.snapshot.isSaved {
-            Button("Save", systemImage: "square.and.arrow.down") { Task { await model.save() } }.accessibilityIdentifier("images.menu.save")
-        }
-        if !headerItems.contains(.share) {
-            Menu("Share", systemImage: "square.and.arrow.up") { shareFormats }.accessibilityIdentifier("images.menu.share")
-        }
-        Divider()
-        Button("Delete Image…", systemImage: "trash", role: .destructive) { deleting = true }.accessibilityIdentifier("images.menu.delete")
-    }
-
-    /// The title row and the mode banners, as the Docs editor's header: title and save state,
-    /// the canvas size trailing, and any mode the canvas is in as an inset banner below.
-    private func header(wide: Bool) -> some View {
-        VStack(spacing: 0) {
-            // Wide layouts carry the title row in the bar (`titleLine(wide: true)`).
-            if !wide {
-                titleLine(wide: false).padding(.horizontal, 20).padding(.bottom, 2)
-            }
-            headerBanners
-        }
-    }
-
-    /// The title (tap to rename), the save state and the canvas size; wide layouts add the zoom ("· 38%").
-    private func titleLine(wide: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Button { renaming = true } label: {
-                HStack(spacing: 6) {
-                    Text(model.snapshot.title).senkoType(wide ? .headline : .title, emphasis: true).lineLimit(1).truncationMode(.middle)
-                        // Beside the save state the title stops growing at accessibility 1, as the panel header's title
-                        // (the large content viewer has it), so the largest size still shows its start.
-                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-                        // In the bar the line is sized to fit, not squeezed: a long name stops at 280pt.
-                        .frame(maxWidth: wide ? 280 : .infinity, alignment: .leading).fixedSize(horizontal: wide, vertical: false)
-                    Image(systemName: "pencil").senkoIcon(SenkoIconSize.small, weight: .semibold).foregroundStyle(SenkoColor.secondary).accessibilityHidden(true)
-                }.frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).disabled(model.busy)
-            .accessibilityLabel(Text(model.snapshot.title)).accessibilityHint("Rename Image")
-            .accessibilityAddTraits(.isHeader).accessibilityIdentifier("images.editor.title")
-            .accessibilityShowsLargeContentViewer { Text(model.snapshot.title) }
-            Text(ImagesChrome.saveState(busy: model.busy, saved: model.snapshot.isSaved, failed: model.saveFailed)).senkoType(.footnote).foregroundStyle(SenkoColor.secondary).lineLimit(1)
-                .contentTransition(.opacity)
-                .accessibilityIdentifier("images.saveState")
-            if !wide { Spacer(minLength: 8) }
-            // One formatter with the no-tool pane's Size row.
-            Text(verbatim: ImagesNoToolPane.sizeText(width: model.snapshot.width, height: model.snapshot.height)).senkoType(.footnote).monospacedDigit()
-                .foregroundStyle(SenkoColor.secondary).lineLimit(1).layoutPriority(1)
-                .accessibilityIdentifier("images.dimensions")
-            if wide {
-                Text(verbatim: "·").senkoType(.footnote).foregroundStyle(SenkoColor.secondary).accessibilityHidden(true)
-                Text(verbatim: ImagesCanvasTools.percent(zoom: model.zoom, fitScale: model.fitScale)).senkoType(.footnote).monospacedDigit()
-                    .foregroundStyle(SenkoColor.secondary).lineLimit(1).layoutPriority(1)
-                    .accessibilityLabel("Zoom").accessibilityValue(ImagesCanvasTools.percent(zoom: model.zoom, fitScale: model.fitScale))
-                    .accessibilityIdentifier("images.zoomPercent")
-            }
-        }
-        .fixedSize(horizontal: wide, vertical: false)
+        .frame(maxWidth: .infinity).clipped().background(SenkoColor.surface)
     }
 
     @ViewBuilder private var headerBanners: some View {
@@ -827,28 +496,10 @@ struct ImagesEditorView: View {
 
     private var hairline: some View { SenkoColor.line.frame(height: 1 / displayScale) }
 
-    private func inspectorTitle(_ tool: ImagesTool.Inspector?) -> LocalizedStringKey {
-        switch tool {
-        case .text: model.snapshot.document?.active?.text == nil ? "Add text" : "Edit text"
-        case .commands: "More"
-        case nil: "Image tools"
-        case let tool?: LocalizedStringKey(ImagesTool.supported.first { $0.id == tool }?.title ?? "")
-        }
-    }
-
-    /// The open tool's name, fixed above its scrolling controls; on a phone, with a way to put the tool away. Adjust adds
-    /// its Reset and Done (Apply on wide) — panel controls, so on the Duo they stay here, not in the side rail.
-    /// `adjustRoom`: on a tabletop, the flat half's room for Adjust's content (ImagesAdjustPanel.available); nil elsewhere.
-    @ViewBuilder private func inspectorHeader(tool: ImagesTool.Inspector?, closable: Bool, wide: Bool = false,
-                                              adjustRoom: CGFloat? = nil) -> some View {
-        let symbol = ImagesTool.supported.first { $0.id == tool }
-        if tool == .adjustments {
-            ImagesPanelHeader(tool: symbol, title: inspectorTitle(tool), closable: closable, onClose: { model.openTool(nil) }) {
-                ImagesAdjustHeaderActions(model: model, wide: wide, tabletop: adjustRoom != nil,
-                                          available: adjustRoom ?? .infinity)
-            }
-        } else {
-            ImagesPanelHeader(tool: symbol, title: inspectorTitle(tool), closable: closable) { model.openTool(nil) }
+    /// The open tool's name, fixed above its scrolling controls in the wide inspector. Adjust adds its Reset and Apply.
+    private func inspectorHeader(tool: ImagesTool.Inspector?) -> some View {
+        ImagesPanelHeader(tool: ImagesTool.supported.first { $0.id == tool }, title: model.toolTitle(tool)) {
+            if tool == .adjustments { ImagesAdjustHeaderActions(model: model, wide: true) }
         }
     }
 
@@ -858,21 +509,14 @@ struct ImagesEditorView: View {
                          imageSize: { sizing = true })
     }
 
-    private var addImageSources: some View { addImageSources(title:"Add Image") }
-    private func addImageSources(title: LocalizedStringKey) -> some View {
-        Menu(title, systemImage:"photo.badge.plus") {
-            Button("From Photos", systemImage:"photo.on.rectangle") { pickingPhoto = true }
-            Button("From Files", systemImage:"folder") { addingImage = true }
-        }
-    }
     /// The active layer's own controls under the Layers rows: its adjustment, mask view and smart-object action.
     @ViewBuilder private var layerProperties: some View {
         if let layer = model.snapshot.document?.active {
             if let kind = layer.adjustmentKind,
                let original = model.commands.first(where:{ $0.id == "layer.newAdjustmentLayer.\(kind)" }) {
                 Button {
-                    model.selectedCommand = .init(id:"layer.setAdjustment", label:original.label,
-                        menu:original.menu, params:original.params, enabled:true, disabledReason:nil, journal:true)
+                    open(.init(id:"layer.setAdjustment", label:original.label,
+                        menu:original.menu, params:original.params, enabled:true, disabledReason:nil, journal:true))
                 } label: { Label("Edit \(original.title)", systemImage:"slider.horizontal.3") }
                     .buttonStyle(.senkoTool).accessibilityIdentifier("images.layer.adjustment")
             }
@@ -975,8 +619,8 @@ struct ImagesEditorView: View {
                 HStack(spacing: 8) { command("All", "select.all", symbol:"checkmark.rectangle"); command("None", "select.deselect", symbol:"xmark.rectangle") }
                 command("Invert selection", "select.inverse", symbol:"rectangle.inset.filled")
             case .text:
-                SenkoField("Your text", showsLabel: false) {
-                    TextField("Your text", text:$model.text, axis:.vertical).lineLimit(2...5).padding(.vertical, SenkoSpace.s10)
+                SenkoField("Your text", focused: textTyping, showsLabel: false) {
+                    ImagesTextInput(text: $model.text, typing: $textTyping)
                 }
                 ImagesSwatchRow(color:$model.textColor, swatches:ImagesSwatchRow.standard, allowsOpacity:true, sampling:model.samplingBinding(.text))
                 SenkoSliderRow("Size", spokenAs:"Text size", value:$model.textSize, in:0.5...max(300,model.textSize), format:{ "\(Int($0)) pt" }).withTextRole(.body)
@@ -1080,20 +724,36 @@ struct ImagesEditorView: View {
         if items.isEmpty, !model.commandSearch.isEmpty {
             hint("No tools match “\(model.commandSearch)”.")
         }
-        ForEach(ImagesCommandCatalog.groups(items, prefix: prefix)) { group in
-            VStack(alignment: .leading, spacing: 0) {
-                if !group.heading.isEmpty { sectionLabel(LocalizedStringKey(group.heading)).padding(.bottom, 2) }
-                ForEach(group.items) { item in
-                    Button { model.selectedCommand = item } label: {
-                        ImagesListRow(symbol: ImagesCommandIcons.symbol(menu: item.menu, id: item.id),
-                                      title: ImagesCommandLabels.shared.titleText(for: item),
-                                      reason: item.enabled ? nil : item.displayReason)
+        ScrollViewReader { scroll in
+            VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+                ForEach(ImagesCommandCatalog.groups(items, prefix: prefix)) { group in
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !group.heading.isEmpty { sectionLabel(LocalizedStringKey(group.heading)).padding(.bottom, 2) }
+                        ForEach(group.items) { item in
+                            Button { open(item) } label: {
+                                ImagesListRow(symbol: ImagesCommandIcons.symbol(menu: item.menu, id: item.id),
+                                              title: ImagesCommandLabels.shared.titleText(for: item),
+                                              reason: item.enabled ? nil : item.displayReason)
+                            }
+                            .buttonStyle(.plain).hoverEffect(.highlight)
+                            .disabled(!item.enabled).accessibilityIdentifier("images.command.\(item.id)")
+                        }
                     }
-                    .buttonStyle(.plain).hoverEffect(.highlight)
-                    .disabled(!item.enabled).accessibilityIdentifier("images.command.\(item.id)")
                 }
             }
+            // Back from a command's settings: the row it was picked from is in view, and a list that shows it stays put.
+            .onAppear {
+                guard let row = model.commandToReveal else { return }
+                model.commandToReveal = nil
+                scroll.scrollTo(row)
+            }
         }
+    }
+    /// Opens a command's settings in place of the tool's options. The canvas stays live above them, so the tool search's
+    /// keyboard goes: it would cover them.
+    private func open(_ command: ImagesRegisteredCommand) {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        model.openCommand(command)
     }
     /// `title` is an English catalog key (ImagesCommand titles), looked up here.
     private func operation(_ title: String, symbol: String, id: String, _ operation: ImagesOperation) -> some View {
@@ -1101,6 +761,7 @@ struct ImagesEditorView: View {
             .buttonStyle(.senkoTool)
             .accessibilityIdentifier("images.operation.\(id)")
     }
+    /// Exports the image as `format` for the share sheet.
     private func share(_ format: String) {
         guard !model.busy else { return }
         Task {
@@ -1116,6 +777,16 @@ struct ImagesEditorView: View {
             }
             catch { model.error = ImagesEditorModel.message(error) }
         }
+    }
+}
+
+/// Gives the shortcut host its keys back when the Project menu has gone, whose name field may have had them.
+private struct ImagesKeysAfterMenu: ViewModifier {
+    let reclaim: () -> Void
+    @Environment(\.shellMenuUp) private var menuUp
+
+    func body(content: Content) -> some View {
+        content.onChange(of: menuUp) { _, up in if !up { reclaim() } }
     }
 }
 
@@ -1226,7 +897,7 @@ private struct ImagesCanvas: View {
             }
             .animation(SenkoMotion.animation(.standard, reduceMotion: reduceMotion), value: covered)
             .frame(width: geometry.size.width, height: geometry.size.height).clipped().contentShape(Rectangle())
-            // The wide header's zoom percentage is the real scale, so it needs the fit as well as the zoom.
+            // The zoom percentage is the real scale, so it needs the fit as well as the zoom.
             .onChange(of: fit, initial: true) { _, value in model.fitScale = value }
             // The band came or went (a tool with options opened or closed): Fit refits; any other zoom keeps its real scale.
             .onChange(of: FitBand(band: band, fit: fit)) { old, new in

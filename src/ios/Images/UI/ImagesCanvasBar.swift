@@ -53,7 +53,7 @@ enum ImagesCanvasBarRules {
     }
 }
 
-/// The bar under the canvas (the canvas and it are one rounded panel; the editor draws the hairline between them).
+/// The bar under the canvas, in the studio shell's stage bar.
 /// Phone and tabletop: + Add (the one Add menu), the layer chip (the selected layer's thumbnail, name and a chevron;
 /// opens Layers), then the zoom as a percentage of actual pixels (tap: Fit ↔ 100%; touch and hold: Fit, 50%, 100%,
 /// 200%, Zoom in, Zoom out) and Fit. Wide: the selected layer's thumbnail and name as plain text (Layers is always open
@@ -119,7 +119,6 @@ struct ImagesCanvasBar: View {
         // Never wider than the canvas: the narrowest column (a forced wide window) clips the bar rather than pushing the
         // panel beside it off screen.
         .frame(minWidth: 0, maxWidth: .infinity)
-        .background(SenkoColor.surface)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         // The chip's thumbnail: the Layers panel asks for its rows' only while it is open.
         .onChange(of: ThumbnailKey(layer: layer?.kind == "Adjustment" ? nil : layer?.id, revision: model.snapshot.version.revision),

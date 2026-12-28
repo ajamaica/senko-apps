@@ -116,7 +116,7 @@ extension ImagesEditorModel {
             // said, so the action that waited on it (close, a command, Share) is not dropped silently.
             changeAdjust(layer: layer) { $0.restore(values) }
             stageAdjust(final: true)
-            error = String(localized: "Images is still working. Try again in a moment.")
+            sayStillWorking()
             return false
         }
         // The layer went away or can't take them (an outside change between the take and now): dropped.

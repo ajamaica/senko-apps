@@ -30,7 +30,7 @@ struct ImagesNoToolPane: View {
     /// Every layer, those inside groups included.
     static func layerCount(_ document: ImagesDocument?) -> Int { document?.flattenedLayers.count ?? 0 }
 
-    /// The image's size as the header shows it ("4,032 × 3,024 px"): one formatter for both, digits grouped by the locale.
+    /// The image's size ("4,032 × 3,024 px"): one formatter for the pane and the Project menu, digits grouped by the locale.
     static func sizeText(width: Int, height: Int, locale: Locale = .current) -> String {
         String(localized: "\(width) × \(height) px", locale: locale)
     }

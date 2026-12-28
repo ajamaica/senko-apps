@@ -373,6 +373,16 @@ actor ImagesCoordinator {
         }
     }
 
+    /// Copies the project as it was last saved; the copy's title.
+    func duplicate(_ id: ImagesProjectID) throws -> String {
+        try store.load(store.duplicate(id)).title
+    }
+
+    /// The saved project's size on disk, in bytes.
+    nonisolated func fileSize(_ id: ImagesProjectID) -> Int? {
+        try? store.projectURL(id).resourceValues(forKeys: [.fileSizeKey]).fileSize
+    }
+
     func delete(_ id: ImagesProjectID) throws {
         guard sessions[id] == nil else { throw ImagesFailure.busy }
         try store.delete(id)

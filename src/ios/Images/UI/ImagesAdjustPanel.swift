@@ -483,9 +483,14 @@ struct ImagesAdjustHeaderActions: View {
         }
     }
 
+    /// In the tool panel its icon alone, so the title, the buttons and Close share one line on a phone.
     private var reset: some View {
         Button { model.resetAdjust() } label: {
-            Label("Reset", systemImage: "arrow.uturn.backward")
+            if wide {
+                Label("Reset", systemImage: "arrow.uturn.backward")
+            } else {
+                Image(systemName: "arrow.uturn.backward").accessibilityLabel("Reset")
+            }
         }
         .buttonStyle(.senko(.secondary, size: wide ? .regular : .compact, fullWidth: false, dense: true, emberLabel: true))
         .disabled(idle)

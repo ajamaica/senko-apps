@@ -115,7 +115,7 @@ final class ImagesEditorModel: Identifiable {
     /// The arrangement the editor shows (`ImagesLayout.mode` of its area). The view sets it; nothing else depends on
     /// it changing, so a fold, unfold or rotation keeps the tool, zoom, pan, an open transform and every sheet.
     var layoutMode: ImagesLayoutMode = .compact
-    /// The canvas's fit scale (image pixels to points at zoom 1), for the wide header's real zoom percentage.
+    /// The canvas's fit scale (image pixels to points at zoom 1), for the zoom as a percentage of actual pixels.
     var fitScale: CGFloat = 1
     var erasing = false
     /// The tool the Pencil's eraser switch left, to go back to.
@@ -134,9 +134,14 @@ final class ImagesEditorModel: Identifiable {
     var textColorEdited = false
     var commands: [ImagesRegisteredCommand] = []
     var commandSearch = ""
-    var selectedCommand: ImagesRegisteredCommand?
+    /// The open command's settings (Effects, More, a layer's adjustment); nil with none open. Only `openCommand` and
+    /// `closeCommand` change it.
+    private(set) var commandSettings: ImagesCommandSettings?
+    var selectedCommand: ImagesRegisteredCommand? { commandSettings?.command }
+    /// The command that closed last under the open tool: its list comes back at that row, not at the top.
+    @ObservationIgnored var commandToReveal: String?
     var agentNotice = false
-    /// The last save failed; the header says "Not saved" until a save succeeds.
+    /// The last save failed; the title says "Not saved" until a save succeeds.
     var saveFailed = false
     static let agentNoticeSeconds: Duration = .seconds(6)
     /// How long after the last finished edit the editor saves by itself, as Android and Office do.
@@ -339,7 +344,7 @@ final class ImagesEditorModel: Identifiable {
         defer { finishWork() }
         do {
             receive(try await coordinator.placeImage(image, expected:snapshot.version))
-            selectedTool = .layers
+            openLayersAfterAdding()
             commands = try await coordinator.commands(id)
         } catch { self.error = Self.message(error); await refresh() }
     }
@@ -350,9 +355,14 @@ final class ImagesEditorModel: Identifiable {
         defer { finishWork() }
         do {
             receive(try await coordinator.placePickedFile(from:url, expected:snapshot.version))
-            selectedTool = .layers
+            openLayersAfterAdding()
             commands = try await coordinator.commands(id)
         } catch { self.error = Self.message(error); await refresh() }
+    }
+    /// The new layer's place: Layers, instead of the tool that was open and its command's settings.
+    private func openLayersAfterAdding() {
+        closeCommand()
+        selectedTool = .layers
     }
     var colorHex: String { Self.hex(brushColor) }
     /// Foreground ↔ background: the brush paints with what was the background.
@@ -453,6 +463,9 @@ final class ImagesEditorModel: Identifiable {
         }
     }
     func openTool(_ tool: ImagesTool.Inspector?) {
+        // An open command is cancelled first; a tool opened from the strip starts its list at the top.
+        closeCommand()
+        commandToReveal = nil
         // Erase is Brush in erase mode (its own tool on wide layouts); Brush picked after it paints again.
         if tool == .erase { erasing = true } else if tool == .paint, selectedTool == .erase { erasing = false }
         // Another tool finishes a layer name being typed (applied, as a tap elsewhere).
@@ -561,6 +574,7 @@ final class ImagesEditorModel: Identifiable {
         } catch { self.error = Self.message(error); saveFailed = true }
     }
     func close() async -> Bool {
+        closeCommand()
         closing = true
         defer { closing = false }
         // Ask Senko's message stops (closing the panel's chat ends it `.stopped`), squashes and lets go first, for a while
@@ -575,7 +589,7 @@ final class ImagesEditorModel: Identifiable {
         if pending != nil { await commitPending() }
         // Adjust's pending values are kept as one step; a failed commit keeps the editor open with its error.
         guard await commitAdjust() else { return false }
-        guard !busy else { return false }
+        guard !busy else { sayStillWorking(); return false }
         busy = true
         defer { finishWork() }
         autosaveTask?.cancel()
@@ -660,6 +674,8 @@ final class ImagesEditorModel: Identifiable {
         let end = ContinuousClock.now + idleWaitBound
         while busy, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
     }
+    /// The work outlasted `waitUntilIdle`: what waited on it says so rather than vanish.
+    func sayStillWorking() { error = String(localized: "Images is still working. Try again in a moment.") }
     /// Opens or updates the pending transform (nil closes it; `cancelPending`/`commitPending` say how).
     /// `keepFrame` leaves the staged frame up until the committed snapshot replaces it (no flash of the old pixels).
     func setPending(_ value: ImagesPendingTransform?, keepFrame: Bool = false) {
@@ -756,12 +772,14 @@ extension ImagesEditorModel {
     }
 
     /// Opens Ask Senko's panel on the open image. `withSelection` puts the image's selection on its chip when there is one:
-    /// the canvas menu, the Move bar and (P4 Task 5 ruling) the header all pass true, so a selection is what Senko works
+    /// the canvas menu, the Move bar and (P4 Task 5 ruling) the bar all pass true, so a selection is what Senko works
     /// on unless the chip is removed. The chip is for the next message: a message still running keeps the one it was sent
     /// with. A layer name being typed is applied first, so the keyboard moves cleanly to the panel's field; a pending
     /// transform or crop frame is left to Senko's first change (`prepareForAsk`). One host and one chat per open image.
     func openAsk(withSelection: Bool) {
         commitLayerRename()
+        // Senko's changes would leave a command's settings behind; its panel is where they were.
+        closeCommand()
         // A host that abandoned its hold (close or background past the bound) never holds again: a fresh one replaces it.
         if askHost?.detached == true { dropAsk() }
         if askHost == nil {
@@ -1097,6 +1115,40 @@ extension ImagesEditorModel {
     /// size, rotate, trim, layer and edit commands start off (the toggle is still there).
     static func previewsByDefault(_ command: String, pixels: Int) -> Bool {
         (command.hasPrefix("image.adjustments.") || command.hasPrefix("filter.")) && pixels <= previewPixelLimit
+    }
+    /// Opens `command`'s settings over the open tool. Move's open transform and Adjust's pending values are committed
+    /// first: the settings are another edit, and only one staged frame shows.
+    func openCommand(_ command: ImagesRegisteredCommand) {
+        closeCommand()
+        let settings = ImagesCommandSettings(command, editor: self)
+        commandSettings = settings
+        guard pending != nil || adjustUnsettled else { return settings.opened(on: snapshot.version) }
+        Task {
+            await commitPending()
+            await commitAdjust()
+            if commandSettings === settings { settings.opened(on: snapshot.version) }
+        }
+    }
+    /// The panel's Cancel. While Apply runs the command there is nothing to cancel any more.
+    func cancelCommand() {
+        guard commandSettings?.applying != true else { return }
+        closeCommand()
+    }
+    /// The panel's Apply: the settings close when the command ran, and stay with what went wrong when it didn't. A tool or
+    /// Ask Senko tapped meanwhile closes them; the command still lands, and the alert says it if it fails.
+    func applyCommand() async {
+        guard let settings = commandSettings, await settings.apply(), commandSettings === settings else { return }
+        closeCommand()
+    }
+    /// The one way a command's settings go: Cancel, Apply, another tool, Ask Senko, closing the editor. The canvas shows
+    /// the image as it is, and the tool the command was picked from is there again.
+    func closeCommand() {
+        guard let settings = commandSettings else { return }
+        settings.stopPreview()
+        commandSettings = nil
+        commandToReveal = settings.command.id
+        // The form said it; it isn't said again in an alert.
+        error = nil
     }
     /// A command form's live preview: `id` with `params` rendered off the main actor as a staged frame. No revision,
     /// history or saved state changes until Apply runs the command. Never while a free transform is open (opening a

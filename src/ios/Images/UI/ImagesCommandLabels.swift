@@ -62,8 +62,11 @@ struct ImagesCommandLabels: Sendable {
     func unit(command: String, param: String) -> String? { commands[command]?.params[param]?.unit }
 
     /// A title for display: localized when curated, the engine's own text otherwise.
-    func titleText(for command: ImagesRegisteredCommand) -> Text {
-        isCurated(command.id) ? Text(LocalizedStringKey(title(for: command))) : Text(verbatim: command.title)
+    func titleText(for command: ImagesRegisteredCommand) -> Text { Text(titleKey(for: command)) }
+
+    /// `titleText`'s key, for a panel's header. The engine's own text is an argument, so it is shown as written.
+    func titleKey(for command: ImagesRegisteredCommand) -> LocalizedStringKey {
+        isCurated(command.id) ? LocalizedStringKey(title(for: command)) : "\(command.title)"
     }
 }
 

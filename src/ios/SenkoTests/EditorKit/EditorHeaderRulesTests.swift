@@ -1,12 +1,11 @@
 import XCTest
 @testable import Senko
 
-/// The shared editor header rules (Photos and Videos): Done leads, one capsule of items trails, Redo folds into ⋯ when
+/// The shared editor header rules (Videos): Done leads, one capsule of items trails, Redo folds into ⋯ when
 /// the bar is narrow, Share never folds.
 final class EditorHeaderRulesTests: XCTestCase {
-    func testRedoMinWidthMatchesImages() {
+    func testRedoMinWidthForFiveItems() {
         XCTAssertEqual(EditorHeaderRules.redoMinWidth(itemCount: 5), 364)
-        XCTAssertEqual(EditorHeaderRules.redoMinWidth(itemCount: 5), ImagesChrome.redoMinWidth)
         XCTAssertEqual(EditorHeaderRules.pillWidth(5), 5 * 48 + 16)
     }
 
@@ -30,16 +29,15 @@ final class EditorHeaderRulesTests: XCTestCase {
         XCTAssertTrue(EditorHeaderRules.doneShowsLabel(width: 402, labelWidth: english, itemCount: 4))
         let german = EditorHeaderRules.doneLabelWidth("Fertig")
         XCTAssertGreaterThan(german, english)
-        // "Fertig" (measured, ~48pt) beside Images' five items at 375 needs 422pt: checkmark only. Beside four items
+        // "Fertig" (measured, ~48pt) beside five items at 375 needs 422pt: checkmark only. Beside four items
         // (Videos) it needs 32 + label + 62.4 + 24 + 208 ≈ 374pt, so it fits at 375 by the same rule.
         XCTAssertFalse(EditorHeaderRules.doneShowsLabel(width: 375, labelWidth: german, itemCount: 5))
         XCTAssertEqual(EditorHeaderRules.doneShowsLabel(width: 375, labelWidth: german, itemCount: 4),
                        2 * 16 + german + 62.4 + 24 + EditorHeaderRules.pillWidth(4) <= 375)
         XCTAssertFalse(EditorHeaderRules.doneShowsLabel(width: 360, labelWidth: german, itemCount: 4))
-        // Images' five items: English needs 416pt, as ImagesChrome pins.
-        XCTAssertFalse(EditorHeaderRules.doneShowsLabel(width: 402, labelWidth: english, itemCount: 5))
-        XCTAssertEqual(EditorHeaderRules.doneShowsLabel(width: 416, labelWidth: english, itemCount: 5),
-                       ImagesChrome.doneShowsLabel(width: 416, labelWidth: english))
+        // Five items: a 41.6pt label (English) needs 416pt.
+        XCTAssertFalse(EditorHeaderRules.doneShowsLabel(width: 402, labelWidth: 41.6, itemCount: 5))
+        XCTAssertTrue(EditorHeaderRules.doneShowsLabel(width: 416, labelWidth: 41.6, itemCount: 5))
     }
 
     func testValidTitle() {
