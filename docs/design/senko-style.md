@@ -1649,7 +1649,7 @@ The Office shell calls it the document bar, the Studio shell the project bar.
 | --- | --- |
 | Phone | One 48 row: ✕, the title (`.bar`: the name with a small chevron, the save state in `caption`), Undo, Redo, Ask Senko. |
 | Folded | The side rail holds ✕ in its own circle, then Undo, Redo, Ask Senko. The title is one 44 line (`.line`), leading-aligned. No ⋯ and no Share in the rail. A hairline (`line`, `border.regular`) separates the content from the rail, from the top edge of the screen to the bottom, behind a keyboard and the bar on it. |
-| Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one. The buttons are in the bar on every wide window, Duo unfolded included. No ⋯ and no Share. Ask Senko is a pill: at the end of the ribbon's tab row in the Office shell, at the trailing end of the bar in the Studio shell (the mark alone under 600 of bar). |
+| Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one. The buttons are in the bar on every wide window, Duo unfolded included. With a side rail beside the window, the rail stays empty and the same hairline as on Folded separates it from the content. No ⋯ and no Share. Ask Senko is a pill: at the end of the ribbon's tab row in the Office shell, at the trailing end of the bar in the Studio shell (the mark alone under 600 of bar). |
 
 - Close is ✕, labelled "Close", in all six apps and all layouts. There is no ✓ "Done" form.
 - Close and Ask Senko can be off (`canClose`, `canAsk`) while what is being made would be lost or Senko couldn't work:
