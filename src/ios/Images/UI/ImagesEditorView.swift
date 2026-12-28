@@ -389,10 +389,12 @@ struct ImagesEditorView: View {
 
     /// The wide layout's inspector: Properties | History over the Layers panel, which is always open. `command`: the panel of
     /// the open command, whose settings are Properties until they close. While an on-screen keyboard is up for one of
-    /// Properties' fields it has the whole column; a layer's name is typed in Layers, so there Layers stays.
+    /// Properties' fields it has the whole column; a layer's name is typed in Layers, so there Layers stays. Layers only
+    /// steps aside, it doesn't go: a panel that goes commits the name being typed, which leaves Properties behind the image.
     private func widePanel(command: StudioPanel?, layersRowsMax: CGFloat, keyboardUp: Bool) -> some View {
         // Layers on Properties is the panel below: the tab says what any other tool would.
         let tool = model.selectedTool == .layers ? nil : model.selectedTool
+        let layersAside = keyboardUp && propertiesTyping
         // The tabs, the 48-pt controls and the body-size labels share a short column: the tabs sit close to the top and
         // to the tool's header (which brings its own 12 above), and the tool's rows sit 8 apart, so the first slider
         // shows whole above Layers on the Duo's inner display.
@@ -440,18 +442,21 @@ struct ImagesEditorView: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            if !(keyboardUp && propertiesTyping) {
+            VStack(spacing: 0) {
                 hairline
-                VStack(spacing: 0) {
-                    ImagesPanelHeader(tool: ImagesTool.supported.first { $0.id == .layers }, title: "Layers") {}
-                    // Blend and Opacity, the rows (only they scroll; three at least), the icon toolbar: about half the panel.
-                    ImagesLayersPanel(model: model, addPhoto: { pickingPhoto = true }, addFile: { addingImage = true },
-                                      rowsMaxHeight: layersRowsMax)
-                        // A row drag outlives the rename it commits as it starts (Android keeps it the same way).
-                        .disabled(model.busy && !model.layerDragActive)
-                        .padding(.bottom, 8)
-                }
+                ImagesPanelHeader(tool: ImagesTool.supported.first { $0.id == .layers }, title: "Layers") {}
+                // Blend and Opacity, the rows (only they scroll; three at least), the icon toolbar: about half the panel.
+                ImagesLayersPanel(model: model, addPhoto: { pickingPhoto = true }, addFile: { addingImage = true },
+                                  rowsMaxHeight: layersRowsMax)
+                    // A row drag outlives the rename it commits as it starts (Android keeps it the same way). Aside, its
+                    // fields are out of the keyboard's order.
+                    .disabled(layersAside || model.busy && !model.layerDragActive)
+                    .padding(.bottom, 8)
             }
+            .frame(height: layersAside ? 0 : nil, alignment: .top)
+            .opacity(layersAside ? 0 : 1).allowsHitTesting(!layersAside)
+            // One container: hiding a stack that isn't one leaves its controls to VoiceOver.
+            .accessibilityElement(children: .contain).accessibilityHidden(layersAside)
         }
         // The column's width bounds its controls: the swatch row and sliders fit it, never spill past the screen.
         .frame(maxWidth: .infinity).clipped().background(SenkoColor.surface)

@@ -140,7 +140,7 @@ struct StudioPanelHeader<Heading: View>: View {
                 row { buttons(canApply, apply, cancelWord: false) }
                 row { buttons(canApply, apply, cancelWord: false, applyWord: false) }
                 // The row didn't fit with any of them, so this stacks, with the most words that fit.
-                SenkoPanelHeader { heading } actions: {
+                SenkoPanelHeader { heading.frame(maxWidth: .infinity, alignment: .leading) } actions: {
                     ViewThatFits(in: .horizontal) {
                         buttons(canApply, apply)
                         buttons(canApply, apply, cancelWord: false)

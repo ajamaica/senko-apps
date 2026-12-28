@@ -598,7 +598,78 @@ final class ImagesShellTests: XCTestCase {
         let field = try await rename(in: window, model, hosting)
         try await focus(field, hosting, window)
         XCTAssertNotNil(hosting.element("images.layers.add", in: window))
-        try assertWhole(field, under: ShellMetrics.bar, in: window)
+        try assertWhole(field, under: shellBar(in: window).maxY, in: window)
+    }
+
+    /// A layer's name half typed when Properties' field is tapped: Layers steps aside with the name still open, so nothing
+    /// lands in the image under the command (or the Text tool), and both can still be applied.
+    func testWideKeyboardLeavesARenameOpenUnderProperties() async throws {
+        for text in [false, true] {
+            let model = try await imagesAskEditor(self)
+            let (hosting, window) = try await host(model, size: Self.inner, keyboard: true, posture: "fullyOpen")
+            model.openTool(text ? .text : .commands)
+            if !text { open(try await command("image.canvasSize", in: model), in: model) }
+            hosting.settle(window, turns: 16)
+            let name = try await rename(in: window, model, hosting)
+            try await focus(name, hosting, window)
+            name.selectAll(nil)
+            name.insertText("Sky")
+            hosting.settle(window)
+            let version = model.snapshot.version
+            let field = try input(text ? "images.text.input" : "images.panel.param.width", at: 0, in: window)
+            try await focus(field, hosting, window)
+            try await Task.sleep(for: model.layerRenameGrace * 3)
+            hosting.settle(window)
+            XCTAssertNil(hosting.element("images.layers.add", in: window), "Layers steps aside, text: \(text)")
+            XCTAssertNotNil(model.layerRename, "the rename is still open, text: \(text)")
+            XCTAssertEqual(model.snapshot.version, version, "and nothing ran, text: \(text)")
+            if text {
+                XCTAssertEqual(model.toolVersion, model.snapshot.version)
+            } else {
+                XCTAssertEqual(model.commandSettings?.canApply, true)
+            }
+            field.resignFirstResponder()
+            hosting.settle(window, turns: 16)
+            XCTAssertNotNil(hosting.element("images.layers.add", in: window), "Layers is back, text: \(text)")
+            XCTAssertEqual(try? textField(in: window).text, "Sky", "text: \(text)")
+            let steps = model.askHistory.count
+            if text {
+                model.text = "Hello"
+                await model.commitText()
+            } else {
+                model.commandSettings?.values["width"] = "100"
+                await model.applyCommand()
+                XCTAssertNil(model.commandSettings)
+            }
+            XCTAssertNil(model.error, "text: \(text)")
+            XCTAssertEqual(model.askHistory.count, steps + 1, "it can be applied, text: \(text)")
+            await hosting.tearDown()
+        }
+    }
+
+    /// A command's title too long for its row in the inspector keeps to the reading start, under the buttons.
+    func testALongCommandTitleStartsAtTheInspectorsLeading() async throws {
+        let hosting = SlidesHosting()
+        self.hosting = hosting
+        try await hosting.waitForScene()
+        let title = AppLocalized("Brightness and contrast"), width: CGFloat = 320
+        let panel = StudioPanel(id: "panel", title: "Brightness and contrast", kind: .command(canApply: true, apply: {}),
+                                room: .replacesWorkspace, close: {})
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            let window = hosting.host(VStack(spacing: 0) {
+                StudioPanelHeader(panel: panel) { ImagesPanelTitle(tool: nil, title: panel.title) }.imagesPanelHeaderPlace()
+                Spacer(minLength: 0)
+            }.environment(\.layoutDirection, direction), width: width, safeArea: false, insets: .zero)
+            let text = try XCTUnwrap(hosting.elements(in: window).first { $0.isAccessibilityElement && $0.accessibilityLabel == title })
+                .accessibilityFrame
+            let apply = try XCTUnwrap(hosting.element("studio.panel.apply", in: window)).accessibilityFrame
+            XCTAssertGreaterThanOrEqual(text.minY, apply.maxY - 0.5, "two rows")
+            if direction == .leftToRight {
+                XCTAssertEqual(text.minX, SenkoSpace.s20, accuracy: 0.5)
+            } else {
+                XCTAssertEqual(text.maxX, width - SenkoSpace.s20, accuracy: 0.5)
+            }
+        }
     }
 
     /// Half open, the flat half under the keyboard: the canvas gives way and the field is whole above it.
@@ -792,6 +863,9 @@ final class ImagesShellTests: XCTestCase {
     private static let wide = CGSize(width: 800, height: 1100)
     /// The Duo's inner display, and an on-screen keyboard over it.
     private static let inner = CGSize(width: 951, height: 669), keyboard: CGFloat = 300
+    /// How tall `host`'s stand-in keyboard is: less by what the device keeps above the shell, so the shell has the same room
+    /// on every one.
+    private var keyboardHeight = keyboard
 
     /// Starts typing the active layer's name, by its row.
     private func rename(in window: UIWindow, _ model: ImagesEditorModel, _ hosting: SlidesHosting) async throws -> UITextField {
@@ -840,9 +914,9 @@ final class ImagesShellTests: XCTestCase {
         while let view = scroll, !(view is UIScrollView && !(view is UITextView)) { scroll = view.superview }
         let clip = try XCTUnwrap(scroll, "it scrolls", line: line)
         let seen = clip.convert(clip.bounds, to: window)
-        let numbers = "field \(well), its scroll view \(seen), header to \(top), keyboard from \(window.bounds.maxY - Self.keyboard)"
+        let numbers = "field \(well), its scroll view \(seen), header to \(top), keyboard from \(window.bounds.maxY - keyboardHeight)"
         XCTAssertGreaterThanOrEqual(well.minY, max(top, seen.minY) - 0.5, numbers, line: line)
-        XCTAssertLessThanOrEqual(well.maxY, min(window.bounds.maxY - Self.keyboard, seen.maxY) + 0.5, numbers, line: line)
+        XCTAssertLessThanOrEqual(well.maxY, min(window.bounds.maxY - keyboardHeight, seen.maxY) + 0.5, numbers, line: line)
     }
 
     /// The engine's command `id`, as Effects and More list it.
@@ -869,7 +943,10 @@ final class ImagesShellTests: XCTestCase {
     }
 
     private func wait(_ done: () -> Bool, line: UInt = #line) async throws {
-        for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<200 {
+            if done() { return }
+            try await Task.sleep(for: .milliseconds(20))
+        }
         XCTAssertTrue(done(), "timed out", line: line)
     }
 
@@ -879,13 +956,23 @@ final class ImagesShellTests: XCTestCase {
     private func host(_ model: ImagesEditorModel, size: CGSize = CGSize(width: 390, height: 844), keyboard: Bool = false,
                       posture: String = "partiallyOpen", onClose: @escaping () -> Void = {}) async throws -> (SlidesHosting, UIWindow) {
         UserDefaults.standard.set(posture, forKey: "debug.hingePosture")
-        if keyboard { UserDefaults.standard.set(Double(Self.keyboard), forKey: "imagesDebugKeyboardHeight") }
         let hosting = SlidesHosting()
         self.hosting = hosting
         try await hosting.waitForScene()
         let window = hosting.host(ImagesEditorView(model: model, sideRailOverride: false, onClose: onClose), width: size.width, height: size.height,
                                   safeArea: false, insets: .zero)
+        if keyboard {
+            keyboardHeight = Self.keyboard - (try shellBar(in: window).minY)
+            UserDefaults.standard.set(Double(keyboardHeight), forKey: "imagesDebugKeyboardHeight")
+        }
         return (hosting, window)
+    }
+
+    /// The shell's own bar, wherever the device puts it: Close is as tall.
+    private func shellBar(in window: UIWindow, line: UInt = #line) throws -> CGRect {
+        let bar = try XCTUnwrap(hosting?.element("images.editor.done", in: window), line: line).accessibilityFrame
+        XCTAssertEqual(bar.height, ShellMetrics.bar, accuracy: 0.5, line: line)
+        return bar
     }
 
     private func resize(_ window: UIWindow, to size: CGSize, _ hosting: SlidesHosting) {

@@ -1858,9 +1858,10 @@ above the tool strip. It never covers the stage, the stage bar or the rail.
   show Cancel and Apply there instead of close. The header is `StudioPanelHeader`, which the app also puts in the
   inspector while a command's settings are in Properties. Where a command's title and the two labelled buttons don't fit
   on one row, Cancel becomes its icon alone, then Apply too, spoken as before; only when that doesn't fit either do the
-  buttons take a row of their own above the title.
+  buttons take a row of their own above the title, which stays at the reading start.
 - The inspector with an on-screen keyboard up for a command's field or the Text tool's (Photos): Layers steps aside and
-  Properties has the whole column until the typing ends. A layer's name is typed in Layers, which stays.
+  Properties has the whole column until the typing ends. It comes back as it was, with a layer's name half typed still
+  open. A layer's name is typed in Layers, which stays.
 - Body: the app's content for that tool, scrolling when it is taller than its room.
 - A command's settings are panel content too (Photos' Effects and More; Videos' Effects, Audio and Tools), with the
   live preview on the stage.
