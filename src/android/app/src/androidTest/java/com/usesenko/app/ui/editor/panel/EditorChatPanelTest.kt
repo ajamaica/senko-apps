@@ -568,7 +568,7 @@ class EditorChatPanelTest {
         return step to listOf(sheetHeight()) + settling()
     }
 
-    /** More room as it settles (a keyboard going down): it carries on at its speed, and stops at the new full height. */
+    /** More room as it settles (a keyboard going down): it carries on without a stop, up to the new full height. */
     @Test fun sheetCarriesOnWhenItsRoomGrowsAsItSettles() {
         val (step, heights) = resizedAsItSettles(to = 740)
         heights.zipWithNext { a, b -> b - a }.take(3).forEachIndexed { i, moved ->

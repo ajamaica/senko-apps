@@ -465,8 +465,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **Detents:** a panel with several resting heights may choose its stop by its own rule: the editor chat panel moves at
   most one detent a flick (`EditorChatSheetMetrics.snap`). The release still uses the settle spring, and past the
   shortest and tallest detent the panel still resists.
-- **Caught mid-flight:** a panel that can be caught while it settles starts its settle with no velocity, because a
-  spring that carries one jumps when it is interrupted. The drag takes the panel over where it is drawn and stops the
+- **Caught mid-flight:** on iOS a panel that can be caught while it settles starts its settle with no velocity,
+  because a spring that carries one jumps when it is interrupted. The drag takes the panel over where it is drawn and stops the
   settle. A release of the History lip's handle or of the editor chat panel is measured from there; the lip's
   pull-to-close goes by the finger's travel alone. The interrupted-task notice, the video player and the image viewer
   return on the settle when a pull does not dismiss them. They are not caught, but for the video player on Android,

@@ -653,8 +653,8 @@ private fun BoxScope.Sheet(parts: PanelParts, keyboardPx: Float) {
             if (panel.dragging) return@LaunchedEffect
             val released = release?.takeUnless { it.done }
             if (released != null) {
-                // The keyboard or the window can move `rest` on the way: the sheet goes on from its speed. The settle runs
-                // outside this effect, which a new `rest` cancels; a cancelled one would have lost the speed.
+                // The keyboard or the window can move `rest` on the way: the sheet goes on without a stop, no faster than the
+                // helper allows. The settle runs outside this effect, which a new `rest` cancels and the speed with it.
                 val velocity = if (released.started) height.velocity else released.velocity
                 released.started = true
                 scope.launch(start = CoroutineStart.UNDISPATCHED) {
