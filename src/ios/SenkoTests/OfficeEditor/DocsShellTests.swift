@@ -9,6 +9,7 @@ final class DocsShellTests: XCTestCase {
     private var hosting: SlidesHosting!
     private var store: DocumentStore!
     private var models: [OfficeEditorModel] = []
+    private var keyboard: PostedKeyboard?
 
     override func setUp() async throws {
         try requireEnglishStrings()
@@ -19,6 +20,7 @@ final class DocsShellTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        keyboard = nil
         OfficeHardwareKeyboard.testValue = nil
         for model in models {
             model.dropAsk()
@@ -37,7 +39,7 @@ final class DocsShellTests: XCTestCase {
 
     private func menu(_ model: OfficeEditorModel, pageMode: Bool = false, share: @escaping () -> Void = {},
                       exportPDF: @escaping () -> Void = {}, exportMarkdown: @escaping () -> Void = {},
-                      print: @escaping () -> Void = {}) -> OfficeDocumentMenu {
+                      print: @escaping () -> Void = {}) -> ShellMenu {
         model.shellMenu(pageMode: pageMode, share: share, exportPDF: exportPDF, exportMarkdown: exportMarkdown, print: print)
     }
 
@@ -63,7 +65,7 @@ final class DocsShellTests: XCTestCase {
 
     func testTheTitleShowsTheNameAndTheSaveState() async throws {
         let model = try await open()
-        XCTAssertEqual(model.shellDocument, OfficeShellDocument(app: .docs, name: "Doc", state: "Saved"))
+        XCTAssertEqual(model.shellDocument, ShellDocument(app: .docs, name: "Doc", state: "Saved"))
         try await type("New ", in: model)
         XCTAssertEqual(model.shellDocument.state, "Editing…")
         XCTAssertFalse(model.shellDocument.stateIsError)
@@ -87,7 +89,7 @@ final class DocsShellTests: XCTestCase {
         menu.export.forEach { $0.action() }
         menu.print?()
         XCTAssertEqual(ran, ["word", "pdf", "markdown", "print"])
-        menu.delete()
+        menu.delete?()
         XCTAssertTrue(model.confirmingDelete, "Delete asks first")
     }
 
@@ -113,7 +115,7 @@ final class DocsShellTests: XCTestCase {
     /// The user's zoom stays through a canvas made again for the document, and goes with the document.
     func testAZoomTheUserSetStaysUntilTheDocumentCloses() async throws {
         let model = try await open()
-        func zoom() throws -> OfficeZoom { try XCTUnwrap(menu(model, pageMode: true).zoom) }
+        func zoom() throws -> ShellZoom { try XCTUnwrap(menu(model, pageMode: true).zoom) }
         let (window, canvas) = WordCraftTestEditor.showCanvas(model)
         let fit = canvas.pageZoom
         try zoom().zoomIn()
@@ -141,7 +143,7 @@ final class DocsShellTests: XCTestCase {
 
     func testReadingViewAndOutlineToggleFromTheMenu() async throws {
         let model = try await open("# Title\n\nText")
-        func row(_ id: String) throws -> OfficeMenuRow { try XCTUnwrap(menu(model).view.first { $0.id == id }) }
+        func row(_ id: String) throws -> ShellMenuRow { try XCTUnwrap(menu(model).view.first { $0.id == id }) }
         XCTAssertEqual(try row("readingView").isOn, false)
         XCTAssertEqual(try row("outline").isOn, false)
         XCTAssertTrue(OfficeFormatControls.groups(.view, model: model).joined().isEmpty, "nothing to set in the page's own view")
@@ -219,7 +221,7 @@ final class DocsShellTests: XCTestCase {
     func testDeleteAndCopySayThatSenkoIsWorking() async throws {
         let model = try await open()
         XCTAssertTrue(model.holdForAsk(self))
-        menu(model).delete()
+        menu(model).delete?()
         XCTAssertFalse(model.confirmingDelete)
         XCTAssertEqual(SenkoPassingNote.currentText, OfficeEditorModel.askBusyMessage)
         SenkoPassingNote.show("Other", systemImage: "info.circle")
@@ -370,7 +372,10 @@ final class DocsShellTests: XCTestCase {
         XCTAssertFalse(shows("office.action", window))
         let canvas = try XCTUnwrap(hosting.element("office.editor.canvas", in: window)).accessibilityFrame
         let dock = try XCTUnwrap(hosting.element("office.dock.format", in: window)).accessibilityFrame
-        XCTAssertEqual(canvas.minY, OfficeShellMetrics.bar, accuracy: 1, "the page starts under the bar: no top strip at rest")
+        let bar = try XCTUnwrap(hosting.element("office.title", in: window)).accessibilityFrame
+        XCTAssertEqual(bar.height, ShellMetrics.bar, accuracy: 1)
+        // From the bar's top: the editor's navigation stack keeps off a phone's status bar.
+        XCTAssertEqual(canvas.minY - bar.minY, ShellMetrics.bar, accuracy: 1, "the page starts under the bar: no top strip at rest")
         XCTAssertLessThanOrEqual(canvas.maxY, dock.minY + 1)
     }
 
@@ -417,7 +422,7 @@ final class DocsShellTests: XCTestCase {
         try await wait(window, "Ask Senko is in the bar") { shows("office.keyboard.ask", window) }
         XCTAssertFalse(shows("office.ask", window), "and not on the rail")
         try activate("office.keyboard.hide", window)
-        NotificationCenter.default.post(name: UIResponder.keyboardWillHideNotification, object: nil)
+        hideKeyboard()
         try await wait(window, "the dock is back") { shows("office.dock.format", window) }
         XCTAssertFalse(shows("office.keyboard.hide", window))
         XCTAssertTrue(model.showingFind)
@@ -442,7 +447,7 @@ final class DocsShellTests: XCTestCase {
         postKeyboard(CGRect(x: 0, y: 300, width: 466, height: 378))
         try await wait(window, "Ask Senko is in the bar") { shows("office.keyboard.ask", window) }
         XCTAssertTrue(shows("office.keyboard.hide", window))
-        NotificationCenter.default.post(name: UIResponder.keyboardWillHideNotification, object: nil)
+        hideKeyboard()
     }
 
     /// Ask Senko from the find field's bar opens the panel, and the field gives the keyboard up.
@@ -456,12 +461,56 @@ final class DocsShellTests: XCTestCase {
         try activate("office.keyboard.ask", window)
         try await wait(window, "the panel") { model.askOpen }
         try await wait(window, "the find field is done") { !shows("office.keyboard.hide", window) }
+        hideKeyboard()
+    }
+
+    /// Puts the keyboard at `frame` until `hideKeyboard()`.
+    private func postKeyboard(_ frame: CGRect) {
+        keyboard = PostedKeyboard(frame: frame)
+        // Another comes after it: a 390 by 844 phone's own, which leaves the rail its tools.
+        PostedKeyboard.post(CGRect(x: 0, y: 508, width: 390, height: 336))
+    }
+
+    private func hideKeyboard() {
+        keyboard = nil
         NotificationCenter.default.post(name: UIResponder.keyboardWillHideNotification, object: nil)
     }
 
-    private func postKeyboard(_ frame: CGRect) {
-        NotificationCenter.default.post(name: UIResponder.keyboardWillChangeFrameNotification, object: nil,
-                                        userInfo: [UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: frame)])
+    /// The keyboard where a test puts it. A simulator without a hardware keyboard raises its own for the field, some time
+    /// later and where its own screen has it: whenever that one moves, the test's comes back.
+    @MainActor private final class PostedKeyboard {
+        private let frame: CGRect
+        private var posting = false
+        nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
+
+        init(frame: CGRect) {
+            self.frame = frame
+            for name in [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
+                observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.keyboardMoved() }
+                })
+            }
+            show()
+        }
+
+        deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+
+        private func keyboardMoved() {
+            guard !posting else { return }
+            // After every observer of the other keyboard's notification.
+            Task { [weak self] in self?.show() }
+        }
+
+        private func show() {
+            posting = true
+            Self.post(frame)
+            posting = false
+        }
+
+        static func post(_ frame: CGRect) {
+            NotificationCenter.default.post(name: UIResponder.keyboardWillChangeFrameNotification, object: nil,
+                                            userInfo: [UIResponder.keyboardFrameEndUserInfoKey: NSValue(cgRect: frame)])
+        }
     }
 
     /// The panel switches between the groups, with Layout in Format and Review a group of its own.

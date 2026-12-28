@@ -5,7 +5,7 @@ import UIKit
 /// the tool panel's sheet and the Document menu to go, and shows in the system's print panel. One print at a time: a tap
 /// while the PDF is made, waits or is being printed does nothing.
 ///
-/// The editor holds one, counts `isWaiting` as something it wants to present (`OfficeShellPanelGate`) and adds
+/// The editor holds one, counts `isWaiting` as something it wants to present (`ShellPanelGate`) and adds
 /// `.officePrint` to a view that lasts.
 @MainActor @Observable final class OfficePrint {
     /// Why nothing was printed.

@@ -20,9 +20,9 @@ final class SlidesShellTests: XCTestCase {
         await hosting.tearDown()
     }
 
-    private func menu(_ model: DeckModel, print: @escaping () -> Void = {}) -> OfficeDocumentMenu { model.shellMenu(print: print) }
+    private func menu(_ model: DeckModel, print: @escaping () -> Void = {}) -> ShellMenu { model.shellMenu(print: print) }
 
-    private func row(_ id: String, _ rows: [OfficeMenuRow]) throws -> OfficeMenuRow { try XCTUnwrap(rows.first { $0.id == id }, id) }
+    private func row(_ id: String, _ rows: [ShellMenuRow]) throws -> ShellMenuRow { try XCTUnwrap(rows.first { $0.id == id }, id) }
 
     private func until(_ what: String, _ done: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(15)
@@ -52,7 +52,7 @@ final class SlidesShellTests: XCTestCase {
 
     func testTheTitleShowsTheNameAndTheSaveState() async throws {
         let model = try await hosting.model()
-        XCTAssertEqual(model.shellDocument, OfficeShellDocument(app: .slides, name: "Ribbon", state: "Saved"))
+        XCTAssertEqual(model.shellDocument, ShellDocument(app: .slides, name: "Ribbon", state: "Saved"))
         model.busy = true
         XCTAssertEqual(model.shellDocument.state, "Editing…")
         model.busy = false
@@ -80,7 +80,7 @@ final class SlidesShellTests: XCTestCase {
         XCTAssertTrue(info.allSatisfy { !$0.value.isEmpty })
         menu.print?()
         try await until("print asked") { printed }
-        menu.delete()
+        menu.delete?()
         try await until("Delete asks first") { model.confirmingDelete }
     }
 
@@ -167,7 +167,7 @@ final class SlidesShellTests: XCTestCase {
         XCTAssertTrue(model.holdForAsk(self))
         let menu = menu(model)
         let blocked: [(String, () -> Void)] = [
-            ("delete", menu.delete), ("share", menu.share ?? {}), ("print", menu.print ?? {}), ("copy", menu.copy ?? {}),
+            ("delete", menu.delete ?? {}), ("share", menu.share ?? {}), ("print", menu.print ?? {}), ("copy", menu.copy ?? {}),
             ("preferences", menu.preferences ?? {}), ("pdf", try row("pdf", menu.export).action),
             ("compare", try row("compare", XCTUnwrap(menu.appSection).rows).action),
             ("reading", try row("reading", menu.view).action),
@@ -455,13 +455,17 @@ final class SlidesShellTests: XCTestCase {
         try await wait(window, "the text editor") { Self.textCoordinator(window) != nil }
         await model.saveText("Changed", selection: NSRange(location: 0, length: 0))
         try await wait(window, "the new text") { Self.textCoordinator(window)?.view?.text == "Changed" && !model.busy }
+        let before = model.textDraft["revision"].number
         model.busy = true
         let bar = try XCTUnwrap(Self.textCoordinator(window)).bar
-        for tool in [OfficeShellRail.Tool.undo, .redo, .undo] { bar.onTool(tool) }
+        for tool in [ShellRail.Tool.undo, .redo, .undo] { bar.onTool(tool) }
         hosting.settle(window, turns: 4)
         XCTAssertEqual(Self.textCoordinator(window)?.view?.text, "Changed", "not during the save")
         model.busy = false
-        try await wait(window, "undone") { Self.textCoordinator(window)?.view?.text == "Text" && !model.busy }
+        // Each tool saves and then runs, a revision each: the first undo gives "Text" too, only the last one the sixth.
+        try await wait(window, "undone") {
+            Self.textCoordinator(window)?.view?.text == "Text" && !model.busy && model.textDraft["revision"].number >= before + 6
+        }
         hosting.settle(window, turns: 10)
         XCTAssertEqual(Self.textCoordinator(window)?.view?.text, "Text")
         XCTAssertNil(model.error)

@@ -1,7 +1,7 @@
 import UIKit
 
 /// Docs' keyboard bar on phones (plan ruling 13), above the software keyboard while the WordCraft
-/// canvas has it: B I U S and Bullets, then the shell's cluster (`OfficeKeyboardClusterView`): what the rail has no room for,
+/// canvas has it: B I U S and Bullets, then the shell's cluster (`ShellKeyboardClusterView`): what the rail has no room for,
 /// and Hide Keyboard. Each formatting button runs the editor's command (`OfficeEditorModel.perform`), as the tool panel
 /// and the ribbon do.
 final class DocsKeyboardBar: UIToolbar {
@@ -13,13 +13,13 @@ final class DocsKeyboardBar: UIToolbar {
     var formattingRow: UIStackView { content.row }
 
     /// The rail tools the keyboard covers (`DocsKeyboardBarTools`), in the bar meanwhile.
-    var dropped: [OfficeShellRail.Tool] = [] {
+    var dropped: [ShellRail.Tool] = [] {
         didSet { if dropped != oldValue { refresh() } }
     }
 
     /// What the cluster's buttons were made for: they are a snapshot, made again when this changes.
     private struct Cluster: Equatable {
-        var dropped: [OfficeShellRail.Tool]
+        var dropped: [ShellRail.Tool]
         var canUndo: Bool
         var canRedo: Bool
     }
@@ -103,7 +103,7 @@ final class DocsKeyboardBar: UIToolbar {
         let next = Cluster(dropped: dropped, canUndo: commands.canUndo, canRedo: commands.canRedo)
         guard cluster != next else { return }
         cluster = next
-        content.show(OfficeKeyboardClusterView(dropped: dropped, commands: commands) { [weak editor] in editor?.endEditing() })
+        content.show(ShellKeyboardClusterView(dropped: dropped, commands: commands, ids: .office) { [weak editor] in editor?.endEditing() })
         setNeedsLayout()
     }
 

@@ -20,7 +20,7 @@ final class StyleGalleryTests: XCTestCase {
             "SenkoModeControl", "SenkoSegmented", "SenkoMenu", "SenkoSliderRow", "SenkoField", "SenkoSearchField",
             "SenkoSheetScaffold", "SenkoAdjustRuler", "senkoQuickEditBar", "SenkoDialog", "SenkoEmptyState", "SenkoSectionEmpty", "SenkoSectionHeader",
             "SenkoSpinner", "SenkoProgressBar", "SenkoBanner", "SenkoPassingNote", "SenkoBadge", "senkoCard",
-            "SenkoChoiceRow", "SenkoRowGlyph", "SenkoMark", "SenkoEditorTitle", "SenkoActionTile", "SenkoToolDock", "SenkoAskPill", "SenkoPanelHeader", "SenkoFindBar",
+            "SenkoChoiceRow", "SenkoRowGlyph", "SenkoMark", "SenkoEditorTitle", "SenkoActionTile", "SenkoToolDock", "SenkoToolStrip", "SenkoStageBar", "SenkoAskPill", "SenkoPanelHeader", "SenkoFindBar",
             "SenkoToolRow", "SenkoSettingsRow", "SideRail",
         ])
         XCTAssertEqual(StyleGalleryView.Component.allCases.map(\.rawValue), StyleGalleryView.componentNames)
@@ -31,6 +31,23 @@ final class StyleGalleryTests: XCTestCase {
         XCTAssertEqual(StyleGalleryView.shellStateNames,
                        ["editor-title-bar", "editor-title-line", "action-tile", "tool-dock",
                         "office-shell-phone", "office-shell-folded", "office-shell-wide"])
+    }
+
+    /// The Studio app shell's component and shell states, each found by its identifier in the gallery itself.
+    @MainActor
+    func testGalleryShowsTheStudioStates() async throws {
+        XCTAssertEqual(StyleGalleryView.studioStateNames,
+                       ["style-strip-fits", "style-strip-scrolls", "style-strip-action", "style-strip-column", "style-strip-rail",
+                        "style-stagebar-bar", "style-stagebar-status",
+                        "style-studio-compact-tools", "style-studio-compact-modes", "style-studio-folded-tools",
+                        "style-studio-folded-modes", "style-studio-wide-tools", "style-studio-wide-modes"])
+        let hosting = SlidesHosting()
+        try await hosting.waitForScene()
+        let window = hosting.host(StyleGalleryView(), width: 380, safeArea: false)
+        for name in StyleGalleryView.studioStateNames {
+            XCTAssertGreaterThan(hosting.element(name, in: window)?.accessibilityFrame.height ?? 0, 0, name)
+        }
+        await hosting.tearDown()
     }
 
     func testEveryColourAndRoleResolves() {

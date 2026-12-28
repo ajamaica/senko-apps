@@ -43,7 +43,7 @@ final class SheetsShellTests: XCTestCase {
     }
 
     private func menu(_ model: SheetsDocumentModel, share: @escaping () -> Void = {}, exportPDF: @escaping () -> Void = {},
-                      print: @escaping () -> Void = {}) -> OfficeDocumentMenu {
+                      print: @escaping () -> Void = {}) -> ShellMenu {
         model.shellMenu(share: share, exportPDF: exportPDF, print: print)
     }
 
@@ -55,7 +55,7 @@ final class SheetsShellTests: XCTestCase {
 
     func testTheTitleShowsTheNameAndTheSaveState() async throws {
         let model = try await open()
-        XCTAssertEqual(model.shellDocument, OfficeShellDocument(app: .sheets, name: "Book", state: "Saved"))
+        XCTAssertEqual(model.shellDocument, ShellDocument(app: .sheets, name: "Book", state: "Saved"))
         model.enqueueEdit([SheetsDocumentModel.step("cell.set", ["sheet": 0, "cell": "A1", "input": "1"])])
         XCTAssertEqual(model.shellDocument.state, "Editing…")
         XCTAssertFalse(model.shellDocument.stateIsError)
@@ -80,7 +80,7 @@ final class SheetsShellTests: XCTestCase {
         menu.export.first?.action()
         menu.print?()
         XCTAssertEqual(ran, ["share", "pdf", "print"])
-        menu.delete()
+        menu.delete?()
         XCTAssertTrue(model.confirmingDelete, "Delete asks first")
     }
 
@@ -103,7 +103,7 @@ final class SheetsShellTests: XCTestCase {
 
     func testGridlinesTogglesTheSheetAndCanBeUndone() async throws {
         let model = try await open()
-        func row() throws -> OfficeMenuRow { try XCTUnwrap(menu(model).view.first { $0.id == "gridlines" }) }
+        func row() throws -> ShellMenuRow { try XCTUnwrap(menu(model).view.first { $0.id == "gridlines" }) }
         XCTAssertEqual(try row().isOn, true)
         try row().action()
         await model.lane.idle()
@@ -190,7 +190,7 @@ final class SheetsShellTests: XCTestCase {
     func testDeleteAndGridlinesSayThatSenkoIsWorking() async throws {
         let model = try await open()
         XCTAssertTrue(model.holdForAsk(self))
-        menu(model).delete()
+        menu(model).delete?()
         XCTAssertFalse(model.confirmingDelete)
         XCTAssertEqual(SenkoPassingNote.currentText, OfficeEditorModel.askBusyMessage)
         SenkoPassingNote.show("Other", systemImage: "info.circle")
@@ -341,7 +341,11 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertTrue(model.formatInMenu, "the grid's menu offers Format…")
         let name = try XCTUnwrap(hosting.element("sheets.nameBox", in: window)).accessibilityFrame
         let grid = try XCTUnwrap(hosting.element("sheets.grid", in: window)).accessibilityFrame
-        XCTAssertEqual(grid.minY, OfficeShellMetrics.bar + OfficeShellMetrics.strip + SenkoBorder.regular, accuracy: 1, "a 44 formula bar")
+        let bar = try XCTUnwrap(hosting.element("office.title", in: window)).accessibilityFrame
+        XCTAssertEqual(bar.height, ShellMetrics.bar, accuracy: 1)
+        // From the bar's top: the editor's navigation stack keeps off a phone's status bar.
+        XCTAssertEqual(grid.minY - bar.minY, ShellMetrics.bar + OfficeShellMetrics.strip + SenkoBorder.regular, accuracy: 1,
+                       "a 44 formula bar")
         XCTAssertLessThan(name.maxY, grid.minY)
     }
 

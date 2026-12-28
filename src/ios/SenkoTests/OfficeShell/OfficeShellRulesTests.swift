@@ -14,12 +14,12 @@ final class OfficeShellRulesTests: XCTestCase {
     }
 
     func testRail() {
-        XCTAssertEqual(OfficeShellRail.shown(toolsTop: 234, step: 60, keyboardTop: nil), [.undo, .redo, .ask])
-        XCTAssertEqual(OfficeShellRail.shown(toolsTop: 234, step: 60, keyboardTop: 328), [.undo])
-        XCTAssertEqual(OfficeShellRail.dropped(toolsTop: 234, step: 60, keyboardTop: 328), [.redo, .ask])
-        XCTAssertEqual(OfficeShellRail.shown(toolsTop: 234, step: 60, keyboardTop: 420), [.undo, .redo, .ask])
-        XCTAssertEqual(OfficeShellRail.shown(toolsTop: 234, step: 60, keyboardTop: 200), [])
-        XCTAssertEqual(OfficeShellRail.askOpenTools(), [.undo])
+        XCTAssertEqual(ShellRail.shown(toolsTop: 234, step: 60, keyboardTop: nil), [.undo, .redo, .ask])
+        XCTAssertEqual(ShellRail.shown(toolsTop: 234, step: 60, keyboardTop: 328), [.undo])
+        XCTAssertEqual(ShellRail.dropped(toolsTop: 234, step: 60, keyboardTop: 328), [.redo, .ask])
+        XCTAssertEqual(ShellRail.shown(toolsTop: 234, step: 60, keyboardTop: 420), [.undo, .redo, .ask])
+        XCTAssertEqual(ShellRail.shown(toolsTop: 234, step: 60, keyboardTop: 200), [])
+        XCTAssertEqual(ShellRail.askOpenTools(), [.undo])
     }
 
     func testDock() {
@@ -42,7 +42,7 @@ final class OfficeShellRulesTests: XCTestCase {
         XCTAssertTrue(OfficeShellRules.showsKeyboardBar(isEditingText: true, softwareKeyboardUp: false, dropped: [.ask], hasAppTools: false))
         XCTAssertTrue(OfficeShellRules.showsKeyboardBar(isEditingText: true, softwareKeyboardUp: false, dropped: [], hasAppTools: true))
         for up in [false, true] {
-            for dropped in [[], [.ask], OfficeShellRail.Tool.allCases] as [[OfficeShellRail.Tool]] {
+            for dropped in [[], [.ask], ShellRail.Tool.allCases] as [[ShellRail.Tool]] {
                 for tools in [false, true] {
                     XCTAssertFalse(OfficeShellRules.showsKeyboardBar(isEditingText: false, softwareKeyboardUp: up, dropped: dropped,
                                                                      hasAppTools: tools), "\(up) \(dropped) \(tools)")

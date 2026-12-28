@@ -1285,12 +1285,15 @@ over; the Project 3 clean-up moved their call sites onto it.
   the editor's own; the keyboard bar (the system `UIToolbar` input accessory) and a panel's tabs (the system segmented
   `Picker`) are system chrome and have no drawn component.
 - **Title:** `SenkoEditorTitle(app:title:state:stateIsError:form:action:)`. The default form, `.row`, centres the
-  filename in `headline` ink, with a small ember glyph and app name for Docs, Sheets and Slides beside the save state
-  in `caption` (`secondary` or `error`). At accessibility sizes allow two lines of `title` and stack the context in
-  `footnote`. The row is one rename button.
+  filename in `headline` ink, with a small ember glyph and app name (`App`: Docs, Sheets, Slides, Photos, Videos, Code)
+  beside the save state in `caption` (`secondary` or `error`). At accessibility sizes allow two lines of `title` and
+  stack the context in `footnote`. The row is one rename button.
 - **Title, `.bar` form:**
   - Use for: the title in the Office app shell's document bar (iPhone and wide): the name with a small chevron, the
-    save state under it in `caption`, 48 tall. A button, read with the hint "Document menu".
+    save state under it in `caption`, 48 tall. A button, read with the hint "Document menu", or "Project menu" when
+    `app` is Photos, Videos or Code.
+  - `detail` (optional; the `.line` form too): a few words in `caption` `secondary` before the save state (Code's Git
+    branch). A long one is cut in its middle; the save state stays whole.
   - Not for: renaming on tap (the Document menu holds the name field), or a screen with no Document menu.
   - Replaces: the `.row` form and the navigation bar above it in the Docs, Sheets and Slides editors.
 - **Title, `.line` form:**
@@ -1308,12 +1311,12 @@ over; the Project 3 clean-up moved their call sites onto it.
   - Use for: an editor's tool groups on phones and Duo folded: icon over label, 52 tall, attached to the bottom edge
     on `paper` with a `line` hairline over it. At most four groups and one action (`isAction`), which sits last and
     draws in `ember`. A selected item is ember on the tone fill; an unavailable one is `secondary`.
-  - An item with `menu` rows (`OfficeMenuRow`) shows them as the system context menu while held, and as VoiceOver
+  - An item with `menu` rows (`ShellMenuRow`) shows them as the system context menu while held, and as VoiceOver
     actions; its tap is unchanged. A bar button takes the same menu with `.senkoHoldMenu(_:)`.
   - Not for: workspace modes (`SenkoModeControl`), wide windows (the ribbon) or a floating card.
   - Replaces: `OfficeToolBar` and each editor's own tool bar items.
 - **Ask pill:** `SenkoAskPill(working:action:)`: Ask Senko at the end of an editor's ribbon tab row (Docs, Slides,
-  Sheets), the ember Senko mark and "Ask Senko" in ember `body` emphasis on an ember capsule at `opacity.toneFill`, at
+  Sheets) or of an app shell's bar from 600 wide (under that, the mark alone), the ember Senko mark and "Ask Senko" in ember `body` emphasis on an ember capsule at `opacity.toneFill`, at
   least 44 tall; `working` turns the mark's ring. While the ribbon shows, the editor's bar and Duo's rail have no Ask.
 - **Panel header:** `SenkoPanelHeader { tabs } actions: { … }`: the tabs at their own width beside the actions
   (`SenkoIconButton`s with `tone: .ember` for Undo and Redo, `SenkoCloseButton`) while they fit whole, else the actions
@@ -1345,14 +1348,18 @@ The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Cod
 - **Tool strip:** `SenkoToolStrip(items:axis:action:label:id:)`, in three axes: `strip` (64 tall along the bottom),
   `column` (60 wide, 52 tiles) and `rail` (80 wide, labels may take two lines).
   - Use for: the tools or modes of an app on the [Studio app shell](#studio-app-shell): icon over label on `surface`.
-    Selected: the tile on `raised`, icon and label in `ink`, semibold. Unavailable: dimmed to `secondary`. One optional
-    action sits at the trailing end, in `ember`. When the items do not fit, the strip scrolls sideways and snaps to
-    whole tiles, so a label is never cut. It stops growing at the largest standard text size; a long press shows the
-    large-content viewer.
+    Selected: the tile on `raised`, icon and label in `ink`, the icon semibold and the label in Manrope's medium form,
+    its heaviest here (the column's `micro` label is always medium). Unavailable: dimmed to `secondary`. One optional
+    action comes last, in `ember`, with its rows while held. While each item's share of the strip is
+    at least 56 wide (growing with the text), the tiles share its width; under that, the strip scrolls sideways and
+    snaps to whole tiles, about 64 wide. The selected tile is brought into view, also when a strip, column or rail gets
+    less room. It stops growing at the largest standard text size; a long press shows the large-content viewer. A
+    `line` hairline is on the edge toward the stage: the top, the column's trailing edge or the rail's leading edge.
   - Not for: an Office editor's tool groups (`SenkoToolDock`), navigation tabs or settings choices.
   - Replaces: Photos' tool tiles, `VideoToolTile`, and `SenkoModeControl` in Code's workspace.
 - **Stage bar:** `SenkoStageBar(_:line:content:)`, a `.bar` form 48 tall and a `.status` form 30 tall, on `surface`
-  with one `line` hairline on the edge the app names (top unless given).
+  with one `line` hairline on the edge the app names (top unless given). It is a frame only: the row brings its controls
+  and side padding, and makes the bar taller only when it needs more height (it stacks at accessibility text sizes).
   - Use for: the Studio shell's stage bar and context bar, and Code's status line.
   - Not for: the project bar (`ShellBar`), a keyboard bar or a find bar (`SenkoFindBar`).
   - Replaces: the bar frames Photos, Videos and Code draw around these rows.
@@ -1442,7 +1449,7 @@ phones, nothing else. Its three forms, the side rail and the title's behaviour a
   which version to keep when the file changed elsewhere). Slides saves each change as it is made: one that could not be
   saved shows "Not saved" in the title, and Close closes without asking.
 
-**Document menu** (`OfficeDocumentMenu`). Its form, five sections and tile order are in
+**Document menu** (`ShellMenu`). Its form, five sections and tile order are in
 [App shell top](#app-shell-top). The last section is "Document". What each app puts in them:
 
 - **Actions.**
@@ -1491,7 +1498,7 @@ tool groups and one optional app action at the trailing end, in `ember`.
 | --- | --- | --- |
 | document | yes | app, name, save state and whether it is an error |
 | commands | yes | Close, Undo, Redo (and whether each can run), Ask Senko |
-| menu | yes | the Document menu's rows and actions (`OfficeDocumentMenu`) |
+| menu | yes | the Document menu's rows and actions (`ShellMenu`) |
 | canvas | yes | the page, grid or slide |
 | top strip | no | the app's bar under the document bar |
 | bottom strip | no | the app's bar above the dock |
@@ -1533,7 +1540,7 @@ counted as a second place, and Ask Senko stays in the context menus. Docs' Find 
 ⌘F still opens it.
 
 #### Hide and keyboard rules
-The shell owns these (`OfficeShellRules`, `OfficeShellRail`); an editor only reports its state, except where a rule says
+The shell owns these (`OfficeShellRules`, `ShellRail`); an editor only reports its state, except where a rule says
 otherwise.
 
 - The dock hides while the app reports text editing and while Ask Senko is open. Each app passes one `isEditingText`
@@ -1595,7 +1602,7 @@ never a Material default in its place.
 | Dock | `SenkoToolDock` | to be added |
 | Tool panel header | `SenkoPanelHeader` with the segmented `Picker` (`SenkoSegmented`), `SenkoCloseButton` | `SenkoPanelHeader` with `SenkoPanelTabs`, `SenkoCloseButton` |
 | Find bar | `SenkoFindBar` | `SenkoFindBar` |
-| Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardBarContent` with `OfficeKeyboardClusterView` in a UIKit input accessory | `SenkoKeyboardBar` |
+| Keyboard bar | `OfficeKeyboardBar` in a SwiftUI strip; `OfficeKeyboardBarContent` with `ShellKeyboardClusterView` in a UIKit input accessory | `SenkoKeyboardBar` |
 
 **Android** has the same zones and the same command homes, and its implementation follows the iOS one. It has no side
 rail, so it uses the `phone` and `wide` forms; on a hinge it keeps its two-pane layout and uses one of them inside it.
@@ -1606,22 +1613,22 @@ the Document menu.
 1. Replace the editor's body with one `OfficeShell`. Keep the page, grid or slide as the `canvas` slot.
 2. Pass the `document` (app, name, save state, error) and the `commands` (Close, Undo, Redo, Ask Senko). Add the app to
    `SenkoEditorTitle.App` if it is new.
-3. Build its `OfficeDocumentMenu`: rename, the tiles it supports, export formats, zoom, view rows, Find, its app
+3. Build its `ShellMenu`: rename, the tiles it supports, export formats, zoom, view rows, Find, its app
    section if it has one, Info and Delete.
 4. Declare up to four tool groups and, at most, one action. Give each group a panel body with no header of its own.
 5. Put the ribbon in the `ribbon` slot, and any bar of the app's own in the top or bottom strip at the metrics above.
 6. Pass one `isEditingText` value, and `supportsWide: false` for any state that cannot take the ribbon. The shell
    closes the tool panel's sheet when editing starts; on iOS, pass `closesPanelOnEdit: false` while a field may share the
-   screen with it. On iOS, a screen that offers "Open in new window" passes `openInWindow: OfficeShellWindow(route:leave:)`; the shell joins it
+   screen with it. On iOS, a screen that offers "Open in new window" passes `openInWindow: ShellWindow(route:leave:)`; the shell joins it
    to Close with `opensInWindow`. Draw the Ask Senko panel over or beside the shell, report it in `commands.askOpen`,
-   and give it `railTopInset: OfficeShellRail.askPanelTopInset(layout:)`. The editor around the shell gets the layout
+   and give it `railTopInset: ShellRail.askPanelTopInset(layout:)`. The editor around the shell gets the layout
    from the canvas slot: `.modifier(OfficeShellLayoutReader(layout: $layout))` copies `\.officeShellLayout` out of it.
-7. Present every sheet, picker, form or alert of the editor through the shell's `\.officeShellAfterPanel` environment
+7. Present every sheet, picker, form or alert of the editor through the shell's `\.shellAfterPanel` environment
    action (iOS), read in a slot or a panel body: `afterPanel { showsPicker = true }`. It runs at once when no panel sheet
    is up; otherwise it closes the panel and runs once the sheet has gone. Never clear the selected group and present in
    the same update: the new presentation can be dropped. The Document menu's rows already wait. Call the action the
    environment has when it is needed; never store it: one kept from an earlier update sees the panel as it was then.
-   For what the editor itself presents, `OfficeShellPanelGate(wanted:open:)` on the canvas waits for the panel and
+   For what the editor itself presents, `ShellPanelGate(wanted:open:)` on the canvas waits for the panel and
    the Document menu together. Print goes through one `OfficePrint` and `.officePrint(_:ready:in:failed:)`, which waits
    in the same way.
 8. Give the keyboard bar the app's formatting buttons only; the shell adds the trailing cluster. On iOS, ask
@@ -1649,8 +1656,9 @@ sheet of the editor's own keeps its navigation bar's buttons with a marker that 
 - **Replaces:** each editor's navigation bar, title row, rail buttons and More menu.
 
 Both shells use these parts and keep one implementation, in `src/ios/SenkoShell/AppShell/`: `ShellBar`, `ShellMenu`,
-`ShellTop` (`ShellTopState`, `.shellTop(…)`), `ShellRail` and `ShellKeyboardCluster`. They started as the Office
-shell's parts and are being renamed from `OfficeShell…` to these names.
+`ShellTop` (`ShellTopState`, `.shellTop(…)`), `ShellRail`, `ShellKeyboardTop` and `ShellKeyboardCluster`. Nothing in that
+folder uses an app's or a shell's own types. Each shell gives its accessibility identifiers in one `ShellIDs`: the six
+controls, and the prefixes of the menu's and the keyboard cluster's (`office.menu`, `office.keyboard`).
 
 #### The bar
 The Office shell calls it the document bar, the Studio shell the project bar.
@@ -1673,8 +1681,8 @@ The Office shell calls it the document bar, the Studio shell the project bar.
 - With Ask Senko open on the rail, the rail shows ✕, the panel's Model and Minimize, then Undo.
 
 #### The menu
-Opened from the title: a sheet on phone and folded, a popover anchored to the title on wide. The sections are in the
-same order in all six apps; a section with nothing in it is left out.
+Opened from the title: a sheet on phone and folded, a popover 320 wide anchored to the title on wide. The sections
+are in the same order in all six apps; a section with nothing in it is left out.
 
 1. **Name.** A text field under the app name and save state. Editing it renames the document or project.
 2. **Actions.** Tiles, in the order Share, Export, Print, Copy; the others keep their order when one is absent.
@@ -1684,8 +1692,8 @@ same order in all six apps; a section with nothing in it is left out.
    - Copy makes a duplicate beside the original. The user stays in the original and sees a `SenkoPassingNote`.
 3. **View.** The app's view commands that have no place in a bar.
 4. **App section** (optional, one group, named by the app).
-5. **Document** (Office) or **Project** (Studio). Info, the app's own rows and Preferences, then Delete last, in
-   `error`.
+5. **Document** (Office) or **Project** (Studio); the sheet's title and the title's hint say the same. Info, the app's own
+   rows and Preferences, then Delete last, in `error`.
 
 #### The keyboard cluster
 A keyboard bar is shared between the app and the shell (`ShellKeyboardCluster`): the app fills the leading end with its
@@ -1934,6 +1942,25 @@ that it is open. Code passes its Senko panel in the `stage` slot on phones and D
 context bar left out (the strip stays, no mode is selected, and choosing a mode closes it), and in the `inspector` slot
 on wide, or in the `stage` slot as on phones when the column does not fit (see [Ask Senko](#ask-senko)).
 
+What a slot can count on:
+
+- An empty slot takes no room and has no hairline. The shell draws the hairline at the edge of the workspace, of the
+  inspector and along the tool column, its foot included; `SenkoStageBar` draws the bars' own; a leading pane brings its
+  own divider.
+- The bars are measured, so one that grows with the text takes its room from the stage.
+- A stage with a greatest height (Videos' monitor) gets that height while the workspace keeps its least, and the
+  workspace gets the rest. A stage without one gets what the workspace leaves; the workspace takes at most half unless it
+  needs more. The stage's own least height is what a panel leaves it.
+- A panel that takes the workspace's place fills that room. One that takes height from the stage is as tall as its
+  content, up to its limit.
+- The stage, the workspace and the inspector keep their state when the form changes. The inspector therefore stays alive,
+  unseen and disabled, in the forms that do not show it; an app that does not want that passes nothing there (it reads
+  `\.studioForm`). The workspace and the context bar stay alive the same way behind a panel in their place.
+- In tabletop the shell puts the zones where `form` says and does not move the split for the keyboard: while typing, the
+  app passes the smaller `upper` and `flatTop` that keep the flat half 220 above it.
+- `\.studioPanelPlacement` says where the open panel's content goes: in place, in the inspector, or in the app's sheet.
+- Beside a side rail nothing in a slot is drawn under the rail, even what ignores the safe area.
+
 #### Arrangements
 The app passes its form; the shell never computes one. Each app keeps its own pinned rule (`ImagesLayout.mode`,
 `VideosLayout.mode`, `CodeLayout.mode`). The side rail is a separate fact that the shell reads itself.
@@ -1978,9 +2005,10 @@ and keyboard shortcuts are not counted as a second place. A run in Code starts o
 where the full command and its machine are shown.
 
 #### Hide and keyboard rules
-The shell owns these.
+The shell owns these, except where one says it is the app's.
 
-- The tool strip hides while the software keyboard is up. A hardware keyboard hides nothing.
+- The tool strip hides while the software keyboard is up. A hardware keyboard hides nothing. While the app covers the
+  strip (`stripCovered`) the strip keeps its room and no zone moves for the keyboard.
 - The shell never closes a tool panel because typing started; the app decides (Videos' Title panel stays open while its
   text is typed on the picture). A panel open with the keyboard up rides above the keyboard, at least 120 tall with its
   content scrolling, and the stage gives way down to the app's own least height (Videos' monitor: 120). The stage
@@ -1988,7 +2016,8 @@ The shell owns these.
 - The rail with the keyboard up follows [App shell top](#app-shell-top). Code has a keyboard bar, so what does not fit
   on the rail moves there, before Hide keyboard. Photos and Videos have none and get none: what does not fit comes
   back when the keyboard goes.
-- Tabletop typing: the flat half keeps 220 above the keyboard and the stage gives way.
+- Tabletop typing: the flat half keeps 220 above the keyboard and the stage gives way. This one is the app's to supply:
+  while typing it passes the smaller `upper` and `flatTop` in `form`.
 - Code's status line hides while the keyboard is up. The file tabs stay.
 
 #### Ask Senko

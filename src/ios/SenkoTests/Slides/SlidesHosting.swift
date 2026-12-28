@@ -76,15 +76,18 @@ final class SlidesHosting {
     }
 
     /// `safeArea: false` lays the view out edge to edge, so a widths-exact check doesn't depend on the device's insets
-    /// (iPhone Duo puts an 84-point side rail inset on every window).
+    /// (iPhone Duo puts an 84-point side rail inset on every window). A `NavigationStack` in the view, or a view added to
+    /// the window, still has the window's: `insets` sets those, for a test that means one screen (`.duoFolded`, `.zero`)
+    /// whatever simulator runs it. `makeWindow`: a window of the test's own kind.
     func host<V: View>(_ view: V, width: CGFloat, height: CGFloat = 700, typeSize: DynamicTypeSize = .large,
-                       safeArea: Bool = true) -> UIWindow {
+                       safeArea: Bool = true, insets: UIEdgeInsets? = nil,
+                       makeWindow: ((UIWindowScene) -> UIWindow)? = nil) -> UIWindow {
         // In the test host's window scene: SwiftUI builds no accessibility tree for a scene-less window (call waitForScene() in setUp).
         guard let scene else {
             XCTFail("no active window scene: call waitForScene() first")
             return UIWindow()
         }
-        let window = UIWindow(windowScene: scene)
+        let window = makeWindow?(scene) ?? ScreenWindow.make(in: scene, insets: insets)
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         let controller = UIHostingController(rootView: view.dynamicTypeSize(typeSize))
         if !safeArea { controller.safeAreaRegions = [] }
@@ -92,6 +95,14 @@ final class SlidesHosting {
         window.makeKeyAndVisible()
         windows.append(window)
         settle(window)
+        if let insets {
+            // On a phone UIKit adds its status bar's height for a window's root controller, whatever the window says.
+            let given = controller.view.safeAreaInsets
+            controller.additionalSafeAreaInsets = UIEdgeInsets(top: insets.top - given.top, left: insets.left - given.left,
+                                                               bottom: insets.bottom - given.bottom, right: insets.right - given.right)
+            settle(window)
+            XCTAssertEqual(controller.view.safeAreaInsets, insets, "the view has the insets the test names")
+        }
         return window
     }
 
@@ -138,4 +149,30 @@ final class SlidesHosting {
     func element(_ id: String, in window: UIWindow) -> NSObject? { elements(in: window).first { Self.identifier($0) == id } }
 
     func ids(in window: UIWindow) -> Set<String> { Set(elements(in: window).compactMap(Self.identifier)) }
+}
+
+/// A window with the safe area a test gives it, and with a rail on it the Duo's first slot, on any simulator.
+final class ScreenWindow: UIWindow {
+    private var insets = UIEdgeInsets.zero
+    override var safeAreaInsets: UIEdgeInsets { insets }
+
+    /// A plain window without `insets`, unless SENKO_HOST_INSETS (TEST_RUNNER_SENKO_HOST_INSETS, "top,left,bottom,right")
+    /// has another screen's: "47,0,34,0" runs a class as on an iPhone with a notch and no side rail. On a Duo simulator
+    /// UIKit's own bars and a `NavigationStack` still keep off the real rail.
+    static func make(in scene: UIWindowScene, insets: UIEdgeInsets?) -> UIWindow {
+        let sides = ProcessInfo.processInfo.environment["SENKO_HOST_INSETS"]?.split(separator: ",").compactMap { Double($0) } ?? []
+        let screen = sides.count == 4 ? UIEdgeInsets(top: sides[0], left: sides[1], bottom: sides[2], right: sides[3]) : nil
+        guard let insets = insets ?? screen else { return UIWindow(windowScene: scene) }
+        let window = ScreenWindow(windowScene: scene)
+        window.insets = insets
+        // UIKit reckons the side rail's first slot from the screen it is on. For a window with square corners it finds no
+        // room above that slot, and `WindowMetrics.sideRailSlot` takes the one it knows, measured on the Duo.
+        window.cornerConfiguration = .uniformCorners(radius: .fixed(0))
+        return window
+    }
+}
+
+extension UIEdgeInsets {
+    /// iPhone Duo folded: the side rail and the home indicator.
+    static let duoFolded = UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 84)
 }

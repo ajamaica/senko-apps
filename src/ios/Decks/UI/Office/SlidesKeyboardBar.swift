@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The keyboard bar while editing slide text (spec §4.3; ruling 13): B · I · U · S · Bullets · Numbering, then the shell's
-/// cluster (`OfficeKeyboardClusterView`): the rail tools the keyboard covers and Hide Keyboard, above the software keyboard,
+/// cluster (`ShellKeyboardClusterView`): the rail tools the keyboard covers and Hide Keyboard, above the software keyboard,
 /// as Docs' bar (DocsKeyboardBar). Each button asks the editor to save
 /// with its format; its On/Off is the selection's `format.state`. The editor leaves it out while a hardware keyboard is
 /// attached. No glass (`.impeccable.md`): a `surface` bar with a `line` hairline, ink glyphs, ember when on. At large text
@@ -70,7 +70,7 @@ final class SlidesKeyboardBar: UIToolbar {
     var onHide: () -> Void = {}
     private(set) var buttons: [Item: UIButton] = [:]
     /// Undo, Redo or Ask Senko of the cluster.
-    var onTool: (OfficeShellRail.Tool) -> Void = { _ in }
+    var onTool: (ShellRail.Tool) -> Void = { _ in }
     /// The formatting row and the shell's cluster: the bar's one item.
     private var content: OfficeKeyboardBarContent!
     var clusterButtons: [UIButton] { content.cluster?.buttons ?? [] }
@@ -82,11 +82,11 @@ final class SlidesKeyboardBar: UIToolbar {
 
     /// What the cluster's buttons are made for: they are a snapshot, made again when this changes.
     struct Cluster: Equatable {
-        var dropped: [OfficeShellRail.Tool] = []
+        var dropped: [ShellRail.Tool] = []
         var canUndo = false
         var canRedo = false
 
-        init(dropped: [OfficeShellRail.Tool] = [], canUndo: Bool = false, canRedo: Bool = false) {
+        init(dropped: [ShellRail.Tool] = [], canUndo: Bool = false, canRedo: Bool = false) {
             self.dropped = dropped
             self.canUndo = canUndo
             self.canRedo = canRedo
@@ -94,7 +94,7 @@ final class SlidesKeyboardBar: UIToolbar {
 
         /// Undo and Redo as the engine last allowed them, a task running or not, and only while they are in the bar: a
         /// save while typing leaves the buttons alone.
-        @MainActor init(dropped: [OfficeShellRail.Tool], model: DeckModel) {
+        @MainActor init(dropped: [ShellRail.Tool], model: DeckModel) {
             let enabled = dropped.isEmpty ? [] : model.enabledCommands
             self.init(dropped: dropped, canUndo: dropped.contains(.undo) && enabled.contains("edit.undo"),
                       canRedo: dropped.contains(.redo) && enabled.contains("edit.redo"))
@@ -138,9 +138,9 @@ final class SlidesKeyboardBar: UIToolbar {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     private func refreshCluster() {
-        let commands = OfficeShellCommands(close: {}, undo: { [weak self] in self?.onTool(.undo) }, redo: { [weak self] in self?.onTool(.redo) },
-                                           canUndo: cluster.canUndo, canRedo: cluster.canRedo, ask: { [weak self] in self?.onTool(.ask) })
-        content.show(OfficeKeyboardClusterView(dropped: cluster.dropped, commands: commands) { [weak self] in self?.onHide() })
+        let commands = ShellCommands(close: {}, undo: { [weak self] in self?.onTool(.undo) }, redo: { [weak self] in self?.onTool(.redo) },
+                                     canUndo: cluster.canUndo, canRedo: cluster.canRedo, ask: { [weak self] in self?.onTool(.ask) })
+        content.show(ShellKeyboardClusterView(dropped: cluster.dropped, commands: commands, ids: .office) { [weak self] in self?.onHide() })
         setNeedsLayout()
     }
 

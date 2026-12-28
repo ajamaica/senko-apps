@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// The Document menu, opened from the editor's title: a sheet on phone and folded, a popover on wide. Every row and
+/// An app shell's menu, opened from the editor's title: a sheet on phone and folded, a popover on wide. Every row and
 /// tile closes the menu and runs once it has gone, so an action can present its own sheet; Zoom and Info work in place.
 /// The name field renames on Return and when the menu closes. `dismiss` must take this view away.
-// style: exception (Style composition: the Office app shell's Document menu (senko-style.md), only Style components)
-struct OfficeDocumentMenuView: View {
-    let document: OfficeShellDocument
-    let menu: OfficeDocumentMenu
+// style: exception (Style composition: the app shells' menu (senko-style.md), only Style components)
+struct ShellMenuView: View {
+    let document: ShellDocument
+    let menu: ShellMenu
+    let ids: ShellIDs
     let isPopover: Bool
     let dismiss: () -> Void
 
@@ -19,11 +20,11 @@ struct OfficeDocumentMenuView: View {
     @State private var pending: (() -> Void)?
     @State private var choosingExport = false
     @State private var showingInfo = false
-    @State private var readInfo = OfficeInfoLines()
+    @State private var readInfo = ShellInfoLines()
     @FocusState private var editingName: Bool
 
-    init(document: OfficeShellDocument, menu: OfficeDocumentMenu, isPopover: Bool, dismiss: @escaping () -> Void) {
-        self.document = document; self.menu = menu; self.isPopover = isPopover; self.dismiss = dismiss
+    init(document: ShellDocument, menu: ShellMenu, ids: ShellIDs, isPopover: Bool, dismiss: @escaping () -> Void) {
+        self.document = document; self.menu = menu; self.ids = ids; self.isPopover = isPopover; self.dismiss = dismiss
         _name = State(initialValue: document.name)
         _current = State(initialValue: document.name)
     }
@@ -46,14 +47,14 @@ struct OfficeDocumentMenuView: View {
                 SenkoPopoverMenu {
                     sections
                         .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s6)
-                        .frame(width: OfficeLayout.sidePanelWidth)
+                        .frame(width: ShellMetrics.menuWidth)
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .fixedSize(horizontal: true, vertical: false)
             .background(SenkoColor.surface)
         } else {
-            SenkoSheetScaffold(title: "Document", closeID: "office.menu.close", close: dismiss) {
+            SenkoSheetScaffold(title: document.app.menuNoun, closeID: "\(ids.menu).close", close: dismiss) {
                 sections
             } footer: {
                 EmptyView()
@@ -97,13 +98,13 @@ struct OfficeDocumentMenuView: View {
                     .focused($editingName)
                     .submitLabel(.done)
                     .onSubmit(commitName)
-                    .accessibilityIdentifier("office.menu.name")
+                    .accessibilityIdentifier("\(ids.menu).name")
             }
         }
     }
 
     private func commitName() {
-        guard let accepted = OfficeDocumentMenu.acceptedName(name, current: current) else {
+        guard let accepted = ShellMenu.acceptedName(name, current: current) else {
             name = current
             return
         }
@@ -130,16 +131,16 @@ struct OfficeDocumentMenuView: View {
             ForEach(menu.tiles, id: \.self) { tile in
                 switch tile {
                 case .share:
-                    SenkoActionTile("Share", symbol: "square.and.arrow.up", id: "office.menu.share") {
+                    SenkoActionTile("Share", symbol: "square.and.arrow.up", id: "\(ids.menu).share") {
                         if let share = menu.share { run(share) }
                     }
                 case .export: exportTile
                 case .print:
-                    SenkoActionTile("Print", symbol: "printer", id: "office.menu.print") {
+                    SenkoActionTile("Print", symbol: "printer", id: "\(ids.menu).print") {
                         if let print = menu.print { run(print) }
                     }
                 case .copy:
-                    SenkoActionTile("Copy", symbol: "plus.square.on.square", id: "office.menu.copy") {
+                    SenkoActionTile("Copy", symbol: "plus.square.on.square", id: "\(ids.menu).copy") {
                         if let copy = menu.copy { run(copy) }
                     }
                 }
@@ -149,7 +150,7 @@ struct OfficeDocumentMenuView: View {
 
     /// One format exports at once; several are chosen from a menu at the tile.
     private var exportTile: some View {
-        SenkoActionTile("Export", symbol: "arrow.down.doc", id: "office.menu.export") {
+        SenkoActionTile("Export", symbol: "arrow.down.doc", id: "\(ids.menu).export") {
             if menu.export.count == 1 { run(menu.export[0].action) } else { choosingExport = true }
         }
         .popover(isPresented: $choosingExport) {
@@ -173,8 +174,8 @@ struct OfficeDocumentMenuView: View {
             if let zoom = menu.zoom { zoomRow(zoom) }
             ForEach(menu.view) { row in menuRow(row) }
             if let find = menu.find {
-                menuRow(OfficeMenuRow(id: "office.menu.find", title: "Find",
-                                      symbol: "magnifyingglass", action: find))
+                menuRow(ShellMenuRow(id: "\(ids.menu).find", title: "Find",
+                                     symbol: "magnifyingglass", action: find))
             }
         }
     }
@@ -190,25 +191,28 @@ struct OfficeDocumentMenuView: View {
 
     private var documentSection: some View {
         VStack(alignment: .leading, spacing: SenkoSpace.s0) {
-            SenkoSectionHeader(title: "Document")
+            SenkoSectionHeader(title: document.app.menuNoun)
             if let info = menu.info { infoRows(info) }
+            ForEach(menu.projectRows) { row in menuRow(row) }
             if let preferences = menu.preferences {
-                menuRow(OfficeMenuRow(id: "office.menu.preferences", title: "Preferences", symbol: "gearshape",
-                                      action: preferences))
+                menuRow(ShellMenuRow(id: "\(ids.menu).preferences", title: "Preferences", symbol: "gearshape",
+                                     action: preferences))
             }
             if let about = menu.about {
-                menuRow(OfficeMenuRow(id: "office.menu.about", title: "About", symbol: "questionmark.circle",
-                                      action: about))
+                menuRow(ShellMenuRow(id: "\(ids.menu).about", title: "About", symbol: "questionmark.circle",
+                                     action: about))
             }
-            menuRow(OfficeMenuRow(id: "office.menu.delete", title: "Delete", symbol: "trash", destructive: true,
-                                  action: { deleting = true; close(then: menu.delete) }), closesFirst: false)
+            if let delete = menu.delete {
+                menuRow(ShellMenuRow(id: "\(ids.menu).delete", title: "Delete", symbol: "trash", destructive: true,
+                                     action: { deleting = true; close(then: delete) }), closesFirst: false)
+            }
         }
     }
 
     // MARK: Rows
 
     /// A row of the menu. `closesFirst` false is for a row whose action closes the menu itself (Delete).
-    private func menuRow(_ row: OfficeMenuRow, closesFirst: Bool = true) -> some View {
+    private func menuRow(_ row: ShellMenuRow, closesFirst: Bool = true) -> some View {
         Button(role: row.destructive ? .destructive : nil) {
             if closesFirst { run(row.action) } else { row.action() }
         } label: {
@@ -231,18 +235,18 @@ struct OfficeDocumentMenuView: View {
         .accessibilityIdentifier(row.id)
     }
 
-    private func zoomRow(_ zoom: OfficeZoom) -> some View {
+    private func zoomRow(_ zoom: ShellZoom) -> some View {
         HStack(spacing: SenkoSpace.s4) {
             SenkoSettingsRowLabel(title: "Zoom", symbol: "plus.magnifyingglass")
             Spacer(minLength: SenkoSpace.s0)
             SenkoIconButton("minus", label: "Zoom Out", action: zoom.zoomOut)
                 .disabled(!zoom.canZoomOut)
-                .accessibilityIdentifier("office.menu.zoomOut")
+                .accessibilityIdentifier("\(ids.menu).zoomOut")
             Text(Double(zoom.percent) / 100, format: .percent)
                 .senkoType(.footnote).monospacedDigit().foregroundStyle(SenkoColor.ink)
             SenkoIconButton("plus", label: "Zoom In", action: zoom.zoomIn)
                 .disabled(!zoom.canZoomIn)
-                .accessibilityIdentifier("office.menu.zoomIn")
+                .accessibilityIdentifier("\(ids.menu).zoomIn")
         }
     }
 
@@ -265,7 +269,7 @@ struct OfficeDocumentMenuView: View {
             }
             .buttonStyle(.plain)
             .accessibilityValue(showingInfo ? AppLocalized("Expanded") : AppLocalized("Collapsed"))
-            .accessibilityIdentifier("office.menu.info")
+            .accessibilityIdentifier("\(ids.menu).info")
             SenkoReveal(isOpen: showingInfo) {
                 VStack(alignment: .leading, spacing: SenkoSpace.s0) {
                     ForEach(Array(infoLines(info).enumerated()), id: \.offset) { _, line in
@@ -283,6 +287,6 @@ struct OfficeDocumentMenuView: View {
 }
 
 /// A plain box, not observed: filling it while the view is built must not build the view again.
-private final class OfficeInfoLines {
+private final class ShellInfoLines {
     var lines: [(label: LocalizedStringKey, value: String)] = []
 }

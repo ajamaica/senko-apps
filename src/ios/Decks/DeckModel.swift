@@ -88,7 +88,7 @@ import UIKit
     /// A field of Find and Replace has the keyboard.
     var findFocused = false
     /// The rail tools the keyboard covers, for the notes' keyboard bar.
-    var droppedRailTools: [OfficeShellRail.Tool] = []
+    var droppedRailTools: [ShellRail.Tool] = []
     /// The editor has Duo's rail, which a sheet covers whole (`sheetRailTools`).
     var hasRailTools = false
     /// Ask Senko opens once the text editor's sheet, and the table's under it, have gone.

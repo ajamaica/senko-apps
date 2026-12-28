@@ -3,35 +3,35 @@ import UIKit
 import XCTest
 @testable import Senko
 
-/// The Office app shell's Document menu: the order of its tiles and sections, and renaming from its name field.
+/// The app shells' menu: the order of its tiles and sections, and renaming from its name field.
 @MainActor
-final class OfficeDocumentMenuTests: XCTestCase {
-    private func row(_ id: String) -> OfficeMenuRow { OfficeMenuRow(id: id, title: "Export", symbol: "doc") {} }
+final class ShellMenuTests: XCTestCase {
+    private func row(_ id: String) -> ShellMenuRow { ShellMenuRow(id: id, title: "Export", symbol: "doc") {} }
 
     func testTilesKeepOrderWhenOneIsAbsent() {
-        var m = OfficeDocumentMenu(rename: { _ in }, delete: {}); m.share = {}; m.copy = {}; m.export = [row("pdf")]
+        var m = ShellMenu(rename: { _ in }, delete: {}); m.share = {}; m.copy = {}; m.export = [row("pdf")]
         XCTAssertEqual(m.tiles, [.share, .export, .copy])
     }
 
     func testSections() {
-        var m = OfficeDocumentMenu(rename: { _ in }, delete: {})
+        var m = ShellMenu(rename: { _ in }, delete: {})
         XCTAssertEqual(m.sections, [.name, .document])
-        m.share = {}; m.find = {}; m.appSection = OfficeMenuSection(title: "Review", rows: [row("comments")])
+        m.share = {}; m.find = {}; m.appSection = ShellMenuSection(title: "Review", rows: [row("comments")])
         XCTAssertEqual(m.sections, [.name, .actions, .view, .app, .document])
     }
 
     func testAcceptedName() {
-        XCTAssertNil(OfficeDocumentMenu.acceptedName("   ", current: "Budget"))
-        XCTAssertNil(OfficeDocumentMenu.acceptedName("Budget ", current: "Budget"))
-        XCTAssertEqual(OfficeDocumentMenu.acceptedName(" Plan ", current: "Budget"), "Plan")
+        XCTAssertNil(ShellMenu.acceptedName("   ", current: "Budget"))
+        XCTAssertNil(ShellMenu.acceptedName("Budget ", current: "Budget"))
+        XCTAssertEqual(ShellMenu.acceptedName(" Plan ", current: "Budget"), "Plan")
     }
 
     /// Typing only spaces (or the same name) and pressing Return renames nothing and puts the name back.
     func testCommittingABlankOrUnchangedNameDoesNotRename() throws {
         var renamed: [String] = []
-        let menu = OfficeDocumentMenu(rename: { renamed.append($0) }, delete: {})
-        let view = OfficeDocumentMenuView(document: OfficeShellDocument(app: .sheets, name: "Budget", state: "Saved"),
-                                          menu: menu, isPopover: true, dismiss: {})
+        let menu = ShellMenu(rename: { renamed.append($0) }, delete: {})
+        let view = ShellMenuView(document: ShellDocument(app: .sheets, name: "Budget", state: "Saved"),
+                                 menu: menu, ids: .office, isPopover: true, dismiss: {})
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
         window.rootViewController = UIHostingController(rootView: view)
         window.makeKeyAndVisible()
@@ -76,13 +76,13 @@ final class OfficeDocumentMenuTests: XCTestCase {
     func testInfoIsReadOnlyWhileItsRowIsOpen() throws {
         try exposeAccessibility()
         var reads = 0
-        var menu = OfficeDocumentMenu(rename: { _ in }, delete: {})
+        var menu = ShellMenu(rename: { _ in }, delete: {})
         menu.info = {
             reads += 1
             return [(label: "Size", value: "12 KB")]
         }
-        let view = OfficeDocumentMenuView(document: OfficeShellDocument(app: .sheets, name: "Budget", state: "Saved"),
-                                          menu: menu, isPopover: true, dismiss: {})
+        let view = ShellMenuView(document: ShellDocument(app: .sheets, name: "Budget", state: "Saved"),
+                                 menu: menu, ids: .office, isPopover: true, dismiss: {})
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
         window.rootViewController = UIHostingController(rootView: view)
         window.makeKeyAndVisible()
@@ -101,10 +101,10 @@ final class OfficeDocumentMenuTests: XCTestCase {
     /// The Info row says whether it is open, and its lines are read only while it is.
     func testInfoLinesAreReadOnlyWhileOpen() throws {
         try exposeAccessibility()
-        var menu = OfficeDocumentMenu(rename: { _ in }, delete: {})
+        var menu = ShellMenu(rename: { _ in }, delete: {})
         menu.info = { [(label: "Size", value: "12 KB")] }
-        let view = OfficeDocumentMenuView(document: OfficeShellDocument(app: .sheets, name: "Budget", state: "Saved"),
-                                          menu: menu, isPopover: true, dismiss: {})
+        let view = ShellMenuView(document: ShellDocument(app: .sheets, name: "Budget", state: "Saved"),
+                                 menu: menu, ids: .office, isPopover: true, dismiss: {})
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
         window.rootViewController = UIHostingController(rootView: view)
         window.makeKeyAndVisible()
@@ -143,15 +143,15 @@ final class OfficeDocumentMenuTests: XCTestCase {
 
         var body: some View {
             if shown {
-                OfficeDocumentMenuView(document: OfficeShellDocument(app: .docs, name: "Plan", state: "Saved"),
-                                       menu: menu, isPopover: true,
-                                       dismiss: { log.events.append("dismiss"); shown = false })
+                ShellMenuView(document: ShellDocument(app: .docs, name: "Plan", state: "Saved"),
+                              menu: menu, ids: .office, isPopover: true,
+                              dismiss: { log.events.append("dismiss"); shown = false })
                     .background(Color.clear.onDisappear { log.events.append("gone") })
             }
         }
 
-        private var menu: OfficeDocumentMenu {
-            var menu = OfficeDocumentMenu(rename: { _ in }, delete: {})
+        private var menu: ShellMenu {
+            var menu = ShellMenu(rename: { _ in }, delete: {})
             menu.preferences = { log.events.append("action") }
             return menu
         }

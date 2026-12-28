@@ -615,9 +615,10 @@ final class DocsAskPanelTests: XCTestCase {
         XCTAssertEqual(bar.items?.count, 1, "one item: the formatting row and the cluster")
         for width in [CGFloat(375), 466] {
             let window = hosting.host(Color.clear, width: width)
-            bar.frame = CGRect(x: 0, y: 0, width: width, height: 60)
+            // Low in the window, as on a keyboard: a phone's top inset doesn't reach it.
+            bar.frame = CGRect(x: 0, y: 300, width: width, height: 60)
             window.addSubview(bar)
-            for dropped in [[], [.redo, .ask], [.undo, .redo, .ask], [.ask], []] as [[OfficeShellRail.Tool]] {
+            for dropped in [[], [.redo, .ask], [.undo, .redo, .ask], [.ask], []] as [[ShellRail.Tool]] {
                 let label = "\(width) \(dropped)"
                 bar.dropped = dropped
                 hosting.settle(window, turns: 4)
@@ -625,7 +626,7 @@ final class DocsAskPanelTests: XCTestCase {
                 let cluster = bar.clusterButtons.map { $0.convert($0.bounds, to: bar) }
                 XCTAssertEqual(cluster.count, dropped.count + 1, label)
                 for frame in cluster {
-                    XCTAssertEqual(frame.width, OfficeShellMetrics.keyboardTool, accuracy: 0.5, label)
+                    XCTAssertEqual(frame.width, ShellMetrics.keyboardTool, accuracy: 0.5, label)
                     XCTAssertTrue(usable.contains(frame), "\(label): \(frame) in \(usable)")
                 }
                 for button in row.arrangedSubviews {

@@ -2,13 +2,13 @@ import SwiftUI
 import UIKit
 
 /// What a UIKit keyboard bar holds (Docs, Slides), as the toolbar's one item: the app's row of buttons, then the shell's
-/// cluster (`OfficeKeyboardClusterView`). The toolbar pads every item, and separate items overflowed into its "more" menu
+/// cluster (`ShellKeyboardClusterView`). The toolbar pads every item, and separate items overflowed into its "more" menu
 /// or were squeezed to nothing. The cluster always stays whole; the row scrolls in the room it leaves, cut through the
 /// middle of a button so it is seen to scroll.
 final class OfficeKeyboardBarContent: UIView {
     /// The app's buttons.
     let row: UIStackView
-    private(set) var cluster: OfficeKeyboardClusterView?
+    private(set) var cluster: ShellKeyboardClusterView?
 
     private let scroller = UIScrollView()
     private let content = UIStackView()
@@ -75,7 +75,7 @@ final class OfficeKeyboardBarContent: UIView {
     }
 
     /// Puts `next` in the old cluster's place; the bar lays out again to fit the row beside it.
-    func show(_ next: OfficeKeyboardClusterView) {
+    func show(_ next: ShellKeyboardClusterView) {
         cluster?.removeFromSuperview()
         cluster = next
         content.addArrangedSubview(next)

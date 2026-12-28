@@ -79,7 +79,7 @@ struct DeckTextEditor: View {
 
     /// The keyboard bar's rail tools, one after the other: each waits for a save that is running, then saves what is typed.
     /// An undo that takes the text away closes the editor; Ask Senko opens over the slide once the sheets have gone.
-    private func run(_ tool: OfficeShellRail.Tool) {
+    private func run(_ tool: ShellRail.Tool) {
         guard !composing else { return }
         let earlier = running
         running = Task {
@@ -128,7 +128,7 @@ struct DeckNativeText: UIViewRepresentable {
     let hardwareKeyboard: Bool
     /// The shell's rail tools the keyboard covers, in the bar meanwhile.
     var cluster = SlidesKeyboardBar.Cluster()
-    var onTool: (OfficeShellRail.Tool) -> Void = { _ in }
+    var onTool: (ShellRail.Tool) -> Void = { _ in }
     /// Saves the text with a format (the bar's buttons, ⌘B/⌘I/⌘U in the text view) and whether it turns On (the opposite
     /// of what the bar shows, as the ribbon and SlideKeys send it: a mixed range, shown Off, turns all On); returns when
     /// the save is done.

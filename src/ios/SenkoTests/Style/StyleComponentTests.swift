@@ -236,7 +236,7 @@ final class StyleComponentTests: XCTestCase {
     /// Holding an item shows its rows; VoiceOver has them as actions. An item with no rows has none of them.
     func testToolDockHoldMenu() throws {
         var ran = 0
-        let rows = [OfficeMenuRow(id: "rename", title: "Rename", symbol: "pencil") { ran += 1 }]
+        let rows = [ShellMenuRow(id: "rename", title: "Rename", symbol: "pencil") { ran += 1 }]
         let dock = SenkoToolDock(items: [.init(title: "Format", symbol: "textformat", id: "a") {},
                                          .init(title: "Play", symbol: "play", id: "fn", isAction: true, menu: rows) {}])
         XCTAssertEqual(fit(dock, width: 380).height, 52, accuracy: 0.5)
@@ -379,7 +379,8 @@ final class StyleComponentTests: XCTestCase {
             XCTAssertGreaterThanOrEqual(fit(title, width: 240).height, SenkoControl.hitArea)
             return try XCTUnwrap(ImageRenderer(content: title.frame(width: 240)).uiImage?.pngData())
         }
-        XCTAssertEqual(try Set([render(.docs), render(.sheets), render(.slides)]).count, 3)
+        let apps: [SenkoEditorTitle.App] = [.docs, .sheets, .slides, .photos, .videos, .code]
+        XCTAssertEqual(try Set(apps.map(render)).count, apps.count)
     }
 
     func testCircleButtonMetrics() {

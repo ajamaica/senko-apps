@@ -5,34 +5,42 @@ import SwiftUI
 // keyboard's input accessory) and panel tabs the system segmented picker, so neither has a drawn component here.
 
 #if DEBUG
-/// The bounds of the bar and line forms' save state, for tests: it must stay whole while the name truncates.
-struct SenkoEditorTitleStateKey: PreferenceKey {
-    static let defaultValue: Anchor<CGRect>? = nil
+/// The bounds of a part of the bar and line forms, for tests: they are one button, so its parts have no elements.
+protocol SenkoEditorTitlePartKey: PreferenceKey where Value == Anchor<CGRect>? {}
+extension SenkoEditorTitlePartKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
 }
+struct SenkoEditorTitleNameKey: SenkoEditorTitlePartKey {}
+struct SenkoEditorTitleDetailKey: SenkoEditorTitlePartKey {}
+/// The save state: it must stay whole while the name truncates.
+struct SenkoEditorTitleStateKey: SenkoEditorTitlePartKey {}
 #endif
 
 /// An editor's title: the document's name in `headline` ink and its save state in `caption` (`secondary`, or `error`
 /// when saving failed), the whole of it one button. `.row` adds the app beside the state and a tap renames; the caller
-/// adds its hint. `.bar` and `.line` are the Office app shell's: a chevron beside the name, no app, the hint
-/// "Document menu". The caller adds the identifier.
+/// adds its hint. `.bar` and `.line` are the app shells': a chevron beside the name, `detail` before the state, and the
+/// hint "Document menu" or "Project menu" as `app` says (it isn't shown). The caller adds the identifier.
 struct SenkoEditorTitle: View {
     enum Form {
         /// The name over the app and state, centred.
         case row
-        /// The document bar: the name over the state, leading, 48 tall.
+        /// An app shell's bar: the name over the detail and the state, leading, 48 tall.
         case bar
-        /// Duo folded: name, chevron and state on one line, leading, 44 tall; the name truncates first.
+        /// Duo folded: name, chevron, detail and state on one line, leading, 44 tall; the state is never cut.
         case line
     }
 
     enum App {
-        case docs, sheets, slides
+        case docs, sheets, slides, photos, videos, code
         var symbol: String {
             switch self {
             case .docs: "doc.text"
             case .sheets: "tablecells"
             case .slides: "rectangle.on.rectangle"
+            case .photos: "photo"
+            case .videos: "film"
+            case .code: "chevron.left.forwardslash.chevron.right"
             }
         }
         var name: LocalizedStringKey {
@@ -40,11 +48,25 @@ struct SenkoEditorTitle: View {
             case .docs: "Docs"
             case .sheets: "Sheets"
             case .slides: "Slides"
+            case .photos: "Photos"
+            case .videos: "Videos"
+            case .code: "Code (app name)"
+            }
+        }
+        /// What the app's shell calls the open file: its menu, and the menu's last section, have this name.
+        var menuNoun: LocalizedStringKey { isStudio ? "Project" : "Document" }
+        fileprivate var menuHint: LocalizedStringKey { isStudio ? "Project menu" : "Document menu" }
+        private var isStudio: Bool {
+            switch self {
+            case .docs, .sheets, .slides: false
+            case .photos, .videos, .code: true
             }
         }
     }
     var app: App? = nil
     let title: String
+    /// The bar and line forms: a few words between the name and the state.
+    var detail: String? = nil
     let state: String
     var stateIsError = false
     var form: Form = .row
@@ -55,16 +77,20 @@ struct SenkoEditorTitle: View {
         switch form {
         case .row: row
         case .bar:
-            menuButton(height: OfficeShellMetrics.bar, largest: .xLarge) {
+            menuButton(height: ShellMetrics.bar, largest: .xLarge) {
                 VStack(alignment: .leading, spacing: SenkoSpace.s2) {
                     nameAndChevron
-                    stateText
+                    HStack(spacing: SenkoSpace.s6) {
+                        detailText
+                        stateText.layoutPriority(1)
+                    }
                 }
             }
         case .line:
-            menuButton(height: OfficeShellMetrics.titleLine, largest: .xxLarge) {
+            menuButton(height: ShellMetrics.titleLine, largest: .xxLarge) {
                 HStack(spacing: SenkoSpace.s8) {
                     nameAndChevron
+                    detailText
                     stateText.layoutPriority(1)
                 }
             }
@@ -85,9 +111,10 @@ struct SenkoEditorTitle: View {
         .dynamicTypeSize(...largest)
         .accessibilityShowsLargeContentViewer {
             Text(verbatim: title)
+            if let detail { Text(verbatim: detail) }
             Text(verbatim: state)
         }
-        .accessibilityHint(Text("Document menu"))
+        .accessibilityHint(Text((app ?? .docs).menuHint))
     }
 
     private var nameAndChevron: some View {
@@ -96,8 +123,23 @@ struct SenkoEditorTitle: View {
                 .senkoType(.headline)
                 .foregroundStyle(SenkoColor.ink)
                 .truncationMode(.middle)
+                #if DEBUG
+                .anchorPreference(key: SenkoEditorTitleNameKey.self, value: .bounds) { $0 }
+                #endif
             Image(systemName: "chevron.down").senkoIcon(SenkoIconSize.small)
                 .foregroundStyle(SenkoColor.secondary).accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var detailText: some View {
+        if let detail {
+            Text(verbatim: detail)
+                .senkoType(.caption)
+                .foregroundStyle(SenkoColor.secondary)
+                .truncationMode(.middle)
+                #if DEBUG
+                .anchorPreference(key: SenkoEditorTitleDetailKey.self, value: .bounds) { $0 }
+                #endif
         }
     }
 

@@ -383,7 +383,7 @@ struct SheetsEditorView: View {
                     menu: model.shellMenu(share: share, exportPDF: { requestPDF(.export) }, print: { requestPDF(.print) }),
                     groups: model.shellToolGroups, action: model.shellAction,
                     selectedGroup: openGroup, isEditingText: editingText, closesPanelOnEdit: !findFocused,
-                    openInWindow: OfficeShellWindow(route: { await model.fileForNewWindow().map { .officeDocument(url: $0) } }, leave: leave),
+                    openInWindow: ShellWindow(route: { await model.fileForNewWindow().map { .officeDocument(url: $0) } }, leave: leave),
                     sideRailOverride: sideRailOverride) {
             topStrip
         } canvas: {
@@ -410,7 +410,7 @@ struct SheetsEditorView: View {
         })
     }
 
-    private var commands: OfficeShellCommands { model.shellCommands(close: close) }
+    private var commands: ShellCommands { model.shellCommands(close: close) }
 
     /// The notices, the find bar while it is up, and the formula bar.
     @ViewBuilder private var topStrip: some View {
@@ -434,7 +434,7 @@ struct SheetsEditorView: View {
         }
         .modifier(OfficeCanvasUnderAsk(covered: model.askOpen && askSideWidth == 0))
         .modifier(OfficeShellLayoutReader(layout: $layout))
-        .modifier(OfficeShellPanelGate(wanted: presents, open: $panelGone))
+        .modifier(ShellPanelGate(wanted: presents, open: $panelGone))
         // Both float over the grid (as Android), so it never moves under the user's finger. With Ask Senko's panel up
         // the note is at the grid's top, clear of the panel (Android twin: SenkoEditNote at TopCenter).
         .overlay(alignment: .bottom) {
@@ -454,7 +454,7 @@ struct SheetsEditorView: View {
             // On Duo's rail Close keeps the first slot; model and Minimize go under it (Minimize, not a second ✕: the
             // panel hides and Senko keeps working; Ask brings it back).
             EditorChatPanel(session: session, state: ask.state, idPrefix: "sheets.ask", sideRail: sideRailOverride,
-                            railTopInset: OfficeShellRail.askPanelTopInset(layout: layout), onOpenSettings: openAISettings,
+                            railTopInset: ShellRail.askPanelTopInset(layout: layout.top), onOpenSettings: openAISettings,
                             onMinimize: { model.minimizeAsk() }) {
                 model.closeAsk()
             }
@@ -729,11 +729,11 @@ private struct SheetsFileAlerts: ViewModifier {
 /// The keyboard bar while a cell or the find field is edited: Sheets has no buttons of its own there, only the shell's
 /// (what the rail has no room for, and Hide Keyboard).
 private struct SheetsKeyboardBar: View {
-    let commands: OfficeShellCommands
+    let commands: ShellCommands
     let isEditing: Bool
     let softwareKeyboardUp: Bool
     let hide: () -> Void
-    @Environment(\.officeShellDroppedRailTools) private var dropped
+    @Environment(\.shellDroppedRailTools) private var dropped
 
     var body: some View {
         if OfficeShellRules.showsKeyboardBar(isEditingText: isEditing, softwareKeyboardUp: softwareKeyboardUp, dropped: dropped,

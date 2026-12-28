@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The Document menu's rows and actions, filled by each editor (docs/design/senko-style.md, "Office app shell").
+/// The rows and actions of an app shell's menu, filled by each editor (docs/design/senko-style.md, "App shell top").
 
 /// The Zoom row: the percentage and the two steps around it.
-struct OfficeZoom {
+struct ShellZoom {
     var percent: Int
     var canZoomOut: Bool
     var canZoomIn: Bool
@@ -12,27 +12,29 @@ struct OfficeZoom {
 }
 
 /// The app's own group of rows (Slides' "Review").
-struct OfficeMenuSection {
+struct ShellMenuSection {
     let title: LocalizedStringKey
-    var rows: [OfficeMenuRow]
+    var rows: [ShellMenuRow]
 }
 
-/// What one editor offers in the Document menu. A nil or empty value leaves its tile or row out.
-struct OfficeDocumentMenu {
+/// What one editor offers in its shell's menu. A nil or empty value leaves its tile or row out.
+struct ShellMenu {
     var rename: (String) -> Void
     var share: (() -> Void)?
-    var export: [OfficeMenuRow] = []
+    var export: [ShellMenuRow] = []
     var print: (() -> Void)?
     var copy: (() -> Void)?
-    var zoom: OfficeZoom?
-    var view: [OfficeMenuRow] = []
+    var zoom: ShellZoom?
+    var view: [ShellMenuRow] = []
     var find: (() -> Void)?
-    var appSection: OfficeMenuSection?
+    var appSection: ShellMenuSection?
     /// Info's lines; read only while the row is open, as they take the file's date and size from disk.
     var info: (() -> [(label: LocalizedStringKey, value: String)])?
+    /// The app's own rows in the last section (the studio apps' History).
+    var projectRows: [ShellMenuRow] = []
     var preferences: (() -> Void)?
     var about: (() -> Void)?
-    var delete: () -> Void
+    var delete: (() -> Void)?
 
     enum Tile: Equatable { case share, export, print, copy }
     enum SectionKind: Equatable { case name, actions, view, app, document }
@@ -53,7 +55,7 @@ struct OfficeDocumentMenu {
         if !tiles.isEmpty { sections.append(.actions) }
         if zoom != nil || !view.isEmpty || find != nil { sections.append(.view) }
         if appSection != nil { sections.append(.app) }
-        sections.append(.document)
+        if info != nil || !projectRows.isEmpty || preferences != nil || about != nil || delete != nil { sections.append(.document) }
         return sections
     }
 
