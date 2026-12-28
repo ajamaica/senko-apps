@@ -27,7 +27,9 @@ object BootAnimation {
     /** The mark's flight to the header. */
     const val DOCK_MS = SenkoMotion.ENTRANCE
     /** The gap between one tile and the next. */
-    const val TILE_STAGGER_MS = 40
+    const val TILE_STAGGER_MS = SenkoMotion.STAGGER_STEP
+    /** How far a piece rises into place, in dp. */
+    const val RISE_DP = SenkoMotion.RISE
     /** With no word that the launch screen has gone by now, the animation plays. */
     const val LONGEST_WAIT_MS = 600
     private const val LAST_TILE = 5
