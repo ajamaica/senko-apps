@@ -16,6 +16,11 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.usesenko.app.R
+import java.util.UUID
+import com.usesenko.app.ui.chat.ModelPickerSheet
+import com.usesenko.app.data.repository.ProviderRepository
+import com.usesenko.app.data.db.ProviderDatabase
+import androidx.room.Room
 import com.usesenko.app.data.db.ChatDao
 import com.usesenko.app.data.db.UsageRecord
 import com.usesenko.app.data.model.*
@@ -131,6 +136,74 @@ class DisclosureRowsUiTest {
         repeat(2) { compose.mainClock.advanceTimeByFrame() }
         assertEquals(0, detail(site))
         assertEquals(closed, followingTop(site), 0.5f)
+    }
+
+    /** Closed it offers to expand and open it offers to collapse, on the node that takes the tap. */
+    private fun states(toggle: () -> SemanticsNodeInteraction, detail: () -> Int) {
+        fun offers(open: Boolean) {
+            val config = toggle().fetchSemanticsNode().config
+            assertEquals("expand, open=$open", !open, SemanticsActions.Expand in config)
+            assertEquals("collapse, open=$open", open, SemanticsActions.Collapse in config)
+            assertTrue("same node as the click", SemanticsActions.OnClick in config)
+        }
+        offers(open = false)
+        toggle().performSemanticsAction(SemanticsActions.Expand)
+        compose.waitForIdle()
+        offers(open = true)
+        assertTrue("expand opens", detail() > 0)
+        toggle().performSemanticsAction(SemanticsActions.Collapse)
+        compose.waitForIdle()
+        offers(open = false)
+        assertEquals("collapse closes", 0, detail())
+    }
+
+    private fun states(site: Site) = states({ row(site) }, { detail(site) })
+
+    @Test fun providerOptionsStateWhetherOpen() = states(providerRow(reduceMotion = false))
+    @Test fun chatOptionsSectionStatesWhetherOpen() = states(optionsSection(reduceMotion = false))
+    @Test fun usageRowStatesWhetherOpen() = states(usageRow(reduceMotion = false))
+
+    /** Two groups of one model each. A model's name shows once as its group's subtitle, twice while the group is open. */
+    private fun modelPicker(check: () -> Unit) {
+        val context = compose.activity
+        val name = "picker-" + UUID.randomUUID()
+        val db = Room.inMemoryDatabaseBuilder(context, ProviderDatabase::class.java).build()
+        val repo = ProviderRepository(context, context.getSharedPreferences(name, 0), db.providerConfigDao(), false)
+        val entries = listOf("Alpha model", "Beta model").map { ModelEntry("fixture", LLMModel(it, it, "Fixture")) }
+        val groups = entries.zip(listOf("Alpha group", "Beta group")) { entry, group ->
+            ModelGroup(name = group, memberEntryIds = mutableListOf(entry.id))
+        }
+        val config = ProviderConfig(modelEntries = entries.toMutableList(), modelGroups = groups.toMutableList())
+        try {
+            show(reduceMotion = false) {
+                ModelPickerSheet(groups, selectedGroupId = null, activeEntryId = null, defaultPrimaryGroupId = null,
+                    config = config, providerRepository = repo, onSelectGroup = {}, onSelectGroupEntry = { _, _ -> },
+                    onSelectEntry = {}, onDismiss = {})
+            }
+            check()
+        } finally {
+            db.close(); context.deleteSharedPreferences(name)
+        }
+    }
+
+    private fun shows(value: String) = compose.onAllNodesWithText(value, useUnmergedTree = true).fetchSemanticsNodes().size
+    private fun firstGroupButton() = compose.onAllNodesWithContentDescription(
+        compose.activity.resources.getQuantityString(R.plurals.model_picker_show_models, 1, 1))[0]
+
+    @Test fun modelGroupButtonStatesWhetherOpen() = modelPicker {
+        states({ firstGroupButton() }, { shows("Alpha model") - 1 })
+    }
+
+    @Test fun aSearchThatChangesTheFirstGroupPlaysNoReveal() = modelPicker {
+        firstGroupButton().performClick()
+        compose.waitForIdle()
+        assertEquals(2, shows("Alpha model"))
+        compose.mainClock.autoAdvance = false
+        compose.onNode(hasSetTextAction()).performTextInput("Beta")
+        repeat(3) {
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals("Beta group was never opened", 1, shows("Beta model"))
+        }
     }
 
     @Test fun providerOptionsMove() = movement(providerRow(reduceMotion = false))

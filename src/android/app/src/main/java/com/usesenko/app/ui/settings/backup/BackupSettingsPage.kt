@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.settings.backup
 
+import com.usesenko.app.ui.components.senkoDisclosure
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -88,6 +89,7 @@ private fun BackupEditor(model: BackupViewModel, onOpenHistoryRecord: (String) -
         SettingsItem(title = stringResource(R.string.backup_contents),
             subtitle = pluralStringResource(R.plurals.backup_categories_selected, selected.size, selected.size),
             icon = Icons.Outlined.Inventory2,
+            modifier = Modifier.senkoDisclosure(expanded) { expanded = !expanded },
             onClick = { expanded = !expanded }, onClickLabel = stringResource(if (expanded) R.string.hide else R.string.show),
             trailing = { SenkoDisclosureChevron(expanded, size = SenkoIconSize.large) })
         SettingsReveal(expanded, dividerStart = SettingsMetrics.LabelInsetWithIcon) {

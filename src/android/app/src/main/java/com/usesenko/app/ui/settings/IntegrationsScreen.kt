@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.components.senkoDisclosure
 import com.usesenko.app.ui.components.SenkoReveal
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.lifecycle.Lifecycle
@@ -422,6 +423,7 @@ private fun IntegrationDetailScreen(
                         SenkoActionButton(
                             if (showAccess) stringResource(R.string.integrations_hide_access_guidance) else stringResource(R.string.integrations_choose_access),
                             if (showAccess) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { showAccess = !showAccess }, kind = SenkoActionKind.Secondary,
+                            modifier = Modifier.senkoDisclosure(showAccess) { showAccess = !showAccess },
                         )
                         SenkoReveal(showAccess) {
                             Text(integration.permissionsHelp, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -459,6 +461,7 @@ private fun IntegrationDetailScreen(
                     SenkoActionButton(
                         if (advanced) stringResource(R.string.integrations_hide_advanced) else stringResource(R.string.settings_advanced),
                         if (advanced) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { advanced = !advanced }, kind = SenkoActionKind.Secondary,
+                        modifier = Modifier.senkoDisclosure(advanced) { advanced = !advanced },
                     )
                     SenkoReveal(advanced) {
                         Column(Modifier.padding(top = SenkoSpace.s20), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s20)) {

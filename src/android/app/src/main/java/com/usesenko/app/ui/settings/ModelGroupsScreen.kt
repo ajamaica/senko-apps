@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.components.senkoDisclosure
 import com.usesenko.app.ui.settings.kit.SettingsReveal
 import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import com.usesenko.app.ui.components.SenkoIconTone
@@ -466,6 +467,7 @@ private fun AssignmentsGroup(
             title = stringResource(R.string.model_groups_assignments),
             subtitle = stringResource(R.string.model_groups_assignments_hint),
             onClick = onToggle,
+            modifier = Modifier.senkoDisclosure(expanded, onToggle),
             trailing = {
                 SenkoDisclosureChevron(expanded, size = SenkoIconSize.large)
             },

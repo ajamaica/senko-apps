@@ -1,5 +1,8 @@
 package com.usesenko.app.ui.components
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -80,4 +83,12 @@ fun SenkoDisclosureChevron(open: Boolean, modifier: Modifier = Modifier, size: D
         modifier = modifier.size(size).mirrorInRtl().graphicsLayer { rotationZ = degrees },
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+/**
+ * States whether the control that opens a [SenkoReveal] is open, and lets a screen reader open or close it. It goes
+ * on the node that takes the tap.
+ */
+fun Modifier.senkoDisclosure(open: Boolean, onToggle: () -> Unit): Modifier = semantics {
+    if (open) collapse { onToggle(); true } else expand { onToggle(); true }
 }

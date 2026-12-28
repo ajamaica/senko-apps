@@ -1,5 +1,6 @@
 package com.usesenko.app.managed
 
+import com.usesenko.app.ui.components.senkoDisclosure
 import com.usesenko.app.ui.components.SenkoReveal
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -302,6 +303,7 @@ fun SenkoSubscriptionSheet(allowanceReached: Boolean = false, tokenPacks: Boolea
                     SenkoActionButton(stringResource(com.usesenko.app.R.string.how_allowances_work),
                         if (showingDetails) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { showingDetails = !showingDetails },
                         kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact, arrangement = SenkoActionArrangement.Forward,
+                        modifier = Modifier.senkoDisclosure(showingDetails) { showingDetails = !showingDetails },
                         onClickLabel = stringResource(if (showingDetails) com.usesenko.app.R.string.hide else com.usesenko.app.R.string.show))
                     SenkoReveal(showingDetails) {
                         Text(if (tokenPacks) stringResource(com.usesenko.app.R.string.refill_details) + " " + refillAmounts + "."

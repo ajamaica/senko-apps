@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.chat
 
+import com.usesenko.app.ui.components.senkoDisclosure
 import com.usesenko.app.ui.components.SenkoReveal
 import com.usesenko.app.ui.components.SenkoIconButton
 import androidx.compose.foundation.layout.Column
@@ -206,44 +207,48 @@ internal fun ModelPickerSheet(
                     footer = stringResource(R.string.model_picker_groups_footer).takeIf { searchText.isEmpty() },
                 ) {
                     filteredGroups.forEachIndexed { i, group ->
-                        if (i > 0) ModelRowDivider(52.dp)
-                        val expanded = group.id in expandedGroupIds
-                        ModelChoiceRow(
-                            title = group.name,
-                            subtitle = groupSubtitle(group),
-                            selected = group.id == selectedGroupId,
-                            icon = Icons.Outlined.Layers,
-                            iconPainter = if (group.id == ModelPickerSelection.MANAGED_DEFAULT_GROUP_ID) painterResource(R.drawable.senko_mark) else null,
-                            stateLabel = if (group.id == defaultPrimaryGroupId) stringResource(R.string.model_picker_default_badge) else null,
-                            onClick = { onSelectGroup(group.id) },
-                            trailing = {
-                                SenkoIconButton(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, pluralStringResource(
-                                            R.plurals.model_picker_show_models, group.memberEntryIds.size, group.memberEntryIds.size,
-                                        ), onClick = {
-                                    expandedGroupIds = if (expanded) expandedGroupIds - group.id else expandedGroupIds + group.id
-                                }, selected = null)
-                            },
-                        )
-                        SenkoReveal(expanded) {
-                            val members = group.memberEntryIds.mapNotNull(::resolveEntry)
-                            if (members.isEmpty()) {
-                                Text(
-                                    stringResource(R.string.model_picker_no_linked_models),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(start = 52.dp, end = 16.dp, bottom = 12.dp),
-                                )
+                        // By group, so a search that moves a group takes its open state and reveal with it.
+                        key(group.id) {
+                            if (i > 0) ModelRowDivider(52.dp)
+                            val expanded = group.id in expandedGroupIds
+                            val toggle = {
+                                expandedGroupIds = if (expanded) expandedGroupIds - group.id else expandedGroupIds + group.id
                             }
-                            members.forEach { entry ->
-                                ModelRowDivider(52.dp)
-                                ModelChoiceRow(
-                                    title = entry.model.displayName,
-                                    subtitle = modelCapabilitySummary(entry.model),
-                                    selected = group.id == selectedGroupId && entry.id == activeEntryId,
-                                    indent = 36.dp,
-                                    actions = entryActions(entry),
-                                    onClick = { onSelectGroupEntry(group.id, entry.id) },
-                                )
+                            ModelChoiceRow(
+                                title = group.name,
+                                subtitle = groupSubtitle(group),
+                                selected = group.id == selectedGroupId,
+                                icon = Icons.Outlined.Layers,
+                                iconPainter = if (group.id == ModelPickerSelection.MANAGED_DEFAULT_GROUP_ID) painterResource(R.drawable.senko_mark) else null,
+                                stateLabel = if (group.id == defaultPrimaryGroupId) stringResource(R.string.model_picker_default_badge) else null,
+                                onClick = { onSelectGroup(group.id) },
+                                trailing = {
+                                    SenkoIconButton(if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown, pluralStringResource(
+                                                R.plurals.model_picker_show_models, group.memberEntryIds.size, group.memberEntryIds.size,
+                                            ), onClick = toggle, selected = null, modifier = Modifier.senkoDisclosure(expanded, toggle))
+                                },
+                            )
+                            SenkoReveal(expanded) {
+                                val members = group.memberEntryIds.mapNotNull(::resolveEntry)
+                                if (members.isEmpty()) {
+                                    Text(
+                                        stringResource(R.string.model_picker_no_linked_models),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 52.dp, end = 16.dp, bottom = 12.dp),
+                                    )
+                                }
+                                members.forEach { entry ->
+                                    ModelRowDivider(52.dp)
+                                    ModelChoiceRow(
+                                        title = entry.model.displayName,
+                                        subtitle = modelCapabilitySummary(entry.model),
+                                        selected = group.id == selectedGroupId && entry.id == activeEntryId,
+                                        indent = 36.dp,
+                                        actions = entryActions(entry),
+                                        onClick = { onSelectGroupEntry(group.id, entry.id) },
+                                    )
+                                }
                             }
                         }
                     }

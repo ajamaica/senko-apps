@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.components.senkoDisclosure
 import com.usesenko.app.ui.components.SenkoReveal
 import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import com.usesenko.app.ui.components.SenkoIconButton
@@ -636,6 +637,7 @@ private fun DisclosureRow(
         subtitle = subtitle,
         icon = icon,
         onClick = onToggle,
+        modifier = Modifier.senkoDisclosure(expanded, onToggle),
         onClickLabel = stringResource(if (expanded) R.string.hide else R.string.show),
         trailing = { SenkoDisclosureChevron(expanded) },
     )

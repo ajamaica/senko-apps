@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.components.senkoDisclosure
 import com.usesenko.app.ui.settings.kit.SettingsMetrics
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.settings.kit.SettingsReveal
@@ -592,6 +593,7 @@ private fun MCPFormTab(
                 title = stringResource(R.string.mcp_form_oauth_section),
                 icon = Icons.Outlined.Lock,
                 onClick = { oauthExpanded = !oauthExpanded },
+                modifier = Modifier.senkoDisclosure(oauthExpanded) { oauthExpanded = !oauthExpanded },
                 onClickLabel = stringResource(if (oauthExpanded) R.string.hide else R.string.show),
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.settings
 
+import androidx.compose.runtime.key
+import com.usesenko.app.ui.components.senkoDisclosure
 import androidx.compose.ui.draw.alpha
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.components.SenkoReveal
@@ -223,11 +225,12 @@ fun UsageStatsScreen(chatDao: ChatDao, providerConfig: ProviderConfig? = null, o
             }
             else -> {
                 TotalsGroup(grandTotal, showBreakdown, onToggleBreakdown = { showBreakdown = !showBreakdown })
-                for (group in providerGroups) {
+                for (group in providerGroups) key(group.name) {
                     SettingsGroup(
                         header = if (group.name == UNKNOWN_PROVIDER) stringResource(R.string.usage_provider_unknown) else group.name,
                     ) {
-                        group.models.forEach { ModelRow(it) }
+                        // A row remembers whether it is open, so that has to stay with its model.
+                        group.models.forEach { key(it.displayName, it.attribution) { ModelRow(it) } }
                     }
                 }
             }
@@ -286,6 +289,7 @@ private fun ModelRow(model: ModelStats) {
         userContent = true,
         subtitle = listOfNotNull(summary, caveat).joinToString("\n"),
         onClick = { expanded = !expanded },
+        modifier = Modifier.senkoDisclosure(expanded) { expanded = !expanded },
         onClickLabel = stringResource(if (expanded) R.string.hide else R.string.show),
         trailing = {
             SenkoDisclosureChevron(expanded, Modifier.alpha(0.6f), size = SenkoIconSize.large)

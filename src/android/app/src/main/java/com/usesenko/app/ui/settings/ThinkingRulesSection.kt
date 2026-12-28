@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.components.senkoDisclosure
 import com.usesenko.app.ui.settings.kit.SettingsMetrics
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.settings.kit.SettingsReveal
@@ -117,6 +118,7 @@ fun ThinkingRulesSection(instance: ProviderInstance, providerRepository: Provide
             icon = Icons.Outlined.Lock,
             title = stringResource(R.string.thinking_rules_default_rules_count, builtIns.size),
             onClick = { defaultsExpanded = !defaultsExpanded },
+            modifier = Modifier.senkoDisclosure(defaultsExpanded) { defaultsExpanded = !defaultsExpanded },
             trailing = {
                 SenkoDisclosureChevron(defaultsExpanded, size = SenkoIconSize.large)
             },

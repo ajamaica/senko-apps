@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.sessions
 
+import com.usesenko.app.ui.components.senkoDisclosure
 import com.usesenko.app.ui.components.SenkoReveal
 import com.usesenko.app.ui.components.SenkoCircleButton
 import com.usesenko.app.ui.components.SenkoIconButton
@@ -451,7 +452,8 @@ private fun HomeReminders(ready: Boolean, onAdd: () -> Unit) {
         if (reminders.size > 3) SenkoActionButton(
             if (expanded) stringResource(R.string.show_less) else stringResource(R.string.see_all_count, reminders.size),
             if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { expanded = !expanded },
-            kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
+            kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact,
+            modifier = Modifier.senkoDisclosure(expanded) { expanded = !expanded })
     }
 }
 

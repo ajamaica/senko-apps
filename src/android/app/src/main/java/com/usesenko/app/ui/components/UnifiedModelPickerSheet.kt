@@ -1,6 +1,6 @@
 package com.usesenko.app.ui.components
 
-import com.usesenko.app.ui.components.SenkoReveal
+import androidx.compose.ui.Modifier
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -160,6 +160,7 @@ private fun LazyListScope.boundGroupSection(
                         if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
                         pluralStringResource(R.plurals.model_picker_show_models, members.size, members.size),
                         onToggleExpanded, selected = null,
+                        modifier = Modifier.senkoDisclosure(expanded, onToggleExpanded),
                     )
                 },
             )
