@@ -1723,14 +1723,7 @@ private struct SenkoHomeReminders: View {
     let ready: Bool
     let onStart: (String) -> Void
     @Environment(\.scenePhase) private var scenePhase
-    @State private var reminders: [HomeReminder] = []
-    @State private var expanded = false
-
-    private struct HomeReminder: Identifiable {
-        let id: String
-        let title: String
-        let date: Date
-    }
+    @State private var reminders: [SenkoHomeReminder] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1743,19 +1736,7 @@ private struct SenkoHomeReminders: View {
                 }.disabled(!ready).accessibilityLabel("Set a reminder")
             }
             Text("Scheduled by Senko").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-            ForEach(expanded ? reminders : Array(reminders.prefix(3))) { reminder in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(reminder.title).senkoType(.headline, plain: true).lineLimit(2)
-                    Text(reminder.date, format: .dateTime.month(.abbreviated).day().hour().minute())
-                        .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                }.padding(.vertical, 8)
-            }
-            if reminders.count > 3 {
-                Button { expanded.toggle() } label: {
-                    Label(expanded ? "Show less" : "See all (\(reminders.count))", systemImage: expanded ? "chevron.up" : "chevron.down")
-                        .senkoType(.body)
-                }.frame(minHeight: SenkoControl.hitArea)
-            }
+            SenkoHomeReminderRows(reminders: reminders)
             }
         }.padding(.top, reminders.isEmpty ? 0 : 12)
         .task(id: scenePhase) {
@@ -1775,8 +1756,56 @@ private struct SenkoHomeReminders: View {
             else if let trigger = request.trigger as? UNTimeIntervalNotificationTrigger { date = trigger.nextTriggerDate() }
             else { date = nil }
             guard let date, date > Date() else { return nil }
-            return HomeReminder(id: request.identifier, title: request.content.title.isEmpty ? "Reminder" : request.content.title, date: date)
+            return SenkoHomeReminder(id: request.identifier, title: request.content.title.isEmpty ? "Reminder" : request.content.title, date: date)
         }.sorted { $0.date < $1.date }
+    }
+}
+
+struct SenkoHomeReminder: Identifiable {
+    let id: String
+    let title: String
+    let date: Date
+}
+
+/// The first three reminders, and the rest behind "See all".
+struct SenkoHomeReminderRows: View {
+    let reminders: [SenkoHomeReminder]
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // No spacing around the reveal: closed, it must add no gap. The gap is inside it.
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(reminders.prefix(3)) { row($0) }
+                }
+                if reminders.count > 3 {
+                    SenkoReveal(isOpen: expanded) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(reminders.dropFirst(3)) { row($0) }
+                        }.padding(.top, 8)
+                    }
+                }
+            }
+            if reminders.count > 3 {
+                Button { expanded.toggle() } label: {
+                    Label {
+                        Text(expanded ? "Show less" : "See all (\(reminders.count))")
+                    } icon: {
+                        SenkoDisclosureChevron(isOpen: expanded)
+                    }
+                    .senkoType(.body)
+                }.frame(minHeight: SenkoControl.hitArea)
+            }
+        }
+    }
+
+    private func row(_ reminder: SenkoHomeReminder) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(reminder.title).senkoType(.headline, plain: true).lineLimit(2)
+            Text(reminder.date, format: .dateTime.month(.abbreviated).day().hour().minute())
+                .senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+        }.padding(.vertical, 8)
     }
 }
 
