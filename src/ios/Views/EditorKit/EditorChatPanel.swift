@@ -358,7 +358,8 @@ private struct EditorChatPanelBody: View {
                 sheet.frame(height: max(drawn, least), alignment: .top)
                     .frame(height: max(drawn, 0), alignment: .top)
             }
-            .background(SenkoColor.paper)
+            // Its own box only: spread under the side rail it would take the touches of the buttons there.
+            .background(SenkoColor.paper, ignoresSafeAreaEdges: [])
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: SenkoRadius.lg, topTrailingRadius: SenkoRadius.lg))
             .overlay(UnevenRoundedRectangle(topLeadingRadius: SenkoRadius.lg, topTrailingRadius: SenkoRadius.lg)
                 .strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.hairline))
