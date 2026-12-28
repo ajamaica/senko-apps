@@ -1,5 +1,6 @@
 package com.usesenko.app.videos
 
+import com.usesenko.app.ui.theme.senkoItemMotion
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.components.SenkoCircleButton
@@ -276,7 +277,9 @@ fun VideosScreen(onClose: () -> Unit, model: VideosModel = viewModel(), switcher
                         SenkoActionButton(stringResource(R.string.videos_new_video), Icons.Outlined.Add, { creating = true }, enabled = idle, modifier = Modifier.testTag("videos.empty.new"))
                     }
                 } else LazyColumn(Modifier.align(Alignment.TopCenter).widthIn(max = 720.dp).fillMaxSize().testTag("videos.list"), contentPadding = PaddingValues(vertical = 8.dp)) {
-                    items(model.projects, key = { it.root.name }) { project -> VideoProjectRow(project, idle, onOpen = { model.open(project) }, onDelete = { deleting = project }) }
+                    items(model.projects, key = { it.root.name }) { project ->
+                        Box(Modifier.senkoItemMotion(this)) { VideoProjectRow(project, idle, onOpen = { model.open(project) }, onDelete = { deleting = project }) }
+                    }
                 }
             }
         } else VideoEditorKeys(model, listOf(model.layoutMode, model.formOpen, model.toolsOpen, history, panel, renaming, deletingOpen,

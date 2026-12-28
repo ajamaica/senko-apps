@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.browser
 
+import com.usesenko.app.ui.theme.senkoItemMotion
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -294,7 +295,7 @@ internal fun BrowserTabsSheet(tabPool: BrowserTabPool, selectedTabId: Int, onDis
                     val selectedTab = tab.id == selectedTabId
                     var preview by remember(tab.id, url) { mutableStateOf<android.graphics.Bitmap?>(null) }
                     LaunchedEffect(tab.id, url, loading) { if (!loading && url.isNotBlank() && url != "about:blank") preview = tab.manager.tabPreview() }
-                    Box(Modifier.clip(RoundedCornerShape(SenkoRadius.md)).background(MaterialTheme.colorScheme.surfaceContainer)
+                    Box(Modifier.senkoItemMotion(this).clip(RoundedCornerShape(SenkoRadius.md)).background(MaterialTheme.colorScheme.surfaceContainer)
                         .border(if(selectedTab) SenkoBorder.strong else SenkoBorder.regular, if(selectedTab) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(SenkoRadius.md))) {
                         val senkoUsing = stringResource(R.string.browser_tab_senko_using)
                         Column(Modifier.fillMaxWidth().clickable(enabled = !tabPool.isAgentBusy) { tabPool.selectTab(tab.id); onDismiss() }.semantics {

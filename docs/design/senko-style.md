@@ -398,7 +398,7 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **iOS:** `.senkoRowTransition()` on a row in a stack or lazy stack, with the change made in `withSenkoRowChange { … }`.
   The composer's attachment tiles, the browser's tab switcher, Home's artifacts and the saved notes in Voice's Files
   sheet use it.
-  **Android:** `Modifier.senkoItemMotion(this)` on an item of a keyed lazy list. Helper only on Android.
+  **Android:** `Modifier.senkoItemMotion(this)` on the root of an item of a keyed lazy list or lazy grid.
 - **Not for:** the message list inside a chat, or a system `List` on iOS, which animates its own removal.
 
 ### Entrances and notes

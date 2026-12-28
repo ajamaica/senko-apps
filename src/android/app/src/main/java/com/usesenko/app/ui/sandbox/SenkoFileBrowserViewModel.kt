@@ -193,7 +193,7 @@ class FileBrowserViewModel(
                 }.exceptionOrNull()
             }
             if (failure != null) state.value = state.value.copy(errorMessage = failure.message)
-            loadItems()
+            loadItems(inPlace = true)
         }
     }
 
@@ -227,7 +227,7 @@ class FileBrowserViewModel(
                 remaining = remaining.drop(1)
             }
             state.value = state.value.copy(pendingTransfer = remaining, isTransferring = false)
-            loadItems()
+            loadItems(inPlace = true)
         }
     }
 
@@ -274,11 +274,12 @@ class FileBrowserViewModel(
         }
     }
 
-    private fun loadItems() {
+    /** [inPlace] reads the folder on screen again with its rows left up, so only what changed moves. */
+    private fun loadItems(inPlace: Boolean = false) {
         val requestedPath = relativePath
         val host = hostPath
         val guest = guestPath(linuxRootPath)
-        state.value = state.value.copy(isLoading = true, currentPath = host.absolutePath,
+        state.value = state.value.copy(isLoading = if (inPlace) state.value.isLoading else true, currentPath = host.absolutePath,
             currentLinuxPath = guestPath(displayLinuxPrefix ?: linuxRootPath),
             pathComponents = listOf(rootLabel) + relativePath.split('/').filter(String::isNotEmpty),
             breadcrumb = breadcrumb(),

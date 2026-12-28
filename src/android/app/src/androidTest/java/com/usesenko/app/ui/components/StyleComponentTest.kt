@@ -74,6 +74,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import com.usesenko.app.ui.theme.SenkoMotion
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.graphics.toPixelMap
@@ -1985,6 +1988,30 @@ class StyleComponentTest {
         compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
         compose.mainClock.advanceTimeByFrame()
+        assertEquals(target, top("third"), 1f)
+    }
+
+    @Test fun gridCellsAfterARemovedCellMoveUp() {
+        val cells = mutableStateOf(listOf("first", "second", "third"))
+        compose.mainClock.autoAdvance = false
+        themed {
+            CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+                LazyVerticalGrid(GridCells.Fixed(1)) {
+                    items(cells.value, key = { it }) { cell ->
+                        Text(cell, Modifier.senkoItemMotion(this).fillMaxWidth().height(40.dp).testTag(cell))
+                    }
+                }
+            }
+        }
+        val target = top("second")
+        val start = top("third")
+        cells.value = listOf("first", "third")
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(64)
+        val moving = top("third")
+        assertTrue("$moving px, not between $target and $start", moving > target && moving < start)
+        compose.mainClock.advanceTimeBy(SenkoMotion.EMPHASIZED + 16L)
         assertEquals(target, top("third"), 1f)
     }
 
