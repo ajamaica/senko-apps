@@ -615,7 +615,8 @@ final class DocsAskPanelTests: XCTestCase {
         XCTAssertEqual(bar.items?.count, 1, "one item: the formatting row and the cluster")
         for width in [CGFloat(375), 466] {
             let window = hosting.host(Color.clear, width: width)
-            bar.frame = CGRect(x: 0, y: 0, width: width, height: 60)
+            // Low in the window, as on a keyboard: a phone's top inset doesn't reach it.
+            bar.frame = CGRect(x: 0, y: 300, width: width, height: 60)
             window.addSubview(bar)
             for dropped in [[], [.redo, .ask], [.undo, .redo, .ask], [.ask], []] as [[ShellRail.Tool]] {
                 let label = "\(width) \(dropped)"
