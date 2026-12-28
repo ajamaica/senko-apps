@@ -18,6 +18,8 @@ final class ImagesCommandSettings {
     /// up to 12 MP (`ImagesEditorModel.previewsByDefault`).
     var preview: Bool { didSet { if preview != oldValue { updatePreview() } } }
     var showsAdvanced = false
+    /// One of the form's fields has the keyboard.
+    var typing = false
     /// Why Apply couldn't read the settings.
     private(set) var validation: String?
     /// Apply is running the command: Cancel waits for it.

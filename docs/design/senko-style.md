@@ -1855,9 +1855,12 @@ timeline toolbar keeps Split, Duplicate and Delete. Code keeps its status line.
 above the tool strip. It never covers the stage, the stage bar or the rail.
 
 - Header: `SenkoPanelHeader` with the tool's name and a close button. No Undo, Redo or Ask Senko. A command's settings
-  show Cancel and Apply there instead of close. The buttons are `StudioPanelActions`, which the app also puts in the
-  inspector's header while a command's settings are in Properties. Where the two labels don't fit side by side (the
-  largest text sizes), both are icons alone, spoken as before.
+  show Cancel and Apply there instead of close. The header is `StudioPanelHeader`, which the app also puts in the
+  inspector while a command's settings are in Properties. Where a command's title and the two labelled buttons don't fit
+  on one row, Cancel becomes its icon alone, then Apply too, spoken as before; only when that doesn't fit either do the
+  buttons take a row of their own above the title.
+- The inspector with an on-screen keyboard up for a command's field or the Text tool's (Photos): Layers steps aside and
+  Properties has the whole column until the typing ends. A layer's name is typed in Layers, which stays.
 - Body: the app's content for that tool, scrolling when it is taller than its room.
 - A command's settings are panel content too (Photos' Effects and More; Videos' Effects, Audio and Tools), with the
   live preview on the stage.
@@ -2045,7 +2048,7 @@ only for an action.
 | Close, Undo, Redo, Ask Senko, title, Project menu, tiles | the [App shell top](#app-shell-top) parts, drawn with the components in the Office shell's [component table](#components-1) | the Office shell's twins |
 | Stage bar and context bar frames | `SenkoStageBar` | to be added |
 | Tool strip, tool column and landscape rail | `SenkoToolStrip` | to be added |
-| Tool panel | `SenkoPanelHeader`, `StudioPanelActions` and `StudioToolPanel` | `SenkoPanelHeader`; the container is to be added |
+| Tool panel | `SenkoPanelHeader`, `StudioPanelHeader` and `StudioToolPanel` | `SenkoPanelHeader`; the container is to be added |
 | Inspector tabs | `EditorPanelTabs` | `SenkoPanelTabs` |
 | Hairline beside the rail | `screenRightAlignment(in:)` from the direction helpers | no rail |
 

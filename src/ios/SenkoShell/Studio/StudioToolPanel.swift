@@ -89,10 +89,8 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
 
     /// The pinned header: the buttons, after the title and the accessory when `headed`.
     private func header(headed: Bool) -> some View {
-        SenkoPanelHeader {
+        StudioPanelHeader(panel: panel) {
             if headed { heading }
-        } actions: {
-            StudioPanelActions(panel: panel)
         }
         .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8)
     }
@@ -122,31 +120,60 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
     }
 }
 
-/// A panel's own buttons: Close for a tool, Cancel and Apply for a command. `StudioToolPanel` has them in its header; where
-/// the panel's content is in the inspector, the app puts them in the header there.
-struct StudioPanelActions: View {
+/// A panel's header: `heading` at the reading start, then the panel's own buttons, Close for a tool, Cancel and Apply for a
+/// command. `StudioToolPanel` has it on top; where the panel's content is in the inspector, the app puts it there. A long
+/// heading costs Cancel its word first, then Apply its own (VoiceOver still speaks them); only when two icons don't fit
+/// beside it are the buttons on a row of their own.
+struct StudioPanelHeader<Heading: View>: View {
     let panel: StudioPanel
+    @ViewBuilder let heading: Heading
 
     var body: some View {
         switch panel.kind {
         case .tool:
-            SenkoCloseButton(action: panel.close)
-                .accessibilityIdentifier("studio.panel.close")
-        case let .command(canApply, apply):
-            let buttons = HStack(spacing: SenkoSpace.s8) {
-                Button(action: panel.close) { Label("Cancel", systemImage: "xmark") }
-                    .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
-                    .accessibilityIdentifier("studio.panel.cancel")
-                Button(action: apply) { Label("Apply", systemImage: "checkmark") }
-                    .buttonStyle(.senko(.primary, size: .compact, fullWidth: false))
-                    .disabled(!canApply)
-                    .accessibilityIdentifier("studio.panel.apply")
+            SenkoPanelHeader { heading } actions: {
+                SenkoCloseButton(action: panel.close).accessibilityIdentifier("studio.panel.close")
             }
-            // A cut label says less than its icon: at the largest text sizes, and in long languages, both are icons alone.
+        case let .command(canApply, apply):
             ViewThatFits(in: .horizontal) {
-                buttons
-                buttons.labelStyle(.iconOnly)
+                row { buttons(canApply, apply) }
+                row { buttons(canApply, apply, cancelWord: false) }
+                row { buttons(canApply, apply, cancelWord: false, applyWord: false) }
+                // The row didn't fit with any of them, so this stacks, with the most words that fit.
+                SenkoPanelHeader { heading } actions: {
+                    ViewThatFits(in: .horizontal) {
+                        buttons(canApply, apply)
+                        buttons(canApply, apply, cancelWord: false)
+                        buttons(canApply, apply, cancelWord: false, applyWord: false)
+                    }
+                }
             }
         }
+    }
+
+    /// `SenkoPanelHeader`'s one row.
+    private func row<Buttons: View>(@ViewBuilder _ buttons: () -> Buttons) -> some View {
+        HStack(spacing: SenkoSpace.s0) {
+            heading.fixedSize()
+            Spacer(minLength: SenkoSpace.s12)
+            buttons()
+        }
+    }
+
+    /// Cancel and Apply, each its icon and word, or its icon alone.
+    private func buttons(_ canApply: Bool, _ apply: @escaping () -> Void, cancelWord: Bool = true, applyWord: Bool = true) -> some View {
+        HStack(spacing: SenkoSpace.s8) {
+            Button(action: panel.close) { label("Cancel", "xmark", word: cancelWord) }
+                .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
+                .accessibilityIdentifier("studio.panel.cancel")
+            Button(action: apply) { label("Apply", "checkmark", word: applyWord) }
+                .buttonStyle(.senko(.primary, size: .compact, fullWidth: false))
+                .disabled(!canApply)
+                .accessibilityIdentifier("studio.panel.apply")
+        }
+    }
+
+    @ViewBuilder private func label(_ title: LocalizedStringKey, _ symbol: String, word: Bool) -> some View {
+        if word { Label(title, systemImage: symbol) } else { Label(title, systemImage: symbol).labelStyle(.iconOnly) }
     }
 }

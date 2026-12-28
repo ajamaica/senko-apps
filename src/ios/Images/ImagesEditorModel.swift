@@ -1134,7 +1134,8 @@ extension ImagesEditorModel {
         guard commandSettings?.applying != true else { return }
         closeCommand()
     }
-    /// The panel's Apply: the settings close when the command ran, and stay with what went wrong when it didn't.
+    /// The panel's Apply: the settings close when the command ran, and stay with what went wrong when it didn't. A tool or
+    /// Ask Senko tapped meanwhile closes them; the command still lands, and the alert says it if it fails.
     func applyCommand() async {
         guard let settings = commandSettings, await settings.apply(), commandSettings === settings else { return }
         closeCommand()

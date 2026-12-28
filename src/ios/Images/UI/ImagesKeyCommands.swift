@@ -90,10 +90,12 @@ extension ImagesEditorModel {
 
     /// What `action` does now. `typing`: a text input has the keys (a layer rename, or any field on screen as first
     /// responder) — every key is its own then, so tool letters type and ⌘Z undoes the text. A busy editor swallows its
-    /// editing keys; tools, zoom and the colour swap are view state and still run.
+    /// editing keys; tools, zoom and the colour swap are view state and still run. An open command swallows them too (they
+    /// would leave its settings behind), except Undo and Redo.
     func shortcutOutcome(_ action: ImagesShortcutAction, typing: Bool) -> ImagesKeyOutcome {
         if typing || textEditing { return .pass }
         if action.editing, busy { return .swallow }
+        if action.editing, commandSettings != nil, action != .undo, action != .redo { return .swallow }
         switch action {
         // Undo also clears Adjust's pending values; Redo waits while they are pending.
         case .undo: return canUndoNow ? .run : .pass

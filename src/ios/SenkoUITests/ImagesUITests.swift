@@ -391,13 +391,16 @@ final class ImagesUITests: XCTestCase {
     }
 
     /// A command's settings in the panel: the field being typed in is between the panel's header and the keyboard, what
-    /// Apply refuses is said in view, and Cancel is back on More's list with its search.
+    /// Apply refuses is said in view, and Cancel is back on More's list with its search. A stand-in takes the keyboard's
+    /// place on the phone, as in `testTabletopPutsCanvasAboveCrease`.
     @MainActor
     func testCommandSettingsTypeAboveTheKeyboard() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages","(en)","-AppleLocale","en_US","-launchScreen","3",
                                 "-permissionWelcomeCompletedV2","YES","-imagesTestFolder",UUID().uuidString,"-imagesTestFixture"]
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        if phone { app.launchArguments += ["-imagesDebugKeyboardHeight","300"] }
         app.launch()
         openImages(app)
         let project = app.buttons["images.project.UI Test Image"]
@@ -412,9 +415,10 @@ final class ImagesUITests: XCTestCase {
         for name in ["width","height"] {
             let field = app.textFields["images.panel.param.\(name)"]
             XCTAssertTrue(field.waitForExistence(timeout:5), name); field.tap(); field.typeText("1x")
-            let keyboard = app.keyboards.firstMatch
-            XCTAssertTrue(waitFor { (!keyboard.exists || field.frame.maxY <= keyboard.frame.minY) && field.frame.minY >= apply.frame.maxY },
-                          "\(name): \(field.frame) between \(apply.frame) and \(keyboard.exists ? keyboard.frame : .zero)")
+            let keyboard = phone ? app.otherElements["images.debug.keyboard"] : app.keyboards.firstMatch
+            XCTAssertTrue(keyboard.waitForExistence(timeout:5), name)
+            XCTAssertTrue(waitFor { field.frame.maxY <= keyboard.frame.minY && field.frame.minY >= apply.frame.maxY },
+                          "\(name): \(field.frame) between \(apply.frame) and \(keyboard.frame)")
             XCTAssertTrue(field.isHittable, name)
         }
         let undo = app.buttons["images.undo"], undoable = undo.isEnabled

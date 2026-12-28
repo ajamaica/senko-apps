@@ -36,6 +36,31 @@ final class ImagesKeyCommandsTests: XCTestCase {
         return window
     }
 
+    /// A command's settings are open (after a refused Apply no field has the keys): keys that change the image do nothing,
+    /// so they can't leave the settings behind. Undo, Redo and the view's keys stay.
+    func testAnOpenCommandKeepsEditingKeysFromTheImage() async throws {
+        let model = try await model("Open command")
+        let editing: [ImagesShortcutAction] = [.deleteLayer, .duplicateLayer, .selectAll]
+        model.openTool(.layers)
+        for action in editing { XCTAssertEqual(model.shortcutOutcome(action, typing: false), .run, "\(action), nothing open") }
+        await model.run("select.all")
+        XCTAssertEqual(model.shortcutOutcome(.deselect, typing: false), .run)
+        model.openCommand(try XCTUnwrap(model.commands.first { $0.id == "image.canvasSize" }))
+        let settings = try XCTUnwrap(model.commandSettings)
+        settings.values["width"] = "1x"
+        await model.applyCommand()
+        XCTAssertNotNil(settings.validation)
+        for action in editing + [.deselect] {
+            XCTAssertEqual(model.shortcutOutcome(action, typing: false), .swallow, "\(action)")
+            XCTAssertEqual(model.shortcutOutcome(action, typing: true), .pass, "\(action) is the field's while typing")
+        }
+        for action in [ImagesShortcutAction.undo, .zoomFit, .zoomIn, .swapColors, .toolPaint] {
+            XCTAssertEqual(model.shortcutOutcome(action, typing: false), .run, "\(action)")
+        }
+        model.cancelCommand()
+        XCTAssertEqual(model.shortcutOutcome(.deleteLayer, typing: false), .run, "Closed: Delete clears the selection again")
+    }
+
     /// ⌘Z and Edit › Undo on the host reach the engine's history only: its undo manager mirrors the model, and a stale
     /// action on the window's undo stack is never undone (nor enables Undo) when the engine has nothing to undo.
     func testHostOwnsUndo() async throws {

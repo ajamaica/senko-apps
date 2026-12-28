@@ -22,6 +22,8 @@ struct ImagesEditorView: View {
     @State private var showingHistory = false
     /// The wide panel's upper half (Properties | History); kept while the layout switches, as every sheet here is.
     @State private var panelTab: ImagesPanelTab = .properties
+    /// The Text tool's field has the keyboard.
+    @State private var textTyping = false
     /// The colour pair's picker (wide tool column). Presented from the editor, not the chip, so a fold or rotation
     /// that hides the column leaves it open.
     @State private var pickingColor: ImagesColorSlot?
@@ -176,6 +178,9 @@ struct ImagesEditorView: View {
         model.commandSettings != nil && (model.layoutMode != .wide || panelTab == .properties)
     }
 
+    /// A command's field, or the Text tool's, is being typed in.
+    private var propertiesTyping: Bool { model.commandSettings?.typing == true || textTyping }
+
     // MARK: The shell
 
     /// The form for the box the shell gets, from the crease across the window (tabletop) and the keyboard over it.
@@ -195,9 +200,9 @@ struct ImagesEditorView: View {
     }
 
     #if DEBUG
-    /// `-imagesDebugKeyboardHeight <points>`: a stand-in on-screen keyboard while a layer is renamed, for the simulators,
-    /// which attach a hardware keyboard (no software keyboard rises).
-    private var debugKeyboard: CGFloat { model.textEditing ? UserDefaults.standard.double(forKey: "imagesDebugKeyboardHeight") : 0 }
+    /// `-imagesDebugKeyboardHeight <points>`: a stand-in on-screen keyboard while a layer is renamed or a command's or the
+    /// Text tool's field is typed in, for the simulators, which attach a hardware keyboard (no software keyboard rises).
+    private var debugKeyboard: CGFloat { model.textEditing || propertiesTyping ? UserDefaults.standard.double(forKey: "imagesDebugKeyboardHeight") : 0 }
     #endif
 
     private var commands: ShellCommands { model.shellCommands(close: leave) }
@@ -272,7 +277,9 @@ struct ImagesEditorView: View {
         } leadingPane: {
             EmptyView()
         } inspector: {
-            if wide { widePanel(command: panel, layersRowsMax: layout.wideLayersRowsMax) }
+            if wide {
+                widePanel(command: panel, layersRowsMax: layout.wideLayersRowsMax, keyboardUp: layout.keyboardUp)
+            }
         }
     }
 
@@ -381,8 +388,9 @@ struct ImagesEditorView: View {
     }
 
     /// The wide layout's inspector: Properties | History over the Layers panel, which is always open. `command`: the panel of
-    /// the open command, whose settings are Properties until they close.
-    private func widePanel(command: StudioPanel?, layersRowsMax: CGFloat) -> some View {
+    /// the open command, whose settings are Properties until they close. While an on-screen keyboard is up for one of
+    /// Properties' fields it has the whole column; a layer's name is typed in Layers, so there Layers stays.
+    private func widePanel(command: StudioPanel?, layersRowsMax: CGFloat, keyboardUp: Bool) -> some View {
         // Layers on Properties is the panel below: the tab says what any other tool would.
         let tool = model.selectedTool == .layers ? nil : model.selectedTool
         // The tabs, the 48-pt controls and the body-size labels share a short column: the tabs sit close to the top and
@@ -396,7 +404,8 @@ struct ImagesEditorView: View {
                     let settings = model.commandSettings
                     VStack(spacing: 0) {
                         if settings != nil, let command {
-                            ImagesPanelHeader(tool: nil, title: command.title) { StudioPanelActions(panel: command) }
+                            StudioPanelHeader(panel: command) { ImagesPanelTitle(tool: nil, title: command.title) }
+                                .imagesPanelHeaderPlace()
                         } else {
                             inspectorHeader(tool: tool)
                         }
@@ -431,15 +440,17 @@ struct ImagesEditorView: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            hairline
-            VStack(spacing: 0) {
-                ImagesPanelHeader(tool: ImagesTool.supported.first { $0.id == .layers }, title: "Layers") {}
-                // Blend and Opacity, the rows (only they scroll; three at least), the icon toolbar: about half the panel.
-                ImagesLayersPanel(model: model, addPhoto: { pickingPhoto = true }, addFile: { addingImage = true },
-                                  rowsMaxHeight: layersRowsMax)
-                    // A row drag outlives the rename it commits as it starts (Android keeps it the same way).
-                    .disabled(model.busy && !model.layerDragActive)
-                    .padding(.bottom, 8)
+            if !(keyboardUp && propertiesTyping) {
+                hairline
+                VStack(spacing: 0) {
+                    ImagesPanelHeader(tool: ImagesTool.supported.first { $0.id == .layers }, title: "Layers") {}
+                    // Blend and Opacity, the rows (only they scroll; three at least), the icon toolbar: about half the panel.
+                    ImagesLayersPanel(model: model, addPhoto: { pickingPhoto = true }, addFile: { addingImage = true },
+                                      rowsMaxHeight: layersRowsMax)
+                        // A row drag outlives the rename it commits as it starts (Android keeps it the same way).
+                        .disabled(model.busy && !model.layerDragActive)
+                        .padding(.bottom, 8)
+                }
             }
         }
         // The column's width bounds its controls: the swatch row and sliders fit it, never spill past the screen.
@@ -603,8 +614,8 @@ struct ImagesEditorView: View {
                 HStack(spacing: 8) { command("All", "select.all", symbol:"checkmark.rectangle"); command("None", "select.deselect", symbol:"xmark.rectangle") }
                 command("Invert selection", "select.inverse", symbol:"rectangle.inset.filled")
             case .text:
-                SenkoField("Your text", showsLabel: false) {
-                    TextField("Your text", text:$model.text, axis:.vertical).lineLimit(2...5).padding(.vertical, SenkoSpace.s10)
+                SenkoField("Your text", focused: textTyping, showsLabel: false) {
+                    ImagesTextInput(text: $model.text, typing: $textTyping)
                 }
                 ImagesSwatchRow(color:$model.textColor, swatches:ImagesSwatchRow.standard, allowsOpacity:true, sampling:model.samplingBinding(.text))
                 SenkoSliderRow("Size", spokenAs:"Text size", value:$model.textSize, in:0.5...max(300,model.textSize), format:{ "\(Int($0)) pt" }).withTextRole(.body)

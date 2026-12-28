@@ -28,7 +28,11 @@ struct ImagesCommandForm: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
                 if let focused { reveal(focused, scroll) }
             }
-            .onChange(of: focused) { _, field in if let field { reveal(field, scroll) } }
+            .onChange(of: focused) { _, field in
+                settings.typing = field != nil
+                if let field { reveal(field, scroll) }
+            }
+            .onDisappear { settings.typing = false }
         }
     }
 
@@ -265,4 +269,19 @@ struct ImagesParameter: Identifiable {
         return result
     }
     private struct Validation: LocalizedError { let message: String; var errorDescription: String? { message } }
+}
+
+/// The Text tool's field. `typing` follows its focus.
+struct ImagesTextInput: View {
+    @Binding var text: String
+    @Binding var typing: Bool
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField("Your text", text: $text, axis: .vertical).lineLimit(2...5).padding(.vertical, SenkoSpace.s10)
+            .focused($focused)
+            .onChange(of: focused) { typing = focused }
+            .onDisappear { typing = false }
+            .accessibilityIdentifier("images.text.input")
+    }
 }

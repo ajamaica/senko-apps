@@ -13,7 +13,7 @@ final class ImagesShellTests: XCTestCase {
 
     override func tearDown() async throws {
         await hosting?.tearDown()
-        UserDefaults.standard.removeObject(forKey: "debug.hingePosture")
+        for key in ["debug.hingePosture", "imagesDebugKeyboardHeight"] { UserDefaults.standard.removeObject(forKey: key) }
     }
 
     // MARK: The Project menu
@@ -552,6 +552,104 @@ final class ImagesShellTests: XCTestCase {
         }
     }
 
+    // MARK: Typing beside the keyboard
+
+    /// Unfolded, with the keyboard over the lower half: the field being typed in is whole between the header and the
+    /// keyboard, because Layers steps aside. It comes back when the typing ends.
+    func testWideKeyboardLeavesTheCommandsFieldInView() async throws {
+        let model = try await imagesAskEditor(self)
+        let (hosting, window) = try await host(model, size: Self.inner, keyboard: true, posture: "fullyOpen")
+        XCTAssertEqual(model.layoutMode, .wide)
+        model.openTool(.commands)
+        open(try await command("image.canvasSize", in: model), in: model)
+        hosting.settle(window, turns: 16)
+        XCTAssertNotNil(hosting.element("images.layers.add", in: window), "Layers shows until something is typed")
+        let field = try input("images.panel.param.height", at: 1, in: window)
+        try await focus(field, hosting, window)
+        let header = try XCTUnwrap(hosting.element("studio.panel.apply", in: window)).accessibilityFrame.maxY
+        try assertWhole(field, under: header, in: window)
+        XCTAssertNil(hosting.element("images.layers.add", in: window), "Layers steps aside whole")
+        field.resignFirstResponder()
+        hosting.settle(window, turns: 16)
+        XCTAssertNotNil(hosting.element("images.layers.add", in: window), "and comes back")
+    }
+
+    func testWideKeyboardLeavesTheTextToolsFieldInView() async throws {
+        let model = try await imagesAskEditor(self)
+        let (hosting, window) = try await host(model, size: Self.inner, keyboard: true, posture: "fullyOpen")
+        model.openTool(.text)
+        hosting.settle(window, turns: 16)
+        let field = try input("images.text.input", at: 0, in: window)
+        try await focus(field, hosting, window)
+        let tabs = try XCTUnwrap(hosting.element("images.panel.tab.properties", in: window)).accessibilityFrame.maxY
+        try assertWhole(field, under: tabs, in: window)
+        XCTAssertNil(hosting.element("images.layers.add", in: window), "Layers steps aside whole")
+        field.resignFirstResponder()
+        hosting.settle(window, turns: 16)
+        XCTAssertNotNil(hosting.element("images.layers.add", in: window), "and comes back")
+    }
+
+    /// A layer's name is typed in Layers, so Layers stays, whatever Properties has open.
+    func testWideKeyboardKeepsLayersForARename() async throws {
+        let model = try await imagesAskEditor(self)
+        let (hosting, window) = try await host(model, size: Self.inner, keyboard: true, posture: "fullyOpen")
+        model.openTool(.text)
+        hosting.settle(window)
+        let field = try await rename(in: window, model, hosting)
+        try await focus(field, hosting, window)
+        XCTAssertNotNil(hosting.element("images.layers.add", in: window))
+        try assertWhole(field, under: ShellMetrics.bar, in: window)
+    }
+
+    /// Half open, the flat half under the keyboard: the canvas gives way and the field is whole above it.
+    func testTabletopKeyboardLeavesTheCommandsFieldInView() async throws {
+        let model = try await imagesAskEditor(self)
+        let (hosting, window) = try await host(model, size: Self.inner, keyboard: true)
+        XCTAssertEqual(model.layoutMode, .tabletop)
+        model.openTool(.commands)
+        open(try await command("image.canvasSize", in: model), in: model)
+        hosting.settle(window, turns: 16)
+        let field = try input("images.panel.param.height", at: 1, in: window)
+        try await focus(field, hosting, window)
+        let header = try XCTUnwrap(hosting.element("studio.panel.apply", in: window)).accessibilityFrame.maxY
+        try assertWhole(field, under: header, in: window)
+    }
+
+    /// A tool or Ask Senko tapped while Apply runs: Apply was asked for, so it lands, and the tap does its thing. When the
+    /// command fails, the form is gone, so the alert says why.
+    func testATapWhileApplyRunsLetsItLand() async throws {
+        let taps: [(String, (ImagesEditorModel) -> Void, (ImagesEditorModel) -> Bool)] = [
+            ("tool", { $0.openTool(.paint) }, { $0.selectedTool == .paint }),
+            ("Ask Senko", { $0.openAsk(withSelection: false) }, { $0.askOpen }),
+        ]
+        for (name, tap, done) in taps {
+            for fails in [false, true] {
+                let model = try await imagesAskEditor(self, background: "#b04530")
+                model.askLoadVM = { _ in AIChatViewModel() }
+                let (hosting, window) = try await host(model)
+                model.openTool(.commands)
+                open(try await command(fails ? "image.canvasSize" : "image.adjustments.invert", in: model), in: model)
+                let settings = try XCTUnwrap(model.commandSettings), steps = model.askHistory.count
+                if fails { settings.values["width"] = "-5" }
+                try commandPanel(model).apply()
+                for _ in 0..<1000 where !settings.applying { await Task.yield() }
+                XCTAssertTrue(settings.applying, name)
+                tap(model)
+                XCTAssertNil(model.selectedCommand, name)
+                XCTAssertTrue(done(model), name)
+                try await wait { !settings.applying && (fails ? model.error != nil : model.askHistory.count == steps + 1) }
+                XCTAssertTrue(done(model), "\(name): still open")
+                hosting.settle(window, turns: 16)
+                let alert = window.rootViewController?.presentedViewController as? UIAlertController
+                XCTAssertEqual(alert?.message, fails ? model.error : nil, "\(name), fails: \(fails)")
+                alert?.dismiss(animated: false)
+                model.error = nil
+                model.closeAsk()
+                hosting.settle(window)
+            }
+        }
+    }
+
     // MARK: The form
 
     func testFormFollowsTheLayoutMode() {
@@ -666,19 +764,8 @@ final class ImagesShellTests: XCTestCase {
         let (hosting, window) = try await host(model)
         model.openTool(.layers)
         hosting.settle(window)
-        let layer = try XCTUnwrap(model.snapshot.document?.activeLayer), revision = model.snapshot.version.revision
-        var found: NSObject?
-        try await wait {
-            hosting.settle(window)
-            found = hosting.elements(in: window).first {
-                SlidesHosting.identifier($0) == "images.layers.row.\(layer)" && $0.isAccessibilityElement
-            }
-            return found != nil
-        }
-        let row = try XCTUnwrap(found)
-        XCTAssertTrue(row.accessibilityActivate())
-        hosting.settle(window)
-        let field = try textField(in: window)
+        let revision = model.snapshot.version.revision
+        let field = try await rename(in: window, model, hosting)
         field.selectAll(nil)
         field.insertText("Sky")
         for (mode, size) in Self.folds {
@@ -703,6 +790,60 @@ final class ImagesShellTests: XCTestCase {
     // MARK: Helpers
 
     private static let wide = CGSize(width: 800, height: 1100)
+    /// The Duo's inner display, and an on-screen keyboard over it.
+    private static let inner = CGSize(width: 951, height: 669), keyboard: CGFloat = 300
+
+    /// Starts typing the active layer's name, by its row.
+    private func rename(in window: UIWindow, _ model: ImagesEditorModel, _ hosting: SlidesHosting) async throws -> UITextField {
+        let layer = try XCTUnwrap(model.snapshot.document?.activeLayer)
+        var found: NSObject?
+        try await wait {
+            hosting.settle(window)
+            found = hosting.elements(in: window).first {
+                SlidesHosting.identifier($0) == "images.layers.row.\(layer)" && $0.isAccessibilityElement
+            }
+            return found != nil
+        }
+        XCTAssertTrue(try XCTUnwrap(found).accessibilityActivate())
+        hosting.settle(window)
+        return try textField(in: window)
+    }
+
+    /// The text input `id`, else the `index`th on screen from the top.
+    private func input(_ id: String, at index: Int, in window: UIWindow, line: UInt = #line) throws -> UIView {
+        let inputs = (views(UITextField.self, in: window) + views(UITextView.self, in: window))
+            .sorted { $0.convert($0.bounds, to: window).minY < $1.convert($1.bounds, to: window).minY }
+        return try XCTUnwrap(inputs.first { $0.accessibilityIdentifier == id } ?? (inputs.count > index ? inputs[index] : nil),
+                             "\(id) in \(inputs.count)", line: line)
+    }
+
+    /// Focuses `field` without the simulator's own keyboard: the editor's stand-in is there instead.
+    private func focus(_ field: UIView, _ hosting: SlidesHosting, _ window: UIWindow, line: UInt = #line) async throws {
+        (field as? UITextField)?.inputView = UIView()
+        (field as? UITextView)?.inputView = UIView()
+        XCTAssertTrue(field.becomeFirstResponder(), line: line)
+        // As the real keyboard does once it is up. The scroll to the field is a task: it runs while the test waits, not while
+        // it settles.
+        NotificationCenter.default.post(name: UIResponder.keyboardDidShowNotification, object: nil)
+        for _ in 0..<5 {
+            try await Task.sleep(for: .milliseconds(50))
+            hosting.settle(window, turns: 4)
+        }
+        XCTAssertTrue(field.isFirstResponder, "the focus stays", line: line)
+    }
+
+    /// `field`'s well is whole under `top`, above the keyboard and inside what scrolls it.
+    private func assertWhole(_ field: UIView, under top: CGFloat, in window: UIWindow, line: UInt = #line) throws {
+        let text = field.convert(field.bounds, to: window)
+        let well = text.insetBy(dx: 0, dy: min(0, (text.height - SenkoControl.hitArea) / 2))
+        var scroll = field.superview
+        while let view = scroll, !(view is UIScrollView && !(view is UITextView)) { scroll = view.superview }
+        let clip = try XCTUnwrap(scroll, "it scrolls", line: line)
+        let seen = clip.convert(clip.bounds, to: window)
+        let numbers = "field \(well), its scroll view \(seen), header to \(top), keyboard from \(window.bounds.maxY - Self.keyboard)"
+        XCTAssertGreaterThanOrEqual(well.minY, max(top, seen.minY) - 0.5, numbers, line: line)
+        XCTAssertLessThanOrEqual(well.maxY, min(window.bounds.maxY - Self.keyboard, seen.maxY) + 0.5, numbers, line: line)
+    }
 
     /// The engine's command `id`, as Effects and More list it.
     private func command(_ id: String, in model: ImagesEditorModel) async throws -> ImagesRegisteredCommand {
@@ -733,13 +874,16 @@ final class ImagesShellTests: XCTestCase {
     }
 
     /// The editor in a phone's window, half open: only a window with the inner display's room and shape has a crease. No
-    /// insets and no side rail, whatever device runs the test.
-    private func host(_ model: ImagesEditorModel, onClose: @escaping () -> Void = {}) async throws -> (SlidesHosting, UIWindow) {
-        UserDefaults.standard.set("partiallyOpen", forKey: "debug.hingePosture")
+    /// insets and no side rail, whatever device runs the test. `keyboard`: while something is typed the editor's own stand-in
+    /// is up, for no real one rises here.
+    private func host(_ model: ImagesEditorModel, size: CGSize = CGSize(width: 390, height: 844), keyboard: Bool = false,
+                      posture: String = "partiallyOpen", onClose: @escaping () -> Void = {}) async throws -> (SlidesHosting, UIWindow) {
+        UserDefaults.standard.set(posture, forKey: "debug.hingePosture")
+        if keyboard { UserDefaults.standard.set(Double(Self.keyboard), forKey: "imagesDebugKeyboardHeight") }
         let hosting = SlidesHosting()
         self.hosting = hosting
         try await hosting.waitForScene()
-        let window = hosting.host(ImagesEditorView(model: model, sideRailOverride: false, onClose: onClose), width: 390, height: 844,
+        let window = hosting.host(ImagesEditorView(model: model, sideRailOverride: false, onClose: onClose), width: size.width, height: size.height,
                                   safeArea: false, insets: .zero)
         return (hosting, window)
     }
