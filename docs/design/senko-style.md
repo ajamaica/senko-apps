@@ -410,7 +410,9 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   **Android:** `Modifier.senkoItemMotion(this)` on the root of an item of a keyed lazy list or lazy grid. History, the
   browser's tab switcher, the file browser, Office documents, the lists of photo and video projects and Code's recent
   projects use it. Where something in the list also opens in place, `rememberSenkoRowsMove(rows, open)` says whether the
-  rows slide: a photo's inline confirmation and Model groups' default assignments push the other rows at once.
+  rows slide: a photo's inline confirmation and Model groups' default assignments push the other rows at once. A list
+  that can be reordered keeps the reorder library's own movement through `Modifier.senkoReorderMotion(this)`, which
+  drops it under reduced motion: Model groups and a group's own page.
 - **Not for:** the message list inside a chat, or a system `List` on iOS, which animates its own removal.
 
 ### Entrances and notes
@@ -479,8 +481,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **At an edge:** a panel is never pulled away from the screen edge it is attached to. Under the finger the History
   lip stops at closed (only the spring's own slight pass goes beyond), and resists above open only as far as its foot
   reaches below the screen; where none of it does, it stops at open. The editor chat panel, pulled shorter than
-  collapsed, resists as it sinks past the bottom edge; on Android, pulled past full, it grows only into its container's
-  top inset, so it never covers a bar above it.
+  collapsed, resists as it sinks past the bottom edge; pulled past full, it grows only into its container's top inset,
+  so it never covers a bar above it.
 - **iOS:** `SenkoSettle.target(position:velocity:stops:)`, `SenkoSettle.resisted(_:in:)` (reversed by `unresisted(_:in:)`) and
   `SenkoSettle.animation(velocity:distance:reduceMotion:)` (the starting speed alone: `startVelocity(_:distance:)`).
   Used by the History lip and the editor chat panel, both with `SenkoMotion.settle`. The interrupted-task notice, the video
