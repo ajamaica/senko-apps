@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -108,6 +107,7 @@ import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.rememberSenkoRowsMove
+import com.usesenko.app.ui.theme.senkoReorderMotion
 
 private const val MANAGED_GROUP_PREFIX = "senko-managed-"
 
@@ -308,10 +308,6 @@ internal fun <T> List<T>.inOrder(ids: List<String>, id: (T) -> String): List<T> 
     return named + filterNot { it in named }
 }
 
-/** The reorder library's own row animation, without the slide while the rows are only pushed. */
-private fun LazyItemScope.reorderMotion(moves: Boolean): Modifier =
-    if (moves) Modifier.animateItem() else Modifier.animateItem(placementSpec = null)
-
 // ─── Groups ───────────────────────────────────────────────────────────────────
 
 /**
@@ -330,7 +326,7 @@ private fun LazyListScope.groupItems(
 ) {
     item("groups_section_header") { LazyGroupHeader(stringResource(R.string.agent_loop_models_groups)) }
     itemsIndexed(groups, key = { _, g -> KEY_GROUP + g.id }) { index, group ->
-        ReorderableItem(state = reorderState, key = KEY_GROUP + group.id, animateItemModifier = reorderMotion(rowsMove)) {
+        ReorderableItem(state = reorderState, key = KEY_GROUP + group.id, animateItemModifier = Modifier.senkoReorderMotion(this, rowsMove)) {
             val handle = Modifier.draggableHandle(onDragStopped = onDragStopped)
             LazyCardRow(isFirst = index == 0, isLast = index == groups.lastIndex, dividerStart = HandleLabelInset) {
                 val colors = MaterialTheme.colorScheme
@@ -613,7 +609,7 @@ private fun LazyListScope.agentLoopItems(
     }
 
     itemsIndexed(pinnedGroups, key = { _, g -> KEY_AGENT_GROUP + g.id }) { index, group ->
-        ReorderableItem(state = reorderState, key = KEY_AGENT_GROUP + group.id, animateItemModifier = reorderMotion(rowsMove)) {
+        ReorderableItem(state = reorderState, key = KEY_AGENT_GROUP + group.id, animateItemModifier = Modifier.senkoReorderMotion(this, rowsMove)) {
             val handle = Modifier.draggableHandle(onDragStopped = onGroupDragStopped)
             val resolved = resolvedMemberCount(group, config)
             LazyCardRow(isFirst = index == 0, isLast = index == totalRows - 1, dividerStart = HandleLabelInset) {
@@ -633,7 +629,7 @@ private fun LazyListScope.agentLoopItems(
     }
 
     itemsIndexed(pinnedEntries, key = { _, e -> KEY_AGENT_ENTRY + e.id }) { index, entry ->
-        ReorderableItem(state = reorderState, key = KEY_AGENT_ENTRY + entry.id, animateItemModifier = reorderMotion(rowsMove)) {
+        ReorderableItem(state = reorderState, key = KEY_AGENT_ENTRY + entry.id, animateItemModifier = Modifier.senkoReorderMotion(this, rowsMove)) {
             val handle = Modifier.draggableHandle(onDragStopped = onEntryDragStopped)
             val row = pinnedGroups.size + index
             LazyCardRow(isFirst = row == 0, isLast = row == totalRows - 1, dividerStart = HandleLabelInset) {

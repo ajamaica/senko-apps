@@ -40,6 +40,17 @@ private class RowsMove {
     }
 }
 
+/**
+ * For a row of a list that can be reordered (`animateItemModifier` of a `ReorderableItem`): the library's own movement,
+ * or none under reduced motion, where a row is at once in its new place. [moves] is as in [senkoItemMotion].
+ */
+@Composable
+fun Modifier.senkoReorderMotion(scope: LazyItemScope, moves: Boolean = true): Modifier = when {
+    LocalReduceMotion.current -> this
+    moves -> with(scope) { animateItem() }
+    else -> with(scope) { animateItem(placementSpec = null) }
+}
+
 /** The row pattern, for an item of a keyed lazy grid. */
 @Composable
 fun Modifier.senkoItemMotion(scope: LazyGridItemScope): Modifier {

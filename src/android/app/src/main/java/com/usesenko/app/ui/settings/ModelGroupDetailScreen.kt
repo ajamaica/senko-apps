@@ -92,6 +92,7 @@ import androidx.compose.material.icons.outlined.Check
 import com.usesenko.app.ui.components.SenkoSliderRow
 import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.components.SenkoMenuTone
+import com.usesenko.app.ui.theme.senkoReorderMotion
 
 private const val KEY_ADD_MODELS = "__add_models__"
 private const val KEY_EMPTY = "__empty__"
@@ -175,7 +176,7 @@ fun ModelGroupDetailScreen(
                 } else {
                     items(memberIds, key = { it }) { entryId ->
                         val index = memberIds.indexOf(entryId)
-                        ReorderableItem(reorderState, key = entryId) { isDragging ->
+                        ReorderableItem(reorderState, key = entryId, animateItemModifier = Modifier.senkoReorderMotion(this)) { isDragging ->
                             MemberSegment(index = index, count = segmentCount, lifted = isDragging) {
                                 // [T-android-provider-voice] System voice sentinels aren't
                                 // persisted entries; resolve them to virtual entries so the

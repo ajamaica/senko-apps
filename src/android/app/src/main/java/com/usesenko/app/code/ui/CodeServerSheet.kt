@@ -44,6 +44,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -402,7 +403,7 @@ private fun State(service: CodeLanguageService, language: String, server: String
 }
 
 @Composable
-private fun LogView(text: String, context: Context) {
+internal fun LogView(text: String, context: Context) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.code_server_log_title), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(stringResource(R.string.code_server_log_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -413,7 +414,7 @@ private fun LogView(text: String, context: Context) {
         }
         CodeCardButtonRow {
             // Copy only: the text is never opened, followed or handed on.
-            val copied = rememberSenkoConfirmation(stringResource(R.string.image_copied_toast))
+            val copied = key(text) { rememberSenkoConfirmation(stringResource(R.string.image_copied_toast)) }
             CodeServerButton(CodeServerAction.COPY_LOG, enabled = text.isNotEmpty(), confirmation = copied) {
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                 if (clipboard != null) {

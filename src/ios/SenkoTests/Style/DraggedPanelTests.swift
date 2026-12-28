@@ -76,14 +76,23 @@ final class DraggedPanelTests: XCTestCase {
     }
 
     func testTheEditorPanelResistsPastItsShortestAndTallest() {
-        func height(_ lifted: CGFloat, room: CGFloat = 750) -> CGFloat {
-            EditorChatSheetMetrics.draggedHeight(lifted, collapsedHeight: 120, room: room)
+        func height(_ lifted: CGFloat, room: CGFloat = 750, most: CGFloat = 800) -> CGFloat {
+            EditorChatSheetMetrics.draggedHeight(lifted, collapsedHeight: 120, room: room, most: most)
         }
         XCTAssertEqual(height(400), 400)
         XCTAssertEqual(height(850), 780, accuracy: 1e-9)
         XCTAssertEqual(height(20), 90, accuracy: 1e-9)
         XCTAssertEqual(height(-2000), 0, "never a negative height")
         XCTAssertEqual(height(100, room: 80), 86, accuracy: 1e-9, "a room shorter than collapsed")
+    }
+
+    func testTheEditorPanelNeverGrowsPastItsContainer() {
+        func height(_ lifted: CGFloat, room: CGFloat, most: CGFloat) -> CGFloat {
+            EditorChatSheetMetrics.draggedHeight(lifted, collapsedHeight: 120, room: room, most: most)
+        }
+        XCTAssertEqual(height(2000, room: 750, most: 800), 800, "into the top inset and no further")
+        XCTAssertEqual(height(900, room: 800, most: 800), 800, "no inset: it stays under the bar above it")
+        XCTAssertEqual(height(900, room: 0, most: -10), 0, "a keyboard taller than the container")
     }
 
     func testAResistedPositionGoesBackToTheFinger() {

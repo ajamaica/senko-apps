@@ -32,7 +32,7 @@ class ModelGroupRowMotionTest {
     private fun text(id: Int) = compose.activity.getString(id)
 
     /** The page with groups named [names], those in [pinned] also listed for tasks. */
-    private fun page(names: List<String>, pinned: List<String>, check: (ProviderRepository) -> Unit) {
+    private fun page(names: List<String>, pinned: List<String>, reduceMotion: Boolean = false, check: (ProviderRepository) -> Unit) {
         val context = compose.activity
         val name = "model-group-motion-" + UUID.randomUUID()
         val database = Room.inMemoryDatabaseBuilder(context, ProviderDatabase::class.java).build()
@@ -44,7 +44,7 @@ class ModelGroupRowMotionTest {
                 if (it.name in pinned) repo.addAgentLoopGroup(it.id)
             }
             compose.setContent {
-                SenkoTheme { CompositionLocalProvider(LocalReduceMotion provides false) { if (visible.value) ModelGroupsScreen(repo, {}, {}) } }
+                SenkoTheme { CompositionLocalProvider(LocalReduceMotion provides reduceMotion) { if (visible.value) ModelGroupsScreen(repo, {}, {}) } }
             }
             compose.waitForIdle()
             check(repo)
@@ -146,6 +146,22 @@ class ModelGroupRowMotionTest {
         val from = pinnedTop(TASKS[2])
         compose.runOnUiThread { repo.removeAgentLoopGroup(repo.config.value.agentLoopGroupIds[1]) }
         slides(TASKS[2], from, to)
+    }
+
+    /** Under reduced motion nothing slides: the next row is in its place as soon as the removal shows. */
+    @Test fun aRemovalUnderReducedMotionLandsAtOnce() = page(TASKS, pinned = TASKS, reduceMotion = true) { repo ->
+        // The assignments stay closed, so the rows are not merely pushed.
+        compose.onNode(hasScrollToIndexAction()).performScrollToKey("agent_loop_section_header")
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        val to = pinnedTop(TASKS[1])
+        val from = pinnedTop(TASKS[2])
+        assertTrue("$from below $to", from > to + 10f)
+        compose.runOnUiThread { repo.removeAgentLoopGroup(repo.config.value.agentLoopGroupIds[1]) }
+        val seen = mutableListOf<Float>()
+        frames { seen += pinnedTop(TASKS[2]) }
+        assertTrue("only at $from or $to: $seen", seen.all { abs(it - from) < 0.5f || abs(it - to) < 0.5f })
+        assertEquals("$seen", to, seen.last(), 0.5f)
     }
 
     private fun slides(name: String, from: Float, to: Float) {
