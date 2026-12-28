@@ -89,14 +89,15 @@ class FileBrowserReloadTest {
     @Test fun aDeleteThatFailsKeepsTheRowAndSaysSo() {
         val model = model()
         waitFor { model.names().size == 3 }
-        assertTrue(root.setWritable(false))
-        try {
-            model.delete("a")
-            waitFor { model.uiState.value.errorMessage != null }
-            assertNotNull(model.uiState.value.errorMessage)
-            assertEquals(listOf("a", "b", "c"), model.names())
-        } finally {
-            root.setWritable(true)
-        }
+        // A folder that is not empty in the file's place: a plain delete of it fails for every user. A read-only parent
+        // would not do, because root deletes from it.
+        val file = File(root, "a")
+        assertTrue(file.delete())
+        assertTrue(File(file, "inside").mkdirs())
+        model.delete("a")
+        waitFor { model.uiState.value.errorMessage != null }
+        waitFor { model.running().isEmpty() }
+        assertNotNull(model.uiState.value.errorMessage)
+        assertEquals(listOf("a", "b", "c"), model.names())
     }
 }
