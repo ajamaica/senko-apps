@@ -313,8 +313,7 @@ final class SheetsShellTests: XCTestCase {
         let window = hosting.host(SheetsEditorView(model: model, claim: nil, sideRailOverride: rail, onClose: {}, onOpenCopy: { _ in })
                                       .environment(\.windowSize, size)
                                       .environment(\.horizontalSizeClass, sizeClass),
-                                  width: size.width, height: size.height, safeArea: false,
-                                  insets: rail ? nil : .zero)
+                                  width: size.width, height: size.height, safeArea: false)
         try await wait(window, "the editor") { hosting.element("sheets.grid", in: window) != nil }
         return window
     }
@@ -342,7 +341,11 @@ final class SheetsShellTests: XCTestCase {
         XCTAssertTrue(model.formatInMenu, "the grid's menu offers Format…")
         let name = try XCTUnwrap(hosting.element("sheets.nameBox", in: window)).accessibilityFrame
         let grid = try XCTUnwrap(hosting.element("sheets.grid", in: window)).accessibilityFrame
-        XCTAssertEqual(grid.minY, ShellMetrics.bar + OfficeShellMetrics.strip + SenkoBorder.regular, accuracy: 1, "a 44 formula bar")
+        let bar = try XCTUnwrap(hosting.element("office.title", in: window)).accessibilityFrame
+        XCTAssertEqual(bar.height, ShellMetrics.bar, accuracy: 1)
+        // From the bar's top: the editor's navigation stack keeps off a phone's status bar.
+        XCTAssertEqual(grid.minY - bar.minY, ShellMetrics.bar + OfficeShellMetrics.strip + SenkoBorder.regular, accuracy: 1,
+                       "a 44 formula bar")
         XCTAssertLessThan(name.maxY, grid.minY)
     }
 
