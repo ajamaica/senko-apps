@@ -51,6 +51,41 @@ final class StudioToolPanelTests: XCTestCase {
         }
     }
 
+    /// The labels are never cut: where the two don't fit side by side at a large text size, both are icons alone, so the
+    /// buttons get narrower as the text gets bigger.
+    func testCancelAndApplyAreNeverCut() throws {
+        let labelled = host(panel(kind: command).dynamicTypeSize(.large), width: 382)
+        let icons = host(panel(kind: command).dynamicTypeSize(.accessibility5), width: 382)
+        for (id, label) in [("studio.panel.cancel", AppLocalized("Cancel")), ("studio.panel.apply", AppLocalized("Apply"))] {
+            let icon = try element(id, in: icons)
+            XCTAssertEqual(icon.accessibilityLabel, label)
+            XCTAssertGreaterThanOrEqual(icon.accessibilityFrame.width, SenkoControl.hitArea - 0.5, id)
+            XCTAssertLessThan(icon.accessibilityFrame.width, try element(id, in: labelled).accessibilityFrame.width, id)
+        }
+    }
+
+    /// A long title beside Cancel and Apply: Cancel gives up its word, then Apply, before the header takes a second row.
+    func testALongTitleKeepsOneRow() throws {
+        let plain = host(panel(kind: command), width: 382)
+        let labelled = try ["cancel", "apply"].map { try element("studio.panel.\($0)", in: plain).accessibilityFrame.width }
+        for (title, words) in [("Hue and saturation", [false, true]), ("Brightness and contrast", [false, false])] {
+            let window = host(panel(title: title, kind: command), width: 382)
+            let text = try self.title(title, in: window)
+            for (index, id) in ["studio.panel.cancel", "studio.panel.apply"].enumerated() {
+                let button = try element(id, in: window)
+                XCTAssertEqual(button.accessibilityFrame.midY, text.midY, accuracy: 1, "\(title), \(id): one row")
+                XCTAssertGreaterThanOrEqual(button.accessibilityFrame.minX, text.maxX, "\(title), \(id)")
+                XCTAssertLessThanOrEqual(button.accessibilityFrame.maxX, 382 - SenkoSpace.s16 + 0.5, "\(title), \(id)")
+                XCTAssertEqual(button.accessibilityFrame.width >= labelled[index] - 0.5, words[index], "\(title), \(id)")
+                XCTAssertEqual(button.accessibilityLabel, index == 0 ? AppLocalized("Cancel") : AppLocalized("Apply"))
+            }
+        }
+        let long = "A command with a name that is longer than the row"
+        let stacked = host(panel(title: long, kind: command), width: 382)
+        XCTAssertGreaterThanOrEqual(try title(long, in: stacked).minY,
+                                    try element("studio.panel.apply", in: stacked).accessibilityFrame.maxY - 0.5, "only then two rows")
+    }
+
     func testBodyScrollsInsideTheHeight() throws {
         let view = panel()
         XCTAssertEqual(UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 390, height: 1000)).height, 240,
@@ -172,9 +207,9 @@ final class StudioToolPanelTests: XCTestCase {
     private var command: StudioPanel.Kind { .command(canApply: true, apply: {}) }
 
     /// A panel over 600 points of content, its accessory `accessory` wide.
-    private func panel(kind: StudioPanel.Kind = .tool, close: @escaping () -> Void = {}, accessory: CGFloat? = nil,
+    private func panel(title: String = "Format", kind: StudioPanel.Kind = .tool, close: @escaping () -> Void = {}, accessory: CGFloat? = nil,
                        height: CGFloat = 240, onFit: @escaping (CGFloat) -> Void = { _ in }) -> some View {
-        StudioToolPanel(panel: StudioPanel(id: "panel", title: "Format", kind: kind, room: .replacesWorkspace, close: close),
+        StudioToolPanel(panel: StudioPanel(id: "panel", title: LocalizedStringKey(title), kind: kind, room: .replacesWorkspace, close: close),
                         height: height, onFit: onFit) {
             if let accessory {
                 Color.clear.frame(width: accessory, height: 32)
@@ -190,9 +225,9 @@ final class StudioToolPanelTests: XCTestCase {
         hosting.host(VStack(spacing: 0) { view; Spacer(minLength: 0) }, width: width, height: height, safeArea: false)
     }
 
-    private func title(in window: UIWindow) throws -> CGRect {
+    private func title(_ title: String = "Format", in window: UIWindow) throws -> CGRect {
         try XCTUnwrap(hosting.elements(in: window).first {
-            $0.isAccessibilityElement && $0.accessibilityLabel == AppLocalized("Format")
+            $0.isAccessibilityElement && $0.accessibilityLabel == String(localized: String.LocalizationValue(title))
         }).accessibilityFrame
     }
 

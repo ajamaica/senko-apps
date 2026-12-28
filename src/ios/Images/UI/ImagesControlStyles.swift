@@ -46,6 +46,7 @@ struct ImagesPanelHeader<Trailing: View>: View {
     let tool: ImagesTool?
     let title: LocalizedStringKey
     @ViewBuilder let trailing: Trailing
+    private var titleLabel: some View { ImagesPanelTitle(tool: tool, title: title) }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -59,13 +60,26 @@ struct ImagesPanelHeader<Trailing: View>: View {
                 HStack { Spacer(minLength: SenkoSpace.s0); trailing }
             }
         }
-        .padding(.leading, SenkoSpace.s20).padding(.trailing, SenkoSpace.s12)
-        .frame(minHeight: SenkoControl.hitArea).padding(.top, SenkoSpace.s12)
-        // Two lines keep their height: the scrolling controls below give way, never the header's buttons.
-        .fixedSize(horizontal: false, vertical: true)
+        .imagesPanelHeaderPlace()
     }
+}
 
-    private var titleLabel: some View {
+extension View {
+    /// Where a pane's header sits in the wide inspector (`ImagesPanelHeader`, or the studio panel's for a command).
+    func imagesPanelHeaderPlace() -> some View {
+        padding(.leading, SenkoSpace.s20).padding(.trailing, SenkoSpace.s12)
+            .frame(minHeight: SenkoControl.hitArea).padding(.top, SenkoSpace.s12)
+            // Two lines keep their height: the scrolling controls below give way, never the header's buttons.
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// The title of a wide inspector's pane, after the tool's glyph if it has one.
+struct ImagesPanelTitle: View {
+    let tool: ImagesTool?
+    let title: LocalizedStringKey
+
+    var body: some View {
         HStack(spacing: SenkoSpace.s8) {
             if let symbol = tool?.symbol {
                 Image(systemName: symbol).senkoIcon(SenkoIconSize.control, weight: .semibold).foregroundStyle(SenkoColor.ember)

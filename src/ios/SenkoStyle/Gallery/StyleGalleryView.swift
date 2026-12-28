@@ -80,6 +80,7 @@ struct StyleGalleryView: View {
         case stripRail = "style-strip-rail"
         case stageBar = "style-stagebar-bar"
         case statusLine = "style-stagebar-status"
+        case panelCommand = "style-panel-command"
         case compactTools = "style-studio-compact-tools"
         case compactModes = "style-studio-compact-modes"
         case foldedTools = "style-studio-folded-tools"
@@ -1179,7 +1180,7 @@ struct StyleGalleryView: View {
                 }
             }
         case .SenkoPanelHeader:
-            section("SenkoPanelHeader", "SenkoPanelHeader", caption: "Tabs beside the actions while they fit, else under them.") {
+            section("SenkoPanelHeader", "SenkoPanelHeader", caption: "Tabs beside the actions while they fit, else under them. Then the Studio panel's, for a command: a long title costs Cancel its word, then Apply its own.") {
                 SenkoPanelHeader {
                     Picker(selection: $panelTab) {
                         Text(verbatim: "Text").tag(0); Text(verbatim: "Paragraph").tag(1); Text(verbatim: "Insert").tag(2)
@@ -1190,6 +1191,7 @@ struct StyleGalleryView: View {
                     SenkoIconButton("arrow.uturn.forward", label: key("Redo"), tone: .ember) {}.disabled(true)
                     SenkoCloseButton {}
                 }
+                studioState(.panelCommand)
             }
         case .SenkoFindBar:
             section("SenkoFindBar", "SenkoFindBar") {
@@ -1263,6 +1265,15 @@ struct StyleGalleryStudioState: View {
                 Spacer(minLength: SenkoSpace.s8)
                 Text(verbatim: "Ln 12, Col 4").monospacedDigit().padding(.trailing, SenkoSpace.s12)
             }.senkoType(.caption).foregroundStyle(SenkoColor.secondary))
+        case .panelCommand:
+            named(VStack(spacing: SenkoSpace.s8) {
+                ForEach(["Invert", "Hue and saturation", "Brightness and contrast"], id: \.self) { title in
+                    StudioPanelHeader(panel: StudioPanel(id: state.rawValue, title: key(title), kind: .command(canApply: true, apply: {}),
+                                                         room: .replacesWorkspace, close: {})) {
+                        Text(key(title)).senkoType(.headline).foregroundStyle(SenkoColor.ink)
+                    }
+                }
+            })
         default: EmptyView()
         }
     }

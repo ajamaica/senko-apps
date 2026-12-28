@@ -384,9 +384,53 @@ final class ImagesUITests: XCTestCase {
         RunLoop.current.run(until:Date().addingTimeInterval(1.5))
         let live = XCTAttachment(screenshot:app.screenshot()); live.name = "Hue/Saturation live preview"; live.lifetime = .keepAlways; add(live)
         XCTAssertEqual(undo.isEnabled, undoable, "A preview is not an edit")
-        app.buttons["images.panel.cancel"].tap()
+        app.buttons["studio.panel.cancel"].tap()
         XCTAssertTrue(waitFor { !preview.exists })
         XCTAssertEqual(undo.isEnabled, undoable)
+        app.buttons["images.editor.done"].tap()
+    }
+
+    /// A command's settings in the panel: the field being typed in is between the panel's header and the keyboard, what
+    /// Apply refuses is said in view, and Cancel is back on More's list with its search. A stand-in takes the keyboard's
+    /// place on the phone, as in `testTabletopPutsCanvasAboveCrease`.
+    @MainActor
+    func testCommandSettingsTypeAboveTheKeyboard() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages","(en)","-AppleLocale","en_US","-launchScreen","3",
+                                "-permissionWelcomeCompletedV2","YES","-imagesTestFolder",UUID().uuidString,"-imagesTestFixture"]
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        if phone { app.launchArguments += ["-imagesDebugKeyboardHeight","300"] }
+        app.launch()
+        openImages(app)
+        let project = app.buttons["images.project.UI Test Image"]
+        XCTAssertTrue(project.waitForExistence(timeout:15)); project.tap()
+        selectTool("commands",in:app)
+        let search = app.textFields["images.tools.search"]
+        XCTAssertTrue(search.waitForExistence(timeout:5)); search.tap(); search.typeText("canvas size")
+        let command = app.buttons["images.command.image.canvasSize"]
+        XCTAssertTrue(command.waitForExistence(timeout:5)); command.tap()
+        let apply = app.buttons["studio.panel.apply"]
+        XCTAssertTrue(apply.waitForExistence(timeout:5))
+        for name in ["width","height"] {
+            let field = app.textFields["images.panel.param.\(name)"]
+            XCTAssertTrue(field.waitForExistence(timeout:5), name); field.tap(); field.typeText("1x")
+            let keyboard = phone ? app.otherElements["images.debug.keyboard"] : app.keyboards.firstMatch
+            XCTAssertTrue(keyboard.waitForExistence(timeout:5), name)
+            XCTAssertTrue(waitFor { field.frame.maxY <= keyboard.frame.minY && field.frame.minY >= apply.frame.maxY },
+                          "\(name): \(field.frame) between \(apply.frame) and \(keyboard.frame)")
+            XCTAssertTrue(field.isHittable, name)
+        }
+        let undo = app.buttons["images.undo"], undoable = undo.isEnabled
+        apply.tap()
+        let message = app.staticTexts["Enter a number for Width."]
+        XCTAssertTrue(message.waitForExistence(timeout:5))
+        XCTAssertTrue(waitFor { message.isHittable }, "What is wrong is in view")
+        XCTAssertEqual(app.alerts.count, 0, "and said once")
+        XCTAssertEqual(undo.isEnabled, undoable)
+        app.buttons["studio.panel.cancel"].tap()
+        XCTAssertTrue(command.waitForExistence(timeout:5), "More's list again")
+        XCTAssertEqual(search.value as? String, "canvas size")
         app.buttons["images.editor.done"].tap()
     }
 
