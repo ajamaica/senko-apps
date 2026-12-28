@@ -169,7 +169,7 @@ final class BuildMachineStoreTests: XCTestCase {
         XCTAssertEqual(key.openssh, StubMachineEngine.openssh)
         model.copyKey()
         XCTAssertEqual(copied, [StubMachineEngine.openssh])
-        XCTAssertTrue(model.copiedKey)
+        XCTAssertEqual(model.keyCopies, 1)
     }
 
     func testKeyUnavailableWhenSecureStorageFails() async {
@@ -181,6 +181,7 @@ final class BuildMachineStoreTests: XCTestCase {
         XCTAssertEqual(model.key, .unavailable)
         XCTAssertFalse(engine.calls.contains { $0.hasPrefix("publicKey") }, "no key is asked for when none could be made")
         model.copyKey()
+        XCTAssertEqual(model.keyCopies, 0, "nothing copied, nothing to confirm")
     }
 
     func testFirstConnectAsksThenTrustsWhatWasShown() async throws {

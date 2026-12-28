@@ -354,7 +354,7 @@ extension SenkoDocumentPreviewView {
 }
 
 private func previewCloseButton(_ action: @escaping () -> Void) -> some View {
-    Button(action: action) { SenkoCircleLabel(symbol: "xmark") }.buttonStyle(.plain).accessibilityLabel(Text(AppLocalized("Close")))
+    Button(action: action) { SenkoCircleLabel(symbol: "xmark") }.buttonStyle(.senkoCircle).accessibilityLabel(Text(AppLocalized("Close")))
 }
 
 struct PreviewMoreIcon: View {

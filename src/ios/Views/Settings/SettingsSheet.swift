@@ -239,12 +239,12 @@ private struct SettingsRootBarButtons: ViewModifier {
 
     private var backButton: some View {
         Button { advanced = false } label: { SenkoCircleLabel(symbol: "chevron.backward") }
-            .buttonStyle(.plain).accessibilityLabel("Back")
+            .buttonStyle(.senkoCircle).accessibilityLabel("Back")
     }
 
     private var doneButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel("Done")
+            .buttonStyle(.senkoCircle).accessibilityLabel("Done")
             #if targetEnvironment(macCatalyst)
             .keyboardShortcut(.escape, modifiers: [])
             #endif

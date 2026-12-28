@@ -1180,5 +1180,59 @@ class OfficeShellChrome(unittest.TestCase):
         self.assertRegex(self.run_check("--summary").stdout, r"office-shell:\s+ios 1,\s+android 0")
 
 
+class CircleButtonPress(unittest.TestCase):
+    """The `circle-press` rule: an iOS button whose label is a `SenkoCircleLabel` is not styled `.plain`."""
+
+    setUp, write, run_check, assert_clean = CheckStyle.setUp, CheckStyle.write, CheckStyle.run_check, CheckStyle.assert_clean
+
+    def hits(self, text, rel=IOS):
+        """The 1-based lines of the circle-press findings in a fixture."""
+        self.write(rel, text)
+        prefix = f"{rel}:"
+        return [int(row[len(prefix):].split(":")[0]) for row in self.run_check().stdout.splitlines()
+                if row.startswith(prefix) and ": circle-press: " in row]
+
+    def test_hand_built_circle_buttons_use_the_circle_style(self):
+        for text, line in (
+            ('Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }.buttonStyle(.plain)\n', 1),
+            ('Button(action: close) { SenkoCircleLabel(symbol: "xmark") }\n    .buttonStyle(.plain)\n', 2),
+            ('Button { a = true } label: {\n    SenkoCircleLabel(symbol: on ? "a" : "b")\n}\n.buttonStyle(.plain)\n', 4),
+            ('Button { go() }\n    label: { SenkoCircleLabel(symbol: "plus") }.buttonStyle(.plain)\n', 2),
+            ('Button(role: .destructive) { ask() } label: { SenkoCircleLabel(symbol: "trash") }\n'
+             '    .disabled(busy).accessibilityLabel("Clear")\n    .buttonStyle(.plain)\n', 3),
+            ('Button(action: a) {\n    VStack { SenkoCircleLabel(symbol: s); Text(t) }\n}\n.buttonStyle(PlainButtonStyle())\n', 4),
+            ('Button { x() } label: { SenkoCircleLabel(symbol: "a") }\n#if targetEnvironment(macCatalyst)\n'
+             '.buttonStyle(.plain)\n#endif\n', 3),
+        ):
+            self.assertEqual(self.hits(text), [line], text)
+
+    def test_circle_press_leaves_other_controls(self):
+        label = 'SenkoCircleLabel(symbol: "xmark")'
+        self.assert_clean(IOS, f"Button {{ a() }} label: {{ {label} }}.buttonStyle(.senkoCircle)\n"
+                               f"Button {{ a() }} label: {{ {label} }}\n"
+                               f"Menu {{ items }} label: {{ {label} }}.buttonStyle(.plain)\n"
+                               f"NavigationLink {{ Detail() }} label: {{ {label} }}.buttonStyle(.plain)\n"
+                               f"Menu {{\n    Button {{ a() }} label: {{ Text(t) }}.buttonStyle(.plain)\n}} label: {{\n    {label}\n}}\n"
+                               f".buttonStyle(.plain)\n"
+                               f"Button {{ a() }} label: {{ Text(t) }}.buttonStyle(.plain)\n"
+                               f"Button {{ a() }} label: {{ {label} }}\nText(t)\n    .buttonStyle(.plain)\n"
+                               f"HStack {{\n    Button {{ a() }} label: {{ {label} }}\n}}\n.buttonStyle(.plain)\n"
+                               f"SenkoCircleButton(\"xmark\", label: \"Close\") {{}}\n"
+                               f"// Button {{}} label: {{ {label} }}.buttonStyle(.plain)\n")
+
+    def test_circle_press_marker(self):
+        marker = "// style: exception (System alerts, menus and lists: a plain bar item)"
+        button = 'Button { a() } label: {\n    SenkoCircleLabel(symbol: "a")\n}\n.buttonStyle(.plain)\n'
+        for text in (button.replace(".buttonStyle", f"{marker}\n.buttonStyle"),
+                     button.replace("    SenkoCircleLabel", f"    {marker}\n    SenkoCircleLabel")):
+            self.assert_clean(IOS, text)
+            self.assertIn("System alerts, menus and lists 1", self.run_check().stdout)
+        self.assertEqual(self.hits(button.replace(".buttonStyle", "// style: exception (Circle: x)\n.buttonStyle")), [5])
+
+    def test_circle_press_is_in_the_summary(self):
+        self.write(IOS, 'Button {} label: { SenkoCircleLabel(symbol: "a") }.buttonStyle(.plain)\n')
+        self.assertRegex(self.run_check("--summary").stdout, r"circle-press:\s+ios 1,\s+android 0")
+
+
 if __name__ == "__main__":
     unittest.main()

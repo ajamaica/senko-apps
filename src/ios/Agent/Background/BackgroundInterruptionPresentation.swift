@@ -101,13 +101,15 @@ struct BackgroundInterruptionNotice: View {
                         }
                         .onEnded { value in
                             dismissArmed = false
-                            withSenkoAnimation(.standard, reduceMotion: reduceMotion) {
-                                dragOffset = 0
-                                // Upward is the dismiss direction.
-                                if DismissGesture.shouldDismiss(translation: -value.translation.height,
-                                                                velocity: -value.velocity.height, surface: .small) {
+                            // Upward is the dismiss direction.
+                            if DismissGesture.shouldDismiss(translation: -value.translation.height,
+                                                            velocity: -value.velocity.height, surface: .small) {
+                                withSenkoAnimation(.standard, reduceMotion: reduceMotion) {
+                                    dragOffset = 0
                                     tracker.dismiss()
                                 }
+                            } else {
+                                withAnimation(reduceMotion ? nil : SenkoMotion.settle) { dragOffset = 0 }
                             }
                         }
                 )

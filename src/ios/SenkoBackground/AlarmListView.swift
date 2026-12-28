@@ -41,10 +41,10 @@ struct AlarmListView: View {
             // Settings, the system moves the lone Clear all into the rail itself.
             .sideRailActions(railActive) {
                 Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-                    .buttonStyle(.plain).accessibilityLabel("Close")
+                    .buttonStyle(.senkoCircle).accessibilityLabel("Close")
                 if !sections.isEmpty {
                     Button(role: .destructive) { confirmingClear = true } label: { SenkoCircleLabel(symbol: "trash") }
-                        .buttonStyle(.plain).accessibilityLabel("Clear all")
+                        .buttonStyle(.senkoCircle).accessibilityLabel("Clear all")
                         .disabled(model.isLoading)
                 }
             }

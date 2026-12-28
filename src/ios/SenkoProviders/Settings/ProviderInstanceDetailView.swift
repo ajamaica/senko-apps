@@ -41,7 +41,7 @@ import SwiftUI
         .senkoNavigationTitle(Text(instance?.label ?? AppLocalized("Provider")))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(action: export) { SenkoCircleLabel(symbol: "square.and.arrow.up") }.buttonStyle(.plain).accessibilityLabel("Export").disabled(instance == nil).accessibilityIdentifier("provider.export")
+                Button(action: export) { SenkoCircleLabel(symbol: "square.and.arrow.up") }.buttonStyle(.senkoCircle).accessibilityLabel("Export").disabled(instance == nil).accessibilityIdentifier("provider.export")
             }.sharedBackgroundVisibility(.hidden)
         }
         .task { loadDrafts() }

@@ -266,7 +266,7 @@ struct ImagesLibraryView: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button { creating = false } label: { SenkoCircleLabel(symbol: "xmark") }
-                            .buttonStyle(.plain).accessibilityLabel("Cancel")
+                            .buttonStyle(.senkoCircle).accessibilityLabel("Cancel")
                     }.sharedBackgroundVisibility(.hidden)
                     ToolbarItem(placement: .confirmationAction) {
                         Button {

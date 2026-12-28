@@ -118,16 +118,10 @@ struct BuildMachineKeyView: View {
                 CodeExactText(key.fingerprint, textStyle: .caption2, color: SenkoColor.secondary,
                               accessibilityID: "code.machines.deviceFingerprint")
                     .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 12) {
-                    Button { model.copyKey() } label: { Label(AppLocalized("Copy"), systemImage: "doc.on.doc") }
-                        .buttonStyle(.senko(.secondary, size: .compact))
-                        .accessibilityIdentifier("code.machines.copyKey")
-                    if model.copiedKey {
-                        Label(AppLocalized("Copied"), systemImage: "checkmark")
-                            .senkoType(.footnote, emphasis: true).foregroundStyle(SenkoColor.secondary)
-                            .accessibilityIdentifier("code.machines.copied")
-                    }
-                }
+                Button { model.copyKey() } label: { Label(AppLocalized("Copy"), systemImage: "doc.on.doc") }
+                    .buttonStyle(.senko(.secondary, size: .compact))
+                    .accessibilityIdentifier("code.machines.copyKey")
+                    .senkoConfirms("Copied", count: model.keyCopies)
             }
         }.padding(.vertical, 6)
     }

@@ -62,6 +62,22 @@ struct BrowserSheetView: View {
     }
 }
 
+/// The toolbar's open-tabs glyph: the count in a small square.
+struct BrowserTabsGlyph: View {
+    let count: Int
+
+    var body: some View {
+        SenkoRollingCount(count)
+            .senkoType(.micro, emphasis: true).lineLimit(1)
+            // A glyph: the count stays its size in the 18 box (at most three tabs, one digit).
+            .dynamicTypeSize(.large)
+            .frame(width: SenkoIconSize.control, height: SenkoIconSize.control)
+            // A digit on its way out is not drawn outside the box.
+            .clipShape(RoundedRectangle(cornerRadius: SenkoRadius.xs))
+            .overlay(RoundedRectangle(cornerRadius: SenkoRadius.xs).stroke(lineWidth: SenkoBorder.strong))
+    }
+}
+
 // MARK: - Screen
 
 private struct BrowserScreen: View {
@@ -260,7 +276,7 @@ private struct BrowserScreen: View {
         Button { dismiss() } label: {
             SenkoCircleLabel(symbol: "xmark")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.senkoCircle)
         .accessibilityLabel("Close browser")
         #if targetEnvironment(macCatalyst)
         .keyboardShortcut(.escape, modifiers: [])
@@ -458,12 +474,7 @@ private struct BrowserScreen: View {
                 pool.touchActivity()
                 showTabs = true
             } glyph: {
-                Text(pool.tabs.count, format: .number)
-                    .senkoType(.micro, emphasis: true).monospacedDigit().lineLimit(1)
-                    // A glyph: the count stays its size in the 18 box (at most three tabs, one digit).
-                    .dynamicTypeSize(.large)
-                    .frame(width: SenkoIconSize.control, height: SenkoIconSize.control)
-                    .overlay(RoundedRectangle(cornerRadius: SenkoRadius.xs).stroke(lineWidth: SenkoBorder.strong))
+                BrowserTabsGlyph(count: pool.tabs.count)
             }
             .disabled(isAgentBusy)
             .accessibilityIdentifier("browser.tabs")

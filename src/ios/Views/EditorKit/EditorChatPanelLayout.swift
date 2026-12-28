@@ -86,6 +86,16 @@ enum EditorChatSheetMetrics {
         return all[nearest]
     }
 
+    /// The heights a finger moves the sheet between freely; past them it resists.
+    static func dragRange(collapsedHeight: CGFloat, room: CGFloat) -> ClosedRange<CGFloat> {
+        min(collapsedHeight, room)...room
+    }
+
+    /// The sheet's drawn height for a drag that has lifted it to `lifted`.
+    static func draggedHeight(_ lifted: CGFloat, collapsedHeight: CGFloat, room: CGFloat) -> CGFloat {
+        max(0, SenkoSettle.resisted(lifted, in: dragRange(collapsedHeight: collapsedHeight, room: room)))
+    }
+
     /// The part of the sheet above the keyboard. The sheet rides up with the keyboard, so it is its detent height cut to
     /// the room between the top inset and the keyboard: `min(height, container - keyboard - topInset)`, never below 0.
     /// Its top is therefore never above `topInset`, and a sheet at least as tall as collapsed keeps the collapsed part

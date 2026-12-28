@@ -50,9 +50,9 @@ private struct BootReveal: ViewModifier {
     }
 }
 
-private enum BootRevealMetrics {
+enum BootRevealMetrics {
     /// How far a piece rises into place.
-    static let rise = SenkoSpace.s12
+    static let rise = SenkoMotion.rise
     /// The request entry's size when it starts to open.
     static let startScale: CGFloat = 0.6
 }
