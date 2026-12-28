@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.R
+import com.usesenko.app.code.ui.LogView
 import com.usesenko.app.data.repository.EnvVarRepository
 import com.usesenko.app.peoplechat.PeopleChatFixture
 import com.usesenko.app.peoplechat.PeopleChatInvite
@@ -110,6 +111,15 @@ class CopyConfirmationSitesTest {
         replace()
         compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
         button().assertTextEquals(label)
+    }
+
+    @Test fun aNewServerLogStartsWithoutTheOldOnesWord() {
+        var log by mutableStateOf("first")
+        compose.setContent { SenkoTheme { LogView(log, compose.activity) } }
+        val button = { compose.onNodeWithTag("code.server.log.copy") }
+        assertANewOneStartsWithoutIt(button, context.getString(R.string.image_copied_toast),
+            context.getString(R.string.code_server_copy_log)) { log = "second" }
+        assertEquals("first", clip().getItemAt(0).text.toString())
     }
 
     @Test fun webhookAddressCopyConfirmsInPlaceAndANewAddressStartsWithoutIt() {
