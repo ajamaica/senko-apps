@@ -19,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Info
@@ -51,6 +50,7 @@ import com.usesenko.app.R
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.ui.components.SenkoSpinner
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.theme.SenkoBorder
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoRadius
@@ -84,9 +84,10 @@ fun BuildMachinesRoute(onBack: () -> Unit) {
 }
 
 /** The public key's line on the clipboard (the public half only; never the seed). */
-fun copyPublicKey(context: Context, line: String) {
-    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return
+fun copyPublicKey(context: Context, line: String): Boolean {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return false
     clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.code_machines_device_key), line))
+    return true
 }
 
 /**
@@ -188,7 +189,6 @@ internal fun CodeValueBox(value: String, tag: String, modifier: Modifier = Modif
 @Composable
 internal fun BuildMachineKeyView(model: BuildMachinesModel, user: String?) {
     val key by model.key.collectAsState()
-    val copied by model.copiedKey.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (val state = key) {
             BuildMachinesModel.KeyState.Loading -> SenkoSpinner()
@@ -209,19 +209,10 @@ internal fun BuildMachineKeyView(model: BuildMachinesModel, user: String?) {
                     Text(CodeVisibleText.plain(state.key.fingerprint), style = codeValueStyle(MaterialTheme.typography.labelSmall),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("code.machines.deviceFingerprint"))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SenkoActionButton(stringResource(R.string.code_machines_copy), Icons.Outlined.ContentCopy, model::copyKey,
-                        kind = SenkoActionKind.Secondary, modifier = Modifier.testTag("code.machines.copyKey"))
-                    if (copied) {
-                        Spacer(Modifier.width(12.dp))
-                        Row(Modifier.testTag("code.machines.copied").semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Check, null, Modifier.size(SenkoIconSize.inline), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.code_machines_copied), style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
+                val copied = rememberSenkoConfirmation(stringResource(R.string.code_machines_copied))
+                SenkoActionButton(stringResource(R.string.code_machines_copy), Icons.Outlined.ContentCopy,
+                    { if (model.copyKey()) copied.confirm() },
+                    kind = SenkoActionKind.Secondary, modifier = Modifier.testTag("code.machines.copyKey"), confirmation = copied)
             }
         }
     }

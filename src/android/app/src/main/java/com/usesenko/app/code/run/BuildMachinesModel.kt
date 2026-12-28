@@ -301,7 +301,7 @@ class BuildMachinesModel(
     private val engine: BuildMachineEngine,
     private val ensureKey: () -> CodeDeviceKey.Ensured,
     private val comment: String,
-    private val copy: (String) -> Unit,
+    private val copy: (String) -> Boolean,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     /**
      * Where the person's actions run: the model's own, so leaving the machine's page (Back, Delete's return to the list, a
@@ -318,13 +318,11 @@ class BuildMachinesModel(
     }
 
     private val _key = MutableStateFlow<KeyState>(KeyState.Loading)
-    private val _copied = MutableStateFlow(false)
     private val _checks = MutableStateFlow<Map<UUID, BuildMachineCheck>>(emptyMap())
     private val _testing = MutableStateFlow<Set<UUID>>(emptySet())
     private val _notes = MutableStateFlow<Map<UUID, BuildMachineNote>>(emptyMap())
     private val _prompt = MutableStateFlow<BuildMachineHostKeyPrompt?>(null)
     val key: StateFlow<KeyState> = _key.asStateFlow()
-    val copiedKey: StateFlow<Boolean> = _copied.asStateFlow()
     /** This session's last test of each machine. */
     val checks: StateFlow<Map<UUID, BuildMachineCheck>> = _checks.asStateFlow()
     val testing: StateFlow<Set<UUID>> = _testing.asStateFlow()
@@ -344,11 +342,10 @@ class BuildMachinesModel(
         }
     }
 
-    /** The public key's line on the clipboard: the line and nothing else. */
-    fun copyKey() {
-        val ready = _key.value as? KeyState.Ready ?: return
-        copy(ready.key.openssh)
-        _copied.value = true
+    /** The public key's line on the clipboard: the line and nothing else. False when there is no key or nowhere to put it. */
+    fun copyKey(): Boolean {
+        val ready = _key.value as? KeyState.Ready ?: return false
+        return copy(ready.key.openssh)
     }
 
     /** Tests the machine (SE_SSH_TEST). An unknown host key becomes [prompt] (nothing pinned); a changed one the changed-key [prompt], a failed test. */

@@ -93,7 +93,7 @@ class MachinesOffloadHandler(
                     },
                     level = { OffloadPermissionManager.getLevel(OffloadPermissionManager.MACHINES_TOOL) },
                     delete = { id ->
-                        BuildMachinesModel(store(), engine, ensureKey = { CodeDeviceKey.app(app).ensure() }, comment = "", copy = {}).delete(id)
+                        BuildMachinesModel(store(), engine, ensureKey = { CodeDeviceKey.app(app).ensure() }, comment = "", copy = { false }).delete(id)
                     },
                     text = { id -> app.getString(id) },
                 )

@@ -32,8 +32,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -52,7 +55,7 @@ import com.usesenko.app.ui.sessions.HistoryRowEndSlot
 import com.usesenko.app.ui.sessions.HistoryRowMinHeight
 import com.usesenko.app.ui.components.SenkoBadge
 import com.usesenko.app.ui.components.SenkoIconButton
-import com.usesenko.app.ui.components.SenkoTone
+import com.usesenko.app.ui.components.rememberSenkoCountFormat
 import com.usesenko.app.ui.direction.ReadsInOwnDirection
 import com.usesenko.app.ui.direction.withContentDirection
 import com.usesenko.app.ui.theme.SenkoIconSize
@@ -184,7 +187,11 @@ internal fun PeopleChatHistoryRow(chat: PeopleChat, onOpen: () -> Unit) {
         }
         // The slot the own chats' rows keep for their tick box.
         Box(Modifier.size(HistoryRowEndSlot), contentAlignment = Alignment.Center) {
-            if (chat.hasUnread) SenkoBadge(chat.unreadCount.toString(), SenkoTone.Ember)
+            if (chat.hasUnread) {
+                // The badge is its own screen-reader stop; here the row reads the number with the rest of its text.
+                val drawn = rememberSenkoCountFormat().format(chat.unreadCount)
+                Box(Modifier.clearAndSetSemantics { text = AnnotatedString(drawn) }) { SenkoBadge(chat.unreadCount) }
+            }
         }
     }
 }

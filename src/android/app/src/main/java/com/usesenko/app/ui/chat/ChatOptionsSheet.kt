@@ -1,5 +1,9 @@
 package com.usesenko.app.ui.chat
 
+import com.usesenko.app.ui.components.senkoDisclosure
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.components.SenkoReveal
+import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -47,11 +51,12 @@ internal fun ChatOptionsSection(title: String, content: @Composable ColumnScope.
     Column {
         ListItem(
             headlineContent = { Text(title) },
-            trailingContent = { Icon(if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null) },
-            modifier = Modifier.clickable { expanded = !expanded },
+            trailingContent = { SenkoDisclosureChevron(expanded, size = SenkoIconSize.large) },
+            modifier = Modifier.senkoDisclosure(expanded) { expanded = !expanded }
+                .clickable(onClickLabel = stringResource(if (expanded) R.string.hide else R.string.show)) { expanded = !expanded },
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
         )
-        if (expanded) content()
+        SenkoReveal(expanded) { Column { content() } }
     }
 }
 

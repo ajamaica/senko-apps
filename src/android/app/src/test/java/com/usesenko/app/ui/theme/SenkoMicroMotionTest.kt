@@ -21,6 +21,7 @@ import com.usesenko.app.ui.components.startsConfirmation
 import com.usesenko.app.ui.components.senkoCheckPoints
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -346,6 +347,18 @@ class SenkoMicroMotionTest {
         }
     }
 
+    /** A surface caught past an end goes on from where it is drawn: the finger's place that is drawn there. */
+    @Test
+    fun aDrawnPlacePastAnEndGivesBackTheFingersPlace() {
+        for (finger in listOf(-10f, 0f, 120f, 300f, 310f)) {
+            val drawn = SenkoSettle.resisted(finger, 0f, 300f)
+            assertEquals(finger, SenkoSettle.unresisted(drawn, 0f, 300f), 0.001f)
+            assertEquals(finger, SenkoSettle.unresisted(drawn, 300f, 0f), 0.001f)
+        }
+        assertEquals(-10f, SenkoSettle.unresisted(-3f, 0f, 300f), 0.001f)
+        assertEquals(120f, SenkoSettle.unresisted(120f, 0f, 300f), 0f)
+    }
+
     @Test
     fun reducedMotionLandsASettleWithoutWaitingForAFrame() = runTest {
         val value = Animatable(100f)
@@ -372,5 +385,39 @@ class SenkoMicroMotionTest {
         assertTrue("moves over several frames, was $early", early > 100f && early < 300f)
         assertTrue(settling.isCompleted)
         assertEquals(300f, value.value, 0f)
+    }
+
+    /** Every frame of a settle to [target] let go at [velocity]. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun TestScope.settle(from: Float, target: Float, velocity: Float): List<Float> {
+        val clock = ManualFrameClock()
+        val value = Animatable(from)
+        val settling = launch(clock) { value.senkoSettleTo(target, velocity, reduceMotion = false) }
+        runCurrent()
+        val drawn = mutableListOf<Float>()
+        while (settling.isActive && drawn.size < 300) {
+            clock.frame(drawn.size * 16_000_000L)
+            runCurrent()
+            drawn += value.value
+        }
+        assertEquals(target, value.value, 0f)
+        return drawn
+    }
+
+    /** Let go past its stop and still moving away, the surface comes back from there and goes no further. */
+    @Test
+    fun aSettleDropsASpeedThatLeadsAwayFromItsStop() = runTest {
+        val above = settle(from = 330f, target = 300f, velocity = 6000f)
+        assertTrue("went on to ${above.max()}", above.max() <= 330f)
+        val below = settle(from = -30f, target = 0f, velocity = -6000f)
+        assertTrue("went on to ${below.min()}", below.min() >= -30f)
+    }
+
+    /** Let go exactly on its stop, the surface stays there however fast the finger was. */
+    @Test
+    fun aSettleThatIsAlreadyAtItsStopStaysThere() = runTest {
+        for (velocity in listOf(6000f, -6000f)) {
+            assertTrue(settle(from = 300f, target = 300f, velocity = velocity).all { it == 300f })
+        }
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
@@ -18,6 +19,8 @@ import com.usesenko.app.data.db.FolderEntity
 import com.usesenko.app.data.db.ProviderDatabase
 import com.usesenko.app.data.repository.ChatRepository
 import com.usesenko.app.data.repository.ProviderRepository
+import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.SenkoTheme
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -44,7 +47,7 @@ class HistorySurfaceTest {
         ChatSessionEntity(id = id, title = id, modelId = "fixture", createdAt = 1,
             updatedAt = 10, folderId = folder, pinnedAt = pin)
 
-    private fun history(check: (SessionListViewModel, MutableList<String>) -> Unit) {
+    private fun history(reduceMotion: Boolean? = null, check: (SessionListViewModel, MutableList<String>) -> Unit) {
         val names = mutableSetOf<String>()
         val prefix = "history-fixture-${UUID.randomUUID()}-"
         val context = object : ContextWrapper(compose.activity) {
@@ -71,7 +74,9 @@ class HistorySurfaceTest {
         val visible = mutableStateOf(true)
         val opened = mutableListOf<String>()
         compose.setContent { SenkoTheme {
-            if (visible.value) SenkoHistory(vm, repository, { opened += it }, {}, Modifier.fillMaxSize())
+            CompositionLocalProvider(LocalReduceMotion provides (reduceMotion ?: LocalReduceMotion.current)) {
+                if (visible.value) SenkoHistory(vm, repository, { opened += it }, {}, Modifier.fillMaxSize())
+            }
         } }
         try {
             compose.waitUntil(10_000) { vm.isInitialLoadComplete.value && vm.displayedSessions.value.size == 4 && vm.folders.value.size == 2 }
@@ -82,6 +87,67 @@ class HistorySurfaceTest {
             chatDb.close(); providerDb.close()
             names.forEach(context::deleteSharedPreferences)
         }
+    }
+
+    private fun top(title: String) = row(title).fetchSemanticsNode().positionInRoot.y
+
+    private val titles = listOf("Filed alpha", "Pinned beta", "Loose gamma", "Orphan delta")
+
+    /** The titles top to bottom, settled, with the clock stopped from here on. */
+    private fun stopClock(): List<String> {
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        return titles.sortedBy(::top)
+    }
+
+    /** Deletes through the view model, waits for the rows without the clock, then draws the frame that drops them. */
+    private fun delete(vm: SessionListViewModel, vararg ids: String) {
+        val left = vm.displayedSessions.value.size - ids.size
+        compose.runOnUiThread { vm.deleteSessions(ids.toSet(), emptyList(), emptySet()) }
+        compose.waitUntil(10_000) { vm.displayedSessions.value.size == left }
+        compose.mainClock.advanceTimeByFrame()
+        compose.waitForIdle()
+    }
+
+    @Test fun rowsBelowADeletedChatMoveUp() = history { vm, _ ->
+        val order = stopClock()
+        val target = top(order[1])
+        val start = top(order[2])
+        delete(vm, order[1])
+        row(order[1]).assertDoesNotExist()
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue("${top(order[2])} px has already reached $target", top(order[2]) > target + 1f)
+        assertTrue(top(order[2]) <= start)
+        compose.mainClock.advanceTimeBy(SenkoMotion.EMPHASIZED + 32L)
+        assertEquals(target, top(order[2]), 1f)
+    }
+
+    @Test fun underReduceMotionHistoryIsAlreadyClosedUp() = history(reduceMotion = true) { vm, _ ->
+        val order = stopClock()
+        val target = top(order[1])
+        delete(vm, order[1])
+        compose.mainClock.advanceTimeByFrame()
+        assertEquals(target, top(order[2]), 1f)
+    }
+
+    @Test fun twoDeletesInARowLeaveTheOtherChats() = history { vm, _ ->
+        val order = stopClock()
+        val target = top(order[0])
+        delete(vm, order[0])
+        delete(vm, order[1])
+        compose.mainClock.advanceTimeBy(SenkoMotion.EMPHASIZED * 2 + 32L)
+        row(order[0]).assertDoesNotExist()
+        row(order[1]).assertDoesNotExist()
+        assertEquals(target, top(order[2]), 1f)
+        assertTrue(top(order[3]) > top(order[2]))
+    }
+
+    @Test fun deletingEveryChatShowsTheEmptyState() = history { vm, _ ->
+        stopClock()
+        delete(vm, *titles.toTypedArray())
+        compose.mainClock.advanceTimeBy(SenkoMotion.EMPHASIZED + 32L)
+        titles.forEach { row(it).assertDoesNotExist() }
+        row(label(R.string.history_no_tasks_yet)).assertIsDisplayed()
     }
 
     @Test fun appsMenuOpensSeparatelyFromHomeAndDismissesOnSelection() {

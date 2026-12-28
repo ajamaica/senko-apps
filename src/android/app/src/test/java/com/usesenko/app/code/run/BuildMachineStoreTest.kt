@@ -204,22 +204,27 @@ class BuildMachineStoreTest {
 
     // Model (stubbed engine)
 
-    private fun model(engine: StubMachineEngine, store: BuildMachineStore = BuildMachineStore(base), copied: (String) -> Unit = {},
+    private fun model(engine: StubMachineEngine, store: BuildMachineStore = BuildMachineStore(base), copied: (String) -> Boolean = { true },
                       ensure: () -> CodeDeviceKey.Ensured = { CodeDeviceKey.Ensured.EXISTING }) =
         BuildMachinesModel(store, engine, ensureKey = ensure, comment = "senko-test", copy = copied)
 
     @Test fun testCopyCopiesOnlyThePublicLine() = runTest {
         val engine = StubMachineEngine()
         val copied = mutableListOf<String>()
-        val model = model(engine, copied = { copied += it })
+        val model = model(engine, copied = { copied.add(it) })
         model.load()
         assertEquals(listOf("prepare", "publicKey senko-test"), engine.calls)
         val key = model.key.value as BuildMachinesModel.KeyState.Ready
         assertEquals(StubMachineEngine.OPENSSH, key.key.openssh)
         assertFalse(key.newKey)
-        model.copyKey()
+        assertTrue(model.copyKey())
         assertEquals(listOf(StubMachineEngine.OPENSSH), copied)
-        assertTrue(model.copiedKey.value)
+    }
+
+    @Test fun testCopySaysWhenNothingWasCopied() = runTest {
+        val model = model(StubMachineEngine(), copied = { false })
+        model.load()
+        assertFalse(model.copyKey())
     }
 
     @Test fun testNewKeyIsAnnounced() = runTest {
@@ -234,11 +239,11 @@ class BuildMachineStoreTest {
     @Test fun testKeyUnavailableWhenSecureStorageFails() = runTest {
         val engine = StubMachineEngine()
         val model = BuildMachinesModel(BuildMachineStore(base), engine, ensureKey = { throw CodeDeviceKey.Unavailable() },
-            comment = "senko-test", copy = { fail("nothing to copy") })
+            comment = "senko-test", copy = { fail("nothing to copy"); false })
         model.load()
         assertEquals(BuildMachinesModel.KeyState.Unavailable, model.key.value)
         assertFalse("no key is asked for when none could be made", engine.calls.any { it.startsWith("publicKey") })
-        model.copyKey()
+        assertFalse(model.copyKey())
     }
 
     @Test fun testFirstConnectAsksThenTrustsWhatWasShown() = runTest {

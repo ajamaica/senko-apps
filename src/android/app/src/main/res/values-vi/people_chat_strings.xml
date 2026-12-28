@@ -33,7 +33,6 @@
     <string name="people_chat_share_link">Chia sẻ liên kết</string>
     <string name="people_chat_share_message">Tham gia nhóm trò chuyện của mình trên Senko nhé. Liên kết có hiệu lực trong 24 giờ.</string>
     <string name="people_chat_copy_link">Sao chép liên kết</string>
-    <string name="people_chat_link_copied">Đã sao chép liên kết</string>
     <string name="people_chat_earlier_link">Một liên kết tạo trước đó vẫn còn hiệu lực %1$s. Không thể hiển thị lại liên kết, và liên kết mới sẽ vô hiệu hóa liên kết cũ.</string>
     <string name="people_chat_make_link_body">Tạo liên kết rồi gửi cho những người bạn muốn mời vào đây. Liên kết có hiệu lực trong 24 giờ.</string>
     <string name="people_chat_make_link">Tạo liên kết</string>

@@ -29,16 +29,17 @@ class BootAnimationTest {
         assertEquals(450 to 220, BootAnimation.startMs(Piece.Header) to BootAnimation.durationMs(Piece.Header))
         assertEquals(500 to 320, BootAnimation.startMs(Piece.Tiles) to BootAnimation.durationMs(Piece.Tiles))
         assertEquals(650 to 320, BootAnimation.startMs(Piece.Rest) to BootAnimation.durationMs(Piece.Rest))
-        assertEquals(40, BootAnimation.TILE_STAGGER_MS)
-        assertEquals(1020, BootAnimation.TOTAL_MS)
+        assertEquals(45, BootAnimation.TILE_STAGGER_MS)
+        assertEquals(8, BootAnimation.RISE_DP)
+        assertEquals(1045, BootAnimation.TOTAL_MS)
     }
 
     @Test
     fun `pieces wait for their turn`() {
         assertEquals(0f, BootAnimation.progress(Piece.Header, timeMs = 440), 0f)
         assertEquals(1f, BootAnimation.progress(Piece.Rest, timeMs = 970), 0.001f)
-        assertEquals(0f, BootAnimation.progress(Piece.Tiles, index = 5, timeMs = 700), 0f)
-        assertEquals(1f, BootAnimation.progress(Piece.Tiles, index = 5, timeMs = 1020), 0.001f)
+        assertEquals(0f, BootAnimation.progress(Piece.Tiles, index = 5, timeMs = 720), 0f)
+        assertEquals(1f, BootAnimation.progress(Piece.Tiles, index = 5, timeMs = 1045), 0.001f)
         val middle = BootAnimation.progress(Piece.RequestEntry, timeMs = 440)
         assertTrue(middle > 0.5f && middle < 1f) // eased out: most of the way by the halfway point
     }

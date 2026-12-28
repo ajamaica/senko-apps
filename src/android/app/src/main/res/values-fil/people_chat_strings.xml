@@ -36,7 +36,6 @@
     <string name="people_chat_share_link">Ibahagi ang link</string>
     <string name="people_chat_share_message">Sumali sa group chat ko sa Senko. Gumagana ang link nang 24 na oras.</string>
     <string name="people_chat_copy_link">Kopyahin ang link</string>
-    <string name="people_chat_link_copied">Nakopya ang link</string>
     <string name="people_chat_earlier_link">May naunang ginawang link na gagana pa nang %1$s. Hindi na maipapakita ulit ang mga link, at pinapatigil ng bagong link ang nauna.</string>
     <string name="people_chat_make_link_body">Gumawa ng link at ipadala sa mga taong gusto mong makasama rito. Gumagana ito nang 24 na oras.</string>
     <string name="people_chat_make_link">Gumawa ng link</string>

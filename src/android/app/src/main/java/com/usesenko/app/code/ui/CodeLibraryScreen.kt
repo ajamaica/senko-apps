@@ -1,5 +1,6 @@
 package com.usesenko.app.code.ui
 
+import com.usesenko.app.ui.theme.senkoItemMotion
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -244,29 +245,33 @@ fun CodeLibraryScreen(switcher: @Composable () -> Unit, onClose: () -> Unit) {
                 }
                 else -> LazyColumn(Modifier.fillMaxWidth().widthIn(max = 720.dp).align(Alignment.CenterHorizontally).testTag("code.library.list"),
                     contentPadding = PaddingValues(vertical = 8.dp)) {
-                    item {
-                        Text(stringResource(R.string.code_recent).uppercase(), Modifier.padding(start = 18.dp, top = 16.dp, bottom = 6.dp),
+                    item(key = "recent") {
+                        Text(stringResource(R.string.code_recent).uppercase(), Modifier.senkoItemMotion(this).padding(start = 18.dp, top = 16.dp, bottom = 6.dp),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     items(list, key = { it.id.raw }) { recent ->
-                        ProjectRow(recent, enabled = !busy, onOpen = { show(recent) },
-                            onRename = { renaming = recent }, onForget = { forget(recent) },
-                            onDelete = { deleting = recent })
+                        Box(Modifier.senkoItemMotion(this)) {
+                            ProjectRow(recent, enabled = !busy, onOpen = { show(recent) },
+                                onRename = { renaming = recent }, onForget = { forget(recent) },
+                                onDelete = { deleting = recent })
+                        }
                     }
                     copyOffer?.let { offer ->
                         item(key = "copy") {
-                            CopyRow(offer, enabled = !busy, onCopy = {
-                                run {
-                                    val taken = coordinator.libraryNames()
-                                    val name = freeName(offer.name, taken).ifEmpty { freeName(defaultName, taken) }
-                                    val recent = coordinator.copyIntoLibrary(context, offer.tree, name)
-                                    // The copy is Code's own now: the picked folder's grant is no longer needed.
-                                    grants.release(offer.tree)
-                                    copyOffer = null
-                                    refresh()
-                                    show(recent)
-                                }
-                            }, onForget = { grants.release(offer.tree); copyOffer = null })
+                            Box(Modifier.senkoItemMotion(this)) {
+                                CopyRow(offer, enabled = !busy, onCopy = {
+                                    run {
+                                        val taken = coordinator.libraryNames()
+                                        val name = freeName(offer.name, taken).ifEmpty { freeName(defaultName, taken) }
+                                        val recent = coordinator.copyIntoLibrary(context, offer.tree, name)
+                                        // The copy is Code's own now: the picked folder's grant is no longer needed.
+                                        grants.release(offer.tree)
+                                        copyOffer = null
+                                        refresh()
+                                        show(recent)
+                                    }
+                                }, onForget = { grants.release(offer.tree); copyOffer = null })
+                            }
                         }
                     }
                 }

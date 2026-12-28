@@ -30,6 +30,12 @@ object SenkoSettle {
         return end + (position - end) * SenkoMotion.DRAG_RESISTANCE
     }
 
+    /** The place of the finger for a surface drawn at [drawn]: the reverse of [resisted]. */
+    fun unresisted(drawn: Float, min: Float, max: Float): Float {
+        val end = drawn.coerceIn(minOf(min, max), maxOf(min, max))
+        return end + (drawn - end) / SenkoMotion.DRAG_RESISTANCE
+    }
+
     /**
      * The speed the settle starts at: the release [velocity], but toward the target no faster than would cover the
      * [distance] left in [PROJECTION_TIME]. A harder flick would carry the surface past its stop. [distance] is the
@@ -44,13 +50,16 @@ object SenkoSettle {
 }
 
 /**
- * Springs to [target], carrying on at the release [velocity] ([SenkoSettle.startVelocity]); under reduced motion the
- * value is there at once.
+ * Springs to [target], carrying on at the release [velocity] ([SenkoSettle.startVelocity]) when that leads toward it. One
+ * that leads away, or a value already at its target, starts still: the speed would carry the surface past its stop.
+ * Under reduced motion the value is there at once.
  */
 suspend fun Animatable<Float, AnimationVector1D>.senkoSettleTo(target: Float, velocity: Float, reduceMotion: Boolean) {
     if (reduceMotion) {
         snapTo(target)
     } else {
-        animateTo(target, SenkoMotion.settle(), initialVelocity = SenkoSettle.startVelocity(velocity, target - value))
+        val distance = target - value
+        val start = if (distance * velocity > 0f) SenkoSettle.startVelocity(velocity, distance) else 0f
+        animateTo(target, SenkoMotion.settle(), initialVelocity = start)
     }
 }

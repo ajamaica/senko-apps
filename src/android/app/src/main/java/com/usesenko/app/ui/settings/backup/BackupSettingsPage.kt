@@ -1,5 +1,8 @@
 package com.usesenko.app.ui.settings.backup
 
+import com.usesenko.app.ui.components.senkoDisclosure
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -86,12 +89,14 @@ private fun BackupEditor(model: BackupViewModel, onOpenHistoryRecord: (String) -
         SettingsItem(title = stringResource(R.string.backup_contents),
             subtitle = pluralStringResource(R.plurals.backup_categories_selected, selected.size, selected.size),
             icon = Icons.Outlined.Inventory2,
-            onClick = { expanded = !expanded }, trailing = {
-                Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            })
-        if (expanded) BackupCategory.backupable.forEach { category ->
-            SwitchRow(stringResource(categoryNameRes(category)), category in selected,
-                { model.toggleCategory(category, it) }, icon = backupSymbol(category), enabled = !running)
+            modifier = Modifier.senkoDisclosure(expanded) { expanded = !expanded },
+            onClick = { expanded = !expanded }, onClickLabel = stringResource(if (expanded) R.string.hide else R.string.show),
+            trailing = { SenkoDisclosureChevron(expanded, size = SenkoIconSize.large) })
+        SettingsReveal(expanded, dividerStart = SettingsMetrics.LabelInsetWithIcon) {
+            BackupCategory.backupable.forEach { category ->
+                SwitchRow(stringResource(categoryNameRes(category)), category in selected,
+                    { model.toggleCategory(category, it) }, icon = backupSymbol(category), enabled = !running)
+            }
         }
     }
     ActionArea {

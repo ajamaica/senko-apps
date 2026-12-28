@@ -100,6 +100,8 @@ data class FileBrowserUiState(
     val foldersFirst: Boolean = true,
     val showHidden: Boolean = false,
     val currentLinuxPath: String? = null,
+    /** Counts the reads that replace the list, so each one starts at the top even if no spinner was drawn. */
+    val listing: Int = 0,
 )
 
 class FileBrowserViewModel(
@@ -111,6 +113,7 @@ class FileBrowserViewModel(
     private val appContext: Context? = null,
     private val displayLinuxPrefix: String? = null,
     private val homeLabel: String = "Senko",
+    private val listHost: (File) -> List<FileItem> = { it.listFiles().orEmpty().mapNotNull(FileItem::from) },
 ) : ViewModel() {
     private val state = MutableStateFlow(FileBrowserUiState())
     val uiState: StateFlow<FileBrowserUiState> = state.asStateFlow()
@@ -121,6 +124,7 @@ class FileBrowserViewModel(
     }.orEmpty()
     private var relativePath = initialRelativePath
     private var rawItems: List<FileItem> = emptyList()
+    private var latestLoad = 0
     private val hostPath get() = if (relativePath.isEmpty()) rootPath else File(rootPath, relativePath)
     private fun guestPath(prefix: String?): String? = prefix?.let {
         val base = it.trimEnd('/')
@@ -192,9 +196,16 @@ class FileBrowserViewModel(
                     }
                 }.exceptionOrNull()
             }
-            if (failure != null) state.value = state.value.copy(errorMessage = failure.message)
-            loadItems()
+            if (failure != null) state.value = state.value.copy(errorMessage = failure.message) else drop(item)
+            loadItems(inPlace = true)
         }
+    }
+
+    /** Takes a deleted item off the screen without waiting for the folder to be read again. */
+    private fun drop(item: FileItem) {
+        rawItems = rawItems.filterNot { it.file == item.file }
+        val visible = state.value.items.filterNot { it.file == item.file }
+        state.value = state.value.copy(items = visible, isEmpty = !state.value.isLoading && visible.isEmpty())
     }
 
     fun prepareTransfer(items: List<FileItem>, move: Boolean) {
@@ -274,11 +285,14 @@ class FileBrowserViewModel(
         }
     }
 
-    private fun loadItems() {
+    /** [inPlace] reads the folder on screen again with its rows left up, so only what changed moves. */
+    private fun loadItems(inPlace: Boolean = false) {
+        val request = ++latestLoad
         val requestedPath = relativePath
         val host = hostPath
         val guest = guestPath(linuxRootPath)
-        state.value = state.value.copy(isLoading = true, currentPath = host.absolutePath,
+        state.value = state.value.copy(isLoading = if (inPlace) state.value.isLoading else true, currentPath = host.absolutePath,
+            listing = if (inPlace) state.value.listing else state.value.listing + 1,
             currentLinuxPath = guestPath(displayLinuxPrefix ?: linuxRootPath),
             pathComponents = listOf(rootLabel) + relativePath.split('/').filter(String::isNotEmpty),
             breadcrumb = breadcrumb(),
@@ -287,7 +301,7 @@ class FileBrowserViewModel(
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val context = appContext
-                    if (guest == null || context == null) host.listFiles().orEmpty().mapNotNull(FileItem::from)
+                    if (guest == null || context == null) listHost(host)
                     else SandboxKernel.withSessionFiles(context, sessionId) { files ->
                         files.list(guest).map { entry ->
                             val symlink = entry.mode and 0xf000 == 0xa000
@@ -300,7 +314,7 @@ class FileBrowserViewModel(
                     }
                 }
             }
-            if (result.isSuccess && relativePath != requestedPath) return@launch
+            if (request != latestLoad || result.isSuccess && relativePath != requestedPath) return@launch
             rawItems = result.getOrDefault(emptyList())
             val visible = sorted(rawItems, state.value)
             state.value = state.value.copy(items = visible, isLoading = false, isEmpty = visible.isEmpty(),

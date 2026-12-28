@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.size
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.theme.SenkoOpacity
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -49,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -80,10 +82,8 @@ import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.ui.components.SenkoIconTone
-import com.usesenko.app.ui.components.SenkoPassingNoteHost
 import com.usesenko.app.ui.components.SenkoSheetScaffold
 import com.usesenko.app.ui.components.SenkoSpinner
-import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
 import com.usesenko.app.ui.components.senkoCard
 import com.usesenko.app.ui.direction.ReadsInOwnDirection
 import com.usesenko.app.ui.theme.SenkoBorder
@@ -323,13 +323,14 @@ internal fun PeopleChatInviteSheet(chatId: String, store: PeopleChatStore, onDis
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by store.state.collectAsState()
-    val notes = rememberSenkoPassingNoteState()
     // Seconds an earlier link (made before this sheet, so it cannot be shown again) still works; null while asking.
     var earlier by remember { mutableStateOf<Int?>(null) }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     // Read through the state so a new link redraws the sheet.
     val invite = state.invites[chatId]?.let { store.invite(chatId) }
+    // "Copied" belongs to the link it was tapped on: a new link starts without it.
+    val copied = key(invite?.url) { rememberSenkoConfirmation(stringResource(R.string.image_copied_toast)) }
 
     fun make() {
         working = true
@@ -369,9 +370,9 @@ internal fun PeopleChatInviteSheet(chatId: String, store: PeopleChatStore, onDis
                         onClick = {
                             (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                                 .setPrimaryClip(ClipData.newPlainText(context.getString(R.string.people_chat_invitation_link), invite.url))
-                            notes.show(context.getString(R.string.people_chat_link_copied), Icons.Outlined.ContentCopy)
+                            copied.confirm()
                         },
-                        kind = SenkoActionKind.Secondary, fillWidth = true,
+                        kind = SenkoActionKind.Secondary, fillWidth = true, confirmation = copied,
                     )
                 } else SenkoActionButton(
                     stringResource(R.string.people_chat_make_link), Icons.Outlined.AddLink, ::make,
@@ -406,7 +407,6 @@ internal fun PeopleChatInviteSheet(chatId: String, store: PeopleChatStore, onDis
             else -> Box(Modifier.fillMaxWidth().heightIn(min = SenkoControl.hitArea * 2), contentAlignment = Alignment.Center) { SenkoSpinner() }
         }
         error?.let { SheetNote(it, error = true) }
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SenkoPassingNoteHost(notes) }
     }
 }
 

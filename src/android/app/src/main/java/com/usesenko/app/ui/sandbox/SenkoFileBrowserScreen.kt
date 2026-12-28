@@ -2,6 +2,7 @@
 
 package com.usesenko.app.ui.sandbox
 
+import com.usesenko.app.ui.theme.senkoItemMotion
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.components.SenkoCheckbox
 import com.usesenko.app.ui.components.SenkoIconTone
@@ -195,22 +196,24 @@ fun FileBrowserScreen(viewModel: FileBrowserViewModel, onBack: () -> Unit, onPre
                     state.isEmpty -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         SenkoSectionEmpty(stringResource(R.string.filebrowser_empty_folder), icon = Icons.Default.Folder)
                     }
-                    else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(0.dp)) {
+                    else -> key(state.listing) { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(0.dp)) {
                         items(state.items, key = { it.file.absolutePath }) { item ->
-                            BrowserFileRow(item, state.currentLinuxPath, selecting, item.file.absolutePath in selected, actionsEnabled,
-                                onClick = {
-                                    if (state.isTransferring) Unit
-                                    else if (selecting) toggle(item)
-                                    else if (item.isDirectory) viewModel.navigateTo(item)
-                                    else if (actionsEnabled) viewModel.preview(item, onPreviewFile)
-                                },
-                                onDelete = { deleteTarget = item },
-                                onCopy = { viewModel.prepareTransfer(listOf(item), false) },
-                                onMove = { viewModel.prepareTransfer(listOf(item), true) },
-                                onPathCopied = { notes.show(pathCopied, Icons.Outlined.ContentCopy) })
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = SenkoBorder.hairline, color = MaterialTheme.colorScheme.outlineVariant)
+                            Column(Modifier.senkoItemMotion(this)) {
+                                BrowserFileRow(item, state.currentLinuxPath, selecting, item.file.absolutePath in selected, actionsEnabled,
+                                    onClick = {
+                                        if (state.isTransferring) Unit
+                                        else if (selecting) toggle(item)
+                                        else if (item.isDirectory) viewModel.navigateTo(item)
+                                        else if (actionsEnabled) viewModel.preview(item, onPreviewFile)
+                                    },
+                                    onDelete = { deleteTarget = item },
+                                    onCopy = { viewModel.prepareTransfer(listOf(item), false) },
+                                    onMove = { viewModel.prepareTransfer(listOf(item), true) },
+                                    onPathCopied = { notes.show(pathCopied, Icons.Outlined.ContentCopy) })
+                                HorizontalDivider(Modifier.padding(horizontal = 16.dp), thickness = SenkoBorder.hairline, color = MaterialTheme.colorScheme.outlineVariant)
+                            }
                         }
-                    }
+                    } }
                 }
             } }
         }

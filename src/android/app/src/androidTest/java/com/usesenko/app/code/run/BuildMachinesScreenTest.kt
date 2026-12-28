@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -139,7 +140,9 @@ class BuildMachinesScreenTest {
         assertTrue(line, line.startsWith("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5") && line.endsWith(" senko-test"))
         assertEquals("the seed is never shown", "SHA256:", text("code.machines.deviceFingerprint").take(7))
         tag("code.machines.copyKey").performScrollTo().performClick()
-        waitFor("code.machines.copied")
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag("code.machines.copyKey") and hasText(string(R.string.code_machines_copied))).fetchSemanticsNodes().isNotEmpty()
+        }
         val clip = compose.runOnUiThread {
             context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.text?.toString()
         }

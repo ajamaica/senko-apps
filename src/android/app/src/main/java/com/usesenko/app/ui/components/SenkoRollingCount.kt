@@ -32,6 +32,13 @@ fun SenkoMotion.roll(old: Int, new: Int): SenkoRollDirection = when {
     else -> SenkoRollDirection.None
 }
 
+/** How a count is written: in the digits and grouping of the configuration's locale. */
+@Composable
+fun rememberSenkoCountFormat(): NumberFormat {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(locale) { NumberFormat.getIntegerInstance(locale) }
+}
+
 /**
  * A whole number in the locale's digits that rolls to its new value. The digits are tabular, so the ones that stay
  * do not shift. While two numbers are on screen only the arriving one is read. Under reduced motion the number is
@@ -49,11 +56,10 @@ fun SenkoRollingCount(
     color: Color = LocalContentColor.current,
     contentAlignment: Alignment = Alignment.TopStart,
 ) {
-    val locale = LocalConfiguration.current.locales[0]
-    val format = remember(locale) { NumberFormat.getIntegerInstance(locale) }
+    val format = rememberSenkoCountFormat()
     val digits = style.copy(fontFeatureSettings = "tnum")
     if (LocalReduceMotion.current) {
-        Text(format.format(value), modifier, color = color, style = digits)
+        Text(format.format(value), modifier, color = color, style = digits, maxLines = 1, softWrap = false)
         return
     }
     AnimatedContent(
@@ -77,6 +83,8 @@ fun SenkoRollingCount(
             if (leaving) Modifier.clearAndSetSemantics {} else Modifier,
             color = color,
             style = digits,
+            maxLines = 1,
+            softWrap = false,
         )
     }
 }

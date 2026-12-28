@@ -1,16 +1,17 @@
 package com.usesenko.app.ui.settings
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.key
+import com.usesenko.app.ui.components.senkoDisclosure
+import androidx.compose.ui.draw.alpha
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.components.SenkoReveal
+import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,10 +47,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
-import com.usesenko.app.ui.theme.LocalReduceMotion
-import com.usesenko.app.ui.theme.SenkoMotion
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
 import com.usesenko.app.ui.components.SenkoSpinner
 import com.usesenko.app.ui.theme.SenkoSpace
 
@@ -228,11 +225,12 @@ fun UsageStatsScreen(chatDao: ChatDao, providerConfig: ProviderConfig? = null, o
             }
             else -> {
                 TotalsGroup(grandTotal, showBreakdown, onToggleBreakdown = { showBreakdown = !showBreakdown })
-                for (group in providerGroups) {
+                for (group in providerGroups) key(group.name) {
                     SettingsGroup(
                         header = if (group.name == UNKNOWN_PROVIDER) stringResource(R.string.usage_provider_unknown) else group.name,
                     ) {
-                        group.models.forEach { ModelRow(it) }
+                        // A row remembers whether it is open, so that has to stay with its model.
+                        group.models.forEach { key(it.displayName, it.attribution) { ModelRow(it) } }
                     }
                 }
             }
@@ -291,22 +289,14 @@ private fun ModelRow(model: ModelStats) {
         userContent = true,
         subtitle = listOfNotNull(summary, caveat).joinToString("\n"),
         onClick = { expanded = !expanded },
+        modifier = Modifier.senkoDisclosure(expanded) { expanded = !expanded },
         onClickLabel = stringResource(if (expanded) R.string.hide else R.string.show),
         trailing = {
-            Icon(
-                if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-            )
+            SenkoDisclosureChevron(expanded, Modifier.alpha(0.6f), size = SenkoIconSize.large)
         },
     )
     // The detail continues the row above, so no divider between them.
-    val reduceMotion = LocalReduceMotion.current
-    AnimatedVisibility(
-        visible = expanded, modifier = Modifier.noSettingsDivider(),
-        enter = SenkoMotion.enter(reduceMotion, SenkoMotion.EMPHASIZED) { expandVertically(SenkoMotion.tween(SenkoMotion.EMPHASIZED)) },
-        exit = SenkoMotion.exit(reduceMotion, SenkoMotion.EMPHASIZED) { shrinkVertically(SenkoMotion.tween(SenkoMotion.EMPHASIZED)) },
-    ) {
+    SenkoReveal(expanded, Modifier.noSettingsDivider()) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(start = 32.dp, end = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),

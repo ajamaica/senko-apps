@@ -327,7 +327,10 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   `SenkoActionButton` or `SenkoIconButton`; call `copied.confirm()` in `onClick` when the action has happened. A call
   while the word shows is ignored and the click still runs; loading wins over it. The action button reads as the word
   while it shows; the icon button keeps its spoken name and reads the word out as its state. The `SenkoIconButton`
-  form that draws its own glyph does not confirm.
+  form that draws its own glyph does not confirm. On Android these copy buttons use it: the ones in the compaction
+  summary, a code block in a skill's preview or Voice's notes, a group chat's invite link, a published app's link, a
+  webhook's address, an environment variable's value, a build machine's device key, the code server's log and a Voice
+  translation.
 - **Not for:** an action from a menu or from a control that goes away: that shows a passing note. One action never does
   both. The confirmation is read out, as the passing note is.
 
@@ -337,8 +340,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   `motion.standard`.
 - **Reduce Motion:** a cross-fade only, as for Icon toggle.
 - **iOS:** `SenkoGlyphSwap(isOn:, style: .replace)`. **Android:** `SenkoGlyphSwap(on, style =
-  SenkoGlyphSwapStyle.Replace, …)`. On iOS `ComposerSendButton` uses it, in chats, the editor chat panel and group
-  chats. Helper only on Android.
+  SenkoGlyphSwapStyle.Replace, …)`. On both platforms `ComposerSendButton` uses it, in chats, the editor chat panel
+  and group chats.
 - **Not for:** a state of the same action (Icon toggle).
 
 ### State changes
@@ -366,8 +369,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **Reduce Motion:** the number is replaced at once.
 - **iOS:** `SenkoRollingCount(value)`, in the caller's font and colour. **Android:** `SenkoRollingCount(value, modifier,
   style, color, contentAlignment)`. `SenkoBadge`'s count form draws it on both platforms (iOS `SenkoBadge(count:)`, Android
-  `SenkoBadge(count)`). On iOS that is the count on the browser's Downloads button and a group chat's unread count in
-  History; the open-tabs count in the browser's toolbar rolls too.
+  `SenkoBadge(count)`). On both platforms that is a group chat's unread count in History, and on iOS also the count on
+  the browser's Downloads button. The open-tabs count in the browser's toolbar rolls too.
 - **Not for:** a number that changes many times a second (a timer, a slider's value).
 
 ### Layout changes
@@ -381,12 +384,19 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **iOS:** `SenkoReveal(isOpen:) { … }` and `SenkoDisclosureChevron(isOpen:)` (`size:` takes an icon size
   token; the control size if left out). Closed content stays in the hierarchy, so
   its `onAppear` and `.task` run while closed. **Android:** `SenkoReveal(open, modifier) { … }` and
-  `SenkoDisclosureChevron(open, modifier)`; closed content is not composed. The row states expanded or collapsed; the
-  chevron is decoration. On iOS the chat's waits banner and the Info row of the Office Document menu use both, with
-  the chevron at `SenkoIconSize.small`. Home's reminders reveal what "See all" opens and keep their own down and up
-  chevrons, swapped at once: the content opens above the button, where a forward chevron would read as navigation.
-  The model picker (rows of a system `List`) and Code search (rows of a lazy stack) do not use them. Helper only on
-  Android.
+  `SenkoDisclosureChevron(open, modifier, size)` (`size` takes an icon size token; the control size if left out);
+  closed content is not composed. The row states expanded or collapsed (on Android
+  with `Modifier.senkoDisclosure(open, onToggle)` on the node that takes the tap); the chevron is decoration. On iOS
+  the chat's waits banner and the Info row of the Office Document menu use both, with the chevron at
+  `SenkoIconSize.small`. The model picker (rows of a system `List`) does not use them on iOS, and Code search (rows of
+  a lazy list, which turns its own chevron) uses them on neither platform. On Android
+  `SettingsReveal(open, dividerStart) { … }` reveals the rows of a Settings group that a disclosure row opens: model
+  group assignments, default thinking rules, backup contents and an MCP server's OAuth fields. `SenkoReveal` also
+  opens Usage's model rows, Add provider's further sections, an integration's access guidance and advanced settings,
+  the allowance details, the sections of chat options, a group's models in the model pickers and Home's reminders. On
+  both platforms Home's reminders reveal what "See all" opens and keep their own down and up chevrons, swapped at
+  once: the content opens above the button, where a forward chevron would read as navigation. On Android the
+  integration and allowance buttons and the model pickers' group buttons swap down and up chevrons too.
 - **Not for:** system `DisclosureGroup`, or `SenkoSectionHeader`, which collapses nothing.
 
 #### Row leaves, list closes up
@@ -397,7 +407,10 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **iOS:** `.senkoRowTransition()` on a row in a stack or lazy stack, with the change made in `withSenkoRowChange { … }`.
   The composer's attachment tiles, the browser's tab switcher, Home's artifacts and the saved notes in Voice's Files
   sheet use it.
-  **Android:** `Modifier.senkoItemMotion(this)` on an item of a keyed lazy list. Helper only on Android.
+  **Android:** `Modifier.senkoItemMotion(this)` on the root of an item of a keyed lazy list or lazy grid. History, the
+  browser's tab switcher, the file browser, Office documents, the lists of photo and video projects and Code's recent
+  projects use it. Where something in the list also opens in place, `rememberSenkoRowsMove(rows, open)` says whether the
+  rows slide: a photo's inline confirmation and Model groups' default assignments push the other rows at once.
 - **Not for:** the message list inside a chat, or a system `List` on iOS, which animates its own removal.
 
 ### Entrances and notes
@@ -411,9 +424,9 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **iOS:** `@State private var entrance = SenkoEntrance()` in the screen, then `.senkoEntrance(order:, in: entrance)`.
   **Android:** `val entrance = rememberSenkoEntrance()`, then `Modifier.senkoEntrance(order, entrance)`. No
   screen uses either helper.
-- **Boot reveal:** on iOS, `BootAnimation` does not call the helper. It reads two of the tokens and keeps its own
-  timing: at most once per launch it brings Home's tiles in `motion.stagger.step` apart, each rising `motion.rise` over
-  `motion.emphasized`. Home therefore has no entrance of its own, which would be a second one on the same tiles.
+- **Boot reveal:** on both platforms `BootAnimation` does not call the helper. It reads two of the tokens and keeps its
+  own timing: at most once per launch it brings Home's tiles in `motion.stagger.step` apart, each rising `motion.rise`
+  over `motion.emphasized`. Home therefore has no entrance of its own, which would be a second one on the same tiles.
   Explore is a list of rows, not cards, and has none.
 - **Not for:** the composer's entrance (one element with its own timing), or chat messages.
 
@@ -453,27 +466,30 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **Detents:** a panel with several resting heights may choose its stop by its own rule: the editor chat panel moves at
   most one detent a flick (`EditorChatSheetMetrics.snap`). The release still uses the settle spring, and past the
   shortest and tallest detent the panel still resists.
-- **Caught mid-flight:** a panel that can be caught while it settles starts its settle with no velocity, because a
-  spring that carries one jumps when it is interrupted. The drag takes the panel over where it is drawn and stops the
+- **Caught mid-flight:** on iOS a panel that can be caught while it settles starts its settle with no velocity,
+  because a spring that carries one jumps when it is interrupted. The drag takes the panel over where it is drawn and stops the
   settle. A release of the History lip's handle or of the editor chat panel is measured from there; the lip's
   pull-to-close goes by the finger's travel alone. The interrupted-task notice, the video player and the image viewer
-  are not caught; each returns on the settle when a pull does not dismiss it. Under the finger, the notice follows a
-  push up and does not move down, the video follows a pull down and resists a push up at `motion.drag.resistance`, and
-  the image follows the finger without resistance, at half its travel sideways. On iOS keep a `SenkoPanelCatch`, draw
-  the panel with `.senkoPanel(at:catching:place:)`, and call `follow(_:rest:in:_:)` on every change and `end()` on
-  release. A SwiftUI drag reports no end when the system cancels it: add
-  `.senkoDragCancelled(isDragging:catching:settle:)`.
+  return on the settle when a pull does not dismiss them. They are not caught, but for the video player on Android,
+  which the next pull takes over where it is drawn. Under the finger, the notice follows a push up and does not move
+  down, the video follows a pull down and resists a push up at `motion.drag.resistance`, and the image follows the
+  finger without resistance, at half its travel sideways. On iOS keep a `SenkoPanelCatch`, draw the panel with
+  `.senkoPanel(at:catching:place:)`, and call `follow(_:rest:in:_:)` on every change and `end()` on release. A SwiftUI
+  drag reports no end when the system cancels it: add `.senkoDragCancelled(isDragging:catching:settle:)`.
 - **At an edge:** a panel is never pulled away from the screen edge it is attached to. Under the finger the History
   lip stops at closed (only the spring's own slight pass goes beyond), and resists above open only as far as its foot
   reaches below the screen; where none of it does, it stops at open. The editor chat panel, pulled shorter than
-  collapsed, resists as it sinks past the bottom edge.
+  collapsed, resists as it sinks past the bottom edge; on Android, pulled past full, it grows only into its container's
+  top inset, so it never covers a bar above it.
 - **iOS:** `SenkoSettle.target(position:velocity:stops:)`, `SenkoSettle.resisted(_:in:)` (reversed by `unresisted(_:in:)`) and
   `SenkoSettle.animation(velocity:distance:reduceMotion:)` (the starting speed alone: `startVelocity(_:distance:)`).
   Used by the History lip and the editor chat panel, both with `SenkoMotion.settle`. The interrupted-task notice, the video
   player and the image viewer return on the same spring when a pull does not dismiss them; `DismissGesture` shares its
   projection time.
 - **Android:** `SenkoSettle.target(position, velocity, stops)`, `SenkoSettle.resisted(position, min, max)` and
-  `Animatable.senkoSettleTo(target, velocity, reduceMotion)`. Helper only; not yet used by a component.
+  `Animatable.senkoSettleTo(target, velocity, reduceMotion)`; `SenkoSettle.unresisted(position, min, max)` reverses
+  `resisted`. Used by the editor chat panel and the video player. A caught panel goes on from the value its `Animatable`
+  is drawn at, so here the settle keeps the release velocity; `senkoSettleTo` starts still when it leads away from the stop.
 - **Before adopting it:** the range given to `resisted` must have min ≤ max; compute it so that a panel with no room to
   travel gives an empty range, not a reversed one. Start the spring through the helper, not at the raw release speed:
   the helper is what keeps a hard flick from passing the stop.
@@ -481,8 +497,10 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 
 #### Swipe row settles
 - **Use for:** the horizontal travel of a Senko-drawn swipe row. **What moves, token, Reduce Motion and symbols:** as
-  Dragged panel settles, mirrored in right-to-left. Helper only; not yet used by a component.
-- **Not for:** system swipe actions. Android `SwipeRowActions` keeps the library's gesture and fling.
+  Dragged panel settles, mirrored in right-to-left. Android: the History row and the Code file row; each keeps its own
+  rule for the resting stop.
+- **Not for:** system swipe actions. Android `SwipeRowActions` keeps the library's gesture and fling, which stays between
+  its anchors, and settles on `motion.settle`.
 
 ## Components
 Each component has the same name on both platforms and is listed by use case below ("Use for"); "system" means

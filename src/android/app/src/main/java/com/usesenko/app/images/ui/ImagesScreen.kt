@@ -1,5 +1,7 @@
 package com.usesenko.app.images.ui
 
+import com.usesenko.app.ui.theme.rememberSenkoRowsMove
+import com.usesenko.app.ui.theme.senkoItemMotion
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.components.SenkoIconTone
 import com.usesenko.app.ui.theme.SenkoType
@@ -371,6 +373,8 @@ private fun Library(state: ImagesState, model: ImagesModel, creating: Boolean, s
     var newHeight by rememberSaveable { mutableStateOf("1080") }
     var newFormat by rememberSaveable { mutableStateOf("landscape") }
     val project = state.projects.find { it.id.toString() == actionId }
+    // The inline confirmation opens inside a row.
+    val rowsMove = rememberSenkoRowsMove(state.projects.map { it.id }, open = project?.let { it.id to action })
     Column(Modifier.fillMaxSize()) {
         if (state.projects.isEmpty()) {
             SenkoEmptyState(stringResource(R.string.images_empty_title), stringResource(R.string.images_empty_message), Icons.Outlined.PhotoLibrary,
@@ -421,7 +425,7 @@ private fun Library(state: ImagesState, model: ImagesModel, creating: Boolean, s
                 // Office's row: a rounded card, tap to open, hold for Rename and Delete.
                 var rowMenu by remember { mutableStateOf(false) }
                 val moreActions = stringResource(R.string.images_more_actions)
-                Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+                Column(Modifier.senkoItemMotion(this, moves = rowsMove).fillMaxWidth().padding(horizontal = 18.dp)) {
                     Box {
                         Row(Modifier.fillMaxWidth().heightIn(min = 88.dp)
                             .combinedClickable(enabled = !state.busy, onClick = { model.open(item) }, onLongClickLabel = moreActions, onLongClick = { rowMenu = true })

@@ -33,7 +33,6 @@
     <string name="people_chat_share_link">リンクを共有</string>
     <string name="people_chat_share_message">Senkoのグループチャットに参加しませんか。リンクは24時間有効です。</string>
     <string name="people_chat_copy_link">リンクをコピー</string>
-    <string name="people_chat_link_copied">リンクをコピーしました</string>
     <string name="people_chat_earlier_link">以前に作成したリンクは、あと%1$s有効です。リンクは再表示できません。新しいリンクを作ると以前のリンクは無効になります。</string>
     <string name="people_chat_make_link_body">リンクを作成して、招待したい人に送りましょう。リンクは24時間有効です。</string>
     <string name="people_chat_make_link">リンクを作成</string>

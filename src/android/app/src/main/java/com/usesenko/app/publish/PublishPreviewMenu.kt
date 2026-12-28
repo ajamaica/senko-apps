@@ -1,5 +1,7 @@
 package com.usesenko.app.publish
 
+import androidx.compose.runtime.key
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.direction.startsOnRight
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -8,17 +10,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
@@ -130,30 +126,23 @@ internal fun PublishPreviewStatus(model: PublishFromPreview?, notes: SenkoPassin
     val state by model.state.collectAsState()
     val context = LocalContext.current
     val shown = state
-    // "Copied" belongs to the result it was tapped on: a new result starts without it.
-    var copied by remember(shown) { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) { delay(COPIED_SHOWN_MS); copied = false }
-    }
     val url = (shown as? PublishFromPreview.State.Done)?.url
     PublishStatusBar(
-        shown, copied, modifier,
+        shown, modifier,
         onOpen = { url?.let { openLink(context, it, notes) } },
-        onCopy = { url?.let { copyLink(context, it, notes, quiet = true); copied = true } },
+        onCopy = { url != null && copyLink(context, url, notes, quiet = true) },
         onShare = { url?.let { shareLink(context, it, notes) } },
         onRetry = { publishing.launch { model.publish() } },
         onClose = model::dismissResult,
     )
 }
 
-private const val COPIED_SHOWN_MS = 2_000L
-
-/** The bar for one state, with nothing of its own to remember, so every state can be put on screen as it is. */
+/** The bar for one state, so every state can be put on screen as it is. [onCopy] says whether it copied. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PublishStatusBar(
-    state: PublishFromPreview.State, copied: Boolean, modifier: Modifier = Modifier,
-    onOpen: () -> Unit, onCopy: () -> Unit, onShare: () -> Unit, onRetry: () -> Unit, onClose: () -> Unit,
+    state: PublishFromPreview.State, modifier: Modifier = Modifier,
+    onOpen: () -> Unit, onCopy: () -> Boolean, onShare: () -> Unit, onRetry: () -> Unit, onClose: () -> Unit,
 ) {
     if (state !is PublishFromPreview.State.Working && state !is PublishFromPreview.State.Done && state !is PublishFromPreview.State.Failed) return
     Surface(modifier.fillMaxWidth().testTag("publish.status"), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
@@ -192,10 +181,13 @@ internal fun PublishStatusBar(
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
                                 SenkoActionButton(stringResource(R.string.published_apps_open), Icons.Outlined.Public, onOpen,
                                     modifier = Modifier.testTag("publish.status.open"))
+                                // "Copied" belongs to the result it was tapped on: a new result starts without it.
+                                val word = stringResource(R.string.voice_copied)
+                                val copied = key(state) { rememberSenkoConfirmation(word) }
                                 SenkoActionButton(
-                                    stringResource(if (copied) R.string.voice_copied else R.string.publish_copy_link),
-                                    if (copied) Icons.Outlined.Check else Icons.Outlined.Link, onCopy,
+                                    stringResource(R.string.publish_copy_link), Icons.Outlined.Link, { if (onCopy()) copied.confirm() },
                                     kind = SenkoActionKind.Secondary, modifier = Modifier.testTag("publish.status.copy"),
+                                    confirmation = copied,
                                 )
                                 SenkoActionButton(stringResource(R.string.common_share), Icons.Outlined.Share, onShare,
                                     kind = SenkoActionKind.Secondary, modifier = Modifier.testTag("publish.status.share"))
@@ -261,10 +253,12 @@ private suspend fun withLink(context: Context, model: PublishFromPreview, notes:
 }
 
 /** [quiet] when the button that was tapped says "Copied" itself. */
-internal fun copyLink(context: Context, url: String, notes: SenkoPassingNoteState, quiet: Boolean = false) {
-    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText(url, url))
+internal fun copyLink(context: Context, url: String, notes: SenkoPassingNoteState, quiet: Boolean = false): Boolean {
+    val clipboard = context.getSystemService(ClipboardManager::class.java)
+    clipboard?.setPrimaryClip(ClipData.newPlainText(url, url))
     // Android 13 and later show their own "copied" note.
     if (!quiet && android.os.Build.VERSION.SDK_INT < 33) notes.show(context.getString(R.string.publish_link_copied), Icons.Outlined.ContentCopy)
+    return clipboard != null
 }
 
 /** The system share sheet, with the address as plain text. */

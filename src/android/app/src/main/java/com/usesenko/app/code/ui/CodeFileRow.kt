@@ -5,8 +5,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -15,11 +13,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,9 +67,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
 import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.components.detectSettleDrags
 import com.usesenko.app.ui.components.SenkoMenuDivider
 import com.usesenko.app.ui.components.SenkoMenu
 import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoSettle
+import com.usesenko.app.ui.theme.senkoSettleTo
 import com.usesenko.app.ui.direction.readingDelta
 import com.usesenko.app.ui.editor.SuiteFileIcon
 import com.usesenko.app.ui.components.SenkoMenuItem
@@ -169,10 +172,24 @@ internal fun MenuItem(label: Int, icon: ImageVector, tag: String, onClick: () ->
  */
 internal class RowSwipe(val offset: Animatable<Float, AnimationVector1D>, val scope: CoroutineScope, var still: Boolean) {
     var width by mutableFloatStateOf(0f)
-    val isOpen: Boolean get() = offset.value != 0f
+    /** Where the finger that holds the row has taken it, past the ends too; the row is drawn where the resistance leaves it. */
+    private var finger: Float? = null
+    val isOpen: Boolean get() = offset.value < 0f
+
+    fun drag(delta: Float) {
+        // A row that is still settling goes on from where it is drawn.
+        val to = (finger ?: SenkoSettle.unresisted(offset.value, -width, 0f)) + delta
+        finger = to
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(SenkoSettle.resisted(to, -width, 0f)) }
+    }
+
     fun close() { move(0f) }
-    fun settle() { move(if (-offset.value > width / 2) -width else 0f) }
-    private fun move(to: Float) { scope.launch { if (still) offset.snapTo(to) else offset.animateTo(to) } }
+    fun settle(velocity: Float = 0f) { move(if (-(finger ?: offset.value) > width / 2) -width else 0f, velocity) }
+
+    private fun move(to: Float, velocity: Float = 0f) {
+        finger = null
+        scope.launch { offset.senkoSettleTo(to, velocity, still) }
+    }
 }
 
 @Composable
@@ -181,20 +198,19 @@ internal fun rememberRowSwipe(still: Boolean): RowSwipe {
     return remember { RowSwipe(Animatable(0f), scope, still) }.also { it.still = still }
 }
 
-/** The row follows a horizontal drag toward the start, up to the actions' width, and snaps open or closed. */
+/** The row follows a horizontal drag toward the start, resists past the actions' width and past closed, and settles open or closed. */
 @Composable
 internal fun Modifier.rowSwipe(swipe: RowSwipe): Modifier {
     val direction = LocalLayoutDirection.current
-    // offset mirrors in right-to-left and draggable reports physical deltas: readingDelta lines them up.
+    // offset mirrors in right-to-left and the drag reports physical distances: readingDelta lines them up.
     return offset { IntOffset(swipe.offset.value.roundToInt(), 0) }
-        .draggable(
-            state = rememberDraggableState { physical ->
-                val delta = readingDelta(physical, direction)
-                swipe.scope.launch { swipe.offset.snapTo((swipe.offset.value + delta).coerceIn(-swipe.width, 0f)) }
-            },
-            orientation = Orientation.Horizontal,
-            onDragStopped = { swipe.settle() },
-        )
+        .pointerInput(swipe, direction) {
+            detectSettleDrags(
+                Orientation.Horizontal,
+                onCancel = { swipe.settle() },
+                onRelease = { velocity -> swipe.settle(readingDelta(velocity, direction)) },
+            ) { physical -> swipe.drag(readingDelta(physical, direction)) }
+        }
 }
 
 /**

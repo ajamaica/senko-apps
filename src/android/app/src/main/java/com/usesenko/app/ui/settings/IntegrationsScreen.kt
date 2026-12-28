@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.components.senkoDisclosure
+import com.usesenko.app.ui.components.SenkoReveal
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -416,11 +418,18 @@ private fun IntegrationDetailScreen(
                         if (integration.id == "home_assistant") stringResource(R.string.integrations_how_to_create_token) else stringResource(R.string.integrations_create_token_on, integration.name),
                         Icons.AutoMirrored.Outlined.OpenInNew, { openExternalUrl(context, integration.tokenURL) }, kind = SenkoActionKind.Secondary,
                     )
-                    SenkoActionButton(
-                        if (showAccess) stringResource(R.string.integrations_hide_access_guidance) else stringResource(R.string.integrations_choose_access),
-                        if (showAccess) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { showAccess = !showAccess }, kind = SenkoActionKind.Secondary,
-                    )
-                    if (showAccess) Text(integration.permissionsHelp, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // The gap is inside the reveal, so it opens and closes with the text.
+                    Column {
+                        SenkoActionButton(
+                            if (showAccess) stringResource(R.string.integrations_hide_access_guidance) else stringResource(R.string.integrations_choose_access),
+                            if (showAccess) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { showAccess = !showAccess }, kind = SenkoActionKind.Secondary,
+                            modifier = Modifier.senkoDisclosure(showAccess) { showAccess = !showAccess },
+                        )
+                        SenkoReveal(showAccess) {
+                            Text(integration.permissionsHelp, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = SenkoSpace.s12))
+                        }
+                    }
                     if (savedToken == null) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.integrations_enable_skill, integration.name), Modifier.weight(1f))
                         Switch(checked = enableSkillOnConnect, onCheckedChange = { enableSkillOnConnect = it }, enabled = !busy)
@@ -448,14 +457,19 @@ private fun IntegrationDetailScreen(
                     }
                 }
                 HorizontalDivider()
-                SenkoActionButton(
-                    if (advanced) stringResource(R.string.integrations_hide_advanced) else stringResource(R.string.settings_advanced),
-                    if (advanced) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { advanced = !advanced }, kind = SenkoActionKind.Secondary,
-                )
-                if (advanced) {
-                    activeKey?.let { Text(stringResource(R.string.integrations_env_var_label, it), style = MaterialTheme.typography.bodyMedium) }
-                    SenkoActionButton(stringResource(R.string.settings_env_vars), Icons.Outlined.Terminal, onEnvironmentClick, kind = SenkoActionKind.Secondary, enabled = !busy)
-                    Text(stringResource(R.string.integrations_env_vars_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column {
+                    SenkoActionButton(
+                        if (advanced) stringResource(R.string.integrations_hide_advanced) else stringResource(R.string.settings_advanced),
+                        if (advanced) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { advanced = !advanced }, kind = SenkoActionKind.Secondary,
+                        modifier = Modifier.senkoDisclosure(advanced) { advanced = !advanced },
+                    )
+                    SenkoReveal(advanced) {
+                        Column(Modifier.padding(top = SenkoSpace.s20), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s20)) {
+                            activeKey?.let { Text(stringResource(R.string.integrations_env_var_label, it), style = MaterialTheme.typography.bodyMedium) }
+                            SenkoActionButton(stringResource(R.string.settings_env_vars), Icons.Outlined.Terminal, onEnvironmentClick, kind = SenkoActionKind.Secondary, enabled = !busy)
+                            Text(stringResource(R.string.integrations_env_vars_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
                 if (entries.isNotEmpty()) {
                     SenkoActionButton(stringResource(R.string.integrations_disconnect_named, integration.name), Icons.Outlined.LinkOff, { confirmDisconnect = true },

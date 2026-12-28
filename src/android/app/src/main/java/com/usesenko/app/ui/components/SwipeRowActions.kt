@@ -2,8 +2,10 @@ package com.usesenko.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.AnchoredDraggableDefaults
 import androidx.compose.foundation.gestures.AnchoredDraggableState
 import androidx.compose.foundation.gestures.DraggableAnchors
+import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
@@ -28,6 +30,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.rememberSenkoHaptics
 
 /** A trailing action and its caller-owned operation. */
@@ -55,8 +59,11 @@ fun SwipeRowActions(
 
     val density = LocalDensity.current
     val haptics = rememberSenkoHaptics()
-    // Not tokens: the row follows the finger and settles with the release velocity (the library's own fling).
+    // The gesture, its thresholds and the fling are the library's, which keeps the row between its anchors however hard
+    // the flick; the spring it settles on is the shared one.
     val motion = remember { AnchoredDraggableState(false) }
+    val settle = SenkoMotion.settleSpec<Float>(LocalReduceMotion.current)
+    val fling = AnchoredDraggableDefaults.flingBehavior(motion, animationSpec = settle)
     val jobs = rememberCoroutineScope()
     var measuredHeight by remember { mutableIntStateOf(0) }
     val travel = with(density) { actionWidth.toPx() * actions.size }
@@ -73,9 +80,9 @@ fun SwipeRowActions(
         ActionTray(actions, actionWidth, with(density) { measuredHeight.toDp() }) { action ->
             // First, so a delete never waits for the row to close.
             action.onClick()
-            jobs.launch { motion.animateTo(false) }
+            jobs.launch { motion.animateTo(false, settle) }
         }
-        SlidingRow(motion, rowColor, actions, onHeight = { measuredHeight = it }, content = content)
+        SlidingRow(motion, fling, rowColor, actions, onHeight = { measuredHeight = it }, content = content)
     }
 }
 
@@ -105,6 +112,7 @@ private fun BoxScope.ActionTray(
 @Composable
 private fun SlidingRow(
     motion: AnchoredDraggableState<Boolean>,
+    fling: FlingBehavior,
     rowColor: Color,
     actions: List<SwipeRowAction>,
     onHeight: (Int) -> Unit,
@@ -121,6 +129,6 @@ private fun SlidingRow(
             .semantics {
                 customActions = actions.map { action -> CustomAccessibilityAction(action.label) { action.onClick(); true } }
             }
-            .anchoredDraggable(motion, Orientation.Horizontal),
+            .anchoredDraggable(motion, Orientation.Horizontal, flingBehavior = fling),
     ) { content() }
 }

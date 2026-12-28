@@ -33,7 +33,6 @@
     <string name="people_chat_share_link">Bagikan tautan</string>
     <string name="people_chat_share_message">Gabung ke obrolan grup saya di Senko. Tautan berlaku selama 24 jam.</string>
     <string name="people_chat_copy_link">Salin tautan</string>
-    <string name="people_chat_link_copied">Tautan disalin</string>
     <string name="people_chat_earlier_link">Tautan yang dibuat sebelumnya masih berlaku %1$s lagi. Tautan tidak bisa ditampilkan lagi, dan tautan baru menghentikan tautan sebelumnya.</string>
     <string name="people_chat_make_link_body">Buat tautan dan kirimkan ke orang yang Anda inginkan di sini. Tautan berlaku selama 24 jam.</string>
     <string name="people_chat_make_link">Buat tautan</string>
