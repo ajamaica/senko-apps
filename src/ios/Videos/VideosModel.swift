@@ -169,6 +169,9 @@ import SwiftUI
     /// whatever its size, so a test can leave wide mid-edit without a relaunch. `-videosUITestForceCompact YES` starts
     /// compact, so a test can enter wide the same way.
     var debugForceCompact = UserDefaults.standard.bool(forKey: "videosUITestForceCompact")
+    /// `-videosUITestResizeToggle YES`: `videos.debug.resize` lays the editor out at most 400 points tall and back (a
+    /// window resize without a relaunch: compact ↔ landscape on a phone), so a UI test can change the mode mid-edit.
+    var debugShortWindow = false
     #endif
     /// The clip whose long-press menu is open, on the timeline or on the preview (VideoContextBar.swift).
     var clipMenu: VideoClipMenuTarget?
