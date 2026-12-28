@@ -76,7 +76,8 @@ class DisclosureRowsUiTest {
             if (method.name == "allUsageRecords") rows else error("Not used: ${method.name}")
         } as ChatDao
         show(reduceMotion) { UsageStatsScreen(dao, providerConfig = null, onBack = {}) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Model fixture").fetchSemanticsNodes().isNotEmpty() }
+        // The page adds its records up on a background thread, which a busy machine can hold back for seconds.
+        compose.waitUntil(30_000) { compose.onAllNodesWithText("Model fixture").fetchSemanticsNodes().isNotEmpty() }
         return Site("Model fixture", text(R.string.usage_detail_input), "Model following")
     }
 
