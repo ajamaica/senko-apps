@@ -95,6 +95,14 @@ final class SlidesHosting {
         window.makeKeyAndVisible()
         windows.append(window)
         settle(window)
+        if let insets {
+            // On a phone UIKit adds its status bar's height for a window's root controller, whatever the window says.
+            let given = controller.view.safeAreaInsets
+            controller.additionalSafeAreaInsets = UIEdgeInsets(top: insets.top - given.top, left: insets.left - given.left,
+                                                               bottom: insets.bottom - given.bottom, right: insets.right - given.right)
+            settle(window)
+            XCTAssertEqual(controller.view.safeAreaInsets, insets, "the view has the insets the test names")
+        }
         return window
     }
 
@@ -143,7 +151,7 @@ final class SlidesHosting {
     func ids(in window: UIWindow) -> Set<String> { Set(elements(in: window).compactMap(Self.identifier)) }
 }
 
-/// A window with the safe area a test gives it, down to every view inside it.
+/// A window with the safe area a test gives it, and with a rail on it the Duo's first slot, on any simulator.
 final class ScreenWindow: UIWindow {
     private var insets = UIEdgeInsets.zero
     override var safeAreaInsets: UIEdgeInsets { insets }
@@ -157,6 +165,9 @@ final class ScreenWindow: UIWindow {
         guard let insets = insets ?? screen else { return UIWindow(windowScene: scene) }
         let window = ScreenWindow(windowScene: scene)
         window.insets = insets
+        // UIKit reckons the side rail's first slot from the screen it is on. For a window with square corners it finds no
+        // room above that slot, and `WindowMetrics.sideRailSlot` takes the one it knows, measured on the Duo.
+        window.cornerConfiguration = .uniformCorners(radius: .fixed(0))
         return window
     }
 }

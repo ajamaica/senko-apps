@@ -340,8 +340,7 @@ final class DocsShellTests: XCTestCase {
                                       .environment(\.windowSize, size)
                                       .environment(\.horizontalSizeClass, sizeClass)
                                       .environment(\.verticalSizeClass, sizeClass),
-                                  width: size.width, height: size.height, safeArea: false,
-                                  insets: rail ? nil : .zero)
+                                  width: size.width, height: size.height, safeArea: false)
         try await wait(window, "the editor") { shows("office.editor.canvas", window) }
         return window
     }
@@ -373,7 +372,10 @@ final class DocsShellTests: XCTestCase {
         XCTAssertFalse(shows("office.action", window))
         let canvas = try XCTUnwrap(hosting.element("office.editor.canvas", in: window)).accessibilityFrame
         let dock = try XCTUnwrap(hosting.element("office.dock.format", in: window)).accessibilityFrame
-        XCTAssertEqual(canvas.minY, ShellMetrics.bar, accuracy: 1, "the page starts under the bar: no top strip at rest")
+        let bar = try XCTUnwrap(hosting.element("office.title", in: window)).accessibilityFrame
+        XCTAssertEqual(bar.height, ShellMetrics.bar, accuracy: 1)
+        // From the bar's top: the editor's navigation stack keeps off a phone's status bar.
+        XCTAssertEqual(canvas.minY - bar.minY, ShellMetrics.bar, accuracy: 1, "the page starts under the bar: no top strip at rest")
         XCTAssertLessThanOrEqual(canvas.maxY, dock.minY + 1)
     }
 
