@@ -50,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -322,13 +323,14 @@ internal fun PeopleChatInviteSheet(chatId: String, store: PeopleChatStore, onDis
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by store.state.collectAsState()
-    val copied = rememberSenkoConfirmation(stringResource(R.string.image_copied_toast))
     // Seconds an earlier link (made before this sheet, so it cannot be shown again) still works; null while asking.
     var earlier by remember { mutableStateOf<Int?>(null) }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     // Read through the state so a new link redraws the sheet.
     val invite = state.invites[chatId]?.let { store.invite(chatId) }
+    // "Copied" belongs to the link it was tapped on: a new link starts without it.
+    val copied = key(invite?.url) { rememberSenkoConfirmation(stringResource(R.string.image_copied_toast)) }
 
     fun make() {
         working = true

@@ -139,22 +139,25 @@ fun EnvironmentVariablesScreen(envVarRepository: EnvVarRepository, onBack: () ->
                 )
             }
             storedEntries.forEach { entry ->
-                val revealed = page.isRevealed(entry.key)
-                // Hidden rows never load their secret; entry changes refresh visible rows.
-                val displayedValue = if (revealed) envVarRepository.getValue(entry.key).orEmpty() else ""
-                EnvironmentEntryRow(
-                    entry = entry,
-                    value = displayedValue,
-                    revealed = revealed,
-                    edit = {
-                        page.openEditor(EnvVarDraft(entry.id, entry.key,
-                            envVarRepository.getValue(entry.key).orEmpty(), entry.note))
-                    },
-                    reveal = { page.toggleReveal(entry.key) },
-                    // The clip holds the value, so the system is told not to preview it.
-                    copy = { context.copySensitive("${entry.key}=${envVarRepository.getValue(entry.key).orEmpty()}") },
-                    delete = { page.requestDeletion(entry.id) },
-                )
+                // What a row shows for a moment stays with it when a row above it is deleted.
+                key(entry.id) {
+                    val revealed = page.isRevealed(entry.key)
+                    // Hidden rows never load their secret; entry changes refresh visible rows.
+                    val displayedValue = if (revealed) envVarRepository.getValue(entry.key).orEmpty() else ""
+                    EnvironmentEntryRow(
+                        entry = entry,
+                        value = displayedValue,
+                        revealed = revealed,
+                        edit = {
+                            page.openEditor(EnvVarDraft(entry.id, entry.key,
+                                envVarRepository.getValue(entry.key).orEmpty(), entry.note))
+                        },
+                        reveal = { page.toggleReveal(entry.key) },
+                        // The clip holds the value, so the system is told not to preview it.
+                        copy = { context.copySensitive("${entry.key}=${envVarRepository.getValue(entry.key).orEmpty()}") },
+                        delete = { page.requestDeletion(entry.id) },
+                    )
+                }
             }
         }
     }
@@ -182,9 +185,7 @@ private fun EnvironmentEntryRow(
     copy: () -> Boolean,
     delete: () -> Unit,
 ) {
-    // The word stays with its own row when another is deleted.
-    val word = stringResource(R.string.image_copied_toast)
-    val copied = key(entry.id) { rememberSenkoConfirmation(word) }
+    val copied = rememberSenkoConfirmation(stringResource(R.string.image_copied_toast))
     val displayedValue = if (revealed) value else MASKED_VALUE
     val description = if (entry.note.isBlank()) displayedValue else "$displayedValue\n${entry.note}"
     SettingsItem(userContent = true, title = entry.key, subtitle = description, onClick = edit, trailing = {

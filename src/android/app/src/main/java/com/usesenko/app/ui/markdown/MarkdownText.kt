@@ -184,7 +184,7 @@ private fun PreviewTableRow(cells: List<String>, alignments: List<MarkdownParser
 @Composable
 private fun PreviewCode(block: Block.CodeBlock) {
     val context = LocalContext.current
-    val copied = rememberSenkoConfirmation(stringResource(R.string.image_copied_toast))
+    val copied = key(block.code) { rememberSenkoConfirmation(stringResource(R.string.image_copied_toast)) }
     // style: exception (Markdown and code: a fenced code block)
     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
         Column(Modifier.fillMaxWidth()) {
