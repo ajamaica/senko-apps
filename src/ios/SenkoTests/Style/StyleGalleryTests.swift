@@ -33,12 +33,14 @@ final class StyleGalleryTests: XCTestCase {
                         "office-shell-phone", "office-shell-folded", "office-shell-wide"])
     }
 
-    /// The Studio app shell's component states, each found by its identifier in the gallery itself.
+    /// The Studio app shell's component and shell states, each found by its identifier in the gallery itself.
     @MainActor
     func testGalleryShowsTheStudioStates() async throws {
         XCTAssertEqual(StyleGalleryView.studioStateNames,
                        ["style-strip-fits", "style-strip-scrolls", "style-strip-action", "style-strip-column", "style-strip-rail",
-                        "style-stagebar-bar", "style-stagebar-status"])
+                        "style-stagebar-bar", "style-stagebar-status",
+                        "style-studio-compact-tools", "style-studio-compact-modes", "style-studio-folded-tools",
+                        "style-studio-folded-modes", "style-studio-wide-tools", "style-studio-wide-modes"])
         let hosting = SlidesHosting()
         try await hosting.waitForScene()
         let window = hosting.host(StyleGalleryView(), width: 380, safeArea: false)

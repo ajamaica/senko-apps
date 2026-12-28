@@ -1849,6 +1849,23 @@ that it is open. Code passes its Senko panel in the `stage` slot on phones and D
 context bar left out (the strip stays, no mode is selected, and choosing a mode closes it), and in the `inspector` slot
 on wide, or in the `stage` slot as on phones when the column does not fit (see [Ask Senko](#ask-senko)).
 
+What a slot can count on:
+
+- An empty slot takes no room and has no hairline. The shell draws the hairline at the edge of the workspace, of the
+  inspector and along the tool column, its foot included; `SenkoStageBar` draws the bars' own; a leading pane brings its
+  own divider.
+- The bars are measured, so one that grows with the text takes its room from the stage.
+- A stage with a greatest height (Videos' monitor) gets that height while the workspace keeps its least, and the
+  workspace gets the rest. A stage without one gets what the workspace leaves; the workspace takes at most half unless it
+  needs more. The stage's own least height is what a panel leaves it.
+- A panel that takes the workspace's place fills that room. One that takes height from the stage is as tall as its
+  content, up to its limit.
+- The stage, the workspace and the inspector keep their state when the form changes. The inspector therefore stays alive,
+  unseen and disabled, in the forms that do not show it; an app that does not want that passes nothing there (it reads
+  `\.studioForm`). The workspace and the context bar stay alive the same way behind a panel in their place.
+- `\.studioPanelPlacement` says where the open panel's content goes: in place, in the inspector, or in the app's sheet.
+- Beside a side rail nothing in a slot is drawn under the rail, even what ignores the safe area.
+
 #### Arrangements
 The app passes its form; the shell never computes one. Each app keeps its own pinned rule (`ImagesLayout.mode`,
 `VideosLayout.mode`, `CodeLayout.mode`). The side rail is a separate fact that the shell reads itself.

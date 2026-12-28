@@ -20,20 +20,31 @@ struct StudioPanel {
 /// whole panel's, header included; the shell decides it, and reads `panel.room` to do so. The buttons are always pinned
 /// at the top. When the full header would leave less body than a control row, the title and the accessory lead the
 /// scrolling content instead. That makes the accessory's view again, so what it must keep is the app's to hold; the
-/// content stays the same view.
+/// content stays the same view. `onFit` hears the height at which nothing would scroll.
 struct StudioToolPanel<Accessory: View, Content: View>: View {
     private let panel: StudioPanel
     private let height: CGFloat
+    private let onFit: (CGFloat) -> Void
     private let accessory: Accessory
     private let content: Content
     /// The height of the header with the title and the accessory in it, once it is known.
     @State private var fullHeader: CGFloat = 0
+    /// The content's own height, once it is known.
+    @State private var contentHeight: CGFloat?
 
-    init(panel: StudioPanel, height: CGFloat, @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content) {
+    init(panel: StudioPanel, height: CGFloat, onFit: @escaping (CGFloat) -> Void = { _ in },
+         @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content) {
         self.panel = panel
         self.height = height
+        self.onFit = onFit
         self.accessory = accessory()
         self.content = content()
+    }
+
+    /// The full header over the content and its foot margin, or over a control row when the content is less.
+    private var fit: CGFloat? {
+        guard let contentHeight, fullHeader > 0 else { return nil }
+        return fullHeader + max(contentHeight + SenkoSpace.s8, SenkoControl.hitArea)
     }
 
     private var headingScrolls: Bool { fullHeader > 0 && height - fullHeader < SenkoControl.hitArea }
@@ -47,6 +58,7 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
                         heading.padding(.horizontal, SenkoSpace.s16).padding(.bottom, SenkoSpace.s8)
                     }
                     content.frame(maxWidth: .infinity)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -62,6 +74,7 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
                 .hidden()
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeader = $0 }
         }
+        .onChange(of: fit) { _, fit in if let fit { onFit(fit) } }
         .clipped()
         .contentShape(Rectangle())
         .background(SenkoColor.surface)

@@ -69,8 +69,10 @@ struct StyleGalleryView: View {
     }
     static let shellStateNames = ShellState.allCases.map(\.rawValue)
 
-    /// The Studio app shell's component states, each drawn by `StyleGalleryStudioState` under its identifier.
-    enum StudioState: String, CaseIterable {
+    /// The Studio app shell's component states, each drawn by `StyleGalleryStudioState` under its identifier, and the shell's
+    /// own, each behind a button with its identifier (`StyleGalleryStudioShell`): with tools and an open panel, and with
+    /// modes and the stage bar on top.
+    enum StudioState: String, CaseIterable, Identifiable {
         case stripFits = "style-strip-fits"
         case stripScrolls = "style-strip-scrolls"
         case stripAction = "style-strip-action"
@@ -78,6 +80,24 @@ struct StyleGalleryView: View {
         case stripRail = "style-strip-rail"
         case stageBar = "style-stagebar-bar"
         case statusLine = "style-stagebar-status"
+        case compactTools = "style-studio-compact-tools"
+        case compactModes = "style-studio-compact-modes"
+        case foldedTools = "style-studio-folded-tools"
+        case foldedModes = "style-studio-folded-modes"
+        case wideTools = "style-studio-wide-tools"
+        case wideModes = "style-studio-wide-modes"
+        var id: String { rawValue }
+
+        /// The form of a shell state; nil for a component's.
+        var shellForm: StudioForm? {
+            switch self {
+            case .compactTools, .compactModes, .foldedTools, .foldedModes: .compact
+            case .wideTools, .wideModes: .wide
+            default: nil
+            }
+        }
+        var isFolded: Bool { self == .foldedTools || self == .foldedModes }
+        var hasModes: Bool { self == .compactModes || self == .foldedModes || self == .wideModes }
     }
     static let studioStateNames = StudioState.allCases.map(\.rawValue)
 
@@ -202,6 +222,7 @@ struct StyleGalleryView: View {
     @State private var choice = 1
     @State private var showScaffold = false
     @State private var shownShell: ShellState?
+    @State private var shownStudio: StudioState?
     @State private var scaffoldReveal: String?
     @State private var showQuickEdit = false
     @State private var showDialog = false
@@ -368,7 +389,15 @@ struct StyleGalleryView: View {
     }
 
     private func studioState(_ studio: StudioState) -> some View {
-        state(studio.rawValue) { StyleGalleryStudioState(state: studio) }
+        state(studio.rawValue) {
+            if studio.shellForm == nil {
+                StyleGalleryStudioState(state: studio)
+            } else {
+                Button { shownStudio = studio } label: { label("Open", "rectangle.expand.vertical") }
+                    .buttonStyle(.senko(.secondary))
+                    .accessibilityIdentifier(studio.rawValue)
+            }
+        }
     }
 
     private func label(_ title: String, _ symbol: String) -> some View {
@@ -406,6 +435,11 @@ struct StyleGalleryView: View {
         }
         .fullScreenCover(item: $shownShell) { shell in
             StyleGalleryShell(state: shell) { shownShell = nil }
+                .environment(\.colorScheme, scheme)
+                .environment(\.dynamicTypeSize, size)
+        }
+        .fullScreenCover(item: $shownStudio) { studio in
+            StyleGalleryStudioShell(state: studio) { shownStudio = nil }
                 .environment(\.colorScheme, scheme)
                 .environment(\.dynamicTypeSize, size)
         }
@@ -1128,9 +1162,10 @@ struct StyleGalleryView: View {
                 }
             }
         case .SenkoStageBar:
-            section("SenkoStageBar", "SenkoStageBar", caption: "The frame of a studio editor's row; the hairline is on the edge the app names.") {
+            section("SenkoStageBar", "SenkoStageBar", caption: "The frame of a studio editor's row; the hairline is on the edge the app names. Then the Studio app shell.") {
                 studioState(.stageBar)
                 studioState(.statusLine)
+                ForEach(StudioState.allCases.filter { $0.shellForm != nil }) { studioState($0) }
             }
         case .SenkoAskPill:
             section("SenkoAskPill", "SenkoAskPill", caption: "Ask Senko at the end of an editor's tab row.") {
@@ -1224,6 +1259,7 @@ struct StyleGalleryStudioState: View {
                 Spacer(minLength: SenkoSpace.s8)
                 Text(verbatim: "Ln 12, Col 4").monospacedDigit().padding(.trailing, SenkoSpace.s12)
             }.senkoType(.caption).foregroundStyle(SenkoColor.secondary))
+        default: EmptyView()
         }
     }
 
@@ -1240,6 +1276,89 @@ struct StyleGalleryStudioState: View {
         bar.accessibilityElement(children: .contain).accessibilityIdentifier(state.rawValue)
     }
 
+    private func key(_ text: String) -> LocalizedStringKey { LocalizedStringKey(text) }
+}
+
+/// The Studio app shell in one of its states, with placeholder slots, over the whole window: its rail is the window's.
+struct StyleGalleryStudioShell: View {
+    let state: StyleGalleryView.StudioState
+    let close: () -> Void
+    @State private var selected: String?
+
+    private static let tools: [(name: String, symbol: String)] = [
+        ("Move", "arrow.up.and.down.and.arrow.left.and.right"), ("Crop", "crop"), ("Adjust", "slider.horizontal.3"),
+        ("Text", "textformat"), ("Brush", "paintbrush"), ("Shapes", "square.on.circle"), ("Select", "lasso"), ("Layers", "square.3.layers.3d"),
+    ]
+    private static let modes: [(name: String, symbol: String)] = [
+        ("Files", "folder"), ("Code", "chevron.left.forwardslash.chevron.right"), ("Git", "arrow.triangle.branch"), ("Run", "play"),
+    ]
+
+    init(state: StyleGalleryView.StudioState, close: @escaping () -> Void) {
+        self.state = state
+        self.close = close
+        _selected = State(initialValue: state.hasModes ? "Code" : "Adjust")
+    }
+
+    var body: some View {
+        StudioShell(document: ShellDocument(app: state.hasModes ? .code : .photos, name: state.hasModes ? "Notes" : "Beach",
+                                            detail: state.hasModes ? "main" : nil, state: "Saved"),
+                    commands: ShellCommands(close: close, undo: {}, redo: {}, canUndo: true, canRedo: false, ask: {}),
+                    menu: ShellMenu(rename: { _ in }, delete: {}),
+                    ids: ShellIDs(close: id("close"), title: id("title"), undo: id("undo"), redo: id("redo"), ask: id("ask"),
+                                  action: id("action"), menu: id("menu"), keyboard: id("keyboard")),
+                    form: state.shellForm ?? .compact, tools: items, toolsLabel: key(state.hasModes ? "Modes" : "Tools"), toolsID: id("tools"),
+                    panel: panel, stageBarEdge: state.hasModes ? .top : .bottom, sideRailOverride: state.isFolded) {
+            EmptyView()
+        } stage: {
+            slot(state.hasModes ? "Editor" : "Canvas")
+        } stageBar: {
+            SenkoStageBar(line: state.hasModes ? .bottom : .top) { slot(state.hasModes ? "File tabs" : "Stage bar") }
+        } workspace: {
+            if state.hasModes, state.shellForm == .wide { slot("Workspace").frame(height: SenkoControl.hitArea * 3) }
+        } contextBar: {
+            if state.hasModes { SenkoStageBar(.status) { slot("Status line") } }
+        } panelAccessory: {
+            EmptyView()
+        } panelBody: {
+            options
+        } columnFoot: {
+            if !state.hasModes { Image(systemName: "circle.lefthalf.filled").senkoIcon(SenkoIconSize.control).padding(SenkoSpace.s16) }
+        } leadingPane: {
+            EmptyView()
+        } inspector: {
+            if state.hasModes { slot("Ask Senko") } else { options }
+        }
+    }
+
+    private var items: [SenkoToolStrip.Item] {
+        (state.hasModes ? Self.modes : Self.tools).map { item in
+            .init(id: id(item.name.lowercased()), title: key(item.name), symbol: item.symbol, selected: item.name == selected) {
+                selected = item.name == selected && !state.hasModes ? nil : item.name
+            }
+        }
+    }
+
+    private var panel: StudioPanel? {
+        guard !state.hasModes, let selected else { return nil }
+        return StudioPanel(id: id("panel"), title: key(selected), room: .fromStage(limit: SenkoControl.hitArea * 6)) { self.selected = nil }
+    }
+
+    private var options: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s16) {
+            ForEach(["Exposure", "Contrast", "Warmth", "Saturation"], id: \.self) { name in
+                Text(verbatim: name).senkoType(.body).foregroundStyle(SenkoColor.ink)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(SenkoSpace.s16)
+    }
+
+    private func slot(_ name: String) -> some View {
+        Text(verbatim: name).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func id(_ name: String) -> String { "style-studio-" + name }
     private func key(_ text: String) -> LocalizedStringKey { LocalizedStringKey(text) }
 }
 

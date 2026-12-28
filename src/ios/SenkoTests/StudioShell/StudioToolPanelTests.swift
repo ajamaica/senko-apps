@@ -136,6 +136,18 @@ final class StudioToolPanelTests: XCTestCase {
         XCTAssertEqual(state.appearances, 1, "the content keeps its identity")
     }
 
+    /// The height it asks for is the one at which nothing scrolls, whatever height it has.
+    func testThePanelSaysWhatItNeeds() throws {
+        for height in [120, 240] as [CGFloat] {
+            var fit: CGFloat = 0
+            _ = host(panel(height: height, onFit: { fit = $0 }))
+            XCTAssertGreaterThan(fit, 600, "the content's 600 and the header")
+            let fitted = host(panel(height: fit), height: 700)
+            let scroll = try scrollView(in: fitted)
+            XCTAssertEqual(scroll.bounds.height, 600 + SenkoSpace.s8, accuracy: 0.5, "\(height)")
+        }
+    }
+
     func testAnotherToolStartsAtTheTop() throws {
         let state = PanelState()
         let window = host(Changing(state: state, kind: .tool), width: 382)
@@ -161,9 +173,9 @@ final class StudioToolPanelTests: XCTestCase {
 
     /// A panel over 600 points of content, its accessory `accessory` wide.
     private func panel(kind: StudioPanel.Kind = .tool, close: @escaping () -> Void = {}, accessory: CGFloat? = nil,
-                       height: CGFloat = 240) -> some View {
+                       height: CGFloat = 240, onFit: @escaping (CGFloat) -> Void = { _ in }) -> some View {
         StudioToolPanel(panel: StudioPanel(id: "panel", title: "Format", kind: kind, room: .replacesWorkspace, close: close),
-                        height: height) {
+                        height: height, onFit: onFit) {
             if let accessory {
                 Color.clear.frame(width: accessory, height: 32)
                     .accessibilityElement().accessibilityIdentifier("accessory")
@@ -174,8 +186,8 @@ final class StudioToolPanelTests: XCTestCase {
     }
 
     /// `view` at the top of a window, edge to edge.
-    private func host<V: View>(_ view: V, width: CGFloat = 390) -> UIWindow {
-        hosting.host(VStack(spacing: 0) { view; Spacer(minLength: 0) }, width: width, height: 500, safeArea: false)
+    private func host<V: View>(_ view: V, width: CGFloat = 390, height: CGFloat = 500) -> UIWindow {
+        hosting.host(VStack(spacing: 0) { view; Spacer(minLength: 0) }, width: width, height: height, safeArea: false)
     }
 
     private func title(in window: UIWindow) throws -> CGRect {
