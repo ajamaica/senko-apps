@@ -402,11 +402,12 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   folding shows it at rest, and content that arrives later does not replay it. **Token:** `motion.entrance`.
 - **Reduce Motion:** everything is there at once.
 - **iOS:** `@State private var entrance = SenkoEntrance()` in the screen, then `.senkoEntrance(order:, in: entrance)`.
-  **Android:** `val entrance = rememberSenkoEntrance()`, then `Modifier.senkoEntrance(order, entrance)`. Both are helper
-  only.
-- **Used by:** on iOS, the boot reveal (`BootAnimation`) alone: once per launch it brings Home's tiles in
-  `motion.stagger.step` apart, each rising `motion.rise` over `motion.emphasized`. Home therefore has no entrance of
-  its own, which would be a second one on the same tiles. Explore is a list of rows, not cards, and has none.
+  **Android:** `val entrance = rememberSenkoEntrance()`, then `Modifier.senkoEntrance(order, entrance)`. No
+  screen uses either helper.
+- **Boot reveal:** on iOS, `BootAnimation` does not call the helper. It reads two of the tokens and keeps its own
+  timing: at most once per launch it brings Home's tiles in `motion.stagger.step` apart, each rising `motion.rise` over
+  `motion.emphasized`. Home therefore has no entrance of its own, which would be a second one on the same tiles.
+  Explore is a list of rows, not cards, and has none.
 - **Not for:** the composer's entrance (one element with its own timing), or chat messages.
 
 #### Passing note
@@ -449,10 +450,13 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **Caught mid-flight:** a panel that can be caught while it settles starts its settle with no velocity, because a
   spring that carries one jumps when it is interrupted. The drag takes the panel over where it is drawn and stops the
   settle. A release of the History lip's handle or of the editor chat panel is measured from there; the lip's
-  pull-to-close goes by the finger's travel alone. The interrupted-task notice, the video player and the image viewer are not caught:
-  they use the settle for their return only. On iOS keep a `SenkoPanelCatch`, draw the panel with
-  `.senkoPanel(at:catching:place:)`, and call `follow(_:rest:in:_:)` on every change and `end()` on release. A SwiftUI
-  drag reports no end when the system cancels it: add `.senkoDragCancelled(isDragging:catching:settle:)`.
+  pull-to-close goes by the finger's travel alone. The interrupted-task notice, the video player and the image viewer
+  are not caught; each returns on the settle when a pull does not dismiss it. Under the finger, the notice follows a
+  push up and does not move down, the video follows a pull down and resists a push up at `motion.drag.resistance`, and
+  the image follows the finger without resistance, at half its travel sideways. On iOS keep a `SenkoPanelCatch`, draw
+  the panel with `.senkoPanel(at:catching:place:)`, and call `follow(_:rest:in:_:)` on every change and `end()` on
+  release. A SwiftUI drag reports no end when the system cancels it: add
+  `.senkoDragCancelled(isDragging:catching:settle:)`.
 - **At an edge:** a panel is never pulled away from the screen edge it is attached to. Under the finger the History
   lip stops at closed (only the spring's own slight pass goes beyond), and resists above open only as far as its foot
   reaches below the screen; where none of it does, it stops at open. The editor chat panel, pulled shorter than
@@ -2213,7 +2217,8 @@ on-token values included, so write `SenkoIconSize.*`; an iOS
 `ToolbarItemGroup(` or `SenkoToolDock(` under `src/ios/Office/` or `src/ios/Decks/UI/`, outside the shell itself and the
 documents list in `src/ios/Office/UI/`), `circle-press` (iOS: a `Button` whose label holds a `SenkoCircleLabel` and whose
 own style is `.plain`; use `.buttonStyle(.senkoCircle)`, or `SenkoCircleButton`. A style set on a container around the
-button, or a label built by a helper, is not seen), `bad-marker` (a marker that is not valid) and `padding` (off the space scale;
+button or given through a helper, a ternary or a variable, `PlainButtonStyle.plain`, a qualified `SwiftUI.Button`, and a
+label built by a helper are not seen), `bad-marker` (a marker that is not valid) and `padding` (off the space scale;
 report only, with `--report-padding`). The glyph-size rule reads a call across lines to its closing parenthesis; a marker on the
 call's first line or on the size's own line excuses it. The exact patterns are in
 `scripts/style/README.md`; system chrome is never flagged. Content colours are excused by path in

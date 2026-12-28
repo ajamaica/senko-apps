@@ -1008,6 +1008,87 @@ private struct VoiceTranslateTab: View {
 
 // MARK: - Voice notes
 
+/// The saved notes in the Files sheet.
+struct SavedVoiceNotesList: View {
+    @ObservedObject var model: VoiceWorkspaceModel
+    let open: (VoiceNoteArchive) -> Void
+
+    var body: some View {
+        LazyVStack(spacing: SenkoSpace.s0) {
+            ForEach(model.recent) { entry in
+                VStack(spacing: SenkoSpace.s0) {
+                    VoiceNoteRow(
+                        title: entry.title,
+                        preview: entry.preview,
+                        detail: entry.modified.formatted(date: .abbreviated, time: .omitted),
+                        shareURL: entry.url,
+                        canDelete: model.editingAllowed,
+                        onDelete: { model.requestDelete(.archived(entry)) }
+                    ) {
+                        open(entry)
+                    }
+                    Divider().overlay(SenkoColor.line)
+                }
+                .senkoRowTransition()
+            }
+        }
+    }
+}
+
+private struct VoiceNoteRow: View {
+    let title: String
+    let preview: String
+    let detail: String
+    let shareURL: URL?
+    let canDelete: Bool
+    let onDelete: () -> Void
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: SenkoSpace.s8) {
+            Button(action: action) {
+                HStack(spacing: SenkoSpace.s12) {
+                    Image(systemName: "waveform").senkoIcon(SenkoIconSize.large).foregroundStyle(SenkoColor.ember)
+                    VStack(alignment: .leading, spacing: SenkoSpace.s4) {
+                        Text(title).senkoType(.headline).lineLimit(1)
+                        Text(preview).senkoType(.body).foregroundStyle(SenkoColor.secondary).lineLimit(1)
+                        Text(detail).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.vertical, SenkoSpace.s14).contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+            }
+            .buttonStyle(.plain)
+            Menu {
+                actions
+            } label: {
+                SenkoCircleLabel(symbol: "ellipsis")
+            }
+            .buttonStyle(.plain)
+            .disabled(!canDelete && shareURL == nil)
+            .accessibilityLabel(String(localized: "More for \(title)"))
+            .accessibilityIdentifier("voice.note.more")
+        }
+        .contextMenu {
+            actions
+        }
+        .accessibilityActions {
+            if canDelete {
+                Button(role: .destructive, action: onDelete) { Text("Delete") }
+            }
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if let shareURL {
+            ShareLink(item: shareURL) { Label("Share", systemImage: "square.and.arrow.up") }
+            Divider()
+        }
+        Button(role: .destructive, action: onDelete) { Label("Delete", systemImage: "trash") }
+            .disabled(!canDelete)
+    }
+}
+
 struct VoiceNotesTab: View {
     @ObservedObject var model: VoiceWorkspaceModel
     @ObservedObject var input: VoiceInputViewModel
@@ -1050,24 +1131,9 @@ struct VoiceNotesTab: View {
             SenkoSheetScaffold(title: "Files › shared › Voice", close: { browsing = false }) {
                 Text("Open a saved note here. Your current draft stays in Notes.")
                     .senkoType(.body).foregroundStyle(SenkoColor.secondary)
-                LazyVStack(spacing: SenkoSpace.s0) {
-                    ForEach(model.recent) { entry in
-                        VStack(spacing: SenkoSpace.s0) {
-                            noteRow(
-                                title: entry.title,
-                                preview: entry.preview,
-                                detail: entry.modified.formatted(date: .abbreviated, time: .omitted),
-                                shareURL: entry.url,
-                                canDelete: model.editingAllowed,
-                                onDelete: { model.requestDelete(.archived(entry)) }
-                            ) {
-                                browsing = false
-                                model.openNote(entry)
-                            }
-                            Divider().overlay(SenkoColor.line)
-                        }
-                        .senkoRowTransition()
-                    }
+                SavedVoiceNotesList(model: model) { entry in
+                    browsing = false
+                    model.openNote(entry)
                 }
             } footer: { EmptyView() }
             .alert(
@@ -1075,7 +1141,7 @@ struct VoiceNotesTab: View {
                 isPresented: Binding(get: { browsing && model.pendingDeleteNote != nil }, set: { if !$0 { model.pendingDeleteNote = nil } })
             ) {
                 Button("Delete", role: .destructive) {
-                    withSenkoRowChange(reduceMotion: reduceMotion) { model.confirmDeletePendingNote() }
+                    model.confirmDeleteInList(reduceMotion: reduceMotion)
                 }
                 Button("Cancel", role: .cancel) { model.pendingDeleteNote = nil }
             } message: {
@@ -1165,7 +1231,7 @@ struct VoiceNotesTab: View {
             }
             List {
                 if model.hasDraft {
-                    noteRow(
+                    VoiceNoteRow(
                         title: model.meetingTitle.isEmpty ? String(localized: "New note") : model.meetingTitle,
                         preview: model.transcript,
                         detail: String(localized: "Current draft"),
@@ -1188,7 +1254,7 @@ struct VoiceNotesTab: View {
                     }
                 }
                 ForEach(model.recent.prefix(5)) { entry in
-                    noteRow(
+                    VoiceNoteRow(
                         title: entry.title,
                         preview: entry.preview,
                         detail: entry.modified.formatted(date: .abbreviated, time: .omitted),
@@ -1234,52 +1300,6 @@ struct VoiceNotesTab: View {
     private func continueDraft() {
         model.notePage = .review
         model.showingNotes = false
-    }
-
-    @ViewBuilder private func noteRowActions(shareURL: URL?, canDelete: Bool, onDelete: @escaping () -> Void) -> some View {
-        if let shareURL {
-            ShareLink(item: shareURL) { Label("Share", systemImage: "square.and.arrow.up") }
-            Divider()
-        }
-        Button(role: .destructive, action: onDelete) { Label("Delete", systemImage: "trash") }
-            .disabled(!canDelete)
-    }
-
-    @ViewBuilder private func noteRow(title: String, preview: String, detail: String,
-                                      shareURL: URL?, canDelete: Bool,
-                                      onDelete: @escaping () -> Void, action: @escaping () -> Void) -> some View {
-        HStack(spacing: SenkoSpace.s8) {
-            Button(action: action) {
-                HStack(spacing: SenkoSpace.s12) {
-                    Image(systemName: "waveform").senkoIcon(SenkoIconSize.large).foregroundStyle(SenkoColor.ember)
-                    VStack(alignment: .leading, spacing: SenkoSpace.s4) {
-                        Text(title).senkoType(.headline).lineLimit(1)
-                        Text(preview).senkoType(.body).foregroundStyle(SenkoColor.secondary).lineLimit(1)
-                        Text(detail).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.vertical, SenkoSpace.s14).contentShape(Rectangle())
-                .accessibilityElement(children: .combine)
-            }
-            .buttonStyle(.plain)
-            Menu {
-                noteRowActions(shareURL: shareURL, canDelete: canDelete, onDelete: onDelete)
-            } label: {
-                SenkoCircleLabel(symbol: "ellipsis")
-            }
-            .buttonStyle(.plain)
-            .disabled(!canDelete && shareURL == nil)
-            .accessibilityLabel(String(localized: "More for \(title)"))
-            .accessibilityIdentifier("voice.note.more")
-        }
-        .contextMenu {
-            noteRowActions(shareURL: shareURL, canDelete: canDelete, onDelete: onDelete)
-        }
-        .accessibilityActions {
-            if canDelete {
-                Button(role: .destructive, action: onDelete) { Text("Delete") }
-            }
-        }
     }
 
     private func title(compact: Bool) -> some View {
@@ -1689,6 +1709,8 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
         var playAudio: ((Data) async throws -> Void)? = nil
     }
     private let io: IO?
+    /// Nil for the shared Voice folder.
+    private let archive: URL?
     private let synthesizer = AVSpeechSynthesizer()
     private var chat: AIChatViewModel?
     private var pendingAssistantTurn: UUID?
@@ -1736,9 +1758,10 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
         }
     }
 
-    init(mode: VoiceWorkspaceMode, io: IO? = nil) {
+    init(mode: VoiceWorkspaceMode, io: IO? = nil, archive: URL? = nil) {
         self.mode = mode
         self.io = io
+        self.archive = archive
         let defaults = UserDefaults.standard
         let first = (mode == .translate ? defaults.string(forKey: Self.firstKey) : nil) ?? VoiceLanguages.lastUsed
         firstLanguage = first
@@ -2338,7 +2361,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
     // MARK: Meeting
 
     private var archiveDirectory: URL {
-        AIChatViewModel.senkoSharedPersistentDir.appendingPathComponent("Voice")
+        archive ?? AIChatViewModel.senkoSharedPersistentDir.appendingPathComponent("Voice")
     }
 
     func showLibrary() {
@@ -2446,7 +2469,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
         guard let data = try? Data(contentsOf: draftURL), let draft = try? JSONDecoder().decode(Draft.self, from: data) else { return }
         meetingID = draft.id; meetingTitle = draft.title; transcript = draft.transcript; notes = draft.notes
         input.setTranscript(transcript)
-        let url = AIChatViewModel.senkoSharedPersistentDir.appendingPathComponent("Voice/meeting-\(meetingID).md")
+        let url = archiveDirectory.appendingPathComponent("meeting-\(meetingID).md")
         if FileManager.default.fileExists(atPath: url.path) { savedURL = url }
     }
     func newMeeting() {
@@ -2488,6 +2511,11 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
         }
     }
 
+    /// Confirmed from the saved notes' list: the notes after it close up.
+    func confirmDeleteInList(reduceMotion: Bool) {
+        withSenkoRowChange(reduceMotion: reduceMotion) { confirmDeletePendingNote() }
+    }
+
     func deleteNote(_ entry: VoiceNoteArchive) {
         guard editingAllowed else { return }
         do {
@@ -2526,7 +2554,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
     }
 
     private func saveMeeting() throws {
-        let directory = AIChatViewModel.senkoSharedPersistentDir.appendingPathComponent("Voice")
+        let directory = archiveDirectory
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent("meeting-\(meetingID).md")
         let title = meetingTitle.isEmpty ? String(localized: "Meeting notes") : meetingTitle

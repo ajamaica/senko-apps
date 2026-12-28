@@ -238,6 +238,11 @@ private struct EditorChatPanelBody: View {
                 if EditorChatEditKeyboard.dismissesOnEdit(shortOfRoom: shortOfRoom, draft: vm.inputText) { focus = false }
                 move(to: .collapsed)
             }
+            .onChange(of: placement) { _, _ in
+                // A rotation or an unfold can take the sheet away mid-drag, and then no end or cancel is reported.
+                dragHeight = nil
+                catching.end()
+            }
             .sheet(isPresented: $choosingModel) {
                 NavigationStack {
                     SessionModelPicker(sessionId: vm.sessionId) { await vm.ensureSessionReturningId() }

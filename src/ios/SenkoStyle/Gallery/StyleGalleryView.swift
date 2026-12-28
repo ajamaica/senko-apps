@@ -1329,6 +1329,7 @@ private struct RevealSample: View {
             Button { isOpen.toggle() } label: {
                 HStack(spacing: SenkoSpace.s8) {
                     SenkoDisclosureChevron(isOpen: isOpen)
+                    SenkoDisclosureChevron(isOpen: isOpen, size: SenkoIconSize.small)
                     Text(verbatim: "Steps").senkoType(.body).foregroundStyle(SenkoColor.ink)
                     Spacer(minLength: SenkoSpace.s0)
                 }

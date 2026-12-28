@@ -38,7 +38,7 @@ final class DraggedPanelTests: XCTestCase {
         XCTAssertTrue(opens(1, -80, 0))
     }
 
-    /// Every case answers as the rule the lip had before: nearer to open than to closed after 0.2 s more.
+    /// The lip opens when, carried on for 0.2 s at its release speed, it would be nearer to open than to closed.
     func testTheLipKeepsItsReleaseRule() {
         for travel in [CGFloat(1), 480, 600, 713] {
             for progress in [CGFloat(0), 1] {
@@ -182,6 +182,7 @@ final class DraggedPanelTests: XCTestCase {
         let caught = try moving(panel, from: -300, SenkoMotion.settle)
         panel.drag(0)
         wait(0.1)
+        XCTAssertFalse(panel.frames.isEmpty)
         for frame in panel.frames { XCTAssertEqual(frame, caught, accuracy: 1, "\(panel.frames)") }
     }
 

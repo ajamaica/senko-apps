@@ -51,11 +51,14 @@ final class CopyConfirmationSiteTests: XCTestCase {
         let window = host(FullErrorSheet(text: "Request failed"), confirming: duration)
         let firstTap = Date()
         copy("Copy", in: window)
+        XCTAssertEqual(UIPasteboard.general.string, "Request failed")
+        UIPasteboard.general.items = []
         screen.settle(window, 1.8)
         let secondTap = Date()
+        // Too close to the end of the first confirmation, the second tap would find "Copy" or rightly start another.
+        try XCTSkipIf(secondTap.timeIntervalSince(firstTap) >= duration - 0.5, "the host is too slow to tap twice in time")
         screen.activate("Copied", in: window, settle: 0.05)
-        // A host slow enough to end the first confirmation before the second tap would rightly start another.
-        try XCTSkipIf(Date().timeIntervalSince(firstTap) >= duration, "the host is too slow to tap twice in time")
+        XCTAssertEqual(UIPasteboard.general.string, "Request failed", "the second tap copies again")
         XCTAssertEqual(screen.nodes(in: window).filter { $0.label == "Copied" }.count, 1)
         wait(window, upTo: 15) { screen.node("Copy", in: window) != nil }
         XCTAssertNotNil(screen.node("Copy", in: window))
@@ -86,8 +89,13 @@ final class CopyConfirmationSiteTests: XCTestCase {
     }
 
     func testInviteLinkCopyConfirms() {
-        let defaults = UserDefaults(suiteName: "copy-confirmation-\(UUID().uuidString)")!
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("copy-confirmation-\(UUID().uuidString)")
+        let suite = "copy-confirmation-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(suite)
+        addTeardownBlock {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: folder)
+        }
         let store = PeopleChatStore(service: PeopleChatFixture(), senko: nil, defaults: defaults, filesFolder: folder)
         let window = host(PeopleChatInviteSheet(chatID: PeopleChatFixture.tripID, store: store))
         copy("Copy link", in: window)
