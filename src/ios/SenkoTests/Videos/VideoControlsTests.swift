@@ -297,7 +297,7 @@ final class VideoControlsTests: XCTestCase {
         let standard = VideosLayout.compactMonitorHeight(width: 402, height: 560)
         let large = VideosLayout.compactMonitorHeight(width: 402, height: 560, textScale: 1.35)
         XCTAssertLessThan(large, standard)
-        XCTAssertGreaterThanOrEqual(560 - large - VideosLayout.viewerBarHeight - 24, VideosLayout.compactTimelineMin(textScale: 1.35) - 0.01)
+        XCTAssertGreaterThanOrEqual(560 - large - VideosLayout.viewerBarHeight, VideosLayout.compactTimelineMin(textScale: 1.35) - 0.01)
     }
 
     /// Every Videos button carries an icon: a string-titled Button names a `systemImage`, and a closure-labelled one draws an

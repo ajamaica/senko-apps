@@ -34,21 +34,14 @@ enum VideoShareFormat: String, CaseIterable, Identifiable {
     var testID: String { "videos.share.\(rawValue)" }
 }
 
-/// The Videos editor's chrome rules, pure so they are unit-tested (the header itself is `EditorHeaderRules`).
+/// The Videos editor's chrome rules, pure so they are unit-tested.
 enum VideosChrome {
-    /// The header capsule's items, in order (Ask Senko joins in V5). Redo folds into ⋯ below
-    /// `EditorHeaderRules.redoMinWidth(itemCount:)`; Share never folds.
-    static let headerItems: [EditorHeaderItem] = [.undo, .redo, .ask, .share, .more]
-    /// Wide shows Ask Senko as an "Ask Senko" pill from this bar width up; narrower (a fold with the wide seam) the mark.
-    static let askPillMinWidth: CGFloat = 600
-    static func showsAskPill(wide: Bool, headerWidth: CGFloat) -> Bool { wide && headerWidth >= askPillMinWidth }
     /// How long "Updated by Senko" stays before it dismisses itself.
     static let senkoBannerSeconds: Double = 6
 
-    /// The title row's detail: `0:12 · 1920 × 1080 · 30 fps` (hours appear from an hour up; 29.97 keeps its decimals).
-    static func titleDetail(frames: Int64, rateNum: Int64, rateDen: Int64, width: Int64, height: Int64) -> String {
-        let duration = durationText(frames: frames, rateNum: rateNum, rateDen: rateDen)
-        return "\(duration) · \(width) × \(height) · \(frameRateText(num: rateNum, den: rateDen))"
+    /// The sequence's frame and rate, `1920 × 1080 · 30 fps` (29.97 keeps its decimals).
+    static func formatText(width: Int64, height: Int64, rateNum: Int64, rateDen: Int64) -> String {
+        "\(width) × \(height) · \(frameRateText(num: rateNum, den: rateDen))"
     }
 
     /// `30 fps`, `29.97 fps`: whole rates without decimals, others to at most three.
@@ -64,7 +57,7 @@ enum VideosChrome {
         return AppLocalized("\(rate) fps")
     }
 
-    /// The sequence's length, `0:12` (`1:02:05` from an hour up): the title row's detail when the full one doesn't fit.
+    /// The sequence's length, `0:12` (`1:02:05` from an hour up).
     static func durationText(frames: Int64, rateNum: Int64, rateDen: Int64) -> String {
         let seconds = max(0, frames) * max(1, rateDen) / max(1, rateNum)
         return seconds >= 3_600
@@ -82,17 +75,18 @@ enum VideosChrome {
         return title.isEmpty ? nil : title
     }
 
+    /// A copy's title: "‹title› copy", within the same limit as a rename.
+    static func copyTitle(_ title: String) -> String {
+        let suffix = " copy"
+        var base = title
+        while base.unicodeScalars.count + suffix.unicodeScalars.count > EditorHeaderRules.titleLimit { base.removeLast() }
+        return base.trimmingCharacters(in: .whitespacesAndNewlines) + suffix
+    }
+
     /// Commands that never change the picture or the project: the playhead and the selection.
     static let pictureNeutral: Set<String> = ["playhead.set", "playhead.step", "timeline.select", "project.select"]
     /// Whether command `id` changes the project (the title row says "Editing…" while it runs): not a playhead move or a selection.
     static func commandEdits(_ id: String) -> Bool { !pictureNeutral.contains(id) }
-
-    /// Tool strip and rail: ink icons and labels, ember only for the selected tool (over a 12 % ember fill);
-    /// unavailable tools dim to the secondary ink.
-    static func toolTint(selected: Bool, enabled: Bool) -> Color {
-        guard enabled else { return SenkoColor.secondary.opacity(0.45) }
-        return selected ? SenkoColor.ember : SenkoColor.ink
-    }
 
     /// The pixel under `tap` on a monitor `view` big that shows an `image`-sized picture scaled to fit and centred; nil
     /// outside the picture (the black surround).

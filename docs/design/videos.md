@@ -284,7 +284,10 @@ pushed page, a typing session, the eyedropper and the inspector tab:
 
 ## Chrome (V2)
 
-The editor header follows Photos on both platforms:
+On iOS the editor is on the studio app shell ([senko-style.md](senko-style.md), "Studio app shell"): the shell draws the
+bar, the title and its Project menu (which has what Share and ⋯ had, but for Audio mixer and Editing tools, the strip's
+Audio and Tools), the tool strip, column and rail. `VideosShell.swift` says what goes in them. A form's sheet closes when
+the title opens the menu. Android has the editor's own header until it moves too:
 
 - **Leading:** an ember **Done** (`videos.editor.done`). It shows the checkmark
   and the "Done" label when `EditorHeaderRules.doneShowsLabel` says the label

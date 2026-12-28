@@ -47,32 +47,37 @@ final class VideosUITests: XCTestCase {
         snap(app, "ready-band")
     }
 
-    /// V2 header on a 402pt phone: an icon-only Close button, the capsule's Undo, Redo, Share and ⋯, and the title row.
+    /// The shell's bar on a phone: an icon-only Close button, Undo, Redo and Ask Senko, and the title, whose Project menu has
+    /// Share, the length and the format.
     @MainActor
-    func testHeaderShowsCloseShareAndMore() {
+    func testBarShowsCloseAndTheTitlesMenu() {
         continueAfterFailure = false
         let app = launch(slow: false)
         XCTAssertTrue(app.buttons["videos.transport.play"].waitForExistence(timeout: 30))
-        for id in ["videos.editor.done", "videos.undo", "videos.redo", "videos.share", "videos.more", "videos.editor.title"] {
+        for id in ["videos.editor.done", "videos.undo", "videos.redo", "videos.ask", "videos.editor.title"] {
             XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 5), id)
         }
-        XCTAssertTrue(app.buttons["videos.share"].isEnabled)
         XCTAssertEqual(app.buttons["videos.editor.done"].label, "Close")
         XCTAssertEqual(app.buttons["videos.editor.done"].staticTexts.count, 0)
         XCTAssertTrue(app.buttons["videos.editor.done"].isHittable)
         XCTAssertLessThanOrEqual(app.buttons["videos.editor.done"].frame.width, app.buttons["videos.editor.done"].frame.height + 1,
                                 "Close has no extra horizontal padding")
-        let state = app.staticTexts["videos.editor.saveState"]
-        XCTAssertTrue(waitFor { state.exists && state.label == "Saved" }, "save state \(state.label)")
-        // The detail shows whole (beside the title, or on a second line), not just in the accessibility label.
-        let detail = app.staticTexts["videos.editor.detail"]
-        XCTAssertEqual(detail.label, "0:06 · 1280 × 720 · 24 fps")
-        XCTAssertTrue(app.staticTexts["0:06 · 1280 × 720 · 24 fps"].exists)
-        XCTAssertGreaterThan(detail.frame.width, 150, "the detail isn't cut to the duration")
+        let title = app.buttons["videos.editor.title"]
+        XCTAssertTrue(waitFor { title.label == "Transport fixture, Saved" }, "title \(title.label)")
         for tool in ["media", "clip", "split", "effects", "audio", "tools"] {
             XCTAssertTrue(app.buttons["videos.tool.\(tool)"].exists, tool)
         }
         snap(app, "header")
+        openProjectMenu(app)
+        XCTAssertTrue(app.buttons["videos.projectMenu.share"].isEnabled)
+        snap(app, "project-menu")
+        let info = projectMenuRow("videos.projectMenu.info", in: app)
+        info.tap()
+        XCTAssertTrue(waitFor(5) { info.value as? String == "Expanded" })
+        for line in ["0:06", "1280 × 720 · 24 fps"] {
+            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", line)).firstMatch.exists, line)
+        }
+        closeProjectMenu(app)
     }
 
     /// A 375pt phone with "Updated by Senko" up: the notice floats over the monitor and the first clip is inside the
@@ -118,32 +123,28 @@ final class VideosUITests: XCTestCase {
         snap(app, "short-667")
     }
 
-    /// Tap the title, rename in the sheet: the title row shows the new name, saved.
+    /// Tap the title, rename in the Project menu's name field: the bar shows the new name, saved.
     @MainActor
     func testRenameFromTitle() {
         continueAfterFailure = false
         let app = launch(slow: false)
         let title = app.buttons["videos.editor.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 30))
-        XCTAssertTrue(waitFor { title.isEnabled && title.label == "Transport fixture" }, "title \(title.label)")
-        title.tap()
-        let field = app.textFields["videos.rename.field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["videos.rename.cancel"].exists, "Cancel has Android's id")
+        XCTAssertTrue(waitFor { title.isEnabled && title.label == "Transport fixture, Saved" }, "title \(title.label)")
+        openProjectMenu(app)
+        let field = app.textFields["videos.projectMenu.name"]
         XCTAssertEqual(field.value as? String, "Transport fixture")
         field.tap()
-        field.typeText(" 2")
-        app.buttons["videos.rename.confirm"].tap()
-        XCTAssertTrue(waitFor { title.label == "Transport fixture 2" }, "title \(title.label)")
-        XCTAssertTrue(waitFor { app.staticTexts["videos.editor.saveState"].label == "Saved" })
+        field.typeText(" 2\n")
+        closeProjectMenu(app)
+        XCTAssertTrue(waitFor { title.label == "Transport fixture 2, Saved" }, "title \(title.label)")
         XCTAssertTrue(app.buttons["videos.undo"].isEnabled, "a rename is undoable")
         snap(app, "renamed")
     }
 
-    /// Screenshot tour (runs only with `VIDEOS_UI_SHOTS`): header and title row, the Share menu, the ⋯ menu and the
-    /// "Updated by Senko" banner. `VIDEOS_TOUR_LANG` (en/de), `VIDEOS_TOUR_WIDTH` (points; `-videosDebugEditorWidth`),
-    /// `VIDEOS_TOUR_NAME` (file prefix), `VIDEOS_TOUR_ORIENTATION` (landscape/portrait). Menus are opened and closed by
-    /// coordinate taps and captured with XCUIScreen (no queries while a SwiftUI Menu is open).
+    /// Screenshot tour (runs only with `VIDEOS_UI_SHOTS`): the bar, the Project menu and the "Updated by Senko"
+    /// banner. `VIDEOS_TOUR_LANG` (en/de), `VIDEOS_TOUR_WIDTH` (points; `-videosDebugEditorWidth`),
+    /// `VIDEOS_TOUR_NAME` (file prefix), `VIDEOS_TOUR_ORIENTATION` (landscape/portrait).
     @MainActor
     func testChromeTour() throws {
         let env = ProcessInfo.processInfo.environment
@@ -157,26 +158,18 @@ final class VideosUITests: XCTestCase {
         var extra = ["-videosUITestSenkoUpdate", "YES"]
         if let width = env["VIDEOS_TOUR_WIDTH"] { extra += ["-videosDebugEditorWidth", width] }
         let app = launch(slow: false, language: lang, extra: extra)
-        let share = app.buttons["videos.share"], more = app.buttons["videos.more"]
-        XCTAssertTrue(share.waitForExistence(timeout: 30))
-        XCTAssertTrue(waitFor { share.isEnabled })
+        let title = app.buttons["videos.editor.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 30))
+        XCTAssertTrue(waitFor { title.isEnabled })
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         shot("\(name)-header")
         if let folder = Self.shots {
             try? app.debugDescription.write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name)-tree.txt"), atomically: true, encoding: .utf8)
         }
-        let shareCenter = share.frame.center, moreCenter = more.frame.center
-        let away = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0)).withOffset(CGVector(dx: 30, dy: app.frame.height * 0.6))
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: shareCenter.x, dy: shareCenter.y)).tap()
-        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        shot("\(name)-share")
-        away.tap()
+        openProjectMenu(app)
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: moreCenter.x, dy: moreCenter.y)).tap()
-        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        shot("\(name)-more")
-        away.tap()
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        shot("\(name)-menu")
+        closeProjectMenu(app)
         XCTAssertTrue(app.descendants(matching: .any)["videos.editor.senkoBanner"].exists, "the seam holds the banner")
     }
 
@@ -459,8 +452,8 @@ final class VideosUITests: XCTestCase {
                       "one Undo moves the vertex back (the mask stays): \(vertices[0].frame.midY), was \(before.midY)")
     }
 
-    /// Mask controls leaves the editor's header reachable (the mask is edited on the preview above the sheet): Share and
-    /// More wait for the form, and Done closes the form with the project, with no error.
+    /// Mask controls leaves the editor's bar reachable (the mask is edited on the preview above the sheet): Close closes the
+    /// form with the project, with no error.
     @MainActor
     func testDoneClosesMaskControls() {
         continueAfterFailure = false
@@ -468,14 +461,30 @@ final class VideosUITests: XCTestCase {
         let any = app.descendants(matching: .any)
         let header = any["videos.panel.header"]
         XCTAssertTrue(any["videos.preview.mask.vertex.0"].waitForExistence(timeout: 30), "the mask shows on the preview")
-        XCTAssertFalse(app.buttons["videos.share"].isEnabled, "Share waits for the form")
-        XCTAssertFalse(app.buttons["videos.more"].isEnabled, "More waits for the form")
         app.buttons["videos.editor.done"].tap()
         XCTAssertTrue(waitFor(10) { !header.exists }, "Done closes the form")
         XCTAssertTrue(app.buttons["videos.add"].waitForExistence(timeout: 10), "back in the library")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         XCTAssertFalse(app.alerts.firstMatch.exists, "no error")
         XCTAssertFalse(header.exists)
+    }
+
+    /// The bar's title over Mask controls: the form goes first, so the Project menu's Share never runs under it, and a menu row
+    /// then opens in its place.
+    @MainActor
+    func testProjectMenuTakesTheFormsPlace() {
+        continueAfterFailure = false
+        let app = launch(slow: false, extra: ["-videosUITestOpen", "masks.set"])
+        let any = app.descendants(matching: .any), header = any["videos.panel.header"]
+        XCTAssertTrue(any["videos.preview.mask.vertex.0"].waitForExistence(timeout: 30), "the mask shows on the preview")
+        openProjectMenu(app)
+        XCTAssertFalse(header.exists, "the form has gone")
+        XCTAssertTrue(app.buttons["videos.projectMenu.share"].isEnabled)
+        projectMenuRow("videos.menu.settings", in: app).tap()
+        XCTAssertTrue(header.waitForExistence(timeout: 10), "Project settings")
+        XCTAssertFalse(app.textFields["videos.projectMenu.name"].exists)
+        XCTAssertFalse(any["videos.preview.mask.vertex.0"].exists)
+        XCTAssertFalse(app.alerts.firstMatch.exists, "no error")
     }
 
     /// Effect controls of an effect with a point (Spherize's centre): a crosshair on the preview, the X/Y sliders in a
@@ -934,16 +943,18 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(waitFor(10) { mattes.count == 1 }, "one Undo: \(mattes.count)")
     }
 
-    /// "+ Media" stays on the timeline's toolbar once the timeline has clips (the fixture's), with no empty slot; the dashed
-    /// "+" after the first video track's last clip moves the playhead to the sequence's end and opens Media.
+    /// Wide's "+ Media" stays on the timeline's toolbar once the timeline has clips (the fixture's); a phone has the strip's
+    /// Media instead. There is no empty slot; the dashed "+" after the first video track's last clip moves the playhead to the sequence's end and opens Media.
     @MainActor
     func testAddMediaPillPresentAfterFirstClip() {
         continueAfterFailure = false
         let app = launchPaused()
-        let pill = app.buttons["videos.timeline.addMedia"]
-        XCTAssertTrue(pill.waitForExistence(timeout: 10), "+ Media on the toolbar")
+        let wide = isWide(app)
+        let pill = app.buttons[wide ? "videos.timeline.addMedia" : "videos.tool.media"]
+        XCTAssertTrue(pill.waitForExistence(timeout: 10), "Media in reach")
         XCTAssertTrue(pill.isHittable)
-        XCTAssertEqual(pill.label, "Add media")
+        XCTAssertEqual(pill.label, wide ? "Add media" : "Media")
+        XCTAssertEqual(app.buttons["videos.timeline.addMedia"].exists, wide, "one place for it")
         XCTAssertGreaterThanOrEqual(pill.frame.height, 44)
         XCTAssertFalse(app.buttons["videos.timeline.addSlot"].exists, "no empty slot once there are clips")
         for id in ["videos.timeline.zoomOut", "videos.timeline.fit", "videos.timeline.zoomIn", "videos.timeline.ripple"] {
@@ -962,12 +973,12 @@ final class VideosUITests: XCTestCase {
         let mediaTab = app.buttons["videos.inspector.tab.media"]
         XCTAssertTrue(waitFor(10) { mediaTab.exists ? mediaTab.isSelected : app.buttons["videos.media.photos"].exists }, "Media opens")
         snap(app, "t4-add-end-media")
-        // Pill: Media opens the same way.
+        // The strip's Media opens the same panel.
         if !mediaTab.exists {
             app.buttons["videos.panel.close"].tap()
             XCTAssertTrue(waitFor(10) { !app.buttons["videos.media.photos"].exists })
             pill.tap()
-            XCTAssertTrue(app.buttons["videos.media.photos"].waitForExistence(timeout: 10), "+ Media opens Media")
+            XCTAssertTrue(app.buttons["videos.media.photos"].waitForExistence(timeout: 10), "Media opens")
         }
     }
 
@@ -1390,7 +1401,7 @@ final class VideosUITests: XCTestCase {
         snap(app, "t5-phone-clip-sheet")
     }
 
-    /// Wide: the Media tool gives way to the inspector's Media tab; History is a tab, not a ⋯ item.
+    /// Wide: the Media tool gives way to the inspector's Media tab; History is a tab, not a row of the Project menu.
     @MainActor
     func testWideHasNoMediaTool() {
         continueAfterFailure = false
@@ -1730,7 +1741,33 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(waitFor(10) { project.isEnabled })
         project.tap()
         XCTAssertTrue(app.buttons["videos.transport.play"].waitForExistence(timeout: 30))
-        XCTAssertTrue(waitFor(15) { app.buttons["videos.more"].isEnabled })
+        XCTAssertTrue(waitFor(15) { app.buttons["videos.tool.tools"].isEnabled })
+    }
+
+    /// The bar's title opens the Project menu.
+    @MainActor
+    private func openProjectMenu(_ app: XCUIApplication, line: UInt = #line) {
+        let title = app.buttons["videos.editor.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), line: line)
+        title.tap()
+        XCTAssertTrue(app.textFields["videos.projectMenu.name"].waitForExistence(timeout: 5), "the Project menu opens", line: line)
+    }
+
+    /// The open Project menu's row or tile `id`, scrolled into reach.
+    @MainActor
+    private func projectMenuRow(_ id: String, in app: XCUIApplication, line: UInt = #line) -> XCUIElement {
+        let row = app.buttons[id]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), id, line: line)
+        for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        return row
+    }
+
+    @MainActor
+    private func closeProjectMenu(_ app: XCUIApplication, line: UInt = #line) {
+        let close = app.buttons["videos.projectMenu.close"]
+        // Wide: a popover, which a tap outside closes.
+        if close.exists { close.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap() }
+        XCTAssertTrue(app.textFields["videos.projectMenu.name"].waitForNonExistence(timeout: 5), line: line)
     }
 
     /// Rows by id among any elements: the current one is a selected row, not a button.
@@ -1740,11 +1777,9 @@ final class VideosUITests: XCTestCase {
 
     @MainActor
     private func openHistory(_ app: XCUIApplication) {
-        let more = app.buttons["videos.more"]
-        XCTAssertTrue(waitFor(15) { more.isEnabled })
-        more.tap()
-        let item = app.buttons["videos.menu.history"]
-        XCTAssertTrue(item.waitForExistence(timeout: 5)); item.tap()
+        XCTAssertTrue(waitFor(15) { app.buttons["videos.tool.tools"].isEnabled }, "no work is running")
+        openProjectMenu(app)
+        projectMenuRow("videos.menu.history", in: app).tap()
         XCTAssertTrue(historyRow(app, 0).waitForExistence(timeout: 5))
     }
 
@@ -1884,12 +1919,11 @@ final class VideosUITests: XCTestCase {
         snap(app, "v4-tabletop-form")
     }
 
-    /// Tabletop: History (⋯ › History) opens as a sheet no taller than the flat half (V4 final review M3), its top 8 below
+    /// Tabletop: History (the Project menu's) opens as a sheet no taller than the flat half (V4 final review M3), its top 8 below
     /// the crease and the whole monitor above it.
     @MainActor
     func testTabletopHistorySheetStaysBelowCrease() {
         continueAfterFailure = false
-        // ⋯ folds into the Duo outer display's system column in tabletop: the seam opens History.
         let (app, crease) = launchTabletop(["-videosUITestOpen", "history"])
         XCTAssertTrue(historyRow(app, 0).waitForExistence(timeout: 10), "History opens")
         let any = app.descendants(matching: .any), sheet = any["videos.debug.historySheet"]
@@ -2002,26 +2036,26 @@ final class VideosUITests: XCTestCase {
         return Int(match.1) ?? -1
     }
 
-    /// Whether `typeKey` reaches the app at all, probed where the key host cannot interfere: the rename sheet's plain
-    /// field (a sheet is presented, so the host waits and never takes the keys; its text is cancelled afterwards). On the
+    /// Whether `typeKey` reaches the app at all, probed where the key host cannot interfere: the Project menu's name
+    /// field (a sheet is presented, so the host waits and never takes the keys; what was typed is deleted afterwards). On the
     /// iPhone Duo simulator (Xcode 27.1, headless) XCTest's hardware key events reach the app process but no responder,
     /// not even this field, so the key tests skip there; wherever keys arrive they run in full and a host bug fails them.
     @MainActor
     private func requireHardwareKeys(_ app: XCUIApplication) throws {
-        let title = app.buttons["videos.editor.title"]
-        XCTAssertTrue(waitFor { title.exists && title.isEnabled })
-        title.tap()
-        let field = app.textFields["videos.rename.field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "the rename sheet's field")
+        openProjectMenu(app)
+        let field = app.textFields["videos.projectMenu.name"]
         field.tap()
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         let before = field.value as? String ?? ""
         field.typeKey("x", modifierFlags: [])
         let reached = waitFor(3) { (field.value as? String ?? "") != before }
-        app.buttons["videos.rename.cancel"].tap()
-        XCTAssertTrue(waitFor(10) { !field.exists }, "the rename sheet closes")
+        if reached {
+            field.typeKey(.delete, modifierFlags: [])
+            XCTAssertTrue(waitFor(3) { (field.value as? String ?? "") == before }, "the name is as it was")
+        }
+        closeProjectMenu(app)
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        if !reached { throw XCTSkip("typeKey reaches no responder on this simulator (the rename field stayed \"\(before)\")") }
+        if !reached { throw XCTSkip("typeKey reaches no responder on this simulator (the name field stayed \"\(before)\")") }
     }
 
     @MainActor
@@ -2137,12 +2171,12 @@ final class VideosUITests: XCTestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "videos.timeline.transition."))
     }
 
-    /// The header's Ask Senko opens the chat panel.
+    /// The bar's Ask Senko opens the chat panel.
     @MainActor
     @discardableResult
     private func openAskFromHeader(_ app: XCUIApplication) -> XCUIElement {
         let open = app.buttons["videos.ask"]
-        XCTAssertTrue(open.waitForExistence(timeout: 10), "Ask Senko is in the header")
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "Ask Senko is in the bar")
         XCTAssertTrue(waitFor(10) { open.isEnabled && open.isHittable })
         XCTAssertEqual(open.label, "Ask Senko")
         open.tap()
@@ -2188,7 +2222,7 @@ final class VideosUITests: XCTestCase {
         if checksHead { XCTAssertTrue(head.isHittable, "\(when): the playhead in reach: \(head.frame) panel \(panel.frame)") }
     }
 
-    /// History's labels in order (⋯ › History on a phone; the inspector's History tab on wide), then the sheet closes.
+    /// History's labels in order (the Project menu › History on a phone; the inspector's History tab on wide), then the sheet closes.
     @MainActor
     private func historyLabels(_ app: XCUIApplication) -> [String] {
         openHistory(app)
@@ -2201,7 +2235,7 @@ final class VideosUITests: XCTestCase {
         return labels
     }
 
-    /// The header's mark opens the chat panel at half (nothing selected: no chip). "Add a fade" → Send: the panel
+    /// The bar's mark opens the chat panel at half (nothing selected: no chip). "Add a fade" → Send: the panel
     /// collapses while Senko edits and Done stays usable; the fade is one History step ("Senko edit"); the panel's Undo
     /// takes it back. Closed and reopened, the panel shows the earlier messages.
     @MainActor
@@ -2455,7 +2489,6 @@ final class VideosUITests: XCTestCase {
     @MainActor
     func testAskPanelOnTabletop() {
         continueAfterFailure = false
-        // The Duo's tabletop bar folds its capsule into the system's overflow column: the seam opens the panel.
         let (app, crease) = launchTabletop(["-videosAskFake", "YES", "-videosUITestNoSelection", "YES", "-videosUITestOpen", "ask"])
         let panel = askElement(app, "videos.ask.panel")
         XCTAssertTrue(panel.waitForExistence(timeout: 15), "the panel opens")
@@ -2520,8 +2553,6 @@ final class VideosUITests: XCTestCase {
     @MainActor
     func testPanelSurvivesLayoutSwitch() {
         continueAfterFailure = false
-        // A folded Duo with the wide seam folds the bar's capsule into the system's overflow column, so the seam opens the
-        // panel; a real wide window shows the header's "Ask Senko" pill.
         let app = launchWide(["-videosAskFake", "YES", "-videosUITestLayoutToggle", "YES", "-videosUITestOpen", "ask"])
         let panel = askElement(app, "videos.ask.panel")
         XCTAssertTrue(panel.waitForExistence(timeout: 15), "the panel opens")

@@ -27,7 +27,7 @@ final class ShellKeyboardClusterView: UIView {
             switch tool {
             case .ask:
                 Self.button(ids.keyboard + ".ask", AppLocalized("Ask Senko"), SenkoMark.uiImage(size: .control), tint: SenkoColor.ember,
-                            action: commands.ask)
+                            enabled: commands.canAsk, action: commands.ask)
             case .undo:
                 Self.button(ids.keyboard + ".undo", AppLocalized("Undo"), UIImage(systemName: "arrow.uturn.backward"),
                             enabled: commands.canUndo, action: commands.undo)

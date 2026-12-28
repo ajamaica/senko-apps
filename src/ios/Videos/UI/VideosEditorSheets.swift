@@ -95,17 +95,19 @@ extension VideosEditor {
             }
         }
     }
-    var presentedSheet: Binding<VideoSheet?> {
+    /// The sheet that is open, or waits for the shell's menu to go.
+    var wantedSheet: VideoSheet? {
         let mode = model.layoutMode
         func sheet(_ host: VideoInspectorRules.Host) -> Bool { VideoInspectorRules.isSheet(host, mode: mode) }
-        return Binding(get: {
-            if tools, sheet(.tools) { return .tools }
-            if history, sheet(.history) { return .history }
-            if let command = model.selectedCommand, sheet(.command) { return .command(command) }
-            if let url = model.sharing { return .share(url) }
-            if let panel, sheet(.panel) { return .panel(panel) }
-            return nil
-        }, set: {
+        if tools, sheet(.tools) { return .tools }
+        if history, sheet(.history) { return .history }
+        if let command = model.selectedCommand, sheet(.command) { return .command(command) }
+        if let url = model.sharing { return .share(url) }
+        if let panel, sheet(.panel) { return .panel(panel) }
+        return nil
+    }
+    private var presentedSheet: Binding<VideoSheet?> {
+        Binding(get: { menuGone ? wantedSheet : nil }, set: {
             guard $0 == nil else { return }
             // Wide shows only Share as a sheet: the inline forms, tools and panels stay as they are. The mode is read
             // now, not when the binding was made: the sheet a change into wide takes down writes nil through the binding

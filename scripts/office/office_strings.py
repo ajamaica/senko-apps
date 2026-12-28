@@ -158,7 +158,7 @@ DYNAMIC_IMAGES_KEYS = (
     "Empty layer", "Add layer", "Add group", "Photos", "Files",
 )
 IMAGES_UI_JSON = "src/shared/images/ui"
-# Editor kit keys the compiler cannot extract: EditorHeaderRules.saveState returns them as plain Strings.
+# Editor kit keys the compiler cannot extract: EditorHeaderRules.saveStateText returns them as plain Strings.
 DYNAMIC_EDITOR_KEYS = ("Saved", "Editing…", "Not saved")
 # The hardware-keyboard table: ImagesKeyCommands.swift localizes each listed `title` by name (a discoverability title).
 IMAGES_SHORTCUTS_JSON = "src/shared/images/shortcuts/cases.json"

@@ -1479,7 +1479,7 @@ tool groups and one optional app action at the trailing end, in `ember`.
 | Slot | Required | Holds |
 | --- | --- | --- |
 | document | yes | app, name, save state and whether it is an error |
-| commands | yes | Close, Undo, Redo (and whether each can run), Ask Senko |
+| commands | yes | Close, Undo, Redo and Ask Senko, and whether each can run |
 | menu | yes | the Document menu's rows and actions (`ShellMenu`) |
 | canvas | yes | the page, grid or slide |
 | top strip | no | the app's bar under the document bar |
@@ -1652,6 +1652,8 @@ The Office shell calls it the document bar, the Studio shell the project bar.
 | Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one. The buttons are in the bar on every wide window, Duo unfolded included. No ⋯ and no Share. Ask Senko is a pill: at the end of the ribbon's tab row in the Office shell, at the trailing end of the bar in the Studio shell (the mark alone under 600 of bar). |
 
 - Close is ✕, labelled "Close", in all six apps and all layouts. There is no ✓ "Done" form.
+- Close and Ask Senko can be off (`canClose`, `canAsk`) while what is being made would be lost or Senko couldn't work:
+  while Videos records a voice-over. Off, a button is dimmed in its place in the bar, the rail and the keyboard cluster.
 - The title is one button that opens the menu. It does not rename on tap, and it has no pencil.
 - An app may give a short detail, shown between the name and the save state (Code: the Git branch).
 - The save state keeps each app's words. A save error shows in `error` in the same place.
@@ -1672,6 +1674,8 @@ are in the same order in all six apps; a section with nothing in it is left out.
    - Export offers the app's other formats.
    - Print opens the system print flow.
    - Copy makes a duplicate beside the original. The user stays in the original and sees a `SenkoPassingNote`.
+   - A tile or a row that can't run for now stays in its place, dimmed (`tilesOff`, a row's `enabled`, `canDelete`).
+     `exportNote` says why formats are off, over Export's rows and as Share's hint: "Add a clip to export a video".
 3. **View.** The app's view commands that have no place in a bar.
 4. **App section** (optional, one group, named by the app).
 5. **Document** (Office) or **Project** (Studio); the sheet's title and the title's hint say the same. Info, the app's own
@@ -1907,7 +1911,7 @@ its notice card over the monitor are Videos' own.
 | Slot | Required | Holds |
 | --- | --- | --- |
 | document | yes | app, name, short detail, save state and whether it is an error |
-| commands | yes | Close, Undo, Redo (and whether each can run), Ask Senko |
+| commands | yes | Close, Undo, Redo and Ask Senko, and whether each can run |
 | menu | yes | the Project menu's rows and actions (`ShellMenu`) |
 | form | yes | which arrangement to draw (`StudioForm`) |
 | tools | yes | the strip's items: id, title, symbol, enabled, selected, and what a tap does (open a tool, run a command or show a mode) |

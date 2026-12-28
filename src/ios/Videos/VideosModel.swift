@@ -235,6 +235,10 @@ import SwiftUI
     private var sharedRequests = 0
     /// A project asked for from outside the library is on its way: the chat's, or a shared video's.
     var opening: Bool { chatRequest != nil || sharedRequests > 0 }
+    /// How long `waitUntilIdle` waits for running work (tests shorten it).
+    @ObservationIgnored var idleWaitBound: Duration = .seconds(10)
+    /// Close was tapped: a second tap waits for the first.
+    @ObservationIgnored private var leaving = false
     /// Done is waiting for Ask Senko to stop and let go (a second tap doesn't start another wait).
     @ObservationIgnored private var closingAsk = false
     /// An Ask Senko host holds the editor, from Senko's first change in a message until the message ends: `busy` stays
@@ -569,6 +573,33 @@ import SwiftUI
         // So does a Title panel change still waiting (a color pick).
         if titleEditing != nil || titlePendingWrite != nil, settleTitle() { selectedCommand = nil; afterTitleCommands { [weak self] in self?.close() }; return }
         selectedCommand = nil; discardRecording(); endSampling(); resetPreview(); _ = stopPlayback(); pendingPlayhead = nil; previewKey = nil; readyRanges = []; dismissSenkoUpdate(); saveFailed = false; perform { try await self.worker.close(); self.open = false; self.projects = try await self.worker.list() } }
+    /// Close as the shell's ✕ and "Open in new window" ask for it: after the work running now, but not after Ask Senko's,
+    /// which `close()` stops. False: the project is still open, and `error` says why.
+    @discardableResult func leave() async -> Bool {
+        guard open, !leaving, recordingSince == nil else { return false }
+        leaving = true
+        defer { leaving = false }
+        if !askHolding { await waitUntilIdle() }
+        guard askHolding || !busy else { sayStillWorking(); return false }
+        let project = projectGeneration
+        close()
+        // Ask Senko's stop, a typed title and the close itself, each in its turn.
+        let end = ContinuousClock.now + askStopBound + idleWaitBound
+        while projectGeneration == project, closingAsk || busy || titleQueue != nil, ContinuousClock.now < end {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        if projectGeneration == project, error == nil { sayStillWorking() }
+        return projectGeneration != project
+    }
+    /// Until the work running now, a rename waiting for it and the title commands on their way have landed; no longer than
+    /// `idleWaitBound`.
+    func waitUntilIdle() async {
+        let end = ContinuousClock.now + idleWaitBound
+        while busy || renameTask != nil || titleQueue != nil, ContinuousClock.now < end, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+    func sayStillWorking() { error = AppLocalized("Videos is still working. Try again in a moment.") }
     func setGPU(_ enabled: Bool) { perform {
         if enabled {
             let result = try await self.worker.host(["op": .string("gpu")])
@@ -1093,13 +1124,6 @@ extension VideosModel {
         (busy: editing, saved: !snapshot["project"]["dirty"].flag, failed: saveFailed)
     }
 
-    /// `0:12 · 1920 × 1080 · 30 fps`.
-    var titleDetail: String {
-        let settings = snapshot["sequence"]["settings"]
-        return VideosChrome.titleDetail(frames: snapshot["sequence"]["durationFrames"].int, rateNum: settings["frame_rate"]["num"].int,
-                                        rateDen: settings["frame_rate"]["den"].int, width: settings["width"].int, height: settings["height"].int)
-    }
-
     /// The Share menu's entries, in order.
     var shareFormats: [VideoShareFormat] { VideoShareFormat.allCases }
     /// Share is unavailable while anything runs (an edit, an export, a transfer) or a voice-over records.
@@ -1125,6 +1149,17 @@ extension VideosModel {
             self.resetPreview()
             self.open = false; self.snapshot = .null
             self.projects = try await self.worker.list()
+        }
+    }
+
+    /// Copy: the open project as it is now, saved, with its media, as "‹title› copy". This one stays open.
+    @discardableResult
+    func duplicateProject() -> Task<Void, Never>? {
+        let name = VideosChrome.copyTitle(projectTitle.isEmpty ? AppLocalized("Untitled Video") : projectTitle)
+        return perform {
+            self.snapshot = try await self.worker.duplicateOpen(name: name)
+            try await self.update()
+            SenkoPassingNote.show(String(format: AppLocalized("Saved a copy: %@"), name), systemImage: "plus.square.on.square")
         }
     }
 

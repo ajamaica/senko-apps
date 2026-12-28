@@ -9,19 +9,10 @@ struct OfficeRenameSheet: View {
     let onRename: (String) -> Void
     /// The sheet's navigation title; Slides passes "Rename Presentation".
     let heading: LocalizedStringKey
-    /// Test ids; Videos passes its own (`videos.rename.*`, as on Android), the other suites keep `office.rename.*`.
-    /// Cancel has none unless given, so the suites' tests keep finding it by its "Cancel" label.
-    let fieldID: String
-    let saveID: String
-    let cancelID: String?
 
-    init(title: String, heading: LocalizedStringKey = "Rename Document", fieldID: String = "office.rename.field",
-         saveID: String = "office.rename.save", cancelID: String? = nil, onRename: @escaping (String) -> Void) {
+    init(title: String, heading: LocalizedStringKey = "Rename Document", onRename: @escaping (String) -> Void) {
         _title = State(initialValue: title)
         self.heading = heading
-        self.fieldID = fieldID
-        self.saveID = saveID
-        self.cancelID = cancelID
         self.onRename = onRename
     }
 
@@ -32,7 +23,7 @@ struct OfficeRenameSheet: View {
                     .focused($focused)
                     .submitLabel(.done)
                     .onSubmit(save)
-                    .accessibilityIdentifier(fieldID)
+                    .accessibilityIdentifier("office.rename.field")
             }
             .scrollContentBackground(.hidden)
             .background(SenkoColor.paper.ignoresSafeArea())
@@ -43,13 +34,12 @@ struct OfficeRenameSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button { dismiss() } label: { Label("Cancel", systemImage: "xmark") }
                         .help("Cancel").accessibilityLabel("Cancel")
-                        .modifier(OptionalIdentifier(id: cancelID))
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(action: save) { Label("Rename", systemImage: "checkmark") }
                         .help("Rename").accessibilityLabel("Rename")
                         .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier(saveID)
+                        .accessibilityIdentifier("office.rename.save")
                 }
             }
             .onAppear { focused = true }
@@ -63,13 +53,5 @@ struct OfficeRenameSheet: View {
         guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         onRename(title)
         dismiss()
-    }
-}
-
-/// An accessibility identifier only when there is one: an empty identifier would replace the label tests find a button by.
-private struct OptionalIdentifier: ViewModifier {
-    let id: String?
-    func body(content: Content) -> some View {
-        if let id { content.accessibilityIdentifier(id) } else { content }
     }
 }

@@ -71,8 +71,7 @@ struct VideosNoticeCard: View {
                 .background(SenkoColor.paper, in: RoundedRectangle(cornerRadius: SenkoRadius.xl))
                 .overlay(RoundedRectangle(cornerRadius: SenkoRadius.xl).strokeBorder(SenkoColor.ember.opacity(0.18), lineWidth: SenkoBorder.regular))
                 .shadow(color: SenkoColor.shadow, radius: SenkoElevation.dialog, y: 2)
-                // The frame already holds the monitor's 12pt paddings: another 12 floats the card inside the picture.
-                .padding(.horizontal, 24)
+                .padding(.horizontal, SenkoSpace.s12)
         }
     }
 }

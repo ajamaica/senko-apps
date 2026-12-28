@@ -130,7 +130,8 @@ struct VideosScreen: View {
                 switch result { case .success(let url): model.importProject(url); case .failure(let error): model.error = error.localizedDescription }
             }
         }
-        .alert("Video could not be updated", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+        // The open project's own errors are the editor's to show (VideosEditor), clear of its menu.
+        .alert("Video could not be updated", isPresented: Binding(get: { !model.open && model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
         .interactiveDismissDisabled(model.open || model.busy || model.recordingSince != nil)

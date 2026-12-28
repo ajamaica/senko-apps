@@ -2669,7 +2669,7 @@ final class StyleTourUITests: XCTestCase {
         // Seen on the Duo inner display with -videosUITestNoSelection: the fixture opens, then the library shows
         // again (probe fail-videos-advanced). Open the fixture row once more.
         let row = app.staticTexts["Transport fixture"]
-        if !ok(button("videos.more")), any("videos.screen").exists, ok(row) {
+        if !ok(button("videos.editor.title")), any("videos.screen").exists, ok(row) {
             row.tap()
             _ = app.buttons["videos.transport.play"].waitForExistence(timeout: 20)
             Thread.sleep(forTimeInterval: 2)
@@ -2693,12 +2693,12 @@ final class StyleTourUITests: XCTestCase {
         walk("editor", ["videos-editor", "videos-share-menu", "videos-more-menu"]) {
             try video(["-videosUITestNoSelection", "YES"])
             capture("videos-editor", "populated")
-            try go("videos.share")
+            try go("videos.editor.title")
+            capture("videos-more-menu", "populated", menu: true)
+            try go("videos.projectMenu.export")
             capture("videos-share-menu", "populated", menu: true)
             dismissMenu()
-            try go("videos.more")
-            capture("videos-more-menu", "populated", menu: true)
-            dismissMenu()
+            dismiss()
         }
         walk("selected", ["videos-editor"]) {
             try video(["-videosUITestSplit", "YES"])
@@ -2712,12 +2712,12 @@ final class StyleTourUITests: XCTestCase {
         }
         walk("tools", ["videos-tools", "videos-rename"]) {
             try video(["-videosUITestNoSelection", "YES"])
-            try go("videos.more", "videos.menu.tools")
+            try go("videos.tool.tools")
             capture("videos-tools", "populated", settle: 1)
             dismiss()
             // On the Duo inner display dismiss() also closed the editor (probe fail-videos-tools shows the library).
-            if !ok(button("videos.more")) { try video(["-videosUITestNoSelection", "YES"]) }
-            try go("videos.more", "videos.menu.rename")
+            if !ok(button("videos.editor.title")) { try video(["-videosUITestNoSelection", "YES"]) }
+            try go("videos.editor.title", "videos.projectMenu.name")
             capture("videos-rename", "keyboard", settle: 1)
         }
         walk("library", ["videos-library", "videos-library-menus", "videos-new"]) {
@@ -2816,24 +2816,19 @@ final class StyleTourUITests: XCTestCase {
             try need(any("videos.panel.header").waitForExistence(timeout: 30), "media panel")
             capture("videos-panel-sheet", "populated", settle: 1.5)
             try video(["-videosUITestNoSelection", "YES"])
-            try go("videos.more", "videos.menu.history")
+            try go("videos.editor.title", "videos.menu.history")
             capture("videos-history", "populated", settle: 1.5)
         }
         walk("advanced", ["videos-advanced", "videos-rename", "videos-delete"]) {
             try video(["-videosUITestNoSelection", "YES"])
-            try go("videos.more", "videos.menu.tools")
+            try go("videos.tool.tools")
             let export = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Export")).firstMatch
             if tap(export) { capture("videos-advanced", "populated", menu: true, settle: 0.8); dismissMenu() }
             dismiss()
-            if !ok(button("videos.more")) { try video(["-videosUITestNoSelection", "YES"]) }
-            try go("videos.more", "videos.menu.rename")
-            Thread.sleep(forTimeInterval: 1)
-            hideKeyboard()
-            for _ in 0..<3 where app.keyboards.firstMatch.exists { tapPoint(0.3, 0.06, wait: 0.6) }
-            dump("videos-rename")
-            if !app.keyboards.firstMatch.exists { capture("videos-rename", "populated") }
-            _ = tap("Cancel")
-            try go("videos.more", "videos.menu.deleteVideo")
+            if !ok(button("videos.editor.title")) { try video(["-videosUITestNoSelection", "YES"]) }
+            try go("videos.editor.title")
+            capture("videos-rename", "populated", settle: 1)
+            try go("videos.projectMenu.delete")
             if app.alerts.firstMatch.waitForExistence(timeout: 4) { capture("videos-delete", "populated", settle: 0.6) }
         }
         walk("editor-loading", ["videos-editor"]) {

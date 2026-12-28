@@ -263,10 +263,10 @@ final class VideoInspectorRulesTests: XCTestCase {
         XCTAssertEqual(VideoProjectSummary.length(sequence), "0:06")
     }
 
-    /// The wide tool rail is 60 wide; the monitor column gets the 20 points back.
+    /// The wide tool column is 60 wide; the monitor's has what it and the inspector leave.
     func testWideToolRailWidth() {
         XCTAssertEqual(VideosLayout.wideToolColumn, 60)
-        XCTAssertEqual(VideosLayout.wideMonitorColumn(width: 1180), 1180 - 60 - 320 - 48)
+        XCTAssertEqual(VideosLayout.wideMonitorColumn(width: 1180), 1180 - 60 - 320)
     }
 
     // MARK: Helpers

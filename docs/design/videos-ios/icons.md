@@ -40,6 +40,10 @@ On an empty sequence the video formats are disabled under "Add a clip to export 
 
 ### ⋯ menu (`videos.menu.<action>`)
 
+On iOS these are in the Project menu, which the title opens: History, Project settings and Relink media keep their id and
+icon there; renaming is the menu's name field (`videos.projectMenu.name`), Delete `videos.projectMenu.delete`; Audio mixer
+and Editing tools are the strip's Audio and Tools, and Redo is always in the bar.
+
 | Item | iOS | Android | Id |
 |---|---|---|---|
 | Redo (only when folded) | `arrow.uturn.forward` | `AutoMirrored.Redo` | `videos.menu.redo` |
@@ -53,9 +57,8 @@ On an empty sequence the video formats are disabled under "Add a clip to export 
 
 History: the kit's `EditorHistorySheet` (Done `checkmark`). The base row "Opened" shows `film` (Android `Outlined.Movie`); a step shows a dot, the current one the ember fill and outline, undone steps greyed below it. An Ask Senko step ("Senko edit", V5) shows the ember Senko mark instead of the dot; the rows that get it are `history-labels.json`'s top-level `senko` list. Android tags the mark `videos.history.row.<n>.senko`.
 
-Rename: iOS `OfficeRenameSheet` ("Rename Video"; Cancel `xmark`, Rename `checkmark`, icon only with help and
-accessibility labels); Android kit `EditorRenameDialog` (`Close`, `Check`). Both use `videos.rename.field`,
-`videos.rename.confirm`, `videos.rename.cancel` (the other suites' sheets keep `office.rename.field` / `.save`).
+Rename: Android kit `EditorRenameDialog` (`Close`, `Check`), with `videos.rename.field`, `videos.rename.confirm` and
+`videos.rename.cancel`.
 
 ### Banners
 

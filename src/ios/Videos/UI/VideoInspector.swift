@@ -85,7 +85,6 @@ struct VideoInspector<Media: View, Properties: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .background(SenkoColor.paper)
-        .clipShape(RoundedRectangle(cornerRadius: SenkoRadius.md))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("videos.inspector")
     }

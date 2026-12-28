@@ -33,7 +33,7 @@ Step 1 of the native style system. iOS paths are under `src/ios`, Android under
 | Key style | `TerminalKeyboardAccessory` (`SenkoTerminal/TerminalKeyboardAccessory.swift`): 48 pt icon keys with labels for VoiceOver, horizontal scroller | `TerminalAccessoryRow` / `TerminalKey` (`ui/terminal/TerminalPage.kt`): 48 dp keys | Icon-only keys with spoken labels, scroll indicator |
 | Notices above the editor | `EditorBanner` (`Views/EditorKit/EditorControls.swift`): ember glyph, one line, trailing actions, ember 8 % card | `EditorBanner` (`ui/editor/EditorControls.kt`) | Read-only, changed on disk, save failed |
 | Wide middle-column switch | `EditorPanelTabs` (`Views/EditorKit/EditorPanelTabs.swift`): 44 pt icon-and-label segments, ember 12 % selection | `EditorPanelTabs` (`ui/editor/EditorPanelTabs.kt`) | Code / Git / Run in the middle column on wide windows |
-| Header rules and folds | `EditorHeaderRules`, `ImagesLayout.mode` | `EditorHeaderRules.kt`, `rememberImagesFolds()` | Which header items fit; wide versus phone (Task 11) |
+| Header rules and folds | the studio app shell, `ImagesLayout.mode` | `EditorHeaderRules.kt`, `rememberImagesFolds()` | Which header items fit; wide versus phone (Task 11) |
 | Senko pane / tab | `EditorChatPanel` (Phase 3) | `EditorChatPanel.kt` (Phase 3) | Phase 2 shows an empty state in the same container |
 
 ## Surfaces drawn
