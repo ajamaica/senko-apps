@@ -8,9 +8,12 @@ import XCTest
 final class ChatMarkdownTextViewBlockquoteContractTests: XCTestCase {
     private var windows: [UIWindow] = []
     private static let arabic = "مرحبا بالعالم"
+    private var direction: DirectionStateSnapshot?
+
+    override func setUp() async throws { direction = DirectionStateSnapshot() }
 
     override func tearDown() async throws {
-        AppDirection.apply(.leftToRight)
+        direction?.restore()
         for window in windows { window.isHidden = true }
         windows = []
     }

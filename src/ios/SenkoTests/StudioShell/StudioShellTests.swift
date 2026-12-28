@@ -552,6 +552,8 @@ final class StudioShellTests: XCTestCase {
     private func raiseKeyboard(_ setup: Setup, in window: UIWindow) async throws -> CGFloat {
         let keyboard = ShellKeyboardTop()
         setup.keyboardUp = true
+        // As far up the window on a screen taller than it.
+        setup.field.inputView?.frame.size.height = window.screen.bounds.height - window.bounds.height + 300
         XCTAssertTrue(setup.field.becomeFirstResponder())
         for _ in 0..<200 where try abs(panelFrame(in: window).maxY - (keyboard.top ?? 0)) > 1 {
             hosting.settle(window, turns: 1)
@@ -603,14 +605,17 @@ final class StudioShellTests: XCTestCase {
     /// The shell edge to edge in a window, so sizes are exact; `keyboard`: a bottom inset of that height.
     private func host(_ setup: Setup, size: CGSize = CGSize(width: 390, height: 844), keyboard: CGFloat = 0,
                       typeSize: DynamicTypeSize = .large, direction: LayoutDirection = .leftToRight) -> UIWindow {
-        hosting.host(Editor(setup: setup).safeAreaPadding(.bottom, keyboard).environment(\.layoutDirection, direction),
-                     width: size.width, height: size.height, typeSize: typeSize, safeArea: false)
+        // A window with a phone's size on its side is turned upright on that phone; one as tall as it is wide isn't.
+        hosting.host(Editor(setup: setup).safeAreaPadding(.bottom, keyboard).environment(\.layoutDirection, direction)
+                         .frame(width: size.width, height: size.height).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top),
+                     width: size.width, height: max(size.width, size.height), typeSize: typeSize, safeArea: false, insets: .zero)
     }
 
-    /// The shell on Duo folded: the window's own insets, its rail included.
+    /// The shell on Duo folded: its insets, the rail's included, on any screen.
     private func folded(_ setup: Setup, direction: LayoutDirection = .leftToRight) -> UIWindow {
         setup.sideRail = true
-        return hosting.host(Editor(setup: setup).environment(\.layoutDirection, direction), width: 466, height: 678)
+        return hosting.host(Editor(setup: setup).environment(\.layoutDirection, direction), width: 466, height: 678,
+                            insets: .duoFolded)
     }
 
     /// Whether the pixel at the point has `colour`.
@@ -652,7 +657,7 @@ final class StudioShellTests: XCTestCase {
         @ObservationIgnored var workspaceTokens: Set<UUID> = []
         @ObservationIgnored var placement: StudioPanelPlacement?
         @ObservationIgnored var inspectorPlacement: StudioPanelPlacement?
-        /// Its keyboard is 300 tall whether or not the simulator has a hardware keyboard.
+        /// Its keyboard is 300 tall (`raiseKeyboard`) whether or not the simulator has a hardware keyboard.
         @ObservationIgnored let field: UITextField = {
             let field = UITextField()
             field.inputView = UIView(frame: CGRect(x: 0, y: 0, width: 100, height: 300))

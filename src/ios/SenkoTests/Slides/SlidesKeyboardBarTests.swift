@@ -98,7 +98,8 @@ final class SlidesKeyboardBarTests: XCTestCase {
                 let label = "\(width) \(dropped)"
                 let bar = SlidesKeyboardBar()
                 bar.cluster = .init(dropped: dropped, canUndo: true, canRedo: true)
-                bar.frame = CGRect(x: 0, y: 0, width: width, height: 60)
+                // Low in the window, as on a keyboard: a phone's top inset doesn't reach it.
+                bar.frame = CGRect(x: 0, y: 300, width: width, height: 60)
                 window.addSubview(bar)
                 hosting.settle(window, turns: 2)
                 let ids = Set(hosting.elements(in: window).compactMap(SlidesHosting.identifier))

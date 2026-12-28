@@ -313,7 +313,8 @@ final class SheetsShellTests: XCTestCase {
         let window = hosting.host(SheetsEditorView(model: model, claim: nil, sideRailOverride: rail, onClose: {}, onOpenCopy: { _ in })
                                       .environment(\.windowSize, size)
                                       .environment(\.horizontalSizeClass, sizeClass),
-                                  width: size.width, height: size.height, safeArea: false)
+                                  width: size.width, height: size.height, safeArea: false,
+                                  insets: rail ? nil : .zero)
         try await wait(window, "the editor") { hosting.element("sheets.grid", in: window) != nil }
         return window
     }

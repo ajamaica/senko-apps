@@ -61,12 +61,19 @@ final class SenkoToolStripTests: XCTestCase {
             .background(SenkoColor.surface), width: 380)
         let whole = try drawnWidth(in: alone, CGRect(x: 95, y: 2, width: 190, height: 36))
         XCTAssertGreaterThan(whole, 70, "wider than a 64-point tile has room for")
-        let items = ["a", "b", "c", "d"].map { item($0, title: $0 == "b" ? title : "Format") }
-        let window = host(SenkoToolStrip(items: items, label: "Tools", id: "strip"), width: 380)
-        let tile = try element("b", in: window).accessibilityFrame
-        // Under the glyph: 22 and 4 above the label, all of it centred in the strip's 64.
-        let drawn = try drawnWidth(in: window, CGRect(x: tile.minX, y: 36, width: tile.width, height: 24))
-        XCTAssertEqual(drawn, whole, accuracy: 1)
+        // The label is what the same strip without it doesn't have, whatever the screen draws behind both; down the window,
+        // clear of a phone's status bar.
+        func tile(_ title: LocalizedStringKey) throws -> [[UInt32]] {
+            let items = ["a", "b", "c", "d"].map { item($0, title: $0 == "b" ? title : "Format") }
+            let window = host(SenkoToolStrip(items: items, label: "Tools", id: "strip").padding(.top, 100), width: 380)
+            let tile = try element("b", in: window).accessibilityFrame
+            // Under the glyph: 22 and 4 above the label, all of it centred in the strip's 64.
+            return try pixels(in: window, CGRect(x: tile.minX, y: 100 + 36, width: tile.width, height: 24))
+        }
+        let labelled = try tile(title), blank = try tile(" ")
+        let columns = labelled[0].indices.filter { x in zip(labelled, blank).contains { $0[x] != $1[x] } }
+        let first = try XCTUnwrap(columns.first), last = try XCTUnwrap(columns.last)
+        XCTAssertEqual(CGFloat(last - first + 1) / alone.traitCollection.displayScale, whole, accuracy: 1)
     }
 
     func testColumnAndRail() throws {

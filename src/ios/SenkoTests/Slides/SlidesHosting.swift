@@ -76,15 +76,18 @@ final class SlidesHosting {
     }
 
     /// `safeArea: false` lays the view out edge to edge, so a widths-exact check doesn't depend on the device's insets
-    /// (iPhone Duo puts an 84-point side rail inset on every window). `makeWindow`: a window of the test's own kind.
+    /// (iPhone Duo puts an 84-point side rail inset on every window). A `NavigationStack` in the view, or a view added to
+    /// the window, still has the window's: `insets` sets those, for a test that means one screen (`.duoFolded`, `.zero`)
+    /// whatever simulator runs it. `makeWindow`: a window of the test's own kind.
     func host<V: View>(_ view: V, width: CGFloat, height: CGFloat = 700, typeSize: DynamicTypeSize = .large,
-                       safeArea: Bool = true, makeWindow: (UIWindowScene) -> UIWindow = { UIWindow(windowScene: $0) }) -> UIWindow {
+                       safeArea: Bool = true, insets: UIEdgeInsets? = nil,
+                       makeWindow: ((UIWindowScene) -> UIWindow)? = nil) -> UIWindow {
         // In the test host's window scene: SwiftUI builds no accessibility tree for a scene-less window (call waitForScene() in setUp).
         guard let scene else {
             XCTFail("no active window scene: call waitForScene() first")
             return UIWindow()
         }
-        let window = makeWindow(scene)
+        let window = makeWindow?(scene) ?? ScreenWindow.make(in: scene, insets: insets)
         window.frame = CGRect(x: 0, y: 0, width: width, height: height)
         let controller = UIHostingController(rootView: view.dynamicTypeSize(typeSize))
         if !safeArea { controller.safeAreaRegions = [] }
@@ -138,4 +141,27 @@ final class SlidesHosting {
     func element(_ id: String, in window: UIWindow) -> NSObject? { elements(in: window).first { Self.identifier($0) == id } }
 
     func ids(in window: UIWindow) -> Set<String> { Set(elements(in: window).compactMap(Self.identifier)) }
+}
+
+/// A window with the safe area a test gives it, down to every view inside it.
+final class ScreenWindow: UIWindow {
+    private var insets = UIEdgeInsets.zero
+    override var safeAreaInsets: UIEdgeInsets { insets }
+
+    /// A plain window without `insets`, unless SENKO_HOST_INSETS (TEST_RUNNER_SENKO_HOST_INSETS, "top,left,bottom,right")
+    /// has another screen's: "47,0,34,0" runs a class as on an iPhone with a notch and no side rail. On a Duo simulator
+    /// UIKit's own bars and a `NavigationStack` still keep off the real rail.
+    static func make(in scene: UIWindowScene, insets: UIEdgeInsets?) -> UIWindow {
+        let sides = ProcessInfo.processInfo.environment["SENKO_HOST_INSETS"]?.split(separator: ",").compactMap { Double($0) } ?? []
+        let screen = sides.count == 4 ? UIEdgeInsets(top: sides[0], left: sides[1], bottom: sides[2], right: sides[3]) : nil
+        guard let insets = insets ?? screen else { return UIWindow(windowScene: scene) }
+        let window = ScreenWindow(windowScene: scene)
+        window.insets = insets
+        return window
+    }
+}
+
+extension UIEdgeInsets {
+    /// iPhone Duo folded: the side rail and the home indicator.
+    static let duoFolded = UIEdgeInsets(top: 0, left: 0, bottom: 34, right: 84)
 }
