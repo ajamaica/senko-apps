@@ -1,123 +1,94 @@
 import SwiftUI
 
-/// Parameter controls come from the pinned engine's registry, so availability and
-/// command dispatch have the same source as the editor and agent tool.
+/// A command's settings as the tool panel's content, or the wide inspector's: rows only, because the panel (or the
+/// inspector) scrolls them and has their title, Cancel and Apply. Parameter controls come from the pinned engine's
+/// registry, so availability and command dispatch have the same source as the editor and agent tool. What is typed is in
+/// `settings`, which outlives this view.
 struct ImagesCommandForm: View {
-    @Bindable var model: ImagesEditorModel
-    let command: ImagesRegisteredCommand
-    @Environment(\.dismiss) private var dismiss
-    @State private var values: [String:String] = [:]
-    @State private var validation: String?
-    @State private var toneParameters: [String:ImagesJSON] = [:]
-    @State private var targetLayer: UInt64?
-    @State private var loaded = false
-    @State private var adjustmentKind: String?
-    @State private var draftVersion: ImagesVersion?
-    @State private var showAdvanced = false
-    /// Live preview on the canvas (a staged render; no history until Apply). On at first for adjustments and filters
-    /// up to 12 MP (`ImagesEditorModel.previewsByDefault`).
-    @State private var preview = true
+    let model: ImagesEditorModel
+    @Bindable var settings: ImagesCommandSettings
+    @FocusState private var focused: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let labels = ImagesCommandLabels.shared
-    private var staleDraft: Bool { draftVersion.map { $0 != model.snapshot.version } ?? false }
-    private var tone: String? {
-        let kind = command.id == "layer.setAdjustment" ? adjustmentKind ?? model.snapshot.document?.active?.adjustmentKind : command.id.split(separator:".").last.map(String.init)
-        return ["curves","levels"].contains(kind ?? "") ? kind : nil
-    }
+    private var command: ImagesRegisteredCommand { settings.command }
+    private static let messageID = "images.panel.message"
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if command.enabled {
-                    Toggle(isOn: $preview) { Label("Preview", systemImage: "eye") }
-                        .tint(SenkoColor.ember).frame(minHeight: 44).accessibilityIdentifier("images.panel.preview")
-                }
-                if let tone {
-                    ImagesToneControls(kind:tone, mode:model.snapshot.document?.mode ?? "RGB", parameters:$toneParameters)
-                }
-                let fields = tone == nil ? ImagesParameter.fields(command.params) : []
-                let controls = fields.map { ($0, ImagesParameter.control(for: $0, command: command.id, labels: labels)) }
-                let plain = controls.filter { $0.1 != .advanced }, advanced = controls.filter { $0.1 == .advanced }
-                if !plain.isEmpty {
-                    Section {
-                        ForEach(plain, id: \.0.id) { field, control in row(field, control) }
-                    } footer: {
-                        if plain.contains(where: { [.number, .text].contains($0.1) }) { Text("Leave a field empty to use its default.") }
-                    }
-                }
-                if !advanced.isEmpty {
-                    Section {
-                        DisclosureGroup(isExpanded: $showAdvanced) {
-                            ForEach(advanced, id: \.0.id) { field, control in row(field, control) }
-                        } label: {
-                            Label("Advanced", systemImage: "slider.horizontal.3").foregroundStyle(SenkoColor.ink)
-                        }.accessibilityIdentifier("images.panel.advanced")
-                    }
-                }
-                if let message = validation ?? model.error { Text(message).senkoType(.headline, plain: true).foregroundStyle(SenkoColor.error) }
-                if staleDraft { Text("This image changed while these settings were open. Reopen the tool to use the latest image.").foregroundStyle(SenkoColor.secondary) }
-                if let reason = command.disabledReason { Text(reason).foregroundStyle(SenkoColor.secondary) }
-            }.scrollContentBackground(.hidden).background(SenkoColor.paper)
-                .senkoNavigationTitle(labels.titleText(for: command))
-                .toolbar {
-                    ToolbarItem(placement:.cancellationAction) {
-                        Button { dismiss() } label: { Label("Cancel", systemImage:"xmark").labelStyle(.iconOnly) }
-                            .disabled(model.busy).frame(minWidth:44, minHeight:44).accessibilityIdentifier("images.panel.cancel")
-                    }
-                    ToolbarItem(placement:.confirmationAction) {
-                        Button {
-                            do {
-                                let params = try parameters()
-                                validation = nil
-                                Task { await model.run(command.id, params,expected:draftVersion); if model.error == nil { dismiss() } }
-                            } catch { validation = error.localizedDescription }
-                        } label: { Label("Apply", systemImage:"checkmark").labelStyle(.iconOnly) }
-                            .disabled(model.busy || !command.enabled || staleDraft || draftVersion == nil)
-                            .frame(minWidth:44, minHeight:44).accessibilityIdentifier("images.panel.apply")
-                    }
-                }
-        }.tint(SenkoColor.ember).interactiveDismissDisabled(model.busy)
-            .task(id: previewKey) {
-                // Debounced: the canvas re-renders 200 ms after the last change (a slider drag renders when it pauses).
-                guard previewKey != nil else { model.cancelCommandPreview(); return }
-                do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
-                guard let params = try? parameters() else { return }
-                model.previewCommand(command.id, params)
+        ScrollViewReader { scroll in
+            VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+                rows
+                // Apply is in the header, whatever is scrolled: what it refused, or can't do any more, comes into view
+                // once it is laid out, and again when it is refused again.
+                messages.id(Self.messageID)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if $0 > 0 { scroll.scrollTo(Self.messageID) } }
             }
-            .onDisappear { model.cancelCommandPreview() }
-            .onAppear {
-                guard !loaded else { return }; loaded = true
-                // The canvas stays live behind the half-height form: the tool search's keyboard would cover the form.
-                UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-                preview = ImagesEditorModel.previewsByDefault(command.id, pixels: model.snapshot.width * model.snapshot.height)
-                // The form is another edit: Move's open free transform and Adjust's pending values are committed first
-                // (only one staged frame shows).
-                if model.pending == nil, !model.adjustUnsettled { draftVersion = model.snapshot.version }
-                else { Task { await model.commitPending(); await model.commitAdjust(); draftVersion = model.snapshot.version } }
-                if command.id == "layer.setAdjustment", let layer = model.snapshot.document?.active {
-                    targetLayer = layer.id
-                    adjustmentKind = layer.adjustmentKind
-                    toneParameters = layer.adjustmentParams ?? [:]
-                    for (key,value) in toneParameters {
-                        if case .string(let text) = value { values[key] = text }
-                        else if let bytes = try? JSONEncoder().encode(value) { values[key] = String(decoding:bytes,as:UTF8.self) }
-                    }
-                }
+            // Apply ends the typing: without the keyboard the message has the panel's whole room.
+            .onChange(of: settings.refusals) { focused = nil; reveal(Self.messageID, scroll) }
+            // The keyboard makes the panel shorter: the field being typed in comes above it.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                if let focused { reveal(focused, scroll) }
             }
+            .onChange(of: focused) { _, field in if let field { reveal(field, scroll) } }
+        }
     }
-    /// The command's parameters as the form has them now (Apply and the preview send the same).
-    private func parameters() throws -> [String: ImagesJSON] {
-        var params = try ImagesParameter.parameters(fields:ImagesParameter.fields(command.params), values:values)
-        if tone != nil { params.merge(toneParameters) { _, value in value } }
-        if let targetLayer { params["layer"] = .number(Double(targetLayer)) }
-        return params
+
+    @ViewBuilder private var rows: some View {
+        if command.enabled {
+            toggle(isOn: $settings.preview) { Label("Preview", systemImage: "eye") }
+                .accessibilityIdentifier("images.panel.preview")
+        }
+        if let tone = settings.tone {
+            ImagesToneControls(kind: tone, mode: model.snapshot.document?.mode ?? "RGB", parameters: $settings.toneParameters,
+                               channel: $settings.toneChannel, selectedPoint: $settings.tonePoint)
+        }
+        let fields = settings.tone == nil ? ImagesParameter.fields(command.params) : []
+        let controls = fields.map { ($0, ImagesParameter.control(for: $0, command: command.id, labels: labels)) }
+        let plain = controls.filter { $0.1 != .advanced }, advanced = controls.filter { $0.1 == .advanced }
+        ForEach(plain, id: \.0.id) { field, control in row(field, control).id(field.id) }
+        if plain.contains(where: { [.number, .text].contains($0.1) }) {
+            note(Text("Leave a field empty to use its default."))
+        }
+        if !advanced.isEmpty {
+            DisclosureGroup(isExpanded: $settings.showsAdvanced) {
+                VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+                    ForEach(advanced, id: \.0.id) { field, control in row(field, control).id(field.id) }
+                }.padding(.top, SenkoSpace.s8)
+            } label: {
+                Label("Advanced", systemImage: "slider.horizontal.3").senkoType(.body).foregroundStyle(SenkoColor.ink)
+                    .frame(minHeight: SenkoControl.hitArea)
+            }.tint(SenkoColor.secondary).accessibilityIdentifier("images.panel.advanced")
+        }
     }
-    /// What the preview shows, as a key that changes with every setting: nil while Preview is off, the form is not
-    /// ready, the command can't run, or the image changed under it.
-    private var previewKey: String? {
-        guard preview, command.enabled, draftVersion != nil, !staleDraft, let params = try? parameters() else { return nil }
-        let encoder = JSONEncoder(); encoder.outputFormatting = .sortedKeys
-        return (try? encoder.encode(params)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+
+    private var messages: some View {
+        VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+            if let message = settings.validation ?? model.error {
+                Text(message).senkoType(.headline, plain: true).foregroundStyle(SenkoColor.error)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if settings.isStale { note(Text("This image changed while these settings were open. Reopen the tool to use the latest image.")) }
+            if let reason = command.disabledReason { note(Text(reason)) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
+
+    /// After the change that asked for it is laid out.
+    private func reveal(_ id: String, _ scroll: ScrollViewProxy) {
+        Task { @MainActor in
+            await Task.yield()
+            scroll.scrollTo(id)
+        }
+    }
+
+    private func note(_ text: Text) -> some View {
+        text.senkoType(.footnote).foregroundStyle(SenkoColor.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func toggle<Name: View>(isOn: Binding<Bool>, @ViewBuilder label: () -> Name) -> some View {
+        Toggle(isOn: isOn) { label().senkoType(.body).foregroundStyle(SenkoColor.ink) }
+            .tint(SenkoColor.ember).frame(minHeight: SenkoControl.hitArea)
+    }
+
     /// A curated label is looked up in the string catalog; a generated one is shown as the engine spells it.
     private func labelText(_ field: ImagesParameter) -> Text {
         let text = labels.label(command: command.id, param: field.id)
@@ -129,41 +100,86 @@ struct ImagesCommandForm: View {
         case .slider(let range, let step, let unit):
             // Seeded at the engine default; a value is only sent once the slider moves.
             SenkoSliderRow(LocalizedStringKey(ImagesCommandLabels.catalogKey(labels.label(command: command.id, param: field.id))),
-                           value: Binding(get: { ImagesParameter.sliderStart(stored: values[field.id], field: field, range: range) },
-                                          set: { values[field.id] = ImagesParameter.sliderText($0) }),
+                           value: Binding(get: { ImagesParameter.sliderStart(stored: settings.values[field.id], field: field, range: range) },
+                                          set: { settings.values[field.id] = ImagesParameter.sliderText($0) }),
                            in: range, step: step, format: { ImagesParameter.sliderValueText($0, unit: unit) })
                 .withTextRole(.body)
                 .accessibilityIdentifier("images.panel.param.\(field.id)")
         case .toggle:
-            Toggle(isOn: Binding(get: { values[field.id].map { $0 == "true" } ?? field.defaultBool },
-                                 set: { values[field.id] = $0 ? "true" : "false" })) { labelText(field) }
-                .tint(SenkoColor.ember).frame(minHeight: 44).accessibilityIdentifier("images.panel.param.\(field.id)")
+            toggle(isOn: Binding(get: { settings.values[field.id].map { $0 == "true" } ?? field.defaultBool },
+                                 set: { settings.values[field.id] = $0 ? "true" : "false" })) { labelText(field) }
+                .accessibilityIdentifier("images.panel.param.\(field.id)")
         case .choice(let options):
-            Picker(selection: binding(field.id)) {
+            ImagesPickerRow(selection: binding(field.id)) {
                 Text("Default").tag("")
                 ForEach(options, id: \.self) { Text(verbatim: $0).tag($0) }
             } label: { Label { labelText(field) } icon: { Image(systemName: "list.bullet") } }
         case .advanced:
-            VStack(alignment: .leading, spacing: 6) {
-                labelText(field)
-                TextField(labels.label(command: command.id, param: field.id), text: binding(field.id), prompt: Text(field.placeholder), axis: .vertical)
-                    .textInputAutocapitalization(.never).autocorrectionDisabled().senkoType(.headline, plain: true).monospaced()
-            }.padding(.vertical, 4)
+            VStack(alignment: .leading, spacing: SenkoSpace.s6) {
+                labelText(field).senkoType(.body)
+                well(field) { input(field, axis: .vertical).monospaced().padding(.vertical, SenkoSpace.s10) }
+            }
         case .number, .text:
             // The name leading and the value trailing, as Settings does; an empty value keeps the default.
-            LabeledContent {
-                HStack(spacing: 4) {
-                    TextField(labels.label(command: command.id, param: field.id), text: binding(field.id), prompt: Text(field.placeholder))
-                        .keyboardType(field.numeric ? .numbersAndPunctuation : .default)
-                        .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        .multilineTextAlignment(.trailing).monospacedDigit()
-                    if let unit = field.unit ?? labels.unit(command: command.id, param: field.id) { Text(unit).foregroundStyle(SenkoColor.secondary) }
-                }
-            } label: { labelText(field) }
+            let line = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: SenkoSpace.s6))
+                : AnyLayout(HStackLayout(spacing: SenkoSpace.s12))
+            line {
+                labelText(field).senkoType(.body).frame(maxWidth: .infinity, alignment: .leading)
+                well(field) {
+                    HStack(spacing: SenkoSpace.s4) {
+                        input(field)
+                            .keyboardType(field.numeric ? .numbersAndPunctuation : .default)
+                            .multilineTextAlignment(.trailing).monospacedDigit()
+                        if let unit = field.unit ?? labels.unit(command: command.id, param: field.id) { Text(unit).foregroundStyle(SenkoColor.secondary) }
+                    }
+                }.frame(maxWidth: .infinity)
+            }
         }
     }
 
-    private func binding(_ key: String) -> Binding<String> { Binding(get:{ values[key] ?? "" }, set:{ values[key] = $0 }) }
+    private func well<Field: View>(_ field: ImagesParameter, @ViewBuilder _ content: () -> Field) -> some View {
+        SenkoField("\(labels.label(command: command.id, param: field.id))", focused: focused == field.id, showsLabel: false, fieldSpeaks: true, field: content)
+    }
+
+    private func input(_ field: ImagesParameter, axis: Axis = .horizontal) -> some View {
+        TextField(labels.label(command: command.id, param: field.id), text: binding(field.id), prompt: Text(field.placeholder), axis: axis)
+            .textInputAutocapitalization(.never).autocorrectionDisabled()
+            .focused($focused, equals: field.id)
+            .accessibilityIdentifier("images.panel.param.\(field.id)")
+    }
+
+    private func binding(_ key: String) -> Binding<String> { Binding(get: { settings.values[key] ?? "" }, set: { settings.values[key] = $0 }) }
+}
+
+/// A labelled system menu picker for a panel, which isn't a `Form`: the label leading and the choice trailing, or the
+/// choice under the label where they don't fit on one line.
+struct ImagesPickerRow<Value: Hashable, Options: View, Name: View>: View {
+    @Binding var selection: Value
+    var id: String?
+    @ViewBuilder let options: Options
+    @ViewBuilder let label: Name
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: SenkoSpace.s0) {
+                name.fixedSize()
+                Spacer(minLength: SenkoSpace.s8)
+                picker.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: SenkoSpace.s0) { name; picker }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: SenkoControl.hitArea)
+    }
+
+    /// The picker speaks it.
+    private var name: some View { label.senkoType(.body).foregroundStyle(SenkoColor.ink).accessibilityHidden(true) }
+
+    private var picker: some View {
+        Picker(selection: $selection) { options } label: { label }
+            .pickerStyle(.menu).labelsHidden().tint(SenkoColor.ember)
+            .accessibilityIdentifier(id ?? "")
+    }
 }
 
 struct ImagesParameter: Identifiable {

@@ -267,6 +267,291 @@ final class ImagesShellTests: XCTestCase {
         }
     }
 
+    // MARK: A command's settings
+
+    func testACommandIsACommandPanel() async throws {
+        let model = try await imagesAskEditor(self)
+        model.openTool(.effects)
+        let blur = try await command("filter.blur.gaussianBlur", in: model)
+        open(blur, in: model)
+        let panel = try XCTUnwrap(model.shellPanel(room: .fromStage(limit: 200)))
+        guard case let .command(canApply, _) = panel.kind else { return XCTFail("Cancel and Apply, not Close") }
+        XCTAssertTrue(canApply)
+        XCTAssertEqual(panel.title, "Gaussian blur")
+        XCTAssertEqual(panel.room, .fromStage(limit: 200))
+        XCTAssertEqual(model.selectedTool, .effects, "the tool stays the chosen one")
+    }
+
+    func testCancelRestoresThePreview() async throws {
+        let model = try await imagesAskEditor(self, background: "#b04530")
+        model.openTool(.commands)
+        model.commandSearch = "hue"
+        let version = model.snapshot.version
+        open(try await command("image.adjustments.hueSaturation", in: model), in: model)
+        try await wait { model.stagedImage != nil }
+        try commandPanel(model).panel.close()
+        XCTAssertNil(model.selectedCommand)
+        XCTAssertNil(model.stagedImage, "the canvas shows the image as it is")
+        XCTAssertEqual(model.snapshot.version, version, "nothing is recorded")
+        XCTAssertEqual(model.shellPanel(room: .replacesWorkspace)?.id, "images.inspector.commands", "back on More")
+        XCTAssertEqual(model.commandSearch, "hue", "with its search")
+    }
+
+    func testApplyCommits() async throws {
+        let model = try await imagesAskEditor(self, background: "#b04530")
+        model.openTool(.effects)
+        let steps = model.askHistory.count, before = model.snapshot.rgba
+        open(try await command("image.adjustments.invert", in: model), in: model)
+        try commandPanel(model).apply()
+        try await wait { model.selectedCommand == nil }
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.askHistory.count, steps + 1, "one step")
+        XCTAssertNotEqual(model.snapshot.rgba, before)
+        XCTAssertNil(model.stagedImage)
+        XCTAssertEqual(model.shellPanel(room: .replacesWorkspace)?.id, "images.inspector.effects", "back on Effects")
+    }
+
+    /// Wide: the form is in the inspector's Properties, under a header with its title, Cancel and Apply. No sheet.
+    func testWideShowsTheFormInProperties() async throws {
+        let model = try await imagesAskEditor(self)
+        let (hosting, window) = try await host(model)
+        resize(window, to: Self.wide, hosting)
+        XCTAssertEqual(model.layoutMode, .wide)
+        model.openTool(.effects)
+        // From History: opening a command brings Properties back.
+        let blur = try await command("filter.blur.gaussianBlur", in: model)
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.panel.tab.history", in: window)).accessibilityActivate())
+        hosting.settle(window)
+        XCTAssertNil(hosting.element("images.command.filter.blur.gaussianBlur", in: window), "History shows")
+        open(blur, in: model)
+        hosting.settle(window, turns: 16)
+        XCTAssertNil(window.rootViewController?.presentedViewController, "no sheet")
+        XCTAssertNil(hosting.element("images.inspector.settings", in: window), "no panel in place")
+        let preview = try XCTUnwrap(hosting.element("images.panel.preview", in: window), "Properties has the form").accessibilityFrame
+        XCTAssertGreaterThan(preview.minX, Self.wide.width / 2)
+        for id in ["studio.panel.cancel", "studio.panel.apply"] {
+            let button = try XCTUnwrap(hosting.element(id, in: window), id).accessibilityFrame
+            XCTAssertGreaterThan(button.minX, Self.wide.width / 2, "\(id) is in the inspector's header")
+            XCTAssertLessThanOrEqual(button.maxY, preview.minY + 0.5, id)
+        }
+        XCTAssertNotNil(hosting.element("images.panel.layers", in: window), "Layers stays under it")
+        XCTAssertTrue(try XCTUnwrap(hosting.element("studio.panel.cancel", in: window)).accessibilityActivate())
+        hosting.settle(window)
+        XCTAssertNil(model.selectedCommand)
+        XCTAssertNotNil(hosting.element("images.command.filter.blur.gaussianBlur", in: window), "Effects' list again")
+    }
+
+    /// The strip: another tool, or the open one's own tile, cancels the command first and then does what it says.
+    func testAToolTapClosesTheCommand() async throws {
+        let model = try await imagesAskEditor(self)
+        let hue = try await command("image.adjustments.hueSaturation", in: model)
+        for (tile, tool) in [("paint", ImagesTool.Inspector.paint), ("effects", nil)] {
+            model.openTool(.effects)
+            open(hue, in: model)
+            _ = try commandPanel(model)
+            try await wait { model.stagedImage != nil }
+            model.shellTools(compact: true).first { $0.id == "images.tool.\(tile)" }?.action()
+            XCTAssertNil(model.selectedCommand, tile)
+            XCTAssertNil(model.stagedImage, tile)
+            XCTAssertEqual(model.selectedTool, tool, tile)
+        }
+    }
+
+    /// A fold moves the form between the panel and the inspector, and the inspector's History hides it: what is typed, the
+    /// preview and the image it is for stay.
+    func testFoldKeepsACommandsSettings() async throws {
+        let model = try await imagesAskEditor(self, background: "#b04530")
+        let (hosting, window) = try await host(model)
+        model.openTool(.effects)
+        open(try await command("image.adjustments.hueSaturation", in: model), in: model)
+        let settings = try XCTUnwrap(model.commandSettings)
+        settings.values["hue"] = "40"
+        settings.values["lightness"] = "12.5"
+        try await wait { model.stagedImage != nil }
+        for (mode, size) in Self.folds {
+            resize(window, to: size, hosting)
+            XCTAssertEqual(model.layoutMode, mode)
+            XCTAssertTrue(model.commandSettings === settings, "\(mode)")
+            XCTAssertEqual(settings.values, ["hue": "40", "lightness": "12.5"], "\(mode)")
+            XCTAssertNotNil(model.stagedImage, "\(mode): the preview stays")
+            XCTAssertTrue(settings.canApply, "\(mode)")
+            XCTAssertNotNil(hosting.element("images.panel.preview", in: window), "\(mode): the form shows")
+            XCTAssertNotNil(hosting.element("studio.panel.apply", in: window), "\(mode)")
+            XCTAssertEqual(hosting.element("images.inspector.settings", in: window) != nil, mode != .wide, "\(mode)")
+            guard mode == .wide else { continue }
+            for tab in ["history", "properties"] {
+                XCTAssertTrue(try XCTUnwrap(hosting.element("images.panel.tab.\(tab)", in: window)).accessibilityActivate())
+                hosting.settle(window)
+                XCTAssertNotNil(model.stagedImage, tab)
+                XCTAssertTrue(model.commandSettings === settings, tab)
+            }
+        }
+        let version = model.snapshot.version
+        try commandPanel(model).apply()
+        try await wait { model.selectedCommand == nil }
+        XCTAssertNotEqual(model.snapshot.version, version)
+    }
+
+    /// Apply that fails leaves the settings open with one message, in view, and no alert, then or after Cancel.
+    func testWhatWentWrongStaysInThePanel() async throws {
+        let model = try await imagesAskEditor(self)
+        let (hosting, window) = try await host(model)
+        model.openTool(.commands)
+        open(try await command("image.canvasSize", in: model), in: model)
+        let settings = try XCTUnwrap(model.commandSettings), version = model.snapshot.version
+        for (width, fromEngine) in [("wide", false), ("-5", true)] {
+            settings.values["width"] = width
+            try commandPanel(model).apply()
+            try await wait { fromEngine ? model.error != nil && !model.busy : settings.validation != nil }
+            hosting.settle(window, turns: 16)
+            XCTAssertTrue(model.commandSettings === settings, width)
+            XCTAssertEqual(model.snapshot.version, version, width)
+            XCTAssertNil(window.rootViewController?.presentedViewController, "\(width): no alert")
+            let message = try XCTUnwrap(fromEngine ? model.error : settings.validation)
+            let shown = hosting.elements(in: window).filter { $0.isAccessibilityElement && $0.accessibilityLabel == message }
+            XCTAssertEqual(Set(shown.map { $0.accessibilityFrame.minY }).count, 1, "\(width): one message")
+            let panel = try XCTUnwrap(hosting.element("images.inspector.settings", in: window)).accessibilityFrame
+            let apply = try XCTUnwrap(hosting.element("studio.panel.apply", in: window)).accessibilityFrame
+            let frame = try XCTUnwrap(shown.first).accessibilityFrame
+            XCTAssertGreaterThanOrEqual(frame.minY, apply.maxY - 0.5, "\(width): in view under the header")
+            XCTAssertLessThanOrEqual(frame.maxY, panel.maxY + 0.5, "\(width): in view")
+        }
+        try commandPanel(model).panel.close()
+        hosting.settle(window, turns: 16)
+        XCTAssertNil(model.error)
+        XCTAssertNil(window.rootViewController?.presentedViewController, "and not said again after Cancel")
+    }
+
+    func testCancelWaitsForTheRunningCommand() async throws {
+        let model = try await imagesAskEditor(self, background: "#b04530")
+        model.openTool(.effects)
+        open(try await command("image.adjustments.invert", in: model), in: model)
+        let settings = try XCTUnwrap(model.commandSettings), steps = model.askHistory.count
+        try commandPanel(model).apply()
+        for _ in 0..<1000 where !settings.applying { await Task.yield() }
+        XCTAssertTrue(settings.applying)
+        XCTAssertFalse(try commandPanel(model).canApply)
+        try commandPanel(model).panel.close()
+        XCTAssertTrue(model.commandSettings === settings, "nothing to cancel any more")
+        try await wait { model.selectedCommand == nil }
+        XCTAssertEqual(model.askHistory.count, steps + 1)
+    }
+
+    func testAskSenkoAndCloseCancelTheCommand() async throws {
+        let model = try await imagesAskEditor(self)
+        model.askLoadVM = { _ in AIChatViewModel() }
+        model.openTool(.effects)
+        let hue = try await command("image.adjustments.hueSaturation", in: model)
+        open(hue, in: model)
+        try await wait { model.stagedImage != nil }
+        model.openAsk(withSelection: true)
+        XCTAssertNil(model.selectedCommand)
+        XCTAssertNil(model.stagedImage)
+        XCTAssertEqual(model.selectedTool, .effects)
+        model.closeAsk()
+        open(hue, in: model)
+        let closed = await model.close()
+        XCTAssertTrue(closed)
+        XCTAssertNil(model.selectedCommand)
+    }
+
+    /// An edit from elsewhere (Undo, Layers beside the form): the settings stay, say so, and can't be applied.
+    func testAnotherEditMakesTheSettingsStale() async throws {
+        let model = try await imagesAskEditor(self)
+        model.openTool(.effects)
+        open(try await command("image.adjustments.hueSaturation", in: model), in: model)
+        let settings = try XCTUnwrap(model.commandSettings)
+        try await wait { model.stagedImage != nil }
+        await model.run("layer.new.layer")
+        XCTAssertTrue(model.commandSettings === settings)
+        XCTAssertTrue(settings.isStale)
+        XCTAssertFalse(try commandPanel(model).canApply)
+        settings.values["hue"] = "20"
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertNil(model.stagedImage, "nothing is previewed on another image")
+    }
+
+    /// Adjust's pending values land before the settings open, which are then for the image with them.
+    func testOpeningACommandLandsWhatWasPending() async throws {
+        let model = try await imagesAskEditor(self, background: "#b04530")
+        model.openTool(.adjustments)
+        model.setAdjust(.brightness, to: 40, final: true)
+        XCTAssertTrue(model.adjust.isPending)
+        let steps = model.askHistory.count
+        open(try await command("image.adjustments.hueSaturation", in: model), in: model)
+        XCTAssertFalse(try commandPanel(model).canApply, "not before they land")
+        let settings = try XCTUnwrap(model.commandSettings)
+        try await wait { settings.canApply }
+        XCTAssertEqual(model.askHistory.count, steps + 1)
+        XCTAssertEqual(settings.version, model.snapshot.version)
+        XCTAssertFalse(settings.isStale)
+    }
+
+    /// The other tools' limit, also when the command was opened from Layers, which has more.
+    func testACommandHasTheOtherToolsRoom() async throws {
+        let model = try await imagesAskEditor(self)
+        let (hosting, window) = try await host(model)
+        let layout = ImagesShellLayout(size: CGSize(width: 390, height: 844), bottomInset: 0, crease: nil, accessibility: false)
+        guard case let .fromStage(limit) = layout.panelRoom(.effects), case let .fromStage(layers) = layout.panelRoom(.layers)
+        else { return XCTFail("compact") }
+        XCTAssertGreaterThan(layers, limit)
+        model.openTool(.layers)
+        open(try await command("image.adjustments.hueSaturation", in: model), in: model)
+        hosting.settle(window, turns: 16)
+        let strip = try XCTUnwrap(hosting.element("images.tools", in: window)).accessibilityFrame
+        let panel = try XCTUnwrap(hosting.element("images.inspector.settings", in: window)).accessibilityFrame
+        XCTAssertEqual(strip.minY - panel.minY, limit, accuracy: 1)
+    }
+
+    /// Curves' chart takes drags for its points, so it never fills the panel: a row's height is left to scroll by.
+    func testTheCurveLeavesRoomToScroll() {
+        let margins = SenkoSpace.s8 * 2
+        for room in [200, 240, 280] as [CGFloat] {
+            XCTAssertEqual(room - ImagesToneControls.chartHeight(room: room) - margins, SenkoControl.hitArea, accuracy: 0.5, "\(room)")
+        }
+        XCTAssertEqual(ImagesToneControls.chartHeight(room: 700), 220, "the inspector has room for all of it")
+        XCTAssertGreaterThanOrEqual(ImagesToneControls.chartHeight(room: 60), SenkoControl.hitArea * 2, "never too low to use")
+    }
+
+    /// Back from a command, its list is where it was picked, in the panel and in the inspector.
+    func testCancelComesBackToTheRow() async throws {
+        let model = try await imagesAskEditor(self)
+        let (hosting, window) = try await host(model)
+        _ = try await command("filter.blur.gaussianBlur", in: model)
+        for size in [CGSize(width: 390, height: 844), Self.wide] {
+            resize(window, to: size, hosting)
+            model.openTool(nil)
+            model.openTool(.effects)
+            hosting.settle(window, turns: 16)
+            let last = try XCTUnwrap(model.commands.last { $0.id.hasPrefix("filter.") && $0.listable && $0.enabled })
+            let visible = {
+                let row = try XCTUnwrap(hosting.element("images.command.\(last.id)", in: window), last.id).accessibilityFrame
+                let scroll = try XCTUnwrap(self.views(UIScrollView.self, in: window).first {
+                    $0.contentSize.height > $0.bounds.height + 200 && $0.bounds.height > 60
+                }, "the list scrolls")
+                return scroll.convert(scroll.bounds, to: window).insetBy(dx: 0, dy: -1).contains(CGPoint(x: row.midX, y: row.midY))
+            }
+            XCTAssertFalse(try visible(), "a list opens at its top")
+            open(last, in: model)
+            hosting.settle(window, turns: 16)
+            model.cancelCommand()
+            hosting.settle(window, turns: 16)
+            XCTAssertTrue(try visible(), "\(size)")
+            // A list that shows the row from its top stays there, its search field whole.
+            model.openTool(.commands)
+            model.commandSearch = "hueSat"
+            hosting.settle(window, turns: 16)
+            let hue = "images.command.image.adjustments.hueSaturation"
+            let before = try XCTUnwrap(hosting.element(hue, in: window)).accessibilityFrame.minY
+            open(try await command("image.adjustments.hueSaturation", in: model), in: model)
+            hosting.settle(window, turns: 16)
+            model.cancelCommand()
+            hosting.settle(window, turns: 16)
+            XCTAssertEqual(try XCTUnwrap(hosting.element(hue, in: window)).accessibilityFrame.minY, before, accuracy: 0.5, "\(size)")
+            model.commandSearch = ""
+        }
+    }
+
     // MARK: The form
 
     func testFormFollowsTheLayoutMode() {
@@ -416,6 +701,26 @@ final class ImagesShellTests: XCTestCase {
     ]
 
     // MARK: Helpers
+
+    private static let wide = CGSize(width: 800, height: 1100)
+
+    /// The engine's command `id`, as Effects and More list it.
+    private func command(_ id: String, in model: ImagesEditorModel) async throws -> ImagesRegisteredCommand {
+        model.commands = try await model.coordinator.commands(model.id)
+        return try XCTUnwrap(model.commands.first { $0.id == id }, id)
+    }
+
+    private func open(_ command: ImagesRegisteredCommand, in model: ImagesEditorModel) { model.openCommand(command) }
+
+    /// The panel of the open command and its Apply.
+    private func commandPanel(_ model: ImagesEditorModel, line: UInt = #line) throws -> (panel: StudioPanel, canApply: Bool, apply: () -> Void) {
+        let panel = try XCTUnwrap(model.shellPanel(room: .replacesWorkspace), line: line)
+        guard case let .command(canApply, apply) = panel.kind else {
+            XCTFail("\(panel.id) isn't a command's panel", line: line)
+            throw CancellationError()
+        }
+        return (panel, canApply, apply)
+    }
 
     private func actions(share: @escaping (String) -> Void = { _ in }, imageSize: @escaping () -> Void = {},
                          delete: @escaping () -> Void = {}) -> ImagesShellActions {

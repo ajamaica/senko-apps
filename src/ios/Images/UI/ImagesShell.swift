@@ -140,8 +140,14 @@ extension ImagesEditorModel {
         }
     }
 
-    /// The open tool's panel. Move and Crop have none: their context bar leaves the canvas its room.
+    /// The open command's settings, or the open tool's panel. Move and Crop have none: their context bar leaves the canvas
+    /// its room.
     func shellPanel(room: StudioPanelRoom) -> StudioPanel? {
+        if let settings = commandSettings {
+            return StudioPanel(id: "images.inspector.settings", title: ImagesCommandLabels.shared.titleKey(for: settings.command),
+                               kind: .command(canApply: settings.canApply, apply: { [weak self] in Task { await self?.applyCommand() } }),
+                               room: room) { [weak self] in self?.cancelCommand() }
+        }
         guard let tool = selectedTool, tool != .move, tool != .crop else { return nil }
         return StudioPanel(id: "images.inspector.\(tool.rawValue)", title: toolTitle(tool), room: room) { [weak self] in
             self?.openTool(nil)

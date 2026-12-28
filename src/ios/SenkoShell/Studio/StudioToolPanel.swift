@@ -92,7 +92,7 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
         SenkoPanelHeader {
             if headed { heading }
         } actions: {
-            actions
+            StudioPanelActions(panel: panel)
         }
         .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8)
     }
@@ -120,14 +120,20 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
+}
 
-    @ViewBuilder private var actions: some View {
+/// A panel's own buttons: Close for a tool, Cancel and Apply for a command. `StudioToolPanel` has them in its header; where
+/// the panel's content is in the inspector, the app puts them in the header there.
+struct StudioPanelActions: View {
+    let panel: StudioPanel
+
+    var body: some View {
         switch panel.kind {
         case .tool:
             SenkoCloseButton(action: panel.close)
                 .accessibilityIdentifier("studio.panel.close")
         case let .command(canApply, apply):
-            HStack(spacing: SenkoSpace.s8) {
+            let buttons = HStack(spacing: SenkoSpace.s8) {
                 Button(action: panel.close) { Label("Cancel", systemImage: "xmark") }
                     .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
                     .accessibilityIdentifier("studio.panel.cancel")
@@ -135,6 +141,11 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
                     .buttonStyle(.senko(.primary, size: .compact, fullWidth: false))
                     .disabled(!canApply)
                     .accessibilityIdentifier("studio.panel.apply")
+            }
+            // A cut label says less than its icon: at the largest text sizes, and in long languages, both are icons alone.
+            ViewThatFits(in: .horizontal) {
+                buttons
+                buttons.labelStyle(.iconOnly)
             }
         }
     }

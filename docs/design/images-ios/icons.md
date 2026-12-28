@@ -245,8 +245,8 @@ style and reads "Current step"; steps after it are dimmed and read "Undone".
 | --- | --- | --- |
 | Command row (tools list) | chevron `chevron.right`, search `magnifyingglass` | none |
 | Advanced (disclosure) | `slider.horizontal.3` | `Tune` + `ExpandMore` / `ExpandLess` |
-| Cancel (icon only, label for VoiceOver / TalkBack) | `xmark` | `Close` |
-| Apply (icon only, same) | `checkmark` | `Check` |
+| Cancel (the panel's header; icon + label on iOS, icon only with a spoken label on Android) | `xmark` | `Close` |
+| Apply (same) | `checkmark` | `Check` |
 | Choice parameter | picker | `ArrowDropDown` |
 | Edit adjustment (layer) | `slider.horizontal.3` | `Tune` |
 | Curves: channel menu, control point menu | picker | `ArrowDropDown` |

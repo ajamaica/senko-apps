@@ -5,8 +5,9 @@ struct ImagesToneControls: View {
     let kind: String
     let mode: String
     @Binding var parameters: [String: ImagesJSON]
-    @State private var channel = ""
-    @State private var selectedPoint = 0
+    /// The channel ("" is all of them) and the curve point being edited; the caller keeps them, as it keeps `parameters`.
+    @Binding var channel: String
+    @Binding var selectedPoint: Int
     @State private var dragging: Int?
     private var channels: [String] {
         let mode = mode.lowercased()
@@ -26,20 +27,19 @@ struct ImagesToneControls: View {
         return parsed.count >= 2 ? parsed : [[0,0], [255,255]]
     }
     var body: some View {
-        Section {
-            Picker(selection:$channel) {
+        VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+            ImagesPickerRow(selection:Binding(get:{ channel }, set:{ channel = $0; selectedPoint = 0; dragging = nil })) {
                 ForEach(channels, id:\.self) { channelName($0).tag($0) }
-            } label: { Label("Channel", systemImage:"circle.lefthalf.filled") }.onChange(of:channel) { selectedPoint = 0; dragging = nil }
+            } label: { Label("Channel", systemImage:"circle.lefthalf.filled") }
             if kind == "curves" {
                 graph
-                Picker(selection:$selectedPoint) {
+                ImagesPickerRow(selection:$selectedPoint, id:"images.tone.point") {
                     ForEach(points.indices, id:\.self) { Text("\(Int(points[$0][0])) → \(Int(points[$0][1]))").tag($0) }
-                } label: { Label("Control point", systemImage:"smallcircle.filled.circle") }.accessibilityIdentifier("images.tone.point")
+                } label: { Label("Control point", systemImage:"smallcircle.filled.circle") }
                 number("Input", value:pointBinding(0), range:inputRange)
                 number("Output", value:pointBinding(1), range:0...255)
-                HStack {
+                HStack(spacing: SenkoSpace.s8) {
                     Button("Add point", systemImage:"plus", action:addPoint).disabled(points.count >= 19)
-                    Spacer()
                     Button("Remove point", systemImage:"minus") {
                         var next = points; next.remove(at:selectedPoint); write(next); selectedPoint = max(0,selectedPoint-1)
                     }.disabled(points.count <= 2 || selectedPoint >= points.count)
@@ -59,7 +59,12 @@ struct ImagesToneControls: View {
                     else { parameters[channel] = .object(defaults) }
                 }
             }
-        }
+        }.buttonStyle(.senkoTool)
+    }
+    /// The curve chart's height where `room` of the form shows: drags on the chart move its points, so in a short panel it
+    /// leaves a row's height, beside its own margins, to scroll by.
+    static func chartHeight(room: CGFloat) -> CGFloat {
+        min(220, max(SenkoControl.hitArea * 2, room - SenkoControl.hitArea - SenkoSpace.s8 * 2))
     }
     private var graph: some View {
         GeometryReader { geometry in
@@ -98,7 +103,9 @@ struct ImagesToneControls: View {
             }.onEnded { _ in dragging = nil })
             .accessibilityElement(children:.ignore).accessibilityLabel("Curve control points")
             .accessibilityHint("Use the control point picker and Input and Output sliders to edit the curve.")
-        }.frame(height:220).keepsLeftToRight().padding(8).background(SenkoColor.surface) // a chart: input runs left to right
+        }
+        .containerRelativeFrame(.vertical) { room, _ in Self.chartHeight(room: room) }
+        .keepsLeftToRight().padding(8).background(SenkoColor.surface) // a chart: input runs left to right
     }
     private var inputRange: ClosedRange<Double> {
         let p = points, index = min(selectedPoint,points.count-1)

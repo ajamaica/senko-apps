@@ -1855,7 +1855,9 @@ timeline toolbar keeps Split, Duplicate and Delete. Code keeps its status line.
 above the tool strip. It never covers the stage, the stage bar or the rail.
 
 - Header: `SenkoPanelHeader` with the tool's name and a close button. No Undo, Redo or Ask Senko. A command's settings
-  show Cancel and Apply there instead of close.
+  show Cancel and Apply there instead of close. The buttons are `StudioPanelActions`, which the app also puts in the
+  inspector's header while a command's settings are in Properties. Where the two labels don't fit side by side (the
+  largest text sizes), both are icons alone, spoken as before.
 - Body: the app's content for that tool, scrolling when it is taller than its room.
 - A command's settings are panel content too (Photos' Effects and More; Videos' Effects, Audio and Tools), with the
   live preview on the stage.
@@ -2043,7 +2045,7 @@ only for an action.
 | Close, Undo, Redo, Ask Senko, title, Project menu, tiles | the [App shell top](#app-shell-top) parts, drawn with the components in the Office shell's [component table](#components-1) | the Office shell's twins |
 | Stage bar and context bar frames | `SenkoStageBar` | to be added |
 | Tool strip, tool column and landscape rail | `SenkoToolStrip` | to be added |
-| Tool panel | `SenkoPanelHeader` and `StudioToolPanel` | `SenkoPanelHeader`; the container is to be added |
+| Tool panel | `SenkoPanelHeader`, `StudioPanelActions` and `StudioToolPanel` | `SenkoPanelHeader`; the container is to be added |
 | Inspector tabs | `EditorPanelTabs` | `SenkoPanelTabs` |
 | Hairline beside the rail | `screenRightAlignment(in:)` from the direction helpers | no rail |
 

@@ -51,6 +51,19 @@ final class StudioToolPanelTests: XCTestCase {
         }
     }
 
+    /// The labels are never cut: where the two don't fit side by side at a large text size, both are icons alone, so the
+    /// buttons get narrower as the text gets bigger.
+    func testCancelAndApplyAreNeverCut() throws {
+        let labelled = host(panel(kind: command).dynamicTypeSize(.large), width: 382)
+        let icons = host(panel(kind: command).dynamicTypeSize(.accessibility5), width: 382)
+        for (id, label) in [("studio.panel.cancel", AppLocalized("Cancel")), ("studio.panel.apply", AppLocalized("Apply"))] {
+            let icon = try element(id, in: icons)
+            XCTAssertEqual(icon.accessibilityLabel, label)
+            XCTAssertGreaterThanOrEqual(icon.accessibilityFrame.width, SenkoControl.hitArea - 0.5, id)
+            XCTAssertLessThan(icon.accessibilityFrame.width, try element(id, in: labelled).accessibilityFrame.width, id)
+        }
+    }
+
     func testBodyScrollsInsideTheHeight() throws {
         let view = panel()
         XCTAssertEqual(UIHostingController(rootView: view).sizeThatFits(in: CGSize(width: 390, height: 1000)).height, 240,

@@ -163,16 +163,17 @@ struct ImagesEditorView: View {
             try? await Task.sleep(for: ImagesEditorModel.agentNoticeSeconds)
             if !Task.isCancelled { model.agentNotice = false }
         }
-        .sheet(item: $model.selectedCommand) { command in
-            // Half height with the canvas live behind it, so the form's preview shows on the image (undimmed); the
-            // canvas only pans and zooms meanwhile.
-            ImagesCommandForm(model:model, command:command)
-                .presentationDetents([.medium, .large])
-                .presentationBackgroundInteraction(.enabled(upThrough: .medium))
-        }
-        .alert("Images", isPresented: Binding(get: { menuGone && model.error != nil }, set: { if !$0 { model.error = nil } })) {
+        // A command's settings are Properties' in the wide inspector.
+        .onChange(of: model.selectedCommand?.id) { _, command in if command != nil { panelTab = .properties } }
+        .alert("Images", isPresented: Binding(get: { menuGone && model.error != nil && !formSaysTheError },
+                                              set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(model.error ?? "") }
+    }
+
+    /// A command's settings on screen say what went wrong in place, so no alert says it again.
+    private var formSaysTheError: Bool {
+        model.commandSettings != nil && (model.layoutMode != .wide || panelTab == .properties)
     }
 
     // MARK: The shell
@@ -210,10 +211,12 @@ struct ImagesEditorView: View {
     /// and any rename or transform in progress.
     private func shell(_ layout: ImagesShellLayout) -> some View {
         let wide = layout.mode == .wide
+        // A command has the other tools' room, whichever tool it was picked from.
+        let panel = model.shellPanel(room: layout.panelRoom(model.commandSettings == nil ? model.selectedTool : nil))
         return StudioShell(document: model.shellDocument, commands: commands, menu: menu, ids: .images, form: layout.form,
                            tools: model.shellTools(compact: true), columnTools: model.shellTools(compact: false),
                            toolsLabel: "Image tools", toolsID: "images.tools",
-                           panel: model.shellPanel(room: layout.panelRoom(model.selectedTool)),
+                           panel: panel,
                            stripCovered: askCovers(layout), keyboardUp: layout.keyboardUp, openInWindow: newWindow,
                            sideRailOverride: sideRailOverride) {
             // Clear of the bar's hairline; without a banner there is no room taken.
@@ -239,8 +242,8 @@ struct ImagesEditorView: View {
                 }
             }
         } contextBar: {
-            // In wide they are in the inspector.
-            if !wide {
+            // In wide they are in the inspector. A command's settings take their place, as any tool's panel would.
+            if !wide, model.commandSettings == nil {
                 switch model.selectedTool {
                 case .move: ImagesMoveBar(model: model, compact: true).transition(.opacity)
                 case .crop: ImagesCropBar(model: model, compact: true).transition(.opacity)
@@ -248,23 +251,28 @@ struct ImagesEditorView: View {
                 }
             }
         } panelAccessory: {
-            if model.selectedTool == .adjustments {
+            if model.selectedTool == .adjustments, model.commandSettings == nil {
                 ImagesAdjustHeaderActions(model: model, wide: false, tabletop: layout.adjustRoom != nil,
                                           available: layout.adjustRoom ?? .infinity)
             }
         } panelBody: {
-            let layers = model.selectedTool == .layers
-            inspector(model.selectedTool, layersRowsMax: layout.layersRowsMax, adjustRoom: layout.adjustRoom)
-                .padding(.horizontal, layers ? SenkoSpace.s0 : SenkoSpace.s16)
-                // Adjust's ruler carries its own air below the knob.
-                .padding(.bottom, layers ? SenkoSpace.s0 : model.selectedTool == .adjustments ? SenkoSpace.s4 : SenkoSpace.s16)
+            if let settings = model.commandSettings {
+                ImagesCommandForm(model: model, settings: settings)
+                    .padding(.horizontal, SenkoSpace.s16).padding(.bottom, SenkoSpace.s16)
+            } else {
+                let layers = model.selectedTool == .layers
+                inspector(model.selectedTool, layersRowsMax: layout.layersRowsMax, adjustRoom: layout.adjustRoom)
+                    .padding(.horizontal, layers ? SenkoSpace.s0 : SenkoSpace.s16)
+                    // Adjust's ruler carries its own air below the knob.
+                    .padding(.bottom, layers ? SenkoSpace.s0 : model.selectedTool == .adjustments ? SenkoSpace.s4 : SenkoSpace.s16)
+            }
         } columnFoot: {
             hairline
             ImagesColorPair(model: model) { pickingColor = $0 }
         } leadingPane: {
             EmptyView()
         } inspector: {
-            if wide { widePanel(layersRowsMax: layout.wideLayersRowsMax) }
+            if wide { widePanel(command: panel, layersRowsMax: layout.wideLayersRowsMax) }
         }
     }
 
@@ -372,8 +380,9 @@ struct ImagesEditorView: View {
             .frame(height: 24).allowsHitTesting(false).accessibilityHidden(true)
     }
 
-    /// The wide layout's inspector: Properties | History over the Layers panel, which is always open.
-    private func widePanel(layersRowsMax: CGFloat) -> some View {
+    /// The wide layout's inspector: Properties | History over the Layers panel, which is always open. `command`: the panel of
+    /// the open command, whose settings are Properties until they close.
+    private func widePanel(command: StudioPanel?, layersRowsMax: CGFloat) -> some View {
         // Layers on Properties is the panel below: the tab says what any other tool would.
         let tool = model.selectedTool == .layers ? nil : model.selectedTool
         // The tabs, the 48-pt controls and the body-size labels share a short column: the tabs sit close to the top and
@@ -384,21 +393,33 @@ struct ImagesEditorView: View {
             Group {
                 switch panelTab {
                 case .properties:
+                    let settings = model.commandSettings
                     VStack(spacing: 0) {
-                        inspectorHeader(tool: tool)
+                        if settings != nil, let command {
+                            ImagesPanelHeader(tool: nil, title: command.title) { StudioPanelActions(panel: command) }
+                        } else {
+                            inspectorHeader(tool: tool)
+                        }
                         ScrollView {
-                            VStack(alignment: .leading, spacing: SenkoSpace.s12) {
-                                inspector(tool, wide: true)
-                                // The selected layer's extras (adjustment settings, mask view, Smart Object) are its
-                                // properties, under their own header (Android's wide Properties).
-                                if model.snapshot.document?.active != nil {
-                                    sectionLabel("Layer")
-                                    layerProperties
+                            Group {
+                                if let settings, let command {
+                                    ImagesCommandForm(model: model, settings: settings)
+                                        .accessibilityElement(children: .contain).accessibilityAction(.escape, command.close)
+                                } else {
+                                    VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+                                        inspector(tool, wide: true)
+                                        // The selected layer's extras (adjustment settings, mask view, Smart Object) are its
+                                        // properties, under their own header (Android's wide Properties).
+                                        if model.snapshot.document?.active != nil {
+                                            sectionLabel("Layer")
+                                            layerProperties
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading).disabled(model.busy)
                                 }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading).disabled(model.busy)
                             .padding(.horizontal, 16).padding(.bottom, 20)
-                        }.id(tool)
+                        }.id(settings?.command.id ?? "tool.\(tool?.rawValue ?? "")")
                             .scrollIndicatorsFlash(onAppear: true)
                             .accessibilityIdentifier("images.inspector")
                             .overlay(alignment: .bottom) { scrollFade }
@@ -478,8 +499,8 @@ struct ImagesEditorView: View {
             if let kind = layer.adjustmentKind,
                let original = model.commands.first(where:{ $0.id == "layer.newAdjustmentLayer.\(kind)" }) {
                 Button {
-                    model.selectedCommand = .init(id:"layer.setAdjustment", label:original.label,
-                        menu:original.menu, params:original.params, enabled:true, disabledReason:nil, journal:true)
+                    open(.init(id:"layer.setAdjustment", label:original.label,
+                        menu:original.menu, params:original.params, enabled:true, disabledReason:nil, journal:true))
                 } label: { Label("Edit \(original.title)", systemImage:"slider.horizontal.3") }
                     .buttonStyle(.senkoTool).accessibilityIdentifier("images.layer.adjustment")
             }
@@ -687,20 +708,36 @@ struct ImagesEditorView: View {
         if items.isEmpty, !model.commandSearch.isEmpty {
             hint("No tools match “\(model.commandSearch)”.")
         }
-        ForEach(ImagesCommandCatalog.groups(items, prefix: prefix)) { group in
-            VStack(alignment: .leading, spacing: 0) {
-                if !group.heading.isEmpty { sectionLabel(LocalizedStringKey(group.heading)).padding(.bottom, 2) }
-                ForEach(group.items) { item in
-                    Button { model.selectedCommand = item } label: {
-                        ImagesListRow(symbol: ImagesCommandIcons.symbol(menu: item.menu, id: item.id),
-                                      title: ImagesCommandLabels.shared.titleText(for: item),
-                                      reason: item.enabled ? nil : item.displayReason)
+        ScrollViewReader { scroll in
+            VStack(alignment: .leading, spacing: SenkoSpace.s12) {
+                ForEach(ImagesCommandCatalog.groups(items, prefix: prefix)) { group in
+                    VStack(alignment: .leading, spacing: 0) {
+                        if !group.heading.isEmpty { sectionLabel(LocalizedStringKey(group.heading)).padding(.bottom, 2) }
+                        ForEach(group.items) { item in
+                            Button { open(item) } label: {
+                                ImagesListRow(symbol: ImagesCommandIcons.symbol(menu: item.menu, id: item.id),
+                                              title: ImagesCommandLabels.shared.titleText(for: item),
+                                              reason: item.enabled ? nil : item.displayReason)
+                            }
+                            .buttonStyle(.plain).hoverEffect(.highlight)
+                            .disabled(!item.enabled).accessibilityIdentifier("images.command.\(item.id)")
+                        }
                     }
-                    .buttonStyle(.plain).hoverEffect(.highlight)
-                    .disabled(!item.enabled).accessibilityIdentifier("images.command.\(item.id)")
                 }
             }
+            // Back from a command's settings: the row it was picked from is in view, and a list that shows it stays put.
+            .onAppear {
+                guard let row = model.commandToReveal else { return }
+                model.commandToReveal = nil
+                scroll.scrollTo(row)
+            }
         }
+    }
+    /// Opens a command's settings in place of the tool's options. The canvas stays live above them, so the tool search's
+    /// keyboard goes: it would cover them.
+    private func open(_ command: ImagesRegisteredCommand) {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        model.openCommand(command)
     }
     /// `title` is an English catalog key (ImagesCommand titles), looked up here.
     private func operation(_ title: String, symbol: String, id: String, _ operation: ImagesOperation) -> some View {
