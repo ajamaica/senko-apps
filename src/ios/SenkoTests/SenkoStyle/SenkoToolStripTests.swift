@@ -42,6 +42,33 @@ final class SenkoToolStripTests: XCTestCase {
         XCTAssertEqual(try element("c", in: window).accessibilityHint, AppLocalized("Undo"))
     }
 
+    /// Videos' six tools on the folded Duo and on common phones: all in view, none to scroll to.
+    func testSixItemsFitAPhone() throws {
+        let ids = ["a", "b", "c", "d", "e", "f"]
+        for width: CGFloat in [382, 390] {
+            let window = host(SenkoToolStrip(items: ids.map { item($0) }, label: "Tools", id: "strip"), width: width)
+            let frames = try ids.map { try element($0, in: window).accessibilityFrame }
+            XCTAssertEqual(frames[0].minX, SenkoSpace.s8, accuracy: 0.5, "\(width)")
+            XCTAssertEqual(frames[5].maxX, width - SenkoSpace.s8, accuracy: 0.5, "\(width)")
+            for frame in frames { XCTAssertGreaterThanOrEqual(frame.width, StudioShellMetrics.stripTileMin, "\(width)") }
+        }
+    }
+
+    /// Where the items fit, a label has its whole share: a long one is drawn as wide as the same text on its own.
+    func testALongLabelIsWholeWhereTheItemsFit() throws {
+        let title: LocalizedStringKey = "Инструменты"
+        let alone = host(Text(title).senkoType(.caption).foregroundStyle(SenkoColor.ink).frame(width: 200, height: 40)
+            .background(SenkoColor.surface), width: 380)
+        let whole = try drawnWidth(in: alone, CGRect(x: 95, y: 2, width: 190, height: 36))
+        XCTAssertGreaterThan(whole, 70, "wider than a 64-point tile has room for")
+        let items = ["a", "b", "c", "d"].map { item($0, title: $0 == "b" ? title : "Format") }
+        let window = host(SenkoToolStrip(items: items, label: "Tools", id: "strip"), width: 380)
+        let tile = try element("b", in: window).accessibilityFrame
+        // Under the glyph: 22 and 4 above the label, all of it centred in the strip's 64.
+        let drawn = try drawnWidth(in: window, CGRect(x: tile.minX, y: 36, width: tile.width, height: 24))
+        XCTAssertEqual(drawn, whole, accuracy: 1)
+    }
+
     func testColumnAndRail() throws {
         let long: LocalizedStringKey = "Large adjustments"
         func strip(_ axis: SenkoToolStrip.Axis) -> some View {
@@ -90,6 +117,39 @@ final class SenkoToolStripTests: XCTestCase {
         }
     }
 
+    /// Right to left the column is at the right, its tiles in its middle and its hairline on its left, toward the stage.
+    func testTheColumnMirrors() throws {
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            let mirrored = direction == .rightToLeft
+            let view = HStack(spacing: 0) {
+                SenkoToolStrip(items: [item("a"), item("b")], axis: .column, label: "Tools", id: "strip")
+                Color.clear
+            }
+            let window = host(view.environment(\.layoutDirection, direction), width: 380)
+            for id in ["a", "b"] {
+                XCTAssertEqual(try element(id, in: window).accessibilityFrame.midX, mirrored ? 350 : 30, accuracy: 0.5, "\(direction)")
+            }
+            // Across the column, under its tiles: `surface`, but for one point of `line`.
+            let row = try pixels(in: window, CGRect(x: mirrored ? 320 : 0, y: 250, width: 60, height: 1))[0]
+            let point = Int(window.traitCollection.displayScale), surface = row[row.count / 2]
+            XCTAssertEqual(row.indices.filter { row[$0] != surface },
+                           Array(mirrored ? 0..<point : row.count - point..<row.count), "\(direction)")
+        }
+    }
+
+    /// A column that gets less room brings its selected tile back into view.
+    func testAShorterColumnKeepsTheSelectedItemInView() throws {
+        let room = Room()
+        let window = host(Resizing(ids: Array(Self.many.prefix(6)), room: room), width: 380)
+        XCTAssertLessThanOrEqual(try element("5", in: window).accessibilityFrame.maxY, 380)
+        room.height = 200
+        let deadline = Date().addingTimeInterval(5)
+        while try element("5", in: window).accessibilityFrame.maxY > 200.5, Date() < deadline { hosting.settle(window, turns: 1) }
+        let frame = try element("5", in: window).accessibilityFrame
+        XCTAssertLessThanOrEqual(frame.maxY, 200.5)
+        XCTAssertGreaterThanOrEqual(frame.minY, -0.5)
+    }
+
     /// The selected item is in view when the strip first shows and after the selection changes, also while the strip still
     /// scrolls to the one before.
     func testScrollsTheSelectedItemIntoView() async throws {
@@ -122,6 +182,15 @@ final class SenkoToolStripTests: XCTestCase {
         XCTAssertEqual(ran, 1)
     }
 
+    /// An unavailable action has no menu: its rows are not VoiceOver's actions either.
+    func testADisabledActionHasNoMenu() throws {
+        let action = ShellAction(id: "run", title: "Format", symbol: "play", enabled: false, action: {},
+                                 menu: [ShellMenuRow(id: "rename", title: "Rename", symbol: "pencil") {}])
+        let run = try element("run", in: host(SenkoToolStrip(items: [item("a")], action: action, label: "Tools", id: "strip"), width: 380))
+        XCTAssertTrue(run.accessibilityTraits.contains(.notEnabled))
+        XCTAssertFalse((run.accessibilityCustomActions ?? []).contains { $0.name == AppLocalized("Rename") })
+    }
+
     // MARK: The stage bar
 
     func testStageBarHeights() throws {
@@ -132,7 +201,7 @@ final class SenkoToolStripTests: XCTestCase {
             XCTAssertEqual(frame.width, 380, accuracy: 0.5, name)
             // Down the bar, clear of its content and of the window's round corners: `surface`, but for one point of `line`.
             let scale = window.traitCollection.displayScale
-            let rows = pixels(in: window, x: 300, height: height)
+            let rows = try pixels(in: window, CGRect(x: 300, y: 0, width: 1, height: height)).map { $0[0] }
             XCTAssertEqual(rows.count, Int(height * scale), name)
             let surface = rows[rows.count / 2], point = Int(scale)
             XCTAssertEqual(rows.indices.filter { rows[$0] != surface },
@@ -169,6 +238,21 @@ final class SenkoToolStripTests: XCTestCase {
         }
     }
 
+    @Observable final class Room { var height: CGFloat = 380 }
+
+    /// A column in a room of a changing height, its last item selected.
+    private struct Resizing: View {
+        let ids: [String]
+        let room: Room
+
+        var body: some View {
+            SenkoToolStrip(items: ids.map { id in
+                .init(id: id, title: "Format", symbol: "textformat", selected: id == ids.last) {}
+            }, axis: .column, label: "Tools", id: "strip")
+                .frame(height: room.height)
+        }
+    }
+
     /// `view` at the top of a window, edge to edge.
     private func host<V: View>(_ view: V, width: CGFloat, typeSize: DynamicTypeSize = .large) -> UIWindow {
         hosting.host(VStack(spacing: 0) { view; Spacer(minLength: 0) }, width: width, height: 400, typeSize: typeSize, safeArea: false)
@@ -178,23 +262,32 @@ final class SenkoToolStripTests: XCTestCase {
         try XCTUnwrap(hosting.element(id, in: window), id)
     }
 
-    /// The colours down one column of the window's pixels, from its top.
-    private func pixels(in window: UIWindow, x: CGFloat, height: CGFloat) -> [UInt32] {
+    /// The window's pixels inside `rect` (in points), row by row.
+    private func pixels(in window: UIWindow, _ rect: CGRect) throws -> [[UInt32]] {
         let scale = window.traitCollection.displayScale
         let format = UIGraphicsImageRendererFormat()
         format.scale = scale
         let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
         }
-        return (0..<Int(height * scale)).compactMap { y in
-            var pixel: UInt32 = 0
-            guard let point = image.cgImage?.cropping(to: CGRect(x: x * scale, y: CGFloat(y), width: 1, height: 1)) else { return nil }
-            withUnsafeMutableBytes(of: &pixel) { bytes in
-                CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
-                    .draw(point, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-            }
-            return pixel
+        let area = rect.applying(CGAffineTransform(scaleX: scale, y: scale)).integral
+        let part = try XCTUnwrap(image.cgImage?.cropping(to: area))
+        var data = [UInt32](repeating: 0, count: part.width * part.height)
+        data.withUnsafeMutableBytes { bytes in
+            CGContext(data: bytes.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8,
+                      bytesPerRow: part.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
         }
+        return (0..<part.height).map { Array(data[$0 * part.width..<($0 + 1) * part.width]) }
+    }
+
+    /// How wide what is drawn inside `rect` is, in points, on a plain background.
+    private func drawnWidth(in window: UIWindow, _ rect: CGRect) throws -> CGFloat {
+        let rows = try pixels(in: window, rect)
+        let plain = try XCTUnwrap(rows.first?.first)
+        let columns = rows[0].indices.filter { x in rows.contains { $0[x] != plain } }
+        guard let first = columns.first, let last = columns.last else { return 0 }
+        return CGFloat(last - first + 1) / window.traitCollection.displayScale
     }
 }

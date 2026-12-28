@@ -1257,10 +1257,11 @@ The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Cod
   - Use for: the tools or modes of an app on the [Studio app shell](#studio-app-shell): icon over label on `surface`.
     Selected: the tile on `raised`, icon and label in `ink`, the icon semibold and the label in Manrope's medium form,
     its heaviest here (the column's `micro` label is always medium). Unavailable: dimmed to `secondary`. One optional
-    action comes last, in `ember`, with its rows while held. While the items fit, they share the strip's width; when
-    they do not, the strip scrolls sideways and snaps to whole tiles, and brings the selected one into view. It stops
-    growing at the largest standard text size; a long press shows the large-content viewer. A `line` hairline is on the
-    edge toward the stage: the top, the column's trailing edge or the rail's leading edge.
+    action comes last, in `ember`, with its rows while held. While each item's share of the strip is
+    at least 56 wide (growing with the text), the tiles share its width; under that, the strip scrolls sideways and
+    snaps to whole tiles, about 64 wide. The selected tile is brought into view, also when a strip, column or rail gets
+    less room. It stops growing at the largest standard text size; a long press shows the large-content viewer. A
+    `line` hairline is on the edge toward the stage: the top, the column's trailing edge or the rail's leading edge.
   - Not for: an Office editor's tool groups (`SenkoToolDock`), navigation tabs or settings choices.
   - Replaces: Photos' tool tiles, `VideoToolTile`, and `SenkoModeControl` in Code's workspace.
 - **Stage bar:** `SenkoStageBar(_:line:content:)`, a `.bar` form 48 tall and a `.status` form 30 tall, on `surface`

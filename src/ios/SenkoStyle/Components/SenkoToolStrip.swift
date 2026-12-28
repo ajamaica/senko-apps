@@ -2,8 +2,9 @@ import SwiftUI
 
 /// A studio editor's tools or modes (docs/design/senko-style.md, "Studio chrome (iOS)"): icon over label on `surface`, as
 /// a strip along the bottom, a column beside the workspace or a rail in landscape. Selected: the tile on `raised`, icon
-/// and label in `ink`, semibold. The one action comes last, in `ember`. It stops growing at the largest standard text
-/// size, as the system's tab bars do; a long press shows an item in the large-content viewer.
+/// and label in `ink`, the icon semibold and the label in the medium form. The one action comes last, in `ember`. It
+/// stops growing at the largest standard text size, as the system's tab bars do; a long press shows an item in the
+/// large-content viewer.
 struct SenkoToolStrip: View {
     struct Item: Identifiable {
         /// Also the accessibility identifier.
@@ -71,19 +72,22 @@ private struct SenkoToolStripRow: View {
     let items: [SenkoToolStrip.Item]
     let action: ShellAction?
 
-    @ScaledMetric(relativeTo: .caption) private var natural: CGFloat = 64
+    @ScaledMetric(relativeTo: .caption) private var natural = StudioShellMetrics.stripTile
+    @ScaledMetric(relativeTo: .caption) private var least = StudioShellMetrics.stripTileMin
     @State private var width: CGFloat = 0
 
     private var count: Int { items.count + (action == nil ? 0 : 1) }
     private var available: CGFloat { width - SenkoSpace.s8 * 2 }
-    private var slot: CGFloat { SenkoToolStrip.slot(available: available, natural: natural, count: count) }
-    /// A tile's share of the strip, its tap target: more than the tile where the tiles leave room.
-    private var cell: CGFloat { max(slot, available / CGFloat(max(1, count))) }
+    /// A tile's room: an equal share of the strip while every share is wide enough, else a slot of the scrolling strip.
+    private var cell: CGFloat {
+        let share = available / CGFloat(max(1, count))
+        return share >= least ? share : SenkoToolStrip.slot(available: available, natural: natural, count: count)
+    }
 
     var body: some View {
-        SenkoToolScroll(.horizontal, items: items, layout: slot) {
+        SenkoToolScroll(.horizontal, items: items, layout: cell) {
             HStack(spacing: SenkoSpace.s0) {
-                SenkoToolTiles(items: items, action: action, axis: .strip, tile: slot - SenkoSpace.s2, cell: cell)
+                SenkoToolTiles(items: items, action: action, axis: .strip, tile: cell - SenkoSpace.s2, cell: cell)
             }
             .scrollTargetLayout()
             .frame(minHeight: StudioShellMetrics.strip)
@@ -101,11 +105,12 @@ private struct SenkoToolStripColumn: View {
     let action: ShellAction?
     let axis: SenkoToolStrip.Axis
     let width: CGFloat
+    @State private var height: CGFloat = 0
 
     private var tile: CGFloat { axis == .column ? StudioShellMetrics.columnTile : width - SenkoSpace.s4 * 2 }
 
     var body: some View {
-        SenkoToolScroll(.vertical, items: items, layout: 0) {
+        SenkoToolScroll(.vertical, items: items, layout: height) {
             VStack(spacing: SenkoSpace.s4) {
                 SenkoToolTiles(items: items, action: action, axis: axis, tile: tile, cell: tile)
             }
@@ -113,14 +118,16 @@ private struct SenkoToolStripColumn: View {
             .frame(width: width)
         }
         .frame(width: width)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
     }
 }
 
-/// Scrolls the selected item into view: at once when the tiles are first laid out, and when the selection changes.
+/// Scrolls the selected item into view: at once when the tiles are laid out or their room changes, and when the selection
+/// changes.
 private struct SenkoToolScroll<Content: View>: View {
     let axis: SwiftUI.Axis.Set
     let items: [SenkoToolStrip.Item]
-    /// What the tiles' places depend on.
+    /// What decides which tiles are in view: a tile's width in the strip, the height of a column.
     let layout: CGFloat
     let content: Content
     @State private var scrolling = false
@@ -169,6 +176,8 @@ private struct SenkoToolTiles: View {
     let axis: SenkoToolStrip.Axis
     let tile: CGFloat
     let cell: CGFloat
+    /// The whole strip's.
+    @Environment(\.isEnabled) private var enabled
 
     var body: some View {
         ForEach(items) { item in
@@ -178,12 +187,11 @@ private struct SenkoToolTiles: View {
         }
         if let action {
             button(.init(id: action.id, title: action.title, symbol: action.symbol, enabled: action.enabled, action: action.action),
-                   isAction: true)
-                .senkoHoldMenu(action.menu)
+                   isAction: true, menu: action.menu)
         }
     }
 
-    private func button(_ item: SenkoToolStrip.Item, isAction: Bool) -> some View {
+    private func button(_ item: SenkoToolStrip.Item, isAction: Bool, menu: [ShellMenuRow] = []) -> some View {
         Button(action: item.action) {
             SenkoToolTile(item: item, axis: axis, isAction: isAction, width: tile)
                 .frame(width: cell)
@@ -192,6 +200,8 @@ private struct SenkoToolTiles: View {
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
+        // No rows while unavailable: `disabled` alone leaves VoiceOver its actions.
+        .senkoHoldMenu(enabled && item.enabled ? menu : [])
         .disabled(!item.enabled)
         .accessibilityLabel(Text(item.title))
         .accessibilityShowsLargeContentViewer {

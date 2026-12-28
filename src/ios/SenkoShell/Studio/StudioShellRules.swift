@@ -19,6 +19,11 @@ enum StudioShellMetrics {
     static let statusLine: CGFloat = 30
     /// The tool strip along the bottom in compact and tabletop: its height.
     static let strip: CGFloat = 64
+    /// The width the strip's tiles start from when they do not all fit and it scrolls, at the default text size.
+    static let stripTile: CGFloat = 64
+    /// The least width of a tile that shares the strip, at the default text size: while every tile gets this much, they
+    /// all fit (Videos' six on every phone). It is under `stripTile`, so a strip scrolls only when it must.
+    static let stripTileMin: CGFloat = 56
     /// The tool column beside the workspace in wide: its width.
     static let column: CGFloat = 60
     /// One tool's tile in the column.

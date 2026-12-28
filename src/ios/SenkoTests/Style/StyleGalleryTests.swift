@@ -33,7 +33,7 @@ final class StyleGalleryTests: XCTestCase {
                         "office-shell-phone", "office-shell-folded", "office-shell-wide"])
     }
 
-    /// The Studio app shell's component states, each drawn where the gallery's own list says and found by its identifier.
+    /// The Studio app shell's component states, each found by its identifier in the gallery itself.
     @MainActor
     func testGalleryShowsTheStudioStates() async throws {
         XCTAssertEqual(StyleGalleryView.studioStateNames,
@@ -41,10 +41,9 @@ final class StyleGalleryTests: XCTestCase {
                         "style-stagebar-bar", "style-stagebar-status"])
         let hosting = SlidesHosting()
         try await hosting.waitForScene()
-        for state in StyleGalleryView.StudioState.allCases {
-            let window = hosting.host(StyleGalleryStudioState(state: state), width: 380, safeArea: false)
-            let found = hosting.element(state.rawValue, in: window)
-            XCTAssertGreaterThan(found?.accessibilityFrame.height ?? 0, 0, state.rawValue)
+        let window = hosting.host(StyleGalleryView(), width: 380, safeArea: false)
+        for name in StyleGalleryView.studioStateNames {
+            XCTAssertGreaterThan(hosting.element(name, in: window)?.accessibilityFrame.height ?? 0, 0, name)
         }
         await hosting.tearDown()
     }
