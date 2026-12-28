@@ -160,6 +160,22 @@ final class ImagesShellTests: XCTestCase {
         XCTAssertEqual(copy.flattenedLayers.count, layers, "the copy has the last change")
     }
 
+    /// Copy that can't save says so after an older save failed too, and leaves a message already there alone.
+    func testCopyIsNeverSilentAfterAFailedSave() async throws {
+        let model = try await imagesAskEditor(self)
+        await model.run("layer.new.layer")
+        model.saveFailed = true
+        model.busy = true
+        await model.duplicateProject()
+        XCTAssertEqual(model.error, Self.stillWorking)
+        model.error = "The disk is full."
+        await model.duplicateProject()
+        XCTAssertEqual(model.error, "The disk is full.")
+        let titles = try await model.coordinator.list().projects.map(\.title)
+        XCTAssertEqual(titles, ["Ask"], "nothing is copied")
+        model.busy = false
+    }
+
     private static let stillWorking = "Images is still working. Try again in a moment."
 
     // MARK: The bar

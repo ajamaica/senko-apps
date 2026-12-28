@@ -96,9 +96,11 @@ extension ImagesEditorModel {
     func duplicateProject() async {
         guard await prepareForExport() else { return }
         if !snapshot.isSaved { await save() }
-        guard !saveFailed else { return }
-        // Other work kept the save from running: the file on disk is an older image.
-        guard snapshot.isSaved else { return sayStillWorking() }
+        // The file on disk is an older image: the save failed and said why, or other work kept it from running.
+        guard snapshot.isSaved else {
+            if error == nil { sayStillWorking() }
+            return
+        }
         do {
             let copy = try await coordinator.duplicate(id)
             SenkoPassingNote.show(String(format: AppLocalized("Saved a copy: %@"), copy), systemImage: "plus.square.on.square")
