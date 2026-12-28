@@ -140,9 +140,11 @@ internal fun ComposerSendButton(
     val stopping = state == ComposerSendState.STOP
     val enabled = state != ComposerSendState.SEND_DISABLED
     val reduceMotion = LocalReduceMotion.current
-    // The arrow leaves in the tint it had, not in the one Stop's enabled state would give it.
-    val arrowEnabled = remember { mutableStateOf(enabled) }
-    if (!stopping) arrowEnabled.value = enabled
+    // The arrow leaves in the tint it had, not in the one Stop's enabled state would give it (a plain holder: no state
+    // written during composition).
+    val lastEnabled = remember { booleanArrayOf(enabled) }
+    if (!stopping) lastEnabled[0] = enabled
+    val arrowEnabled = lastEnabled[0]
     val fill by animateColorAsState(
         targetValue = when {
             stopping -> stopColor
@@ -177,7 +179,7 @@ internal fun ComposerSendButton(
                     imageVector = Icons.Default.ArrowUpward,
                     contentDescription = null,
                     modifier = Modifier.size(SenkoIconSize.control),
-                    tint = if (arrowEnabled.value) ChatColors.background else ChatColors.primaryText.copy(alpha = 0.5f),
+                    tint = if (arrowEnabled) ChatColors.background else ChatColors.primaryText.copy(alpha = 0.5f),
                 )
             },
             onGlyph = {
