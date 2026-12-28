@@ -208,20 +208,16 @@ final class StudioShellTests: XCTestCase {
         setup.panel = .replacesWorkspace
         let window = folded(setup)
         let before = try frame("t.stage", in: window).height
-        var keyboardTop: CGFloat = 0
-        let observer = NotificationCenter.default.addObserver(forName: UIResponder.keyboardWillChangeFrameNotification, object: nil, queue: nil) {
-            if let frame = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect { keyboardTop = frame.minY }
-        }
-        defer { NotificationCenter.default.removeObserver(observer) }
+        let keyboard = ShellKeyboardTop()
         setup.keyboardUp = true
         XCTAssertTrue(setup.field.becomeFirstResponder())
         // Until the keyboard is up and the shell has moved for it; a loaded Mac takes its time.
-        for _ in 0..<200 where try keyboardTop == 0 || abs(panelFrame(in: window).maxY - keyboardTop) > 1 {
+        for _ in 0..<200 where try abs(panelFrame(in: window).maxY - (keyboard.top ?? 0)) > 1 {
             hosting.settle(window, turns: 1)
             try await Task.sleep(for: .milliseconds(50))
         }
         hosting.settle(window)
-        XCTAssertGreaterThan(keyboardTop, 0, "the keyboard shows")
+        let keyboardTop = try XCTUnwrap(keyboard.top, "the keyboard shows")
         XCTAssertLessThanOrEqual(keyboardTop, 678 - 300, "all of it")
         XCTAssertEqual((try panelFrame(in: window)).maxY, keyboardTop, accuracy: 1)
         XCTAssertGreaterThanOrEqual((try panelFrame(in: window)).height, 120 - 0.5)
