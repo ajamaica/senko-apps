@@ -1,6 +1,7 @@
 package com.usesenko.app.ui.editor.panel
 
 import com.usesenko.app.ui.components.SenkoIconTone
+import com.usesenko.app.ui.components.detectSettleDrags
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -9,8 +10,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -70,6 +69,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -148,6 +148,10 @@ import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoMotion
+import com.usesenko.app.ui.theme.SenkoSettle
+import com.usesenko.app.ui.theme.senkoSettleTo
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import com.usesenko.app.ui.theme.SenkoIconSize
@@ -530,6 +534,12 @@ private class PanelModel(initial: EditorChatDetent) {
     }
 }
 
+/** A finger that let go of the sheet, and how fast the sheet was growing then (px a second). */
+private class SheetRelease(val velocity: Float) {
+    /** The settle it asked for has started. */
+    var taken = false
+}
+
 /** Everything the containers lay out. */
 private class PanelParts(
     val conversation: ChatConversationScope,
@@ -635,17 +645,49 @@ private fun BoxScope.Sheet(parts: PanelParts, keyboardPx: Float) {
         }
 
         val height = remember { Animatable(rest) }
-        // The sheet's height while a finger drags it; null at rest.
-        var dragHeight by remember { mutableStateOf<Float?>(null) }
-        LaunchedEffect(rest, panel.dragging) {
+        var release by remember { mutableStateOf<SheetRelease?>(null) }
+        LaunchedEffect(rest, panel.dragging, release) {
             if (panel.dragging) return@LaunchedEffect
-            if (reduceMotion) height.snapTo(rest) else height.animateTo(rest, SenkoMotion.tween(SenkoMotion.STANDARD))
+            val released = release?.takeUnless { it.taken }
+            if (released != null) {
+                released.taken = true
+                // The stop can lie the other way than the finger moved (past an end): that speed would carry the sheet off.
+                val away = (rest - height.value) * released.velocity < 0f
+                height.senkoSettleTo(rest, if (away) 0f else released.velocity, reduceMotion)
+            } else if (reduceMotion) height.snapTo(rest) else height.animateTo(rest, SenkoMotion.tween(SenkoMotion.STANDARD))
         }
-        val drag = rememberDraggableState { delta ->
-            // Up (negative) grows the sheet; it stays between the collapsed height and the room above the keyboard.
-            dragHeight = ((dragHeight ?: height.value) - delta).coerceIn(min(collapsed, room), room)
+        // The finger moves the sheet freely between the collapsed height and the room above the keyboard; past them it resists.
+        val least = min(collapsed, room)
+        // Pulled taller than its room the sheet covers the top inset, never the window's own edge.
+        val most = containerTop + container - keyboardPx
+        // The height the finger has taken the sheet to, before resistance.
+        var finger by remember { mutableFloatStateOf(rest) }
+        val scope = rememberCoroutineScope()
+        val pull by rememberUpdatedState { delta: Float ->
+            if (!panel.dragging) {
+                // Taken over from where it is drawn: still settling, or moved by itself under the finger ([PanelModel.move]).
+                finger = SenkoSettle.unresisted(height.value, least, room)
+                panel.dragging = true
+            }
+            finger += delta
+            val pulled = EditorChatSheetMetrics.draggedHeight(finger, collapsed, room, most)
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { height.snapTo(pulled) }
+            Unit
         }
-        val shown = dragHeight ?: height.value
+        // How fast the sheet was growing; 0 for a drag that was cancelled.
+        val letGo by rememberUpdatedState { velocity: Float ->
+            // Not when the sheet has since moved by itself: it is on its way already.
+            if (panel.dragging) {
+                val lifted = finger.coerceIn(least, room)
+                // The fling threshold is in dp/s, as iOS's is in pt/s, and positive downward.
+                val target = EditorChatSheetMetrics.snap(lifted, -velocity / density.density, container, top, collapsed, floor, density.density)
+                release = SheetRelease(velocity)
+                panel.move(target)
+            }
+        }
+        val drawn = height.value.coerceAtLeast(0f)
+        // Pulled shorter than collapsed, the sheet sinks past the bottom edge; its content is laid out as collapsed.
+        val shown = max(drawn, min(least, rest))
         val collapsedNow = panel.detent == EditorChatDetent.COLLAPSED && !panel.dragging
         // Short of room (large text, keyboard up): the header, then Updated and the chip, give way to the composer.
         val shortRoom = if (collapsedNow || panel.headerBlockHeight == 0) EditorChatShortRoom.FULL else resolveRoom(shown)
@@ -657,31 +699,23 @@ private fun BoxScope.Sheet(parts: PanelParts, keyboardPx: Float) {
                 .align(Alignment.BottomCenter)
                 .padding(bottom = with(density) { keyboardPx.toDp() })
                 .fillMaxWidth()
-                .height(with(density) { shown.toDp() })
+                // Past the container's own top too, over a bar above it.
+                .wrapContentHeight(Alignment.Bottom, unbounded = true)
+                .height(with(density) { drawn.toDp() })
                 .clip(RoundedCornerShape(topStart = SenkoRadius.lg, topEnd = SenkoRadius.lg))
                 .background(ChatColors.background)
                 .border(BorderStroke(SenkoBorder.hairline, ChatColors.secondaryText.copy(alpha = 0.18f)), RoundedCornerShape(topStart = SenkoRadius.lg, topEnd = SenkoRadius.lg))
                 .blocksTouchesBelow()
-                .panelSemantics(parts),
+                .panelSemantics(parts)
+                .wrapContentHeight(Alignment.Top, unbounded = true)
+                .height(with(density) { shown.toDp() }),
         ) {
             Column(
                 Modifier
-                    .draggable(
-                        drag, Orientation.Vertical,
-                        onDragStarted = {
-                            dragHeight = height.value
-                            panel.dragging = true
-                        },
-                        onDragStopped = { velocity ->
-                            val lifted = dragHeight ?: height.value
-                            // The fling threshold is in dp/s, as iOS's is in pt/s.
-                            val target = EditorChatSheetMetrics.snap(lifted, velocity / density.density, container, top, collapsed, floor, density.density)
-                            // The settle animates from where the finger let go.
-                            height.snapTo(lifted)
-                            dragHeight = null
-                            panel.move(target)
-                        },
-                    )
+                    .pointerInput(Unit) {
+                        // Up (negative) grows the sheet.
+                        detectSettleDrags(Orientation.Vertical, onCancel = { letGo(0f) }, onRelease = { letGo(-it) }) { pull(-it) }
+                    }
                     // Measured only while the header shows, so hiding it never feeds back into `shortRoom`. A header that
                     // changes while hidden (a rotation) is re-measured the next time room allows it: until then the old
                     // height decides, which can show the full header once too early or keep the compact row a bit long.

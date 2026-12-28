@@ -346,6 +346,18 @@ class SenkoMicroMotionTest {
         }
     }
 
+    /** A surface caught past an end goes on from where it is drawn: the finger's place that is drawn there. */
+    @Test
+    fun aDrawnPlacePastAnEndGivesBackTheFingersPlace() {
+        for (finger in listOf(-10f, 0f, 120f, 300f, 310f)) {
+            val drawn = SenkoSettle.resisted(finger, 0f, 300f)
+            assertEquals(finger, SenkoSettle.unresisted(drawn, 0f, 300f), 0.001f)
+            assertEquals(finger, SenkoSettle.unresisted(drawn, 300f, 0f), 0.001f)
+        }
+        assertEquals(-10f, SenkoSettle.unresisted(-3f, 0f, 300f), 0.001f)
+        assertEquals(120f, SenkoSettle.unresisted(120f, 0f, 300f), 0f)
+    }
+
     @Test
     fun reducedMotionLandsASettleWithoutWaitingForAFrame() = runTest {
         val value = Animatable(100f)

@@ -1,6 +1,6 @@
 package com.usesenko.app.ui.sessions
 
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,7 +11,7 @@ import androidx.compose.ui.semantics.Role
 import com.usesenko.app.ui.theme.SenkoBorder
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -20,9 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import com.usesenko.app.R
@@ -33,10 +31,15 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalLayoutDirection
+import com.usesenko.app.ui.components.detectSettleDrags
 import com.usesenko.app.ui.direction.readingDelta
-import com.usesenko.app.ui.theme.SenkoMotion
+import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoSettle
 import com.usesenko.app.ui.theme.rememberSenkoHaptics
-import com.usesenko.app.ui.theme.senkoSpec
+import com.usesenko.app.ui.theme.senkoSettleTo
+import kotlin.math.sign
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 
 /** A release faster than this is a flick: its direction decides, as on the other swipe rows. */
 private val HISTORY_FLICK_VELOCITY = 125.dp
@@ -54,6 +57,10 @@ internal fun historyRestingOffset(offset: Float, velocity: Float, actionWidth: F
     else -> 0f
 }
 
+/** Where the row is drawn for a finger at [finger], both reading-relative: past the last action it follows only in part. */
+internal fun historyDrawnOffset(finger: Float, actionWidth: Float): Float =
+    SenkoSettle.resisted(finger, -actionWidth * 2, actionWidth)
+
 /** Reveals actions without executing a destructive action on a full swipe. */
 @Composable
 internal fun HistorySwipeRow(
@@ -69,17 +76,25 @@ internal fun HistorySwipeRow(
     val actionWidth = with(LocalDensity.current) { 76.dp.toPx() }
     val flickVelocity = with(LocalDensity.current) { HISTORY_FLICK_VELOCITY.toPx() }
     val haptics = rememberSenkoHaptics()
-    val tracker = remember { VelocityTracker() }
     val direction = LocalLayoutDirection.current
-    var offset by remember { mutableFloatStateOf(0f) }
-    var dragging by remember { mutableStateOf(false) }
-    val animatedOffset by animateFloatAsState(offset, senkoSpec(SenkoMotion.STANDARD), label = "History actions")
-    LaunchedEffect(enabled, pinned) { offset = 0f }
-    fun closeThen(action: () -> Unit) { offset = 0f; action() }
+    val reduceMotion by rememberUpdatedState(LocalReduceMotion.current)
+    val jobs = rememberCoroutineScope()
+    // Reading-relative: Modifier.offset mirrors it, and pin sits at the start.
+    val offset = remember { Animatable(0f) }
+    val side by remember { derivedStateOf { offset.value.sign } }
+    fun settle(rest: Float, velocity: Float = 0f) {
+        jobs.launch {
+            // A speed that leads away from the stop would first carry the row further past it.
+            val kept = if ((rest - offset.value) * velocity < 0f) 0f else velocity
+            offset.senkoSettleTo(rest, kept, reduceMotion)
+        }
+    }
+    LaunchedEffect(enabled, pinned) { if (offset.value != 0f) settle(0f) }
+    fun closeThen(action: () -> Unit) { settle(0f); action() }
     Box(Modifier.fillMaxWidth().clipToBounds()) {
-        if (enabled && (offset != 0f || animatedOffset != 0f)) {
+        if (enabled && side != 0f) {
             Row(Modifier.matchParentSize().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (offset > 0f || (offset == 0f && animatedOffset > 0f)) {
+                if (side > 0f) {
                     SwipeAction(Icons.Outlined.PushPin, if (pinned) context.getString(R.string.sessionlist_unpin) else context.getString(R.string.sessionlist_pin)) { closeThen(onPin) }
                 } else {
                     Spacer(Modifier.weight(1f))
@@ -89,7 +104,7 @@ internal fun HistorySwipeRow(
             }
         }
         Box(Modifier
-            .offset { IntOffset((if (dragging) offset else animatedOffset).roundToInt(), 0) }
+            .offset { IntOffset(offset.value.roundToInt(), 0) }
             .background(MaterialTheme.colorScheme.background)
             .semantics {
                 if (enabled) customActions = listOf(
@@ -99,25 +114,28 @@ internal fun HistorySwipeRow(
                     CustomAccessibilityAction(context.getString(R.string.history_delete_conversation)) { onDelete(); true },
                 )
             }
-            // offset is reading-relative (Modifier.offset mirrors, pin sits at the start); drag amounts are physical.
-            .pointerInput(enabled, actionWidth, direction) {
-                if (enabled) detectHorizontalDragGestures(
-                    onDragStart = { dragging = true; tracker.resetTracking() },
-                    onDragCancel = { dragging = false; offset = 0f },
-                    onDragEnd = {
-                        dragging = false
-                        offset = historyRestingOffset(offset, tracker.calculateVelocity().x, actionWidth, flickVelocity)
+            .pointerInput(enabled, pinned, actionWidth, direction) {
+                if (!enabled) return@pointerInput
+                // The finger's own travel, reading-relative (drag amounts are physical); the row is drawn where the
+                // resistance leaves it.
+                var finger = 0f
+                fun inside() = finger.coerceIn(-actionWidth * 2, actionWidth)
+                detectSettleDrags(
+                    Orientation.Horizontal,
+                    // A row that is still settling goes on from where it is drawn; the first move stops the settle.
+                    onStart = { finger = SenkoSettle.unresisted(offset.value, -actionWidth * 2, actionWidth) },
+                    onCancel = { settle(0f) },
+                    onRelease = {
+                        val velocity = readingDelta(it, direction)
+                        settle(historyRestingOffset(inside(), velocity, actionWidth, flickVelocity), velocity)
                     },
-                    onHorizontalDrag = { change, amount ->
-                        change.consume()
-                        val armed = historyRestingOffset(offset, 0f, actionWidth, flickVelocity)
-                        offset = (offset + readingDelta(amount, direction)).coerceIn(-actionWidth * 2, actionWidth)
-                        // The row's own travel, already reading-relative; the pointer's position moves with the row.
-                        tracker.addPosition(change.uptimeMillis, Offset(offset, 0f))
-                        val arming = historyRestingOffset(offset, 0f, actionWidth, flickVelocity)
-                        if (arming != armed && arming != 0f) haptics.thresholdCrossed()
-                    },
-                )
+                ) { amount ->
+                    val armed = historyRestingOffset(inside(), 0f, actionWidth, flickVelocity)
+                    finger += readingDelta(amount, direction)
+                    jobs.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(historyDrawnOffset(finger, actionWidth)) }
+                    val arming = historyRestingOffset(inside(), 0f, actionWidth, flickVelocity)
+                    if (arming != armed && arming != 0f) haptics.thresholdCrossed()
+                }
             }) { content() }
     }
 }

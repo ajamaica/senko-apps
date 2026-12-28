@@ -30,6 +30,12 @@ object SenkoSettle {
         return end + (position - end) * SenkoMotion.DRAG_RESISTANCE
     }
 
+    /** The place of the finger for a surface drawn at [drawn]: the reverse of [resisted]. */
+    fun unresisted(drawn: Float, min: Float, max: Float): Float {
+        val end = drawn.coerceIn(minOf(min, max), maxOf(min, max))
+        return end + (drawn - end) / SenkoMotion.DRAG_RESISTANCE
+    }
+
     /**
      * The speed the settle starts at: the release [velocity], but toward the target no faster than would cover the
      * [distance] left in [PROJECTION_TIME]. A harder flick would carry the surface past its stop. [distance] is the

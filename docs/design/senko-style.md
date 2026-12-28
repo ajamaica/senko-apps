@@ -474,7 +474,9 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   player and the image viewer return on the same spring when a pull does not dismiss them; `DismissGesture` shares its
   projection time.
 - **Android:** `SenkoSettle.target(position, velocity, stops)`, `SenkoSettle.resisted(position, min, max)` and
-  `Animatable.senkoSettleTo(target, velocity, reduceMotion)`. Helper only; not yet used by a component.
+  `Animatable.senkoSettleTo(target, velocity, reduceMotion)`; `SenkoSettle.unresisted(position, min, max)` reverses
+  `resisted`. Used by the editor chat panel and the video player. A caught panel goes on from the value its `Animatable`
+  is drawn at, so here the settle keeps the release velocity; a component passes 0 for one that leads away from the stop.
 - **Before adopting it:** the range given to `resisted` must have min ≤ max; compute it so that a panel with no room to
   travel gives an empty range, not a reversed one. Start the spring through the helper, not at the raw release speed:
   the helper is what keeps a hard flick from passing the stop.
@@ -482,8 +484,10 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 
 #### Swipe row settles
 - **Use for:** the horizontal travel of a Senko-drawn swipe row. **What moves, token, Reduce Motion and symbols:** as
-  Dragged panel settles, mirrored in right-to-left. Helper only; not yet used by a component.
-- **Not for:** system swipe actions. Android `SwipeRowActions` keeps the library's gesture and fling.
+  Dragged panel settles, mirrored in right-to-left. Android: the History row and the Code file row; each keeps its own
+  rule for the resting stop.
+- **Not for:** system swipe actions. Android `SwipeRowActions` keeps the library's gesture and fling, which stays between
+  its anchors, and settles on `motion.settle`.
 
 ## Components
 Each component has the same name on both platforms and is listed by use case below ("Use for"); "system" means

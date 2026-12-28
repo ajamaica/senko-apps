@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.editor.panel
 
+import com.usesenko.app.ui.theme.SenkoSettle
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -151,6 +152,13 @@ object EditorChatSheetMetrics {
         }
         return all[nearest]
     }
+
+    /**
+     * The height the sheet is drawn at for a finger that has taken it to [lifted]: it follows between the collapsed height
+     * and [room] (the space above the keyboard) and resists past them. Never taller than [most], which reaches the window's top.
+     */
+    fun draggedHeight(lifted: Float, collapsedHeight: Float, room: Float, most: Float): Float =
+        SenkoSettle.resisted(lifted, min(collapsedHeight, room), room).coerceIn(0f, max(0f, most))
 
     /** The part of the sheet above the keyboard: `min(height, max(0, container - keyboard - topInset))`. */
     fun visibleHeight(

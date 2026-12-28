@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.sessions
 
+import com.usesenko.app.ui.theme.SenkoMotion
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -32,5 +33,13 @@ class HistorySwipeRowTest {
     fun `a slow drift is not a flick`() {
         assertEquals(0f, rest(10f, velocity = 100f))
         assertEquals(width, rest(60f, velocity = -100f))
+    }
+
+    @Test
+    fun `a drag past the last action follows at the resistance`() {
+        val past = 40 * SenkoMotion.DRAG_RESISTANCE
+        assertEquals(-width * 2 - past, historyDrawnOffset(-width * 2 - 40f, width), 0.001f)
+        assertEquals(width + past, historyDrawnOffset(width + 40f, width), 0.001f)
+        for (inside in listOf(-width * 2, -50f, 0f, 50f, width)) assertEquals(inside, historyDrawnOffset(inside, width), 0f)
     }
 }
