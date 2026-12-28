@@ -103,8 +103,18 @@ final class DraggedPanelTests: XCTestCase {
         @Published var position: CGFloat = 600
         let catching = SenkoPanelCatch()
         var frames: [CGFloat] = []
+        /// What a gesture state would say: true from the drag's first event until it ends or is cancelled.
+        @Published var isDragging = false
         func drag(_ translation: CGFloat) {
-            catching.follow(rest: 0, in: 0...600) { position = $0 + translation }
+            isDragging = true
+            catching.follow(translation, rest: 0, in: 0...600) { position = $0 }
+        }
+        /// The system takes the drag over: the gesture state resets and no end is reported.
+        func cancel() { isDragging = false }
+        /// The finger lifts: where the panel is, for the release.
+        func end(_ translation: CGFloat) -> CGFloat {
+            isDragging = false
+            return catching.end() + translation
         }
     }
 
@@ -114,6 +124,9 @@ final class DraggedPanelTests: XCTestCase {
             Color.red.senkoPanel(at: SenkoSettle.resisted(panel.position, in: 0...600), catching: panel.catching) { view, y in
                 let _ = panel.frames.append(y)
                 view.offset(y: y)
+            }
+            .senkoDragCancelled(isDragging: panel.isDragging, catching: panel.catching) {
+                withAnimation(SenkoMotion.settle) { panel.position = 0 }
             }
         }
     }
@@ -170,6 +183,71 @@ final class DraggedPanelTests: XCTestCase {
         panel.drag(0)
         wait(0.1)
         for frame in panel.frames { XCTAssertEqual(frame, caught, accuracy: 1, "\(panel.frames)") }
+    }
+
+    /// A gesture reports its first change only after the finger has moved: that travel is not the panel's.
+    func testTheFirstEventOfACatchDoesNotStepThePanel() throws {
+        for first in [CGFloat(8), -8, 60] {
+            let panel = hostedPanel()
+            let caught = try moving(panel, SenkoMotion.settle)
+            panel.drag(first)
+            wait(0.1)
+            XCTAssertFalse(panel.frames.isEmpty)
+            for frame in panel.frames { XCTAssertEqual(frame, caught, accuracy: 1, "first event \(first)") }
+            panel.drag(first + 30)
+            wait(0.1)
+            XCTAssertEqual(try XCTUnwrap(panel.frames.last), caught + 30, accuracy: 1)
+            XCTAssertEqual(panel.end(first + 30), caught + 30, accuracy: 1, "released from where it is drawn")
+        }
+    }
+
+    func testACancelledDragSettlesAndIsForgotten() throws {
+        let panel = hostedPanel()
+        _ = try moving(panel, SenkoMotion.settle)
+        panel.drag(8)
+        panel.drag(200)
+        wait(0.1)
+        panel.cancel()
+        wait(0.8)
+        XCTAssertEqual(try XCTUnwrap(panel.frames.last), 0, accuracy: 0.5, "back at its stop")
+        panel.drag(25)
+        wait(0.1)
+        XCTAssertEqual(try XCTUnwrap(panel.frames.last), 25, accuracy: 0.5)
+        XCTAssertEqual(panel.end(25), 25, accuracy: 0.5)
+    }
+
+    /// Caught again before the cancelled drag's settle is over; the sheet's release reads its height from the result.
+    func testADragAfterACancelledOneStartsWhereThePanelIsDrawn() throws {
+        let panel = hostedPanel()
+        _ = try moving(panel, SenkoMotion.settle)
+        panel.drag(8)
+        panel.drag(300)
+        wait(0.1)
+        panel.cancel()
+        wait(0.1)
+        let drawn = try XCTUnwrap(panel.frames.last)
+        panel.frames = []
+        panel.drag(8)
+        wait(0.1)
+        for frame in panel.frames { XCTAssertEqual(frame, drawn, accuracy: 1, "\(panel.frames)") }
+        XCTAssertFalse(panel.frames.isEmpty)
+        func detent(_ height: CGFloat) -> EditorChatDetent {
+            EditorChatSheetMetrics.snap(offsetHeight: height, velocity: 0, container: 800, topInset: 50, collapsedHeight: 0)
+        }
+        XCTAssertEqual(detent(panel.end(8)), detent(drawn))
+    }
+
+    /// A release that was reported is not mistaken for a cancelled drag.
+    func testAReportedReleaseKeepsItsOwnStop() {
+        let panel = hostedPanel()
+        panel.position = 0
+        wait(0.1)
+        panel.drag(500)
+        wait(0.1)
+        _ = panel.end(500)
+        withAnimation(SenkoMotion.settle) { panel.position = 600 }
+        wait(0.8)
+        XCTAssertEqual(panel.position, 600)
     }
 
     func testADragFromRestFollowsTheFingerExactly() {

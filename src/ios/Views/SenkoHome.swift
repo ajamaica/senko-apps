@@ -1162,7 +1162,7 @@ struct SenkoHistoryDrawer<Content: View>: View {
                     }
                     .buttonStyle(.plain)
                     .gesture(HistoryHandleGesture(onChanged: { translation in
-                        catching.follow(rest: resting, in: 0...travel) { dragOffset = $0 + translation }
+                        catching.follow(translation, rest: resting, in: 0...travel) { dragOffset = $0 }
                     }, onEnded: { translation, velocity, cancelled in
                         let moved = catching.end() + translation
                         // A drag the system took over (go Home, switch apps) leaves the drawer where it was.
@@ -1194,7 +1194,7 @@ struct SenkoHistoryDrawer<Content: View>: View {
                         .allowsHitTesting(openness > 0.01)
                         .accessibilityHidden(openness < 0.95)
                         .gesture(HistoryPullGesture(enabled: isExpanded, onChanged: { translation in
-                            catching.follow(rest: resting, in: 0...travel) { dragOffset = $0 + max(0, translation) }
+                            catching.follow(max(0, translation), rest: resting, in: 0...travel) { dragOffset = $0 }
                         }, onEnded: { translation, velocity, cancelled in
                             catching.end()
                             let projected = translation + velocity * 0.2

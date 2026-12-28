@@ -437,7 +437,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **Caught mid-flight:** a panel that can be caught while it settles starts its settle with no velocity, because a
   spring that carries one jumps when it is interrupted. The drag takes the panel over where it is drawn and stops the
   settle; the release is measured from there. On iOS keep a `SenkoPanelCatch`, draw the panel with
-  `.senkoPanel(at:catching:place:)`, and call `follow(rest:in:_:)` on every change and `end()` on release.
+  `.senkoPanel(at:catching:place:)`, and call `follow(_:rest:in:_:)` on every change and `end()` on release. A SwiftUI
+  drag reports no end when the system cancels it: add `.senkoDragCancelled(isDragging:catching:settle:)`.
 - **At an edge:** where resisting would lift a panel off the edge it is attached to, or sink it past that edge, it stops
   there instead. The History lip stops at closed, and resists above open only as far as its foot reaches below the screen.
 - **iOS:** `SenkoSettle.target(position:velocity:stops:)`, `SenkoSettle.resisted(_:in:)` (reversed by `unresisted(_:in:)`) and

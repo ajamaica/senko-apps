@@ -54,19 +54,27 @@ enum SenkoSettle {
 @MainActor final class SenkoPanelCatch {
     /// Where the panel was last drawn.
     fileprivate(set) var drawn: CGFloat = 0
-    /// How far from its resting position the drag took the panel over; nil while no finger holds it.
+    /// What the drag adds to the finger's travel; nil while no finger holds the panel. 0 for a drag from rest.
     private var gap: CGFloat?
+    fileprivate var isHeld: Bool { gap != nil }
 
-    /// Call on every change of the drag. `move` places the panel under the finger; it is given the gap, to add to the
-    /// finger's travel from `rest`. `range` is the one the panel resists past.
-    func follow(rest: CGFloat, in range: ClosedRange<CGFloat>, _ move: (CGFloat) -> Void) {
-        if let gap { return move(gap) }
-        let taken = drawn == rest ? 0 : SenkoSettle.unresisted(drawn, in: range) - rest
-        gap = taken
-        if taken == 0 { move(0) } else { withAnimation(Animation(SenkoStop())) { move(taken) } }
+    /// Call on every change of the drag, with the finger's `translation` from the start of the drag. `place` is given
+    /// the panel's distance from `rest`. `range` is the one the panel resists past.
+    func follow(_ translation: CGFloat, rest: CGFloat, in range: ClosedRange<CGFloat>, _ place: (CGFloat) -> Void) {
+        if let gap { return place(gap + translation) }
+        // A settle's last point takes as long as the rest of it: that panel counts as at rest, or a quick flick would
+        // lose its first event.
+        guard abs(drawn - rest) > 1 else {
+            gap = 0
+            return place(translation)
+        }
+        // The first event already carries the travel that made it a drag: the panel stays put for that one.
+        let caught = SenkoSettle.unresisted(drawn, in: range) - rest
+        gap = caught - translation
+        withAnimation(Animation(SenkoStop())) { place(caught) }
     }
 
-    /// The drag is over: the gap it had, for the release.
+    /// The drag is over: what to add to the finger's travel for the release.
     @discardableResult func end() -> CGFloat {
         defer { gap = nil }
         return gap ?? 0
@@ -83,6 +91,16 @@ private struct SenkoStop: CustomAnimation {
 }
 
 extension View {
+    /// For a SwiftUI drag, which reports no end when the system cancels it: forgets the drag and runs `settle`.
+    /// `isDragging` comes from the gesture's `@GestureState`. Does nothing after an end that called `end()`.
+    func senkoDragCancelled(isDragging: Bool, catching panel: SenkoPanelCatch, settle: @escaping () -> Void) -> some View {
+        onChange(of: isDragging) { _, now in
+            guard !now, panel.isHeld else { return }
+            panel.end()
+            settle()
+        }
+    }
+
     /// Draws a panel at `position` with `place`, frame by frame, so that a drag can catch it where it is drawn.
     func senkoPanel<Placed: View>(at position: CGFloat, catching panel: SenkoPanelCatch,
                                   @ViewBuilder place: @escaping (Self, CGFloat) -> Placed) -> some View {
