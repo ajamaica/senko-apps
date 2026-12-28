@@ -4,6 +4,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 
@@ -16,6 +17,27 @@ import androidx.compose.ui.unit.IntOffset
 fun Modifier.senkoItemMotion(scope: LazyItemScope, moves: Boolean = true): Modifier {
     val specs = senkoItemSpecs()
     return with(scope) { animateItem(specs.fadeIn, specs.placement.takeIf { moves }, specs.fadeOut) }
+}
+
+/**
+ * Whether the rows of a list slide to their new places: they do when the [rows] themselves change, and not when what is
+ * [open] among them opens or closes in place, which would leave a row drawn over it.
+ */
+@Composable
+fun rememberSenkoRowsMove(rows: Any, open: Any?): Boolean = remember { RowsMove() }.next(rows, open)
+
+/** A plain holder: no state written during composition. */
+private class RowsMove {
+    private var rows: Any? = null
+    private var open: Any? = null
+    private var moves = true
+
+    fun next(rows: Any, open: Any?): Boolean {
+        if (rows != this.rows) moves = true else if (open != this.open) moves = false
+        this.rows = rows
+        this.open = open
+        return moves
+    }
 }
 
 /** The row pattern, for an item of a keyed lazy grid. */

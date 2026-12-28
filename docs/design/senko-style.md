@@ -409,7 +409,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   sheet use it.
   **Android:** `Modifier.senkoItemMotion(this)` on the root of an item of a keyed lazy list or lazy grid. History, the
   browser's tab switcher, the file browser, Office documents, the lists of photo and video projects and Code's recent
-  projects use it.
+  projects use it. Where something in the list also opens in place, `rememberSenkoRowsMove(rows, open)` says whether the
+  rows slide: a photo's inline confirmation and Model groups' default assignments push the other rows at once.
 - **Not for:** the message list inside a chat, or a system `List` on iOS, which animates its own removal.
 
 ### Entrances and notes

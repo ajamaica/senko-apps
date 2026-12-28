@@ -1,5 +1,6 @@
 package com.usesenko.app.images.ui
 
+import com.usesenko.app.ui.theme.rememberSenkoRowsMove
 import com.usesenko.app.ui.theme.senkoItemMotion
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.components.SenkoIconTone
@@ -360,23 +361,6 @@ internal fun imageFormatSize(format: String): Pair<Int, Int>? = when (format) {
     else -> null
 }
 
-/**
- * Whether the library's rows slide to their new places: they do when the images change, and not when the inline
- * confirmation opens or closes, which would leave a row drawn over its buttons.
- */
-private class LibraryRowMotion {
-    private var images: List<Any> = emptyList()
-    private var confirming: Any? = null
-    private var moves = true
-
-    fun rowsMove(images: List<Any>, confirming: Any?): Boolean {
-        if (images != this.images) moves = true else if (confirming != this.confirming) moves = false
-        this.images = images
-        this.confirming = confirming
-        return moves
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun Library(state: ImagesState, model: ImagesModel, creating: Boolean, setCreating: (Boolean) -> Unit, onImport: (Boolean) -> Unit) {
@@ -389,8 +373,8 @@ private fun Library(state: ImagesState, model: ImagesModel, creating: Boolean, s
     var newHeight by rememberSaveable { mutableStateOf("1080") }
     var newFormat by rememberSaveable { mutableStateOf("landscape") }
     val project = state.projects.find { it.id.toString() == actionId }
-    val rowMotion = remember { LibraryRowMotion() }
-    val rowsMove = rowMotion.rowsMove(state.projects.map { it.id }, project?.let { it.id to action })
+    // The inline confirmation opens inside a row.
+    val rowsMove = rememberSenkoRowsMove(state.projects.map { it.id }, open = project?.let { it.id to action })
     Column(Modifier.fillMaxSize()) {
         if (state.projects.isEmpty()) {
             SenkoEmptyState(stringResource(R.string.images_empty_title), stringResource(R.string.images_empty_message), Icons.Outlined.PhotoLibrary,
