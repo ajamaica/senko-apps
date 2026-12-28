@@ -536,8 +536,10 @@ private class PanelModel(initial: EditorChatDetent) {
 
 /** A finger that let go of the sheet, and how fast the sheet was growing then (px a second). */
 private class SheetRelease(val velocity: Float) {
-    /** The settle it asked for has started. */
-    var taken = false
+    /** The settle it asked for is under way: from here the sheet has a speed of its own. */
+    var started = false
+    /** That settle has come to rest. */
+    var done = false
 }
 
 /** Everything the containers lay out. */
@@ -646,12 +648,19 @@ private fun BoxScope.Sheet(parts: PanelParts, keyboardPx: Float) {
 
         val height = remember { Animatable(rest) }
         var release by remember { mutableStateOf<SheetRelease?>(null) }
+        val scope = rememberCoroutineScope()
         LaunchedEffect(rest, panel.dragging, release) {
             if (panel.dragging) return@LaunchedEffect
-            val released = release?.takeUnless { it.taken }
+            val released = release?.takeUnless { it.done }
             if (released != null) {
-                released.taken = true
-                height.senkoSettleTo(rest, released.velocity, reduceMotion)
+                // The keyboard or the window can move `rest` on the way: the sheet goes on from its speed. The settle runs
+                // outside this effect, which a new `rest` cancels; a cancelled one would have lost the speed.
+                val velocity = if (released.started) height.velocity else released.velocity
+                released.started = true
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    height.senkoSettleTo(rest, velocity, reduceMotion)
+                    released.done = true
+                }
             } else if (reduceMotion) height.snapTo(rest) else height.animateTo(rest, SenkoMotion.tween(SenkoMotion.STANDARD))
         }
         // The finger moves the sheet freely between the collapsed height and the room above the keyboard; past them it resists.
@@ -660,7 +669,6 @@ private fun BoxScope.Sheet(parts: PanelParts, keyboardPx: Float) {
         val most = max(0f, container - keyboardPx)
         // The height the finger has taken the sheet to, before resistance.
         var finger by remember { mutableFloatStateOf(rest) }
-        val scope = rememberCoroutineScope()
         val pull by rememberUpdatedState { delta: Float ->
             if (!panel.dragging) {
                 // Taken over from where it is drawn: still settling, or moved by itself under the finger ([PanelModel.move]).

@@ -541,6 +541,51 @@ class EditorChatPanelTest {
         assertTrue("it went to full", exists(tag(EditorChatPanelId.COLLAPSE)))
     }
 
+    /** The sheet flicked from half to full, and its host made [to] dp tall on the way: its height on each frame after that. */
+    private fun resizedAsItSettles(to: Int): Pair<Float, List<Float>> {
+        val height = mutableStateOf(700)
+        val s = EditorChatSession(ref, PanelHost(ref))
+        session = s
+        compose.setContent {
+            SenkoTheme(darkTheme = false) {
+                Box(Modifier.size(411.dp, height.value.dp).testTag(SHEET_HOST)) {
+                    EditorChatPanel(session = s, state = EditorPanelState(), idPrefix = PREFIX, chatRepository = chats,
+                        providerRepository = providers, onClose = {}, verticalHinge = null, windowSize = DpSize(411.dp, 700.dp))
+                }
+            }
+        }
+        compose.waitUntil(20_000) { s.isOpen.value }
+        waitFor(tag(EditorChatPanelId.COMPOSER))
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        grab(); pull(96f, moves = 4, millis = 4); letGo()
+        repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        val before = sheetHeight()
+        compose.mainClock.advanceTimeByFrame()
+        val step = sheetHeight() - before
+        assertTrue("on its way: $before + $step", step > 5f)
+        compose.runOnUiThread { height.value = to }
+        return step to listOf(sheetHeight()) + settling()
+    }
+
+    /** More room as it settles (a keyboard going down): it carries on at its speed, and stops at the new full height. */
+    @Test fun sheetCarriesOnWhenItsRoomGrowsAsItSettles() {
+        val (step, heights) = resizedAsItSettles(to = 740)
+        heights.zipWithNext { a, b -> b - a }.take(3).forEachIndexed { i, moved ->
+            assertTrue("frame $i moved $moved after $step: ${heights.take(6)}", moved > step / 2)
+        }
+        assertTrue("passed ${heights.last()}: ${heights.max()}", heights.max() <= heights.last() + 1f)
+    }
+
+    /** Less room as it settles: it still moves on every frame, and never passes the new full height. */
+    @Test fun sheetCarriesOnWhenItsRoomShrinksAsItSettles() {
+        val (step, heights) = resizedAsItSettles(to = 660)
+        heights.zipWithNext { a, b -> b - a }.take(3).forEachIndexed { i, moved ->
+            assertTrue("frame $i moved $moved after $step: ${heights.take(6)}", moved > step / 4)
+        }
+        assertTrue("passed ${heights.last()}: ${heights.max()}", heights.max() <= heights.last() + 1f)
+    }
+
     /** Caught on its way to a detent, the sheet goes on from the height it is drawn at. */
     @Test fun sheetCaughtMidSettleGoesOnFromWhereItIsDrawn() {
         val half = restingSheet(EditorChatDetent.HALF)
