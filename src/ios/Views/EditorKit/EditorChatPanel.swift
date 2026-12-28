@@ -573,7 +573,7 @@ private struct EditorChatPanelBody: View {
 
     private var modelButton: some View {
         Button { choosingModel = true } label: { SenkoCircleLabel(symbol: "cpu") }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             .accessibilityLabel(Text("Model"))
             .accessibilityIdentifier(id(.model))
     }
@@ -582,12 +582,12 @@ private struct EditorChatPanelBody: View {
     @ViewBuilder private var sizeButton: some View {
         if detent == .full {
             Button { move(to: .half) } label: { SenkoCircleLabel(symbol: "chevron.down") }
-                .buttonStyle(.plain)
+                .buttonStyle(.senkoCircle)
                 .accessibilityLabel(Text("Collapse"))
                 .accessibilityIdentifier(id(.collapse))
         } else {
             Button { move(to: detent == .collapsed ? .half : .full) } label: { SenkoCircleLabel(symbol: "chevron.up") }
-                .buttonStyle(.plain)
+                .buttonStyle(.senkoCircle)
                 // Its own key: the catalog's "Expand" is Office Draft's rewrite chip ("elaborate"); this one grows the panel.
                 .accessibilityLabel(Text("Expand panel"))
                 .accessibilityIdentifier(id(.expand))
@@ -598,7 +598,7 @@ private struct EditorChatPanelBody: View {
     @ViewBuilder private var closeButton: some View {
         if let onMinimize {
             Button { onMinimize() } label: { SenkoCircleLabel(symbol: "arrow.down.right.and.arrow.up.left") }
-                .buttonStyle(.plain)
+                .buttonStyle(.senkoCircle)
                 .accessibilityLabel(Text("Minimize Ask Senko"))
                 .accessibilityIdentifier(id(.minimize))
         } else {
@@ -611,7 +611,7 @@ private struct EditorChatPanelBody: View {
             session.close()
             onUserClose?()
         } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             // Not just "Close": on Duo's rail it sits by the editor's own Done.
             .accessibilityLabel(Text("Close Ask Senko"))
             .accessibilityIdentifier(id(.close))

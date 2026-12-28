@@ -360,15 +360,15 @@ struct SenkoHome: View {
         .sideRailActions(sideRail && showsHistoryDrawer && history) {
             Button { history = false } label: { SenkoCircleLabel(symbol: "xmark") }
                 // Not "Close history": the drawer handle already has that label, and UI tests look it up by name.
-                .buttonStyle(.plain).accessibilityLabel("Close")
+                .buttonStyle(.senkoCircle).accessibilityLabel("Close")
             if selecting {
                 Button { selecting = false; selectedIds = [] } label: { SenkoCircleLabel(symbol: "checkmark") }
-                    .buttonStyle(.plain).accessibilityLabel("Done")
+                    .buttonStyle(.senkoCircle).accessibilityLabel("Done")
             } else {
                 Button { performHistoryAction { onStart("") } } label: {
                     SenkoCircleLabel(symbol: "square.and.pencil")
                 }
-                .buttonStyle(.plain).accessibilityLabel("New chat").disabled(!ready)
+                .buttonStyle(.senkoCircle).accessibilityLabel("New chat").disabled(!ready)
             }
         }
         .foregroundStyle(SenkoColor.ink).tint(SenkoColor.ember)
@@ -2042,7 +2042,7 @@ private struct SenkoTaskExplorer: View {
     private var closeButton: some View {
         // "Done" stays the accessibility label from the earlier text button.
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel("Done").accessibilityIdentifier("tasks.done")
+            .buttonStyle(.senkoCircle).accessibilityLabel("Done").accessibilityIdentifier("tasks.done")
             #if targetEnvironment(macCatalyst)
             .keyboardShortcut(.escape, modifiers: [])
             #endif
@@ -2240,7 +2240,7 @@ private struct SenkoCustomTaskEditor: View {
 
     private var closeButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("customTask.close")
+            .buttonStyle(.senkoCircle).accessibilityLabel("Close").accessibilityIdentifier("customTask.close")
     }
 
     private var saveButton: some View {
@@ -2527,7 +2527,7 @@ private struct SenkoArtifactsSheet: View {
 
     private var closeButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel("Close artifacts")
+            .buttonStyle(.senkoCircle).accessibilityLabel("Close artifacts")
     }
 }
 
@@ -2767,7 +2767,7 @@ struct SenkoSubscriptionSheet: View {
             // On the Duo's side rail the ✕ moves there as the rail circle.
             .sideRailActions(sideRail) {
                 Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-                    .buttonStyle(.plain).accessibilityLabel("Close plans")
+                    .buttonStyle(.senkoCircle).accessibilityLabel("Close plans")
             }
             .tracksSideRail($sideRail)
         }.presentationDragIndicator(.visible)

@@ -2195,7 +2195,9 @@ on-token values included, so write `SenkoIconSize.*`; an iOS
 `.senkoFit(_:)`), `motion` (a raw duration, curve or spring in an animation call, or a hand-written press scale; use the
 `SenkoMotion` tokens and the micro-animation helpers), `office-shell` (iOS: `.sideRailActions(`, `ToolbarItem(`,
 `ToolbarItemGroup(` or `SenkoToolDock(` under `src/ios/Office/` or `src/ios/Decks/UI/`, outside the shell itself and the
-documents list in `src/ios/Office/UI/`), `bad-marker` (a marker that is not valid) and `padding` (off the space scale;
+documents list in `src/ios/Office/UI/`), `circle-press` (iOS: a `Button` whose label holds a `SenkoCircleLabel` and whose
+own style is `.plain`; use `.buttonStyle(.senkoCircle)`, or `SenkoCircleButton`. A style set on a container around the
+button, or a label built by a helper, is not seen), `bad-marker` (a marker that is not valid) and `padding` (off the space scale;
 report only, with `--report-padding`). The glyph-size rule reads a call across lines to its closing parenthesis; a marker on the
 call's first line or on the size's own line excuses it. The exact patterns are in
 `scripts/style/README.md`; system chrome is never flagged. Content colours are excused by path in

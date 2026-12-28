@@ -342,6 +342,7 @@ struct ChatOptionsButton: View {
             }
         }
         #if targetEnvironment(macCatalyst)
+        // style: exception (System alerts, menus and lists: the Mac's plain bar item, a bare glyph when it is the rail item)
         .buttonStyle(.plain)
         #endif
         .accessibilityLabel("More options")

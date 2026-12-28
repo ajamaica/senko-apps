@@ -279,7 +279,7 @@ struct PublishResultBar: View {
             }
             .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea, alignment: .leading)
             Button(action: model.dismissResult) { SenkoCircleLabel(symbol: "xmark") }
-                .buttonStyle(.plain).accessibilityLabel(AppLocalized("Close"))
+                .buttonStyle(.senkoCircle).accessibilityLabel(AppLocalized("Close"))
         }
     }
 

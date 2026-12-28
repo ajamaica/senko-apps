@@ -276,7 +276,7 @@ private struct BrowserScreen: View {
         Button { dismiss() } label: {
             SenkoCircleLabel(symbol: "xmark")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.senkoCircle)
         .accessibilityLabel("Close browser")
         #if targetEnvironment(macCatalyst)
         .keyboardShortcut(.escape, modifiers: [])

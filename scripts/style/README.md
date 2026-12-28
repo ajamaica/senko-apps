@@ -235,6 +235,11 @@ Rules:
   chrome. The documents list (`src/ios/Office/UI/`) is not an editor and is not read. A sheet's own navigation bar
   keeps its buttons with a marker. Not seen: a `ToolbarItem {` with no parentheses, and chrome behind a helper that
   lives outside these folders.
+- `circle-press`: iOS, a `Button` whose label holds a `SenkoCircleLabel(` and whose own modifiers (read across lines
+  and through `#if`) include `.buttonStyle(.plain)` or `PlainButtonStyle()`: use `.buttonStyle(.senkoCircle)`, which
+  presses, or `SenkoCircleButton`. A `Menu` or `NavigationLink` label is not a button's. A marker on the style's line
+  or the label's line excuses it. Not seen: a style set on a container around the button, and a label built by a helper
+  or a property.
 - `padding`: padding or stack spacing not in the space scale (0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 32). Report
   only (`--report-padding`): it never fails.
 

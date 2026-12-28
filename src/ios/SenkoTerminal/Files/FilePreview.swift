@@ -102,7 +102,7 @@ struct FilePreviewSheet: View {
                 .previewDetailBar(onClose: { dismiss() }) {
                     if let openInApp, !item.isDirectory, let app = OfficeApp.of(item.url.resolvingSymlinksInPath()) {
                         Button(action: openInApp) { SenkoCircleLabel(symbol: "arrow.up.forward.app") }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.senkoCircle)
                             .accessibilityLabel(Text(verbatim: app.openTitle))
                             .accessibilityIdentifier("files.preview.openInApp")
                     }
@@ -110,7 +110,7 @@ struct FilePreviewSheet: View {
                         Button { showSource.toggle() } label: {
                             SenkoCircleLabel(symbol: showSource ? "doc.richtext" : "chevron.left.forwardslash.chevron.right")
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.senkoCircle)
                         .accessibilityLabel(showSource ? Text("Show formatted") : Text("Show source"))
                     }
                 }

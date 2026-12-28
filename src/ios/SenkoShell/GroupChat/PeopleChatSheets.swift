@@ -408,7 +408,7 @@ struct PeopleChatPeopleSheet: View {
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.senkoCircle)
         .accessibilityIdentifier(id)
     }
 

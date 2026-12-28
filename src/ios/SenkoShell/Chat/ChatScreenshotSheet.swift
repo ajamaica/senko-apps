@@ -54,7 +54,7 @@ struct ChatScreenshotPreviewSheet: View {
             // On iPhone Duo's side rail the Close moves there as the rail's ✕ circle.
             .sideRailActions(sideRail) {
                 Button(action: close) { SenkoCircleLabel(symbol: "xmark") }
-                    .buttonStyle(.plain).accessibilityLabel("Close").accessibilityIdentifier("chatScreenshot.close")
+                    .buttonStyle(.senkoCircle).accessibilityLabel("Close").accessibilityIdentifier("chatScreenshot.close")
             }
             .tracksSideRail($sideRail)
         }
