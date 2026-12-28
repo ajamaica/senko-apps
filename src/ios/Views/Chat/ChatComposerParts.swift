@@ -185,7 +185,7 @@ struct ComposerMicButton: View {
 /// Send / Enqueue / Stop, drawn exactly as the chat's send button. ⌘Return on send and enqueue.
 ///
 /// [T-ios-voiceover-labels] Send and enqueue share an arrow. VoiceOver names the current
-/// action as soon as the state changes, including while the glyphs crossfade.
+/// action as soon as the state changes, including while one glyph replaces the other.
 // style: exception (Chat content: the composer and its attachment tiles)
 struct ComposerSendButton: View {
     enum State: Equatable { case send(enabled: Bool), enqueue, stop }
@@ -239,20 +239,16 @@ struct ComposerSendButton: View {
         let stopping = state == .stop
         let enabled = state != .send(enabled: false)
         Button(action: stopping ? onStop : onSend) {
-            ZStack {
-                if stopping {
-                    Image(systemName: "stop.fill")
-                        // style: exception (Chat content: the composer and its attachment tiles)
-                        .font(.system(size: 18, weight: .medium))
-                        .foregroundStyle(SenkoColor.onError)
-                        .transition(.opacity)
-                } else {
-                    Image(systemName: "arrow.up")
-                        // style: exception (Chat content: the composer and its attachment tiles)
-                        .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(ChatColors.background)
-                        .transition(.opacity)
-                }
+            SenkoGlyphSwap(isOn: stopping, style: .replace) {
+                Image(systemName: "arrow.up")
+                    // style: exception (Chat content: the composer and its attachment tiles)
+                    .font(.system(size: 22, weight: .medium))
+                    .foregroundStyle(ChatColors.background)
+            } on: {
+                Image(systemName: "stop.fill")
+                    // style: exception (Chat content: the composer and its attachment tiles)
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(SenkoColor.onError)
             }
             .frame(width: ComposerMetrics.circle, height: ComposerMetrics.circle)
             .background(stopping ? stopTint : (enabled ? ChatColors.sendButton : ChatColors.sendButtonDisabled), in: Circle())

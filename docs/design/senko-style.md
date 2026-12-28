@@ -330,7 +330,7 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   `motion.standard`.
 - **Reduce Motion:** a cross-fade only, as for Icon toggle.
 - **iOS:** `SenkoGlyphSwap(isOn:, style: .replace)`. **Android:** `SenkoGlyphSwap(on, style =
-  SenkoGlyphSwapStyle.Replace, …)`. On iOS the `.replace` style is not yet used by a component. Helper only on
+  SenkoGlyphSwapStyle.Replace, …)`. On iOS `ComposerSendButton` uses it. Helper only on
   Android.
 - **Not for:** a state of the same action (Icon toggle).
 
