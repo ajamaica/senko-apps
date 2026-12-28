@@ -1,7 +1,6 @@
 package com.usesenko.app.ui.peoplechat
 
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.width
@@ -20,12 +19,10 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
-import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.peoplechat.PeopleChat
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.SenkoTheme
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -101,9 +98,6 @@ class PeopleChatUnreadCountTest {
         unread.intValue = 1234
         settle()
         val (width, height) = fill()
-        val image = compose.onNodeWithTag("history.group-chat.c1").captureToImage().asAndroidBitmap()
-        File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "wide-unread.png")
-            .outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
         assertTrue("fill width $width", width <= 48f)
         assertEquals("one line high", oneDigit, height, 1f)
     }

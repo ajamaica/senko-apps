@@ -1,11 +1,13 @@
 package com.usesenko.app.ui.sandbox
 
+import androidx.lifecycle.viewModelScope
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -27,7 +29,6 @@ class FileBrowserReloadTest {
     private val holdNext = AtomicBoolean(false)
     private val held = CountDownLatch(1)
     private val release = CountDownLatch(1)
-    private val returned = CountDownLatch(1)
 
     @Before fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -46,10 +47,11 @@ class FileBrowserReloadTest {
         if (holdNext.compareAndSet(true, false)) {
             held.countDown()
             release.await(10, TimeUnit.SECONDS)
-            returned.countDown()
         }
         listed
     })
+
+    private fun FileBrowserViewModel.running() = viewModelScope.coroutineContext.job.children.toList()
 
     private fun FileBrowserViewModel.names() = uiState.value.items.map { it.name }
 
@@ -76,11 +78,11 @@ class FileBrowserReloadTest {
         model.delete("a")
         assertTrue(held.await(10, TimeUnit.SECONDS))
         model.delete("b")
-        waitFor { model.names() == listOf("c") }
+        // The newer read has landed: only the held one is left, so nothing can put right what it does.
+        waitFor { model.running().size == 1 }
+        assertEquals(listOf("c"), model.names())
         release.countDown()
-        assertTrue(returned.await(10, TimeUnit.SECONDS))
-        // Time for the released read to reach the state, if it were going to.
-        Thread.sleep(200)
+        waitFor { model.running().isEmpty() }
         assertEquals(listOf("c"), model.names())
     }
 
