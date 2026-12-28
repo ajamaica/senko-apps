@@ -80,12 +80,7 @@ private fun FullscreenMedia(file: File, playback: NativeMediaPlayback, dismiss: 
         Box(Modifier.fillMaxSize().pointerInput(playback, threshold) {
             // The finger's own travel: the video follows it down and resists on the way up.
             var finger = 0f
-            fun comeBack(velocity: Float = 0f) {
-                scope.launch {
-                    // A speed that leads away from its place would first carry the video further off.
-                    offset.senkoSettleTo(0f, if (offset.value * velocity > 0f) 0f else velocity, reduceMotion)
-                }
-            }
+            fun comeBack(velocity: Float = 0f) { scope.launch { offset.senkoSettleTo(0f, velocity, reduceMotion) } }
             detectSettleDrags(
                 Orientation.Vertical,
                 // Caught on its way back, the video goes on from where it is drawn; the first move stops the settle.

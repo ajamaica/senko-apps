@@ -651,9 +651,7 @@ private fun BoxScope.Sheet(parts: PanelParts, keyboardPx: Float) {
             val released = release?.takeUnless { it.taken }
             if (released != null) {
                 released.taken = true
-                // The stop can lie the other way than the finger moved (past an end): that speed would carry the sheet off.
-                val away = (rest - height.value) * released.velocity < 0f
-                height.senkoSettleTo(rest, if (away) 0f else released.velocity, reduceMotion)
+                height.senkoSettleTo(rest, released.velocity, reduceMotion)
             } else if (reduceMotion) height.snapTo(rest) else height.animateTo(rest, SenkoMotion.tween(SenkoMotion.STANDARD))
         }
         // The finger moves the sheet freely between the collapsed height and the room above the keyboard; past them it resists.

@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.components
 
+import androidx.compose.animation.core.TargetBasedAnimation
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -32,6 +35,7 @@ import com.usesenko.app.ui.sessions.HistorySwipeRow
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.SenkoTheme
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -89,7 +93,7 @@ class SwipeRowSettleTest {
     /** [dp] at 6,000 dp a second, let go without a pause. */
     private fun hardFlick(dp: Float) = touch {
         down(center)
-        travel(dp, moves = (kotlin.math.abs(dp) / FLICK_STEP).toInt(), millis = FLICK_MILLIS)
+        travel(dp, moves = (abs(dp) / FLICK_STEP).toInt(), millis = FLICK_MILLIS)
         up()
     }
 
@@ -201,6 +205,55 @@ class SwipeRowSettleTest {
         assertEquals(-HISTORY_END, offset(), 1f)
     }
 
+    /** A quick pull that stops before it lifts is not a flick: the place decides, and it is short of half an action. */
+    @Test fun historyRowPulledFastThenHeldGoesByItsPlace() {
+        show { historyRow() }
+        bothWays { way ->
+            touch { down(center); travel(-36f, moves = 3, millis = 2); advanceEventTime(200); up() }
+            assertEquals(way, 0f, settling().last(), 0.5f)
+        }
+    }
+
+    /** Two moves are enough: the touch itself counts as where the finger started. */
+    @Test fun historyRowOpensOnAVeryShortFlick() {
+        show { historyRow() }
+        bothWays { way ->
+            touch { down(center); travel(-36f, moves = 2, millis = 8); up() }
+            assertEquals(way, -HISTORY_END, settling().last(), 1f)
+        }
+    }
+
+    /** Moves that arrive together in one event count one by one. */
+    @OptIn(ExperimentalTestApi::class)
+    @Test fun historyRowOpensOnAFlickThatArrivesInOneEvent() {
+        show { historyRow() }
+        touch {
+            down(center)
+            updatePointerBy(0, Offset(-36f * density, 0f))
+            moveWithHistory(listOf(-8L, -4L), listOf(center - Offset(12f * density, 0f), center - Offset(24f * density, 0f)), delayMillis = 12)
+            up()
+        }
+        assertEquals(-HISTORY_END, settling().last(), 1f)
+    }
+
+    /** A second finger takes over when the first one lifts, and a drag it holds still is not a flick either. */
+    @Test fun historyRowIsHandedToASecondFinger() {
+        show { historyRow() }
+        touch {
+            down(0, center)
+            repeat(4) { moveBy(0, Offset(-(if (it % 2 == 0) 11f else 9f) * density, 0f), delayMillis = 4) }
+            down(1, center + Offset(0f, 10f * density))
+            up(0)
+        }
+        rule.mainClock.advanceTimeByFrame()
+        val handed = offset()
+        touch { repeat(4) { moveBy(1, Offset(-(if (it % 2 == 0) 11f else 9f) * density, 0f), delayMillis = 16) } }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals("the second finger moves it", handed - 40f, offset(), 1f)
+        touch { advanceEventTime(200); up(1) }
+        assertEquals(-HISTORY_END, settling().last(), 1f)
+    }
+
     // SwipeRowActions
 
     @Test fun swipeRowActionsHardFlickStaysInsideItsAnchors() {
@@ -217,14 +270,17 @@ class SwipeRowSettleTest {
         }
     }
 
-    /** The row's own fling settles on the shared spring: the place decides, then it takes the spring's time. */
+    /** Let go standing still, the row is on every frame where the shared spring is. */
     @Test fun swipeRowActionsSettleOnTheSharedSpring() {
         show { actionsRow() }
         slowDrag(-70f)
-        val opening = settling()
-        val arrived = opening.indexOfFirst { it <= -ACTIONS_END + 1f } * 16
-        assertTrue("arrived after $arrived ms", arrived in 1..(SenkoMotion.SETTLE_RESPONSE * 1_000).toInt())
-        assertEquals(-ACTIONS_END, opening.last(), 1f)
+        val released = offset()
+        val moving = settling().dropWhile { abs(it - released) < 0.1f }
+        val spring = TargetBasedAnimation(SenkoMotion.settle(), Float.VectorConverter, released, -ACTIONS_END)
+        for (frame in 0 until 15) {
+            assertEquals("frame $frame of $moving", spring.getValueFromNanos((frame + 1) * 16_000_000L), moving[frame], 1f)
+        }
+        assertEquals(-ACTIONS_END, moving.last(), 1f)
     }
 
     @Test fun underReduceMotionSwipeRowActionsLandAtOnce() {

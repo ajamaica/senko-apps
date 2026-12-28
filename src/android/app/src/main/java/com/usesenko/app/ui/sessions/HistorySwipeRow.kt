@@ -83,11 +83,7 @@ internal fun HistorySwipeRow(
     val offset = remember { Animatable(0f) }
     val side by remember { derivedStateOf { offset.value.sign } }
     fun settle(rest: Float, velocity: Float = 0f) {
-        jobs.launch {
-            // A speed that leads away from the stop would first carry the row further past it.
-            val kept = if ((rest - offset.value) * velocity < 0f) 0f else velocity
-            offset.senkoSettleTo(rest, kept, reduceMotion)
-        }
+        jobs.launch { offset.senkoSettleTo(rest, velocity, reduceMotion) }
     }
     LaunchedEffect(enabled, pinned) { if (offset.value != 0f) settle(0f) }
     fun closeThen(action: () -> Unit) { settle(0f); action() }

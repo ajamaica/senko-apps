@@ -520,6 +520,21 @@ class EditorChatPanelTest {
         assertTrue("passed collapsed: ${shrinking.min()} of $collapsed", shrinking.min() >= collapsed - 2f)
     }
 
+    /** A quick pull that stops before it lifts is not a flick: the sheet stays at the nearest detent. */
+    @Test fun sheetPulledFastThenHeldStaysAtTheNearestDetent() {
+        val half = restingSheet(EditorChatDetent.HALF)
+        grab(); pull(60f, moves = 4, millis = 2); letGo(afterMillis = 200)
+        assertEquals(half, settling().last(), 1f)
+    }
+
+    /** Two moves are enough for a flick. */
+    @Test fun sheetGoesUpOnAVeryShortFlick() {
+        restingSheet(EditorChatDetent.HALF)
+        grab(); pull(40f, moves = 2, millis = 8); letGo()
+        settling()
+        assertTrue("it went to full", exists(tag(EditorChatPanelId.COLLAPSE)))
+    }
+
     /** Caught on its way to a detent, the sheet goes on from the height it is drawn at. */
     @Test fun sheetCaughtMidSettleGoesOnFromWhereItIsDrawn() {
         val half = restingSheet(EditorChatDetent.HALF)
@@ -572,9 +587,12 @@ class EditorChatPanelTest {
     /** Pulled taller than its room, the sheet grows in part, and never above the window. */
     @Test fun sheetPulledTallerThanFullResists() {
         val full = restingSheet(EditorChatDetent.FULL)
+        val above = sheet().positionInWindow.y / density
         grab(); pull(60f, moves = 10, millis = 16)
         compose.mainClock.advanceTimeByFrame()
-        assertTrue("grew to ${sheetHeight()} from $full", sheetHeight() <= full + 60 * SenkoMotion.DRAG_RESISTANCE + 1f)
+        assertTrue("the window has a top inset to grow into", above >= 60 * SenkoMotion.DRAG_RESISTANCE)
+        val grown = sheetHeight() - full
+        assertTrue("grew by $grown", grown > 10f && grown <= 60 * SenkoMotion.DRAG_RESISTANCE + 1f)
         assertTrue("above the window: ${sheet().positionInWindow.y}", sheet().positionInWindow.y >= -1f)
         letGo(afterMillis = 200)
         assertEquals(full, settling().last(), 1f)

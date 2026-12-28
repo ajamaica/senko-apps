@@ -476,7 +476,7 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **Android:** `SenkoSettle.target(position, velocity, stops)`, `SenkoSettle.resisted(position, min, max)` and
   `Animatable.senkoSettleTo(target, velocity, reduceMotion)`; `SenkoSettle.unresisted(position, min, max)` reverses
   `resisted`. Used by the editor chat panel and the video player. A caught panel goes on from the value its `Animatable`
-  is drawn at, so here the settle keeps the release velocity; a component passes 0 for one that leads away from the stop.
+  is drawn at, so here the settle keeps the release velocity; `senkoSettleTo` starts still when it leads away from the stop.
 - **Before adopting it:** the range given to `resisted` must have min ≤ max; compute it so that a panel with no room to
   travel gives an empty range, not a reversed one. Start the spring through the helper, not at the raw release speed:
   the helper is what keeps a hard flick from passing the stop.

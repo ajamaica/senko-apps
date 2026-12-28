@@ -188,10 +188,7 @@ internal class RowSwipe(val offset: Animatable<Float, AnimationVector1D>, val sc
 
     private fun move(to: Float, velocity: Float = 0f) {
         finger = null
-        scope.launch {
-            // The place alone picks the stop, so a flick can lead away from it: that speed would carry the row off.
-            offset.senkoSettleTo(to, if ((to - offset.value) * velocity < 0f) 0f else velocity, still)
-        }
+        scope.launch { offset.senkoSettleTo(to, velocity, still) }
     }
 }
 
