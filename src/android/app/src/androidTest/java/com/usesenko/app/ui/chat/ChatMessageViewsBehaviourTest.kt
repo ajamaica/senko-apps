@@ -7,6 +7,7 @@ import com.usesenko.app.ui.components.rememberSenkoPassingNoteState
 import androidx.compose.runtime.CompositionLocalProvider
 import android.content.ClipboardManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,10 +16,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -26,11 +30,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -42,8 +48,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.R
 import com.usesenko.app.diagnostics.LaunchCycleBeacon
 import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.SenkoTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -87,29 +95,95 @@ class ChatMessageViewsBehaviourTest {
         content: String = "", durationMs: Long = 0, url: String? = null,
     ) = AssistantBlock(id, "tool_use", content, status, title, name, args, durationMs, browserURL = url)
 
-    @Test fun composerUsesTheCurrentActionDuringGlyphCrossfade() {
-        var state by mutableStateOf(ComposerSendState.SEND)
-        show {
-            CompositionLocalProvider(LocalReduceMotion provides false) {
+    /** A live composer button above one drawn fresh, already at rest, in [rest]. */
+    private fun showSendButtons(live: () -> ComposerSendState, rest: () -> ComposerSendState) = show {
+        CompositionLocalProvider(LocalReduceMotion provides false) {
+            Column {
                 ComposerSendButton(
-                    state = state,
+                    state = live(),
                     onSend = { events += "send" },
                     onStop = { events += "stop" },
                     sendLabel = "Send", stopLabel = "Stop", enqueueLabel = "Queue",
+                    modifier = Modifier.testTag("live"),
                 )
+                key(rest()) {
+                    ComposerSendButton(
+                        state = rest(), onSend = {}, onStop = {},
+                        sendLabel = "Rest send", stopLabel = "Rest stop", enqueueLabel = "Rest queue",
+                        modifier = Modifier.testTag("rest"),
+                    )
+                }
             }
         }
+    }
+
+    private fun drawn(tag: String): Bitmap = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
+    /** The two buttons sit at different heights, so the screen's dithering may differ by a few levels. */
+    private fun looksAtRest(): Boolean {
+        val live = drawn("live")
+        val rest = drawn("rest")
+        return (0 until live.height).all { y ->
+            (0 until live.width).all { x ->
+                val a = live.getPixel(x, y)
+                val b = rest.getPixel(x, y)
+                listOf(24, 16, 8, 0).all { kotlin.math.abs(((a shr it) and 255) - ((b shr it) and 255)) <= 8 }
+            }
+        }
+    }
+
+    @Test fun composerUsesTheCurrentActionDuringTheGlyphChange() {
+        var state by mutableStateOf(ComposerSendState.SEND)
+        var rest by mutableStateOf(ComposerSendState.STOP)
+        showSendButtons({ state }, { rest })
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { state = ComposerSendState.STOP }
         compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithContentDescription("Send", useUnmergedTree = true).assertDoesNotExist()
+        compose.onAllNodesWithContentDescription("Stop", useUnmergedTree = true).assertCountEquals(1)
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("Stop is not at rest", looksAtRest())
         compose.onNodeWithContentDescription("Stop").performClick()
+        compose.mainClock.advanceTimeBy(SenkoMotion.ENTRANCE * 2L)
 
-        compose.runOnIdle { state = ComposerSendState.ENQUEUE }
+        compose.runOnIdle { state = ComposerSendState.ENQUEUE; rest = ComposerSendState.ENQUEUE }
         compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithContentDescription("Stop", useUnmergedTree = true).assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("Queue is not at rest", looksAtRest())
         compose.onNodeWithContentDescription("Queue").performClick()
         compose.runOnIdle { assertEquals(listOf("stop", "send"), events) }
+    }
+
+    @Test fun composerGlyphIsStillChangingAfterTheFillHasSettled() {
+        var state by mutableStateOf(ComposerSendState.SEND)
+        showSendButtons({ state }, { ComposerSendState.STOP })
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { state = ComposerSendState.STOP }
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + 32L)
+        assertFalse("the glyph landed with the fill", looksAtRest())
+    }
+
+    @Test fun composerGlyphChangedTwiceEndsOnTheLastGlyph() {
+        var state by mutableStateOf(ComposerSendState.SEND)
+        showSendButtons({ state }, { ComposerSendState.SEND })
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { state = ComposerSendState.STOP }
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD / 4L)
+        assertFalse("the change never started", looksAtRest())
+        compose.runOnIdle { state = ComposerSendState.SEND }
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("Send is not at rest", looksAtRest())
+        compose.onAllNodesWithContentDescription("Send", useUnmergedTree = true).assertCountEquals(1)
+        compose.onNodeWithContentDescription("Stop", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun composerOutgoingArrowKeepsItsDisabledTint() {
+        var state by mutableStateOf(ComposerSendState.SEND_DISABLED)
+        showSendButtons({ state }, { ComposerSendState.SEND_DISABLED })
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { state = ComposerSendState.STOP }
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue("the leaving arrow changed colour", looksAtRest())
     }
 
     // ── user bubble ──

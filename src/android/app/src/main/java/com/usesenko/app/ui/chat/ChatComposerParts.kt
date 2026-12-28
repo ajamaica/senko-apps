@@ -8,7 +8,6 @@ package com.usesenko.app.ui.chat
 // voice) stays where it was. iOS mirror: ChatComposerParts.swift.
 
 import android.content.SharedPreferences
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -42,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +66,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.usesenko.app.R
+import com.usesenko.app.ui.components.SenkoGlyphSwap
+import com.usesenko.app.ui.components.SenkoGlyphSwapStyle
 import com.usesenko.app.ui.settings.KEY_FONT_CHAT_INPUT
 import com.usesenko.app.ui.settings.fontScaleForLevel
 import com.usesenko.app.ui.settings.getAppearancePrefs
@@ -138,6 +140,9 @@ internal fun ComposerSendButton(
     val stopping = state == ComposerSendState.STOP
     val enabled = state != ComposerSendState.SEND_DISABLED
     val reduceMotion = LocalReduceMotion.current
+    // The arrow leaves in the tint it had, not in the one Stop's enabled state would give it.
+    val arrowEnabled = remember { mutableStateOf(enabled) }
+    if (!stopping) arrowEnabled.value = enabled
     val fill by animateColorAsState(
         targetValue = when {
             stopping -> stopColor
@@ -160,26 +165,30 @@ internal fun ComposerSendButton(
             .clickable(enabled = enabled, onClick = if (stopping) onStop else onSend),
         contentAlignment = Alignment.Center,
     ) {
-        Crossfade(
-            targetState = stopping,
+        SenkoGlyphSwap(
+            on = stopping,
             modifier = Modifier.size(SenkoIconSize.control).semantics {
                 contentDescription = label
                 role = Role.Image
             },
-            animationSpec = SenkoMotion.spec(SenkoMotion.QUICK, reduceMotion),
-            label = "Composer action glyph",
-        ) { showStop ->
-            Icon(
-                imageVector = if (showStop) Icons.Default.Stop else Icons.Default.ArrowUpward,
-                contentDescription = null,
-                modifier = Modifier.size(SenkoIconSize.control),
-                tint = when {
-                    showStop -> stopGlyphColor
-                    enabled -> ChatColors.background
-                    else -> ChatColors.primaryText.copy(alpha = 0.5f)
-                },
-            )
-        }
+            style = SenkoGlyphSwapStyle.Replace,
+            off = {
+                Icon(
+                    imageVector = Icons.Default.ArrowUpward,
+                    contentDescription = null,
+                    modifier = Modifier.size(SenkoIconSize.control),
+                    tint = if (arrowEnabled.value) ChatColors.background else ChatColors.primaryText.copy(alpha = 0.5f),
+                )
+            },
+            onGlyph = {
+                Icon(
+                    imageVector = Icons.Default.Stop,
+                    contentDescription = null,
+                    modifier = Modifier.size(SenkoIconSize.control),
+                    tint = stopGlyphColor,
+                )
+            },
+        )
     }
 }
 
