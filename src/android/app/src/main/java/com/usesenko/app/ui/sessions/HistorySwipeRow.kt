@@ -81,9 +81,14 @@ internal fun HistorySwipeRow(
     val jobs = rememberCoroutineScope()
     // Reading-relative: Modifier.offset mirrors it, and pin sits at the start.
     val offset = remember { Animatable(0f) }
-    val side by remember { derivedStateOf { offset.value.sign } }
+    // Whose actions are shown. It follows the finger and is kept until the row rests: the settle passes closed by a pixel
+    // or so, which would show the other side's.
+    var side by remember { mutableFloatStateOf(0f) }
     fun settle(rest: Float, velocity: Float = 0f) {
-        jobs.launch { offset.senkoSettleTo(rest, velocity, reduceMotion) }
+        jobs.launch {
+            offset.senkoSettleTo(rest, velocity, reduceMotion)
+            side = rest.sign
+        }
     }
     LaunchedEffect(enabled, pinned) { if (offset.value != 0f) settle(0f) }
     fun closeThen(action: () -> Unit) { settle(0f); action() }
@@ -128,7 +133,9 @@ internal fun HistorySwipeRow(
                 ) { amount ->
                     val armed = historyRestingOffset(inside(), 0f, actionWidth, flickVelocity)
                     finger += readingDelta(amount, direction)
-                    jobs.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(historyDrawnOffset(finger, actionWidth)) }
+                    val drawn = historyDrawnOffset(finger, actionWidth)
+                    side = drawn.sign
+                    jobs.launch(start = CoroutineStart.UNDISPATCHED) { offset.snapTo(drawn) }
                     val arming = historyRestingOffset(inside(), 0f, actionWidth, flickVelocity)
                     if (arming != armed && arming != 0f) haptics.thresholdCrossed()
                 }

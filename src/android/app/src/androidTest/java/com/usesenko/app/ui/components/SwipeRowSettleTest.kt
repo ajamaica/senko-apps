@@ -24,10 +24,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.usesenko.app.R
 import com.usesenko.app.code.core.CodeEntry
 import com.usesenko.app.code.core.CodeFileTreeState
 import com.usesenko.app.code.ui.FileRow
@@ -175,6 +179,32 @@ class SwipeRowSettleTest {
             assertEquals("$way follows the finger", followed + 15f, offset(), 1f)
             touch { advanceEventTime(200); up() }
             assertEquals(way, -HISTORY_END, settling().last(), 1f)
+        }
+    }
+
+    /** The settle passes closed by a pixel or so: the actions of the other side stay away all the same. */
+    @Test fun historyRowNeverShowsItsOtherSideAsItCloses() {
+        show { historyRow() }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val pin = context.getString(R.string.sessionlist_pin)
+        val delete = context.getString(R.string.scheduled_task_menu_delete)
+        fun closing(way: String, other: String) {
+            repeat((SenkoMotion.SETTLE_RESPONSE * 4_000 / 16).toInt()) {
+                rule.mainClock.advanceTimeByFrame()
+                assertEquals("$way $other on frame $it at ${offset()}", 0, rule.onAllNodesWithText(other).fetchSemanticsNodes().size)
+            }
+            assertEquals(way, 0f, offset(), 0.5f)
+            listOf(pin, delete).forEach { rule.onNodeWithText(it).assertDoesNotExist() }
+        }
+        bothWays { way ->
+            hardFlick(-72f); settling()
+            assertEquals(way, -HISTORY_END, offset(), 1f)
+            hardFlick(72f); closing("$way flicked,", other = pin)
+            hardFlick(48f); settling()
+            assertEquals(way, HISTORY_START, offset(), 1f)
+            hardFlick(-48f); closing("$way flicked,", other = delete)
+            slowDrag(-30f); closing("$way let go,", other = pin)
+            slowDrag(30f); closing("$way let go,", other = delete)
         }
     }
 
