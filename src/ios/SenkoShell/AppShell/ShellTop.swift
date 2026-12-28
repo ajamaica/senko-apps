@@ -60,8 +60,8 @@ import UIKit
 
 extension View {
     /// The top of an app shell around the shell's own bar and zones (docs/design/senko-style.md, "App shell top"): on Duo
-    /// folded ✕ and the tools on the side rail, the hairline beside it and the gap over the home indicator; the menu's
-    /// sheet; and the environment the slots read. `state` is the one the shell's `ShellBar` has. `commands` are the bar's
+    /// folded ✕ and the tools on the side rail and the gap over the home indicator; the hairline beside the rail in every
+    /// form; the menu's sheet; and the environment the slots read. `state` is the one the shell's `ShellBar` has. `commands` are the bar's
     /// too: the ones that present something or leave the editor go through `afterPanel` already.
     /// `sideRailOverride` (tests): the Duo side rail as given instead of the window's.
     func shellTop(form: ShellTopForm, commands: ShellCommands, ids: ShellIDs, state: ShellTopState, menu: ShellMenu,
@@ -113,7 +113,7 @@ private struct ShellTop: ViewModifier {
             .safeAreaPadding(.bottom, bottomGap)
             // Over the content, so nothing moves for it, and from edge to edge of the screen, behind a keyboard and the bar on it.
             .overlay(alignment: screenRightAlignment(in: layoutDirection)) {
-                if form == .folded {
+                if state.hasSideRail {
                     Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular)
                         .ignoresSafeArea(edges: .vertical)
                         .accessibilityHidden(true).allowsHitTesting(false)
