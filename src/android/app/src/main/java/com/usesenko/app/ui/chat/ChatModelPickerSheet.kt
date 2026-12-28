@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.chat
 
+import com.usesenko.app.ui.components.SenkoReveal
 import com.usesenko.app.ui.components.SenkoIconButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -223,7 +224,7 @@ internal fun ModelPickerSheet(
                                 }, selected = null)
                             },
                         )
-                        if (expanded) {
+                        SenkoReveal(expanded) {
                             val members = group.memberEntryIds.mapNotNull(::resolveEntry)
                             if (members.isEmpty()) {
                                 Text(

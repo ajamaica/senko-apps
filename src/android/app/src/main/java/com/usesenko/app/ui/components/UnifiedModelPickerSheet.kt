@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.components
 
+import com.usesenko.app.ui.components.SenkoReveal
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.GraphicEq
@@ -162,7 +163,7 @@ private fun LazyListScope.boundGroupSection(
                     )
                 },
             )
-            if (expanded) {
+            SenkoReveal(expanded) {
                 members.forEach { entry ->
                     ModelRowDivider(52.dp)
                     val active = rules.inEffect(entry.id)

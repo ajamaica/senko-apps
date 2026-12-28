@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.sessions
 
+import com.usesenko.app.ui.components.SenkoReveal
 import com.usesenko.app.ui.components.SenkoCircleButton
 import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.ui.components.SenkoMark
@@ -445,16 +446,20 @@ private fun HomeReminders(ready: Boolean, onAdd: () -> Unit) {
                 size = SenkoActionSize.Compact, enabled = ready)
         }
         Text(stringResource(R.string.home_scheduled_by_senko), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        (if (expanded) reminders else reminders.take(3)).forEach { reminder ->
-            Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                Text(reminder.optString("title").ifBlank { stringResource(R.string.reminder) }, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-                Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(reminder.optLong("trigger_at_ms"))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        reminders.take(3).forEach { HomeReminderRow(it) }
+        SenkoReveal(expanded) { reminders.drop(3).forEach { HomeReminderRow(it) } }
         if (reminders.size > 3) SenkoActionButton(
             if (expanded) stringResource(R.string.show_less) else stringResource(R.string.see_all_count, reminders.size),
             if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { expanded = !expanded },
             kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact)
+    }
+}
+
+@Composable
+private fun HomeReminderRow(reminder: org.json.JSONObject) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Text(reminder.optString("title").ifBlank { stringResource(R.string.reminder) }, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+        Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(reminder.optLong("trigger_at_ms"))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

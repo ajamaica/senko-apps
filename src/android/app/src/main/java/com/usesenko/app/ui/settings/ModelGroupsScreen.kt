@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.settings.kit.SettingsReveal
+import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import com.usesenko.app.ui.components.SenkoIconTone
 import com.usesenko.app.ui.components.SenkoIconButton
 import androidx.compose.foundation.background
@@ -37,7 +39,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Layers
@@ -466,14 +467,11 @@ private fun AssignmentsGroup(
             subtitle = stringResource(R.string.model_groups_assignments_hint),
             onClick = onToggle,
             trailing = {
-                Icon(
-                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                SenkoDisclosureChevron(expanded, size = SenkoIconSize.large)
             },
+            onClickLabel = stringResource(if (expanded) R.string.hide else R.string.show),
         )
-        if (expanded) {
+        SettingsReveal(expanded, dividerStart = SettingsMetrics.RowHorizontalPadding) {
             GroupChoiceRow(
                 icon = Icons.AutoMirrored.Outlined.Chat,
                 label = stringResource(R.string.model_groups_new_chats),

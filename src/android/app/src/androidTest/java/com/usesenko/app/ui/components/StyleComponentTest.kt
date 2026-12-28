@@ -1904,6 +1904,12 @@ class StyleComponentTest {
         assertNull(config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription))
     }
 
+    @Test fun disclosureChevronTakesAnIconSizeToken() {
+        themed { SenkoDisclosureChevron(open = false, Modifier.testTag("chevron"), size = com.usesenko.app.ui.theme.SenkoIconSize.large) }
+        assertEquals(com.usesenko.app.ui.theme.SenkoIconSize.large.value,
+            compose.onNodeWithTag("chevron", useUnmergedTree = true).heightDp(), 1f)
+    }
+
     /** Closed it points the way the language reads; open it is a "v" in both directions. */
     @Test fun disclosureChevronPointsForwardClosedAndDownOpen() {
         val cases = listOf(LayoutDirection.Ltr, LayoutDirection.Rtl).flatMap { direction -> listOf(false, true).map { direction to it } }

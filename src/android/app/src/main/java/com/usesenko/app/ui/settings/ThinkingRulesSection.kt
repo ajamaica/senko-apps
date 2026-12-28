@@ -1,5 +1,9 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.settings.kit.SettingsMetrics
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.settings.kit.SettingsReveal
+import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import com.usesenko.app.ui.components.SenkoIconTone
 import com.usesenko.app.ui.components.SenkoIconButton
 import androidx.compose.foundation.layout.Row
@@ -11,7 +15,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -115,14 +118,11 @@ fun ThinkingRulesSection(instance: ProviderInstance, providerRepository: Provide
             title = stringResource(R.string.thinking_rules_default_rules_count, builtIns.size),
             onClick = { defaultsExpanded = !defaultsExpanded },
             trailing = {
-                Icon(
-                    if (defaultsExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                SenkoDisclosureChevron(defaultsExpanded, size = SenkoIconSize.large)
             },
+            onClickLabel = stringResource(if (defaultsExpanded) R.string.hide else R.string.show),
         )
-        if (defaultsExpanded) {
+        SettingsReveal(defaultsExpanded, dividerStart = SettingsMetrics.LabelInsetWithIcon) {
             builtIns.forEach { rule ->
                 ThinkingRuleRow(
                     rule = rule,

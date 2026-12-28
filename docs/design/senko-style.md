@@ -381,7 +381,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **iOS:** `SenkoReveal(isOpen:) { … }` and `SenkoDisclosureChevron(isOpen:)` (`size:` takes an icon size
   token; the control size if left out). Closed content stays in the hierarchy, so
   its `onAppear` and `.task` run while closed. **Android:** `SenkoReveal(open, modifier) { … }` and
-  `SenkoDisclosureChevron(open, modifier)`; closed content is not composed. The row states expanded or collapsed; the
+  `SenkoDisclosureChevron(open, modifier, size)` (`size` takes an icon size token; the control size if left out);
+  closed content is not composed. The row states expanded or collapsed; the
   chevron is decoration. On iOS the chat's waits banner and the Info row of the Office Document menu use both, with
   the chevron at `SenkoIconSize.small`. Home's reminders reveal what "See all" opens and keep their own down and up
   chevrons, swapped at once: the content opens above the button, where a forward chevron would read as navigation.

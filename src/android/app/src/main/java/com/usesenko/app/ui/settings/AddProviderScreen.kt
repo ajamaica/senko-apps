@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.components.SenkoReveal
+import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import com.usesenko.app.ui.components.SenkoIconButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -19,8 +21,6 @@ import androidx.compose.material.icons.outlined.FlashOn
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Refresh
@@ -28,7 +28,6 @@ import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -71,7 +70,6 @@ import com.usesenko.app.ui.components.SenkoSpinner
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoSegmented
 import com.usesenko.app.ui.theme.SenkoSpace
-import com.usesenko.app.ui.theme.SenkoIconSize
 
 /*
  * Add provider: a three-step flow (service → connection method → configure),
@@ -328,7 +326,7 @@ private fun ChooseProviderScreen(
                 onToggle = { showVoice = !showVoice },
             )
         }
-        if (showVoice) {
+        SenkoReveal(showVoice) {
             val templates = VoiceProviderTemplate.all
             SettingsGroup(
                 header = stringResource(R.string.add_provider_voice_chat_providers),
@@ -456,7 +454,7 @@ internal fun ProviderSetupForm(
                     subtitle = stringResource(R.string.add_provider_connection_options_subtitle),
                     icon = Icons.Outlined.Tune, expanded = expanded, onToggle = { expanded = !expanded })
             }
-            if (expanded) {
+            SenkoReveal(expanded) {
                 if (type != ProviderType.openRouter) SetupEndpoint(draft, manual = false) { draft = it }
                 if (type == ProviderType.openAI) {
                     SettingsGroup(header = stringResource(R.string.provider_detail_api_format),
@@ -500,7 +498,7 @@ internal fun ProviderSetupForm(
                 DisclosureRow(stringResource(R.string.add_provider_use_token_instead), icon = Icons.Outlined.Key,
                     expanded = expanded, onToggle = { expanded = !expanded })
             }
-            if (expanded) {
+            SenkoReveal(expanded) {
                 SetupEndpoint(draft, manual = true) { draft = it }
                 SettingsGroup(header = stringResource(R.string.add_provider_or_configure_manually),
                     footer = stringResource(R.string.add_provider_for_third_party_coding_plans_e_g_minimax)) {
@@ -638,14 +636,8 @@ private fun DisclosureRow(
         subtitle = subtitle,
         icon = icon,
         onClick = onToggle,
-        trailing = {
-            Icon(
-                imageVector = if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(SenkoIconSize.control),
-            )
-        },
+        onClickLabel = stringResource(if (expanded) R.string.hide else R.string.show),
+        trailing = { SenkoDisclosureChevron(expanded) },
     )
 }
 

@@ -72,6 +72,7 @@ class SettingsKitHolesTest {
                 "@Composable SettingsListDivider(float): void",
                 "@Composable SettingsPage(String, Function0, Modifier, Function3, Function2, boolean, Function2, boolean, float, SenkoPassingNoteState, Function3): void",
                 "@Composable SettingsPageText(String, Modifier): void",
+                "@Composable SettingsReveal(boolean, Dp, Function2): void",
                 "defaultSettingsDividerInset(Modifier, float): Modifier",
                 "getLocalSettingsNotes(): ProvidableCompositionLocal",
                 "noSettingsDivider(Modifier): Modifier",

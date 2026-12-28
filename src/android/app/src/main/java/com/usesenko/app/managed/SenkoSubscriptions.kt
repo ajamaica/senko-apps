@@ -1,5 +1,6 @@
 package com.usesenko.app.managed
 
+import com.usesenko.app.ui.components.SenkoReveal
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -293,23 +294,21 @@ fun SenkoSubscriptionSheet(allowanceReached: Boolean = false, tokenPacks: Boolea
                     PlanAllowance(Icons.Outlined.ChatBubbleOutline, stringResource(com.usesenko.app.R.string.top_up_scope))
                     Text(stringResource(com.usesenko.app.R.string.top_up_usage_explanation), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
-                // The details expand smoothly; the disclosure's chevron shows which way it goes.
-                val reduceMotion = com.usesenko.app.ui.theme.LocalReduceMotion.current
-                val detailsMotion = if (reduceMotion) 0 else com.usesenko.app.ui.theme.SenkoMotion.EMPHASIZED
-                SenkoActionButton(stringResource(com.usesenko.app.R.string.how_allowances_work),
-                    if (showingDetails) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { showingDetails = !showingDetails },
-                    kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact, arrangement = SenkoActionArrangement.Forward)
                 // Exact refill amounts stay available here for people who want them.
                 val refillAmounts = offers.map { stringResource(com.usesenko.app.R.string.refill_amount, stringResource(it.refillName),
                     java.text.NumberFormat.getIntegerInstance().format(credits(it))) }.joinToString(", ")
-                androidx.compose.animation.AnimatedVisibility(showingDetails,
-                    enter = androidx.compose.animation.expandVertically(com.usesenko.app.ui.theme.SenkoMotion.tween(detailsMotion)) +
-                        androidx.compose.animation.fadeIn(com.usesenko.app.ui.theme.SenkoMotion.tween(detailsMotion)),
-                    exit = androidx.compose.animation.shrinkVertically(com.usesenko.app.ui.theme.SenkoMotion.tween(detailsMotion * 3 / 4)) +
-                        androidx.compose.animation.fadeOut(com.usesenko.app.ui.theme.SenkoMotion.tween(detailsMotion * 3 / 4))) {
-                    Text(if (tokenPacks) stringResource(com.usesenko.app.R.string.refill_details) + " " + refillAmounts + "."
-                        else stringResource(com.usesenko.app.R.string.allowance_details),
-                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                // One child of the spaced column, so the gap above the details opens and closes with them.
+                Column {
+                    SenkoActionButton(stringResource(com.usesenko.app.R.string.how_allowances_work),
+                        if (showingDetails) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { showingDetails = !showingDetails },
+                        kind = SenkoActionKind.Secondary, size = SenkoActionSize.Compact, arrangement = SenkoActionArrangement.Forward,
+                        onClickLabel = stringResource(if (showingDetails) com.usesenko.app.R.string.hide else com.usesenko.app.R.string.show))
+                    SenkoReveal(showingDetails) {
+                        Text(if (tokenPacks) stringResource(com.usesenko.app.R.string.refill_details) + " " + refillAmounts + "."
+                            else stringResource(com.usesenko.app.R.string.allowance_details),
+                            modifier = Modifier.padding(top = SenkoSpace.s20),
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
                 }
                 if (inlineFooter) {
                     HorizontalDivider(color = colors.outlineVariant)

@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.settings.kit
 
+import com.usesenko.app.ui.components.SenkoReveal
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -234,7 +235,8 @@ fun SettingsPageText(text: String, modifier: Modifier = Modifier) {
  * Dividers are drawn between consecutive children automatically, inset to the
  * label of the row below (rows with an icon start at
  * [SettingsMetrics.LabelInsetWithIcon], others at the row padding). Children
- * that collapse to zero height (hidden rows, `AnimatedVisibility`) get none.
+ * that collapse to zero height (hidden rows, `AnimatedVisibility`) get none. Rows that a disclosure row opens go in
+ * [SettingsReveal].
  *
  * @param header Optional small header above the card. Write it in sentence
  *   case; the kit upper-cases it for display in a locale-aware way.
@@ -286,6 +288,16 @@ fun SettingsGroup(
             )
         }
     }
+}
+
+/**
+ * Rows of a [SettingsGroup] that a disclosure row opens. They are revealed together and divided as the group
+ * divides its own; [dividerStart] is where the line above the first of them starts, null for no line.
+ */
+@Composable
+fun SettingsReveal(open: Boolean, dividerStart: Dp?, content: @Composable () -> Unit) {
+    val divider = if (dividerStart == null) Modifier.noSettingsDivider() else Modifier.settingsDividerInset(dividerStart)
+    SenkoReveal(open, divider) { DividedColumn(Modifier.fillMaxWidth(), content) }
 }
 
 /**

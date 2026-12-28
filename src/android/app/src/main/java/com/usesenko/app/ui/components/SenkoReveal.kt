@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.components
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -61,9 +62,12 @@ fun SenkoReveal(open: Boolean, modifier: Modifier = Modifier, content: @Composab
 /**
  * The chevron of a row that opens: forward when closed, turned to point down when open. It is decoration: the
  * row that holds it states expanded or collapsed, so it has no description.
+ *
+ * @param size An icon size token ([SenkoIconSize]); any other size is refused.
  */
 @Composable
-fun SenkoDisclosureChevron(open: Boolean, modifier: Modifier = Modifier) {
+fun SenkoDisclosureChevron(open: Boolean, modifier: Modifier = Modifier, size: Dp = SenkoIconSize.control) {
+    SenkoIconSize.requireToken(size)
     val degrees by animateFloatAsState(
         targetValue = SenkoMotion.chevronDegrees(open),
         animationSpec = senkoSpec(if (open) SenkoMotion.EMPHASIZED else SenkoMotion.exitOf(SenkoMotion.EMPHASIZED)),
@@ -73,7 +77,7 @@ fun SenkoDisclosureChevron(open: Boolean, modifier: Modifier = Modifier) {
         // Turned first and mirrored after: a glyph that mirrors by itself would turn to point up in right-to-left.
         Icons.Filled.KeyboardArrowRight, // direction: absolute (mirrored by mirrorInRtl)
         contentDescription = null,
-        modifier = modifier.size(SenkoIconSize.control).mirrorInRtl().graphicsLayer { rotationZ = degrees },
+        modifier = modifier.size(size).mirrorInRtl().graphicsLayer { rotationZ = degrees },
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
