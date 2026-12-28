@@ -388,15 +388,15 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   closed content is not composed. The row states expanded or collapsed (on Android
   with `Modifier.senkoDisclosure(open, onToggle)` on the node that takes the tap); the chevron is decoration. On iOS
   the chat's waits banner and the Info row of the Office Document menu use both, with the chevron at
-  `SenkoIconSize.small`. The model picker (rows of a system `List`) and Code search (rows of a lazy stack) do not use
-  them on iOS. On Android `SettingsReveal(open, dividerStart) { … }` reveals the rows of a Settings group that a
-  disclosure row opens: model group assignments, default thinking rules, backup contents and an MCP server's OAuth
-  fields. `SenkoReveal` also opens Usage's model rows, Add provider's further sections, an integration's access
-  guidance and advanced settings, the allowance details, the sections of chat options, a group's models in the model
-  pickers and Home's reminders. On both platforms Home's reminders reveal what "See all" opens and keep their own down
-  and up chevrons, swapped at once: the content opens above the button, where a forward chevron would read as
-  navigation. On Android the integration and allowance buttons and the model pickers' group buttons swap down and up
-  chevrons too.
+  `SenkoIconSize.small`. The model picker (rows of a system `List`) does not use them on iOS, and Code search (rows of
+  a lazy list, which turns its own chevron) uses them on neither platform. On Android
+  `SettingsReveal(open, dividerStart) { … }` reveals the rows of a Settings group that a disclosure row opens: model
+  group assignments, default thinking rules, backup contents and an MCP server's OAuth fields. `SenkoReveal` also
+  opens Usage's model rows, Add provider's further sections, an integration's access guidance and advanced settings,
+  the allowance details, the sections of chat options, a group's models in the model pickers and Home's reminders. On
+  both platforms Home's reminders reveal what "See all" opens and keep their own down and up chevrons, swapped at
+  once: the content opens above the button, where a forward chevron would read as navigation. On Android the
+  integration and allowance buttons and the model pickers' group buttons swap down and up chevrons too.
 - **Not for:** system `DisclosureGroup`, or `SenkoSectionHeader`, which collapses nothing.
 
 #### Row leaves, list closes up
@@ -469,12 +469,12 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   spring that carries one jumps when it is interrupted. The drag takes the panel over where it is drawn and stops the
   settle. A release of the History lip's handle or of the editor chat panel is measured from there; the lip's
   pull-to-close goes by the finger's travel alone. The interrupted-task notice, the video player and the image viewer
-  are not caught; each returns on the settle when a pull does not dismiss it. Under the finger, the notice follows a
-  push up and does not move down, the video follows a pull down and resists a push up at `motion.drag.resistance`, and
-  the image follows the finger without resistance, at half its travel sideways. On iOS keep a `SenkoPanelCatch`, draw
-  the panel with `.senkoPanel(at:catching:place:)`, and call `follow(_:rest:in:_:)` on every change and `end()` on
-  release. A SwiftUI drag reports no end when the system cancels it: add
-  `.senkoDragCancelled(isDragging:catching:settle:)`.
+  return on the settle when a pull does not dismiss them. They are not caught, but for the video player on Android,
+  which the next pull takes over where it is drawn. Under the finger, the notice follows a push up and does not move
+  down, the video follows a pull down and resists a push up at `motion.drag.resistance`, and the image follows the
+  finger without resistance, at half its travel sideways. On iOS keep a `SenkoPanelCatch`, draw the panel with
+  `.senkoPanel(at:catching:place:)`, and call `follow(_:rest:in:_:)` on every change and `end()` on release. A SwiftUI
+  drag reports no end when the system cancels it: add `.senkoDragCancelled(isDragging:catching:settle:)`.
 - **At an edge:** a panel is never pulled away from the screen edge it is attached to. Under the finger the History
   lip stops at closed (only the spring's own slight pass goes beyond), and resists above open only as far as its foot
   reaches below the screen; where none of it does, it stops at open. The editor chat panel, pulled shorter than
