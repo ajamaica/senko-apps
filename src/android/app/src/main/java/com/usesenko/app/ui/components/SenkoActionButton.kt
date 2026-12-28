@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
@@ -34,13 +36,17 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import com.usesenko.app.ui.theme.SenkoControl
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.SenkoOpacity
+import com.usesenko.app.ui.theme.senkoPress
 
 enum class SenkoActionKind { Primary, Secondary, Destructive }
 enum class SenkoActionSize { Regular, Compact }
@@ -67,7 +73,9 @@ enum class SenkoActionArrangement { Centered, Forward }
  * primary (ember), for a secondary action whose ember text was its meaning (Videos' "+ Media" once the timeline has
  * clips). [onClickLabel] is what TalkBack says the tap does, when the label alone does not say it (Code's Problems
  * button: "Opens Problems"). [bodyLabel] (compact only) keeps the label at `body` emphasis instead of `caption`, for a compact action whose
- * label was a body-size label (the same "+ Media").
+ * label was a body-size label (the same "+ Media"). [confirmation] shows a check and its word in place of the icon
+ * and label for a moment after [SenkoConfirmationState.confirm] ([rememberSenkoConfirmation]); the button keeps room
+ * for the larger of the two, so its size does not change, and it still takes taps. [loading] wins over it.
  */
 @Composable
 fun SenkoActionButton(
@@ -88,10 +96,12 @@ fun SenkoActionButton(
     emberLabel: Boolean = false,
     bodyLabel: Boolean = false,
     onClickLabel: String? = null,
+    confirmation: SenkoConfirmationState? = null,
 ) {
     val forward = arrangement == SenkoActionArrangement.Forward
     val narrow = dense && size == SenkoActionSize.Compact
     val gap = if (narrow) SenkoSpace.s6 else SenkoSpace.s8
+    val confirmed = confirmation?.showing == true && !loading
     SenkoActionCapsule(
         onClick, kind, size, enabled, loading, modifier,
         visualModifier = when {
@@ -102,22 +112,34 @@ fun SenkoActionButton(
         narrow = narrow,
         bodyLabel = bodyLabel,
         onClickLabel = onClickLabel,
+        announces = confirmed,
     ) {
         val content = if (emberLabel && kind == SenkoActionKind.Secondary) MaterialTheme.colorScheme.primary else LocalContentColor.current
         val lines = if (singleLine) 1 else Int.MAX_VALUE
         val overflow = if (singleLine) TextOverflow.Ellipsis else TextOverflow.Clip
-        if (forward) {
-            Text(label, Modifier.weight(1f, fill = fullWidth), color = content, maxLines = lines, overflow = overflow)
-            Spacer(Modifier.width(gap))
+        val face: @Composable RowScope.(String, ImageVector, Boolean, Boolean) -> Unit = { text, glyph, spinning, tagged ->
+            if (forward) {
+                Text(text, Modifier.weight(1f, fill = fullWidth), color = content, maxLines = lines, overflow = overflow)
+                Spacer(Modifier.width(gap))
+            }
+            if (spinning) SenkoSpinner(size = SenkoControl.Spinner.small, color = content)
+            else Icon(glyph, null, Modifier.size(SenkoIconSize.control).then(if (tagged) Modifier.testTag("senko-action-icon") else Modifier),
+                tint = if (emberIcon && kind == SenkoActionKind.Secondary) MaterialTheme.colorScheme.primary else content)
+            if (!forward) {
+                Spacer(Modifier.width(gap))
+                // A wrapping label lays out at its own width (at most the room it is offered), so its box is the text it draws.
+                Text(text, if (singleLine) Modifier.weight(1f, fill = false) else Modifier.width(IntrinsicSize.Max), color = content,
+                    maxLines = lines, overflow = overflow)
+            }
         }
-        if (loading) SenkoSpinner(size = SenkoControl.Spinner.small, color = content)
-        else Icon(icon, null, Modifier.size(SenkoIconSize.control).testTag("senko-action-icon"),
-            tint = if (emberIcon && kind == SenkoActionKind.Secondary) MaterialTheme.colorScheme.primary else content)
-        if (!forward) {
-            Spacer(Modifier.width(gap))
-            // A wrapping label lays out at its own width (at most the room it is offered), so its box is the text it draws.
-            Text(label, if (singleLine) Modifier.weight(1f, fill = false) else Modifier.width(IntrinsicSize.Max), color = content,
-                maxLines = lines, overflow = overflow)
+        if (confirmation == null) face(label, icon, loading, true)
+        else SenkoConfirmationSwap(confirmed) { isConfirmation, shown, layer ->
+            // Forward keeps both labels across the button, so the shorter one still ends at the far side.
+            Row(if (forward) layer.fillMaxWidth() else layer, horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                if (isConfirmation) face(confirmation.word, Icons.Outlined.Check, false, shown)
+                else face(label, icon, loading, shown)
+            }
         }
     }
 }
@@ -134,6 +156,7 @@ private fun SenkoActionCapsule(
     narrow: Boolean,
     bodyLabel: Boolean = false,
     onClickLabel: String? = null,
+    announces: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -154,13 +177,15 @@ private fun SenkoActionCapsule(
     val presses = remember { MutableInteractionSource() }
     Box(
         modifier.heightIn(min = SenkoControl.hitArea).defaultMinSize(minWidth = SenkoControl.hitArea)
-            .clickable(presses, indication = null, enabled = enabled && !loading, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick),
+            .clickable(presses, indication = null, enabled = enabled && !loading, onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
+            // The confirmation word, read out while it shows.
+            .then(if (announces) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             Modifier.testTag("senko-action-visual").then(visualModifier)
                 .alpha(if (enabled) 1f else SenkoOpacity.disabled)
-                .heightIn(min = visualHeight).clip(shape).background(fill, shape).indication(presses, LocalIndication.current)
+                .heightIn(min = visualHeight).senkoPress(presses).clip(shape).background(fill, shape).indication(presses, LocalIndication.current)
                 .then(if (kind == SenkoActionKind.Secondary) Modifier.border(SenkoControl.Action.border, colors.outlineVariant, shape) else Modifier)
                 .padding(horizontal = if (narrow) SenkoSpace.s12 else SenkoControl.Action.paddingHorizontal, vertical = SenkoSpace.s8),
             horizontalArrangement = Arrangement.Center,

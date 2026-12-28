@@ -193,6 +193,7 @@ struct PeopleChatInviteSheet: View {
     @State private var earlier: Int?
     @State private var working = false
     @State private var error: String?
+    @State private var copies = 0
 
     private var invite: PeopleChatInvite? { store.invite(for: chatID) }
 
@@ -236,9 +237,10 @@ struct PeopleChatInviteSheet: View {
                     .buttonStyle(.senko(.primary))
                     Button {
                         UIPasteboard.general.url = url
-                        SenkoPassingNote.show(AppLocalized("Link copied"), systemImage: "doc.on.doc")
+                        copies += 1
                     } label: { Label("Copy link", systemImage: "doc.on.doc") }
                         .buttonStyle(.senko(.secondary))
+                        .senkoConfirms("Copied", count: copies)
                 } else {
                     Button(action: make) { Label("Make a link", systemImage: "link.badge.plus") }
                         .buttonStyle(.senko(.primary)).senkoLoading(working)
@@ -406,7 +408,7 @@ struct PeopleChatPeopleSheet: View {
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.senkoCircle)
         .accessibilityIdentifier(id)
     }
 

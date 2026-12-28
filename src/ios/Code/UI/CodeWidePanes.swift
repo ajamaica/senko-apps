@@ -50,7 +50,7 @@ struct CodeWidePanes: View {
             VStack(spacing: 0) {
                 CodePaneHeader(title: "Search", symbol: "magnifyingglass") {
                     Button(action: closeSearch) { SenkoCircleLabel(symbol: "xmark") }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.senkoCircle)
                         .accessibilityLabel(Text("Close search")).accessibilityIdentifier("code.search.close")
                 }
                 CodeSearchPane(search: commands.search, commands: commands, open: openMatch, close: closeSearch)
@@ -58,7 +58,7 @@ struct CodeWidePanes: View {
         } else if model.panes.filesHidden {
             VStack(spacing: 8) {
                 Button { model.panes.filesHidden = false } label: { SenkoCircleLabel(symbol: "sidebar.leading") }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.senkoCircle)
                     .accessibilityLabel(Text("Show files")).accessibilityIdentifier("code.files.expand")
                 Spacer()
             }
@@ -68,7 +68,7 @@ struct CodeWidePanes: View {
             VStack(spacing: 0) {
                 CodePaneHeader(title: "Files", symbol: "folder") {
                     Button { model.panes.filesHidden = true } label: { SenkoCircleLabel(symbol: "sidebar.leading") }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.senkoCircle)
                         .accessibilityLabel(Text("Hide files")).accessibilityIdentifier("code.files.collapse")
                 }
                 CodeFileTree(model: model, search: { commands.run(.projectSearch) }, opened: { model.phoneTab = .code })
@@ -82,7 +82,7 @@ struct CodeWidePanes: View {
             if let plan = commands.search.plan {
                 CodePaneHeader(title: "Replace preview", symbol: "arrow.2.squarepath") {
                     Button { commands.search.cancelPreview() } label: { SenkoCircleLabel(symbol: "xmark") }
-                        .buttonStyle(.plain).disabled(commands.search.applying)
+                        .buttonStyle(.senkoCircle).disabled(commands.search.applying)
                         .accessibilityLabel(Text("Back to results")).accessibilityIdentifier("code.replace.back")
                 }
                 CodeReplacePreview(search: commands.search, plan: plan)
@@ -125,7 +125,7 @@ struct CodeWidePanes: View {
             VStack(spacing: 0) {
                 CodePaneHeader(title: "Problems", symbol: "exclamationmark.triangle") {
                     Button { model.problemsOpen = false } label: { SenkoCircleLabel(symbol: "xmark") }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.senkoCircle)
                         .accessibilityLabel(Text("Close Problems")).accessibilityIdentifier("code.problems.close")
                 }
                 CodeProblemsPanel(model: model) { diagnostic in model.senko?.askToFix(diagnostic) }

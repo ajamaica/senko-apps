@@ -76,7 +76,7 @@ import UIKit
         .onDisappear { state.cancel() }
     }
     private var cancelButton: some View {
-        Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }.buttonStyle(.plain).accessibilityLabel("Cancel")
+        Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }.buttonStyle(.senkoCircle).accessibilityLabel("Cancel")
     }
     private var exportMenu: some View {
         Menu {

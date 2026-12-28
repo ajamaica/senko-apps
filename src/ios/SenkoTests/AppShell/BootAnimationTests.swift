@@ -32,15 +32,16 @@ import XCTest
         XCTAssertEqual(BootAnimation.window(.tiles).duration, 0.32)
         XCTAssertEqual(BootAnimation.window(.rest).start, 0.65)
         XCTAssertEqual(BootAnimation.window(.rest).duration, 0.32)
-        XCTAssertEqual(BootAnimation.tileStagger, 0.04)
-        XCTAssertEqual(BootAnimation.total, 1.02, accuracy: 0.001)
+        XCTAssertEqual(BootAnimation.tileStagger, 0.045)
+        XCTAssertEqual(BootRevealMetrics.rise, 8)
+        XCTAssertEqual(BootAnimation.total, 1.045, accuracy: 0.001)
     }
 
     func testPiecesWaitForTheirTurn() {
         XCTAssertEqual(BootAnimation.progress(.header, at: 0.44), 0)
         XCTAssertEqual(BootAnimation.progress(.rest, at: 0.97), 1)
-        XCTAssertEqual(BootAnimation.progress(.tiles, index: 5, at: 0.70), 0)
-        XCTAssertEqual(BootAnimation.progress(.tiles, index: 5, at: 1.02), 1, accuracy: 0.001)
+        XCTAssertEqual(BootAnimation.progress(.tiles, index: 5, at: 0.72), 0)
+        XCTAssertEqual(BootAnimation.progress(.tiles, index: 5, at: 1.045), 1, accuracy: 0.001)
         let middle = BootAnimation.progress(.requestEntry, at: 0.44)
         XCTAssertGreaterThan(middle, 0.5) // eased out: most of the way by the halfway point
         XCTAssertLessThan(middle, 1)

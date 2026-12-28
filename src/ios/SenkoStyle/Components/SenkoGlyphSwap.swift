@@ -47,6 +47,14 @@ extension SenkoGlyphSwapStyle {
     }
 }
 
+#if DEBUG
+/// Set by any view that draws a glyph swap, for tests (a resting render looks the same without it).
+struct SenkoGlyphSwapKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+}
+#endif
+
 /// Swaps one glyph for another in place. Both stay stacked, so a swap interrupted by the next one reverses from
 /// wherever it is. The hidden glyph is hidden from accessibility; the caller's control names the state.
 struct SenkoGlyphSwap<Off: View, On: View>: View {
@@ -70,6 +78,9 @@ struct SenkoGlyphSwap<Off: View, On: View>: View {
             layer(off, layers.off).accessibilityHidden(isOn)
             layer(on, layers.on).accessibilityHidden(!isOn)
         }
+        #if DEBUG
+        .transformPreference(SenkoGlyphSwapKey.self) { $0 = true }
+        #endif
     }
 
     private func layer(_ glyph: some View, _ look: SenkoGlyphLayer) -> some View {

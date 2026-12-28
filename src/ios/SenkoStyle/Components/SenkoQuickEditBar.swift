@@ -26,12 +26,12 @@ private struct SenkoQuickEditBar: ViewModifier {
 
     private var cancel: some View {
         Button(action: onCancel) { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel(cancelLabel)
+            .buttonStyle(.senkoCircle).accessibilityLabel(cancelLabel)
     }
 
     private var confirm: some View {
         Button(action: onConfirm) { SenkoCircleLabel(symbol: "checkmark") }
-            .buttonStyle(.plain).disabled(confirmDisabled).opacity(confirmDisabled ? SenkoOpacity.disabled : 1)
+            .buttonStyle(.senkoCircle).disabled(confirmDisabled).opacity(confirmDisabled ? SenkoOpacity.disabled : 1)
             .accessibilityLabel(confirmLabel)
             // The bar's confirmation placement marks its item selected; a confirm button is not a selected state.
             .accessibilityRemoveTraits(.isSelected)

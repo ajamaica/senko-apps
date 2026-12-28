@@ -35,6 +35,7 @@ struct CodeServerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var card: CodeServerStartCard?
     @State private var log: String?
+    @State private var logCopies = 0
     @State private var hostKey: CodeServerHostKeyItem?
     /// A new card comes to the top of the sheet.
     @State private var revealCard: String?
@@ -212,7 +213,12 @@ struct CodeServerSheet: View {
             }
             CodeCardFlow {
                 // Copy only: the text is never opened, followed or handed on.
-                CodeServerButton(action: .copyLog) { UIPasteboard.general.string = text }.disabled(text.isEmpty)
+                CodeServerButton(action: .copyLog) {
+                    UIPasteboard.general.string = text
+                    logCopies += 1
+                }
+                .disabled(text.isEmpty)
+                .senkoConfirms("Copied", count: logCopies)
             }
         }
     }

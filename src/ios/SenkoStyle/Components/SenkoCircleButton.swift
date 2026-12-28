@@ -3,9 +3,12 @@ import SwiftUI
 /// A circular action: `SenkoCircleLabel` as a button, spoken as `label`.
 ///
 /// The filled form (`filled: true`) is a bar's main action (Videos' Play/Pause): an ember disc with an `onEmber` glyph
-/// and no hairline, `raised` with a 40% `ink` glyph when disabled, dimmed to `pressed` while pressed. `progress` (0…1)
-/// draws a 4 ember ring over a 20% ember track around an ember glyph on a `raised` disc (Play's preparing ring; a tap
-/// cancels). `glyphSize` sets the glyph (`control`, 18, by default). Android's `filled`, `progress` and `glyphSize`.
+/// and no hairline, `raised` with a 40% `ink` glyph when disabled. `progress` (0…1) draws a 4 ember ring over a 20% ember
+/// track around an ember glyph on a `raised` disc (Play's preparing ring; a tap cancels). `glyphSize` sets the glyph
+/// (`control`, 18, by default). Android's `filled`, `progress` and `glyphSize`.
+///
+/// Pressed: the filled form, and the plain one where it draws its own surface circle, shrink and dim (`senkoPress`).
+/// As half of a `SenkoJoinedControl` or in iPhone Duo's side rail the plain one is an ordinary `.plain` button.
 struct SenkoCircleButton: View {
     let symbol: String
     let spoken: Text
@@ -33,7 +36,38 @@ struct SenkoCircleButton: View {
                 .accessibilityLabel(spoken)
         } else {
             Button(action: action) { SenkoCircleLabel(symbol: symbol, ember: ember) }
-                .buttonStyle(.plain).accessibilityLabel(spoken)
+                .buttonStyle(.senkoCircle).accessibilityLabel(spoken)
+        }
+    }
+}
+
+/// For a button whose label is a `SenkoCircleLabel`: `.plain`, with the press pattern where the label draws its own
+/// surface circle. Half of a joined control is a bare glyph on a shared surface, and a circle in the side rail is the
+/// rail's glass, so there it is `.plain` alone and matches the buttons beside it.
+///
+/// A primitive style, because only that can hand the button on to the system's own `.plain`.
+struct SenkoCircleButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        SenkoCircleButtonBody(configuration: configuration)
+    }
+}
+
+extension PrimitiveButtonStyle where Self == SenkoCircleButtonStyle {
+    /// A circle button's press, for a button whose label is a `SenkoCircleLabel` (`SenkoCircleButtonStyle`).
+    static var senkoCircle: SenkoCircleButtonStyle { SenkoCircleButtonStyle() }
+}
+
+/// A view of its own, so the surroundings are read where the button sits.
+private struct SenkoCircleButtonBody: View {
+    let configuration: PrimitiveButtonStyleConfiguration
+    @Environment(\.isInJoinedControl) private var joined
+    @Environment(\.isInSideRail) private var inSideRail
+
+    var body: some View {
+        if joined || inSideRail {
+            Button(configuration).buttonStyle(.plain)
+        } else {
+            Button(configuration).buttonStyle(SenkoPressButtonStyle())
         }
     }
 }
@@ -43,7 +77,7 @@ private struct SenkoCircleFilledStyle: ButtonStyle {
     let progress: Double?
     let glyphSize: CGFloat
     @Environment(\.isEnabled) private var enabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     /// The preparing ring's stroke and its track's opacity.
     private static let ringWidth: CGFloat = 4
     private static let trackOpacity = 0.2
@@ -67,7 +101,7 @@ private struct SenkoCircleFilledStyle: ButtonStyle {
                     .padding(SenkoSpace.s2).accessibilityHidden(true)
                 }
             }
-            .opacity(configuration.isPressed ? SenkoOpacity.pressed : 1)
+            .senkoPress(configuration.isPressed)
             .frame(width: SenkoControl.hitArea, height: SenkoControl.hitArea)
             .contentShape(Rectangle())
     }

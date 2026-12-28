@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +29,8 @@ import com.usesenko.app.ui.theme.SenkoOpacity
 
 enum class SenkoTone { Success, Warning, Ember, Error, Neutral }
 
+// The count form's least side: the control glyph size, as on iOS.
+private val CountMinSide = SenkoIconSize.control
 
 /**
  * Senko Style 1.0 status badge: a capsule, 8 by 3 padding (the spec's metric), the tone at 15% behind a `caption` emphasis
@@ -60,5 +64,23 @@ fun SenkoBadge(text: String, tone: SenkoTone, modifier: Modifier = Modifier, ico
         Icon(icon, null, Modifier.size(SenkoIconSize.small).testTag("senko-badge-icon"), tint = tint)
         Spacer(Modifier.width(SenkoSpace.s4))
         Text(text, style = SenkoType.emphasis(SenkoType.caption), color = tint, maxLines = 1)
+    }
+}
+
+/**
+ * The filled count form, for a number of new things on a control's corner: an `error` capsule at least 18 dp square with
+ * [count] in `micro` emphasis `onError` tabular digits, which roll to a new number. The badge reads as that number.
+ */
+@Composable
+fun SenkoBadge(count: Int, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        // The clip keeps a digit on its way out from being drawn outside the capsule.
+        modifier.semantics(mergeDescendants = true) {}.clip(CircleShape).background(colors.error)
+            .sizeIn(minWidth = CountMinSide, minHeight = CountMinSide).padding(horizontal = SenkoSpace.s4),
+        contentAlignment = Alignment.Center,
+    ) {
+        SenkoRollingCount(count, style = SenkoType.emphasis(SenkoType.micro), color = colors.onError,
+            contentAlignment = Alignment.Center)
     }
 }

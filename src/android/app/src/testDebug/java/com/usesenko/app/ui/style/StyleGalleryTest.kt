@@ -77,7 +77,7 @@ class StyleGalleryTest {
     fun galleryListsEveryMicroAnimation() {
         assertEquals(
             listOf(
-                "Press", "Icon toggle", "Check mark draws", "Glyph replace", "Count rolls", "Disclosure opens", "Row leaves",
+                "Press", "Icon toggle", "Check mark draws", "Confirm in place", "Glyph replace", "Count rolls", "Disclosure opens", "Row leaves",
                 "Staggered entrance", "Settle",
             ),
             StyleGalleryContent.microAnimationNames,

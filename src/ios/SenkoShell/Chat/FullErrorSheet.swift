@@ -5,6 +5,7 @@ import UIKit
 struct FullErrorSheet: View {
     let text: String
     @Environment(\.dismiss) private var dismiss
+    @State private var copies = 0
 
     var body: some View {
         NavigationStack {
@@ -25,9 +26,13 @@ struct FullErrorSheet: View {
                     Button { dismiss() } label: {
                         Label(AppLocalized("Close"), systemImage: "xmark").labelStyle(.titleAndIcon)
                     }
-                    Button { UIPasteboard.general.string = text } label: {
+                    Button {
+                        UIPasteboard.general.string = text
+                        copies += 1
+                    } label: {
                         Label(AppLocalized("Copy"), systemImage: "doc.on.doc").labelStyle(.titleAndIcon)
                     }
+                    .senkoConfirms("Copied", count: copies)
                 }
                 .buttonStyle(.senko(.secondary, size: .compact, fullWidth: false))
                 .frame(maxWidth: .infinity)

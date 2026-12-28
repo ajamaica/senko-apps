@@ -1,5 +1,16 @@
 package com.usesenko.app.ui.components
 
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.LiveRegionMode
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import com.usesenko.app.ui.theme.SenkoRadius
 import com.usesenko.app.ui.theme.SenkoOpacity
 import androidx.compose.ui.test.assertTextEquals
@@ -7,8 +18,11 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performTextReplacement
 import org.junit.Assert.assertNotEquals
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.onNodeWithText
@@ -439,6 +453,49 @@ class StyleComponentTest {
         for (index in 0..1) {
             compose.onNode(hasTestTag("senko-action-icon") and hasAnyAncestor(hasTestTag("senko-dialog-action.$index")), useUnmergedTree = true).assertExists()
         }
+    }
+
+    /** A note host under a stopped clock, with its first note one frame in. */
+    private fun shownPassingNote(reduceMotion: Boolean, durationMillis: Long): SenkoPassingNoteState {
+        lateinit var state: SenkoPassingNoteState
+        compose.mainClock.autoAdvance = false
+        themed {
+            CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+                state = rememberSenkoPassingNoteState()
+                SenkoPassingNoteHost(state)
+            }
+        }
+        compose.runOnIdle { state.show("Copied", Icons.Outlined.Check, durationMillis) }
+        compose.mainClock.advanceTimeByFrame()
+        return state
+    }
+
+    @Test fun passingNoteRisesIntoPlace() {
+        shownPassingNote(reduceMotion = false, durationMillis = 60_000)
+        val entering = top("senko-passing-note")
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        val resting = top("senko-passing-note")
+        val rise = with(compose.density) { SenkoMotion.RISE.dp.roundToPx() }
+        assertTrue("starts below its resting place: $entering, rest $resting", entering > resting)
+        assertTrue("starts no further than the rise below: $entering, rest $resting", entering - resting <= rise)
+    }
+
+    @Test fun passingNoteLeavesOverTheQuickExit() {
+        val duration = 1_000L
+        shownPassingNote(reduceMotion = false, durationMillis = duration)
+        compose.mainClock.advanceTimeBy(duration - 100)
+        compose.onNodeWithTag("senko-passing-note").assertExists()
+        compose.mainClock.advanceTimeBy(100 + SenkoMotion.QUICK / 2L)
+        compose.onNodeWithTag("senko-passing-note").assertExists()
+        compose.mainClock.advanceTimeBy(SenkoMotion.exitOf(SenkoMotion.STANDARD) + 32L - SenkoMotion.QUICK / 2L)
+        compose.onNodeWithTag("senko-passing-note").assertDoesNotExist()
+    }
+
+    @Test fun passingNoteDoesNotMoveUnderReducedMotion() {
+        shownPassingNote(reduceMotion = true, durationMillis = 60_000)
+        val entering = top("senko-passing-note")
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertEquals(top("senko-passing-note"), entering, 0f)
     }
 
     @Test fun passingNoteReplacesPrevious() {
@@ -954,6 +1011,129 @@ class StyleComponentTest {
         compose.onNode(hasTestTag("senko-badge-icon") and hasAnyAncestor(hasTestTag("arrow")), useUnmergedTree = true).assertExists()
         compose.onNode(hasTestTag("senko-badge-icon") and hasAnyAncestor(hasTestTag("plain")), useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("arrow").assertTextEquals("2 to push")
+    }
+
+    private fun countBadge(count: androidx.compose.runtime.State<Int>, reduceMotion: Boolean = false) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+            Box(Modifier.testTag("badge.stage").background(Color.Magenta).size(40.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                SenkoBadge(count.value, Modifier.testTag("badge"))
+            }
+        }
+    }
+
+    @Test fun countBadgeIsAtLeastEighteenSquare() {
+        themed {
+            Column {
+                SenkoBadge(1, Modifier.testTag("one"))
+                SenkoBadge(100, Modifier.testTag("hundred"))
+            }
+        }
+        assertEquals(18f, compose.onNodeWithTag("one").widthDp(), 0.5f)
+        assertEquals(18f, compose.onNodeWithTag("one").heightDp(), 0.5f)
+        assertEquals(18f, compose.onNodeWithTag("hundred").heightDp(), 0.5f)
+        assertTrue("100 is wider than 1", compose.onNodeWithTag("hundred").widthDp() > 18.5f)
+    }
+
+    /** Everything around the pill is still the stage's colour at each step of each roll. */
+    @Test fun countBadgeKeepsItsDigitsInsideThePill() {
+        compose.mainClock.autoAdvance = false
+        val count = mutableIntStateOf(9)
+        countBadge(count)
+        compose.mainClock.advanceTimeByFrame()
+        for (next in listOf(10, 100, 0)) {
+            val from = count.intValue
+            count.intValue = next
+            var elapsed = 0L
+            while (elapsed <= SenkoMotion.STANDARD) {
+                compose.mainClock.advanceTimeBy(40L)
+                elapsed += 40L
+                val stage = compose.onNodeWithTag("badge.stage").fetchSemanticsNode().positionInRoot
+                // One pixel wider than the badge, for the anti-aliased edge of its own fill.
+                val pill = compose.onNodeWithTag("badge").fetchSemanticsNode().boundsInRoot.translate(-stage.x, -stage.y).inflate(1f)
+                val image = pixelsOf("badge.stage")
+                val outside = (0 until image.width).sumOf { x ->
+                    (0 until image.height).count { y ->
+                        !pill.contains(androidx.compose.ui.geometry.Offset(x + 0.5f, y + 0.5f)) && image.getPixel(x, y) != Color.Magenta.toArgb()
+                    }
+                }
+                assertEquals("pixels outside the pill, $from to $next at $elapsed ms", 0, outside)
+            }
+            compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD.toLong())
+        }
+    }
+
+    /** While the pill widens for a longer number, the digits stay on its centre line. */
+    @Test fun countBadgeKeepsItsDigitsCentredWhileItWidens() {
+        compose.mainClock.autoAdvance = false
+        val count = mutableIntStateOf(9)
+        var error = Color.Unspecified
+        var onError = Color.Unspecified
+        themed {
+            error = MaterialTheme.colorScheme.error
+            onError = MaterialTheme.colorScheme.onError
+            CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+                Box(Modifier.background(Color.Magenta).size(40.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    SenkoBadge(count.intValue, Modifier.testTag("badge"))
+                }
+            }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        // The digits are told from the fill, and from the stage at the rounded corners, by their green.
+        val fill = android.graphics.Color.green(error.toArgb())
+        val ink = android.graphics.Color.green(onError.toArgb())
+        assertTrue("digits are greener than the fill", ink - fill > 60)
+        val threshold = fill + (ink - fill) * 3 / 10
+        /** How far right of the pill's centre the digits' ink is drawn. */
+        fun offCentre(at: String): Float {
+            val image = pixelsOf("badge")
+            val columns = (0 until image.width).filter { x ->
+                (0 until image.height).any { y -> android.graphics.Color.green(image.getPixel(x, y)) > threshold }
+            }
+            assertTrue("digits are drawn at $at", columns.isNotEmpty())
+            return (columns.first() + columns.last() + 1) / 2f - image.width / 2f
+        }
+        count.intValue = 10
+        val steps = mutableListOf<Pair<Long, Float>>()
+        var elapsed = 0L
+        while (elapsed <= SenkoMotion.STANDARD) {
+            compose.mainClock.advanceTimeBy(40L)
+            elapsed += 40L
+            steps += elapsed to offCentre("$elapsed ms")
+        }
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD.toLong())
+        // The ink of "10" is not centred in its own box (the 1 is narrow), so the resting pill is the measure.
+        val resting = offCentre("rest")
+        assertEquals("resting digits", 0f, resting, 1.5f)
+        for ((at, offset) in steps) assertEquals("digits off centre at $at ms", resting, offset, 1.5f)
+    }
+
+    /** Halfway through each roll and at rest, the badge reads as the current number alone. */
+    @Test fun countBadgeReadsOnlyTheCurrentNumber() {
+        compose.mainClock.autoAdvance = false
+        val count = mutableIntStateOf(9)
+        countBadge(count)
+        compose.mainClock.advanceTimeByFrame()
+        for (next in listOf(10, 100, 0)) {
+            count.intValue = next
+            compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD / 2L)
+            compose.onNodeWithTag("badge").assertTextEquals("$next")
+        }
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        compose.onNodeWithTag("badge").assertTextEquals("0")
+    }
+
+    @Test fun countBadgeChangesAtOnceUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        val count = mutableIntStateOf(9)
+        countBadge(count, reduceMotion = true)
+        compose.mainClock.advanceTimeByFrame()
+        val nine = pixelsOf("badge.stage")
+        count.intValue = 10
+        compose.mainClock.advanceTimeBy(32L)
+        val atOnce = pixelsOf("badge.stage")
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertFalse("the new number is drawn", atOnce.sameAs(nine))
+        assertTrue("nothing is left to move", atOnce.sameAs(pixelsOf("badge.stage")))
     }
 
     /** onClickLabel is the tap's spoken description; without it the click action has no label. */
@@ -1883,5 +2063,637 @@ class StyleComponentTest {
         assertNotSame(first, state)
         assertTrue(state.played)
         for (red in bars()) assertEquals(0f, red, 0.01f)
+    }
+
+    /** One control on a magenta stage, so whatever is not magenta on the stage's middle row is the control's face. */
+    @androidx.compose.runtime.Composable
+    private fun Stage(tag: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+        Box(Modifier.testTag("$tag.stage").background(Color.Magenta).padding(8.dp)) { content() }
+    }
+
+    private fun pressables(reduceMotion: Boolean) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+            Column {
+                for (kind in SenkoActionKind.entries) Stage(kind.name) {
+                    SenkoActionButton("Keep this document", Icons.Outlined.Check, {}, kind = kind, modifier = Modifier.testTag(kind.name))
+                }
+                Stage("circle") { SenkoCircleButton(Icons.Outlined.Add, "New", {}, Modifier.testTag("circle")) }
+                Stage("chip") { SenkoChip("Filter by date", Icons.Outlined.Info, false, {}, Modifier.testTag("chip")) }
+                Stage("value") { SenkoChip("15 %", null, false, {}, Modifier.testTag("value"), value = true) }
+                Stage("status") { SenkoChip("Language server", Icons.Outlined.Info, null, {}, Modifier.testTag("status"), status = true) }
+            }
+        }
+    }
+
+    /** How wide the face is drawn on the stage's middle row. The faint ripple around a face does not count as face. */
+    private fun drawnWidth(tag: String): Int {
+        val image = compose.onNodeWithTag("$tag.stage").captureToImage().asAndroidBitmap()
+        val face = (0 until image.width).filter {
+            val pixel = image.getPixel(it, image.height / 2)
+            255 - android.graphics.Color.red(pixel) + android.graphics.Color.green(pixel) + 255 - android.graphics.Color.blue(pixel) > 100
+        }
+        return face.last() - face.first() + 1
+    }
+
+    /** The face's width at rest and under a finger that has been down long enough to settle. */
+    private fun restingAndPressedWidth(tag: String): Pair<Int, Int> {
+        val rest = drawnWidth(tag)
+        compose.onNodeWithTag(tag).performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + 32L)
+        val pressed = drawnWidth(tag)
+        compose.onNodeWithTag(tag).performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + 32L)
+        return rest to pressed
+    }
+
+    private fun assertShrinksWhilePressed(vararg tags: String) {
+        for (tag in tags) {
+            val (rest, pressed) = restingAndPressedWidth(tag)
+            assertEquals("$tag pressed, from $rest px", rest * SenkoMotion.PRESS_SCALE, pressed.toFloat(), 1f)
+            assertTrue("$tag is narrower pressed: $pressed px, from $rest px", pressed < rest)
+        }
+    }
+
+    private fun assertKeepsItsSizeWhilePressed(vararg tags: String) {
+        for (tag in tags) {
+            val (rest, pressed) = restingAndPressedWidth(tag)
+            assertEquals("$tag pressed", rest, pressed)
+        }
+    }
+
+    @Test fun actionButtonShrinksWhilePressed() {
+        compose.mainClock.autoAdvance = false
+        pressables(reduceMotion = false)
+        assertShrinksWhilePressed("Primary", "Secondary", "Destructive")
+    }
+
+    @Test fun circleButtonDiscShrinksWhilePressed() {
+        compose.mainClock.autoAdvance = false
+        pressables(reduceMotion = false)
+        assertShrinksWhilePressed("circle")
+    }
+
+    @Test fun chipShrinksWhilePressed() {
+        compose.mainClock.autoAdvance = false
+        pressables(reduceMotion = false)
+        assertShrinksWhilePressed("chip", "value", "status")
+    }
+
+    @Test fun pressedButtonsDoNotShrinkUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        pressables(reduceMotion = true)
+        assertKeepsItsSizeWhilePressed("Primary", "Secondary", "Destructive", "circle", "chip", "value", "status")
+    }
+
+    @Test fun disabledAndLoadingActionButtonsDoNotShrink() {
+        compose.mainClock.autoAdvance = false
+        themed {
+            CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+                Column {
+                    Stage("disabled") {
+                        SenkoActionButton("Keep this document", Icons.Outlined.Check, {}, enabled = false, modifier = Modifier.testTag("disabled"))
+                    }
+                    Stage("loading") {
+                        SenkoActionButton("Keep this document", Icons.Outlined.Check, {}, loading = true, modifier = Modifier.testTag("loading"))
+                    }
+                }
+            }
+        }
+        assertKeepsItsSizeWhilePressed("disabled", "loading")
+    }
+
+    /** A selected icon button, whose raised disc is the face to measure. */
+    @Test fun iconButtonDoesNotShrinkWhilePressed() {
+        compose.mainClock.autoAdvance = false
+        themed {
+            CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+                Stage("icon") { SenkoIconButton(Icons.Outlined.Info, "Details", {}, selected = true, modifier = Modifier.testTag("icon")) }
+            }
+        }
+        assertKeepsItsSizeWhilePressed("icon")
+    }
+
+    /** A heart that is selected while [on] is, on a stage. */
+    private fun favourite(on: androidx.compose.runtime.State<Boolean>) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+            Stage("heart") {
+                SenkoIconButton(Icons.Outlined.FavoriteBorder, "Favourite", {}, selected = on.value,
+                    selectedIcon = Icons.Filled.Favorite, modifier = Modifier.testTag("heart"))
+            }
+        }
+    }
+
+    /** The heart's unselected and selected pictures at rest; it is left unselected. The clock is stopped. */
+    private fun restingHearts(on: androidx.compose.runtime.MutableState<Boolean>): Pair<android.graphics.Bitmap, android.graphics.Bitmap> {
+        fun settle(selected: Boolean): android.graphics.Bitmap {
+            on.value = selected
+            compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+            return pixelsOf("heart")
+        }
+        val off = settle(false)
+        val selected = settle(true)
+        assertTrue("comes back to rest unselected", settle(false).sameAs(off))
+        assertFalse(off.sameAs(selected))
+        return off to selected
+    }
+
+    @Test fun iconButtonSwapsToItsSelectedGlyphOverTime() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        favourite(on)
+        val (off, selected) = restingHearts(on)
+        on.value = true
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK / 2L)
+        val mid = pixelsOf("heart")
+        assertFalse("still unselected mid-swap", mid.sameAs(off))
+        assertFalse("already selected mid-swap", mid.sameAs(selected))
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("ends selected", pixelsOf("heart").sameAs(selected))
+    }
+
+    @Test fun iconButtonSelectionChangedTwiceEndsUnselected() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        favourite(on)
+        val (off, selected) = restingHearts(on)
+        on.value = true
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK / 2L)
+        val mid = pixelsOf("heart")
+        assertFalse("the first change is in flight", mid.sameAs(off))
+        assertFalse("the first change is in flight", mid.sameAs(selected))
+        on.value = false
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("ends unselected", pixelsOf("heart").sameAs(off))
+    }
+
+    @Test fun iconButtonCircleFadesIn() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        favourite(on)
+        val (off, selected) = restingHearts(on)
+        // Just inside the top of the 40 dp circle, clear of the glyph.
+        fun edge(image: android.graphics.Bitmap) = image.getPixel(image.width / 2, with(compose.density) { 6.dp.roundToPx() })
+        assertNotEquals(edge(off), edge(selected))
+        on.value = true
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK / 2L)
+        val mid = edge(pixelsOf("heart"))
+        assertNotEquals("circle not there yet", edge(off), mid)
+        assertNotEquals("circle not full yet", edge(selected), mid)
+        for (channel in listOf<(Int) -> Int>(android.graphics.Color::red, android.graphics.Color::green, android.graphics.Color::blue)) {
+            val ends = listOf(channel(edge(off)), channel(edge(selected)))
+            assertTrue("${Integer.toHexString(mid)} lies between the resting colours", channel(mid) in ends.min()..ends.max())
+        }
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + 32L)
+        assertEquals(edge(selected), edge(pixelsOf("heart")))
+    }
+
+    @Test fun iconButtonWithoutASelectedGlyphDrawsOneIcon() {
+        themed {
+            Column {
+                SenkoIconButton(Icons.Outlined.Add, "Bold", {}, selected = true, modifier = Modifier.testTag("sameGlyph"))
+                SenkoIconButton(Icons.Outlined.FavoriteBorder, "Next", {}, selected = null,
+                    selectedIcon = Icons.Filled.Favorite, modifier = Modifier.testTag("plain"))
+                SenkoIconButton(Icons.Outlined.FavoriteBorder, "Star", {}, selected = false,
+                    selectedIcon = Icons.Filled.Favorite, modifier = Modifier.testTag("pair"))
+            }
+        }
+        // A pair stacks both glyphs; anything else composes only the one it shows.
+        for ((tag, count) in listOf("sameGlyph" to 1, "plain" to 1, "pair" to 2)) {
+            compose.onAllNodes(hasTestTag("senko-icon-glyph") and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+                .assertCountEquals(count)
+        }
+    }
+
+    private var ember = 0
+
+    /** A choice row without an icon, selected while [on] is, so its check is all it draws in ember. */
+    private fun choice(on: androidx.compose.runtime.State<Boolean>, reduceMotion: Boolean) = themed {
+        ember = MaterialTheme.colorScheme.primary.toArgb()
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+            SenkoChoiceRow("Never", selected = on.value, onSelect = {}, modifier = Modifier.testTag("choice"))
+        }
+    }
+
+    private fun emberPixels(image: android.graphics.Bitmap): Int {
+        val pixels = IntArray(image.width * image.height)
+        image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
+        return pixels.count { setOf(it).hasNear(ember) }
+    }
+
+    /** The row's unselected and selected pictures at rest; it is left unselected. The clock is stopped. */
+    private fun restingChoices(on: androidx.compose.runtime.MutableState<Boolean>): Pair<android.graphics.Bitmap, android.graphics.Bitmap> {
+        fun settle(selected: Boolean): android.graphics.Bitmap {
+            on.value = selected
+            compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + SenkoMotion.STANDARD + 32L)
+            return pixelsOf("choice")
+        }
+        val off = settle(false)
+        val selected = settle(true)
+        assertTrue("comes back to rest unselected", settle(false).sameAs(off))
+        assertEquals(0, emberPixels(off))
+        assertTrue("a check at rest", emberPixels(selected) > 0)
+        return off to selected
+    }
+
+    @Test fun choiceRowDrawsItsCheckOverTime() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(true)
+        choice(on, reduceMotion = false)
+        compose.mainClock.advanceTimeByFrame()
+        val rest = pixelsOf("choice")
+        assertTrue("a row that starts selected has its check", emberPixels(rest) > 0)
+        on.value = false
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        on.value = true
+        compose.mainClock.advanceTimeByFrame()
+        val first = emberPixels(pixelsOf("choice"))
+        assertTrue("not drawn yet: $first of ${emberPixels(rest)} px", first < emberPixels(rest))
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + SenkoMotion.STANDARD + 32L)
+        assertTrue("ends drawn", pixelsOf("choice").sameAs(rest))
+    }
+
+    @Test fun choiceRowSelectionChangedTwiceEndsUnchecked() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        choice(on, reduceMotion = false)
+        val (off, selected) = restingChoices(on)
+        on.value = true
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + SenkoMotion.STANDARD / 2L)
+        val mid = pixelsOf("choice")
+        assertFalse("the draw has started", mid.sameAs(off))
+        assertFalse("the draw has not finished", mid.sameAs(selected))
+        on.value = false
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("ends unchecked", pixelsOf("choice").sameAs(off))
+    }
+
+    @Test fun choiceRowCheckAppearsAtOnceUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        choice(on, reduceMotion = true)
+        val (off, selected) = restingChoices(on)
+        on.value = true
+        compose.mainClock.advanceTimeBy(32L)
+        assertTrue("checked at once", pixelsOf("choice").sameAs(selected))
+        on.value = false
+        compose.mainClock.advanceTimeBy(32L)
+        assertTrue("unchecked at once", pixelsOf("choice").sameAs(off))
+    }
+
+    private var pill = 0
+    private var track = 0
+
+    /** A segmented control 300 dp wide unless [width] says otherwise, keeping the pill's and the track's colours. */
+    private fun segmented(
+        options: androidx.compose.runtime.State<List<Int>>,
+        selection: androidx.compose.runtime.State<Int>,
+        reduceMotion: Boolean = false,
+        direction: LayoutDirection = LayoutDirection.Ltr,
+        width: androidx.compose.runtime.State<androidx.compose.ui.unit.Dp> = mutableStateOf(300.dp),
+    ) = themed {
+        pill = MaterialTheme.colorScheme.surfaceContainerHigh.toArgb()
+        track = MaterialTheme.colorScheme.surfaceContainer.toArgb()
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion, LocalLayoutDirection provides direction) {
+            Box(Modifier.width(width.value)) {
+                SenkoSegmented(options.value.map { it to "$it" }, selection.value, {}, modifier = Modifier.testTag("seg"))
+            }
+        }
+    }
+
+    /** From the first to the last pill-coloured pixel on the control's middle row; empty when there is none. */
+    private fun pillRun(): IntRange {
+        val image = pixelsOf("seg")
+        val found = (0 until image.width).filter { setOf(image.getPixel(it, image.height / 2)).hasNear(pill, tolerance = 1) }
+        return if (found.isEmpty()) IntRange.EMPTY else found.first()..found.last()
+    }
+
+    /** The pill rests 2 dp inside segment [index] of [count], counted from the left. */
+    private fun assertPillRestsAt(index: Int, count: Int, run: IntRange = pillRun()) {
+        val width = compose.onNodeWithTag("seg").fetchSemanticsNode().size.width.toFloat()
+        val inset = with(compose.density) { 2.dp.toPx() }
+        assertFalse("no pill under segment $index of $count", run.isEmpty())
+        assertEquals("left edge under segment $index of $count", width / count * index + inset, run.first.toFloat(), 2f)
+        assertEquals("right edge under segment $index of $count", width / count * (index + 1) - inset, run.last + 1f, 2f)
+    }
+
+    @Test fun segmentedRestingLookIsUnchanged() {
+        segmented(mutableStateOf(listOf(1, 2, 3)), mutableIntStateOf(2))
+        assertNotEquals(pill, track)
+        val image = pixelsOf("seg")
+        val inset = with(compose.density) { 2.dp.roundToPx() }
+        val segment = image.width / 3
+        fun assertColour(what: String, colour: Int, x: Int, y: Int) =
+            assertTrue("$what at $x,$y was ${Integer.toHexString(image.getPixel(x, y))}", setOf(image.getPixel(x, y)).hasNear(colour, tolerance = 1))
+        val middle = image.height / 2
+        assertColour("selected, centre left", pill, segment + inset + 2, middle)
+        assertColour("unselected, centre left", track, inset + 2, middle)
+        assertColour("unselected, centre left", track, 2 * segment + inset + 2, middle)
+        // 2 dp inside the segment on every side, with rounded corners.
+        assertColour("left of the pill", track, segment + inset - 2, middle)
+        assertColour("above the pill", track, segment + segment / 2, inset - 2)
+        assertColour("top of the pill", pill, segment + segment / 2, inset + 1)
+        assertColour("below the pill", track, segment + segment / 2, image.height - inset + 1)
+        assertColour("bottom of the pill", pill, segment + segment / 2, image.height - inset - 2)
+        assertColour("rounded corner", track, segment + inset + 1, inset + 1)
+    }
+
+    @Test fun segmentedPillTravelsToTheNewSegment() {
+        compose.mainClock.autoAdvance = false
+        val chosen = mutableIntStateOf(1)
+        segmented(mutableStateOf(listOf(1, 2, 3)), chosen)
+        val first = pillRun()
+        assertPillRestsAt(0, 3, first)
+        chosen.intValue = 3
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD / 2L)
+        val mid = pillRun()
+        assertFalse("no pill mid-travel", mid.isEmpty())
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        val third = pillRun()
+        assertPillRestsAt(2, 3, third)
+        assertTrue("$mid is between $first and $third", mid.first > first.first + 4 && mid.first < third.first - 4)
+        assertTrue("$mid is between $first and $third", mid.last > first.last + 4 && mid.last < third.last - 4)
+    }
+
+    @Test fun segmentedPillMirrorsInRightToLeft() {
+        compose.mainClock.autoAdvance = false
+        val chosen = mutableIntStateOf(1)
+        segmented(mutableStateOf(listOf(1, 2, 3)), chosen, direction = LayoutDirection.Rtl)
+        val first = pillRun()
+        assertPillRestsAt(2, 3, first)
+        chosen.intValue = 2
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD / 2L)
+        val mid = pillRun()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        val second = pillRun()
+        assertPillRestsAt(1, 3, second)
+        assertTrue("$mid is between $second and $first", mid.first > second.first + 4 && mid.first < first.first - 4)
+    }
+
+    @Test fun segmentedPillJumpsUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        val chosen = mutableIntStateOf(1)
+        segmented(mutableStateOf(listOf(1, 2, 3)), chosen, reduceMotion = true)
+        chosen.intValue = 3
+        compose.mainClock.advanceTimeByFrame()
+        assertPillRestsAt(2, 3)
+    }
+
+    @Test fun segmentedPillFollowsAChangeOfOptions() {
+        compose.mainClock.autoAdvance = false
+        val options = mutableStateOf(listOf(1, 2, 3))
+        val chosen = mutableIntStateOf(3)
+        val width = mutableStateOf(300.dp)
+        segmented(options, chosen, width = width)
+        assertPillRestsAt(2, 3)
+        // Fewer options and a narrower control at once.
+        options.value = listOf(1, 2)
+        chosen.intValue = 2
+        width.value = 240.dp
+        compose.mainClock.advanceTimeByFrame()
+        assertPillRestsAt(1, 2)
+        // As many options as before, but different ones.
+        options.value = listOf(4, 5)
+        chosen.intValue = 4
+        compose.mainClock.advanceTimeByFrame()
+        assertPillRestsAt(0, 2)
+    }
+
+    @Test fun segmentedDrawsNoPillWhenNothingIsSelected() {
+        compose.mainClock.autoAdvance = false
+        val chosen = mutableIntStateOf(0)
+        segmented(mutableStateOf(listOf(1, 2, 3)), chosen)
+        assertTrue("a pill with nothing selected", pillRun().isEmpty())
+        // The first choice appears under its segment, not sliding in from outside the track.
+        chosen.intValue = 3
+        compose.mainClock.advanceTimeByFrame()
+        assertPillRestsAt(2, 3)
+        chosen.intValue = 0
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue("a pill left behind", pillRun().isEmpty())
+    }
+
+    // Confirm in place
+
+    private var clicks = 0
+    private var confirmation: SenkoConfirmationState? = null
+
+    /** A "Copy" button tagged `copy` that confirms when tapped. */
+    private fun copyButton(reduceMotion: Boolean = false, durationMillis: Long = SenkoMotion.TOAST_SHORT.toLong(), loading: androidx.compose.runtime.State<Boolean>? = null, now: (() -> Long)? = null) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides reduceMotion) {
+            val copied = if (now == null) rememberSenkoConfirmation("Copied", durationMillis)
+            else rememberSenkoConfirmation("Copied", durationMillis, now)
+            confirmation = copied
+            SenkoActionButton("Copy", Icons.Outlined.Add, { clicks++; copied.confirm() }, modifier = Modifier.testTag("copy"),
+                loading = loading?.value == true, confirmation = copied)
+        }
+    }
+
+    private fun copyNode() = compose.onNodeWithTag("copy")
+
+    /** Taps without a touch: a touch leaves a ripple, which runs on real time and would be in the captured pictures. */
+    private fun tapWithoutRipple() = copyNode().performSemanticsAction(SemanticsActions.OnClick)
+
+    private fun copyIcon() = compose.onNode(hasTestTag("senko-action-icon") and hasAnyAncestor(hasTestTag("copy")), useUnmergedTree = true)
+
+    private fun assertLiveRegion(node: SemanticsNodeInteraction, live: Boolean) = node.assert(
+        if (live) SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        else SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion),
+    )
+
+    @Test fun confirmedActionButtonShowsTheWordAndReturns() {
+        compose.mainClock.autoAdvance = false
+        copyButton()
+        copyNode().assertTextEquals("Copy")
+        val idle = copyIcon().captureToImage().asAndroidBitmap()
+        tapWithoutRipple()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        copyNode().assertTextEquals("Copied")
+        compose.onAllNodesWithTag("senko-action-icon", useUnmergedTree = true).assertCountEquals(1)
+        assertFalse("the icon is the check", copyIcon().captureToImage().asAndroidBitmap().sameAs(idle))
+        // Still showing shortly before its time is up: the timer runs on the test clock.
+        compose.mainClock.advanceTimeBy(SenkoMotion.TOAST_SHORT - SenkoMotion.STANDARD - 132L)
+        copyNode().assertTextEquals("Copied")
+        compose.mainClock.advanceTimeBy(100L + SenkoMotion.STANDARD + 32L)
+        copyNode().assertTextEquals("Copy")
+        compose.onAllNodesWithTag("senko-action-icon", useUnmergedTree = true).assertCountEquals(1)
+        assertTrue("the icon is back", copyIcon().captureToImage().asAndroidBitmap().sameAs(idle))
+    }
+
+    @Test fun confirmedActionButtonKeepsOneWidth() {
+        val word = "Kopiert in die Zwischenablage"
+        val fontScale = mutableStateOf(1f)
+        var state: SenkoConfirmationState? = null
+        var forwardState: SenkoConfirmationState? = null
+        compose.mainClock.autoAdvance = false
+        themed {
+            val density = LocalDensity.current.density
+            CompositionLocalProvider(
+                LocalDensity provides androidx.compose.ui.unit.Density(density, fontScale.value),
+                com.usesenko.app.ui.theme.LocalReduceMotion provides false,
+            ) {
+                val copied = rememberSenkoConfirmation(word).also { state = it }
+                val forward = rememberSenkoConfirmation(word).also { forwardState = it }
+                Column {
+                    SenkoActionButton("Copy", Icons.Outlined.Add, {}, modifier = Modifier.testTag("copy"), confirmation = copied)
+                    SenkoActionButton(word, Icons.Outlined.Check, {}, modifier = Modifier.testTag("plain"))
+                    SenkoActionButton("Copy", Icons.Outlined.Add, {}, modifier = Modifier.testTag("forward"),
+                        arrangement = SenkoActionArrangement.Forward, fullWidth = false, confirmation = forward)
+                    SenkoActionButton(word, Icons.Outlined.Check, {}, modifier = Modifier.testTag("forwardPlain"),
+                        arrangement = SenkoActionArrangement.Forward, fullWidth = false)
+                }
+            }
+        }
+        fun size(tag: String) = visual(tag).fetchSemanticsNode().size
+        for (scale in listOf(1f, 2f)) {
+            fontScale.value = scale
+            compose.mainClock.advanceTimeBy(SenkoMotion.TOAST_SHORT + SenkoMotion.STANDARD + 64L)
+            compose.onNodeWithTag("copy").assertTextEquals("Copy")
+            val idle = size("copy")
+            val forwardIdle = size("forward")
+            assertEquals("idle at $scale", size("plain"), idle)
+            assertEquals("forward idle at $scale", size("forwardPlain"), forwardIdle)
+            compose.runOnUiThread { state!!.confirm(); forwardState!!.confirm() }
+            compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+            compose.onNodeWithTag("copy").assertTextEquals(word)
+            assertEquals("confirmed at $scale", idle, size("copy"))
+            assertEquals("forward confirmed at $scale", forwardIdle, size("forward"))
+        }
+    }
+
+    @Test fun aSecondConfirmationWhileShowingDoesNotRestart() {
+        compose.mainClock.autoAdvance = false
+        copyButton(now = { compose.mainClock.currentTime })
+        val width = copyNode().fetchSemanticsNode().size.width
+        val first = compose.mainClock.currentTime
+        copyNode().performClick()
+        compose.mainClock.advanceTimeBy(800L)
+        copyNode().assertTextEquals("Copied")
+        copyNode().performClick()
+        assertEquals("the second tap still runs", 2, clicks)
+        compose.mainClock.advanceTimeBy(first + SenkoMotion.TOAST_SHORT + SenkoMotion.STANDARD + 64L - compose.mainClock.currentTime)
+        copyNode().assertTextEquals("Copy")
+        assertEquals(width, copyNode().fetchSemanticsNode().size.width)
+    }
+
+    @Test fun confirmedActionButtonStillRunsItsClick() {
+        compose.mainClock.autoAdvance = false
+        copyButton()
+        copyNode().performClick()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        copyNode().performClick()
+        compose.mainClock.advanceTimeBy(32L)
+        assertEquals(2, clicks)
+    }
+
+    @Test fun confirmedWordIsAPoliteLiveRegion() {
+        compose.mainClock.autoAdvance = false
+        copyButton()
+        // The button's own node, not what it merges from its children.
+        fun node() = compose.onNodeWithTag("copy", useUnmergedTree = true)
+        assertLiveRegion(node(), false)
+        copyNode().performClick()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertLiveRegion(node(), true)
+        compose.mainClock.advanceTimeBy(SenkoMotion.TOAST_SHORT + 64L)
+        assertLiveRegion(node(), false)
+    }
+
+    @Test fun loadingWinsOverConfirmed() {
+        val loading = mutableStateOf(true)
+        compose.mainClock.autoAdvance = false
+        copyButton(loading = loading)
+        compose.runOnUiThread { confirmation!!.confirm() }
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        copyNode().assertTextEquals("Copy")
+        assertLiveRegion(copyNode(), false)
+        compose.onAllNodesWithTag("senko-action-icon", useUnmergedTree = true).assertCountEquals(0)
+        loading.value = false
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        copyNode().assertTextEquals("Copied")
+    }
+
+    /** Where the two labels are drawn, resting then confirmation, shown or hidden. */
+    private fun labelTops(): List<Float> = listOf("Copy", "Copied").map {
+        compose.onNode(hasText(it) and hasAnyAncestor(hasTestTag("copy")), useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+    }
+
+    @Test fun confirmedLabelsDoNotMoveUnderReducedMotion() {
+        compose.mainClock.autoAdvance = false
+        copyButton(reduceMotion = true)
+        val rest = labelTops()
+        val idle = pixelsOf("copy")
+        assertEquals("both labels share one line", rest[0], rest[1], 0.5f)
+        tapWithoutRipple()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD / 2L)
+        assertEquals(rest, labelTops())
+        val mid = pixelsOf("copy")
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertEquals(rest, labelTops())
+        val confirmed = pixelsOf("copy")
+        assertFalse("it fades: not the idle picture mid-way", mid.sameAs(idle))
+        assertFalse("it fades: not the confirmed picture mid-way", mid.sameAs(confirmed))
+    }
+
+    @Test fun confirmedLabelsMoveHalfTheRise() {
+        compose.mainClock.autoAdvance = false
+        copyButton()
+        val travel = with(compose.density) { (SenkoMotion.RISE / 2).dp.toPx() }
+        val (word, confirmed) = labelTops()
+        assertEquals("the confirmation waits below", travel, confirmed - word, 1f)
+        copyNode().performClick()
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        val (gone, arrived) = labelTops()
+        assertEquals("the label leaves upwards", word - travel, gone, 1f)
+        assertEquals("the confirmation arrives in place", word, arrived, 1f)
+    }
+
+    /** An icon button tagged `copy` that confirms when tapped, beside resting buttons to compare it with. */
+    private fun copyIconButton(selected: Boolean? = null) = themed {
+        CompositionLocalProvider(com.usesenko.app.ui.theme.LocalReduceMotion provides false) {
+            val copied = rememberSenkoConfirmation("Copied")
+            Column {
+                SenkoIconButton(Icons.Outlined.FavoriteBorder, "Copy", { clicks++; copied.confirm() }, selected = selected,
+                    selectedIcon = Icons.Filled.Favorite, modifier = Modifier.testTag("copy"), confirmation = copied)
+                SenkoIconButton(Icons.Outlined.Check, "Done", {}, selected = selected, modifier = Modifier.testTag("check"))
+            }
+        }
+    }
+
+    /** The same picture but for the rounding of an edge drawn through a layer. */
+    private fun android.graphics.Bitmap.looksLike(other: android.graphics.Bitmap): Boolean =
+        width == other.width && height == other.height &&
+            (0 until width).all { x -> (0 until height).all { y -> setOf(getPixel(x, y)).hasNear(other.getPixel(x, y)) } }
+
+    private fun assertConfirmsAndReturns(selected: Boolean?) {
+        val idle = pixelsOf("copy")
+        val check = pixelsOf("check")
+        assertFalse(idle.looksLike(check))
+        tapWithoutRipple()
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK / 2L)
+        assertFalse("changing mid-confirmation", pixelsOf("copy").sameAs(idle))
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("shows the check", pixelsOf("copy").looksLike(check))
+        copyNode().assert(hasContentDescription("Copy"))
+        copyNode().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Copied"))
+        assertLiveRegion(copyNode(), true)
+        if (selected != null) copyNode().assertIsSelected()
+        compose.mainClock.advanceTimeBy(SenkoMotion.TOAST_SHORT + 64L)
+        assertTrue("returns to its own glyph", pixelsOf("copy").sameAs(idle))
+        copyNode().assert(hasContentDescription("Copy"))
+        copyNode().assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.StateDescription))
+        assertLiveRegion(copyNode(), false)
+        assertEquals(1, clicks)
+    }
+
+    @Test fun confirmedIconButtonSwapsToACheckAndKeepsItsDescription() {
+        compose.mainClock.autoAdvance = false
+        copyIconButton()
+        assertConfirmsAndReturns(selected = null)
+    }
+
+    @Test fun confirmedSelectedIconButtonReturnsToItsSelectedGlyph() {
+        compose.mainClock.autoAdvance = false
+        copyIconButton(selected = true)
+        assertConfirmsAndReturns(selected = true)
     }
 }
