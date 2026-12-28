@@ -319,7 +319,9 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   `SenkoIconButton`; raise the count when the action has happened. The word is a `LocalizedStringResource`, a plain
   phrase with no values in it (a debug build asserts on a format specifier), looked up in the app's language. A rise
   while the word shows is ignored and the button stays enabled; loading wins over it. A label style that hides icons
-  shows the word only. The `SenkoIconButton` form that draws its own glyph does not confirm. **Android:** a confirmed
+  shows the word only. The `SenkoIconButton` form that draws its own glyph does not confirm. On iOS these copy
+  buttons use it: the ones in the full error sheet, the chat screenshot sheet, a group chat's invite link, a published app's
+  link, a build machine's device key, the code server's log and a Voice translation. **Android:** a confirmed
   state of `SenkoActionButton` and `SenkoIconButton`; not in either component yet.
 - **Not for:** an action from a menu or from a control that goes away: that shows a passing note. One action never does
   both. The confirmation is read out, as the passing note is.
@@ -330,8 +332,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   `motion.standard`.
 - **Reduce Motion:** a cross-fade only, as for Icon toggle.
 - **iOS:** `SenkoGlyphSwap(isOn:, style: .replace)`. **Android:** `SenkoGlyphSwap(on, style =
-  SenkoGlyphSwapStyle.Replace, …)`. On iOS `ComposerSendButton` uses it. Helper only on
-  Android.
+  SenkoGlyphSwapStyle.Replace, …)`. On iOS `ComposerSendButton` uses it, in chats, the editor chat panel and group
+  chats. Helper only on Android.
 - **Not for:** a state of the same action (Icon toggle).
 
 ### State changes
@@ -356,7 +358,9 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   decrease. **Token:** `motion.standard`.
 - **Reduce Motion:** the number is replaced at once.
 - **iOS:** `SenkoRollingCount(value)`, in the caller's font and colour. **Android:** `SenkoRollingCount(value, modifier,
-  style, color)`. On iOS `SenkoBadge(count:)` draws it. Helper only on Android, whose `SenkoBadge` has no count form.
+  style, color)`. On iOS `SenkoBadge(count:)` draws it (the count on the browser's Downloads button and a group
+  chat's unread count in History), and so does the open-tabs count in the browser's toolbar. Helper only on Android,
+  whose `SenkoBadge` has no count form.
 - **Not for:** a number that changes many times a second (a timer, a slider's value).
 
 ### Layout changes
@@ -371,7 +375,11 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   token; the control size if left out). Closed content stays in the hierarchy, so
   its `onAppear` and `.task` run while closed. **Android:** `SenkoReveal(open, modifier) { … }` and
   `SenkoDisclosureChevron(open, modifier)`; closed content is not composed. The row states expanded or collapsed; the
-  chevron is decoration. Helper only; not yet used by a component.
+  chevron is decoration. On iOS the chat's waits banner and the Info row of the Office Document menu use both, with
+  the chevron at `SenkoIconSize.small`. Home's reminders reveal what "See all" opens and keep their own down and up
+  chevrons, swapped at once: the content opens above the button, where a forward chevron would read as navigation.
+  The model picker (rows of a system `List`) and Code search (rows of a lazy stack) do not use them. Helper only on
+  Android.
 - **Not for:** system `DisclosureGroup`, or `SenkoSectionHeader`, which collapses nothing.
 
 #### Row leaves, list closes up
@@ -380,7 +388,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   in over `motion.emphasized`. **Token:** `motion.emphasized`.
 - **Reduce Motion:** the row is gone and the list is already closed.
 - **iOS:** `.senkoRowTransition()` on a row in a stack or lazy stack, with the change made in `withSenkoRowChange { … }`.
-  The composer's attachment tiles, the browser's tab switcher, Home's artifacts and Voice's saved notes use it.
+  The composer's attachment tiles, the browser's tab switcher, Home's artifacts and the saved notes in Voice's Files
+  sheet use it.
   **Android:** `Modifier.senkoItemMotion(this)` on an item of a keyed lazy list. Helper only on Android.
 - **Not for:** the message list inside a chat, or a system `List` on iOS, which animates its own removal.
 
@@ -393,8 +402,11 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   folding shows it at rest, and content that arrives later does not replay it. **Token:** `motion.entrance`.
 - **Reduce Motion:** everything is there at once.
 - **iOS:** `@State private var entrance = SenkoEntrance()` in the screen, then `.senkoEntrance(order:, in: entrance)`.
-  **Android:** `val entrance = rememberSenkoEntrance()`, then `Modifier.senkoEntrance(order, entrance)`. Helper only; not
-  yet used by a component.
+  **Android:** `val entrance = rememberSenkoEntrance()`, then `Modifier.senkoEntrance(order, entrance)`. Both are helper
+  only.
+- **Used by:** on iOS, the boot reveal (`BootAnimation`) alone: once per launch it brings Home's tiles in
+  `motion.stagger.step` apart, each rising `motion.rise` over `motion.emphasized`. Home therefore has no entrance of
+  its own, which would be a second one on the same tiles. Explore is a list of rows, not cards, and has none.
 - **Not for:** the composer's entrance (one element with its own timing), or chat messages.
 
 #### Passing note
@@ -436,11 +448,15 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   shortest and tallest detent the panel still resists.
 - **Caught mid-flight:** a panel that can be caught while it settles starts its settle with no velocity, because a
   spring that carries one jumps when it is interrupted. The drag takes the panel over where it is drawn and stops the
-  settle; the release is measured from there. On iOS keep a `SenkoPanelCatch`, draw the panel with
+  settle. A release of the History lip's handle or of the editor chat panel is measured from there; the lip's
+  pull-to-close goes by the finger's travel alone. The interrupted-task notice, the video player and the image viewer are not caught:
+  they use the settle for their return only. On iOS keep a `SenkoPanelCatch`, draw the panel with
   `.senkoPanel(at:catching:place:)`, and call `follow(_:rest:in:_:)` on every change and `end()` on release. A SwiftUI
   drag reports no end when the system cancels it: add `.senkoDragCancelled(isDragging:catching:settle:)`.
-- **At an edge:** where resisting would lift a panel off the edge it is attached to, or sink it past that edge, it stops
-  there instead. The History lip stops at closed, and resists above open only as far as its foot reaches below the screen.
+- **At an edge:** a panel is never pulled away from the screen edge it is attached to. Under the finger the History
+  lip stops at closed (only the spring's own slight pass goes beyond), and resists above open only as far as its foot
+  reaches below the screen; where none of it does, it stops at open. The editor chat panel, pulled shorter than
+  collapsed, resists as it sinks past the bottom edge.
 - **iOS:** `SenkoSettle.target(position:velocity:stops:)`, `SenkoSettle.resisted(_:in:)` (reversed by `unresisted(_:in:)`) and
   `SenkoSettle.animation(velocity:distance:reduceMotion:)` (the starting speed alone: `startVelocity(_:distance:)`).
   Used by the History lip and the editor chat panel, both with `SenkoMotion.settle`. The interrupted-task notice, the video
