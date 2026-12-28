@@ -567,6 +567,62 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertFalse(isSet(SenkoRollingCountKey.self, by: SenkoBadge(verbatim: "3", tone: .error)))
     }
 
+    private func browserPool() -> BrowserTabPool {
+        let pool = BrowserTabPool()
+        _ = pool.newTab(forAgent: false)
+        addTeardownBlock { @MainActor in for tab in pool.tabs { _ = pool.closeTab(id: tab.id) } }
+        return pool
+    }
+
+    func testBrowserTabCountUsesTheRollingCount() {
+        XCTAssertTrue(isSet(SenkoRollingCountKey.self, by: BrowserSheetView(pool: browserPool())))
+    }
+
+    /// The button is named by the number of tabs, with no separate value, as tabs open and close.
+    func testBrowserTabCountIsSpokenAsTabsOpenAndClose() throws {
+        try exposeAccessibility()
+        let pool = browserPool()
+        let window = host(BrowserSheetView(pool: pool), width: 380)
+        func expect(_ count: Int, line: UInt = #line) throws {
+            spin(0.5)
+            let button = try XCTUnwrap(nodes(in: window).first {
+                $0.value(forKey: "accessibilityIdentifier") as? String == "browser.tabs"
+            }, line: line)
+            XCTAssertEqual(button.accessibilityLabel, AppLocalized("\(count) open tabs"), line: line)
+            XCTAssertEqual(button.accessibilityValue ?? "", "", line: line)
+        }
+        try expect(1)
+        _ = pool.newTab(forAgent: false)
+        let opened = try XCTUnwrap(pool.tabs.last?.id)
+        try expect(2)
+        _ = pool.closeTab(id: opened)
+        try expect(1)
+    }
+
+    /// At rest the rolling count is drawn as a plain number in the box: same size, same pixels.
+    func testBrowserTabsGlyphRestsAsAPlainNumber() throws {
+        func plain(_ count: Int) -> some View {
+            Text(count, format: .number)
+                .senkoType(.micro, emphasis: true).monospacedDigit().lineLimit(1)
+                .dynamicTypeSize(.large)
+                .frame(width: SenkoIconSize.control, height: SenkoIconSize.control)
+                .overlay(RoundedRectangle(cornerRadius: SenkoRadius.xs).stroke(lineWidth: SenkoBorder.strong))
+        }
+        func png(_ view: some View) throws -> Data {
+            // Padded so that the half of the stroke outside the box is compared too.
+            let renderer = ImageRenderer(content: view.foregroundStyle(SenkoColor.ink).padding(SenkoSpace.s8))
+            renderer.scale = 3
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        for count in [1, 3, 10, 88] {
+            let glyph = BrowserTabsGlyph(count: count)
+            XCTAssertEqual(fit(glyph), fit(plain(count)), "\(count)")
+            XCTAssertEqual(fit(glyph, size: .accessibility5), fit(plain(count), size: .accessibility5), "\(count)")
+            XCTAssertEqual(try png(glyph), try png(plain(count)), "\(count)")
+        }
+        XCTAssertNotEqual(try png(plain(1)), try png(plain(3)), "the comparison sees the digit")
+    }
+
     private struct BadgeProbe: View {
         @ObservedObject var model: CountModel
         var body: some View { SenkoBadge(count: model.value) }
