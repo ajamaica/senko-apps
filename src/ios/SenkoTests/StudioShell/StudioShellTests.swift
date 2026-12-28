@@ -129,6 +129,34 @@ final class StudioShellTests: XCTestCase {
         }
     }
 
+    /// Wide keeps its buttons in the bar, and the empty rail beside it has the same hairline, from edge to edge, which the
+    /// bar's and the inspector's rules meet. No rail, no hairline.
+    func testTheWideFormHasTheRailsHairline() throws {
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            let setup = Setup()
+            setup.form = .wide
+            setup.sideRail = true
+            let size = CGSize(width: 951, height: 669)
+            let window = hosting.host(Editor(setup: setup).environment(\.layoutDirection, direction), width: size.width, height: size.height,
+                                      insets: UIEdgeInsets(top: 24, left: 0, bottom: 20, right: 84))
+            let edge = size.width - 84, inspector = try frame("t.inspector", in: window), bar = try frame("t.close", in: window).maxY
+            let ys: [CGFloat] = [2, 24 + 20, bar - SenkoBorder.regular / 2, inspector.midY, inspector.maxY - 1, size.height - 2]
+            for y in ys {
+                XCTAssertTrue(isColour(SenkoColor.line, in: window, x: edge - SenkoBorder.regular / 2, y: y), "\(direction) the hairline, y \(y)")
+                XCTAssertTrue(isColour(SenkoColor.paper, in: window, x: edge + 4, y: y), "\(direction) under the rail, y \(y)")
+            }
+            XCTAssertTrue(isColour(SenkoColor.line, in: window, x: edge - 4, y: bar - SenkoBorder.regular / 2), "the bar's rule reaches it")
+            for id in ["t.close", "t.undo", "t.redo", "t.ask"] { XCTAssertLessThanOrEqual(try frame(id, in: window).maxX, edge, id) }
+
+            setup.sideRail = false
+            let plain = hosting.host(Editor(setup: setup).environment(\.layoutDirection, direction), width: size.width, height: size.height,
+                                     safeArea: false, insets: .zero)
+            for y in [CGFloat(20), try frame("t.inspector", in: plain).midY] {
+                XCTAssertFalse(isColour(SenkoColor.line, in: plain, x: size.width - SenkoBorder.regular / 2, y: y), "\(direction) no rail, y \(y)")
+            }
+        }
+    }
+
     // MARK: Panel
 
     func testPanelFromStage() throws {
