@@ -236,22 +236,23 @@ class SwipeRowSettleTest {
         assertEquals(-HISTORY_END, settling().last(), 1f)
     }
 
-    /** A second finger takes over when the first one lifts, and a drag it holds still is not a flick either. */
+    /** A second finger takes over when the first one lifts, and a quick drag it then holds still is not a flick either. */
     @Test fun historyRowIsHandedToASecondFinger() {
         show { historyRow() }
         touch {
             down(0, center)
-            repeat(4) { moveBy(0, Offset(-(if (it % 2 == 0) 11f else 9f) * density, 0f), delayMillis = 4) }
+            repeat(2) { moveBy(0, Offset(-(if (it % 2 == 0) 11f else 9f) * density, 0f), delayMillis = 4) }
             down(1, center + Offset(0f, 10f * density))
             up(0)
         }
         rule.mainClock.advanceTimeByFrame()
         val handed = offset()
-        touch { repeat(4) { moveBy(1, Offset(-(if (it % 2 == 0) 11f else 9f) * density, 0f), delayMillis = 16) } }
+        touch { repeat(4) { moveBy(1, Offset(-(if (it % 2 == 0) 6f else 4f) * density, 0f), delayMillis = 4) } }
         rule.mainClock.advanceTimeByFrame()
-        assertEquals("the second finger moves it", handed - 40f, offset(), 1f)
+        assertEquals("the second finger moves it", handed - 20f, offset(), 1f)
+        assertTrue("short of half an action: ${offset()}", offset() > -HISTORY_START / 2)
         touch { advanceEventTime(200); up(1) }
-        assertEquals(-HISTORY_END, settling().last(), 1f)
+        assertEquals(0f, settling().last(), 0.5f)
     }
 
     // SwipeRowActions

@@ -112,13 +112,14 @@ class EditorChatPanelModelTest {
         assertEquals(300f, EditorChatSheetMetrics.height(c, container, top, 300f, floor, density), 0f)
     }
 
-    /** Under a finger the sheet resists shorter than collapsed and taller than its room, and stays inside the window. */
+    /** Under a finger the sheet resists shorter than collapsed and taller than its room, and stays inside its container. */
     @Test fun draggedHeightResistsPastItsEnds() {
         fun d(lifted: Float, room: Float = 750f, most: Float = 800f) = EditorChatSheetMetrics.draggedHeight(lifted, 120f, room, most)
         assertEquals(400f, d(400f), 0f)
         assertEquals(120f - 50f * SenkoMotion.DRAG_RESISTANCE, d(70f), 0.001f)
         assertEquals(750f + 50f * SenkoMotion.DRAG_RESISTANCE, d(800f), 0.001f)
-        assertEquals("never above the window", 800f, d(2000f), 0f)
+        assertEquals("never above its container", 800f, d(2000f), 0f)
+        assertEquals("no give where the room is all there is", 750f, d(800f, most = 750f), 0f)
         assertEquals("never below nothing", 0f, d(-2000f), 0f)
         assertEquals("a room shorter than collapsed gives an empty range, not a reversed one",
             90f + 10f * SenkoMotion.DRAG_RESISTANCE, d(100f, room = 90f), 0.001f)

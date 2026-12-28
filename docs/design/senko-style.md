@@ -478,7 +478,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
 - **At an edge:** a panel is never pulled away from the screen edge it is attached to. Under the finger the History
   lip stops at closed (only the spring's own slight pass goes beyond), and resists above open only as far as its foot
   reaches below the screen; where none of it does, it stops at open. The editor chat panel, pulled shorter than
-  collapsed, resists as it sinks past the bottom edge.
+  collapsed, resists as it sinks past the bottom edge; on Android, pulled past full, it grows only into its container's
+  top inset, so it never covers a bar above it.
 - **iOS:** `SenkoSettle.target(position:velocity:stops:)`, `SenkoSettle.resisted(_:in:)` (reversed by `unresisted(_:in:)`) and
   `SenkoSettle.animation(velocity:distance:reduceMotion:)` (the starting speed alone: `startVelocity(_:distance:)`).
   Used by the History lip and the editor chat panel, both with `SenkoMotion.settle`. The interrupted-task notice, the video

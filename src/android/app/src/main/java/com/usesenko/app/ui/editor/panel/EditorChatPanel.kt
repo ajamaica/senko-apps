@@ -656,8 +656,8 @@ private fun BoxScope.Sheet(parts: PanelParts, keyboardPx: Float) {
         }
         // The finger moves the sheet freely between the collapsed height and the room above the keyboard; past them it resists.
         val least = min(collapsed, room)
-        // Pulled taller than its room the sheet covers the top inset, never the window's own edge.
-        val most = containerTop + container - keyboardPx
+        // Pulled taller than its room the sheet covers the top inset, never what is above its container.
+        val most = max(0f, container - keyboardPx)
         // The height the finger has taken the sheet to, before resistance.
         var finger by remember { mutableFloatStateOf(rest) }
         val scope = rememberCoroutineScope()
@@ -683,7 +683,8 @@ private fun BoxScope.Sheet(parts: PanelParts, keyboardPx: Float) {
                 panel.move(target)
             }
         }
-        val drawn = height.value.coerceAtLeast(0f)
+        // Kept to `most` here too: the settle's own slight pass, and a keyboard that comes up faster than the sheet shrinks.
+        val drawn = height.value.coerceIn(0f, most)
         // Pulled shorter than collapsed, the sheet sinks past the bottom edge; its content is laid out as collapsed.
         val shown = max(drawn, min(least, rest))
         val collapsedNow = panel.detent == EditorChatDetent.COLLAPSED && !panel.dragging
@@ -697,8 +698,6 @@ private fun BoxScope.Sheet(parts: PanelParts, keyboardPx: Float) {
                 .align(Alignment.BottomCenter)
                 .padding(bottom = with(density) { keyboardPx.toDp() })
                 .fillMaxWidth()
-                // Past the container's own top too, over a bar above it.
-                .wrapContentHeight(Alignment.Bottom, unbounded = true)
                 .height(with(density) { drawn.toDp() })
                 .clip(RoundedCornerShape(topStart = SenkoRadius.lg, topEnd = SenkoRadius.lg))
                 .background(ChatColors.background)

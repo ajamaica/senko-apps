@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
@@ -123,7 +124,7 @@ class EditorChatPanelTest {
 
     private fun tag(id: EditorChatPanelId) = id.tag(PREFIX)
 
-    /** The panel hosted at [width] × [height] (the window size it plans for), opened on a session for [host]. */
+    /** The panel hosted at [width] × [height] (the window size it plans for), below a [bar] that tall, opened on a session for [host]. */
     private fun host(
         host: ChatEditorHost = PanelHost(ref),
         state: EditorPanelState = EditorPanelState(),
@@ -134,6 +135,7 @@ class EditorChatPanelTest {
         under: (@Composable () -> Unit)? = null,
         layoutDirection: () -> androidx.compose.ui.unit.LayoutDirection = { androidx.compose.ui.unit.LayoutDirection.Ltr },
         reduceMotion: Boolean = false,
+        bar: Int = 0,
     ): EditorChatSession {
         val s = EditorChatSession(ref, host)
         session = s
@@ -144,11 +146,13 @@ class EditorChatPanelTest {
                 ) {
                     Box(Modifier.size(width.dp, height.dp).testTag(SHEET_HOST)) {
                         under?.invoke()
-                        EditorChatPanel(
-                            session = s, state = state, idPrefix = PREFIX, chatRepository = chats, providerRepository = providers,
-                            onClose = onClose, verticalHinge = null, windowSize = DpSize(width.dp, height.dp),
-                            initialDetent = initialDetent,
-                        )
+                        Box(Modifier.padding(top = bar.dp)) {
+                            EditorChatPanel(
+                                session = s, state = state, idPrefix = PREFIX, chatRepository = chats, providerRepository = providers,
+                                onClose = onClose, verticalHinge = null, windowSize = DpSize(width.dp, height.dp),
+                                initialDetent = initialDetent,
+                            )
+                        }
                     }
                 }
             }
@@ -461,12 +465,14 @@ class EditorChatPanelTest {
     private val density get() = compose.density.density
     private fun sheet() = compose.onNodeWithTag(tag(EditorChatPanelId.PANEL), useUnmergedTree = true).fetchSemanticsNode()
     private fun sheetHeight(): Float = sheet().size.height / density
+    /** The sheet's top from the top of the host. */
+    private fun sheetTop(): Float = (sheet().positionInRoot.y - compose.onNodeWithTag(SHEET_HOST).fetchSemanticsNode().positionInRoot.y) / density
     private fun composerHeight(): Float =
         compose.onNodeWithTag(tag(EditorChatPanelId.COMPOSER), useUnmergedTree = true).fetchSemanticsNode().size.height / density
 
     /** The sheet at rest at [detent] in a window of 411 × 700 dp, with the clock stopped. */
-    private fun restingSheet(detent: EditorChatDetent, reduceMotion: Boolean = false): Float {
-        host(height = 700, initialDetent = detent, reduceMotion = reduceMotion)
+    private fun restingSheet(detent: EditorChatDetent, reduceMotion: Boolean = false, bar: Int = 0): Float {
+        host(height = 700, initialDetent = detent, reduceMotion = reduceMotion, bar = bar)
         waitFor(tag(EditorChatPanelId.COMPOSER))
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
@@ -496,7 +502,7 @@ class EditorChatPanelTest {
 
     private fun letGo(afterMillis: Long = 0) = touch { if (afterMillis > 0) advanceEventTime(afterMillis); up() }
 
-    private fun settling(): List<Float> = List((SenkoMotion.SETTLE_RESPONSE * 4_000 / 16).toInt()) {
+    private fun settling(): List<Float> = List(SETTLE_FRAMES) {
         compose.mainClock.advanceTimeByFrame()
         sheetHeight()
     }
@@ -584,18 +590,45 @@ class EditorChatPanelTest {
         assertEquals(collapsed, back.last(), 1f)
     }
 
-    /** Pulled taller than its room, the sheet grows in part, and never above the window. */
+    /** Pulled taller than its room, the sheet grows in part into the top inset, and never above its container. */
     @Test fun sheetPulledTallerThanFullResists() {
         val full = restingSheet(EditorChatDetent.FULL)
         val above = sheet().positionInWindow.y / density
         grab(); pull(60f, moves = 10, millis = 16)
         compose.mainClock.advanceTimeByFrame()
-        assertTrue("the window has a top inset to grow into", above >= 60 * SenkoMotion.DRAG_RESISTANCE)
+        assertTrue("the container has a top inset to grow into", above >= 60 * SenkoMotion.DRAG_RESISTANCE)
         val grown = sheetHeight() - full
         assertTrue("grew by $grown", grown > 10f && grown <= 60 * SenkoMotion.DRAG_RESISTANCE + 1f)
-        assertTrue("above the window: ${sheet().positionInWindow.y}", sheet().positionInWindow.y >= -1f)
+        assertTrue("above its container: ${sheetTop()}", sheetTop() >= -1f)
         letGo(afterMillis = 200)
         assertEquals(full, settling().last(), 1f)
+    }
+
+    /** Below a bar the sheet's room ends at the bar: neither a long pull past full nor a hard flick to full covers it. */
+    @Test fun sheetNeverCoversTheBarAboveIt() {
+        val full = restingSheet(EditorChatDetent.FULL, bar = BAR)
+        assertEquals("full reaches the bar", BAR.toFloat(), sheetTop(), 1f)
+        grab()
+        repeat(6) {
+            pull(15f, moves = 3, millis = 16)
+            compose.mainClock.advanceTimeByFrame()
+            assertTrue("pulled over the bar: ${sheetTop()}", sheetTop() >= BAR - 0.5f)
+        }
+        letGo()
+        repeat(SETTLE_FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            assertTrue("let go over the bar: ${sheetTop()}", sheetTop() >= BAR - 0.5f)
+        }
+        assertEquals(full, sheetHeight(), 1f)
+        grab(); pull(-120f, moves = 4, millis = 4); letGo()
+        settling()
+        assertTrue("it went to half: ${sheetHeight()} of $full", sheetHeight() < full - 50f)
+        grab(); pull(96f, moves = 4, millis = 4); letGo()
+        repeat(SETTLE_FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            assertTrue("flicked over the bar: ${sheetTop()}", sheetTop() >= BAR - 0.5f)
+        }
+        assertEquals(full, sheetHeight(), 1f)
     }
 
     @Test fun sheetComesToRestWhenItsDragIsCancelled() {
@@ -837,5 +870,8 @@ class EditorChatPanelTest {
         const val PREFIX = "slides.ask"
         const val DOCUMENT = "test.document"
         const val SHEET_HOST = "test.host"
+        /** Taller than the status bar, so the container below it has no top inset of its own. */
+        const val BAR = 100
+        val SETTLE_FRAMES = (SenkoMotion.SETTLE_RESPONSE * 4_000 / 16).toInt()
     }
 }

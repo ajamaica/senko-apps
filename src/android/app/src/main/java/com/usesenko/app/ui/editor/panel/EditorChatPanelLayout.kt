@@ -155,7 +155,8 @@ object EditorChatSheetMetrics {
 
     /**
      * The height the sheet is drawn at for a finger that has taken it to [lifted]: it follows between the collapsed height
-     * and [room] (the space above the keyboard) and resists past them. Never taller than [most], which reaches the window's top.
+     * and [room] (the space above the keyboard) and resists past them. Never taller than [most], its container above the
+     * keyboard: it grows into a top inset, and not at all where there is none, so it never covers a bar above it.
      */
     fun draggedHeight(lifted: Float, collapsedHeight: Float, room: Float, most: Float): Float =
         SenkoSettle.resisted(lifted, min(collapsedHeight, room), room).coerceIn(0f, max(0f, most))
