@@ -138,9 +138,12 @@ struct StudioShell<Notice: View, Stage: View, StageBar: View, Workspace: View, C
             .environment(\.studioPanelPlacement, placement)
     }
 
+    /// While something of the app's covers the strip the keyboard is that thing's: no zone moves behind it.
+    private var keyboardMovesZones: Bool { keyboardUp && !stripCovered }
+
     /// The zones in reading order; `StudioZones` puts them in their places.
     private var zones: some View {
-        StudioZones(form: form, wide: wide, room: panelInPlace?.room, panelContent: panelContent, keyboardUp: keyboardUp) {
+        StudioZones(form: form, wide: wide, room: panelInPlace?.room, panelContent: panelContent, keyboardUp: keyboardMovesZones) {
             ShellBar(form: topForm, document: document, commands: commands, ids: ids, ask: ask, action: nil,
                      openInWindow: openInWindow, state: top, menu: menu)
                 .studioZone(.bar)
@@ -160,7 +163,7 @@ struct StudioShell<Notice: View, Stage: View, StageBar: View, Workspace: View, C
             if let panelInPlace {
                 toolPanel(panelInPlace).studioZone(.panel).transition(fade)
             }
-            if StudioShellRules.showsStrip(form: form, keyboardUp: keyboardUp), !tools.isEmpty {
+            if StudioShellRules.showsStrip(form: form, keyboardUp: keyboardMovesZones), !tools.isEmpty {
                 strip.studioZone(.tools).transition(fade)
             }
             if toolsPlacement == .rail, !tools.isEmpty { toolStrip(tools, .rail).studioZone(.tools) }
@@ -346,9 +349,11 @@ private struct StudioZones: Layout {
             let area = bottom - context - below - above - rest.minY
             let split = share(area, width: rest.width, zones)
             workspace = split.workspace
-            panel = panelHeight(room: split.stage - least(zones[.stage], width: rest.width), replaced: workspace + context)
-            // From the stage, and from both when that isn't enough (a keyboard up).
-            stage = max(0, split.stage - (replaces ? max(0, panel - workspace - context) : panel))
+            let stageLeast = least(zones[.stage], width: rest.width)
+            panel = panelHeight(room: split.stage - stageLeast, replaced: workspace + context)
+            // From the stage down to its least, then from the workspace (a keyboard up), then from the stage again.
+            let left = split.stage - (replaces ? max(0, panel - workspace - context) : panel)
+            stage = max(0, left, replaces ? 0 : min(stageLeast, area - panel))
             flatTop = rest.minY + above + stage
         }
         row(.stageBar(.top), rest.minY, above)

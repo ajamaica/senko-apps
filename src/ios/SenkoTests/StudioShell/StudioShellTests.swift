@@ -208,16 +208,7 @@ final class StudioShellTests: XCTestCase {
         setup.panel = .replacesWorkspace
         let window = folded(setup)
         let before = try frame("t.stage", in: window).height
-        let keyboard = ShellKeyboardTop()
-        setup.keyboardUp = true
-        XCTAssertTrue(setup.field.becomeFirstResponder())
-        // Until the keyboard is up and the shell has moved for it; a loaded Mac takes its time.
-        for _ in 0..<200 where try abs(panelFrame(in: window).maxY - (keyboard.top ?? 0)) > 1 {
-            hosting.settle(window, turns: 1)
-            try await Task.sleep(for: .milliseconds(50))
-        }
-        hosting.settle(window)
-        let keyboardTop = try XCTUnwrap(keyboard.top, "the keyboard shows")
+        let keyboardTop = try await raiseKeyboard(setup, in: window)
         XCTAssertLessThanOrEqual(keyboardTop, 678 - 300, "all of it")
         XCTAssertEqual((try panelFrame(in: window)).maxY, keyboardTop, accuracy: 1)
         XCTAssertGreaterThanOrEqual((try panelFrame(in: window)).height, 120 - 0.5)
@@ -362,10 +353,82 @@ final class StudioShellTests: XCTestCase {
         }
     }
 
+    /// What covers the strip has the keyboard: the shell's own zones stay where they were.
+    func testStripCoveredWithTheKeyboardUpMovesNothing() throws {
+        let setup = Setup()
+        let window = host(setup)
+        for panel in [nil, StudioPanelRoom.fromStage(limit: 100)] {
+            setup.panel = panel
+            setup.stripCovered = false
+            setup.keyboardUp = false
+            hosting.settle(window)
+            let zones = try frames(["t.stage", "t.workspace", "t.context"], in: window)
+            let panelBefore = try panel.map { _ in try panelFrame(in: window) }
+            setup.stripCovered = true
+            setup.keyboardUp = true
+            hosting.settle(window)
+            XCTAssertEqual(try frames(["t.stage", "t.workspace", "t.context"], in: window), zones, "\(String(describing: panel))")
+            XCTAssertEqual(try panel.map { _ in try panelFrame(in: window) }, panelBefore)
+            XCTAssertNil(hosting.element("t.tool.crop", in: window), "still covered")
+        }
+    }
+
+    // MARK: A stage with a least and a greatest height
+
+    /// Videos' monitor: its greatest height while the workspace keeps its least, then what that leaves.
+    func testCappedStageSplit() throws {
+        let setup = cappedStage()
+        for (height, stage, workspace) in [(844.0, 240.0, 396.0), (508, 200, 100)] {
+            let window = host(setup, size: CGSize(width: 390, height: height))
+            let zones = try frames(["t.stage", "t.stagebar", "t.workspace", "t.context"], in: window)
+            XCTAssertEqual(zones[0].height, stage, accuracy: 0.5)
+            XCTAssertEqual(zones[2].height, workspace, accuracy: 0.5)
+            XCTAssertEqual(zones[0].minY, 48, accuracy: 0.5)
+            for (above, below) in zip(zones, zones.dropFirst()) { XCTAssertEqual(below.minY, above.maxY, accuracy: 0.5) }
+        }
+    }
+
+    /// Duo folded with its keyboard up: the monitor and the panel both keep 120, and neither covers the other.
+    func testFoldedKeyboardKeepsTheCappedStagesLeast() async throws {
+        let setup = cappedStage()
+        setup.panel = .replacesWorkspace
+        let window = folded(setup)
+        try await raiseKeyboard(setup, in: window)
+        try assertStageAndPanelKeepTheirLeast(in: window)
+        setup.field.resignFirstResponder()
+    }
+
+    /// A panel that takes from the stage takes from the workspace too, before the stage goes under its least.
+    func testKeyboardWithAPanelFromACappedStage() throws {
+        let setup = cappedStage()
+        setup.panel = .fromStage(limit: 280)
+        setup.keyboardUp = true
+        let window = host(setup, size: CGSize(width: 390, height: 760), keyboard: 300)
+        try assertStageAndPanelKeepTheirLeast(in: window)
+    }
+
+    private func cappedStage() -> Setup {
+        let setup = Setup()
+        setup.stageHeights = (120, 240)
+        setup.workspaceHeights = (100, .infinity)
+        return setup
+    }
+
+    /// The stage's own frame never goes under its least, so its slot is read from the bar under it.
+    private func assertStageAndPanelKeepTheirLeast(in window: UIWindow, line: UInt = #line) throws {
+        let stage = try frame("t.stage", in: window, line: line), bar = try frame("t.stagebar", in: window, line: line)
+        let title = try frame("t.title", in: window, line: line), panel = try panelFrame(in: window, line: line)
+        XCTAssertGreaterThanOrEqual(stage.height, 120 - 0.5, line: line)
+        XCTAssertGreaterThanOrEqual(bar.minY - title.maxY, 120 - 0.5, "the stage's room", line: line)
+        XCTAssertGreaterThanOrEqual(panel.height, 120 - 0.5, line: line)
+        XCTAssertLessThanOrEqual(bar.maxY, panel.minY + 0.5, line: line)
+    }
+
     // MARK: Identity
 
     func testStageKeepsItsIdentity() throws {
         let setup = Setup()
+        setup.columnTools = nil   // the strip's tools in every form
         setup.panel = .fromStage(limit: 200)
         let window = host(setup, size: Self.wideSize)
         let stage = try XCTUnwrap(label("t.stage", in: window)), workspace = try XCTUnwrap(label("t.workspace", in: window))
@@ -375,6 +438,11 @@ final class StudioShellTests: XCTestCase {
             hosting.settle(window)
             XCTAssertEqual(label("t.stage", in: window), stage, "\(form)")
             XCTAssertEqual(label("t.workspace", in: window), workspace, "\(form)")
+            let place = StudioShellRules.panel(form: form)
+            XCTAssertEqual(setup.placement, place, "\(form)")
+            XCTAssertEqual(hosting.element("t.panel.content", in: window) != nil, place == .inPlace, "\(form)")
+            XCTAssertEqual(isSelected("t.tool.crop", in: window), true, "\(form)")
+            XCTAssertEqual(isSelected("t.tool.brush", in: window), false, "\(form)")
             if form == .wide {
                 let now = try XCTUnwrap(label("t.inspector", in: window))
                 XCTAssertEqual(now, inspector ?? now, "the inspector's too")
@@ -391,6 +459,27 @@ final class StudioShellTests: XCTestCase {
         }
         XCTAssertEqual(setup.stageTokens.count, 1)
         XCTAssertEqual(setup.workspaceTokens.count, 1)
+    }
+
+    /// A typed name isn't lost when the form changes under the open menu: the menu closes and renames with it.
+    func testAFormChangeKeepsATypedName() async throws {
+        for (from, to) in [(StudioForm.compact, StudioForm.wide), (.wide, .compact)] {
+            let setup = Setup()
+            setup.form = from
+            let window = host(setup, size: Self.wideSize)
+            XCTAssertTrue(try XCTUnwrap(hosting.element("t.title", in: window)).accessibilityActivate())
+            try await wait(window) { self.menuField(in: window) != nil }
+            let field = try XCTUnwrap(menuField(in: window))
+            XCTAssertTrue(field.becomeFirstResponder())
+            field.selectAll(nil)
+            field.insertText("Plan")
+            hosting.settle(window, turns: 2)
+            XCTAssertEqual(setup.renamed, [], "not before the form changes")
+            setup.form = to
+            try await wait(window) { !setup.renamed.isEmpty }
+            XCTAssertEqual(setup.renamed, ["Plan"], "\(from) to \(to)")
+            try await wait(window) { self.menuField(in: window) == nil }
+        }
     }
 
     // MARK: Right to left
@@ -458,6 +547,40 @@ final class StudioShellTests: XCTestCase {
         return CGRect(x: container.minX, y: container.minY, width: container.width, height: bottom - container.minY)
     }
 
+    /// The keyboard's top, once it is up and the panel sits on it; a loaded Mac takes its time.
+    @discardableResult
+    private func raiseKeyboard(_ setup: Setup, in window: UIWindow) async throws -> CGFloat {
+        let keyboard = ShellKeyboardTop()
+        setup.keyboardUp = true
+        XCTAssertTrue(setup.field.becomeFirstResponder())
+        for _ in 0..<200 where try abs(panelFrame(in: window).maxY - (keyboard.top ?? 0)) > 1 {
+            hosting.settle(window, turns: 1)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        hosting.settle(window)
+        return try XCTUnwrap(keyboard.top, "the keyboard shows")
+    }
+
+    private func isSelected(_ id: String, in window: UIWindow) -> Bool? {
+        hosting.element(id, in: window)?.accessibilityTraits.contains(.selected)
+    }
+
+    /// The name field of the menu `window` presents; the test host's own window can have fields too.
+    private func menuField(in window: UIWindow) -> UITextField? {
+        func find(_ view: UIView) -> UITextField? {
+            (view as? UITextField) ?? view.subviews.lazy.compactMap(find).first
+        }
+        return window.rootViewController?.presentedViewController.flatMap { find($0.view) }
+    }
+
+    private func wait(_ window: UIWindow, _ done: () -> Bool, line: UInt = #line) async throws {
+        for _ in 0..<200 where !done() {
+            hosting.settle(window, turns: 1)
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertTrue(done(), line: line)
+    }
+
     private func hitsAScroller(_ point: CGPoint, in window: UIWindow) -> Bool {
         var view = window.hitTest(point, with: nil)
         while let next = view {
@@ -521,7 +644,10 @@ final class StudioShellTests: XCTestCase {
         var workspace = true
         var context = true
         var barHeight: CGFloat = 48
+        var stageHeights: (least: CGFloat?, most: CGFloat?) = (nil, nil)
+        var workspaceHeights: (least: CGFloat, most: CGFloat) = (150, 150)
         var columnTools: [SenkoToolStrip.Item]? = [tool("t.column.erase", "eraser")]
+        @ObservationIgnored var renamed: [String] = []
         @ObservationIgnored var stageTokens: Set<UUID> = []
         @ObservationIgnored var workspaceTokens: Set<UUID> = []
         @ObservationIgnored var placement: StudioPanelPlacement?
@@ -536,8 +662,8 @@ final class StudioShellTests: XCTestCase {
         }()
     }
 
-    private static func tool(_ id: String, _ symbol: String) -> SenkoToolStrip.Item {
-        SenkoToolStrip.Item(id: id, title: "Crop", symbol: symbol) {}
+    private static func tool(_ id: String, _ symbol: String, selected: Bool = false) -> SenkoToolStrip.Item {
+        SenkoToolStrip.Item(id: id, title: "Crop", symbol: symbol, selected: selected) {}
     }
 
     private struct FieldView: UIViewRepresentable {
@@ -578,11 +704,11 @@ final class StudioShellTests: XCTestCase {
         var body: some View {
             StudioShell(document: ShellDocument(app: .photos, name: "A picture with a very long name", state: "Saved"),
                         commands: ShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {}),
-                        menu: ShellMenu(rename: { _ in }, delete: {}),
+                        menu: ShellMenu(rename: { setup.renamed.append($0) }, delete: {}),
                         ids: ShellIDs(close: "t.close", title: "t.title", undo: "t.undo", redo: "t.redo", ask: "t.ask",
                                       action: "t.action", menu: "t.menu", keyboard: "t.keyboard"),
                         form: setup.form,
-                        tools: [tool("t.tool.crop", "crop"), tool("t.tool.brush", "paintbrush")], columnTools: setup.columnTools,
+                        tools: [tool("t.tool.crop", "crop", selected: true), tool("t.tool.brush", "paintbrush")], columnTools: setup.columnTools,
                         toolsLabel: "Tools", toolsID: "t.tools",
                         panel: setup.panel.map { StudioPanel(id: "t.panel", title: "Format", room: $0, close: {}) },
                         stageBarEdge: setup.stageBarEdge, stripCovered: setup.stripCovered, keyboardUp: setup.keyboardUp,
@@ -592,10 +718,14 @@ final class StudioShellTests: XCTestCase {
                 Token(id: "t.stage") { setup.stageTokens.insert($0) }
                     .background { Placement { setup.placement = $0 } }
                     .background { FieldView(field: setup.field).frame(width: 10, height: 10) }
+                    .frame(minHeight: setup.stageHeights.least, maxHeight: setup.stageHeights.most)
             } stageBar: {
                 if setup.stageBar { bar("t.stagebar") }
             } workspace: {
-                if setup.workspace { Token(id: "t.workspace") { setup.workspaceTokens.insert($0) }.frame(height: 150) }
+                if setup.workspace {
+                    Token(id: "t.workspace") { setup.workspaceTokens.insert($0) }
+                        .frame(minHeight: setup.workspaceHeights.least, maxHeight: setup.workspaceHeights.most)
+                }
             } contextBar: {
                 if setup.context { bar("t.context") }
             } panelAccessory: {

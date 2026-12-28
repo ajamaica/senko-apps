@@ -1863,6 +1863,8 @@ What a slot can count on:
 - The stage, the workspace and the inspector keep their state when the form changes. The inspector therefore stays alive,
   unseen and disabled, in the forms that do not show it; an app that does not want that passes nothing there (it reads
   `\.studioForm`). The workspace and the context bar stay alive the same way behind a panel in their place.
+- In tabletop the shell puts the zones where `form` says and does not move the split for the keyboard: while typing, the
+  app passes the smaller `upper` and `flatTop` that keep the flat half 220 above it.
 - `\.studioPanelPlacement` says where the open panel's content goes: in place, in the inspector, or in the app's sheet.
 - Beside a side rail nothing in a slot is drawn under the rail, even what ignores the safe area.
 
@@ -1910,9 +1912,10 @@ and keyboard shortcuts are not counted as a second place. A run in Code starts o
 where the full command and its machine are shown.
 
 #### Hide and keyboard rules
-The shell owns these.
+The shell owns these, except where one says it is the app's.
 
-- The tool strip hides while the software keyboard is up. A hardware keyboard hides nothing.
+- The tool strip hides while the software keyboard is up. A hardware keyboard hides nothing. While the app covers the
+  strip (`stripCovered`) the strip keeps its room and no zone moves for the keyboard.
 - The shell never closes a tool panel because typing started; the app decides (Videos' Title panel stays open while its
   text is typed on the picture). A panel open with the keyboard up rides above the keyboard, at least 120 tall with its
   content scrolling, and the stage gives way down to the app's own least height (Videos' monitor: 120). The stage
@@ -1920,7 +1923,8 @@ The shell owns these.
 - The rail with the keyboard up follows [App shell top](#app-shell-top). Code has a keyboard bar, so what does not fit
   on the rail moves there, before Hide keyboard. Photos and Videos have none and get none: what does not fit comes
   back when the keyboard goes.
-- Tabletop typing: the flat half keeps 220 above the keyboard and the stage gives way.
+- Tabletop typing: the flat half keeps 220 above the keyboard and the stage gives way. This one is the app's to supply:
+  while typing it passes the smaller `upper` and `flatTop` in `form`.
 - Code's status line hides while the keyboard is up. The file tabs stay.
 
 #### Ask Senko
