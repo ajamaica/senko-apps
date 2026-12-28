@@ -380,8 +380,8 @@ marks a helper that is ready but which no component uses yet, on both platforms 
   in over `motion.emphasized`. **Token:** `motion.emphasized`.
 - **Reduce Motion:** the row is gone and the list is already closed.
 - **iOS:** `.senkoRowTransition()` on a row in a stack or lazy stack, with the change made in `withSenkoRowChange { … }`.
-  **Android:** `Modifier.senkoItemMotion(this)` on an item of a keyed lazy list. Helper only; not yet used by a
-  component.
+  The composer's attachment tiles, the browser's tab switcher, Home's artifacts and Voice's saved notes use it.
+  **Android:** `Modifier.senkoItemMotion(this)` on an item of a keyed lazy list. Helper only on Android.
 - **Not for:** the message list inside a chat, or a system `List` on iOS, which animates its own removal.
 
 ### Entrances and notes

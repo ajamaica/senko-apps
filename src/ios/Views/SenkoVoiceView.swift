@@ -1008,7 +1008,7 @@ private struct VoiceTranslateTab: View {
 
 // MARK: - Voice notes
 
-private struct VoiceNotesTab: View {
+struct VoiceNotesTab: View {
     @ObservedObject var model: VoiceWorkspaceModel
     @ObservedObject var input: VoiceInputViewModel
     @State private var pickingLanguage = false
@@ -1016,6 +1016,7 @@ private struct VoiceNotesTab: View {
     @State private var browsing = false
     @FocusState private var focused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.senkoReduceMotion) private var reduceMotion
 
     private var noteText: String { model.archived?.notes ?? model.notes }
     private var transcript: String { model.archived?.transcript ?? model.transcript }
@@ -1051,18 +1052,21 @@ private struct VoiceNotesTab: View {
                     .senkoType(.body).foregroundStyle(SenkoColor.secondary)
                 LazyVStack(spacing: SenkoSpace.s0) {
                     ForEach(model.recent) { entry in
-                        noteRow(
-                            title: entry.title,
-                            preview: entry.preview,
-                            detail: entry.modified.formatted(date: .abbreviated, time: .omitted),
-                            shareURL: entry.url,
-                            canDelete: model.editingAllowed,
-                            onDelete: { model.requestDelete(.archived(entry)) }
-                        ) {
-                            browsing = false
-                            model.openNote(entry)
+                        VStack(spacing: SenkoSpace.s0) {
+                            noteRow(
+                                title: entry.title,
+                                preview: entry.preview,
+                                detail: entry.modified.formatted(date: .abbreviated, time: .omitted),
+                                shareURL: entry.url,
+                                canDelete: model.editingAllowed,
+                                onDelete: { model.requestDelete(.archived(entry)) }
+                            ) {
+                                browsing = false
+                                model.openNote(entry)
+                            }
+                            Divider().overlay(SenkoColor.line)
                         }
-                        Divider().overlay(SenkoColor.line)
+                        .senkoRowTransition()
                     }
                 }
             } footer: { EmptyView() }
@@ -1070,7 +1074,9 @@ private struct VoiceNotesTab: View {
                 deleteDialogTitle,
                 isPresented: Binding(get: { browsing && model.pendingDeleteNote != nil }, set: { if !$0 { model.pendingDeleteNote = nil } })
             ) {
-                Button("Delete", role: .destructive) { model.confirmDeletePendingNote() }
+                Button("Delete", role: .destructive) {
+                    withSenkoRowChange(reduceMotion: reduceMotion) { model.confirmDeletePendingNote() }
+                }
                 Button("Cancel", role: .cancel) { model.pendingDeleteNote = nil }
             } message: {
                 Text(deleteDialogMessage)

@@ -420,6 +420,7 @@ struct BrowserTabSwitcherView: View {
     @Environment(\.dismiss) private var dismiss
     /// iPhone Duo's side rail (see `tracksSideRail`).
     @State private var sideRail = WindowMetrics.hasSideRail()
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -428,8 +429,9 @@ struct BrowserTabSwitcherView: View {
                         BrowserTabCard(manager: tab.manager, isSelected: tab.id == pool.selectedTabId,
                             senkoActive: tab.inUse, enabled: !pool.isAgentBrowsing,
                             onSelect: { pool.selectedTabId = tab.id; dismiss() },
-                            onClose: { _ = pool.closeTab(id: tab.id); pool.ensureTabForUI() },
+                            onClose: { close(tab.id) },
                             closeIdentifier: "browser.closeTab.\(tab.id)")
+                            .senkoRowTransition()
                     }
                 }.padding(18).frame(maxWidth: 760).frame(maxWidth: .infinity)
             }
@@ -447,6 +449,13 @@ struct BrowserTabSwitcherView: View {
             .sideRailActions(sideRail) { closeButton; newTabButton }
             .tracksSideRail($sideRail)
         }.tint(SenkoColor.ember)
+    }
+
+    private func close(_ id: Int) {
+        withSenkoRowChange(reduceMotion: reduceMotion) {
+            _ = pool.closeTab(id: id)
+            pool.ensureTabForUI()
+        }
     }
 
     private var closeButton: some View {

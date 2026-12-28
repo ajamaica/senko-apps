@@ -2509,13 +2509,14 @@ private struct SenkoArtifactsSheet: View {
     }
 }
 
-private struct SenkoHomeArtifacts: View {
+struct SenkoHomeArtifacts: View {
     var expanded = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ObservedObject private var store = SenkoArtifactStore.shared
     @State private var opened: SenkoArtifact?
     @State private var showingAll = false
     @State private var missingFile = false
+    @Environment(\.senkoReduceMotion) private var reduceMotion
     private var displayed: [SenkoArtifact] { expanded ? store.items : Array(store.items.prefix(4)) }
     var body: some View {
         if !store.items.isEmpty {
@@ -2540,10 +2541,13 @@ private struct SenkoHomeArtifacts: View {
                             .accessibilityLabel(Text(item.title))
                             .accessibilityIdentifier("home.artifact.\(SenkoArtifactStore.widgetID(item.id))")
                             .contextMenu {
-                                Button(role: .destructive) { store.toggle(url, title: item.title) } label: {
+                                Button(role: .destructive) {
+                                    withSenkoRowChange(reduceMotion: reduceMotion) { store.toggle(url, title: item.title) }
+                                } label: {
                                     Label("Remove from Home", systemImage: "trash")
                                 }
                             }
+                            .senkoRowTransition()
                         }
                     }
                 }
