@@ -528,6 +528,7 @@ private struct VoiceTranslateTurnBubble: View {
     let turn: VoiceTurn
     var onPlay: () -> Void
     var onRetry: () -> Void
+    @State private var copies = 0
 
     var body: some View {
         HStack(spacing: SenkoSpace.s8) {
@@ -563,7 +564,11 @@ private struct VoiceTranslateTurnBubble: View {
                     Image(systemName: "cloud").senkoIcon(SenkoIconSize.small).accessibilityLabel("Translated online")
                 }
                 if let translation = turn.translatedText, turn.state == .done {
-                    SenkoIconButton("doc.on.doc", label: "Copy") { UIPasteboard.general.string = translation }
+                    SenkoIconButton("doc.on.doc", label: "Copy") {
+                        UIPasteboard.general.string = translation
+                        copies += 1
+                    }
+                    .senkoConfirms("Copied", count: copies)
                     SenkoIconButton("speaker.wave.2", label: "Play translation", action: onPlay)
                         .accessibilityIdentifier("voice.turn.play")
                 }

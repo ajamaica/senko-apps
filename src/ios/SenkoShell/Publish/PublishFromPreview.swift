@@ -160,8 +160,12 @@ final class PublishFromPreview: ObservableObject {
         if state != .working { state = resting }
     }
 
-    func copyLink() {
-        if let address { copy(address) }
+    /// False when there is no address to copy.
+    @discardableResult
+    func copyLink() -> Bool {
+        guard let address else { return false }
+        copy(address)
+        return true
     }
 
     func openInBrowser() {
@@ -199,8 +203,7 @@ struct PublishMenuItems: View {
 /// Progress and the result of a publish, shown over the bottom of the preview it was started from.
 struct PublishResultBar: View {
     @ObservedObject var model: PublishFromPreview
-    /// "Copy link" reads "Copied" for a moment after a tap.
-    @State private var copied = false
+    @State private var copies = 0
 
     var body: some View {
         switch model.state {
@@ -250,17 +253,9 @@ struct PublishResultBar: View {
     }
 
     private var copy: some View {
-        Button {
-            model.copyLink()
-            copied = true
-            Task {
-                try? await Task.sleep(nanoseconds: 2_000_000_000)
-                copied = false
-            }
-        } label: {
-            Label(AppLocalized(copied ? "Copied" : "Copy link"), systemImage: copied ? "checkmark" : "link")
-        }
-        .buttonStyle(.senko(.secondary))
+        Button { if model.copyLink() { copies += 1 } } label: { Label(AppLocalized("Copy link"), systemImage: "link") }
+            .buttonStyle(.senko(.secondary))
+            .senkoConfirms("Copied", count: copies)
     }
 
     @ViewBuilder private func share(_ url: String) -> some View {
