@@ -7,9 +7,9 @@ struct ChatWaits: View {
     @ObservedObject private var scheduler: WaitScheduler
     @State private var expanded = false
 
-    init(sessionId: String, scheduler: WaitScheduler = .shared) {
+    init(sessionId: String, scheduler: WaitScheduler? = nil) {
         self.sessionId = sessionId
-        self.scheduler = scheduler
+        self.scheduler = scheduler ?? .shared
     }
 
     private var mine: [Wait] { scheduler.waits.filter { $0.sessionId == sessionId }.sorted { $0.nextAt < $1.nextAt } }
