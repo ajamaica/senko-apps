@@ -118,40 +118,46 @@ class ChatMessageViewsBehaviourTest {
     }
 
     private fun drawn(tag: String): Bitmap = compose.onNodeWithTag(tag).captureToImage().asAndroidBitmap()
+
     /** The two buttons sit at different heights, so the screen's dithering may differ by a few levels. */
+    private fun near(a: Int, b: Int) = listOf(24, 16, 8, 0).all { kotlin.math.abs(((a shr it) and 255) - ((b shr it) and 255)) <= 8 }
+
     private fun looksAtRest(): Boolean {
         val live = drawn("live")
         val rest = drawn("rest")
-        return (0 until live.height).all { y ->
-            (0 until live.width).all { x ->
-                val a = live.getPixel(x, y)
-                val b = rest.getPixel(x, y)
-                listOf(24, 16, 8, 0).all { kotlin.math.abs(((a shr it) and 255) - ((b shr it) and 255)) <= 8 }
-            }
-        }
+        return (0 until live.height).all { y -> (0 until live.width).all { x -> near(live.getPixel(x, y), rest.getPixel(x, y)) } }
     }
 
+    // No pictures here: a tap leaves a ripple, which runs on the platform's clock, not the test's.
     @Test fun composerUsesTheCurrentActionDuringTheGlyphChange() {
         var state by mutableStateOf(ComposerSendState.SEND)
-        var rest by mutableStateOf(ComposerSendState.STOP)
-        showSendButtons({ state }, { rest })
+        showSendButtons({ state }, { ComposerSendState.SEND })
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { state = ComposerSendState.STOP }
         compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithContentDescription("Send", useUnmergedTree = true).assertDoesNotExist()
         compose.onAllNodesWithContentDescription("Stop", useUnmergedTree = true).assertCountEquals(1)
-        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
-        assertTrue("Stop is not at rest", looksAtRest())
         compose.onNodeWithContentDescription("Stop").performClick()
-        compose.mainClock.advanceTimeBy(SenkoMotion.ENTRANCE * 2L)
 
-        compose.runOnIdle { state = ComposerSendState.ENQUEUE; rest = ComposerSendState.ENQUEUE }
+        compose.runOnIdle { state = ComposerSendState.ENQUEUE }
         compose.mainClock.advanceTimeByFrame()
         compose.onNodeWithContentDescription("Stop", useUnmergedTree = true).assertDoesNotExist()
-        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
-        assertTrue("Queue is not at rest", looksAtRest())
         compose.onNodeWithContentDescription("Queue").performClick()
         compose.runOnIdle { assertEquals(listOf("stop", "send"), events) }
+    }
+
+    @Test fun composerGlyphComesToRestAsTheNewState() {
+        var state by mutableStateOf(ComposerSendState.SEND)
+        var rest by mutableStateOf(ComposerSendState.STOP)
+        showSendButtons({ state }, { rest })
+        compose.mainClock.autoAdvance = false
+        compose.runOnIdle { state = ComposerSendState.STOP }
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("Stop is not at rest", looksAtRest())
+
+        compose.runOnIdle { state = ComposerSendState.ENQUEUE; rest = ComposerSendState.ENQUEUE }
+        compose.mainClock.advanceTimeBy(SenkoMotion.STANDARD + 32L)
+        assertTrue("Queue is not at rest", looksAtRest())
     }
 
     @Test fun composerGlyphIsStillChangingAfterTheFillHasSettled() {
@@ -159,7 +165,11 @@ class ChatMessageViewsBehaviourTest {
         showSendButtons({ state }, { ComposerSendState.STOP })
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { state = ComposerSendState.STOP }
-        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK + 32L)
+        compose.mainClock.advanceTimeBy(SenkoMotion.QUICK.toLong())
+        val live = drawn("live")
+        val rest = drawn("rest")
+        // A point of the circle above the glyph.
+        assertTrue("the fill has not settled", near(live.getPixel(live.width / 2, live.height / 8), rest.getPixel(rest.width / 2, rest.height / 8)))
         assertFalse("the glyph landed with the fill", looksAtRest())
     }
 
