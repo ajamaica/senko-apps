@@ -55,6 +55,7 @@ import com.usesenko.app.ui.sessions.HistoryRowEndSlot
 import com.usesenko.app.ui.sessions.HistoryRowMinHeight
 import com.usesenko.app.ui.components.SenkoBadge
 import com.usesenko.app.ui.components.SenkoIconButton
+import com.usesenko.app.ui.components.rememberSenkoCountFormat
 import com.usesenko.app.ui.direction.ReadsInOwnDirection
 import com.usesenko.app.ui.direction.withContentDirection
 import com.usesenko.app.ui.theme.SenkoIconSize
@@ -188,7 +189,8 @@ internal fun PeopleChatHistoryRow(chat: PeopleChat, onOpen: () -> Unit) {
         Box(Modifier.size(HistoryRowEndSlot), contentAlignment = Alignment.Center) {
             if (chat.hasUnread) {
                 // The badge is its own screen-reader stop; here the row reads the number with the rest of its text.
-                Box(Modifier.clearAndSetSemantics { text = AnnotatedString(chat.unreadCount.toString()) }) { SenkoBadge(chat.unreadCount) }
+                val drawn = rememberSenkoCountFormat().format(chat.unreadCount)
+                Box(Modifier.clearAndSetSemantics { text = AnnotatedString(drawn) }) { SenkoBadge(chat.unreadCount) }
             }
         }
     }

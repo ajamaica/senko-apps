@@ -1,5 +1,8 @@
 package com.usesenko.app.ui.peoplechat
 
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.os.LocaleList
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -9,16 +12,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
+import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.peoplechat.PeopleChat
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.SenkoTheme
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,12 +38,15 @@ class PeopleChatUnreadCountTest {
     private val unread = mutableIntStateOf(3)
     private var error = Color.Unspecified
 
-    private fun mount() {
+    private fun mount(fontScale: Float = 1f) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             SenkoTheme(darkTheme = false) {
                 error = MaterialTheme.colorScheme.error
-                CompositionLocalProvider(LocalReduceMotion provides false) {
+                // German groups thousands with a dot, which tells the drawn number from the plain one.
+                val german = Configuration(LocalConfiguration.current).apply { setLocales(LocaleList.forLanguageTags("de-DE")) }
+                CompositionLocalProvider(LocalReduceMotion provides false, LocalConfiguration provides german,
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                     PeopleChatHistoryRow(PeopleChat("c1", "Trip", null, null, emptyList(), lastSeq = unread.intValue)) {}
                 }
             }
@@ -81,6 +91,20 @@ class PeopleChatUnreadCountTest {
         val (width, height) = fill()
         assertEquals("fill height", 18f, height, 1f)
         assertTrue("fill width $width", width > 30f && width <= 48f)
-        assertTrue("the row reads the whole count: ${texts()}", "12345" in texts())
+        assertTrue("the row reads the count as it is drawn: ${texts()}", "12.345" in texts())
+    }
+
+    @Test fun aWideCountAtLargeTextStaysOnOneLine() {
+        unread.intValue = 1
+        mount(fontScale = 2f)
+        val oneDigit = fill().second
+        unread.intValue = 1234
+        settle()
+        val (width, height) = fill()
+        val image = compose.onNodeWithTag("history.group-chat.c1").captureToImage().asAndroidBitmap()
+        File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "wide-unread.png")
+            .outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        assertTrue("fill width $width", width <= 48f)
+        assertEquals("one line high", oneDigit, height, 1f)
     }
 }

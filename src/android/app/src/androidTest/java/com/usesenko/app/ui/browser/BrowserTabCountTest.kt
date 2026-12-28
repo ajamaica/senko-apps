@@ -3,6 +3,7 @@ package com.usesenko.app.ui.browser
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -17,6 +18,7 @@ import com.usesenko.app.browser.BrowserTabPool
 import com.usesenko.app.ui.theme.LocalReduceMotion
 import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.SenkoTheme
+import java.text.NumberFormat
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -56,10 +58,15 @@ class BrowserTabCountTest {
         }
     }
 
+    private fun drawn(node: SemanticsNode): List<String> = node.children.flatMap { child ->
+        child.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + drawn(child)
+    }
+
     private fun checkName(count: Int) {
         val node = button().fetchSemanticsNode()
         assertEquals(listOf(context.getString(R.string.browser_open_tabs, count)), node.config.getOrNull(SemanticsProperties.ContentDescription))
         ui.onAllNodesWithText(count.toString()).assertCountEquals(0)
+        assertEquals("the number the square shows", listOf(NumberFormat.getIntegerInstance(context.resources.configuration.locales[0]).format(count)), drawn(node))
     }
 
     @Test fun tabCountRollsInsideItsSquare() {
