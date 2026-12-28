@@ -23,6 +23,11 @@ final class ImagesUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout:10))
         selectTool("paint",in:app)
         XCTAssertFalse(app.buttons["images.undo"].isEnabled)
+        // The Brush panel takes its room from the canvas as it opens: pinch once the picture stops moving.
+        XCTAssertTrue(app.descendants(matching:.any)["images.inspector.paint"].firstMatch.waitForExistence(timeout:5))
+        XCTAssertTrue(waitFor {
+            let frame = canvas.frame;RunLoop.current.run(until:Date().addingTimeInterval(0.5));return canvas.frame == frame
+        },"the canvas settles")
         canvas.pinch(withScale:1.2,velocity:1)
         XCTAssertFalse(app.buttons["images.undo"].isEnabled,"Pinch committed a paint stroke")
         XCTAssertTrue(app.buttons["images.zoom.fit"].waitForExistence(timeout:5));app.buttons["images.zoom.fit"].tap()
@@ -30,11 +35,11 @@ final class ImagesUITests: XCTestCase {
         for (index,point) in [CGVector(dx:0.2,dy:0.2),CGVector(dx:0.8,dy:0.2),CGVector(dx:0.2,dy:0.8)].enumerated() {
             canvas.coordinate(withNormalizedOffset:point).tap()
             let anchor = app.buttons["images.path.anchor.0.\(index)"]
-            let strip = app.scrollViews["images.inspector"]
+            let strip = inspector(in: app)
             for _ in 0..<4 {
                 if anchor.exists {break}
-                strip.coordinate(withNormalizedOffset:CGVector(dx:0.85,dy:0.8)).press(forDuration:0.05,
-                    thenDragTo:strip.coordinate(withNormalizedOffset:CGVector(dx:0.85,dy:0.25)),withVelocity:100,thenHoldForDuration:0.1)
+                strip.coordinate(withNormalizedOffset:CGVector(dx:0.02,dy:0.8)).press(forDuration:0.05,
+                    thenDragTo:strip.coordinate(withNormalizedOffset:CGVector(dx:0.02,dy:0.25)),withVelocity:100,thenHoldForDuration:0.1)
             }
             XCTAssertTrue(anchor.waitForExistence(timeout:5))
         }
@@ -475,7 +480,7 @@ final class ImagesUITests: XCTestCase {
         if pad { selectTool("move", in: app) }
         let ids = ["off", "gray", "overlay"].map { app.buttons["images.maskView.\($0)"] }
         XCTAssertTrue(ids[0].waitForExistence(timeout: 10))
-        if !ids[2].isHittable { app.scrollViews["images.inspector"].swipeUp() }
+        if !ids[2].isHittable { inspector(in: app).swipeUp() }
         RunLoop.current.run(until: Date().addingTimeInterval(0.6))
         for (chip, label) in zip(ids, labels) {
             XCTAssertTrue(chip.exists, label)
@@ -549,7 +554,7 @@ final class ImagesUITests: XCTestCase {
             XCTAssertTrue(waitFor { app.buttons["images.undo"].isEnabled })
         }
         selectTool("layers",in:app)
-        let sky = layerRow("Sky",in:app), strip = app.scrollViews["images.inspector"]
+        let sky = layerRow("Sky",in:app), strip = inspector(in: app)
         XCTAssertTrue(strip.waitForExistence(timeout:5))
         let top = rows.element(boundBy:0)
         // Scroll the rows into view (the list is lazy; a tap on the selected top row would rename it).
@@ -608,9 +613,59 @@ final class ImagesUITests: XCTestCase {
         XCTAssertTrue(images.waitForExistence(timeout: 10), file: file, line: line); images.tap()
     }
 
+    /// The open tool's panel: the shell's, whose id ends with the tool, or the inspector's properties in a wide window.
+    @MainActor
+    private func panel(in app: XCUIApplication) -> XCUIElement {
+        let wide = app.scrollViews["images.inspector"]
+        if wide.exists { return wide }
+        return app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'images.inspector.' AND identifier != 'images.inspector.none'")).firstMatch
+    }
+
+    /// What scrolls in `panel`.
+    @MainActor
+    private func inspector(in app: XCUIApplication) -> XCUIElement {
+        let wide = app.scrollViews["images.inspector"]
+        return wide.exists ? wide : panel(in: app).scrollViews.firstMatch
+    }
+
+    /// The bar's title opens the Project menu.
+    @MainActor
+    private func openProjectMenu(_ app: XCUIApplication, line: UInt = #line) {
+        let title = app.buttons["images.editor.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), line: line); title.tap()
+        XCTAssertTrue(app.textFields["images.project.name"].waitForExistence(timeout: 5), "The Project menu opens", line: line)
+    }
+
+    @MainActor
+    private func closeProjectMenu(_ app: XCUIApplication, line: UInt = #line) {
+        let close = app.buttons["images.project.close"]
+        // Wide: a popover, which a tap outside closes.
+        if close.exists { close.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.9)).tap() }
+        XCTAssertTrue(app.textFields["images.project.name"].waitForNonExistence(timeout: 5), line: line)
+    }
+
+    /// Opens the Project menu and taps the row or tile `id`, which closes it.
+    @MainActor
+    private func chooseFromProjectMenu(_ id: String, in app: XCUIApplication, line: UInt = #line) {
+        openProjectMenu(app, line: line)
+        let row = app.buttons[id]
+        XCTAssertTrue(row.waitForExistence(timeout: 5), id, line: line)
+        for _ in 0..<4 where !row.isHittable { app.swipeUp(velocity: .slow) }
+        row.tap()
+        XCTAssertTrue(app.textFields["images.project.name"].waitForNonExistence(timeout: 5), line: line)
+    }
+
+    /// The canvas speaks the image's size.
+    @MainActor
+    private func assertImageSize(_ width: Int, _ height: Int, in app: XCUIApplication, line: UInt = #line) {
+        let canvas = app.descendants(matching: .any)["images.canvas"].firstMatch
+        XCTAssertTrue(waitFor(timeout: 10) { canvas.exists && canvas.value as? String == "\(width) by \(height) pixels" },
+                      canvas.exists ? canvas.value as? String ?? "" : "no canvas", line: line)
+    }
+
     @MainActor
     private func tapInspector(_ label: String,in app: XCUIApplication) {
-        let strip = app.scrollViews["images.inspector"], button = strip.buttons[label].firstMatch
+        let strip = inspector(in: app), button = strip.buttons[label].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout:10))
         for _ in 0..<8 {
             if strip.frame.insetBy(dx:0,dy:4).contains(button.frame) {break}
@@ -658,7 +713,7 @@ final class ImagesUITests: XCTestCase {
         XCTAssertTrue(project.waitForExistence(timeout:10)); project.tap()
         selectTool("layers",in:app)
         let edit = app.buttons["images.layer.adjustment"]
-        let inspector = app.scrollViews["images.inspector"]
+        let inspector = self.inspector(in: app)
         XCTAssertTrue(edit.waitForExistence(timeout:5))
         if !inspector.frame.contains(edit.frame) { inspector.swipeUp() }
         edit.tap()
@@ -684,12 +739,13 @@ final class ImagesUITests: XCTestCase {
     private func selectTool(_ name: String, in app: XCUIApplication) {
         let tool = app.buttons["images.tool.\(name)"]
         XCTAssertTrue(tool.waitForExistence(timeout:10))
-        let strip = app.scrollViews["images.tools"]
+        let strip = app.descendants(matching: .any)["images.tools"].firstMatch
         XCTAssertTrue(strip.waitForExistence(timeout:5))
         for _ in 0..<6 {
             // Move toward the target without flinging past it; its frame also avoids
             // iOS 27's off-screen SwiftUI isHittable resolver exception.
-            if strip.frame.insetBy(dx:8,dy:0).contains(tool.frame) {break}
+            // (The strip's own margin is 8, where its first and last tiles end.)
+            if strip.frame.insetBy(dx:4,dy:0).contains(tool.frame) {break}
             let forward = tool.frame.midX > strip.frame.midX
             let distance = min(abs(tool.frame.midX-strip.frame.midX),strip.frame.width*0.65)/strip.frame.width
             let x = forward ? 0.85 : 0.15
@@ -697,7 +753,7 @@ final class ImagesUITests: XCTestCase {
             strip.coordinate(withNormalizedOffset:CGVector(dx:x,dy:0.4)).press(forDuration:0.05,
                 thenDragTo:strip.coordinate(withNormalizedOffset:CGVector(dx:endX,dy:0.4)),withVelocity:100,thenHoldForDuration:0.1)
         }
-        XCTAssertTrue(strip.frame.contains(tool.frame),"Scroll to the \(name) tool before tapping it")
+        XCTAssertTrue(strip.frame.contains(tool.frame),"Scroll to the \(name) tool before tapping it: \(tool.frame) in \(strip.frame)")
         tool.tap()
     }
 
@@ -706,7 +762,7 @@ final class ImagesUITests: XCTestCase {
     private func openAllAdjustments(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let all = app.buttons["images.adjust.all"]
         XCTAssertTrue(all.waitForExistence(timeout: 10), file: file, line: line)
-        if !all.isHittable { app.scrollViews["images.inspector"].firstMatch.swipeLeft() }
+        if !all.isHittable { inspector(in: app).swipeLeft() }
         all.tap()
         XCTAssertTrue(app.buttons["images.operation.invert"].waitForExistence(timeout: 5), file: file, line: line)
     }
@@ -804,8 +860,7 @@ final class ImagesUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchFixture()
         // The 2 × 1 fixture has no room for type: 400 px wide first (the height follows).
-        app.buttons["images.editor.actions"].tap()
-        app.buttons["Image Size…"].tap()
+        chooseFromProjectMenu("images.menu.imageSize", in: app)
         let width = app.textFields["images.imageSize.width"]
         XCTAssertTrue(width.waitForExistence(timeout: 5)); width.tap()
         if let prior = width.value as? String { width.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: prior.count)) }
@@ -826,7 +881,7 @@ final class ImagesUITests: XCTestCase {
         apply.tap()
         XCTAssertTrue(app.staticTexts["Edit text"].waitForExistence(timeout: 10), "The type layer was added and is active")
         // Put Text away (and its keyboard) so the tool strip is in reach.
-        app.buttons["images.inspector.close"].tap()
+        app.buttons["studio.panel.close"].tap()
         XCTAssertTrue(waitFor { !app.keyboards.firstMatch.exists })
         selectTool("adjustments", in: app)
         let line = app.descendants(matching: .any)["images.adjust.ineligible"].firstMatch
@@ -851,11 +906,14 @@ final class ImagesUITests: XCTestCase {
         let project = app.buttons["images.project.UI Test Image"]
         XCTAssertTrue(project.waitForExistence(timeout: 15)); project.tap()
         assertHeaderFits(app, done: "Close")
-        app.buttons["images.editor.title"].tap()
-        XCTAssertTrue(app.textFields["office.rename.field"].waitForExistence(timeout: 5))
-        app.buttons["Cancel"].tap()
-        app.buttons["images.editor.actions"].tap()
-        app.buttons["Image Size…"].tap()
+        // The Project menu's name field renames the image; the bar's title follows.
+        openProjectMenu(app)
+        let name = app.textFields["images.project.name"]
+        name.tap()
+        name.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ((name.value as? String)?.count ?? 0) + 2) + "Harbour\n")
+        closeProjectMenu(app)
+        XCTAssertTrue(waitFor { app.buttons["images.editor.title"].label.contains("Harbour") }, app.buttons["images.editor.title"].label)
+        chooseFromProjectMenu("images.menu.imageSize", in: app)
         let width = app.textFields["images.imageSize.width"]
         XCTAssertTrue(width.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["images.imageSize.apply"].isEnabled)
@@ -866,29 +924,32 @@ final class ImagesUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Image Size invalid"; shot.lifetime = .keepAlways; add(shot)
     }
 
-    /// ImagesChrome.redoMinWidth (P4 fix round 1): every trailing item stays in the bar from 364pt; below, Redo is in ⋯.
-    private static let redoMinWidth: CGFloat = 364
-
-    /// Every header control is on screen, hittable and a real 44pt target at this width, the trailing buttons sit side by
-    /// side with no gaps (one capsule), and Close (`done`: its localized name) stays separate. The frames go in the screenshot's name.
+    /// Every control of the bar is on screen, hittable and a real 44pt target at this width, none over another, and Close
+    /// (`done`: its localized name) has no words. On the folded Duo the buttons are in the side rail and the bar is the
+    /// title's; elsewhere they follow the title in the bar. The frames go in the screenshot's name.
     @MainActor
     private func assertHeaderFits(_ app: XCUIApplication, done label: String, width: CGFloat? = nil, line: UInt = #line) {
-        XCTAssertTrue(app.buttons["images.editor.actions"].waitForExistence(timeout: 10), line: line)
+        let title = app.buttons["images.editor.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10), line: line)
+        XCTAssertTrue(title.isHittable, line: line)
         let windowWidth = app.windows.firstMatch.frame.width
         let headerWidth = width ?? windowWidth
         let left = (windowWidth - headerWidth) / 2
-        var ids = ["images.undo", "images.ask", "images.editor.share", "images.editor.actions"]
-        if headerWidth >= Self.redoMinWidth { ids.insert("images.redo", at: 1) }
-        var report = "width=\(headerWidth)"
-        var previous: CGRect?
+        let ids = ["images.undo", "images.redo", "images.ask"]
+        let rail = app.buttons["images.undo"].frame.maxX < title.frame.minX || app.buttons["images.undo"].frame.minY > title.frame.maxY
+        var report = "width=\(headerWidth) title=\(title.frame.minX.rounded())..\(title.frame.maxX.rounded())"
+        var previous = title.frame
         for id in ids {
             let item = app.buttons[id]
             XCTAssertTrue(item.exists, id, line: line)
             XCTAssertTrue(item.isHittable, "\(id) not hittable at \(headerWidth)", line: line)
             XCTAssertGreaterThanOrEqual(item.frame.width, 43.5, "\(id) width at \(headerWidth)", line: line)
             XCTAssertGreaterThanOrEqual(item.frame.height, 36, "\(id) height at \(headerWidth)", line: line)
-            XCTAssertLessThanOrEqual(item.frame.maxX, left + headerWidth, "\(id) off screen at \(headerWidth)", line: line)
-            if let previous { XCTAssertEqual(item.frame.minX, previous.maxX, accuracy: 1.5, "\(id) sits right after the previous button", line: line) }
+            XCTAssertFalse(item.frame.insetBy(dx: 0.5, dy: 0.5).intersects(previous), "\(id) overlaps what is before it", line: line)
+            if !rail {
+                XCTAssertLessThanOrEqual(item.frame.maxX, left + headerWidth, "\(id) off screen at \(headerWidth)", line: line)
+                XCTAssertGreaterThanOrEqual(item.frame.minX, previous.maxX - 0.5, "\(id) comes after the previous item", line: line)
+            }
             previous = item.frame
             report += " \(id)=\(item.frame.minX.rounded())..\(item.frame.maxX.rounded())"
         }
@@ -897,11 +958,10 @@ final class ImagesUITests: XCTestCase {
         XCTAssertEqual(done.label, label, line: line)
         XCTAssertEqual(done.staticTexts.count, 0, line: line)
         XCTAssertLessThanOrEqual(done.frame.width, done.frame.height + 1, "Close has no extra horizontal padding", line: line)
-        for id in ids {
-            XCTAssertFalse(done.frame.intersects(app.buttons[id].frame), "Close overlaps \(id)", line: line)
+        for id in ids + ["images.editor.title"] {
+            XCTAssertFalse(done.frame.insetBy(dx: 0.5, dy: 0.5).intersects(app.buttons[id].frame), "Close overlaps \(id)", line: line)
         }
         report += " done=\(done.frame.minX.rounded())..\(done.frame.maxX.rounded()) w\(done.frame.width.rounded())"
-        report += " spare=\((app.buttons["images.undo"].frame.minX - done.frame.maxX).rounded())"
         let fit = XCTAttachment(screenshot: app.screenshot()); fit.name = "Header fit \(label) \(Int(headerWidth))pt: \(report)"; fit.lifetime = .keepAlways; add(fit)
     }
 
@@ -927,7 +987,7 @@ final class ImagesUITests: XCTestCase {
         XCTAssertTrue(project.waitForExistence(timeout: 15))
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         project.tap()
-        if !app.buttons["images.editor.actions"].waitForExistence(timeout: 10) {
+        if !app.buttons["images.editor.title"].waitForExistence(timeout: 10) {
             // XCUI sometimes keeps a stale tree after the editor opens: keep the screen as evidence anyway.
             RunLoop.current.run(until: Date().addingTimeInterval(2))
             let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -947,7 +1007,7 @@ final class ImagesUITests: XCTestCase {
     @MainActor func testHeaderFitFrench440() throws { try headerFit("fr", "fr_FR", done: "Fermer", width: 440, pad: true) }
     @MainActor func testHeaderFitGerman440() throws { try headerFit("de", "de_DE", done: "Schließen", width: 440, pad: true) }
 
-    /// P3 History (phone): ⋯ › History… lists Open › Invert › Rotate canvas; a tap on Open goes back to the opened
+    /// P3 History (phone): Project menu › History lists Open › Invert › Rotate canvas; a tap on Open goes back to the opened
     /// image in one jump (the later rows stay, greyed), and a tap on the last row redoes both.
     @MainActor
     func testHistorySheetJumpsBack() {
@@ -963,17 +1023,13 @@ final class ImagesUITests: XCTestCase {
         openAllAdjustments(app)
         app.buttons["images.operation.invert"].tap()
         XCTAssertTrue(waitFor { app.buttons["images.undo"].isEnabled })
-        app.buttons["images.editor.actions"].tap()
-        app.buttons["Image"].tap()
-        app.buttons["Rotate 90° Clockwise"].tap()
-        XCTAssertTrue(app.staticTexts["1 × 2 px"].waitForExistence(timeout: 10))
+        chooseFromProjectMenu("images.menu.rotate90", in: app)
+        assertImageSize(1, 2, in: app)
 
         // Rows by id among any elements: the current one is a selected row, not a button.
         func row(_ index: Int) -> XCUIElement { app.descendants(matching: .any)["images.history.row.\(index)"].firstMatch }
         func openHistory() {
-            app.buttons["images.editor.actions"].tap()
-            let item = app.buttons["History…"]
-            XCTAssertTrue(item.waitForExistence(timeout: 5)); item.tap()
+            chooseFromProjectMenu("images.menu.history", in: app)
             XCTAssertTrue(row(0).waitForExistence(timeout: 5))
         }
         openHistory()
@@ -988,7 +1044,7 @@ final class ImagesUITests: XCTestCase {
         XCTAssertTrue(rotate.exists && invert.exists, "Undone steps stay listed")
         let back = XCTAttachment(screenshot: app.screenshot()); back.name = "History jumped to Open"; back.lifetime = .keepAlways; add(back)
         app.buttons["images.history.done"].tap()
-        XCTAssertTrue(app.staticTexts["2 × 1 px"].waitForExistence(timeout: 10))
+        assertImageSize(2, 1, in: app)
         XCTAssertFalse(app.buttons["images.undo"].isEnabled)
         XCTAssertTrue(app.buttons["images.redo"].isEnabled)
         // Forward again: both steps come back.
@@ -996,7 +1052,7 @@ final class ImagesUITests: XCTestCase {
         row(2).tap()
         XCTAssertTrue(waitFor { row(2).isSelected })
         app.buttons["images.history.done"].tap()
-        XCTAssertTrue(app.staticTexts["1 × 2 px"].waitForExistence(timeout: 10))
+        assertImageSize(1, 2, in: app)
         XCTAssertFalse(app.buttons["images.redo"].isEnabled)
         app.buttons["images.editor.done"].tap()
         XCTAssertTrue(project.waitForExistence(timeout: 10))
@@ -1070,8 +1126,8 @@ final class ImagesUITests: XCTestCase {
         XCTAssertFalse(pane.exists, "A tool open: its controls replace the pane")
     }
 
-    /// P3 wide layout (iPad, mockup 5): the 72pt tool column (Erase shown, Layers not) with the colour pair, the canvas,
-    /// and the 300pt panel — Properties | History over the always-open Layers panel — with size and zoom in the bar.
+    /// P3 wide layout (iPad, mockup 5): the 60pt tool column (Erase shown, Layers not) with the colour pair, the canvas,
+    /// and the 320pt panel — Properties | History over the always-open Layers panel — with the title in the bar and the zoom under the canvas.
     /// Turning the iPad keeps the tool and the open History tab. Runs on the iPad simulator; skips on a phone.
     @MainActor
     func testWideLayoutShowsToolColumnPanelTabsAndLayers() throws {
@@ -1086,7 +1142,7 @@ final class ImagesUITests: XCTestCase {
         openImages(app)
         let project = app.buttons["images.project.UI Test Image"]
         XCTAssertTrue(project.waitForExistence(timeout: 15)); project.tap()
-        let column = app.scrollViews["images.tools"]
+        let column = app.descendants(matching: .any)["images.tools"].firstMatch
         XCTAssertTrue(column.waitForExistence(timeout: 10))
         // The column: tall and narrow, at the leading edge, with Erase and without Layers (its panel is always open).
         XCTAssertEqual(column.frame.width, 60, accuracy: 1)
@@ -1099,13 +1155,13 @@ final class ImagesUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(chip.frame.width, 44, id); XCTAssertGreaterThanOrEqual(chip.frame.height, 44, id)
             XCTAssertLessThanOrEqual(chip.frame.maxX, column.frame.maxX + 1, id)
         }
-        // The panel: tabs over Layers, at the trailing edge, 300pt.
+        // The panel: tabs over Layers, at the trailing edge, 320pt.
         let properties = app.buttons["images.panel.tab.properties"], history = app.buttons["images.panel.tab.history"]
         XCTAssertTrue(properties.exists && history.exists)
         XCTAssertTrue(properties.isSelected)
         let layers = app.scrollViews["images.panel.layers.rows"]
         XCTAssertTrue(layers.exists)
-        XCTAssertEqual(layers.frame.width, 300, accuracy: 1)
+        XCTAssertEqual(layers.frame.width, 320, accuracy: 1)
         XCTAssertEqual(layers.frame.maxX, app.windows.firstMatch.frame.maxX, accuracy: 1)
         XCTAssertGreaterThan(layers.frame.minY, properties.frame.maxY)
         XCTAssertTrue(layers.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'images.layers.row.'")).firstMatch.exists)
@@ -1114,11 +1170,12 @@ final class ImagesUITests: XCTestCase {
         XCTAssertTrue(canvas.exists)
         XCTAssertGreaterThanOrEqual(canvas.frame.minX, column.frame.maxX - 1)
         XCTAssertLessThanOrEqual(canvas.frame.maxX, layers.frame.minX + 1)
-        // One header line: the title, size and zoom sit in the bar beside Done, above the column.
-        let title = app.buttons["images.editor.title"], zoom = app.staticTexts["images.zoomPercent"]
-        XCTAssertTrue(title.exists && zoom.exists && app.staticTexts["images.dimensions"].exists)
+        // The bar: the title beside Close, above the column. The zoom is in the bar under the canvas.
+        let title = app.buttons["images.editor.title"], zoom = app.buttons["images.canvas.tool.zoom"]
+        XCTAssertTrue(title.exists && zoom.exists)
         XCTAssertEqual(title.frame.midY, app.buttons["images.editor.done"].frame.midY, accuracy: 8)
-        XCTAssertLessThanOrEqual(zoom.frame.maxY, app.buttons["images.tool.move"].frame.minY)
+        XCTAssertLessThanOrEqual(title.frame.maxY, app.buttons["images.tool.move"].frame.minY)
+        XCTAssertGreaterThanOrEqual(zoom.frame.minY, canvas.frame.maxY - 1)
         XCTAssertTrue(zoom.label.hasSuffix("%") || (zoom.value as? String ?? "").hasSuffix("%"), zoom.label)
 
         // Properties follows the tool: Brush shows its mode switch.
@@ -1136,14 +1193,14 @@ final class ImagesUITests: XCTestCase {
         pickerDone.tap()
         XCTAssertTrue(pickerDone.waitForNonExistence(timeout: 5))
 
-        // History: the steps, newest last; ⋯ leaves History… out on wide layouts.
+        // History: the steps, newest last; the Project menu leaves History out on wide layouts.
         history.tap()
         XCTAssertTrue(history.isSelected)
         XCTAssertTrue(app.descendants(matching: .any)["images.history.row.0"].waitForExistence(timeout: 5))
-        app.buttons["images.editor.actions"].tap()
-        XCTAssertTrue(app.buttons["Image Size…"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["History…"].exists)
-        app.buttons["Image Size…"].tap()
+        openProjectMenu(app)
+        XCTAssertTrue(app.buttons["images.menu.imageSize"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["images.menu.history"].exists)
+        app.buttons["images.menu.imageSize"].tap()
         XCTAssertTrue(app.buttons["images.imageSize.apply"].waitForExistence(timeout: 5))
 
         // Turning the iPad keeps the open sheet, the tool and the tab.
@@ -1227,7 +1284,7 @@ final class ImagesUITests: XCTestCase {
         XCTAssertEqual(x.value as? String, "5")
         app.buttons["images.move.position.cancel"].tap()
         XCTAssertTrue(x.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["2 × 1 px"].exists)
+        assertImageSize(2, 1, in: app)
         app.buttons["images.editor.done"].tap()
         XCTAssertTrue(project.waitForExistence(timeout: 10))
     }
@@ -1246,7 +1303,7 @@ final class ImagesUITests: XCTestCase {
         openImages(app)
         let project = app.buttons["images.project.UI Test Image"]
         XCTAssertTrue(project.waitForExistence(timeout: 15)); project.tap()
-        let strip = app.scrollViews["images.tools"]
+        let strip = app.descendants(matching: .any)["images.tools"].firstMatch
         XCTAssertTrue(strip.waitForExistence(timeout: 10))
         let crease = app.windows.firstMatch.frame.midY
         let pane = app.descendants(matching: .any)["images.inspector.none"].firstMatch
@@ -1260,14 +1317,14 @@ final class ImagesUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Tabletop, no tool pane"; shot.lifetime = .keepAlways; add(shot)
 
         selectTool("paint", in: app)
-        XCTAssertTrue(app.scrollViews["images.inspector"].waitForExistence(timeout: 5))
+        XCTAssertTrue(inspector(in: app).waitForExistence(timeout: 5))
         XCTAssertTrue(pane.waitForNonExistence(timeout: 5), "A tool's panel replaces the pane")
-        app.buttons["images.inspector.close"].tap()
+        app.buttons["studio.panel.close"].tap()
         XCTAssertTrue(pane.waitForExistence(timeout: 5), "Closing the tool brings the pane back")
     }
 
-    /// P3 tabletop (a half-open fold): the title and the canvas, with its floating toolbar, sit on the upright half above
-    /// the crease; the tool strip and the open tool's panel, Move bar or Crop bar lie on the flat half below it. Nothing
+    /// P3 tabletop (a half-open fold): the title and the canvas sit on the upright half above the crease; the canvas's
+    /// bar, the tool strip and the open tool's panel, Move bar or Crop bar lie on the flat half below it. Nothing
     /// spans the crease. Debug posture `partiallyOpen`; `-imagesDebugTabletopAnyWindow` takes the crease as the window's
     /// midline on whichever display is showing (the Duo simulator boots folded and only DeviceHub can unfold it).
     @MainActor
@@ -1286,7 +1343,7 @@ final class ImagesUITests: XCTestCase {
         openImages(app)
         let project = app.buttons["images.project.UI Test Image"]
         XCTAssertTrue(project.waitForExistence(timeout: 15)); project.tap()
-        let canvas = app.otherElements["images.canvas"], strip = app.scrollViews["images.tools"]
+        let canvas = app.otherElements["images.canvas"], strip = app.descendants(matching: .any)["images.tools"].firstMatch
         XCTAssertTrue(canvas.waitForExistence(timeout: 10) && strip.waitForExistence(timeout: 5))
         let crease = app.windows.firstMatch.frame.midY
         func assertSplit(_ below: XCUIElement, _ what: String, line: UInt = #line) {
@@ -1299,11 +1356,11 @@ final class ImagesUITests: XCTestCase {
         XCTAssertLessThanOrEqual(app.buttons["images.editor.title"].frame.maxY, crease, "The title row sits on the upright half")
         let zoom = app.buttons["images.canvas.tool.zoom"]
         XCTAssertTrue(zoom.waitForExistence(timeout: 5))
-        XCTAssertLessThanOrEqual(zoom.frame.maxY, crease + 1, "The bar under the canvas sits on the upright half")
+        XCTAssertGreaterThanOrEqual(zoom.frame.minY, crease - 1, "The canvas's bar leads the flat half")
         let idle = XCTAttachment(screenshot: app.screenshot()); idle.name = "Tabletop, no tool"; idle.lifetime = .keepAlways; add(idle)
 
         selectTool("paint", in: app)
-        let inspector = app.scrollViews["images.inspector"]
+        let inspector = self.inspector(in: app)
         XCTAssertTrue(inspector.waitForExistence(timeout: 5))
         assertSplit(inspector, "the Brush panel")
         let brush = XCTAttachment(screenshot: app.screenshot()); brush.name = "Tabletop, Brush"; brush.lifetime = .keepAlways; add(brush)
@@ -1381,15 +1438,12 @@ final class ImagesUITests: XCTestCase {
         selectTool("adjustments",in:app)
         openAllAdjustments(app)
         app.buttons["images.operation.invert"].tap()
-        XCTAssertTrue(app.staticTexts["images.saveState"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.staticTexts["images.saveState"].label, "Editing…")
+        // The bar's title says the image's name and its state.
+        XCTAssertTrue(waitFor(timeout: 10) { app.buttons["images.editor.title"].label.contains("Editing…") }, app.buttons["images.editor.title"].label)
         app.buttons["images.undo"].tap()
         app.buttons["images.redo"].tap()
-        app.buttons["images.editor.actions"].tap()
-        // Menu items carry their labels, not identifiers, in XCUITest.
-        app.buttons["Image"].tap()
-        app.buttons["Rotate 90° Clockwise"].tap()
-        XCTAssertTrue(app.staticTexts["1 × 2 px"].waitForExistence(timeout: 10))
+        chooseFromProjectMenu("images.menu.rotate90", in: app)
+        assertImageSize(1, 2, in: app)
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(app.buttons["images.editor.done"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["images.undo"].isEnabled)
@@ -1401,22 +1455,14 @@ final class ImagesUITests: XCTestCase {
         app.launch()
         openImages(app)
         XCTAssertTrue(project.waitForExistence(timeout: 10)); project.tap()
-        XCTAssertTrue(app.staticTexts["1 × 2 px"].waitForExistence(timeout: 10))
+        assertImageSize(1, 2, in: app)
         XCTAssertFalse(app.buttons["images.undo"].isEnabled)
         let reopened = XCTAttachment(screenshot:app.screenshot())
         reopened.name = "Images saved project reopened"
         reopened.lifetime = .keepAlways
         add(reopened)
-        // Share is in the bar from ImagesChrome.shareMinWidth (446pt), else in ⋯.
-        if app.buttons["images.editor.share"].exists {
-            app.buttons["images.editor.share"].tap()
-        } else {
-            app.buttons["images.editor.actions"].tap()
-            let menuShare = app.buttons["images.menu.share"].firstMatch
-            XCTAssertTrue(menuShare.waitForExistence(timeout: 5)); menuShare.tap()
-        }
-        XCTAssertTrue(app.buttons["PNG"].waitForExistence(timeout: 5))
-        app.buttons["PNG"].tap()
+        // Share, in the Project menu: a PNG.
+        chooseFromProjectMenu("images.project.share", in: app)
         XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 10) || app.buttons["Copy"].waitForExistence(timeout: 5))
         // Dismiss the system share sheet, retaining the live editor.
         let activity = app.otherElements["ActivityListView"]
@@ -1453,6 +1499,24 @@ final class ImagesUITests: XCTestCase {
 
     @MainActor
     private func askElement(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    /// Whether the test image, whose left half is red, shows whole above `top`: its red ends in the canvas's `card` with
+    /// a margin under it, where a sheet drawn over it would cut it off.
+    @MainActor
+    private func pictureClears(_ top: CGFloat, in card: CGRect, _ app: XCUIApplication) -> Bool {
+        guard let image = app.screenshot().image.cgImage, card.minY < top else { return false }
+        let scale = CGFloat(image.width) / app.windows.firstMatch.frame.width
+        let column = CGRect(x: (card.minX + card.width * 0.3) * scale, y: card.minY * scale, width: 1, height: (top - card.minY) * scale).integral
+        guard let strip = image.cropping(to: column) else { return false }
+        var bytes = [UInt8](repeating: 0, count: strip.height * 4)
+        guard let context = CGContext(data: &bytes, width: 1, height: strip.height, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return false }
+        context.draw(strip, in: CGRect(x: 0, y: 0, width: 1, height: strip.height))
+        let red = (0..<strip.height).filter { bytes[$0 * 4] > 230 && bytes[$0 * 4 + 1] < 40 && bytes[$0 * 4 + 2] < 40 }
+        guard let first = red.first, let last = red.last else { return false }
+        return CGFloat(last - first) > 8 * scale && CGFloat(strip.height - 1 - last) >= 8 * scale
+    }
 
     @MainActor
     private func launchAsk(_ fake: String) -> XCUIApplication {
@@ -1514,8 +1578,8 @@ final class ImagesUITests: XCTestCase {
     }
 
     /// P4: the phone's Layers panel is P3's wide arrangement (Blend + Opacity, the rows in their own scroller, the icon
-    /// toolbar) at most 45% of the window, three rows in view, the canvas keeping the rest; Ask Senko's panel still lies
-    /// over it. Android twin: ImagesLayersTest.phoneLayersPanelLeavesCanvasRoom.
+    /// toolbar) at most 45% of the window, the first row whole and the others a scroll away, the canvas keeping the rest; Ask
+    /// Senko's panel still lies over it. Android twin: ImagesLayersTest.phoneLayersPanelLeavesCanvasRoom.
     @MainActor
     func testPhoneLayersPanelLeavesCanvasRoom() throws {
         continueAfterFailure = false
@@ -1530,21 +1594,23 @@ final class ImagesUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "phone-layers"; shot.lifetime = .keepAlways; add(shot)
         let window = app.windows.firstMatch.frame
         let canvas = app.descendants(matching: .any)["images.canvas"].firstMatch.frame
-        let inspector = app.scrollViews["images.inspector"].frame
+        let panel = panel(in: app).frame
         let list = app.scrollViews["images.panel.layers.rows"]
         XCTAssertTrue(list.waitForExistence(timeout: 5), "the rows have their own scroller")
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
-        // The panel: from the canvas's bottom (its header) to the inspector's bottom.
-        let panel = inspector.maxY - canvas.maxY
-        XCTAssertLessThanOrEqual(panel, window.height * 0.45 + 1, "panel \(panel) of \(window.height)")
+        // The panel: from the canvas's bottom to its own.
+        let height = panel.maxY - canvas.maxY
+        XCTAssertLessThanOrEqual(height, window.height * 0.45 + 1, "panel \(height) of \(window.height)")
         XCTAssertGreaterThanOrEqual(canvas.height, window.height * 0.3, "canvas \(canvas.height) of \(window.height)")
-        for index in 0..<3 {
-            let row = rows.element(boundBy: index)
-            XCTAssertTrue(list.frame.insetBy(dx: 0, dy: -1).contains(row.frame), "row \(index) in view: \(row.frame) \(list.frame)")
-        }
+        // On a short phone the share holds two rows and a part of the third: it opens at the top, and the rows scroll.
+        func whole(_ row: XCUIElement) -> Bool { list.frame.insetBy(dx: 0, dy: -1).contains(row.frame) }
+        XCTAssertTrue(whole(rows.element(boundBy: 0)), "the first row in view: \(rows.element(boundBy: 0).frame) \(list.frame)")
+        let last = rows.element(boundBy: rows.count - 1)
+        for _ in 0..<4 where !whole(last) { list.swipeUp(velocity: .slow) }
+        XCTAssertTrue(whole(last), "the last row scrolls into view: \(last.frame) \(list.frame)")
         for id in ["dup", "mask", "group", "delete", "add"] {
             let button = app.buttons["images.layers.\(id)"]
-            XCTAssertTrue(button.exists && inspector.contains(button.frame), id)
+            XCTAssertTrue(button.exists && panel.contains(button.frame), id)
         }
         XCTAssertTrue(app.buttons["images.panel.layers.blend"].exists)
         // The key host raises no keyboard over a Layers menu on the iPhone either: Blend, then +.
@@ -1620,7 +1686,7 @@ final class ImagesUITests: XCTestCase {
         app.buttons["images.ask.send"].tap()
     }
 
-    /// The header's Senko mark opens the chat panel at half (no chip: nothing is selected). A scripted message adds a
+    /// The bar's Senko mark opens the chat panel at half (no chip: nothing is selected). A scripted message adds a
     /// layer and says so; the panel collapses while Senko edits and Done stays usable; the panel's Undo takes the message
     /// back. Closed and reopened, the panel shows the earlier messages (phase 4 Task 2).
     @MainActor
@@ -1643,9 +1709,10 @@ final class ImagesUITests: XCTestCase {
         XCTAssertFalse(askElement(app, "images.ask.chip").exists, "no selection: no chip")
         XCTAssertTrue(askElement(app, "images.ask.context").exists, "the active layer's name")
         // The sheet at half: the photo fits into what is left of the canvas, so an edit's result is in view.
-        let photo = askElement(app, "images.canvas"), panel = askElement(app, "images.ask.panel")
-        if sheet { XCTAssertTrue(waitFor(timeout: 5) { photo.frame.height > 8 && photo.frame.maxY <= panel.frame.minY + 1 },
-                                 "photo \(photo.frame) above the panel \(panel.frame)") }
+        // The canvas's card keeps its room and may run under the sheet, so the picture is read from the screen.
+        let card = askElement(app, "images.canvas"), panel = askElement(app, "images.ask.panel")
+        if sheet { XCTAssertTrue(waitFor(timeout: 5) { pictureClears(panel.frame.minY, in: card.frame, app) },
+                                 "the photo in \(card.frame) above the panel \(panel.frame)") }
         let opened = XCTAttachment(screenshot: app.screenshot()); opened.name = "Ask Senko panel"; opened.lifetime = .keepAlways; add(opened)
         askSend(app, "Add a layer")
         if sheet { XCTAssertTrue(waitFor(timeout: 15) { grabber.value as? String == "Collapsed" }, "the panel collapses while Senko edits") }
@@ -1655,7 +1722,7 @@ final class ImagesUITests: XCTestCase {
         if sheet, grabber.value as? String == "Collapsed" { askElement(app, "images.ask.expand").tap() }
         let undo = askElement(app, "images.ask.undo")
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "Updated by Senko, with Undo")
-        if sheet { XCTAssertTrue(waitFor(timeout: 5) { photo.frame.maxY <= panel.frame.minY + 1 }, "still above it with the reply open") }
+        if sheet { XCTAssertTrue(waitFor(timeout: 5) { pictureClears(panel.frame.minY, in: card.frame, app) }, "still above it with the reply open") }
         XCTAssertTrue(askElement(app, "images.ask.updated").exists)
         XCTAssertTrue(transcriptText(app, containing: "a new layer").waitForExistence(timeout: 10), "Senko says what it did")
         let done = XCTAttachment(screenshot: app.screenshot()); done.name = "Ask Senko updated"; done.lifetime = .keepAlways; add(done)
@@ -1751,10 +1818,7 @@ final class ImagesUITests: XCTestCase {
         XCTAssertTrue(project.waitForExistence(timeout: 20), "the editor closed")
         XCTAssertFalse(askElement(app, "images.ask.panel").exists)
         project.tap()
-        XCTAssertTrue(app.buttons["images.editor.actions"].waitForExistence(timeout: 10))
-        app.buttons["images.editor.actions"].tap()
-        let item = app.buttons["History…"]
-        XCTAssertTrue(item.waitForExistence(timeout: 5)); item.tap()
+        chooseFromProjectMenu("images.menu.history", in: app)
         let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'images.history.row.'"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
         // Open, and Senko's message as one step at most (it may have stopped before its first change).

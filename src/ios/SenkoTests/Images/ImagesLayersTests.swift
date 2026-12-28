@@ -586,30 +586,34 @@ final class ImagesLayersTests: XCTestCase {
 
     // MARK: P4 carry-overs
 
-    /// The phone's Layers panel (its header, Blend + Opacity, the rows, the icon toolbar) takes at most 45% of a 390 × 844
-    /// window and still shows three rows; the canvas keeps the rest, never under 30% of the editor (a landscape phone, the
-    /// keyboard up for Ask: there the rows give way). Android twin: phoneLayersPanelLeavesCanvasRoom.
+    /// The phone's Layers panel (its header, Blend + Opacity, the rows, the icon toolbar) and the space over it take at
+    /// most 45% of the window, and show three rows where they fit in that, one whole row always; the canvas keeps the rest,
+    /// never under 30% of the editor (a landscape phone, the keyboard up for Ask: there the rows give way).
     func testPhoneLayersPanelLeavesCanvasRoom() {
-        let strip: CGFloat = 72
-        // The editor's own height (the window less the status bar, navigation bar and home indicator) and, at worst, the
-        // whole window.
-        for editor: CGFloat in [844 - 47 - 44 - 34, 844] {
-            let panel = ImagesLayersPanel.phoneMaxHeight(editor: editor, strip: strip)
-            XCTAssertLessThanOrEqual(panel, 844 * 0.45, "\(editor)")
-            XCTAssertGreaterThanOrEqual(ImagesLayersPanel.phoneRowsShown(panel: panel), 3, "\(editor): three rows in view")
+        let strip = StudioShellMetrics.strip, bar = ShellMetrics.bar
+        func panel(_ editor: CGFloat, window: CGFloat? = nil) -> CGFloat {
+            ImagesLayersPanel.phoneMaxHeight(editor: editor, strip: strip, window: window ?? editor + bar)
         }
+        // Ordinary phones under the status bar, 34 pt of it the home indicator's: three rows.
+        for window: CGFloat in [844 - 47, 852 - 59, 956 - 62] {
+            let panel = panel(window - 34 - bar, window: window)
+            XCTAssertLessThanOrEqual(panel + ImagesLayersPanel.canvasSurround, window * 0.45 + 0.01, "\(window)")
+            XCTAssertGreaterThanOrEqual(ImagesLayersPanel.phoneRowsShown(panel: panel), 3, "\(window): three rows in view")
+        }
+        // iPhone Duo folded: three rows would take the panel past its share, so the third scrolls.
+        let window: CGFloat = 678, editor = window - 34 - bar, duo = panel(editor, window: window)
+        XCTAssertLessThanOrEqual(duo + ImagesLayersPanel.canvasSurround, window * 0.45 + 0.01)
+        XCTAssertGreaterThanOrEqual(editor - strip - duo - ImagesLayersPanel.canvasSurround, window * 0.3, "the picture")
+        XCTAssertEqual(ImagesLayersPanel.phoneRowsShown(panel: duo), 2)
         // Short editors (a landscape phone about 320 tall, a portrait one with the keyboard up, a small window): the canvas
         // keeps 30% at least and the rows drop below three, never below one.
         for editor: CGFloat in [320, 380, 480] {
-            let panel = ImagesLayersPanel.phoneMaxHeight(editor: editor, strip: strip)
-            XCTAssertGreaterThanOrEqual(editor - panel - strip, editor * 0.3 - 0.01, "\(editor): canvas")
-            XCTAssertGreaterThanOrEqual(ImagesLayersPanel.phoneRowsMaxHeight(editor: editor, strip: strip), ImagesLayersPanel.rowHeight)
+            XCTAssertGreaterThanOrEqual(editor - panel(editor) - strip, editor * 0.3 - 0.01, "\(editor): canvas")
+            XCTAssertGreaterThanOrEqual(ImagesLayersPanel.phoneRowsMaxHeight(editor: editor, strip: strip, window: editor + bar), ImagesLayersPanel.rowHeight)
         }
-        XCTAssertLessThan(ImagesLayersPanel.phoneRowsShown(panel: ImagesLayersPanel.phoneMaxHeight(editor: 320, strip: strip)), 3)
-        // Tall enough for three rows and the canvas's share: the three-row floor holds.
-        XCTAssertGreaterThanOrEqual(ImagesLayersPanel.phoneRowsShown(panel: ImagesLayersPanel.phoneMaxHeight(editor: 620, strip: strip)), 3)
-        // A tall one stops at the share: the canvas gets the rest.
-        XCTAssertEqual(ImagesLayersPanel.phoneMaxHeight(editor: 1200, strip: strip), 1200 * 0.45, accuracy: 0.01)
+        XCTAssertLessThan(ImagesLayersPanel.phoneRowsShown(panel: panel(320)), 3)
+        // A tall one stops at the editor's share: the canvas gets the rest.
+        XCTAssertEqual(panel(1200), 1200 * 0.45, accuracy: 0.01)
     }
 
     /// A group's Blend menu lists Pass Through first (its default) and picking it sets the group back; other layers never

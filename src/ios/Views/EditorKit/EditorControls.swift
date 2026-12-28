@@ -191,7 +191,7 @@ struct EditorPanelHeader: View {
     let symbol: String?
     let title: LocalizedStringKey
     let closable: Bool
-    /// The close button's test id (Photos: "images.inspector.close").
+    /// The close button's test id.
     let closeID: String
     let onClose: () -> Void
 

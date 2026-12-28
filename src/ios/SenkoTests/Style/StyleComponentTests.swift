@@ -943,6 +943,16 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertGreaterThan(narrow, wide + SenkoSpace.s16, "narrow: the actions get a row of their own")
     }
 
+    /// Tabs that leave the actions room and one gap stay beside them.
+    func testPanelHeaderKeepsOneGapBeforeTheActions() {
+        func height(width: CGFloat) -> CGFloat {
+            fit(SenkoPanelHeader { Color.clear.frame(width: 200, height: 20) } actions: { Color.clear.frame(width: 44, height: 44) },
+                width: width).height
+        }
+        XCTAssertEqual(height(width: 200 + SenkoSpace.s12 + 44), 44, accuracy: 0.5)
+        XCTAssertGreaterThan(height(width: 200 + SenkoSpace.s12 + 43), 44, "narrower: the actions get a row of their own")
+    }
+
     /// The editor title row is one button at least as tall as its title, the state in error colour when saving failed.
     @MainActor func testEditorTitleShowsTheErrorState() throws {
         func render(_ error: Bool) throws -> Data {

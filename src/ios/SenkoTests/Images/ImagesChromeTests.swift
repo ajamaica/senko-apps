@@ -293,69 +293,16 @@ final class ImagesChromeTests: XCTestCase {
         XCTAssertFalse(symbols.contains("ellipsis"))
     }
 
-    func testHeaderItemsIncludeAsk() {
-        // P4 fix round 1: one capsule of 44pt buttons keeps Undo, Redo, Ask Senko, Share and ⋯ in the bar on every
-        // phone; only Slide Over (< 364pt) moves Redo into ⋯.
-        let all: [ImagesHeaderItem] = [.undo, .redo, .ask, .share, .more]
-        XCTAssertEqual(ImagesChrome.redoMinWidth, 364)
-        for width in [364, 375, 393, 402, 440, 1024] as [CGFloat] {
-            XCTAssertEqual(ImagesChrome.headerItems(width: width), all, "\(width)")
-        }
-        XCTAssertEqual(ImagesChrome.headerItems(width: 320), [.undo, .ask, .share, .more])
-        XCTAssertEqual(ImagesChrome.pillWidth(all), 5 * 48 + 16, "measured 48pt slots, 8pt each side")
-        // Done with only its checkmark fits beside every item it has, down to 320.
-        for width in [320, 364, 375] as [CGFloat] {
-            let items = ImagesChrome.headerItems(width: width)
-            XCTAssertLessThanOrEqual(2 * ImagesChrome.headerMargin + ImagesChrome.doneIconWidth + ImagesChrome.headerGap
-                                     + ImagesChrome.pillWidth(items), width, "\(width)")
-        }
-    }
-
-    /// Final review (carried Duo item): the header lays out in the window's width inside its horizontal safe-area insets,
-    /// so a folded Duo's or a landscape notch's insets never count as room for Ask Senko and the other items.
-    func testHeaderWidthIsTheSafeWidth() {
-        XCTAssertEqual(ImagesChrome.headerWidth(window: 393, leading: 0, trailing: 0), 393)
-        XCTAssertEqual(ImagesChrome.headerWidth(window: 852, leading: 59, trailing: 59), 734, "landscape notch")
-        XCTAssertEqual(ImagesChrome.headerWidth(window: 10, leading: 20, trailing: 20), 0)
-        XCTAssertEqual(ImagesChrome.headerWidth(window: 400, leading: -4, trailing: 0), 400, "no negative inset adds room")
-        // A window wide enough for Redo by its own width, but not inside its insets: Redo moves into ⋯ and Done keeps
-        // only its checkmark, so the capsule never folds into the system overflow.
-        let safe = ImagesChrome.headerWidth(window: 384, leading: 12, trailing: 12)
-        XCTAssertEqual(safe, 360)
-        XCTAssertEqual(ImagesChrome.headerItems(width: 384), [.undo, .redo, .ask, .share, .more])
-        XCTAssertEqual(ImagesChrome.headerItems(width: safe), [.undo, .ask, .share, .more])
-        XCTAssertLessThanOrEqual(2 * ImagesChrome.headerMargin + ImagesChrome.doneIconWidth + ImagesChrome.headerGap
-                                 + ImagesChrome.pillWidth(ImagesChrome.headerItems(width: safe)), safe)
-        XCTAssertFalse(ImagesChrome.doneShowsLabel(width: safe, labelWidth: 41.6))
-    }
-
-    @MainActor func testDoneShowsItsLabelWhereItFits() {
-        // margins 32 + label + 62.4 + gap 24 + capsule 256 ≤ width.
-        let english: CGFloat = 41.6, french: CGFloat = 64.1
-        XCTAssertFalse(ImagesChrome.doneShowsLabel(width: 402, labelWidth: english), "English needs 416pt")
-        XCTAssertTrue(ImagesChrome.doneShowsLabel(width: 416, labelWidth: english))
-        XCTAssertTrue(ImagesChrome.doneShowsLabel(width: 440, labelWidth: french), "Terminé needs ~439pt")
-        XCTAssertFalse(ImagesChrome.doneShowsLabel(width: 430, labelWidth: french))
-        XCTAssertFalse(ImagesChrome.doneShowsLabel(width: 375, labelWidth: english))
-        XCTAssertTrue(ImagesChrome.doneShowsLabel(width: 1024, labelWidth: 200))
-        // The rule is exactly the sum.
-        let need = 2 * ImagesChrome.headerMargin + 50 + ImagesChrome.doneChrome + ImagesChrome.headerGap
-            + ImagesChrome.pillWidth(ImagesChrome.headerItems(width: 400))
-        XCTAssertTrue(ImagesChrome.doneShowsLabel(width: need, labelWidth: 50))
-        XCTAssertFalse(ImagesChrome.doneShowsLabel(width: need - 0.5, labelWidth: 50))
-        XCTAssertGreaterThan(ImagesChrome.doneLabelWidth("Terminé"), ImagesChrome.doneLabelWidth("Done"))
-    }
-
-    func testToolStripShowsOnlyWholeTiles() {
+    @MainActor func testToolStripShowsOnlyWholeTiles() {
         // Every tool fits: tiles keep their natural width.
-        XCTAssertEqual(ImagesChrome.toolSlot(available: 800, natural: 64, count: 10), 64)
+        XCTAssertEqual(SenkoToolStrip.slot(available: 800, natural: 64, count: 10), 64)
         // 370pt holds five whole 64pt tiles: each slot is 74pt and five fill the strip exactly.
-        let slot = ImagesChrome.toolSlot(available: 370, natural: 64, count: 10)
+        let slot = SenkoToolStrip.slot(available: 370, natural: 64, count: 10)
         XCTAssertEqual(slot, 74, accuracy: 0.001)
         XCTAssertEqual(370 / slot, 5, accuracy: 0.001)
         // Narrower than one tile still shows one whole tile; no width yet keeps the natural width.
-        XCTAssertEqual(ImagesChrome.toolSlot(available: 50, natural: 64, count: 10), 50)
-        XCTAssertEqual(ImagesChrome.toolSlot(available: -16, natural: 64, count: 10), 64)
+        XCTAssertEqual(SenkoToolStrip.slot(available: 50, natural: 64, count: 10), 50)
+        XCTAssertEqual(SenkoToolStrip.slot(available: -16, natural: 64, count: 10), 64)
     }
 
     func testSaveStateCopy() {

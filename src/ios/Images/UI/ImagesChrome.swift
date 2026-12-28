@@ -1,48 +1,11 @@
 import SwiftUI
 import UIKit
 
-typealias ImagesHeaderItem = EditorHeaderItem
-
-/// The Photos editor's header rules: the shared editor header rules (EditorHeaderRules) for Photos' five items.
+/// The Photos editor's own chrome rules; its frame is the studio app shell's (ImagesShell.swift).
 enum ImagesChrome {
-    // MARK: Header (P4 fix round 1, spec §4.1) — the rules and measurements live in EditorHeaderRules.
-
-    /// Photos' trailing capsule: Undo, Redo, Ask Senko, Share and ⋯.
-    static let allHeaderItems: [ImagesHeaderItem] = [.undo, .redo, .ask, .share, .more]
-    static let headerMargin = EditorHeaderRules.margin
-    static let headerGap = EditorHeaderRules.gap
-    static let headerButton = EditorHeaderRules.button
-    static let headerSlot = EditorHeaderRules.slot
-    static let pillInset = EditorHeaderRules.pillInset
-    static let pillCapsulePadding = EditorHeaderRules.pillCapsulePadding
-    static let doneChrome = EditorHeaderRules.doneChrome
-    static let doneIconGlyph = EditorHeaderRules.doneIconGlyph
-    static let doneIconWidth = EditorHeaderRules.doneIconWidth
-    /// Narrower than this (Slide Over), Redo moves into the `⋯` menu: Done's checkmark, the gap and five items need 364pt.
-    static let redoMinWidth = EditorHeaderRules.redoMinWidth(itemCount: allHeaderItems.count)
-
-    static func headerWidth(window: CGFloat, leading: CGFloat, trailing: CGFloat) -> CGFloat {
-        EditorHeaderRules.headerWidth(window: window, leading: leading, trailing: trailing)
-    }
-
-    static func headerItems(width: CGFloat) -> [ImagesHeaderItem] {
-        EditorHeaderRules.items(allHeaderItems, width: width)
-    }
-
-    /// The trailing capsule's width for these items.
-    static func pillWidth(_ items: [ImagesHeaderItem]) -> CGFloat { EditorHeaderRules.pillWidth(items.count) }
-
-    static func doneShowsLabel(width: CGFloat, labelWidth: CGFloat) -> Bool {
-        EditorHeaderRules.doneShowsLabel(width: width, labelWidth: labelWidth, itemCount: allHeaderItems.count)
-    }
-
-    @MainActor static func doneLabelWidth(_ text: String = AppLocalized("Done")) -> CGFloat {
-        EditorHeaderRules.doneLabelWidth(text)
-    }
-
     #if DEBUG
     /// UI tests only: `-imagesDebugEditorWidth <points>` lays the editor out at that width (centred in the window), so
-    /// the header can be checked at 375 or 440pt on one simulator.
+    /// the bar can be checked at 375 or 440pt on one simulator.
     static var debugEditorWidth: CGFloat? {
         let value = UserDefaults.standard.double(forKey: "imagesDebugEditorWidth")
         return value > 0 ? CGFloat(value) : nil
@@ -59,22 +22,12 @@ enum ImagesChrome {
         EditorHeaderRules.saveStateText(busy: busy, saved: saved, failed: failed)
     }
 
-    static func saveState(busy: Bool, saved: Bool, failed: Bool) -> LocalizedStringKey {
-        EditorHeaderRules.saveState(busy: busy, saved: saved, failed: failed)
-    }
-
     /// The trimmed title, or nil when nothing is left to name the image (Photos keeps titles uncut).
     static func validTitle(_ raw: String) -> String? { EditorHeaderRules.validTitle(raw, limit: nil) }
 
-    static let shareFormats = ["png", "jpg", "webp", "tiff", "psd"]
-
-    /// A phone tool-strip tile's width: `natural` while every tool fits, else the available width split
-    /// evenly into the most whole tiles that fit, so the strip never shows a tile cut mid-label.
-    static func toolSlot(available: CGFloat, natural: CGFloat, count: Int) -> CGFloat {
-        guard available > 0, natural > 0, count > 0 else { return natural }
-        let whole = max(1, min(count, Int((available / natural).rounded(.down))))
-        return whole == count ? natural : available / CGFloat(whole)
-    }
+    /// Share sends the everyday format; Export has the others.
+    static let shareFormat = "png"
+    static let exportFormats = ["jpg", "webp", "tiff", "psd"]
 }
 
 /// The Image Size sheet's typed values. Seeded from the document when the sheet opens and owned by

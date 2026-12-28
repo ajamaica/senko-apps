@@ -2498,17 +2498,15 @@ final class StyleTourUITests: XCTestCase {
         walk("editor", ["images-editor", "images-editor-menus", "images-zoom-menu", "images-history", "images-size"]) {
             try openImage()
             capture("images-editor", "populated")
-            try go("images.editor.share")
+            try go("images.editor.title")
             capture("images-editor-menus", "populated", menu: true)
-            dismissMenu()
+            dismiss()
             // Tap toggles Fit / 100%; touch and hold opens the zoom levels menu.
             try act(any("images.canvas.tool.zoom"), "zoom control") { $0.press(forDuration: 1.0) }
             capture("images-zoom-menu", "populated", menu: true)
             dismissMenu()
-            try go("images.editor.actions")
-            if tapPrefix("History") { capture("images-history", "populated", settle: 1); dismiss() }
-            try go("images.editor.actions")
-            if tapPrefix("Image Size") { capture("images-size", "populated", settle: 1); dismiss() }
+            if tapProjectRow("images.menu.history") { capture("images-history", "populated", settle: 1); dismiss() }
+            if tapProjectRow("images.menu.imageSize") { capture("images-size", "populated", settle: 1); dismiss() }
         }
         walk("canvas-menu", ["images-canvas-menu", "images-editor"]) {
             try openImage()
@@ -2519,13 +2517,20 @@ final class StyleTourUITests: XCTestCase {
         finished()
     }
 
+    /// Opens Images' Project menu from the bar's title and taps its row `id`.
+    func tapProjectRow(_ id: String) -> Bool {
+        guard tap("images.editor.title") else { return false }
+        Thread.sleep(forTimeInterval: 0.8)
+        return tap(id)
+    }
+
     /// Images' tool strip: scrolls the strip to `name` and taps it (as ImagesUITests.selectTool).
     func selectTool(_ name: String) throws {
         let tool = app.buttons["images.tool.\(name)"]
         // Wide windows keep Layers in the inspector beside the canvas (no Layers tool in the strip).
         if name == "layers", !tool.waitForExistence(timeout: 3), any("images.panel.layers").exists { return }
         try need(tool.waitForExistence(timeout: 10), "tool \(name)")
-        let strip = app.scrollViews["images.tools"]
+        let strip = any("images.tools")
         if strip.exists {
             let vertical = strip.frame.height > strip.frame.width
             for _ in 0..<6 where !strip.frame.insetBy(dx: vertical ? 0 : 8, dy: vertical ? 8 : 0).contains(tool.frame) {
@@ -2560,14 +2565,12 @@ final class StyleTourUITests: XCTestCase {
     func photosMore() throws {
         walk("history-size", ["images-history", "images-size", "images-editor-dialogs", "images-editor", "editor-history"]) {
             try newPaintedImage()
-            try go("images.editor.actions")
-            try need(tapPointIfLabel("History…"), "History…")
+            try need(tapProjectRow("images.menu.history"), "History")
             capture("images-history", "populated", settle: 1)
             // The shared EditorKit history list (EditorHistoryList) is this sheet's content.
             capture("editor-history", "populated", settle: 0)
             dismiss()
-            try go("images.editor.actions")
-            try need(tapPointIfLabel("Image Size…"), "Image Size…")
+            try need(tapProjectRow("images.menu.imageSize"), "Image Size…")
             let width = app.textFields["images.imageSize.width"]
             try need(width.waitForExistence(timeout: 5), "image size")
             hideKeyboard()
@@ -2576,17 +2579,18 @@ final class StyleTourUITests: XCTestCase {
             capture("images-size", "keyboard")
             if !tap("Cancel") { dismiss() }
             try go("images.editor.title")
-            let renameField = app.textFields["office.rename.field"]
+            let renameField = app.textFields["images.project.name"]
             if renameField.waitForExistence(timeout: 5) {
+                renameField.tap()
                 capture("images-editor-dialogs", "keyboard", settle: 0.8)
                 // A name over the store's 120 characters (ImagesStore.title) is refused: the editor's error alert.
                 renameField.typeText(String(repeating: "Harbour walk ", count: 10) + "\n")
+                // The alert waits for the menu to go.
+                _ = tap("images.project.close", swipes: 0)
                 if app.alerts["Images"].waitForExistence(timeout: 5) { capture("images-editor-dialogs", "error", settle: 0.6); capture("images-editor", "error", settle: 0) }
                 dismissAlert(["OK"])
             }
-            if app.buttons["Cancel"].exists { _ = tap("Cancel", swipes: 0) }
-            try go("images.editor.actions")
-            if tapPointIfLabel("Delete Image…") && app.alerts["Delete Image?"].waitForExistence(timeout: 3) { capture("images-editor-dialogs", "populated", settle: 0.8) }
+            if tapProjectRow("images.project.delete") && app.alerts["Delete Image?"].waitForExistence(timeout: 3) { capture("images-editor-dialogs", "populated", settle: 0.8) }
         }
         walk("layers", ["images-layers", "images-editor"]) {
             try newPaintedImage()
@@ -2636,7 +2640,7 @@ final class StyleTourUITests: XCTestCase {
         }
         walk("zoom", ["images-zoom-menu"]) {
             try openImage()
-            let zoom = any("images.zoomPercent").exists ? any("images.zoomPercent") : any("images.canvas.tool.zoom")
+            let zoom = any("images.canvas.tool.zoom")
             try act(zoom, "zoom") { $0.press(forDuration: 1.0) }
             if app.buttons["images.zoom.menu.fit"].waitForExistence(timeout: 3) { capture("images-zoom-menu", "populated", menu: true, settle: 0.5) }
         }
@@ -2649,8 +2653,7 @@ final class StyleTourUITests: XCTestCase {
         }
         walk("share-export", ["images-share-export"]) {
             try openImage()
-            try go("images.editor.share")
-            try need(tapPointIfLabel("PNG"), "PNG")
+            try need(tapProjectRow("images.project.share"), "Share")
             capture("images-share-export", "populated", settle: 3)
         }
     }
