@@ -23,6 +23,11 @@ final class ImagesUITests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout:10))
         selectTool("paint",in:app)
         XCTAssertFalse(app.buttons["images.undo"].isEnabled)
+        // The Brush panel takes its room from the canvas as it opens: pinch once the picture stops moving.
+        XCTAssertTrue(app.descendants(matching:.any)["images.inspector.paint"].firstMatch.waitForExistence(timeout:5))
+        XCTAssertTrue(waitFor {
+            let frame = canvas.frame;RunLoop.current.run(until:Date().addingTimeInterval(0.5));return canvas.frame == frame
+        },"the canvas settles")
         canvas.pinch(withScale:1.2,velocity:1)
         XCTAssertFalse(app.buttons["images.undo"].isEnabled,"Pinch committed a paint stroke")
         XCTAssertTrue(app.buttons["images.zoom.fit"].waitForExistence(timeout:5));app.buttons["images.zoom.fit"].tap()
@@ -1495,6 +1500,24 @@ final class ImagesUITests: XCTestCase {
     @MainActor
     private func askElement(_ app: XCUIApplication, _ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    /// Whether the test image, whose left half is red, shows whole above `top`: its red ends in the canvas's `card` with
+    /// a margin under it, where a sheet drawn over it would cut it off.
+    @MainActor
+    private func pictureClears(_ top: CGFloat, in card: CGRect, _ app: XCUIApplication) -> Bool {
+        guard let image = app.screenshot().image.cgImage, card.minY < top else { return false }
+        let scale = CGFloat(image.width) / app.windows.firstMatch.frame.width
+        let column = CGRect(x: (card.minX + card.width * 0.3) * scale, y: card.minY * scale, width: 1, height: (top - card.minY) * scale).integral
+        guard let strip = image.cropping(to: column) else { return false }
+        var bytes = [UInt8](repeating: 0, count: strip.height * 4)
+        guard let context = CGContext(data: &bytes, width: 1, height: strip.height, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return false }
+        context.draw(strip, in: CGRect(x: 0, y: 0, width: 1, height: strip.height))
+        let red = (0..<strip.height).filter { bytes[$0 * 4] > 230 && bytes[$0 * 4 + 1] < 40 && bytes[$0 * 4 + 2] < 40 }
+        guard let first = red.first, let last = red.last else { return false }
+        return CGFloat(last - first) > 8 * scale && CGFloat(strip.height - 1 - last) >= 8 * scale
+    }
+
     @MainActor
     private func launchAsk(_ fake: String) -> XCUIApplication {
         let app = XCUIApplication()
@@ -1555,8 +1578,8 @@ final class ImagesUITests: XCTestCase {
     }
 
     /// P4: the phone's Layers panel is P3's wide arrangement (Blend + Opacity, the rows in their own scroller, the icon
-    /// toolbar) at most 45% of the window, three rows in view, the canvas keeping the rest; Ask Senko's panel still lies
-    /// over it. Android twin: ImagesLayersTest.phoneLayersPanelLeavesCanvasRoom.
+    /// toolbar) at most 45% of the window, the first row whole and the others a scroll away, the canvas keeping the rest; Ask
+    /// Senko's panel still lies over it. Android twin: ImagesLayersTest.phoneLayersPanelLeavesCanvasRoom.
     @MainActor
     func testPhoneLayersPanelLeavesCanvasRoom() throws {
         continueAfterFailure = false
@@ -1579,10 +1602,12 @@ final class ImagesUITests: XCTestCase {
         let height = panel.maxY - canvas.maxY
         XCTAssertLessThanOrEqual(height, window.height * 0.45 + 1, "panel \(height) of \(window.height)")
         XCTAssertGreaterThanOrEqual(canvas.height, window.height * 0.3, "canvas \(canvas.height) of \(window.height)")
-        for index in 0..<3 {
-            let row = rows.element(boundBy: index)
-            XCTAssertTrue(list.frame.insetBy(dx: 0, dy: -1).contains(row.frame), "row \(index) in view: \(row.frame) \(list.frame)")
-        }
+        // On a short phone the share holds two rows and a part of the third: it opens at the top, and the rows scroll.
+        func whole(_ row: XCUIElement) -> Bool { list.frame.insetBy(dx: 0, dy: -1).contains(row.frame) }
+        XCTAssertTrue(whole(rows.element(boundBy: 0)), "the first row in view: \(rows.element(boundBy: 0).frame) \(list.frame)")
+        let last = rows.element(boundBy: rows.count - 1)
+        for _ in 0..<4 where !whole(last) { list.swipeUp(velocity: .slow) }
+        XCTAssertTrue(whole(last), "the last row scrolls into view: \(last.frame) \(list.frame)")
         for id in ["dup", "mask", "group", "delete", "add"] {
             let button = app.buttons["images.layers.\(id)"]
             XCTAssertTrue(button.exists && panel.contains(button.frame), id)
@@ -1684,9 +1709,10 @@ final class ImagesUITests: XCTestCase {
         XCTAssertFalse(askElement(app, "images.ask.chip").exists, "no selection: no chip")
         XCTAssertTrue(askElement(app, "images.ask.context").exists, "the active layer's name")
         // The sheet at half: the photo fits into what is left of the canvas, so an edit's result is in view.
-        let photo = askElement(app, "images.canvas"), panel = askElement(app, "images.ask.panel")
-        if sheet { XCTAssertTrue(waitFor(timeout: 5) { photo.frame.height > 8 && photo.frame.maxY <= panel.frame.minY + 1 },
-                                 "photo \(photo.frame) above the panel \(panel.frame)") }
+        // The canvas's card keeps its room and may run under the sheet, so the picture is read from the screen.
+        let card = askElement(app, "images.canvas"), panel = askElement(app, "images.ask.panel")
+        if sheet { XCTAssertTrue(waitFor(timeout: 5) { pictureClears(panel.frame.minY, in: card.frame, app) },
+                                 "the photo in \(card.frame) above the panel \(panel.frame)") }
         let opened = XCTAttachment(screenshot: app.screenshot()); opened.name = "Ask Senko panel"; opened.lifetime = .keepAlways; add(opened)
         askSend(app, "Add a layer")
         if sheet { XCTAssertTrue(waitFor(timeout: 15) { grabber.value as? String == "Collapsed" }, "the panel collapses while Senko edits") }
@@ -1696,7 +1722,7 @@ final class ImagesUITests: XCTestCase {
         if sheet, grabber.value as? String == "Collapsed" { askElement(app, "images.ask.expand").tap() }
         let undo = askElement(app, "images.ask.undo")
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "Updated by Senko, with Undo")
-        if sheet { XCTAssertTrue(waitFor(timeout: 5) { photo.frame.maxY <= panel.frame.minY + 1 }, "still above it with the reply open") }
+        if sheet { XCTAssertTrue(waitFor(timeout: 5) { pictureClears(panel.frame.minY, in: card.frame, app) }, "still above it with the reply open") }
         XCTAssertTrue(askElement(app, "images.ask.updated").exists)
         XCTAssertTrue(transcriptText(app, containing: "a new layer").waitForExistence(timeout: 10), "Senko says what it did")
         let done = XCTAttachment(screenshot: app.screenshot()); done.name = "Ask Senko updated"; done.lifetime = .keepAlways; add(done)

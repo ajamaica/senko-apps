@@ -93,24 +93,27 @@ extension ImagesEditorModel {
     }
 
     /// Copy: the image as it is now, saved and duplicated as "‹title› copy". The original stays open.
-    private func duplicateProject() async {
+    func duplicateProject() async {
         guard await prepareForExport() else { return }
         if !snapshot.isSaved { await save() }
         guard !saveFailed else { return }
+        // Other work kept the save from running: the file on disk is an older image.
+        guard snapshot.isSaved else { return sayStillWorking() }
         do {
             let copy = try await coordinator.duplicate(id)
             SenkoPassingNote.show(String(format: AppLocalized("Saved a copy: %@"), copy), systemImage: "plus.square.on.square")
         } catch { self.error = Self.message(error) }
     }
 
-    /// Runs a menu command that needs the image: after the work running now, or not at all, with a note, while Ask Senko
-    /// holds it. A menu row can't be shown as off.
+    /// Runs a menu command that needs the image: after the work running now, or not at all, with a note while Ask Senko
+    /// holds it and an error when the work outlasts the wait. A menu row can't be shown as off.
     private func whenAvailable(_ command: @escaping @MainActor () async -> Void) {
         guard !closing, !isEnded, !saysSenkoIsWorking() else { return }
         Task {
             await waitUntilIdle()
-            guard !busy, !closing, !isEnded else {
-                _ = saysSenkoIsWorking()
+            guard !closing, !isEnded else { return }
+            guard !busy else {
+                if !saysSenkoIsWorking() { sayStillWorking() }
                 return
             }
             await command()
@@ -162,6 +165,8 @@ struct ImagesShellLayout: Equatable {
     let keyboardUp: Bool
     /// The room under the bar, and on a fold the flat half's.
     private let editor: CGFloat, flat: CGFloat
+    /// The window's height under the status bar, the keyboard's and the home indicator's included.
+    private let window: CGFloat
 
     /// Tabletop with the keyboard up: what the flat half keeps above it (a few rows and the field).
     static let tabletopTyping: CGFloat = 220
@@ -180,6 +185,7 @@ struct ImagesShellLayout: Equatable {
                                  crease: crease.map { $0 - bar }, minWidth: minWidth)
         keyboardUp = bottomInset > Self.keyboardInset
         editor = max(0, size.height - bar)
+        window = size.height + bottomInset
         switch mode {
         case .compact: (form, flat) = (.compact, 0)
         case .wide: (form, flat) = (.wide, 0)
@@ -207,7 +213,7 @@ struct ImagesShellLayout: Equatable {
     /// The panel's room: a share of the editor, Layers a larger one, header included. On a fold, the flat half.
     func panelRoom(_ tool: ImagesTool.Inspector?) -> StudioPanelRoom {
         if mode == .tabletop { return .replacesWorkspace }
-        if tool == .layers { return .fromStage(limit: ImagesLayersPanel.phoneMaxHeight(editor: editor, strip: strip)) }
+        if tool == .layers { return .fromStage(limit: ImagesLayersPanel.phoneMaxHeight(editor: editor, strip: strip, window: window)) }
         return .fromStage(limit: ImagesLayersPanel.panelHeader + max(88, min(280, editor * 0.42 - 48)))
     }
 
@@ -216,7 +222,7 @@ struct ImagesShellLayout: Equatable {
 
     /// The most the Layers panel's rows take; they scroll on their own.
     var layersRowsMax: CGFloat {
-        guard mode == .tabletop else { return ImagesLayersPanel.phoneRowsMaxHeight(editor: editor, strip: strip) }
+        guard mode == .tabletop else { return ImagesLayersPanel.phoneRowsMaxHeight(editor: editor, strip: strip, window: window) }
         return max(ImagesLayersPanel.rowHeight * (keyboardUp ? 1 : 3), flatPanel - ImagesLayersPanel.phoneChrome)
     }
 

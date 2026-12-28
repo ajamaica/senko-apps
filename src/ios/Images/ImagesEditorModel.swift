@@ -575,7 +575,7 @@ final class ImagesEditorModel: Identifiable {
         if pending != nil { await commitPending() }
         // Adjust's pending values are kept as one step; a failed commit keeps the editor open with its error.
         guard await commitAdjust() else { return false }
-        guard !busy else { return false }
+        guard !busy else { sayStillWorking(); return false }
         busy = true
         defer { finishWork() }
         autosaveTask?.cancel()
@@ -660,6 +660,8 @@ final class ImagesEditorModel: Identifiable {
         let end = ContinuousClock.now + idleWaitBound
         while busy, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
     }
+    /// The work outlasted `waitUntilIdle`: what waited on it says so rather than vanish.
+    func sayStillWorking() { error = String(localized: "Images is still working. Try again in a moment.") }
     /// Opens or updates the pending transform (nil closes it; `cancelPending`/`commitPending` say how).
     /// `keepFrame` leaves the staged frame up until the committed snapshot replaces it (no flash of the old pixels).
     func setPending(_ value: ImagesPendingTransform?, keepFrame: Bool = false) {

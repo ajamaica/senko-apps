@@ -117,7 +117,72 @@ final class ImagesShellTests: XCTestCase {
         try await wait { ran == 1 }
     }
 
+    /// Work that outlasts the wait: a command says so, and doesn't run when the work ends.
+    func testMenuSaysWhenTheImageIsStillBusy() async throws {
+        let model = try await imagesAskEditor(self)
+        model.idleWaitBound = .milliseconds(100)
+        var ran = 0
+        let menu = model.shellMenu(actions(share: { _ in ran += 1 }, imageSize: { ran += 1 }, delete: { ran += 1 }))
+        let version = model.snapshot.version
+        let rows = [menu.share, menu.export[0].action, menu.copy, menu.delete] + (menu.appSection?.rows.map(\.action) ?? [])
+        XCTAssertGreaterThan(rows.count, 5)
+        model.busy = true
+        for (index, row) in rows.enumerated() {
+            model.error = nil
+            try XCTUnwrap(row)()
+            try await wait { model.error != nil }
+            XCTAssertEqual(model.error, Self.stillWorking, "\(index)")
+        }
+        model.busy = false
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(ran, 0)
+        XCTAssertEqual(model.snapshot.version, version)
+    }
+
+    /// Copy never copies the last saved file as if it were the image: work that keeps the save from running is said.
+    func testCopyNeedsTheImageSaved() async throws {
+        let model = try await imagesAskEditor(self)
+        await model.run("layer.new.layer")
+        let layers = model.askLayers.count
+        model.busy = true
+        await model.duplicateProject()
+        var titles = try await model.coordinator.list().projects.map(\.title)
+        XCTAssertEqual(titles, ["Ask"], "nothing is copied")
+        XCTAssertEqual(model.error, Self.stillWorking)
+        model.busy = false
+        model.error = nil
+        await model.duplicateProject()
+        XCTAssertNil(model.error)
+        titles = try await model.coordinator.list().projects.map(\.title)
+        XCTAssertEqual(titles.sorted(), ["Ask", "Ask copy"])
+        let projects = try await model.coordinator.list().projects
+        let copy = try await model.coordinator.inspect(XCTUnwrap(projects.first { $0.title == "Ask copy" }).id)
+        XCTAssertEqual(copy.flattenedLayers.count, layers, "the copy has the last change")
+    }
+
+    private static let stillWorking = "Images is still working. Try again in a moment."
+
     // MARK: The bar
+
+    /// Close, when the running work outlasts the wait: the editor stays and says why, and the next Close goes.
+    func testCloseSaysWhenTheImageIsStillBusy() async throws {
+        let model = try await imagesAskEditor(self)
+        model.idleWaitBound = .milliseconds(100)
+        var closed = 0
+        let (hosting, window) = try await host(model) { closed += 1 }
+        model.busy = true
+        hosting.settle(window)
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.editor.done", in: window)).accessibilityActivate())
+        try await wait { model.error != nil }
+        XCTAssertEqual(model.error, Self.stillWorking)
+        XCTAssertEqual(closed, 0)
+        model.error = nil
+        model.busy = false
+        hosting.settle(window)
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.editor.done", in: window)).accessibilityActivate())
+        try await wait { closed == 1 }
+        XCTAssertNil(model.error)
+    }
 
     func testCommandsFollowTheEditor() async throws {
         let model = try await imagesAskEditor(self)
@@ -224,11 +289,14 @@ final class ImagesShellTests: XCTestCase {
         for height in [300, 430, 620, 763, 1100] as [CGFloat] {
             let layout = ImagesShellLayout(size: CGSize(width: 390, height: height), bottomInset: 0, crease: nil, accessibility: false)
             let editor = height - ShellMetrics.bar
-            XCTAssertEqual(layout.panelRoom(.layers), .fromStage(limit: ImagesLayersPanel.phoneMaxHeight(editor: editor, strip: 64)))
+            XCTAssertEqual(layout.panelRoom(.layers), .fromStage(limit: ImagesLayersPanel.phoneMaxHeight(editor: editor, strip: 64, window: height)))
             XCTAssertEqual(layout.panelRoom(.paint),
                            .fromStage(limit: ImagesLayersPanel.panelHeader + max(88, min(280, editor * 0.42 - 48))))
             XCTAssertEqual(layout.stageMinHeight, editor * 0.3, accuracy: 0.01)
         }
+        // iPhone Duo folded: the home indicator is part of the window's height.
+        let duo = ImagesShellLayout(size: CGSize(width: 382, height: 644), bottomInset: 34, crease: nil, accessibility: false)
+        XCTAssertEqual(duo.panelRoom(.layers), .fromStage(limit: 678 * 0.45 - 16))
     }
 
     // MARK: The store
@@ -343,13 +411,15 @@ final class ImagesShellTests: XCTestCase {
         XCTAssertTrue(done(), "timed out", line: line)
     }
 
-    /// The editor in a phone's window, half open: only a window with the inner display's room and shape has a crease.
-    private func host(_ model: ImagesEditorModel) async throws -> (SlidesHosting, UIWindow) {
+    /// The editor in a phone's window, half open: only a window with the inner display's room and shape has a crease. No
+    /// insets and no side rail, whatever device runs the test.
+    private func host(_ model: ImagesEditorModel, onClose: @escaping () -> Void = {}) async throws -> (SlidesHosting, UIWindow) {
         UserDefaults.standard.set("partiallyOpen", forKey: "debug.hingePosture")
         let hosting = SlidesHosting()
         self.hosting = hosting
         try await hosting.waitForScene()
-        let window = hosting.host(ImagesEditorView(model: model, sideRailOverride: false) {}, width: 390, height: 844, safeArea: false)
+        let window = hosting.host(ImagesEditorView(model: model, sideRailOverride: false, onClose: onClose), width: 390, height: 844,
+                                  safeArea: false, insets: .zero)
         return (hosting, window)
     }
 

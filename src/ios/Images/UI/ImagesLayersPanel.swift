@@ -154,7 +154,7 @@ struct ImagesLayersPanel: View {
     let addFile: () -> Void
     var rowsMaxHeight: CGFloat = .infinity
 
-    /// The phone panel's share of the editor's height (P3's 55% left the canvas about 15%). Android twin:
+    /// The phone panel's share of the height (P3's 55% left the canvas about 15%). Android twin:
     /// ImagesEditorLayout.PHONE_LAYERS_SHARE.
     static let phoneShare: CGFloat = 0.45
     /// The studio shell's panel header on one line: its buttons and the space around them.
@@ -167,17 +167,20 @@ struct ImagesLayersPanel: View {
     static let wideChrome: CGFloat = 56 + 44 + 1 + 44 + 12 + 8
     /// The least share of the editor the canvas keeps beside the phone panel.
     static let phoneMinCanvasShare: CGFloat = 0.3
-    /// The phone panel's height cap (its header included) for an editor `editor` tall over a tool strip `strip` tall:
-    /// 45% of the editor, or enough for three rows if that is more, but never so much that the canvas keeps less than
-    /// `phoneMinCanvasShare` (a landscape phone, the keyboard up for Ask): there the rows give way. Android twin:
-    /// ImagesEditorLayout.phoneLayersMaxHeight.
-    static func phoneMaxHeight(editor: CGFloat, strip: CGFloat) -> CGFloat {
+    /// What lies between the picture and the panel: the canvas card's inset and Fit's margin inside it.
+    static let canvasSurround = SenkoSpace.s8 * 2
+    /// The phone panel's height cap (its header included) for an editor `editor` tall over a tool strip `strip` tall, in
+    /// a window `window` tall: 45% of the editor, or enough for three rows if that is more, but never past 45% of the
+    /// window with the space over it, nor so much that the canvas keeps less than `phoneMinCanvasShare` (a landscape
+    /// phone, the keyboard up for Ask): there the rows give way, and scroll. Android's phoneLayersMaxHeight
+    /// (ImagesEditorLayout) has no window cap: its header is shorter.
+    static func phoneMaxHeight(editor: CGFloat, strip: CGFloat, window: CGFloat) -> CGFloat {
         let wanted = max(editor * phoneShare, phoneChrome + rowHeight * 3)
-        return max(0, min(wanted, editor * (1 - phoneMinCanvasShare) - strip))
+        return max(0, min(wanted, window * phoneShare - canvasSurround, editor * (1 - phoneMinCanvasShare) - strip))
     }
     /// The most the phone panel's rows take, the rest of `phoneMaxHeight` being its chrome; one row at least.
-    static func phoneRowsMaxHeight(editor: CGFloat, strip: CGFloat) -> CGFloat {
-        max(rowHeight, phoneMaxHeight(editor: editor, strip: strip) - phoneChrome)
+    static func phoneRowsMaxHeight(editor: CGFloat, strip: CGFloat, window: CGFloat) -> CGFloat {
+        max(rowHeight, phoneMaxHeight(editor: editor, strip: strip, window: window) - phoneChrome)
     }
     /// How many whole rows a phone panel `panel` tall shows (the last row needs no gap under it).
     static func phoneRowsShown(panel: CGFloat) -> Int { Int((panel - phoneChrome + 2) / rowHeight) }
