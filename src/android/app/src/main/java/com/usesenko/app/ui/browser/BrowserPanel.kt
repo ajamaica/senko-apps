@@ -78,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -140,6 +141,7 @@ import com.usesenko.app.ui.components.SenkoDialog
 import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.ui.components.SenkoProgressBar
+import com.usesenko.app.ui.components.SenkoRollingCount
 import com.usesenko.app.ui.components.SenkoSpinner
 import com.usesenko.app.ui.theme.LocalSenkoPalette
 import com.usesenko.app.ui.theme.SenkoBorder
@@ -332,9 +334,11 @@ fun BrowserSheet(
                     // The open-tabs count in a square, drawn at the neighbours' 18 dp glyph size.
                     SenkoIconButton(context.getString(R.string.browser_open_tabs, tabs.size), { sheet = "tabs" }, selected = null,
                         enabled = !busy, modifier = Modifier.testTag("browser.tabs")) {
-                        Box(Modifier.sizeIn(minWidth = SenkoIconSize.control, minHeight = SenkoIconSize.control)
+                        // Clipped so a digit on its way out is not drawn outside the square.
+                        Box(Modifier.sizeIn(minWidth = SenkoIconSize.control, minHeight = SenkoIconSize.control).clipToBounds()
                             .border(SenkoBorder.strong, LocalContentColor.current, RoundedCornerShape(SenkoRadius.xs)), contentAlignment = Alignment.Center) {
-                            Text(tabs.size.toString(), style = SenkoType.emphasis(SenkoType.micro), color = LocalContentColor.current)
+                            SenkoRollingCount(tabs.size, style = SenkoType.emphasis(SenkoType.micro), color = LocalContentColor.current,
+                                contentAlignment = Alignment.Center)
                         }
                     }
                 }
