@@ -1328,7 +1328,8 @@ over; the Project 3 clean-up moved their call sites onto it.
 The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Code.
 
 - **Tool strip:** `SenkoToolStrip(items:axis:action:label:id:)`, in three axes: `strip` (64 tall along the bottom),
-  `column` (60 wide, 52 tiles) and `rail` (80 wide, labels may take two lines).
+  `column` (60 wide, 52 tiles) and `rail` (80 wide, labels may take two lines; its rule runs to the window's bottom
+  edge, under the home indicator).
   - Use for: the tools or modes of an app on the [Studio app shell](#studio-app-shell): icon over label on `surface`.
     Selected: the tile on `raised`, icon and label in `ink`, the icon semibold and the label in Manrope's medium form,
     its heaviest here (the column's `micro` label is always medium). Unavailable: dimmed to `secondary`. One optional

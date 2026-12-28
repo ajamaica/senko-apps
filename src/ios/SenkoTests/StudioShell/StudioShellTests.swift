@@ -355,6 +355,14 @@ final class StudioShellTests: XCTestCase {
         XCTAssertNil(hosting.element("t.context", in: window))
         XCTAssertNil(hosting.element("t.inspector", in: window))
         XCTAssertEqual(setup.placement, .sheet)
+
+        // Over the home indicator the rail's rule runs to the window's bottom edge, as the stage's does.
+        let phone = hosting.host(Editor(setup: setup), width: 844, height: 390, insets: UIEdgeInsets(top: 0, left: 0, bottom: 21, right: 0))
+        for x: CGFloat in [354, 844 - 80] {
+            for y: CGFloat in [200, 388] {
+                XCTAssertTrue(isColour(SenkoColor.line, in: phone, x: x + SenkoBorder.regular / 2, y: y), "x \(x), y \(y)")
+            }
+        }
     }
 
     // MARK: Tabletop

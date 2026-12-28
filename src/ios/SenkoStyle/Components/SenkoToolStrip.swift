@@ -53,7 +53,8 @@ struct SenkoToolStrip: View {
                     .overlay(alignment: .trailing) { hairline.frame(width: SenkoBorder.regular) }
             case .rail:
                 SenkoToolStripColumn(items: items, action: action, axis: axis, width: StudioShellMetrics.landscapeRail)
-                    .overlay(alignment: .leading) { hairline.frame(width: SenkoBorder.regular) }
+                    // Its surface runs on under the home indicator, so its rule does.
+                    .overlay(alignment: .leading) { hairline.frame(width: SenkoBorder.regular).ignoresSafeArea(.container, edges: .bottom) }
             }
         }
         .background(SenkoColor.surface)
