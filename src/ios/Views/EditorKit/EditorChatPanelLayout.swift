@@ -91,9 +91,10 @@ enum EditorChatSheetMetrics {
         min(collapsedHeight, room)...room
     }
 
-    /// The sheet's drawn height for a drag that has lifted it to `lifted`.
-    static func draggedHeight(_ lifted: CGFloat, collapsedHeight: CGFloat, room: CGFloat) -> CGFloat {
-        max(0, SenkoSettle.resisted(lifted, in: dragRange(collapsedHeight: collapsedHeight, room: room)))
+    /// The sheet's drawn height for a drag that has lifted it to `lifted`. Never taller than `most`, its container above
+    /// the keyboard: it grows into a top inset, and not at all where there is none, so it never covers a bar above it.
+    static func draggedHeight(_ lifted: CGFloat, collapsedHeight: CGFloat, room: CGFloat, most: CGFloat) -> CGFloat {
+        max(0, min(most, SenkoSettle.resisted(lifted, in: dragRange(collapsedHeight: collapsedHeight, room: room))))
     }
 
     /// The part of the sheet above the keyboard. The sheet rides up with the keyboard, so it is its detent height cut to
