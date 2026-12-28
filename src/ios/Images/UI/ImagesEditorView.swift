@@ -496,10 +496,10 @@ struct ImagesEditorView: View {
 
     @ViewBuilder private var railTools: some View {
         Button { Task { model.agentNotice = false; await model.apply(.undo) } } label: { SenkoCircleLabel(symbol: "arrow.uturn.backward") }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             .accessibilityLabel("Undo").accessibilityIdentifier("images.undo").disabled(!model.canUndoNow || model.busy)
         Button { Task { await model.apply(.redo) } } label: { SenkoCircleLabel(symbol: "arrow.uturn.forward") }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             .accessibilityLabel("Redo").accessibilityIdentifier("images.redo").disabled(!model.canRedoNow || model.busy)
         Menu { shareFormats } label: { SenkoCircleLabel(symbol: "square.and.arrow.up") }
             .menuStyle(.button).buttonStyle(.plain)

@@ -205,7 +205,7 @@ struct OfficeDocumentsView: View {
 
     /// An X like Voice, Camera and Files: every screen Home opens closes the same way.
     private var closeButton: some View {
-        Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }.buttonStyle(.plain)
+        Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }.buttonStyle(.senkoCircle)
             .accessibilityLabel("Close")
             .accessibilityIdentifier("office.documents.close")
             #if targetEnvironment(macCatalyst)

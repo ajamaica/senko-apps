@@ -98,6 +98,42 @@ final class OfficeDocumentMenuTests: XCTestCase {
         XCTAssertEqual(reads, open, "closed again")
     }
 
+    /// The Info row says whether it is open, and its lines are read only while it is.
+    func testInfoLinesAreReadOnlyWhileOpen() throws {
+        try exposeAccessibility()
+        var menu = OfficeDocumentMenu(rename: { _ in }, delete: {})
+        menu.info = { [(label: "Size", value: "12 KB")] }
+        let view = OfficeDocumentMenuView(document: OfficeShellDocument(app: .sheets, name: "Budget", state: "Saved"),
+                                          menu: menu, isPopover: true, dismiss: {})
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
+        window.rootViewController = UIHostingController(rootView: view)
+        window.makeKeyAndVisible()
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        settle(window)
+        let row = { try XCTUnwrap(self.element("office.menu.info", in: window)) }
+        XCTAssertEqual(try row().accessibilityValue, AppLocalized("Collapsed"))
+        XCTAssertFalse(reads("12 KB", in: window))
+
+        XCTAssertTrue(try row().accessibilityActivate())
+        settle(window)
+        XCTAssertEqual(try row().accessibilityValue, AppLocalized("Expanded"))
+        XCTAssertTrue(reads("12 KB", in: window))
+
+        XCTAssertTrue(try row().accessibilityActivate())
+        settle(window)
+        XCTAssertEqual(try row().accessibilityValue, AppLocalized("Collapsed"))
+        XCTAssertFalse(reads("12 KB", in: window))
+    }
+
+    private func reads(_ text: String, in root: NSObject) -> Bool {
+        if root.isAccessibilityElement, root.accessibilityLabel?.contains(text) == true { return true }
+        var children: [Any] = (root as? UIView)?.subviews ?? []
+        children += root.accessibilityElements ?? []
+        let count = root.accessibilityElementCount()
+        if count != NSNotFound { children += (0..<count).compactMap { root.accessibilityElement(at: $0) } }
+        return children.contains { ($0 as? NSObject).map { self.reads(text, in: $0) } == true }
+    }
+
     private final class Log { var events: [String] = [] }
 
     /// Takes the menu away when it asks to be dismissed.

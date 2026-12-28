@@ -80,7 +80,7 @@ struct CodeTerminalSlot: View {
                         .fixedSize()
                 } else {
                     Button(action: toggleProblems) { SenkoCircleLabel(symbol: symbol) }
-                        .buttonStyle(.plain).accessibilityLabel(Text("Problems"))
+                        .buttonStyle(.senkoCircle).accessibilityLabel(Text("Problems"))
                 }
             }
             .accessibilityValue(Text(verbatim: CodeDiagnosticsModel.label(problems) ?? ""))
@@ -97,7 +97,7 @@ struct CodeTerminalSlot: View {
                     .fixedSize()
             } else {
                 Button(action: openTerminal) { SenkoCircleLabel(symbol: "terminal") }
-                    .buttonStyle(.plain).accessibilityLabel(Text("Open Terminal"))
+                    .buttonStyle(.senkoCircle).accessibilityLabel(Text("Open Terminal"))
             }
         }
         .accessibilityIdentifier("code.terminal.open")

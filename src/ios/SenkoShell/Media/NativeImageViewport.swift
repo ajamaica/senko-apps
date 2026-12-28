@@ -165,8 +165,8 @@ final class NativeImageViewport: UIView, UIScrollViewDelegate, UIGestureRecogniz
             self.scroll.transform = .identity
             self.shade.alpha = 1
         }
-        if animated {
-            SenkoMotion.animate(.standard, animations: settle)
+        if animated, !UIAccessibility.isReduceMotionEnabled {
+            UIView.animate(SenkoMotion.settle, changes: settle)
         } else {
             settle()
         }

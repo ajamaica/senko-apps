@@ -67,6 +67,9 @@ Rules:
                src/ios/Office/Shell/ and the documents list in src/ios/Office/UI/): a line with .sideRailActions(,
                ToolbarItem(, ToolbarItemGroup( or SenkoToolDock(. The Office app shell draws an editor's bars; the
                bar of a dialog or sheet the editor opens takes a marker.
+  circle-press iOS, read across lines: a Button whose label holds a SenkoCircleLabel( and whose own modifiers include
+               .buttonStyle(.plain) or PlainButtonStyle(): use .senkoCircle, which presses. A marker on the style's
+               line or the label's line excuses it. A style set on a container, or a label built by a helper, is not read.
   bad-marker   an exception marker whose class is not one of EXCEPTION_CLASSES (the spec's table), whose reason is
                empty, or that does not parse; a Style composition marker that is not directly above a declaration,
                whose declaration's body uses no Senko Style component (a name starting with Senko/senko declared in a
@@ -101,7 +104,7 @@ ANDROID_MAIN = "src/android/app/src/main/"
 # Android widget providers). The App Clip stays in scope, as in the sweep.
 OUT_OF_SCOPE = NOT_IN_1_0
 RULES = ("colour", "font", "radius", "border", "declare", "raw-control", "icon-size", "shrink", "motion",
-         "office-shell", "bad-marker")
+         "office-shell", "circle-press", "bad-marker")
 SPACE_SCALE = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 32}
 
 # The named exception classes: exactly the table under "Named exception classes" in docs/design/senko-style.md (a
@@ -337,6 +340,50 @@ KT_SCALE_CALL = re.compile(r"(?<!\w)(graphicsLayer|scale)\s*([({])")
 KT_LAYER_SCALE = re.compile(r"\bscale[XY]\b")
 MOTION_TOKEN = "use a SenkoMotion token or helper"
 MOTION_PRESS = "press scale written by hand: use senkoPress"
+
+
+# A hand-built circle button (`circle-press`): each SenkoCircleLabel( belongs to the innermost Button whose call and
+# closures hold it; that button's own modifier chain (through `#if` lines) is then read for the plain style.
+SWIFT_BUTTON = re.compile(r"(?<![\w.])Button(?=\s*[({])")
+SWIFT_CIRCLE_LABEL = re.compile(r"(?<![\w.])SenkoCircleLabel\s*\(")
+SWIFT_GAP = re.compile(r"(?:\s|#(?:if|elseif|else|endif)\b[^\n]*)*")
+SWIFT_CALL_OPEN = re.compile(r"\s*([({])")
+SWIFT_NEXT_CLOSURE = re.compile(r"\s*\w+\s*:\s*\{")
+SWIFT_MODIFIER = re.compile(r"\.\w+")
+SWIFT_PLAIN_STYLE = re.compile(r"\.buttonStyle\(\s*(?:\.plain\b|PlainButtonStyle\(\))")
+
+
+def swift_call_end(text: str, at: int) -> int:
+    """The offset past a call's argument list and trailing closures, which start at `at` (past its name)."""
+    opened = SWIFT_CALL_OPEN.match(text, at)
+    if opened and opened.group(1) == "(":
+        at = bracket_end(text, opened.end()) + 1
+        opened = SWIFT_CALL_OPEN.match(text, at)
+    if opened and opened.group(1) == "{":
+        at = bracket_end(text, opened.end()) + 1
+        while closure := SWIFT_NEXT_CLOSURE.match(text, at):
+            at = bracket_end(text, closure.end()) + 1
+    return at
+
+
+def circle_press_hits(codes: list) -> list:
+    """(line, label line, reason) for each circle button styled plain; lines are 0-based."""
+    text, line_of = join_lines(codes)
+    buttons = [(m.start(), swift_call_end(text, m.end())) for m in SWIFT_BUTTON.finditer(text)]
+    hits = {}
+    for label in SWIFT_CIRCLE_LABEL.finditer(text):
+        holding = [b for b in buttons if b[0] < label.start() < b[1]]
+        if not holding:
+            continue
+        at = max(holding)[1]
+        while modifier := SWIFT_MODIFIER.match(text, SWIFT_GAP.match(text, at).end()):
+            plain = SWIFT_PLAIN_STYLE.match(text, modifier.start())
+            if plain:
+                hits[line_of(modifier.start())] = line_of(label.start())
+                break
+            at = swift_call_end(text, modifier.end())
+    return [(line, label, "a SenkoCircleLabel button styled .plain: use .buttonStyle(.senkoCircle)")
+            for line, label in sorted(hits.items())]
 
 
 def scope_end(codes: list, index: int) -> int:
@@ -769,7 +816,8 @@ def check_lines(rel: str, lines: list, swift: bool, colour_excused: bool, compon
 
     # A value read across lines is excused by a marker on its own line or on the line where its call starts.
     reach = {}  # (line, position in hits) -> the call's first line
-    for rule, across in (("icon-size", glyph_size_hits(codes, swift)), ("motion", motion_hits(codes, swift))):
+    for rule, across in (("icon-size", glyph_size_hits(codes, swift)), ("motion", motion_hits(codes, swift)),
+                         ("circle-press", circle_press_hits(codes) if swift else [])):
         for line, call_line, reason in across:
             if call_line != line:
                 reach[(line, len(hits[line]))] = call_line

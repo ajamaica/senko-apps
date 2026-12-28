@@ -210,7 +210,7 @@ private struct RichCardDetailBar<Primary: View>: ViewModifier {
             }
             .sideRailActions(sideRail) {
                 Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.senkoCircle)
                     .accessibilityLabel(AppLocalized("Done"))
                 if let summary { pinButton(summary).buttonStyle(.plain).labelStyle(SideRailCircleLabelStyle()) }
                 primary.labelStyle(SideRailCircleLabelStyle())

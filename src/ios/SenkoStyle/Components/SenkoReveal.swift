@@ -57,16 +57,19 @@ private struct RevealLayout: Layout {
 /// row that holds it states expanded or collapsed, so it is hidden from accessibility.
 struct SenkoDisclosureChevron: View {
     private let isOpen: Bool
+    private let size: CGFloat
 
-    init(isOpen: Bool) {
+    /// `size` takes a `SenkoIconSize` token.
+    init(isOpen: Bool, size: CGFloat = SenkoIconSize.control) {
         self.isOpen = isOpen
+        self.size = size
     }
 
     var body: some View {
         // Turned first and mirrored after: a forward glyph that mirrors by itself would turn to point up in
         // right-to-left.
         Image(systemName: "chevron.right") // direction: absolute (mirrored by mirroredInRightToLeft)
-            .senkoIcon(SenkoIconSize.control)
+            .senkoIcon(size)
             .foregroundStyle(SenkoColor.secondary)
             .rotationEffect(.degrees(SenkoMotion.chevronDegrees(isOpen: isOpen)))
             .senkoAnimation(isOpen ? .emphasized : SenkoMotion.Token.emphasized.exit, value: isOpen)

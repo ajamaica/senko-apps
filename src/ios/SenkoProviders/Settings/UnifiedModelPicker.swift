@@ -250,6 +250,6 @@ private struct PickerCloseButton: ViewModifier {
 
     private var closeButton: some View {
         Button { dismiss() } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain).accessibilityLabel("Done").accessibilityIdentifier("picker.done")
+            .buttonStyle(.senkoCircle).accessibilityLabel("Done").accessibilityIdentifier("picker.done")
     }
 }

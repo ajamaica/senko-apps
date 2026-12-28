@@ -171,6 +171,8 @@ private struct EditorChatPanelBody: View {
     @State private var detent: EditorChatDetent
     /// The sheet's height while a finger drags it; nil at rest.
     @State private var dragHeight: CGFloat?
+    @State private var catching = SenkoPanelCatch()
+    @GestureState private var isDragging = false
     @State private var composerHeight: CGFloat = 0
     @State private var replyLineHeight: CGFloat = Self.replyLineMinHeight
     /// The sheet's grabber and full header, and its Updated row and chip: with the composer, the parts that keep their
@@ -236,6 +238,11 @@ private struct EditorChatPanelBody: View {
                 if EditorChatEditKeyboard.dismissesOnEdit(shortOfRoom: shortOfRoom, draft: vm.inputText) { focus = false }
                 move(to: .collapsed)
             }
+            .onChange(of: placement) { _, _ in
+                // A rotation or an unfold can take the sheet away mid-drag, and then no end or cancel is reported.
+                dragHeight = nil
+                catching.end()
+            }
             .sheet(isPresented: $choosingModel) {
                 NavigationStack {
                     SessionModelPicker(sessionId: vm.sessionId) { await vm.ensureSessionReturningId() }
@@ -293,7 +300,10 @@ private struct EditorChatPanelBody: View {
             let room = max(0, container - keyboard - top)
             let rest = EditorChatSheetMetrics.visibleHeight(detent, container: container, topInset: top,
                                                             collapsedHeight: collapsed, keyboard: keyboard, halfFloor: floor)
-            let height = dragHeight.map { min(max($0, min(collapsed, room)), room) } ?? rest
+            let drawn = dragHeight.map { EditorChatSheetMetrics.draggedHeight($0, collapsedHeight: collapsed, room: room) } ?? rest
+            // Pulled shorter than collapsed, the sheet sinks past the bottom edge; its content is laid out as collapsed.
+            let least = min(collapsed, room, rest)
+            let height = max(drawn, least)
             let collapsedNow = detent == .collapsed && dragHeight == nil
             // Half can reach full (large text, small screen): Expand would do nothing there.
             let halfIsFull = EditorChatSheetMetrics.height(.half, container: container, topInset: top,
@@ -316,7 +326,8 @@ private struct EditorChatPanelBody: View {
                     }
                 }
                 .contentShape(Rectangle())
-                .gesture(drag(container: container, top: top, collapsed: collapsed, rest: rest, floor: floor))
+                .gesture(drag(container: container, top: top, collapsed: collapsed, rest: rest, floor: floor, room: room))
+                .senkoDragCancelled(isDragging: isDragging, catching: catching) { settle(to: detent) }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                     // Measured only while the header shows, so hiding it never feeds back into `shortRoom`.
                     if !collapsedNow, shortRoom == .full { headerBlockHeight = height }
@@ -343,7 +354,10 @@ private struct EditorChatPanelBody: View {
                 Color.clear.frame(height: bottom)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: height, alignment: .top)
+            .senkoPanel(at: drawn, catching: catching) { sheet, drawn in
+                sheet.frame(height: max(drawn, least), alignment: .top)
+                    .frame(height: max(drawn, 0), alignment: .top)
+            }
             .background(SenkoColor.paper)
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: SenkoRadius.lg, topTrailingRadius: SenkoRadius.lg))
             .overlay(UnevenRoundedRectangle(topLeadingRadius: SenkoRadius.lg, topTrailingRadius: SenkoRadius.lg)
@@ -564,7 +578,7 @@ private struct EditorChatPanelBody: View {
 
     private var modelButton: some View {
         Button { choosingModel = true } label: { SenkoCircleLabel(symbol: "cpu") }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             .accessibilityLabel(Text("Model"))
             .accessibilityIdentifier(id(.model))
     }
@@ -573,12 +587,12 @@ private struct EditorChatPanelBody: View {
     @ViewBuilder private var sizeButton: some View {
         if detent == .full {
             Button { move(to: .half) } label: { SenkoCircleLabel(symbol: "chevron.down") }
-                .buttonStyle(.plain)
+                .buttonStyle(.senkoCircle)
                 .accessibilityLabel(Text("Collapse"))
                 .accessibilityIdentifier(id(.collapse))
         } else {
             Button { move(to: detent == .collapsed ? .half : .full) } label: { SenkoCircleLabel(symbol: "chevron.up") }
-                .buttonStyle(.plain)
+                .buttonStyle(.senkoCircle)
                 // Its own key: the catalog's "Expand" is Office Draft's rewrite chip ("elaborate"); this one grows the panel.
                 .accessibilityLabel(Text("Expand panel"))
                 .accessibilityIdentifier(id(.expand))
@@ -589,7 +603,7 @@ private struct EditorChatPanelBody: View {
     @ViewBuilder private var closeButton: some View {
         if let onMinimize {
             Button { onMinimize() } label: { SenkoCircleLabel(symbol: "arrow.down.right.and.arrow.up.left") }
-                .buttonStyle(.plain)
+                .buttonStyle(.senkoCircle)
                 .accessibilityLabel(Text("Minimize Ask Senko"))
                 .accessibilityIdentifier(id(.minimize))
         } else {
@@ -602,7 +616,7 @@ private struct EditorChatPanelBody: View {
             session.close()
             onUserClose?()
         } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             // Not just "Close": on Duo's rail it sits by the editor's own Done.
             .accessibilityLabel(Text("Close Ask Senko"))
             .accessibilityIdentifier(id(.close))
@@ -869,15 +883,32 @@ private struct EditorChatPanelBody: View {
         }
     }
 
-    private func drag(container: CGFloat, top: CGFloat, collapsed: CGFloat, rest: CGFloat, floor: CGFloat) -> some Gesture {
+    /// `move` for a finger that let go.
+    private func settle(to target: EditorChatDetent) {
+        withAnimation(reduceMotion ? nil : SenkoMotion.settle) {
+            detent = target
+            dragHeight = nil
+        }
+    }
+
+    private func drag(container: CGFloat, top: CGFloat, collapsed: CGFloat, rest: CGFloat, floor: CGFloat,
+                      room: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 6, coordinateSpace: .global)
-            .onChanged { value in dragHeight = rest - value.translation.height }
+            .updating($isDragging) { _, dragging, _ in dragging = true }
+            .onChanged { value in
+                // The sheet moved by itself under the finger (`move`): take it over again from where it is drawn.
+                if dragHeight == nil { catching.end() }
+                catching.follow(-value.translation.height, rest: rest,
+                                in: EditorChatSheetMetrics.dragRange(collapsedHeight: collapsed, room: room)) {
+                    dragHeight = rest + $0
+                }
+            }
             .onEnded { value in
-                let lifted = rest - value.translation.height
+                let lifted = rest + catching.end() - value.translation.height
                 let target = EditorChatSheetMetrics.snap(offsetHeight: lifted, velocity: value.velocity.height,
                                                          container: container, topInset: top, collapsedHeight: collapsed,
                                                          halfFloor: floor)
-                move(to: target)
+                settle(to: target)
             }
     }
 

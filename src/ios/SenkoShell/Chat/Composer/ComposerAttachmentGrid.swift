@@ -21,6 +21,7 @@ struct InputAttachmentGridView: View {
 
     @StateObject private var drag = ChipDragState()
     @State private var preview: ComposerAttachmentPreviewItem?
+    @Environment(\.senkoReduceMotion) private var reduceMotion
 
     init(attachments: [InputAttachment], loadingVideoCount: Int = 0,
          onRemove: @escaping (InputAttachment) -> Void, onMove: ((UUID, UUID) -> Void)? = nil) {
@@ -34,6 +35,7 @@ struct InputAttachmentGridView: View {
         AttachmentTileFlow(edge: .leading, spacing: 8, lineSpacing: 8, fillsWidth: true) {
             ForEach(attachments, id: \.id) { attachment in
                 chip(attachment)
+                    .senkoRowTransition()
             }
             ForEach(0..<max(0, loadingVideoCount), id: \.self) { _ in
                 ComposerImportingVideoTile()
@@ -54,13 +56,17 @@ struct InputAttachmentGridView: View {
         case .loading:
             ComposerLoadingChip()
         case .failed:
-            ComposerFailedChip(name: attachment.fileName) { onRemove(attachment) }
+            ComposerFailedChip(name: attachment.fileName) { remove(attachment) }
         case .ready:
             reorderable(ComposerReadyChip(attachment: attachment,
                                           onTap: { preview = ComposerAttachmentPreviewItem(attachment) },
-                                          onRemove: { onRemove(attachment) }),
+                                          onRemove: { remove(attachment) }),
                         id: attachment.id)
         }
+    }
+
+    private func remove(_ attachment: InputAttachment) {
+        withSenkoRowChange(reduceMotion: reduceMotion) { onRemove(attachment) }
     }
 
     @ViewBuilder

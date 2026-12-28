@@ -209,7 +209,7 @@ struct LinuxTerminalView: View {
     /// The Device environment sheet's ✕.
     private var environmentClose: some View {
         Button { model.activeSheet = nil } label: { SenkoCircleLabel(symbol: "xmark") }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             .accessibilityLabel(Text("Close"))
     }
 
@@ -221,7 +221,7 @@ struct LinuxTerminalView: View {
 
     private var closeButton: some View {
         Button { dismiss() } label: { chromeLabel("xmark") }
-            .buttonStyle(.plain)
+            .buttonStyle(.senkoCircle)
             .accessibilityLabel(Text("Close terminal"))
     }
 }

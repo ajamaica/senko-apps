@@ -25,7 +25,7 @@ enum BootAnimation {
     /// The mark's flight to the header.
     static let dock = SenkoMotion.entrance
     /// The gap between one tile and the next.
-    static let tileStagger = 0.04
+    static let tileStagger = SenkoMotion.staggerStep
     /// The most time one frame may move the animation on.
     static let longestStep = 1.0 / 30
     /// With no word on where the launch lands by now, the animation plays.
