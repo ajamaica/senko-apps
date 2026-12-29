@@ -156,21 +156,22 @@ final class CodeCoordinatorTests: XCTestCase {
     /// The title changes at once; the folder moves when the last hold goes, with everything in it.
     func testRenamingAHeldProjectMovesItsFolderAfterTheLastClose() async throws {
         let store = store(), coordinator = makeCoordinator(store)
-        let recent = try await heldTwice(coordinator, store)
+        let recent = try await heldTwice(coordinator, store), other = try await coordinator.create(name: "other")
         try await coordinator.renameOpenProject(recent.id, to: "next")
         XCTAssertEqual(store.recent(recent.id)?.title, "next")
-        XCTAssertEqual(try folders(store), ["demo"])
+        XCTAssertEqual(try folders(store), ["demo", "other"])
         let root = await coordinator.nextRoot(recent.id)
         XCTAssertEqual(root?.lastPathComponent, "next")
         do {
-            _ = try await coordinator.create(name: "next")
+            try await coordinator.renameOpenProject(other.id, to: "next")
             XCTFail("the name is spoken for")
         } catch { XCTAssertEqual(error as? CodeFailure, .nameTaken) }
+        XCTAssertEqual(store.recent(other.id)?.title, "other")
 
         try await coordinator.close(recent.id)
-        XCTAssertEqual(try folders(store), ["demo"], "still held once")
+        XCTAssertEqual(try folders(store), ["demo", "other"], "still held once")
         try await coordinator.close(recent.id)
-        XCTAssertEqual(try folders(store), ["next"])
+        XCTAssertEqual(try folders(store), ["next", "other"])
         XCTAssertEqual(try String(contentsOf: store.library.appendingPathComponent("next/a.txt"), encoding: .utf8), "mine\n")
         let settled = try XCTUnwrap(store.recent(recent.id))
         XCTAssertNil(settled.pendingName)
