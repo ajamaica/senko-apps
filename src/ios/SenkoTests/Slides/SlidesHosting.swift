@@ -20,6 +20,12 @@ final class SlidesHosting {
 
     /// Waits (up to 10 s) for the test host's active window scene, preferring the key window's, as SheetsRibbonTests does.
     func waitForScene() async throws {
+        // UIKit loads its accessibility support a moment after the first `init` of a run asks for it; a view made sooner never
+        // gets its identifier.
+        if !Self.awake {
+            try await Task.sleep(for: .seconds(1))
+            Self.awake = true
+        }
         for attempt in 0..<100 {
             let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             scene = scenes.first { $0.activationState == .foregroundActive && $0.windows.contains(where: \.isKeyWindow) }
@@ -33,6 +39,7 @@ final class SlidesHosting {
     }
 
     private var restoreAccessibility: (() -> Void)?
+    private static var awake = false
 
     init() {
         UserDefaults.standard.set(folder, forKey: "officeDocumentsTestFolder")
