@@ -8,7 +8,7 @@ import SwiftUI
     let worker = VideosWorker()
     let playback: VideoPlayback
     var projects: [VideoProject] = []
-    var snapshot = VideoJSON.null
+    var snapshot = VideoJSON.null { didSet { followTrimRow() } }
     var commands: [VideoCommand] = []
     /// The paused still (full size, PNG) and its decoded image.
     var preview = Data() { didSet { previewImage = UIImage(data: preview) } }
@@ -75,8 +75,11 @@ import SwiftUI
     }
     /// Media's sheet or the Clip panel; wide has both in its inspector.
     var openPanel: VideoPanel? {
-        // Into wide it closes for the inspector, which has the same list.
-        didSet { if oldValue == .clip, openPanel != .clip, layoutMode != .wide { drafts.endTyping(VideoFormDrafts.clip) } }
+        didSet {
+            // Into wide it closes for the inspector, which has the same list.
+            if oldValue == .clip, openPanel != .clip, layoutMode != .wide { drafts.endTyping(VideoFormDrafts.clip) }
+            if openPanel != nil { endTrimRow() }
+        }
     }
     /// The open form's unsaved values: they outlive the views, which a fold or a rotation makes again elsewhere.
     @ObservationIgnored let drafts = VideoFormDrafts()
@@ -144,7 +147,7 @@ import SwiftUI
     var multicam = VideoJSON.null
     var conversionNotes: [String] = []
     var transcript = VideoJSON.null
-    var recordingSince: Date?
+    var recordingSince: Date? { didSet { if recordingSince != nil { endTrimRow() } } }
     private let capture = VideoVoiceCapture()
     private let speech = VideoSpeech()
     private var recordingFrame: Int64 = 0
@@ -239,6 +242,10 @@ import SwiftUI
     #endif
     /// The clip whose long-press menu is open, on the timeline or on the preview (VideoContextBar.swift).
     var clipMenu: VideoClipMenuTarget?
+    /// The trim row in the clip's context bar (VideoTrimRow.swift); nil while the bar has the clip's actions.
+    var trimRow: VideoTrimRow?
+    /// One of its steps is on its way: a held button's next one waits.
+    @ObservationIgnored var trimStepPending = false
     /// A Cut or Copy landed in this editor session: Paste is offered from then on (reset when a project opens).
     var clipboardFilled = false
     /// A preview hold was recognized for the touch now ending: its tap is not a tap (VideoContextBar.swift).
@@ -405,6 +412,12 @@ import SwiftUI
         let frame = playback.stop(); committedFrame = frame; return frame
     }
     func pausePlayback() { if let frame = stopPlayback() { commitPlayhead(frame) } }
+    /// The playhead goes to `frame`; what plays stops there.
+    func movePlayhead(to frame: Int64) {
+        if let calls = previewCalls { return calls.run([(id: "playhead.set", params: ["frame": .integer(frame)])]) }
+        _ = stopPlayback()
+        commitPlayhead(frame)
+    }
     private func commitPlayhead(_ frame: Int64) {
         let frame = max(0, min(frame, snapshot["sequence"]["durationFrames"].int - 1))
         committedFrame = frame
@@ -1446,8 +1459,12 @@ extension VideosModel {
     /// `timeline.trim` by `delta` ticks (already clamped and snapped); ripple moves the later clips with the edge.
     func timelineTrim(clip: Int64, edge: VideoEdge, delta: Int64, ripple: Bool) {
         guard delta != 0 else { return }
-        runTimeline("timeline.trim", ["clip": .integer(clip), "edge": .string(edge.rawValue), "mode": .string(ripple ? "ripple" : "regular"),
-                                      "delta": .integer(delta)])
+        let command = trimCommand(clip: clip, edge: edge, delta: delta, ripple: ripple)
+        runTimeline(command.id, command.params)
+    }
+    func trimCommand(clip: Int64, edge: VideoEdge, delta: Int64, ripple: Bool) -> (id: String, params: [String: VideoJSON]) {
+        ("timeline.trim", ["clip": .integer(clip), "edge": .string(edge.rawValue), "mode": .string(ripple ? "ripple" : "regular"),
+                           "delta": .integer(delta)])
     }
 
     /// `timeline.move` of one clip to `start` ticks on `track` (overwrite, as the hold-and-drag always did).
@@ -1624,6 +1641,7 @@ extension VideosModel {
         }
         askMinimized = false
         askOpen = true
+        endTrimRow()
     }
 
     /// The panel's Minimize: the panel goes and its chat stays attached (a running message goes on, Senko keeps holding

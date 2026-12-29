@@ -1,0 +1,162 @@
+import SwiftUI
+import UIKit
+
+/// Trim in the clip's context bar: one clip's edges, a frame at a time, with the timeline in view. No form: it holds nothing
+/// that isn't in the project, so it locks nothing, and Undo works.
+struct VideoTrimRow: Equatable {
+    let clip: Int64
+    /// The clip's length when the row opened (ticks).
+    let length: Int64
+    var edge = VideoEdge.in
+}
+
+extension VideosModel {
+    /// Opens the row on the clip's start.
+    func openTrimRow(_ ref: VideoClipRef) {
+        afterSettlingTitle { [weak self] in
+            guard let self, self.selectedClip["clip"].int == ref.clip else { return }
+            self.trimRow = VideoTrimRow(clip: ref.clip, length: ref.end - ref.start)
+            self.showTrimEdge()
+        }
+    }
+    func endTrimRow() { if trimRow != nil { trimRow = nil } }
+    /// It goes with its clip: another one selected, or none, ends it.
+    func followTrimRow() {
+        if let trimRow, selectedClip["clip"].int != trimRow.clip { self.trimRow = nil }
+    }
+    func setTrimEdge(_ edge: VideoEdge) {
+        guard trimRow != nil, trimRow?.edge != edge else { return }
+        trimRow?.edge = edge
+        showTrimEdge()
+    }
+
+    /// The monitor shows the edge: the clip's first frame, or the last one inside it.
+    private func showTrimEdge() {
+        guard let trimRow, let ref = clipRef(trimRow.clip) else { return }
+        let shown = trimFrame(trimRow.edge, start: ref.start, end: ref.end)
+        if shown != frame || isPlaying || pendingPlayhead != nil { movePlayhead(to: shown) }
+    }
+    private func trimFrame(_ edge: VideoEdge, start: Int64, end: Int64) -> Int64 { (edge == .in ? start : end - 1) / ticksPerFrame }
+
+    /// How far a step of `frames` moves the edge now (ticks); 0 at a limit.
+    private func trimStep(_ frames: Int64) -> Int64 {
+        guard let trimRow, let track = tracks.first(where: { $0["items"].array.contains { $0["clip"].int == trimRow.clip } }), !track["locked"].flag,
+              let clip = track["items"].array.first(where: { $0["clip"].int == trimRow.clip }) else { return 0 }
+        return VideoTimelineMath.trim(trimRow.edge, of: clip, on: track, by: frames * ticksPerFrame, frameTicks: ticksPerFrame, ripple: timelineRipple)
+    }
+    /// Off at a limit, while something long has the editor, and under an alert, which a hold ends at. Not for the work of a
+    /// step: that would end the hold too.
+    func canStepTrim(_ frames: Int64) -> Bool {
+        open && !askHolding && recordingSince == nil && transferLabel == nil && error == nil && trimStep(frames) != 0
+    }
+    /// Moves the edge, one undo step, and the playhead with it. One at a time: a held button's next step is the one after this
+    /// has landed.
+    func stepTrim(_ frames: Int64) {
+        guard canStepTrim(frames), !trimStepPending else { return }
+        trimStepPending = true
+        afterSettlingTitle { [weak self] in
+            Task { [weak self] in
+                while let self, self.busy, self.open, self.previewCalls == nil { try? await Task.sleep(for: .milliseconds(30)) }
+                guard let self else { return }
+                defer { self.trimStepPending = false }
+                let delta = self.trimStep(frames)
+                guard self.open, delta != 0, let row = self.trimRow, let ref = self.clipRef(row.clip) else { return }
+                // With the later clips following, the clip still starts where it did.
+                let start = row.edge == .in && !self.timelineRipple ? ref.start + delta : ref.start
+                let shown = self.trimFrame(row.edge, start: start, end: row.edge == .out ? ref.end + delta : ref.end)
+                let steps: [(id: String, params: [String: VideoJSON])] = [
+                    self.trimCommand(clip: row.clip, edge: row.edge, delta: delta, ripple: self.timelineRipple),
+                    (id: "playhead.set", params: ["frame": .integer(shown)])]
+                if let calls = self.previewCalls { return calls.run(steps) }
+                // A linked clip can stop the edge short of that.
+                await self.runAll(steps) { [weak self] in if self?.trimRow == row { self?.showTrimEdge() } }?.value
+            }
+        }
+    }
+
+    /// How much longer or shorter the clip is than when the row opened, as a timecode.
+    var trimmedText: String {
+        guard let trimRow, let ref = clipRef(trimRow.clip) else { return "" }
+        let frames = (ref.end - ref.start - trimRow.length) / ticksPerFrame
+        let time = VideoTimeline.timecode(abs(frames), fps: VideoTimeline.fps(snapshot["sequence"]), duration: snapshot["sequence"]["durationFrames"].int)
+        return (frames < 0 ? "−" : frames > 0 ? "+" : "") + time
+    }
+}
+
+/// The row: Start or End, one frame earlier and later (held, they repeat), what is trimmed so far, and Done, which is always in
+/// view. In a narrow window the time goes first, then Done's word (VoiceOver still speaks it).
+struct VideoTrimBar: View {
+    let model: VideosModel
+    let row: VideoTrimRow
+
+    var body: some View {
+        let trimmed = model.trimmedText
+        ViewThatFits(in: .horizontal) {
+            line(trimmed)
+            line(nil)
+            line(nil, word: false)
+            line(nil, word: false, squeezed: true)
+        }
+        .padding(.leading, SenkoSpace.s12).padding(.trailing, SenkoSpace.s8)
+        .frame(maxWidth: .infinity, minHeight: SenkoControl.hitArea, maxHeight: SenkoControl.hitArea)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("videos.trim")
+        .accessibilityAction(.escape) { model.endTrimRow() }
+        .onChange(of: trimmed) { _, now in UIAccessibility.post(notification: .announcement, argument: now) }
+    }
+
+    private func line(_ trimmed: String?, word: Bool = true, squeezed: Bool = false) -> some View {
+        HStack(spacing: SenkoSpace.s8) {
+            edges.fixedSize(horizontal: !squeezed, vertical: false)
+            HStack(spacing: SenkoSpace.s0) {
+                step(-1, "chevron.left", id: "earlier") // direction: absolute (timeline)
+                step(1, "chevron.right", id: "later") // direction: absolute (timeline)
+            }
+            .keepsLeftToRight()
+            if let trimmed { time(trimmed) }
+            Spacer(minLength: SenkoSpace.s0)
+            Button { model.endTrimRow() } label: {
+                if word { Label("Done", systemImage: "checkmark") } else { Label("Done", systemImage: "checkmark").labelStyle(.iconOnly) }
+            }
+            .buttonStyle(.senko(.primary, size: .compact, fullWidth: false, dense: word))
+            .fixedSize()
+            .accessibilityIdentifier("videos.trim.done")
+        }
+    }
+
+    private var edges: some View {
+        Picker(selection: Binding(get: { row.edge }, set: { model.setTrimEdge($0) })) {
+            Text("Start (edge)").tag(VideoEdge.in)
+            Text("End (edge)").tag(VideoEdge.out)
+        } label: { Text("Edge") }
+            .pickerStyle(.segmented)
+            .keepsLeftToRight()
+            .accessibilityIdentifier("videos.trim.edge")
+    }
+
+    private func step(_ frames: Int64, _ symbol: String, id: String) -> some View {
+        let label: LocalizedStringKey = switch (row.edge, frames < 0) {
+        case (.in, true): "Trim start earlier"
+        case (.in, false): "Trim start later"
+        case (.out, true): "Trim end earlier"
+        case (.out, false): "Trim end later"
+        }
+        return SenkoIconButton(symbol, label: label) { model.stepTrim(frames) }
+            .buttonRepeatBehavior(.enabled)
+            .disabled(!model.canStepTrim(frames))
+            .accessibilityIdentifier("videos.trim.\(id)")
+    }
+
+    /// With the sign's room kept, so nothing moves under a held button.
+    private func time(_ trimmed: String) -> some View {
+        Text(verbatim: "−" + trimmed.filter { $0 != "−" && $0 != "+" }).hidden()
+            .overlay(alignment: .trailing) { Text(verbatim: trimmed).foregroundStyle(SenkoColor.secondary) }
+            .senkoType(.caption).monospacedDigit().lineLimit(1).fixedSize()
+            .keepsLeftToRight()
+            .accessibilityElement()
+            .accessibilityLabel("Trim")
+            .accessibilityValue(trimmed)
+            .accessibilityIdentifier("videos.trim.value")
+    }
+}
