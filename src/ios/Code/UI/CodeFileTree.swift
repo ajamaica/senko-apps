@@ -30,7 +30,9 @@ struct CodeFileTree: View {
                                 symbol: "folder") { EmptyView() }
                     .accessibilityIdentifier("code.files.empty")
             } else {
-                list
+                // A `List` that touches the safe area's edge runs on under the side rail, where its rows would still take
+                // touches and show their swipe actions. A line's width of room keeps it beside the rail.
+                list.padding(.horizontal, SenkoBorder.regular)
             }
         }
         .background(SenkoColor.paper)
