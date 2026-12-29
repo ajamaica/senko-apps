@@ -40,18 +40,58 @@ import SwiftUI
     private(set) var editing = false
     var error: String?
     var progress: Double?
-    /// The open form (a sheet on phones, the inspector's Properties in wide). Changing it closes the old form
-    /// (`formChanged`).
+    // MARK: Forms (VideoForms.swift)
+
+    /// The open command's form, in the shell's panel, the inspector's Properties or a sheet (`formPlacement`). Changing it
+    /// closes the old form (`formChanged`).
     var selectedCommand: VideoCommand? { didSet { if oldValue?.id != selectedCommand?.id { formChanged() } } }
-    /// Editing tools are open (the sheet, or Properties in wide); a form like the commands.
-    var toolsOpen = false { didSet { if oldValue != toolsOpen { formChanged() } } }
-    /// Bumps each time the open form changes (a close or a replacement), never when a form only moves between its sheet
-    /// and the inspector or hides behind another inspector tab. What a form shows on the preview is owned by its
+    /// Editing tools are open: a form like the commands. They open at their start.
+    var toolsOpen = false {
+        didSet {
+            guard oldValue != toolsOpen else { return }
+            if !toolsOpen { toolsPage = nil }
+            formChanged()
+        }
+    }
+    /// The open page of Editing tools; one left forgets its unfinished choices.
+    var toolsPage: VideoToolsPage? {
+        didSet {
+            guard oldValue != toolsPage else { return }
+            toolsCommand = nil
+            if let oldValue {
+                drafts.endTyping(VideoFormDrafts.tools, keeping: false)
+                drafts.leave("\(VideoFormDrafts.tools)/\(oldValue.draftPrefix)")
+            }
+            drafts.report(VideoFormDrafts.tools, VideoFormState())
+        }
+    }
+    /// The command open from All editing commands, over its list.
+    var toolsCommand: VideoCommand? {
+        didSet {
+            guard oldValue?.id != toolsCommand?.id else { return }
+            formApplying = false
+            if let oldValue { drafts.leave(VideoFormDrafts.tools(oldValue) + "/") }
+        }
+    }
+    /// Media's sheet or the Clip panel; wide has both in its inspector.
+    var openPanel: VideoPanel? {
+        // Into wide it closes for the inspector, which has the same list.
+        didSet { if oldValue == .clip, openPanel != .clip, layoutMode != .wide { drafts.endTyping(VideoFormDrafts.clip) } }
+    }
+    /// The open form's unsaved values: they outlive the views, which a fold or a rotation makes again elsewhere.
+    @ObservationIgnored let drafts = VideoFormDrafts()
+    /// The open form's Apply runs: it stays until that is over, and nothing closes it by hand meanwhile.
+    var formApplying = false
+    /// Bumps each time the open form changes (a close or a replacement), never when a form only moves to another host
+    /// (a fold) or hides behind another inspector tab. What a form shows on the preview is owned by its
     /// generation (`previewShapeOwner`).
-    @ObservationIgnored private(set) var formGeneration = 0
+    @ObservationIgnored var formGeneration = 0
     /// The form generation whose mask or points the preview shows.
     @ObservationIgnored var previewShapeOwner: Int?
-    var sharing: URL?
+    /// A finished file waiting to be shared, or being shared. The open project's only.
+    var sharing: URL? { didSet { stayedToShare = false } }
+    /// `leave` kept the project open for `sharing` once: the next one closes.
+    @ObservationIgnored private var stayedToShare = false
     /// The playhead: the playback clock while playing, else the committed frame.
     var frame: Int64 {
         get { playback.isActive ? playback.clockFrame : committedFrame }
@@ -68,9 +108,16 @@ import SwiftUI
             projectGeneration &+= 1
             projectID = nil
             mediaTrackID = nil
+            // One project's file and chat never show over the next.
+            sharing = nil
+            pendingRename = nil
+            folderSize = nil
+            folderSizeRevision = nil
+            dropAsk()
             // Item and clip ids restart per project: the last one's tiles must never show in the next.
             filmstrips.removeAll()
             initialTabPending = open
+            closeForms()
             // Closed for a document chat's project (`openFromChat`): that one opens next.
             if oldValue, !open, let id = chatRequest { openProject(id) }
         }
@@ -80,8 +127,12 @@ import SwiftUI
     private(set) var projectID: UUID?
     @ObservationIgnored fileprivate var projectGeneration = 0
     /// The latest name a queued rename will apply, and the queue's task.
-    @ObservationIgnored fileprivate var pendingRename: String?
+    fileprivate(set) var pendingRename: String?
     @ObservationIgnored fileprivate var renameTask: Task<Void, Never>?
+    /// The project's size on disk as Info last read it, the revision it is of, and the project being read now.
+    fileprivate var folderSize: Int64?
+    @ObservationIgnored fileprivate var folderSizeRevision: VideoJSON?
+    @ObservationIgnored fileprivate var folderSizeReading: Int?
     var transferLabel: String?
     var transferProgress: Double?
     var cancellingTransfer = false
@@ -124,11 +175,15 @@ import SwiftUI
     var previewMaskVertex: Int?
     var previewPointValues: [String: VideoJSON] = [:]
     /// The forms' "Exact values" disclosure: collapsed until opened, then kept open for this session.
-    var exactValuesExpanded = false
+    var exactValuesExpanded = false {
+        didSet { if !exactValuesExpanded { fieldsWent() } }
+    }
     /// Titles (VideoTitleEditing.swift): the typing session, the Title panel's layer, the debounce, the title commands'
     /// queue, the pending "tap again to type" on a selected title.
     var titleEditing: VideoTitleEditing?
-    var titlePanelTarget: VideoTitleTarget?
+    var titlePanelTarget: VideoTitleTarget? {
+        didSet { if oldValue != titlePanelTarget { drafts.endTyping(Self.titlePanelCommand.id) } }
+    }
     @ObservationIgnored var titleDebounceTask: Task<Void, Never>?
     @ObservationIgnored var titleQueue: Task<Void, Never>?
     @ObservationIgnored var previewEditTask: Task<Void, Never>?
@@ -140,7 +195,9 @@ import SwiftUI
     /// A Title panel change waiting for its debounce (a color pick); `settleTitle` writes it at once.
     @ObservationIgnored var titlePendingWrite: (target: VideoTitleTarget, key: String, value: VideoJSON, task: Task<Void, Never>)?
     /// The Transition panel's transition, by where it sits (a type change re-applies it under a new id).
-    var transitionPanelTarget: VideoTransitionTarget?
+    var transitionPanelTarget: VideoTransitionTarget? {
+        didSet { if oldValue != transitionPanelTarget { drafts.endTyping(Self.transitionPanelCommand.id) } }
+    }
     /// Destination chosen in Media or by a timeline lane; nil lets the media type choose.
     var mediaTrackID: Int64?
     /// The timeline's ripple toggle: trims move the later clips. Per editor session (reset when a project opens), not saved.
@@ -154,11 +211,18 @@ import SwiftUI
     /// Bumped when the model moves the zoom and leading frame itself (the zoom keys): the timeline scrolls to them.
     var timelineScrollRequest = 0
     /// The arrangement the editor last laid out (VideosLayout.mode): mode-dependent menus and shortcuts read it.
-    var layoutMode: VideosLayoutMode = .compact
+    var layoutMode: VideosLayoutMode = .compact {
+        // The inspector's Clip list has no panel to go to.
+        didSet { if oldValue == .wide, layoutMode != .wide, openPanel != .clip { drafts.endTyping(VideoFormDrafts.clip) } }
+    }
     /// The wide inspector's tab; kept while the layout switches. A project opens on `VideoInspectorRules.initialTab`
     /// (`applyInitialInspectorTab`); the tab chosen after that is remembered per project for this session.
     var inspectorTab: VideoInspectorTab = .properties {
-        didSet { if let projectID, !applyingInitialTab { savedInspectorTabs[projectID] = inspectorTab } }
+        didSet {
+            if let projectID, !applyingInitialTab { savedInspectorTabs[projectID] = inspectorTab }
+            // Its Properties has the open form, or the Clip list.
+            if layoutMode == .wide, oldValue == .properties, inspectorTab != .properties { fieldsWent() }
+        }
     }
     @ObservationIgnored private var savedInspectorTabs: [UUID: VideoInspectorTab] = [:]
     @ObservationIgnored private var applyingInitialTab = false
@@ -169,6 +233,9 @@ import SwiftUI
     /// whatever its size, so a test can leave wide mid-edit without a relaunch. `-videosUITestForceCompact YES` starts
     /// compact, so a test can enter wide the same way.
     var debugForceCompact = UserDefaults.standard.bool(forKey: "videosUITestForceCompact")
+    /// `-videosUITestResizeToggle YES`: `videos.debug.resize` lays the editor out at most 400 points tall and back (a
+    /// window resize without a relaunch: compact ↔ landscape on a phone), so a UI test can change the mode mid-edit.
+    var debugShortWindow = false
     #endif
     /// The clip whose long-press menu is open, on the timeline or on the preview (VideoContextBar.swift).
     var clipMenu: VideoClipMenuTarget?
@@ -232,6 +299,10 @@ import SwiftUI
     private var sharedRequests = 0
     /// A project asked for from outside the library is on its way: the chat's, or a shared video's.
     var opening: Bool { chatRequest != nil || sharedRequests > 0 }
+    /// How long `waitUntilIdle` waits for running work (tests shorten it).
+    @ObservationIgnored var idleWaitBound: Duration = .seconds(10)
+    /// Close was tapped: a second tap waits for the first.
+    @ObservationIgnored private var leaving = false
     /// Done is waiting for Ask Senko to stop and let go (a second tap doesn't start another wait).
     @ObservationIgnored private var closingAsk = false
     /// An Ask Senko host holds the editor, from Senko's first change in a message until the message ends: `busy` stays
@@ -284,7 +355,7 @@ import SwiftUI
     /// the project; moving the playhead, selecting, reading, exporting and refreshing do not.
     @discardableResult
     func perform(stopsPlayback: Bool = true, edits: Bool = false, onSuccess: (@MainActor () -> Void)? = nil, _ action: @escaping @MainActor () async throws -> Void) -> Task<Void, Never>? {
-        guard !editsRefused else { workSettled &+= 1; return nil }
+        guard !editsRefused else { workSettled &+= 1; formApplying = false; return nil }
         let playbackFrame = stopsPlayback ? stopPlayback() : nil
         busy = true
         editing = edits
@@ -302,7 +373,7 @@ import SwiftUI
     }
     /// Work is over: the model is free again, and a playhead commit or an outside change that waited for it goes out.
     private func finishWork() {
-        busy = false; editing = false
+        busy = false; editing = false; formApplying = false
         workSettled &+= 1
         if let frame = pendingPlayhead { pendingPlayhead = nil; commitPlayhead(frame) }
         else if externalChanges { externalChanges = false; syncFromEngine() }
@@ -540,7 +611,7 @@ import SwiftUI
         inspectorTab = VideoInspectorRules.initialTab(hasClips: hasClips, saved: projectID.flatMap { savedInspectorTabs[$0] })
         applyingInitialTab = false
     }
-    /// Done: the open form (a sheet over the editor) closes with the project.
+    /// Done: the open form closes with the project.
     func close() {
         // The clip menu's Ask Senko still on its way never opens over the next project.
         pendingAskOpen?.cancel()
@@ -563,9 +634,45 @@ import SwiftUI
         }
         dropAsk()
         // A title being typed keeps its text: it is sent, then the project closes.
-        // So does a Title panel change still waiting (a color pick).
-        if titleEditing != nil || titlePendingWrite != nil, settleTitle() { selectedCommand = nil; afterTitleCommands { [weak self] in self?.close() }; return }
-        selectedCommand = nil; discardRecording(); endSampling(); resetPreview(); _ = stopPlayback(); pendingPlayhead = nil; previewKey = nil; readyRanges = []; dismissSenkoUpdate(); saveFailed = false; perform { try await self.worker.close(); self.open = false; self.projects = try await self.worker.list() } }
+        // So does a Title panel change still waiting (a color pick), and a number still being typed in a tool.
+        let typed = Self.writesAtOnce.contains(where: drafts.isTyping)
+        if typed { closeForms() }
+        if typed || titleEditing != nil || titlePendingWrite != nil, settleTitle() { selectedCommand = nil; afterTitleCommands { [weak self] in self?.close() }; return }
+        closeForms(); discardRecording(); endSampling(); resetPreview(); _ = stopPlayback(); pendingPlayhead = nil; previewKey = nil; readyRanges = []; dismissSenkoUpdate(); saveFailed = false; perform { try await self.worker.close(); self.open = false; self.projects = try await self.worker.list() } }
+    /// Close as the shell's ✕ and "Open in new window" ask for it: after the work running now, but not after Ask Senko's,
+    /// which `close()` stops. False: the project is still open, and `error` says why, or there is a file to share first (the
+    /// person asked for it, and it is the open project's).
+    @discardableResult func leave() async -> Bool {
+        guard open, !leaving, recordingSince == nil else { return false }
+        leaving = true
+        defer { leaving = false }
+        if !askHolding { await waitUntilIdle() }
+        guard askHolding || !busy else { sayStillWorking(); return false }
+        if sharing != nil, !stayedToShare {
+            stayedToShare = true
+            // A form's sheet would cover it.
+            if formPlacement == .sheet { closeForms() }
+            return false
+        }
+        let project = projectGeneration
+        close()
+        // Ask Senko's stop, a typed title and the close itself, each in its turn.
+        let end = ContinuousClock.now + askStopBound + idleWaitBound
+        while projectGeneration == project, closingAsk || busy || titleQueue != nil, ContinuousClock.now < end {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        if projectGeneration == project, error == nil { sayStillWorking() }
+        return projectGeneration != project
+    }
+    /// Until the work running now, a rename waiting for it and the title commands on their way have landed; no longer than
+    /// `idleWaitBound`.
+    func waitUntilIdle() async {
+        let end = ContinuousClock.now + idleWaitBound
+        while busy || renameTask != nil || titleQueue != nil, ContinuousClock.now < end, !Task.isCancelled {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+    func sayStillWorking() { error = AppLocalized("Videos is still working. Try again in a moment.") }
     func setGPU(_ enabled: Bool) { perform {
         if enabled {
             let result = try await self.worker.host(["op": .string("gpu")])
@@ -724,7 +831,8 @@ import SwiftUI
     /// as one all-or-nothing `batch`, one History step "Edit <effect>" (the engine's English name, which History shows
     /// translated through history-labels.json's "Edit " pattern; adding the effect is "Apply <effect>"), so one Undo takes them all back. Colors go as "#rrggbb";
     /// animatable ones become keyframes at the playhead when `keyframe`. Nothing changed: nothing is sent and `onSuccess`
-    /// runs. A failure applies nothing, shows the error and leaves the form open. The task is nil when nothing started
+    /// runs. A failure applies nothing, shows the error and leaves the form open, and so does a value the effect has no
+    /// parameter for (the effect that had it went). The task is nil when nothing started
     /// at once (no change, or a title being typed lands first).
     /// One command per parameter: the batch takes at most 100 (`VideosAsk.batchCap`), far more than any effect has.
     @discardableResult
@@ -741,6 +849,10 @@ import SwiftUI
             if info["type"].text == "color" { value = .string(VideoColor.hex(VideoColor.color(rgba: value.array))) }
             return (id: "effects.setParam", params: ["clip": selectedClip["clip"], "effect": .integer(Int64(index)), "param": .string(param), "value": value,
                                                      "keyframe": .bool(keyframe && info["animatable"].flag), "time": time])
+        }
+        guard steps.count == values.count else {
+            error = AppLocalized("That did not work. Try again.")
+            return nil
         }
         guard !steps.isEmpty else { onSuccess?(); return nil }
         let name = definition["name"].text
@@ -1045,8 +1157,13 @@ import SwiftUI
 
 // MARK: - Editor chrome (V2): title row, rename, Share, "Updated by Senko"
 extension VideosModel {
-    /// The open project's name (the title row and the rename sheet).
+    /// The open project's name, as it is in the project.
     var projectTitle: String { snapshot["project"]["name"].text }
+    /// The name to show: the new one at once, while its rename waits (for a voice-over, or other work) and runs.
+    var shownTitle: String {
+        let title = pendingRename ?? projectTitle
+        return title.isEmpty ? AppLocalized("Untitled Video") : title
+    }
 
     /// Renames the open project (host op `rename`, an undoable edit). Blank names keep the title; long ones are cut to
     /// 80 characters (`VideosChrome.validTitle`, never inside an emoji); the same name makes no call. Picture-neutral:
@@ -1076,25 +1193,36 @@ extension VideosModel {
                     }
                     try await self.update()
                 }) else { continue }
-                if self.pendingRename == wanted { self.pendingRename = nil }
                 await work.value
+                if self.pendingRename == wanted { self.pendingRename = nil }
             }
         }
         renameTask = task
         await task.value
     }
 
+    /// The project's size on disk for Info: nil until it has been read, then the last one while a changed project is read
+    /// again. Its folder is listed off the main thread, once per revision, and only when Info asks.
+    func projectSize() -> Int64? {
+        guard let id = projectID else { return nil }
+        let revision = snapshot["revision"], generation = projectGeneration
+        if folderSizeRevision != revision, folderSizeReading != generation {
+            folderSizeRevision = revision
+            folderSizeReading = generation
+            Task {
+                let size = await Task.detached { (try? VideosWorker.directory()).map { VideosWorker.size(of: $0.appendingPathComponent(id.uuidString)) } }.value
+                guard projectGeneration == generation else { return }
+                folderSizeReading = nil
+                folderSize = size
+            }
+        }
+        return folderSize
+    }
+
     /// The title row's save state: the engine saves after every edit, so it is saved unless work that changes the project
     /// is running (not a playhead move or a selection), the project is dirty, or the last edit failed to save.
     var saveState: (busy: Bool, saved: Bool, failed: Bool) {
         (busy: editing, saved: !snapshot["project"]["dirty"].flag, failed: saveFailed)
-    }
-
-    /// `0:12 · 1920 × 1080 · 30 fps`.
-    var titleDetail: String {
-        let settings = snapshot["sequence"]["settings"]
-        return VideosChrome.titleDetail(frames: snapshot["sequence"]["durationFrames"].int, rateNum: settings["frame_rate"]["num"].int,
-                                        rateDen: settings["frame_rate"]["den"].int, width: settings["width"].int, height: settings["height"].int)
     }
 
     /// The Share menu's entries, in order.
@@ -1125,6 +1253,17 @@ extension VideosModel {
         }
     }
 
+    /// Copy: the open project as it is now, saved, with its media, as "‹title› copy". This one stays open.
+    @discardableResult
+    func duplicateProject() -> Task<Void, Never>? {
+        let name = VideosChrome.copyTitle(projectTitle.isEmpty ? AppLocalized("Untitled Video") : projectTitle)
+        return perform {
+            self.snapshot = try await self.worker.duplicateOpen(name: name)
+            try await self.update()
+            SenkoPassingNote.show(String(format: AppLocalized("Saved a copy: %@"), name), systemImage: "plus.square.on.square")
+        }
+    }
+
     /// "Updated by Senko" for the project as it is now; `run`: the agent steps it reports (nil: its Undo is one step).
     func showSenkoUpdate(run: VideoSenkoRun? = nil) {
         senkoRevision = snapshot["revision"]
@@ -1150,6 +1289,7 @@ extension VideosModel {
         // A title being typed is the person's own edit, newer than the agent's: it is sent first, and the guard below
         // then leaves the agent's change alone.
         if titleEditing != nil || titlePendingWrite != nil, settleTitle() { afterTitleCommands { [weak self] in self?.undoSenkoUpdate() }; return }
+        guard !formChangeWaits else { return }
         guard senkoUpdate, snapshot["revision"] == senkoRevision else { dismissSenkoUpdate(); return }
         let undo = senkoRun?.undo(at: .init(snapshot)) ?? .undoLast
         switch undo {
@@ -1336,23 +1476,28 @@ extension VideosModel {
 
     /// The duration slider, on release: `sequence.setTransition {frames}` (one step).
     func setTransitionFrames(_ transition: Int64, frames: Int64) {
-        runTimeline("sequence.setTransition", ["transition": .integer(transition), "frames": .integer(frames)])
+        writeSetting("sequence.setTransition", ["transition": .integer(transition), "frames": .integer(frames)])
     }
 
     /// A type tap. `sequence.setTransition` keeps the type (it edits settings, Reverse and the span), so the edge is
     /// re-applied with the new type and the transition's current length: FilmCraft replaces the one at that cut in the
-    /// same step (`edit::add_transition`). The new one is centred on the cut, as an applied transition is.
+    /// same step (`edit::add_transition`). The new one is centred on the cut, as an applied transition is. A length still being
+    /// typed is written first, to the one it was typed for, and the new one takes it.
     func setTransitionType(_ target: VideoTransitionTarget, effect: String) {
-        guard let current = transition(target), current["effect"].text != effect, let anchor = target.to ?? target.from else { return }
+        guard let shown = transition(target), shown["effect"].text != effect, let anchor = target.to ?? target.from else { return }
         let edge: VideoEdge = target.to != nil ? .in : .out
-        let frames = max(1, current["duration"].int / max(1, ticksPerFrame))
-        runTimeline("sequence.applyVideoTransition", ["clip": .integer(anchor), "edge": .string(edge.rawValue), "effect": .string(effect),
-                                                      "frames": .integer(frames), "reverse": .bool(current["reverse"].flag)])
+        drafts.endTyping(Self.transitionPanelCommand.id)
+        afterSettlingTitle { [weak self] in
+            guard let self, let current = self.transition(target) else { return }
+            let frames = max(1, current["duration"].int / max(1, self.ticksPerFrame))
+            self.runTimeline("sequence.applyVideoTransition", ["clip": .integer(anchor), "edge": .string(edge.rawValue), "effect": .string(effect),
+                                                               "frames": .integer(frames), "reverse": .bool(current["reverse"].flag)])
+        }
     }
 
     /// Remove (the panel's error-tinted button): `sequence.removeTransition` (one step); the panel closes.
     func removeTransition(_ transition: Int64) {
-        if transitionPanelOpen { selectedCommand = nil }
+        if transitionPanelOpen { closeForm(Self.transitionPanelCommand.id) }
         transitionPanelTarget = nil
         runTimeline("sequence.removeTransition", ["transitions": .array([.integer(transition)])])
     }
@@ -1389,27 +1534,6 @@ extension VideosModel {
     func transitionMaxFrames(_ target: VideoTransitionTarget) -> Int64 {
         let lengths = [target.from, target.to].compactMap { $0 }.map { snapshotClip($0)["durationFrames"].int }
         return min(Self.transitionMaxFrames, lengths.min() ?? Self.transitionMaxFrames)
-    }
-}
-
-extension VideosModel {
-    /// The open form changed: the one that closed ends what it had going, at once and whichever host showed it: the
-    /// eyedropper, a Title panel typing session (and a change waiting for its debounce), and its mask or points on the
-    /// preview (only its own: a shape the next form shows is never touched).
-    func formChanged() {
-        let closed = formGeneration
-        formGeneration += 1
-        endSampling()
-        if titleEditing?.inline == false { endTitleEditing() }
-        flushTitleWrite()
-        endPreviewShape(owner: closed)
-    }
-
-    /// Whether a form host is the one the editor shows now: the inspector's Properties in wide (`inline`), the sheet
-    /// otherwise. A view leaving a host that is no longer live moved (a layout change) or hid (another tab); one leaving
-    /// the live host really went.
-    func formHostIsLive(inline: Bool) -> Bool {
-        inline ? layoutMode == .wide && inspectorTab == .properties : layoutMode != .wide
     }
 }
 
@@ -1457,8 +1581,7 @@ extension VideosModel {
     /// a preview gesture, a ruler drag, the eyedropper and a clip menu are dropped.
     func prepareForAsk() async {
         await settleTitleForAsk()
-        selectedCommand = nil
-        toolsOpen = false
+        closeForms()
         // Closing a form may write its title change still waiting.
         await settleTitleForAsk()
         cancelPreviewGesture()

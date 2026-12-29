@@ -255,6 +255,13 @@ extension VideosModel {
         }
     }
 
+    /// A tool's setting, written when its control is let go or its tool closes. It takes its turn among the title commands, so
+    /// what is asked for right after it (another tool's edit, Ask Senko, Close) waits for it.
+    func writeSetting(_ id: String, _ params: [String: VideoJSON]) {
+        settleTitle()
+        sendTitleSteps([(id: id, params: params)])
+    }
+
     /// The title queue: `work` runs after the work queued before it, once the model is free (and the project still open,
     /// unless `whenClosed`). `run` marks the model busy at once, so the next item waits for this one's refresh.
     private func enqueueTitle(whenClosed: Bool = false, _ work: @escaping @MainActor () -> Void) {

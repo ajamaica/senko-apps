@@ -134,18 +134,28 @@ struct ShellMenuView: View {
                     SenkoActionTile("Share", symbol: "square.and.arrow.up", id: "\(ids.menu).share") {
                         if let share = menu.share { run(share) }
                     }
-                case .export: exportTile
+                    .accessibilityHint(shareNote)
+                    .disabled(menu.tilesOff.contains(.share))
+                case .export: exportTile.disabled(menu.tilesOff.contains(.export))
                 case .print:
                     SenkoActionTile("Print", symbol: "printer", id: "\(ids.menu).print") {
                         if let print = menu.print { run(print) }
                     }
+                    .disabled(menu.tilesOff.contains(.print))
                 case .copy:
                     SenkoActionTile("Copy", symbol: "plus.square.on.square", id: "\(ids.menu).copy") {
                         if let copy = menu.copy { run(copy) }
                     }
+                    .disabled(menu.tilesOff.contains(.copy))
                 }
             }
         }
+    }
+
+    /// Why Share is off; nothing while it is on.
+    private var shareNote: Text {
+        guard menu.tilesOff.contains(.share), let note = menu.exportNote else { return Text(verbatim: "") }
+        return Text(note)
     }
 
     /// One format exports at once; several are chosen from a menu at the tile.
@@ -155,11 +165,17 @@ struct ShellMenuView: View {
         }
         .popover(isPresented: $choosingExport) {
             SenkoPopoverMenu {
+                if let note = menu.exportNote {
+                    Text(note).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+                        .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8)
+                        .accessibilityIdentifier("\(ids.menu).export.note")
+                }
                 ForEach(menu.export) { row in
                     SenkoPopoverMenuRow(Text(row.title), symbol: row.symbol, tone: row.destructive ? .error : .ink) {
                         choosingExport = false
                         run(row.action)
                     }
+                    .disabled(!row.enabled)
                     .accessibilityIdentifier(row.id)
                 }
             }
@@ -203,7 +219,7 @@ struct ShellMenuView: View {
                                      action: about))
             }
             if let delete = menu.delete {
-                menuRow(ShellMenuRow(id: "\(ids.menu).delete", title: "Delete", symbol: "trash", destructive: true,
+                menuRow(ShellMenuRow(id: "\(ids.menu).delete", title: "Delete", symbol: "trash", destructive: true, enabled: menu.canDelete,
                                      action: { deleting = true; close(then: delete) }), closesFirst: false)
             }
         }
@@ -231,6 +247,7 @@ struct ShellMenuView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .disabled(!row.enabled)
         .accessibilityAddTraits(row.isOn == true ? .isSelected : [])
         .accessibilityIdentifier(row.id)
     }

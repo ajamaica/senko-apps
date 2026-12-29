@@ -35,10 +35,14 @@ struct ShellDocument: Equatable {
 /// The commands every editor's shell offers: close, undo, redo and Ask Senko.
 struct ShellCommands {
     var close: () -> Void
+    /// Off while closing would lose something still being made (Videos: a voice-over recording).
+    var canClose = true
     var undo: () -> Void
     var redo: () -> Void
     var canUndo: Bool
     var canRedo: Bool
+    /// Off while the app has nothing to ask about yet, or Senko couldn't work (Videos: a voice-over recording).
+    var canAsk = true
     var ask: () -> Void
     var askWorking = false
     var askOpen = false
@@ -62,6 +66,8 @@ struct ShellMenuRow: Identifiable {
     var value: String? = nil
     var isOn: Bool? = nil
     var destructive = false
+    /// Off, the row stays in its place, dimmed.
+    var enabled = true
     let action: () -> Void
 }
 

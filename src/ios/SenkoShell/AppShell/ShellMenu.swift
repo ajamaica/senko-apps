@@ -22,6 +22,8 @@ struct ShellMenu {
     var rename: (String) -> Void
     var share: (() -> Void)?
     var export: [ShellMenuRow] = []
+    /// Why Share or some of Export's rows are off: over Export's rows, and Share's hint.
+    var exportNote: LocalizedStringKey?
     var print: (() -> Void)?
     var copy: (() -> Void)?
     var zoom: ShellZoom?
@@ -35,6 +37,9 @@ struct ShellMenu {
     var preferences: (() -> Void)?
     var about: (() -> Void)?
     var delete: (() -> Void)?
+    var canDelete = true
+    /// The tiles that are off for now: they keep their place, dimmed.
+    var tilesOff: Set<Tile> = []
 
     enum Tile: Equatable { case share, export, print, copy }
     enum SectionKind: Equatable { case name, actions, view, app, document }

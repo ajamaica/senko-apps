@@ -62,6 +62,7 @@ struct ShellBar: View {
     @ViewBuilder private var askSenko: some View {
         if ask.showsPill(barWidth: width) {
             SenkoAskPill(working: commands.askWorking, action: commands.ask)
+                .disabled(!commands.canAsk)
                 .accessibilityAddTraits(commands.askOpen ? .isSelected : [])
                 .accessibilityIdentifier(ids.ask)
                 // The bar's height is fixed: the label stops growing where it still fits, as the title does.
@@ -78,9 +79,9 @@ struct ShellBar: View {
     @ViewBuilder private var close: some View {
         let button = SenkoCloseButton(action: commands.close).accessibilityIdentifier(ids.close)
         if let openInWindow {
-            button.opensInWindow(leave: openInWindow.leave, route: openInWindow.route)
+            button.opensInWindow(leave: openInWindow.leave, route: openInWindow.route).disabled(!commands.canClose)
         } else {
-            button
+            button.disabled(!commands.canClose)
         }
     }
 }
@@ -105,6 +106,7 @@ struct ShellAsk: View {
                 .foregroundStyle(SenkoColor.ember)
                 .askSenkoWorkingRing(commands.askWorking, inset: -7)
         }
+        .disabled(!commands.canAsk)
         .askSenkoWorkingValue(commands.askWorking)
         .accessibilityAddTraits(commands.askOpen ? .isSelected : [])
     }
@@ -115,10 +117,10 @@ struct ShellAsk: View {
 /// ✕ in the rail's first slot.
 struct ShellRailClose: View {
     let id: String
-    let close: () -> Void
+    let commands: ShellCommands
 
     var body: some View {
-        SenkoCloseButton(action: close).accessibilityIdentifier(id)
+        SenkoCloseButton(action: commands.close).disabled(!commands.canClose).accessibilityIdentifier(id)
     }
 }
 
@@ -145,6 +147,7 @@ struct ShellRailTools: View {
                         .foregroundStyle(SenkoColor.ember).sideRailCircle()
                 }
                 .buttonStyle(.plain)
+                .disabled(!commands.canAsk)
                 .accessibilityLabel(AppLocalized("Ask Senko"))
                 .askSenkoWorkingValue(commands.askWorking)
                 .accessibilityIdentifier(ids.ask)

@@ -297,7 +297,7 @@ final class VideoControlsTests: XCTestCase {
         let standard = VideosLayout.compactMonitorHeight(width: 402, height: 560)
         let large = VideosLayout.compactMonitorHeight(width: 402, height: 560, textScale: 1.35)
         XCTAssertLessThan(large, standard)
-        XCTAssertGreaterThanOrEqual(560 - large - VideosLayout.viewerBarHeight - 24, VideosLayout.compactTimelineMin(textScale: 1.35) - 0.01)
+        XCTAssertGreaterThanOrEqual(560 - large - VideosLayout.viewerBarHeight, VideosLayout.compactTimelineMin(textScale: 1.35) - 0.01)
     }
 
     /// Every Videos button carries an icon: a string-titled Button names a `systemImage`, and a closure-labelled one draws an
@@ -311,7 +311,7 @@ final class VideoControlsTests: XCTestCase {
         ]
         // A view that draws a picture: `Image(`, `Label(`/`Label {`, a `systemImage:`, or a picture view — not
         // `.accessibilityLabel` or `Text`.
-        let picture = try NSRegularExpression(pattern: #"(?<![.\w])(Image\(|Label\s*[({]|systemImage:|VideoProjectThumbnail\(|VideoCameraPreview\(|EditorChipLabel\(|SenkoCircleLabel\(|SenkoMark\.(?:scaled)?[iI]mage\(|VideoToolTile\()"#)
+        let picture = try NSRegularExpression(pattern: #"(?<![.\w])(Image\(|Label\s*[({]|systemImage:|VideoProjectThumbnail\(|VideoCameraPreview\(|EditorChipLabel\(|SenkoCircleLabel\(|SenkoMark\.(?:scaled)?[iI]mage\()"#)
         func drawsPicture(_ text: String) -> Bool { picture.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil }
         let files = try FileManager.default.contentsOfDirectory(at: Self.uiDirectory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "swift" }
         XCTAssertGreaterThanOrEqual(files.count, 8)

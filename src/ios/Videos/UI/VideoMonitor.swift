@@ -9,7 +9,6 @@ import SwiftUI
 /// Cancel (Esc); a tap on the picture picks its color from the paused still.
 struct VideoMonitor: View {
     let model: VideosModel
-    let height: CGFloat
     @State private var size = CGSize.zero
     /// A touch is down on the picture (the preview tool's gesture): its first change begins it.
     @State private var touching = false
@@ -24,7 +23,7 @@ struct VideoMonitor: View {
             else if !sampling, let frame = model.playback.frameImage { Image(decorative: frame, scale: 1).resizable().scaledToFit() }
             else if let still = model.previewImage { Image(uiImage: still).resizable().scaledToFit() }
             else { emptyGlyph }
-        }.frame(maxWidth: .infinity).frame(height: height)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
             // style: exception (Camera and media overlays: the picture's neutral black surround, the same in both appearances)
             .background(.black)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }

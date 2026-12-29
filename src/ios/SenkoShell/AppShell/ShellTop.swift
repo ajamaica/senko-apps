@@ -126,7 +126,7 @@ private struct ShellTop: ViewModifier {
             .background(SenkoColor.paper.ignoresSafeArea())
             .background(ShellHostReader(host: state.host, form: form, afterPanel: afterPanel))
             .toolbar(.hidden, for: .navigationBar)
-            .sideRailActions(form == .folded) { ShellRailClose(id: ids.close, close: commands.close) }
+            .sideRailActions(form == .folded) { ShellRailClose(id: ids.close, commands: commands) }
             .sideRailActions(form == .folded, topInset: ShellRail.toolsTopInset(askOpen: commands.askOpen)) {
                 ShellRailTools(tools: rail.shown, commands: commands, ids: ids)
             }

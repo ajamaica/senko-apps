@@ -262,7 +262,12 @@ actor VideosWorker {
     }
     #endif
     func close() throws {
-        if let session, let root, let latest = try? inspect() {
+        if let session, let root { Self.writeThumbnail(session, root: root) }
+        try session?.close(); session = nil; root = nil
+    }
+    /// The library's picture of the project at its playhead, named after the saved version; earlier ones go.
+    private static func writeThumbnail(_ session: VideoSession, root: URL) {
+        if let latest = try? JSONDecoder().decode(VideoJSON.self, from: session.call(3).bytes) {
             let rate = latest["sequence"]["settings"]["frame_rate"]
             let ticks = 254_016_000_000 * max(1, rate["den"].int) / max(1, rate["num"].int)
             let frame = max(0, min(latest["sequence"]["playhead"].int / max(1, ticks), latest["sequence"]["durationFrames"].int - 1))
@@ -271,6 +276,42 @@ actor VideosWorker {
                 for url in (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? [] where url.lastPathComponent.hasPrefix("thumbnail-") && url.lastPathComponent != "thumbnail-\(latest["version"].text).png" { try? FileManager.default.removeItem(at: url) }
             }
         }
-        try session?.close(); session = nil; root = nil
+    }
+
+    // MARK: Copy
+
+    /// What a copy takes of a project's folder: its file and its media (not the files made for the share sheet).
+    private static func contents(of root: URL) -> [URL] {
+        ["project.fcproj", "assets"].map { root.appendingPathComponent($0) } // l10n-ok: the project's own file names
+    }
+    /// The project's size on disk with its media, in bytes.
+    static func size(of root: URL) -> Int64 {
+        let files = contents(of: root).flatMap { url in
+            (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: [.fileSizeKey])) ?? [url]
+        }
+        return files.reduce(0) { $0 + Int64((try? $1.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+    }
+    /// Saves the open project and puts a copy of it, media included, in the library as `name`; the open project as saved.
+    /// The library sees only a whole copy: it is made in a temporary folder and moved in, so a failure (a save that failed,
+    /// no room) leaves nothing behind. `available`: the volume's free bytes (tests give theirs).
+    func duplicateOpen(name: String, available: Int64? = nil) throws -> VideoJSON {
+        guard let root else { throw VideoSession.Failure(message: AppLocalized("Open a video project first.")) }
+        let saved = try JSONDecoder().decode(VideoJSON.self, from: current().call(13).bytes)
+        let files = FileManager.default
+        let noRoom = VideoSession.Failure(message: AppLocalized("This device is out of space or refused the write. Nothing was kept."))
+        let free = available ?? (try? root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?
+            .volumeAvailableCapacityForImportantUsage.flatMap { $0 > 0 ? $0 : nil }
+        if let free, free < Self.size(of: root) { throw noRoom }
+        let temporary = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: root, create: true)
+        defer { try? files.removeItem(at: temporary) }
+        do {
+            for item in Self.contents(of: root) { try files.copyItem(at: item, to: temporary.appendingPathComponent(item.lastPathComponent)) }
+        } catch CocoaError.fileWriteOutOfSpace { throw noRoom }
+        let copy = try VideoSession(root: temporary)
+        _ = try copy.call(17, VideoJSON.object(["op": .string("rename"), "name": .string(name)]).data())
+        Self.writeThumbnail(copy, root: temporary)
+        try copy.close()
+        try files.moveItem(at: temporary, to: Self.directory().appendingPathComponent(UUID().uuidString))
+        return saved
     }
 }

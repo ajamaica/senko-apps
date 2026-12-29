@@ -6,7 +6,7 @@ import SwiftUI
 /// types like the field on the preview (one typing session, one undo step).
 struct VideoTitlePanel: View {
     let model: VideosModel
-    @VideoFormDismiss private var dismiss
+    @Environment(\.videoFormClose) private var dismiss
     @State private var fonts: [VideoJSON] = []
     @State private var size = 100.0
     @State private var seconds = 5.0
@@ -17,8 +17,7 @@ struct VideoTitlePanel: View {
     @Environment(\.videoFormDrafts) private var drafts
     /// This panel's Text field among the form's fields (`VideoFormDrafts.setFocused`).
     @State private var fieldID = UUID()
-    /// Set in the inspector: this panel's host is the inline one (`VideosModel.formHostIsLive`).
-    @Environment(\.videoFormClose) private var inlineClose
+    @Environment(\.videoFormHost) private var host
 
     /// The engine's defaults for a layer that never set them (font names, compared and sent, shown as the font menu shows
     /// any family).
@@ -29,7 +28,7 @@ struct VideoTitlePanel: View {
     private var present: Bool { target.flatMap(model.titleEffectIndex) != nil }
 
     var body: some View {
-        VideoFormScaffold(symbol: "textformat", title: "Title (text clip)") {
+        VideoFormScaffold {
             if let target, present {
                 Section {
                     textRow(target)
@@ -37,6 +36,7 @@ struct VideoTitlePanel: View {
                     VideoMenuRow(title: "Style (font)", options: styleOptions(target), selection: menu(target, "font_style", fallback: Self.engineStyle), id: "videos.panel.title.style", symbol: "bold.italic.underline")
                     VideoSliderControl(title: "Size", value: $size, range: 8...400, step: 1, unit: "px", limit: 1...2000, id: "videos.panel.title.size",
                                        onCommit: { model.setTitleProp(target, "size", .number($0)) })
+                        .environment(\.videoFormOwner, owner(target))
                     VideoColorRow(title: "Color", color: colorBinding(target, "fill_color", fallback: [1, 1, 1, 1], shown: $color), model: model,
                                   id: "videos.panel.title.color")
                     alignRow(target)
@@ -51,6 +51,7 @@ struct VideoTitlePanel: View {
                     }
                     VideoSliderControl(title: "Duration (clip)", value: $seconds, range: 0.5...30, step: 0.5, unit: "s", limit: 0.5...3_600,
                                        id: "videos.panel.title.duration", onCommit: { model.setTitleDuration(target, seconds: $0) })
+                        .environment(\.videoFormOwner, owner(target))
                 }
             }
         }
@@ -61,7 +62,7 @@ struct VideoTitlePanel: View {
         .onChange(of: model.snapshot["revision"]) { _, _ in load() }
         .onChange(of: model.titlePanelTarget) { _, _ in load() }
         // Closing the panel ends its typing session and writes a change waiting for its debounce (VideosModel.formChanged);
-        // moving between the sheet and the inspector, or another inspector tab, keeps both.
+        // moving to another host, or another inspector tab, keeps both.
     }
 
     /// Reads the layer's size and its clip's duration (after any edit, here or elsewhere); a layer that went away closes
@@ -76,6 +77,8 @@ struct VideoTitlePanel: View {
         size = value == .null ? 100 : value.double
         seconds = Double(model.snapshotClip(target.clip)["durationFrames"].int) / Double(model.nominalFPS)
     }
+
+    private func owner(_ target: VideoTitleTarget) -> String { "\(target.clip).\(target.layer)" }
 
     // MARK: Text
 
@@ -103,10 +106,10 @@ struct VideoTitlePanel: View {
                 // longer shown (a layout change moved the panel, another tab hid it) does not, and a close ends it itself
                 // (VideosModel.formChanged). Decided once this update is done (the layout has its new mode), for this
                 // session only.
-                let inline = inlineClose != nil, session = editing.session
+                let host = host, session = editing.session
                 Task { @MainActor in
                     await Task.yield(); await Task.yield()
-                    if model.formHostIsLive(inline: inline), model.titleEditing?.session == session, model.titleEditing?.inline == false {
+                    if model.formHostIsLive(host), model.titleEditing?.session == session, model.titleEditing?.inline == false {
                         model.endTitleEditing()
                     }
                 }

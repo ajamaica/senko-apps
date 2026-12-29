@@ -1348,7 +1348,8 @@ over; the Project 3 clean-up moved their call sites onto it.
 The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Code.
 
 - **Tool strip:** `SenkoToolStrip(items:axis:action:label:id:)`, in three axes: `strip` (64 tall along the bottom),
-  `column` (60 wide, 52 tiles) and `rail` (80 wide, labels may take two lines).
+  `column` (60 wide, 52 tiles) and `rail` (80 wide, labels may take two lines; its rule runs to the window's bottom
+  edge, under the home indicator).
   - Use for: the tools or modes of an app on the [Studio app shell](#studio-app-shell): icon over label on `surface`.
     Selected: the tile on `raised`, icon and label in `ink`, the icon semibold and the label in Manrope's medium form,
     its heaviest here (the column's `micro` label is always medium). Unavailable: dimmed to `secondary`. One optional
@@ -1499,7 +1500,7 @@ tool groups and one optional app action at the trailing end, in `ember`.
 | Slot | Required | Holds |
 | --- | --- | --- |
 | document | yes | app, name, save state and whether it is an error |
-| commands | yes | Close, Undo, Redo (and whether each can run), Ask Senko |
+| commands | yes | Close, Undo, Redo and Ask Senko, and whether each can run |
 | menu | yes | the Document menu's rows and actions (`ShellMenu`) |
 | canvas | yes | the page, grid or slide |
 | top strip | no | the app's bar under the document bar |
@@ -1672,6 +1673,8 @@ The Office shell calls it the document bar, the Studio shell the project bar.
 | Wide | ✕, the title (`.bar`), Undo, Redo, then the app's action if it has one. The buttons are in the bar on every wide window, Duo unfolded included. With a side rail beside the window, the rail stays empty and the same hairline as on Folded separates it from the content. No ⋯ and no Share. Ask Senko is a pill: at the end of the ribbon's tab row in the Office shell, at the trailing end of the bar in the Studio shell (the mark alone under 600 of bar). |
 
 - Close is ✕, labelled "Close", in all six apps and all layouts. There is no ✓ "Done" form.
+- Close and Ask Senko can be off (`canClose`, `canAsk`) while what is being made would be lost or Senko couldn't work:
+  while Videos records a voice-over. Off, a button is dimmed in its place in the bar, the rail and the keyboard cluster.
 - The title is one button that opens the menu. It does not rename on tap, and it has no pencil.
 - An app may give a short detail, shown between the name and the save state (Code: the Git branch).
 - The save state keeps each app's words. A save error shows in `error` in the same place.
@@ -1692,6 +1695,8 @@ are in the same order in all six apps; a section with nothing in it is left out.
    - Export offers the app's other formats.
    - Print opens the system print flow.
    - Copy makes a duplicate beside the original. The user stays in the original and sees a `SenkoPassingNote`.
+   - A tile or a row that can't run for now stays in its place, dimmed (`tilesOff`, a row's `enabled`, `canDelete`).
+     `exportNote` says why formats are off, over Export's rows and as Share's hint: "Add a clip to export a video".
 3. **View.** The app's view commands that have no place in a bar.
 4. **App section** (optional, one group, named by the app).
 5. **Document** (Office) or **Project** (Studio); the sheet's title and the title's hint say the same. Info, the app's own
@@ -1882,7 +1887,11 @@ above the tool strip. It never covers the stage, the stage bar or the rail.
 - The inspector with an on-screen keyboard up for a command's field or the Text tool's (Photos): Layers steps aside and
   Properties has the whole column until the typing ends. It comes back as it was, with a layer's name half typed still
   open. A layer's name is typed in Layers, which stays.
-- Body: the app's content for that tool, scrolling when it is taller than its room.
+- On a page the tool opened, the title is the page's and Back (`chevron.backward`) is before it.
+- Body: the app's content for that tool, scrolling when it is taller than its room. Content that is a `Form` or a
+  `List` scrolls itself (`contentScrolls`): it has the height under the header and keeps its own place, and the panel
+  takes all the room it can have. Where that is too little for the header and a row, a title on a row of its own goes and
+  VoiceOver has it; a title beside the buttons stays.
 - A command's settings are panel content too (Photos' Effects and More; Videos' Effects, Audio and Tools), with the
   live preview on the stage.
 - Room on phones. Photos: the panel takes height from the stage (Layers up to 45 % of the editor, other tools up to
@@ -1927,7 +1936,7 @@ its notice card over the monitor are Videos' own.
 | Slot | Required | Holds |
 | --- | --- | --- |
 | document | yes | app, name, short detail, save state and whether it is an error |
-| commands | yes | Close, Undo, Redo (and whether each can run), Ask Senko |
+| commands | yes | Close, Undo, Redo and Ask Senko, and whether each can run |
 | menu | yes | the Project menu's rows and actions (`ShellMenu`) |
 | form | yes | which arrangement to draw (`StudioForm`) |
 | tools | yes | the strip's items: id, title, symbol, enabled, selected, and what a tap does (open a tool, run a command or show a mode) |

@@ -42,7 +42,8 @@ struct VideoTimelineToolbar: View {
         #endif
         let empty = model.tracks.allSatisfy { $0["items"].array.isEmpty }
         return HStack(spacing: SenkoSpace.s8) {
-            mediaPill(empty: empty)
+            // The other forms have the Media tool.
+            if wide { mediaPill(empty: empty) }
             ViewThatFits(in: .horizontal) {
                 tools(fill: true)
                 ScrollView(.horizontal, showsIndicators: false) { tools(fill: false) }

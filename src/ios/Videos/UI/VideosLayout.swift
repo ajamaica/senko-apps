@@ -45,18 +45,10 @@ enum VideosLayout {
     static let sheetFloatInset: CGFloat = 8
     /// Tabletop: a sheet's one detent. A detent's height counts from the bottom safe inset, as the editor area's height
     /// does, so it is the area's height (`areaHeight`, keyboard counted in) less `flatTop` and the sheet's float inset:
-    /// the sheet's top lands on `flatTop` and never covers the preview (pinned by testTabletopFormSheetStaysBelowCrease).
+    /// the sheet's top lands on `flatTop` and never covers the preview (pinned by testTabletopSettingsSheetStaysBelowCrease).
     static func tabletopSheetHeight(areaHeight: CGFloat, flatTop: CGFloat) -> CGFloat {
         max(0, areaHeight - flatTop - sheetFloatInset)
     }
-
-    /// Tabletop: a sheet's detent while an on-screen keyboard is up. A sheet keeps its detent height and rides up over the
-    /// keyboard, so the detent gives the keyboard's height back to keep the top on the flat half, but never under
-    /// `tabletopTypingSheetMin` (the content scrolls). Android twin: `tabletopTypingPanelMax`. Pinned in layout-cases.json.
-    static func tabletopTypingSheetHeight(cap: CGFloat, keyboard: CGFloat) -> CGFloat {
-        max(tabletopTypingSheetMin, cap - keyboard)
-    }
-    static let tabletopTypingSheetMin: CGFloat = 120
 
     /// The viewer panel's bar under the picture: the playhead's timecode, the transport and the sequence's length
     /// (`VideoViewerBar`). Every formula below keeps this much for it (they kept 72 for the old transport row).
@@ -112,18 +104,14 @@ enum VideosLayout {
         return header + min(32 * s, 64) + 2 * (min(52 * s, 96) + 6) + 16
     }
 
-    /// The phone column's monitor: 40 % of the height, a 16:9 frame of the column inside its 12pt paddings, and never so
-    /// tall that the timeline loses its header, ruler and two tracks at the current text size (the viewer bar, spacing 24),
-    /// at least 120. Android twin (with its font-scale floor).
+    /// The phone column's monitor, in `height` above the tools: 40 % of it, a 16:9 frame of the width, and never so tall that
+    /// the timeline loses its header, ruler and two tracks under the viewer bar at the current text size; at least 120.
     static func compactMonitorHeight(width: CGFloat, height: CGFloat, textScale: CGFloat = 1) -> CGFloat {
-        max(120, min(height * 0.4, (width - 24) * 9 / 16, height - viewerBarHeight - 24 - compactTimelineMin(textScale: textScale)))
+        max(120, min(height * 0.4, width * 9 / 16, height - viewerBarHeight - compactTimelineMin(textScale: textScale)))
     }
 
-    /// The wide arrangement's tool column (left: 52-point tiles in a 60-point rail) and inspector (right).
+    /// The wide arrangement's tool column (left) and inspector (right).
     static let wideToolColumn: CGFloat = 60
-    static let wideToolTile: CGFloat = 52
-    /// Landscape's tool rail (trailing), whose tiles keep their labels on up to two lines.
-    static let landscapeToolRail: CGFloat = 80
     static let wideInspectorWidth: CGFloat = 320
     /// One transport button's slot in the viewer bar; its Style button's 48-point target reaches into the gaps.
     static let transportSlot: CGFloat = 44
@@ -137,36 +125,9 @@ enum VideosLayout {
     static func viewerBarShowsLength(width: CGFloat, timecode: CGFloat) -> Bool {
         width >= 2 * timecode + viewerTransportWidth + 2 * 8
     }
-    /// The wide arrangement's monitor column: the width less the tool column, the inspector and the four 12pt gaps
-    /// (window edge | tools | monitor | inspector | window edge).
+    /// The wide arrangement's monitor column: the width less the tool column and the inspector.
     static func wideMonitorColumn(width: CGFloat, inspector: CGFloat = debugWideInspectorWidth) -> CGFloat {
-        max(0, width - wideToolColumn - inspector - 4 * 12)
-    }
-
-    /// Where the floating notice card goes in a workspace `width` wide: its frame's leading offset and width, its 12pt
-    /// side paddings included, so the card covers the monitor's column only (tour item 7: never the wide media list,
-    /// the inspector, the tool column or the rail). Android twin `VideosLayout.noticeFrame`.
-    static func noticeFrame(mode: VideosLayoutMode, width: CGFloat) -> (x: CGFloat, width: CGFloat) {
-        switch mode {
-        // Tabletop: the monitor spans the upper half's width, as the phone column's does.
-        case .compact, .tabletop: (0, width)
-        // It ends where the monitor column does (12 + 0.42·w).
-        case .landscape: (0, width * 0.42 + 24)
-        // It starts where the monitor does (12 + tool column + 12) and spans its column, ending before the inspector.
-        case .wide: (12 + wideToolColumn + 12 - 12, wideMonitorColumn(width: width) + 24)
-        }
-    }
-
-    /// The floating notice's top offset in the workspace: 8pt below the monitor's top edge (the monitor sits 8pt down in
-    /// the compact column, 12pt in the others; tabletop's sits 12pt down in the upper half). Android twin
-    /// `VideosLayout.noticeTop`.
-    static func noticeTop(mode: VideosLayoutMode) -> CGFloat {
-        switch mode {
-        case .compact: 16
-        // Tabletop's monitor sits 12 down in the upright half (a scrolling flat half shows its notices inline instead).
-        case .tabletop: 20
-        case .wide, .landscape: 20
-        }
+        max(0, width - wideToolColumn - inspector)
     }
 
     /// The wide arrangement's monitor: 55 % of the height (less the viewer bar), never taller than a 16:9 frame of its
@@ -178,21 +139,6 @@ enum VideosLayout {
     /// The wide top row (the viewer panel beside the inspector): the monitor and its bar, but at least half the
     /// workspace, so the inspector has room for a form beside a narrow monitor column (an unfolded fold).
     static func wideTopHeight(monitor: CGFloat, height: CGFloat) -> CGFloat { max(monitor + viewerBarHeight, height * 0.5) }
-
-    /// What the landscape column keeps under its monitor: the viewer bar and the gaps around it (64; they kept 136 with
-    /// the old 72-point transport row).
-    static let landscapeTransportRoom: CGFloat = viewerBarHeight + 64
-
-    /// The landscape arrangement's monitor: never taller than a 16:9 frame of its `column`, and leaving the transport its
-    /// room in a workspace `height` tall; at least 80. With Ask Senko's sheet open, `askReserve` is how far the collapsed
-    /// sheet reaches over the workspace's foot: the monitor gives that up too, down to 48, so the transport stays above
-    /// the sheet and in reach (phase 4 plan, "Videos landscape").
-    static func landscapeMonitorHeight(height: CGFloat, column: CGFloat, askReserve: CGFloat) -> CGFloat {
-        max(askReserve > 0 ? landscapeAskMonitorMin : 80, min(height - landscapeTransportRoom - askReserve, column * 9 / 16))
-    }
-
-    /// The landscape monitor's least while Ask Senko's sheet takes the workspace's foot.
-    static let landscapeAskMonitorMin: CGFloat = 48
 }
 
 extension VideosLayout {

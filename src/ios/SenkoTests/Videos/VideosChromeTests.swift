@@ -108,21 +108,21 @@ final class VideosChromeTests: XCTestCase {
         XCTAssertNil(VideosLayout.crease(posture: .unavailable, windowSize: window, frameInWindow: area))
     }
 
-    /// Wide: tool column (60) | monitor column | inspector (320), with 12 around and between them.
+    /// Wide: tool column (60) | monitor column | inspector (320), flush.
     func testWideMonitorColumn() {
         XCTAssertEqual(VideosLayout.wideToolColumn, 60)
         XCTAssertEqual(VideosLayout.wideInspectorWidth, 320)
-        XCTAssertEqual(VideosLayout.wideMonitorColumn(width: 1180), 752)
+        XCTAssertEqual(VideosLayout.wideMonitorColumn(width: 1180), 800)
         XCTAssertEqual(VideosLayout.wideMonitorColumn(width: 300), 0)
     }
 
     /// The DEBUG inspector width seam (`-videosDebugWideInspectorWidth`): unset, the inspector is the shipping 320; the mask
-    /// UI test's 200 on the folded Duo's 382-point editor leaves the monitor a real 74-point column.
+    /// UI test's 200 on the folded Duo's 382-point editor leaves the monitor a real 122-point column.
     func testWideInspectorWidthSeam() {
         XCTAssertNil(UserDefaults.standard.object(forKey: "videosDebugWideInspectorWidth"))
         XCTAssertEqual(VideosLayout.debugWideInspectorWidth, 320)
-        XCTAssertEqual(VideosLayout.wideMonitorColumn(width: 382, inspector: 200), 74)
-        XCTAssertEqual(VideosLayout.wideMonitorColumn(width: 382), 0, "the shipping inspector leaves none")
+        XCTAssertEqual(VideosLayout.wideMonitorColumn(width: 382, inspector: 200), 122)
+        XCTAssertEqual(VideosLayout.wideMonitorColumn(width: 382), 2, "the shipping inspector leaves next to none")
     }
 
     /// The viewer bar keeps the sequence's length while both timecodes and the transport (140) fit with 8-point gaps;
@@ -136,91 +136,12 @@ final class VideosChromeTests: XCTestCase {
         XCTAssertFalse(VideosLayout.viewerBarShowsLength(width: 200, timecode: 60), "a narrow landscape column")
     }
 
-    /// Tour item 7: the notice card covers the monitor's column only; in wide windows it starts past the tool column and
-    /// ends where the monitor does, before the inspector (its 12pt paddings included). On a half-open fold it sits over
-    /// the monitor in the upper half. Android twin noticeFrameCoversTheMonitorColumn.
-    func testNoticeFrameCoversTheMonitorColumn() {
-        XCTAssertEqual(VideosLayout.noticeFrame(mode: .compact, width: 402).x, 0)
-        XCTAssertEqual(VideosLayout.noticeFrame(mode: .compact, width: 402).width, 402)
-        XCTAssertEqual(VideosLayout.noticeFrame(mode: .landscape, width: 800).width, 800 * 0.42 + 24, accuracy: 0.01)
-        let wide = VideosLayout.noticeFrame(mode: .wide, width: 1194)
-        XCTAssertEqual(wide.x + 12, 12 + 60 + 12, "it starts where the monitor does")
-        XCTAssertEqual(wide.x + wide.width - 12, 84 + VideosLayout.wideMonitorColumn(width: 1194), accuracy: 0.01)
-        XCTAssertEqual(wide.x + wide.width, 1194 - 12 - 320, accuracy: 0.01, "never over the inspector")
-        XCTAssertEqual(VideosLayout.noticeFrame(mode: .tabletop, width: 951).x, 0)
-        XCTAssertEqual(VideosLayout.noticeFrame(mode: .tabletop, width: 951).width, 951)
-    }
-
-    /// The notice floats 8pt below the monitor's top edge (the monitor sits 8pt down when compact, 12pt otherwise; on a
-    /// half-open fold, 12pt down in the upper half).
-    func testNoticeFloatsBelowTheMonitorTop() {
-        XCTAssertEqual(VideosLayout.noticeTop(mode: .compact), 16)
-        XCTAssertEqual(VideosLayout.noticeTop(mode: .landscape), 20)
-        XCTAssertEqual(VideosLayout.noticeTop(mode: .wide), 20)
-        XCTAssertEqual(VideosLayout.noticeTop(mode: .tabletop), 20)
-    }
-
     /// Tour item 12: the engine's "Mask (n)" reads in the app's language (English here); other names stay as they are.
     func testDefaultNames() {
         XCTAssertEqual(VideoDefaultNames.mask("Mask (3)"), "Mask (3)")
         XCTAssertEqual(VideoDefaultNames.mask("Face"), "Face")
         XCTAssertEqual(VideoDefaultNames.mask("My Mask (3)"), "My Mask (3)")
         XCTAssertEqual(VideoDefaultNames.engineNewText, "New Text")
-    }
-
-    /// Every iOS case of header-cases.json through EditorHeaderRules, with the label measured here (system font, body
-    /// semibold) as the bar draws it; the measurement must agree with the case's `labelWidth` expectation.
-    func testHeaderCases() throws {
-        let cases = try SlidesSharedCases.json("shared/videos/ui/header-cases.json").array.filter { $0["platform"].text == "ios" }
-        XCTAssertGreaterThanOrEqual(cases.count, 10)
-        func item(_ name: String) -> EditorHeaderItem? {
-            switch name { case "undo": .undo; case "redo": .redo; case "share": .share; case "more": .more; case "ask": .ask; default: nil }
-        }
-        for c in cases {
-            let name = c["name"].text, width = CGFloat(c["width"].number)
-            let all = c["items"].array.compactMap { item($0.text) }
-            XCTAssertEqual(all, VideosChrome.headerItems, name)
-            XCTAssertEqual(EditorHeaderRules.items(all, width: width), c["expectItems"].array.compactMap { item($0.text) }, name)
-            let tabled = EditorHeaderRules.doneShowsLabel(width: width, labelWidth: CGFloat(c["labelWidth"].number), itemCount: all.count)
-            XCTAssertEqual(tabled, c["expectDoneLabel"].flag, "\(name) (table label width)")
-            if c["measure"].flag {
-                let measured = EditorHeaderRules.doneLabelWidth(c["doneLabel"].text)
-                XCTAssertEqual(measured, CGFloat(c["labelWidth"].number), accuracy: 1, "\(name): measured \(measured)")
-                XCTAssertEqual(EditorHeaderRules.doneShowsLabel(width: width, labelWidth: measured, itemCount: all.count),
-                               c["expectDoneLabel"].flag, "\(name) (measured \(measured))")
-            }
-        }
-    }
-
-    /// Ask Senko in the header (V5): between Redo and Share; Redo folds first, Share stays; the wide pill shows only where
-    /// the bar has room.
-    func testAskHeaderRules() {
-        XCTAssertEqual(VideosChrome.headerItems, [.undo, .redo, .ask, .share, .more])
-        XCTAssertEqual(EditorHeaderRules.items(VideosChrome.headerItems, width: 360), [.undo, .ask, .share, .more])
-        XCTAssertEqual(EditorHeaderRules.items(VideosChrome.headerItems, width: 402), VideosChrome.headerItems)
-        XCTAssertTrue(VideosChrome.showsAskPill(wide: true, headerWidth: 1024))
-        XCTAssertFalse(VideosChrome.showsAskPill(wide: true, headerWidth: 382))
-        XCTAssertFalse(VideosChrome.showsAskPill(wide: false, headerWidth: 1024))
-    }
-
-    /// A landscape phone with Ask Senko's sheet open (phase 4 plan, "Videos landscape"): the monitor column leaves the
-    /// collapsed sheet's reach free at the foot (the monitor going down to 48 for it), so the transport under the monitor
-    /// stays above the sheet and in reach. Closed (no reserve), the monitor is as before, at least 80.
-    func testLandscapeMonitorLeavesTheCollapsedSheet() {
-        let transport = VideosLayout.viewerBarHeight
-        for height: CGFloat in [300, 322, 337, 360, 400] {
-            for reserve: CGFloat in [96, 120, 150, 189] where height - reserve >= VideosLayout.landscapeAskMonitorMin + transport {
-                let monitor = VideosLayout.landscapeMonitorHeight(height: height, column: 840 * 0.42, askReserve: reserve)
-                XCTAssertGreaterThanOrEqual(monitor, VideosLayout.landscapeAskMonitorMin)
-                XCTAssertLessThanOrEqual(monitor + transport + reserve, height + 0.01, "the transport above the sheet at \(height), reserve \(reserve)")
-            }
-        }
-        let room = VideosLayout.landscapeTransportRoom
-        XCTAssertEqual(VideosLayout.landscapeMonitorHeight(height: 390, column: 354, askReserve: 0), min(390 - room, 354 * 9 / 16))
-        XCTAssertEqual(VideosLayout.landscapeMonitorHeight(height: 300, column: 354, askReserve: 0), 300 - room)
-        XCTAssertEqual(VideosLayout.landscapeMonitorHeight(height: 180, column: 354, askReserve: 0), 80, "closed: at least 80")
-        XCTAssertEqual(VideosLayout.landscapeMonitorHeight(height: 390, column: 354, askReserve: 120), 390 - room - 120)
-        XCTAssertEqual(VideosLayout.landscapeMonitorHeight(height: 322, column: 354, askReserve: 189), 48, "open: down to 48")
     }
 
     func testRenameValidation() async throws {
@@ -295,16 +216,21 @@ final class VideosChromeTests: XCTestCase {
         XCTAssertEqual(VideoShareFormat.allCases.map(\.testID).last, "videos.share.project")
     }
 
-    func testTitleDetail() {
-        XCTAssertEqual(VideosChrome.titleDetail(frames: 360, rateNum: 30, rateDen: 1, width: 1920, height: 1080), "0:12 · 1920 × 1080 · 30 fps")
-        XCTAssertEqual(VideosChrome.titleDetail(frames: 0, rateNum: 24, rateDen: 1, width: 1080, height: 1920), "0:00 · 1080 × 1920 · 24 fps")
-        XCTAssertEqual(VideosChrome.titleDetail(frames: 111_639, rateNum: 30_000, rateDen: 1_001, width: 1280, height: 720), "1:02:05 · 1280 × 720 · 29.97 fps")
+    /// The Project menu's Length and Format: hours from an hour up, 29.97 with its decimals.
+    func testLengthAndFormat() {
+        XCTAssertEqual(VideosChrome.durationText(frames: 360, rateNum: 30, rateDen: 1), "0:12")
+        XCTAssertEqual(VideosChrome.durationText(frames: 0, rateNum: 24, rateDen: 1), "0:00")
+        XCTAssertEqual(VideosChrome.durationText(frames: 111_639, rateNum: 30_000, rateDen: 1_001), "1:02:05")
+        XCTAssertEqual(VideosChrome.formatText(width: 1920, height: 1080, rateNum: 30, rateDen: 1), "1920 × 1080 · 30 fps")
+        XCTAssertEqual(VideosChrome.formatText(width: 1280, height: 720, rateNum: 30_000, rateDen: 1_001), "1280 × 720 · 29.97 fps")
     }
 
-    func testTitleDetailFromSnapshot() async throws {
-        let model = try await openFixture()
-        // The fixture: 4 s at 24 fps, 320 × 180.
-        XCTAssertEqual(model.titleDetail, "0:04 · 320 × 180 · 24 fps")
+    /// A copy's title keeps the rename's limit, whole characters dropped before " copy".
+    func testCopyTitle() {
+        XCTAssertEqual(VideosChrome.copyTitle("Trip"), "Trip copy")
+        let long = VideosChrome.copyTitle(String(repeating: "a", count: 74) + "👨‍👩‍👧‍👦")
+        XCTAssertEqual(long, String(repeating: "a", count: 74) + " copy")
+        XCTAssertEqual(VideosChrome.validTitle(long), long)
     }
 
     func testSaveStateText() async throws {
@@ -321,13 +247,6 @@ final class VideosChromeTests: XCTestCase {
         let done = await VideoPlaybackFixture.wait(5) { !model.busy }
         XCTAssertTrue(done)
         XCTAssertEqual(model.saveState.saved, true)
-    }
-
-    func testToolTint() {
-        XCTAssertEqual(VideosChrome.toolTint(selected: true, enabled: true), SenkoColor.ember)
-        XCTAssertEqual(VideosChrome.toolTint(selected: false, enabled: true), SenkoColor.ink)
-        XCTAssertEqual(VideosChrome.toolTint(selected: false, enabled: false), SenkoColor.secondary.opacity(0.45))
-        XCTAssertNotEqual(VideosChrome.toolTint(selected: false, enabled: true), SenkoColor.ember, "tools are ink, not ember")
     }
 
     /// The agent (senko-videos) adds a 1 s matte to the open project, as the agent tool does, and posts the change.
@@ -567,15 +486,15 @@ final class VideosChromeTests: XCTestCase {
         XCTAssertEqual(model.projectTitle, "Second name")
     }
 
-    /// The phone column's monitor leaves the timeline its header, ruler and two tracks (I1; same numbers as Android).
+    /// The phone column's monitor leaves the timeline its header, ruler and two tracks (I1), flush with the window.
     func testCompactMonitorHeight() {
-        XCTAssertEqual(VideosLayout.compactMonitorHeight(width: 360, height: 520), 336 * 9 / 16, accuracy: 0.01)
-        XCTAssertEqual(VideosLayout.compactMonitorHeight(width: 500, height: 450), 450 - VideosLayout.viewerBarHeight - 24 - 212, accuracy: 0.01)
+        XCTAssertEqual(VideosLayout.compactMonitorHeight(width: 360, height: 520), 360 * 9 / 16, accuracy: 0.01)
+        XCTAssertEqual(VideosLayout.compactMonitorHeight(width: 500, height: 420), 420 - VideosLayout.viewerBarHeight - 212, accuracy: 0.01)
         XCTAssertEqual(VideosLayout.compactMonitorHeight(width: 360, height: 300), 120, accuracy: 0.01)
-        XCTAssertEqual(VideosLayout.compactMonitorHeight(width: 424, height: 2000), 400 * 9 / 16, accuracy: 0.01)
+        XCTAssertEqual(VideosLayout.compactMonitorHeight(width: 400, height: 2000), 400 * 9 / 16, accuracy: 0.01)
         for h in stride(from: 300, through: 1400, by: 50) {
             let m = VideosLayout.compactMonitorHeight(width: 375, height: CGFloat(h))
-            XCTAssertTrue(m == 120 || CGFloat(h) - m - VideosLayout.viewerBarHeight - 24 >= VideosLayout.compactTimelineMin - 0.01, "\(h)")
+            XCTAssertTrue(m == 120 || CGFloat(h) - m - VideosLayout.viewerBarHeight >= VideosLayout.compactTimelineMin - 0.01, "\(h)")
         }
     }
 
@@ -617,22 +536,18 @@ final class VideosChromeTests: XCTestCase {
         XCTAssertEqual(VideoInspectorTab.allCases.map(\.title), ["Media", "Properties", "History"])
     }
 
-    /// Wide shows tools, History, forms and the Media/Clip panels inline (no sheet); Share stays a sheet everywhere.
-    func testWideKeepsOnlyShareAsSheet() {
-        for host in [VideoInspectorRules.Host.tools, .history, .command, .panel] {
-            XCTAssertFalse(VideoInspectorRules.isSheet(host, mode: .wide), "\(host)")
-            for mode in [VideosLayoutMode.compact, .landscape, .tabletop] { XCTAssertTrue(VideoInspectorRules.isSheet(host, mode: mode), "\(host) \(mode)") }
+    /// A form is in the shell's panel in compact and tabletop, in the inspector in wide, on a sheet in landscape; the
+    /// project's settings, which aren't a tool, on a sheet wherever there is no inspector. The shell's own rule agrees.
+    func testWhereAFormGoes() {
+        for form in [nil, "effects.apply", "timeline.trim", VideosModel.titlePanelCommand.id] {
+            XCTAssertEqual(VideoInspectorRules.placement(form: form, mode: .compact), .inPlace)
+            XCTAssertEqual(VideoInspectorRules.placement(form: form, mode: .tabletop), .inPlace)
         }
-        for mode in [VideosLayoutMode.compact, .wide, .landscape, .tabletop] { XCTAssertTrue(VideoInspectorRules.isSheet(.share, mode: mode)) }
-    }
-
-    /// Properties hosts the open form first (a command form, which covers the Title and Transition panels), then the tools
-    /// list, then the selected clip, else the project's summary.
-    func testPropertiesContentOrder() {
-        XCTAssertEqual(VideoInspectorRules.properties(command: true, tools: true, clip: true), .command)
-        XCTAssertEqual(VideoInspectorRules.properties(command: false, tools: true, clip: true), .tools)
-        XCTAssertEqual(VideoInspectorRules.properties(command: false, tools: false, clip: true), .clip)
-        XCTAssertEqual(VideoInspectorRules.properties(command: false, tools: false, clip: false), .project)
+        let forms: [(VideosLayoutMode, StudioForm)] = [(.compact, .compact), (.tabletop, .tabletop(upper: 200, flatTop: 216)), (.landscape, .landscape), (.wide, .wide)]
+        for (mode, form) in forms {
+            XCTAssertEqual(VideoInspectorRules.placement(form: "effects.apply", mode: mode), StudioShellRules.panel(form: form), "\(mode)")
+            XCTAssertEqual(VideoInspectorRules.placement(form: "sequence.settings", mode: mode), mode == .wide ? .inspector : .sheet, "\(mode)")
+        }
     }
 
     /// Entering wide: an open History sheet becomes the History tab, a form or the tools the Properties tab, the Media
@@ -666,21 +581,15 @@ final class VideosChromeTests: XCTestCase {
         XCTAssertEqual(VideosLayout.wideTopHeight(monitor: 120, height: 600), 300)
     }
 
-    /// The viewer panel's 48-point bar (timecode, transport, length) replaces the 72 points every formula kept for the
-    /// transport row: where the monitor's height is linear in that allowance, it grows by exactly 24.
+    /// Every formula keeps the viewer's 48-point bar (timecode, transport, length) its room under the monitor.
     func testViewerBarHeightUsedByWideAndCompactMonitorHeights() {
         let bar = VideosLayout.viewerBarHeight
         XCTAssertEqual(bar, 48)
         // Wide: 0.55 of the height less the bar (a wide column, so the 16:9 cap does not bind).
         XCTAssertEqual(VideosLayout.wideMonitorHeight(column: 2000, height: 1000), 1000 * 0.55 - bar, accuracy: 0.01)
-        XCTAssertEqual(VideosLayout.wideMonitorHeight(column: 2000, height: 1000) - (1000 * 0.55 - 72), 24, accuracy: 0.01)
         XCTAssertEqual(VideosLayout.wideTopHeight(monitor: 500, height: 600), 500 + bar)
-        // Compact: the timeline's room binds (height - bar - 24 - timeline minimum).
-        XCTAssertEqual(VideosLayout.compactMonitorHeight(width: 500, height: 450), 450 - bar - 24 - 212, accuracy: 0.01)
-        XCTAssertEqual(VideosLayout.compactMonitorHeight(width: 500, height: 450) - (450 - 72 - 24 - 212), 24, accuracy: 0.01)
-        // Landscape: the column keeps the bar and its gaps under the monitor.
-        XCTAssertEqual(VideosLayout.landscapeTransportRoom, bar + 64)
-        XCTAssertEqual(VideosLayout.landscapeMonitorHeight(height: 300, column: 354, askReserve: 0) - (300 - 136), 24, accuracy: 0.01)
+        // Compact: the timeline's room binds (height - bar - timeline minimum).
+        XCTAssertEqual(VideosLayout.compactMonitorHeight(width: 500, height: 420), 420 - bar - 212, accuracy: 0.01)
         // Tabletop: the flat half's least room starts with the bar.
         XCTAssertEqual(VideosLayout.tabletopFlatMin, bar + 12 + 48 + 64 + 64)
     }
@@ -707,15 +616,11 @@ final class VideosChromeTests: XCTestCase {
         // area with flatTop 237 gets 289, so the sheet's top lands on flatTop (297 put it 8 higher, 331 a further 34).
         XCTAssertEqual(VideosLayout.tabletopSheetHeight(areaHeight: 534, flatTop: 237), 289)
         XCTAssertEqual(VideosLayout.tabletopSheetHeight(areaHeight: 534, flatTop: 530), 0, "never negative")
-        // A keyboard lifts a sheet by its height: the typing detent gives that back (the top stays on flatTop), never
-        // under 120 (V4 final review M4).
-        XCTAssertEqual(VideosLayout.tabletopTypingSheetHeight(cap: 289, keyboard: 100), 189)
-        XCTAssertEqual(VideosLayout.tabletopTypingSheetHeight(cap: 289, keyboard: 300), 120)
     }
 
-    /// A form's unsaved values outlive its view while the same form stays open (a mode change moves it between the sheet
-    /// and the inspector), and are dropped once another form, or none, is open. Keys are scoped by form ("<form>/<key>"),
-    /// so a new form's values written before the editor notices the change are kept.
+    /// A form's unsaved values outlive its view while the same form stays open (a mode change moves it between the panel, the
+    /// inspector and a sheet), and are dropped once another form, or none, is open. Keys are scoped by form
+    /// ("<form>/<key>").
     func testFormDraftsFollowTheOpenForm() {
         let drafts = VideoFormDrafts()
         drafts.open("clip.audioGain")
@@ -738,7 +643,7 @@ final class VideosChromeTests: XCTestCase {
 
     /// The open form owns what it shows: a close or a replacement bumps the generation and ends the closing form's mask or
     /// points at once; a shape the next form already shows is never cleared by the old one; the same form staying open
-    /// (moving between its sheet and the inspector, another tab) bumps nothing. Editing tools count as a form.
+    /// (moving to another host, another tab) bumps nothing. Editing tools count as a form.
     func testFormChangeEndsOnlyItsOwnShape() {
         let model = VideosModel()
         model.selectedCommand = VideosModel.transitionPanelCommand
@@ -759,26 +664,65 @@ final class VideosChromeTests: XCTestCase {
         model.selectedCommand = nil; model.toolsOpen = false
     }
 
-    /// Drafts: removing and dropping keys, typing kept apart and dropped with its form, and which fields have the keyboard.
+    /// Typing is kept apart and dropped with its form; until it is committed its form counts as changed. Which fields have
+    /// the keyboard.
     func testFormDraftsTypingAndFocus() {
-        let drafts = VideoFormDrafts()
-        drafts.setTyping("clip.audioGain/typing.db", "6")
-        XCTAssertEqual(drafts.typing("clip.audioGain/typing.db", as: String.self), "6")
+        let drafts = VideoFormDrafts(), key = VideoFormDrafts.typingKey("clip.audioGain", "db")
+        drafts.setTyping(key, "6")
+        XCTAssertEqual(drafts.typing(key, as: String.self), "6")
         drafts.open("clip.audioGain")
-        XCTAssertEqual(drafts.typing("clip.audioGain/typing.db", as: String.self), "6", "the same form keeps it")
+        XCTAssertEqual(drafts.typing(key, as: String.self), "6", "the same form keeps it")
+        XCTAssertTrue(drafts.isTyping("clip.audioGain"))
+        drafts.setTyping(key, nil as String?)
+        XCTAssertFalse(drafts.isTyping("clip.audioGain"))
+        drafts.setTyping(key, "7")
         drafts.open(nil)
-        XCTAssertNil(drafts.typing("clip.audioGain/typing.db", as: String.self))
+        XCTAssertNil(drafts.typing(key, as: String.self))
+        XCTAssertFalse(drafts.isTyping("clip.audioGain"))
         let field = UUID()
         XCTAssertFalse(drafts.anyFocused)
         drafts.setFocused("titlePanel.text", field, true)
         XCTAssertTrue(drafts.anyFocused)
         drafts.setFocused("titlePanel.text", field, false)
         XCTAssertFalse(drafts.anyFocused)
-        drafts.set("tools/cmd:a/params", 1); drafts.set("tools/tools.chosen", 2)
-        drafts.drop(prefix: "tools/cmd:")
-        XCTAssertNil(drafts.value(for: "tools/cmd:a/params", as: Int.self))
-        drafts.remove("tools/tools.chosen")
-        XCTAssertNil(drafts.value(for: "tools/tools.chosen", as: Int.self))
+    }
+
+    /// What a form reports to its header goes with the form, and a page or a command left in Editing tools takes its own
+    /// values along and no others.
+    func testLeavingAFormDropsItsOwnDrafts() {
+        let model = VideosModel(), drafts = model.drafts
+        let command = VideoCommand(id: "masks.add", label: "Mask", supported: true, enabled: true, reason: nil, fields: []) // l10n-ok: a test value
+        var applied = 0
+        model.selectedCommand = command
+        drafts.report("masks.add", VideoFormState(canApply: true, changed: true)) { applied += 1 }
+        XCTAssertTrue(model.formChangeWaits)
+        model.applyForm()
+        XCTAssertEqual(applied, 1)
+        model.openTools()
+        XCTAssertNil(model.selectedCommand)
+        XCTAssertEqual(drafts.state("masks.add"), VideoFormState())
+        XCTAssertNil(drafts.apply("masks.add"))
+        XCTAssertFalse(model.formChangeWaits)
+
+        drafts.set("tools/tools.forceReplacement", true)
+        model.toolsPage = .allCommands
+        drafts.set("tools/page.allCommands.search", "mask")
+        model.toolsCommand = command
+        drafts.set("tools/cmd:masks.add/params", 1)
+        drafts.report("tools/cmd:masks.add", VideoFormState(canApply: true, changed: true))
+        XCTAssertTrue(model.formChangeWaits)
+        model.cancelForm()
+        XCTAssertNil(model.toolsCommand)
+        XCTAssertNil(drafts.value(for: "tools/cmd:masks.add/params", as: Int.self))
+        XCTAssertFalse(model.formChangeWaits)
+        XCTAssertEqual(drafts.value(for: "tools/page.allCommands.search", as: String.self), "mask", "back in the list as it was")
+        model.toolsPage = nil
+        XCTAssertNil(drafts.value(for: "tools/page.allCommands.search", as: String.self))
+        XCTAssertEqual(drafts.value(for: "tools/tools.forceReplacement", as: Bool.self), true)
+        model.toolsPage = .tracking
+        model.cancelForm()
+        XCTAssertFalse(model.toolsOpen)
+        XCTAssertNil(model.toolsPage)
+        XCTAssertNil(drafts.value(for: "tools/tools.forceReplacement", as: Bool.self))
     }
 }
-

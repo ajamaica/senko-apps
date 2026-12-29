@@ -11,6 +11,10 @@ struct StudioPanel {
     let title: LocalizedStringKey
     var kind: Kind = .tool
     var room: StudioPanelRoom
+    /// The content is a Form or a List, which scrolls itself: it gets the height under the header.
+    var contentScrolls = false
+    /// On a page the tool opened: back to the page before it.
+    var back: (() -> Void)?
     /// Close for a tool, Cancel for a command.
     let close: () -> Void
 }
@@ -21,6 +25,10 @@ struct StudioPanel {
 /// at the top. When the full header would leave less body than a control row, the title and the accessory lead the
 /// scrolling content instead. That makes the accessory's view again, so what it must keep is the app's to hold; the
 /// content stays the same view. `onFit` hears the height at which nothing would scroll.
+///
+/// Content that scrolls itself (`panel.contentScrolls`) gets the height under the header and keeps its own place in it: the
+/// app says when it starts again. The title can't lead its rows, so where a title on rows of its own has no room only VoiceOver
+/// has it, and there is no height at which nothing would scroll: it takes all it can have.
 struct StudioToolPanel<Accessory: View, Content: View>: View {
     private let panel: StudioPanel
     private let height: CGFloat
@@ -29,6 +37,8 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
     private let content: Content
     /// The height of the header with the title and the accessory in it, once it is known.
     @State private var fullHeader: CGFloat = 0
+    /// The height of the header with its buttons alone.
+    @State private var buttonsHeader: CGFloat = 0
     /// The content's own height, once it is known.
     @State private var contentHeight: CGFloat?
 
@@ -43,38 +53,43 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
 
     /// The full header over the content and its foot margin, or over a control row when the content is less.
     private var fit: CGFloat? {
+        if panel.contentScrolls { return .infinity }
         guard let contentHeight, fullHeader > 0 else { return nil }
         return fullHeader + max(contentHeight + SenkoSpace.s8, SenkoControl.hitArea)
     }
 
-    private var headingScrolls: Bool { fullHeader > 0 && height - fullHeader < SenkoControl.hitArea }
+    private var headingScrolls: Bool {
+        fullHeader > 0 && height - fullHeader < SenkoControl.hitArea
+            // Over a list the title would go for good, so only where it takes height: not beside the buttons, on their row.
+            && !(panel.contentScrolls && fullHeader <= buttonsHeader + 1)
+    }
 
     var body: some View {
         VStack(spacing: SenkoSpace.s0) {
             header(headed: !headingScrolls)
-            ScrollView {
-                VStack(spacing: SenkoSpace.s0) {
-                    if headingScrolls {
-                        heading.padding(.horizontal, SenkoSpace.s16).padding(.bottom, SenkoSpace.s8)
+            if panel.contentScrolls {
+                content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else {
+                ScrollView {
+                    VStack(spacing: SenkoSpace.s0) {
+                        if headingScrolls {
+                            heading.padding(.horizontal, SenkoSpace.s16).padding(.bottom, SenkoSpace.s8)
+                        }
+                        content.frame(maxWidth: .infinity)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                     }
-                    content.frame(maxWidth: .infinity)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
                 }
+                .scrollBounceBehavior(.basedOnSize)
+                .contentMargins(.bottom, SenkoSpace.s8, for: .scrollContent)
+                // Each tool starts at its top.
+                .id(panel.id)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .contentMargins(.bottom, SenkoSpace.s8, for: .scrollContent)
-            // Each tool starts at its top.
-            .id(panel.id)
         }
         .frame(height: height, alignment: .top)
-        // The full header is measured out of sight, whether or not it is the one that shows.
-        .background(alignment: .top) {
-            header(headed: true)
-                .fixedSize(horizontal: false, vertical: true)
-                .hidden()
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeader = $0 }
-        }
-        .onChange(of: fit) { _, fit in if let fit { onFit(fit) } }
+        // Both headers are measured out of sight, whichever shows.
+        .background(alignment: .top) { measure(headed: true) { fullHeader = $0 } }
+        .background(alignment: .top) { if panel.contentScrolls { measure(headed: false) { buttonsHeader = $0 } } }
+        .onChange(of: fit, initial: true) { _, fit in if let fit { onFit(fit) } }
         .clipped()
         .contentShape(Rectangle())
         .background(SenkoColor.surface)
@@ -82,6 +97,7 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
             Rectangle().fill(SenkoColor.line).frame(height: SenkoBorder.regular).accessibilityHidden(true)
         }
         .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(panel.title), isEnabled: panel.contentScrolls && headingScrolls)
         .accessibilityIdentifier(panel.id)
         .accessibilityAction(.escape, panel.close)
         .transition(.opacity)
@@ -93,6 +109,11 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
             if headed { heading }
         }
         .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8)
+    }
+
+    private func measure(headed: Bool, _ measured: @escaping (CGFloat) -> Void) -> some View {
+        header(headed: headed).fixedSize(horizontal: false, vertical: true).hidden()
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { measured($0) }
     }
 
     /// The title and the accessory at the reading start: side by side, or the accessory under the title when they don't
@@ -111,8 +132,15 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var title: some View {
-        Text(panel.title)
+    private var title: some View { StudioPanelTitle(title: panel.title) }
+}
+
+/// A panel's title in its header.
+struct StudioPanelTitle: View {
+    let title: LocalizedStringKey
+
+    var body: some View {
+        Text(title)
             .senkoType(.headline)
             .foregroundStyle(SenkoColor.ink)
             .fixedSize(horizontal: false, vertical: true)
@@ -120,15 +148,28 @@ struct StudioToolPanel<Accessory: View, Content: View>: View {
     }
 }
 
-/// A panel's header: `heading` at the reading start, then the panel's own buttons, Close for a tool, Cancel and Apply for a
-/// command. `StudioToolPanel` has it on top; where the panel's content is in the inspector, the app puts it there. A long
-/// heading costs Cancel its word first, then Apply its own (VoiceOver still speaks them); only when two icons don't fit
+/// A panel's header: `heading` at the reading start, after Back on a page the tool opened, then the panel's own buttons,
+/// Close for a tool, Cancel and Apply for a command. `StudioToolPanel` has it on top; where the panel's content is in the
+/// inspector, the app puts it there. A long heading costs Cancel its word first, then Apply its own (VoiceOver still speaks them); only when two icons don't fit
 /// beside it are the buttons on a row of their own.
 struct StudioPanelHeader<Heading: View>: View {
     let panel: StudioPanel
     @ViewBuilder let heading: Heading
 
     var body: some View {
+        if let back = panel.back {
+            HStack(alignment: .top, spacing: SenkoSpace.s0) {
+                SenkoIconButton("chevron.backward", label: "Back", action: back).accessibilityIdentifier("studio.panel.back")
+                    // The glyph, not its target, is at the heading's margin.
+                    .padding(.leading, -SenkoSpace.s12)
+                main
+            }
+        } else {
+            main
+        }
+    }
+
+    @ViewBuilder private var main: some View {
         switch panel.kind {
         case .tool:
             SenkoPanelHeader { heading } actions: {

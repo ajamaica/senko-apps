@@ -18,70 +18,18 @@ enum VideoToolsPage: Hashable {
     var draftPrefix: String { "page.\(self)." }
 }
 
+/// Editing tools: playback, delivery, missing media, the pages and timeline interchange.
 struct VideoAdvancedTools: View {
-    @VideoFormDismiss private var dismiss
+    @Environment(\.videoFormClose) private var dismiss
     let model: VideosModel
     let importTimeline: () -> Void
     let relink: (Int64, Bool) -> Void
     /// Allow a different take, a draft: kept while the tools stay open, whichever host shows them.
     @VideoFormDraft("tools.forceReplacement") private var forceReplacement = false
-    @Environment(\.videoFormDrafts) private var drafts
-    @Environment(\.videoFormDraftSession) private var session
-    /// The pages pushed, a draft: a layout change moving Editing tools between its sheet and the inspector keeps them.
-    @VideoFormDraft("tools.path") private var path: [VideoToolsPage] = []
-    /// Set in the wide inspector (its close): Editing tools there have no navigation stack of their own (one inside the
-    /// editor's would push over the whole editor), so a page shows in place under a back bar.
-    @Environment(\.videoFormClose) private var inlineClose
-    private var pathBinding: Binding<[VideoToolsPage]> {
-        Binding(get: { path }, set: { next in
-            // Leaving All editing commands forgets the form it had pushed and that form's values.
-            if !next.contains(.allCommands) {
-                drafts?.remove("\(session)/tools.chosen")
-                drafts?.drop(prefix: "\(session)/cmd:")
-            }
-            // A page left forgets its unfinished choices: opened again, it starts fresh.
-            for page in path where !next.contains(page) { drafts?.drop(prefix: "\(session)/\(page.draftPrefix)") }
-            path = next
-        })
-    }
-    var body: some View {
-        if inlineClose != nil {
-            VStack(spacing: 0) {
-                if let page = path.last {
-                    VideoToolsBackBar(title: page.title) { pathBinding.wrappedValue.removeLast() }
-                    destination(page).frame(maxHeight: .infinity, alignment: .top)
-                } else {
-                    EditorPanelHeader(symbol: "wrench.and.screwdriver", title: "Editing tools", closable: true, closeID: "videos.tools.done") { dismiss() }
-                        .accessibilityElement(children: .contain).accessibilityIdentifier("videos.panel.header")
-                    root
-                }
-            }
-            .background(SenkoColor.paper)
-        } else {
-            NavigationStack(path: pathBinding) {
-                root.senkoNavigationTitle(Text("Editing tools"))
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button { dismiss() } label: { Label("Done", systemImage: "checkmark") }.accessibilityIdentifier("videos.tools.done")
-                        }
-                    }
-                    .navigationDestination(for: VideoToolsPage.self) { destination($0) }
-            }
-        }
-    }
-    @ViewBuilder private func destination(_ page: VideoToolsPage) -> some View {
-        switch page {
-        case .scopes: VideoScopesPanel(model: model)
-        case .keyframes: VideoKeyframePanel(model: model)
-        case .multicam: VideoMulticamPanel(model: model)
-        case .tracking: VideoTrackingPanel(model: model)
-        case .speech: VideoSpeechPanel(model: model)
-        case .allCommands: VideoTools(model: model)
-        }
-    }
-    /// A page of Editing tools: pushed on the sheet's stack, shown in place in the inspector.
+
+    /// Opens a page over the list.
     private func pageLink(_ page: VideoToolsPage, systemImage: String) -> some View {
-        Button { pathBinding.wrappedValue.append(page) } label: {
+        Button { model.toolsPage = page } label: {
             HStack {
                 Label(page.title, systemImage: systemImage).foregroundStyle(SenkoColor.ink)
                 Spacer(minLength: SenkoSpace.s8)
@@ -90,8 +38,8 @@ struct VideoAdvancedTools: View {
         }
         .accessibilityIdentifier("videos.tools.page.\(page)")
     }
-    private var root: some View {
-            List {
+    var body: some View {
+            List { Group {
                 Section("Playback") {
                     VideoToggleRow(title: "Accelerated rendering", isOn: Binding(get: { model.useGPU }, set: { model.setGPU($0) }), id: "videos.tools.gpu").disabled(model.busy)
                     VideoToggleRow(title: "Hardware decoding", isOn: Binding(get: { model.hardwareDecoding }, set: { model.setHardwareDecoding($0) }), id: "videos.tools.hwDecoding").disabled(model.busy)
@@ -136,24 +84,25 @@ struct VideoAdvancedTools: View {
                     }
                     Text("Referenced source media is relinked through Files. Conversion notes appear here after import or export.").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 }
-            }
+            }.listRowBackground(SenkoColor.surface) }
             .videoSheetPage()
     }
 }
 
-/// Inline Editing tools' page bar: Back (icon only) and the page's title.
-private struct VideoToolsBackBar: View {
-    let title: LocalizedStringKey
-    let back: () -> Void
+/// An open page of Editing tools.
+struct VideoToolsPageView: View {
+    let page: VideoToolsPage
+    let model: VideosModel
+
     var body: some View {
-        HStack(spacing: SenkoSpace.s0) {
-            SenkoIconButton("chevron.backward", label: "Back", tone: .ember, action: back)
-                .help("Back").accessibilityIdentifier("videos.tools.back")
-            Text(title).senkoType(.headline).foregroundStyle(SenkoColor.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
+        switch page {
+        case .scopes: VideoScopesPanel(model: model)
+        case .keyframes: VideoKeyframePanel(model: model)
+        case .multicam: VideoMulticamPanel(model: model)
+        case .tracking: VideoTrackingPanel(model: model)
+        case .speech: VideoSpeechPanel(model: model)
+        case .allCommands: VideoTools(model: model)
         }
-        .padding(.horizontal, SenkoSpace.s4).frame(minHeight: SenkoControl.hitArea)
-        .background(SenkoColor.paper)
     }
 }
 
@@ -170,7 +119,7 @@ struct VideoSpeechPanel: View {
             .map { VideoMenuOption($0.0, verbatim: $0.1) }
     }
     var body: some View {
-        Form {
+        Form { Group {
             Section("Voice-over") {
                 if let began = model.recordingSince {
                     TimelineView(.periodic(from: began, by: 1)) { context in Text("Recording \(Int(context.date.timeIntervalSince(began))) seconds") }
@@ -189,7 +138,7 @@ struct VideoSpeechPanel: View {
                 Text("Audio stays on this device. Speech support for the chosen language must be installed. Source audio is processed in 30-second sections.").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
                 ForEach(model.transcript["words"].array, id: \.self) { word in Text(word["text"].text) }
             }
-        }.senkoNavigationTitle(Text("Record and transcribe")).videoSheetPage()
+        }.listRowBackground(SenkoColor.surface) }.videoSheetPage()
     }
 }
 
@@ -201,7 +150,7 @@ struct VideoScopesPanel: View {
         VideoMenuOption("vectorscopeYuv", "Vectorscope (YUV)"), VideoMenuOption("vectorscopeHls", "Vectorscope (HLS)"),
     ]
     var body: some View {
-        Form {
+        Form { Group {
             VideoMenuRow(title: "Scope", options: Self.kinds, selection: $kind, id: "videos.tools.scopes.kind", symbol: "chart.bar.xaxis")
             if model.scopes == .null { Text("Reading the current frame…") }
             else {
@@ -215,7 +164,7 @@ struct VideoScopesPanel: View {
                 }
             }
             Button("Read current frame", systemImage: "arrow.clockwise") { model.readScopes() }.disabled(model.busy)
-        }.senkoNavigationTitle(Text("Color scopes")).videoSheetPage().task { model.readScopes() }
+        }.listRowBackground(SenkoColor.surface) }.videoSheetPage().task { model.readScopes() }
     }
 }
 private struct VideoScopePlot: View {
@@ -253,6 +202,8 @@ private struct VideoScopePlot: View {
 
 struct VideoKeyframePanel: View {
     let model: VideosModel
+    @Environment(\.videoFormDrafts) private var drafts
+    @Environment(\.videoFormDraftSession) private var session
     // The choices and the keyframe being edited are drafts, not view state: a layout change or another inspector tab shows
     // the page in a new host, and an unapplied value goes with it. The curve is read again.
     @VideoFormDraft("page.keyframes.effect") private var effectIndex = 0
@@ -265,8 +216,15 @@ struct VideoKeyframePanel: View {
     @VideoFormDraft("page.keyframes.component") private var component = 0
     private var effects: [VideoJSON] { model.selectedClip["effects"].array }
     private var effect: VideoJSON { effects.indices.contains(effectIndex) ? effects[effectIndex] : .null }
+    /// What the values being edited are for (`videoFormOwner`).
+    private var owner: String { "\(model.selectedClip["clip"].int).\(effectIndex).\(parameter).\(selectedTime ?? -1)" }
     private var parameters: [String] { effect["params"].object.keys.sorted() }
     private var points: [VideoJSON] { effect["params"][parameter]["points"].array }
+    /// The chosen keyframe's values differ from the project's.
+    private var edited: Bool {
+        guard let selectedTime, let key = points.first(where: { $0["time"].int == selectedTime }) else { return false }
+        return frame != key["time"].int / max(1, model.ticksPerFrame) || value != key["value"] || interpolation != key["interpolation"].text
+    }
     private var base: [String: VideoJSON] { ["clip": model.selectedClip["clip"], "effect": .integer(Int64(effectIndex)), "param": .string(parameter)] }
     /// The parameter's engine description (type, range, unit), so its value is edited with the effect form's control.
     private var info: VideoJSON {
@@ -284,7 +242,7 @@ struct VideoKeyframePanel: View {
         return videoEffectText(name.isEmpty ? id.replacingOccurrences(of: "_", with: " ") : name, .name)
     }
     var body: some View {
-        Form {
+        Form { Group {
             if model.selectedClip == .null { SenkoSectionEmpty("No clip selected", systemImage: "rectangle.dashed", message: "Select a clip on the timeline to see its keyframes.").listRowBackground(Color.clear) }
             else {
                 VideoMenuRow(title: "Effect", options: effects.indices.map { VideoMenuOption(String($0), verbatim: effectName(effects[$0]["effect"].text)) },
@@ -315,13 +273,16 @@ struct VideoKeyframePanel: View {
                     .accessibilityIdentifier("videos.tools.keyframes.key.\(key["time"].int / model.ticksPerFrame)")
                 }
                 if let selectedTime {
-                    VideoTimecodeField(title: "Source frame", frames: $frame, range: 0...Int64.max / max(1, model.ticksPerFrame), fps: model.nominalFPS,
-                                       id: "videos.tools.keyframes.frame")
-                    VideoEffectParamRow(info: info, value: $value, frame: model.frameSize, source: model.sourceSize, model: model, id: "videos.tools.keyframes.value",
-                                        effect: effects.indices.contains(effectIndex) ? effects[effectIndex]["effect"].text : "")
+                    Group {
+                        VideoTimecodeField(title: "Source frame", frames: $frame, range: 0...Int64.max / max(1, model.ticksPerFrame), fps: model.nominalFPS,
+                                           id: "videos.tools.keyframes.frame")
+                        VideoEffectParamRow(info: info, value: $value, frame: model.frameSize, source: model.sourceSize, model: model, id: "videos.tools.keyframes.value",
+                                            effect: effects.indices.contains(effectIndex) ? effects[effectIndex]["effect"].text : "")
+                    }.environment(\.videoFormOwner, owner)
                     VideoMenuRow(title: "Interpolation", options: Self.interpolations.map { VideoMenuOption($0, videoControlLabel($0)) },
                                  selection: $interpolation, id: "videos.tools.keyframes.interpolation", symbol: "point.topleft.down.curvedto.point.bottomright.up")
                     Button("Apply value and interpolation", systemImage: "checkmark") {
+                        guard model.takeTyping(session) else { return }
                         var next = value
                         if info["type"].text == "color" { next = .string(VideoColor.hex(VideoColor.color(rgba: value.array))) }
                         model.editKeyframe(base: base, time: selectedTime, frame: frame, value: next, interpolation: interpolation); self.selectedTime = nil
@@ -331,7 +292,12 @@ struct VideoKeyframePanel: View {
                 Button("Add or remove at playhead", systemImage: "diamond") { model.runEdit("effects.addKeyframe", base) }.disabled(model.busy || parameter.isEmpty)
                     .accessibilityIdentifier("videos.tools.keyframes.add")
             }
-        }.senkoNavigationTitle(Text("Keyframes")).videoSheetPage().onAppear { if !parameters.contains(parameter) { parameter = parameters.first ?? "" } }.onChange(of: effectIndex) { _, _ in parameter = parameters.first ?? ""; selectedTime = nil }.onChange(of: parameter) { _, _ in selectedTime = nil; component = 0 }
+        }.listRowBackground(SenkoColor.surface) }.videoSheetPage()
+            // The keyframe's own Apply is in the page: a change of its values waits for it.
+            .onChange(of: edited, initial: true) { _, edited in drafts?.report(session, VideoFormState(changed: edited)) }
+            // Another keyframe, or none: its values take the place of the last one's, and of what is being typed for it.
+            .onChange(of: owner) { _, _ in drafts?.endTyping(session, keeping: false) }
+            .onAppear { if !parameters.contains(parameter) { parameter = parameters.first ?? "" } }.onChange(of: effectIndex) { _, _ in parameter = parameters.first ?? ""; selectedTime = nil }.onChange(of: parameter) { _, _ in selectedTime = nil; component = 0 }
             .task(id: "\(model.selectedClip["clip"].int):\(effectIndex):\(parameter):\(model.snapshot["revision"].int)") { curve = (try? await model.keyframeCurve(base)) ?? .null }
     }
 }
@@ -343,7 +309,7 @@ struct VideoMulticamPanel: View {
     @VideoFormDraft("page.multicam.method") private var method = "in"
     @VideoFormDraft("page.multicam.audio") private var audio = "camera1"
     var body: some View {
-        Form {
+        Form { Group {
             Section("Create a camera source") {
                 ForEach(model.media, id: \.self) { media in
                     Toggle(media.mediaName, isOn: Binding(get: { selected.contains(media["item"].int) }, set: { if $0 { selected.insert(media["item"].int) } else { selected.remove(media["item"].int) } }))
@@ -370,7 +336,7 @@ struct VideoMulticamPanel: View {
                 }
                 Button("Refresh cameras", systemImage: "arrow.clockwise") { model.readMulticam() }.disabled(model.busy)
             }
-        }.senkoNavigationTitle(Text("Multi-camera")).videoSheetPage().task { model.readMulticam() }.onChange(of: model.snapshot["revision"]) { _, _ in if !model.busy { model.readMulticam() } }
+        }.listRowBackground(SenkoColor.surface) }.videoSheetPage().task { model.readMulticam() }.onChange(of: model.snapshot["revision"]) { _, _ in if !model.busy { model.readMulticam() } }
     }
 }
 
@@ -391,7 +357,7 @@ struct VideoTrackingPanel: View {
     @VideoFormDraft("page.tracking.frames") private var frames = 24.0
     @VideoFormDraft("page.tracking.method") private var method = "position"
     var body: some View {
-        Form {
+        Form { Group {
             VideoMenuRow(title: "Direction", options: [VideoMenuOption("forward", "Forward (direction)"), VideoMenuOption("backward", "Backward")], selection: $direction,
                          id: "videos.tools.tracking.direction", symbol: "arrow.left.arrow.right")
             VideoMenuRow(title: "Follow", options: (VideoCommandLabels.param("masks.set", "trackMethod")?.choiceList ?? []).map { VideoMenuOption($0.value, videoKey($0.label)) },
@@ -402,7 +368,7 @@ struct VideoTrackingPanel: View {
             }
             if model.snapshot["masks"]["masks"].array.isEmpty { Text("Create a mask from Clip › Masks first.").foregroundStyle(SenkoColor.secondary) }
             Text("Stopping retains completed tracking. Undo removes the tracking pass.").senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-        }.senkoNavigationTitle(Text("Mask tracking")).videoSheetPage()
+        }.listRowBackground(SenkoColor.surface) }.videoSheetPage()
     }
 }
 

@@ -117,7 +117,7 @@ enum VideoTransitionStyle {
 /// (`VideosModel.setTransitionType`). The panel follows its cut, so it stays on the transition a type change replaced.
 struct VideoTransitionPanel: View {
     let model: VideosModel
-    @VideoFormDismiss private var dismiss
+    @Environment(\.videoFormClose) private var dismiss
     @State private var frames = 24.0
 
     private var target: VideoTransitionTarget? { model.transitionPanelTarget }
@@ -139,7 +139,7 @@ struct VideoTransitionPanel: View {
     private func name(_ effect: VideoJSON) -> String { videoEffectText(effect["name"].text.isEmpty ? effect["id"].text : effect["name"].text, .name) }
 
     var body: some View {
-        VideoFormScaffold(symbol: VideoTransitionStyle.fallback, title: "Transition (video)") {
+        VideoFormScaffold {
             if let target, let current {
                 let top = model.transitionMaxFrames(target)
                 let id = current["id"].int
@@ -148,6 +148,7 @@ struct VideoTransitionPanel: View {
                                        format: { AppLocalized("\(Int64($0.rounded())) frames") }, limit: 2...Double(max(3, top)),
                                        id: "videos.panel.transition.duration",
                                        onCommit: { model.setTransitionFrames(id, frames: min(top, Int64($0.rounded()))) })
+                        .environment(\.videoFormOwner, "\(id)")
                         // Room for two frames or less: nothing to choose (the track would offer a third).
                         .disabled(top < 3)
                     Button(role: .destructive) { model.removeTransition(id) } label: {

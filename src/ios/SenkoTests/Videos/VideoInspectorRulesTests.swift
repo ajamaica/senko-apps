@@ -1,7 +1,7 @@
 import XCTest
 @testable import Senko
 
-/// The wide inspector's rules (Videos pro polish, task 5): Properties with nothing selected shows the project, a new
+/// The wide inspector's rules (Videos pro polish, task 5): a new
 /// project opens on Media, the clip header's place line, and the Clip list's inline Volume and Speed.
 @MainActor
 final class VideoInspectorRulesTests: XCTestCase {
@@ -9,14 +9,6 @@ final class VideoInspectorRulesTests: XCTestCase {
     /// 24 fps: one frame is 10 584 000 000 ticks.
     private let frame: Int64 = 10_584_000_000
     private var steps: [(id: String, params: [String: VideoJSON])] = []
-
-    /// Properties: the open form, then the tools, then the clip, else the project's summary.
-    func testPropertiesIsProjectWhenNothingSelected() {
-        XCTAssertEqual(R.properties(command: false, tools: false, clip: false), .project)
-        XCTAssertEqual(R.properties(command: false, tools: false, clip: true), .clip)
-        XCTAssertEqual(R.properties(command: false, tools: true, clip: false), .tools)
-        XCTAssertEqual(R.properties(command: true, tools: false, clip: false), .command)
-    }
 
     /// A project with no clips, and nothing saved for it, opens on Media; one with clips on Properties.
     func testInitialTabIsMediaForEmptyProject() {
@@ -263,10 +255,10 @@ final class VideoInspectorRulesTests: XCTestCase {
         XCTAssertEqual(VideoProjectSummary.length(sequence), "0:06")
     }
 
-    /// The wide tool rail is 60 wide; the monitor column gets the 20 points back.
+    /// The wide tool column is 60 wide; the monitor's has what it and the inspector leave.
     func testWideToolRailWidth() {
         XCTAssertEqual(VideosLayout.wideToolColumn, 60)
-        XCTAssertEqual(VideosLayout.wideMonitorColumn(width: 1180), 1180 - 60 - 320 - 48)
+        XCTAssertEqual(VideosLayout.wideMonitorColumn(width: 1180), 1180 - 60 - 320)
     }
 
     // MARK: Helpers

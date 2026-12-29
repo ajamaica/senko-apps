@@ -194,6 +194,62 @@ final class StudioToolPanelTests: XCTestCase {
         XCTAssertEqual(scroll.contentOffset.y, -scroll.adjustedContentInset.top, accuracy: 0.5)
     }
 
+    /// A Form or a List has no height in a scroll view: content that scrolls itself gets all the room under the header, and
+    /// the panel asks for as much as it can have.
+    func testContentThatScrollsItselfHasTheRoomUnderTheHeader() throws {
+        var fit: CGFloat = 0
+        let window = host(listPanel(onFit: { fit = $0 }), width: 382)
+        let list = try scrollView(in: window), frame = list.convert(list.bounds, to: window)
+        XCTAssertTrue(list is UICollectionView, "no scroll view around the list")
+        XCTAssertEqual(frame.minY, try element("studio.panel.close", in: window).accessibilityFrame.maxY + SenkoSpace.s8, accuracy: 0.5)
+        XCTAssertEqual(frame.maxY, 240, accuracy: 0.5)
+        XCTAssertLessThanOrEqual(try title(in: window).maxY, frame.minY + 0.5, "the title stays")
+        // Twice: a lazy list knows its height once its last rows are there.
+        for _ in 0..<2 { scrollToEnd(list, in: window) }
+        XCTAssertLessThanOrEqual(try element("last", in: window).accessibilityFrame.maxY, 240.5, "the last row is reached")
+        XCTAssertEqual(fit, .infinity)
+    }
+
+    /// The title can't scroll away with a list's rows: where it would leave them less than a control row it isn't drawn, and
+    /// VoiceOver still has it as the panel's name.
+    func testAShortPanelOverAListKeepsItsButtonsAndARow() throws {
+        let long = "A command with a name that is longer than the row"
+        let window = host(listPanel(title: long, kind: command, height: 120), width: 382)
+        let list = try scrollView(in: window), frame = list.convert(list.bounds, to: window)
+        XCTAssertGreaterThanOrEqual(frame.height, SenkoControl.hitArea - 0.5)
+        XCTAssertEqual(frame.maxY, 120, accuracy: 0.5)
+        for id in ["studio.panel.cancel", "studio.panel.apply"] {
+            XCTAssertLessThanOrEqual(try element(id, in: window).accessibilityFrame.maxY, frame.minY + 0.5, id)
+        }
+        XCTAssertFalse(isTitled(long, in: window))
+        XCTAssertEqual(try element("panel", in: window).accessibilityLabel, long)
+        // A title beside the buttons takes no height of its own: hiding it would gain nothing.
+        XCTAssertTrue(isTitled("Format", in: host(listPanel(height: 120), width: 382)))
+        XCTAssertTrue(isTitled("Format", in: host(listPanel(kind: command, height: 96), width: 382)))
+        let tall = host(listPanel(title: long, kind: command), width: 382)
+        XCTAssertTrue(isTitled(long, in: tall))
+        XCTAssertNil(try element("panel", in: tall).accessibilityLabel)
+    }
+
+    /// A page the tool opened: Back at the reading start, before its title, and Close still closes the tool.
+    func testBackIsBeforeTheTitle() throws {
+        XCTAssertNil(hosting.element("studio.panel.back", in: host(listPanel(), width: 382)))
+        for kind in [.tool, command] {
+            var back = 0, closed = 0
+            let window = host(listPanel(kind: kind, back: { back += 1 }, close: { closed += 1 }), width: 382)
+            let button = try element("studio.panel.back", in: window), title = try title(in: window)
+            XCTAssertEqual(button.accessibilityLabel, AppLocalized("Back"))
+            XCTAssertGreaterThanOrEqual(button.accessibilityFrame.minX, 0)
+            XCTAssertGreaterThanOrEqual(min(button.accessibilityFrame.width, button.accessibilityFrame.height), SenkoControl.hitArea - 0.5)
+            XCTAssertLessThanOrEqual(button.accessibilityFrame.maxX, title.minX + 0.5)
+            XCTAssertEqual(button.accessibilityFrame.midY, title.midY, accuracy: 1, "one row")
+            XCTAssertTrue(button.accessibilityActivate())
+            XCTAssertEqual([back, closed], [1, 0])
+            XCTAssertTrue(try element("panel", in: window).accessibilityPerformEscape())
+            XCTAssertEqual([back, closed], [1, 1])
+        }
+    }
+
     /// Lower than its own buttons, the panel still draws nothing past its bottom edge.
     func testNothingIsDrawnBelowThePanel() throws {
         let window = host(panel(kind: command, height: 30), width: 382)
@@ -220,6 +276,19 @@ final class StudioToolPanelTests: XCTestCase {
         }
     }
 
+    /// A panel over a list taller than it.
+    private func listPanel(title: String = "Format", kind: StudioPanel.Kind = .tool, height: CGFloat = 240, back: (() -> Void)? = nil,
+                           close: @escaping () -> Void = {}, onFit: @escaping (CGFloat) -> Void = { _ in }) -> some View {
+        StudioToolPanel(panel: StudioPanel(id: "panel", title: LocalizedStringKey(title), kind: kind, room: .replacesWorkspace,
+                                           contentScrolls: true, back: back, close: close), height: height, onFit: onFit) {
+            EmptyView()
+        } content: {
+            List(0..<20) { row in
+                Color.clear.frame(height: 32).accessibilityElement().accessibilityIdentifier(row == 19 ? "last" : "row \(row)")
+            }
+        }
+    }
+
     /// `view` at the top of a window, edge to edge.
     private func host<V: View>(_ view: V, width: CGFloat = 390, height: CGFloat = 500) -> UIWindow {
         hosting.host(VStack(spacing: 0) { view; Spacer(minLength: 0) }, width: width, height: height, safeArea: false)
@@ -229,6 +298,10 @@ final class StudioToolPanelTests: XCTestCase {
         try XCTUnwrap(hosting.elements(in: window).first {
             $0.isAccessibilityElement && $0.accessibilityLabel == String(localized: String.LocalizationValue(title))
         }).accessibilityFrame
+    }
+
+    private func isTitled(_ title: String, in window: UIWindow) -> Bool {
+        hosting.elements(in: window).contains { $0.isAccessibilityElement && $0.accessibilityLabel == title }
     }
 
     private func scrollToEnd(_ scroll: UIScrollView, in window: UIWindow) {

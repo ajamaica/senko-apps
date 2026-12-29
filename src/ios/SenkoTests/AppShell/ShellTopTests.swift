@@ -89,6 +89,27 @@ final class ShellTopTests: XCTestCase {
         }
     }
 
+    /// What is off for now keeps its place, and a note over Export's rows says why, as Share's hint.
+    func testWhatIsOffInTheMenuKeepsItsPlace() throws {
+        var menu = ShellMenu(rename: { _ in }, delete: {})
+        menu.share = {}; menu.copy = {}
+        menu.export = [ShellMenuRow(id: "mov", title: "Movie", symbol: "film", enabled: false) {}, ShellMenuRow(id: "png", title: "Image", symbol: "photo") {}]
+        menu.projectRows = [ShellMenuRow(id: "history", title: "History", symbol: "clock", enabled: false) {}]
+        let on = menuWindow(menu)
+        for id in ["menu.share", "menu.export", "menu.copy", "menu.delete"] { XCTAssertTrue(try isOn(id, in: on), id) }
+        XCTAssertFalse(try isOn("history", in: on))
+        XCTAssertTrue(try XCTUnwrap(hosting.element("menu.share", in: on)).accessibilityHint?.isEmpty ?? true)
+
+        menu.exportNote = "Add a clip to export a video"
+        menu.tilesOff = [.share, .copy]
+        menu.canDelete = false
+        let off = menuWindow(menu)
+        for id in ["menu.share", "menu.copy", "menu.delete"] { XCTAssertFalse(try isOn(id, in: off), id) }
+        XCTAssertTrue(try isOn("menu.export", in: off))
+        XCTAssertEqual(try XCTUnwrap(hosting.element("menu.share", in: off)).accessibilityHint, AppLocalized("Add a clip to export a video"))
+        XCTAssertEqual(menu.tiles, [.share, .export, .copy])
+    }
+
     // MARK: The title
 
     /// The detail is before the state: beside it under the name in the bar, and on the folded title's one line.
@@ -168,6 +189,30 @@ final class ShellTopTests: XCTestCase {
         let pill = try XCTUnwrap(hosting.element("ask", in: window)).accessibilityFrame
         XCTAssertGreaterThan(pill.width, 100)
         XCTAssertLessThanOrEqual(pill.height, ShellMetrics.bar)
+    }
+
+    /// Close and Ask Senko can be off, wherever the form puts them; the other commands are as they were.
+    func testCloseAndAskCanBeOff() throws {
+        for off in [false, true] {
+            var commands = ShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})
+            if off { commands.canClose = false; commands.canAsk = false }
+            for (form, ask, width) in [(ShellTopForm.phone, ShellAskForm.button, 390.0), (.wide, .pill, 700), (.wide, .pill, 560)] {
+                let window = hosting.host(shellBar(form, ask: ask, commands: commands), width: width, height: 200, safeArea: false)
+                XCTAssertEqual(try isOn("close", in: window), !off, "\(form) \(width)")
+                XCTAssertEqual(try isOn("ask", in: window), !off, "\(form) \(width)")
+                XCTAssertTrue(try isOn("undo", in: window), "\(form) \(width)")
+            }
+            let rail = hosting.host(VStack {
+                ShellRailClose(id: "close", commands: commands)
+                ShellRailTools(tools: ShellRail.Tool.allCases, commands: commands, ids: Self.ids)
+            }, width: 200, safeArea: false)
+            XCTAssertEqual(try isOn("close", in: rail), !off)
+            XCTAssertEqual(try isOn("ask", in: rail), !off)
+            XCTAssertTrue(try isOn("undo", in: rail))
+            let cluster = ShellKeyboardClusterView(dropped: ShellRail.Tool.allCases, commands: commands, ids: Self.ids, hide: {})
+            XCTAssertEqual(cluster.buttons.filter(\.isEnabled).map(\.accessibilityIdentifier),
+                           (off ? [] : ["keyboard.ask"]) + ["keyboard.undo", "keyboard.redo", "keyboard.hide"])
+        }
     }
 
     // MARK: Identifiers
@@ -295,10 +340,10 @@ final class ShellTopTests: XCTestCase {
                                            menu: "menu", keyboard: "keyboard")
 
     private func shellBar(_ form: ShellTopForm, ask: ShellAskForm, app: SenkoEditorTitle.App = .code, name: String = "Notes",
-                          detail: String? = nil) -> ShellBar {
+                          detail: String? = nil,
+                          commands: ShellCommands = ShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})) -> ShellBar {
         ShellBar(form: form, document: ShellDocument(app: app, name: name, detail: detail, state: "Saved"),
-                 commands: ShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {}),
-                 ids: Self.ids, ask: ask, action: nil, openInWindow: nil, state: ShellTopState(),
+                 commands: commands, ids: Self.ids, ask: ask, action: nil, openInWindow: nil, state: ShellTopState(),
                  menu: ShellMenu(rename: { _ in }))
     }
 
@@ -346,11 +391,19 @@ final class ShellTopTests: XCTestCase {
         }
     }
 
-    /// The identifiers of the menu's rows, top to bottom.
-    private func rowIDs(_ menu: ShellMenu) -> [String] {
+    private func menuWindow(_ menu: ShellMenu) -> UIWindow {
         let view = ShellMenuView(document: ShellDocument(app: .photos, name: "Beach", state: "Saved"), menu: menu,
                                  ids: Self.ids, isPopover: true, dismiss: {})
-        let window = hosting.host(view, width: 400, height: 900, safeArea: false)
+        return hosting.host(view, width: 400, height: 900, safeArea: false)
+    }
+
+    private func isOn(_ id: String, in window: UIWindow) throws -> Bool {
+        try !XCTUnwrap(hosting.element(id, in: window), id).accessibilityTraits.contains(.notEnabled)
+    }
+
+    /// The identifiers of the menu's rows, top to bottom.
+    private func rowIDs(_ menu: ShellMenu) -> [String] {
+        let window = menuWindow(menu)
         let rows = hosting.elements(in: window).compactMap { element -> (id: String, y: CGFloat)? in
             guard let id = SlidesHosting.identifier(element), element.isAccessibilityElement,
                   element.accessibilityTraits.contains(.button) else { return nil }

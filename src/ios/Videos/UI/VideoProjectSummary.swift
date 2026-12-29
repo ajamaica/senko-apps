@@ -12,7 +12,7 @@ struct VideoProjectSummary: View {
         List {
             Group {
                 Section {
-                    row("Name", model.projectTitle.isEmpty ? AppLocalized("Untitled Video") : model.projectTitle, id: "name")
+                    row("Name", model.shownTitle, id: "name")
                     row("Size", Self.size(sequence), id: "size")
                     row("Frame rate", Self.frameRate(sequence), id: "frameRate")
                     // "Length" alone is a distance (the Glint and Long Shadow effects); the project's length is a duration.
@@ -26,7 +26,7 @@ struct VideoProjectSummary: View {
                 }
             }.listRowBackground(SenkoColor.surface)
         }
-        .senkoSettingsPage()
+        .videoSheetPage()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("videos.inspector.project")
     }
