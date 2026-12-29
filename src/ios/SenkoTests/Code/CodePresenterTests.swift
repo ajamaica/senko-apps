@@ -53,7 +53,7 @@ final class CodePresenterTests: XCTestCase {
         hosting.host(Home(probe: probe).modifier(CodePresenter()).environment(\.senkoWindow, context), width: 390, height: 844)
     }
 
-    private var done: String { CodeChrome.Action.close.accessibilityID }
+    private var done: String { ShellIDs.code.close }
 
     private func close(_ window: UIWindow) async throws {
         try await wait(window, "the workspace's Close") { shows(done, window) }

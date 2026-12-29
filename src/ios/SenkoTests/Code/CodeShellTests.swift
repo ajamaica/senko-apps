@@ -207,7 +207,7 @@ final class CodeShellTests: XCTestCase {
         let path = "Sources/Features/Settings/Appearance/Views/CodeStatusLineView.swift"
         func line(_ width: CGFloat) -> UIWindow {
             hosting.host(CodeStatusLine(language: "Swift", caret: CodePos(line: 11, col: 4), readOnly: false, path: path,
-                                        problems: .init(errors: 2, warnings: 1)),
+                                        problems: .init(errors: 2)),
                          width: width, height: 60, safeArea: false, insets: .zero)
         }
         let ids = ["code.status.problems", "code.editor.status.caret", "code.editor.status.language"]

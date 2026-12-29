@@ -306,7 +306,7 @@ final class CodeServerUITests: XCTestCase {
         production.tap()
         tap(app, "production.tab.code")
         tap(app, "code.project.\(projectName)", timeout: 30)
-        XCTAssertTrue(app.staticTexts["code.workspace.title"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["code.workspace.title"].waitForExistence(timeout: 20))
         tap(app, "code.tab.code")
         return app
     }

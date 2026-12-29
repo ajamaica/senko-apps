@@ -219,7 +219,7 @@ final class CodeGitTabUITests: XCTestCase {
         XCTAssertFalse(element(app, "code.git.stash.0").exists)
     }
 
-    /// iPhone Duo's folded display: the Git tab's top actions sit in the side rail (under the workspace's own), and Open
+    /// iPhone Duo's folded display: the Git tab's top actions sit in the bar over it, clear of the side rail, and Open
     /// pull request (a github.com origin) opens the pull-request sheet.
     @MainActor
     func testDuoSideRail() {
@@ -232,8 +232,8 @@ final class CodeGitTabUITests: XCTestCase {
         XCTAssertGreaterThan(rail.midX, window.midX, "the workspace's ✕ is in the rail")
         for id in ids {
             let frame = element(app, id).frame
-            XCTAssertEqual(frame.midX, rail.midX, accuracy: 12, "\(id) is in the rail: \(frame)")
-            XCTAssertGreaterThan(frame.minY, rail.minY, "\(id) is under the workspace's actions")
+            XCTAssertLessThan(frame.maxX, rail.minX, "\(id) is clear of the rail: \(frame)")
+            XCTAssertLessThan(frame.maxY, window.midY, "\(id) is in the bar over the tab")
         }
         shot(app, "ios-duo-rail")
         tap(app, "code.git.openPR")
@@ -266,7 +266,7 @@ final class CodeGitTabUITests: XCTestCase {
         production.tap()
         tap(app, "production.tab.code")
         tap(app, "code.project.repo", timeout: 30)
-        XCTAssertTrue(app.staticTexts["code.workspace.title"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["code.workspace.title"].waitForExistence(timeout: 20))
         tap(app, "code.tab.git")
         XCTAssertTrue(element(app, "code.git.tab").waitForExistence(timeout: 15))
         return app

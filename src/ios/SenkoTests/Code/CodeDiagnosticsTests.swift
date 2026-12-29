@@ -190,7 +190,7 @@ final class CodeDiagnosticsTests: XCTestCase {
         let fake = FakeIntelligenceBackend()
         let (model, _, host) = try await workspace(fake, files: ["app.py": Self.tenLines])
         model.layout = .phone
-        model.phoneTab = .code
+        model.choose(.code)
         let problem = CodeDiagnostic(path: "app.py", start: CodePos(line: 9, col: 3), end: CodePos(line: 9, col: 7), severity: .error,
                                      message: "undefined name 'boom'")
         host.askToFix(problem)
@@ -199,7 +199,7 @@ final class CodeDiagnosticsTests: XCTestCase {
         XCTAssertEqual(host.chip?.range, 10...10)
         XCTAssertEqual(host.chip?.column, 4)
         XCTAssertEqual(host.chip?.label, "Error on line 10")
-        XCTAssertEqual(model.phoneTab, .senko, "Senko comes into view")
+        XCTAssertTrue(model.senkoOpen, "Senko comes into view")
     }
 
     func testChipTextReachesTheConversationFenced() async throws {
@@ -251,7 +251,7 @@ final class CodeDiagnosticsTests: XCTestCase {
         let commands = CodeCommands(model: model)
         commands.connect(view)
         model.layout = .phone
-        model.phoneTab = .code
+        model.choose(.code)
         XCTAssertTrue(CodeKeyboardBarLayout.shown.contains { $0.id == "hover" && $0.ios == "info.circle" }, "the bar's Info key")
         let bar = CodeKeyboardBar(commands: commands)
         XCTAssertEqual(bar.button(for: "hover")?.accessibilityIdentifier, "code.keys.hover")

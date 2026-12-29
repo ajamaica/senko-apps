@@ -181,11 +181,11 @@ final class CodeEditorHostTests: XCTestCase {
 
     // MARK: The chat list's route
 
-    /// A "code" row opens its project (by id, renamed too) on the Senko tab; an id with no project says no, so the row
+    /// A "code" row opens its project (by id, renamed too) on Senko's panel; an id with no project says no, so the row
     /// opens as a plain chat.
     func testCatalogOpensProjectOrFallsBack() async throws {
         let recent = try await project("Routed", ["a.txt": "a"])
-        // The project was left on the Code tab.
+        // The project was left in the Code mode.
         try await coordinator.saveState(CodeProjectState(tabs: [], activeTab: nil, phoneTab: CodePhoneTab.code.rawValue), for: recent.id)
         let ref = CodeProject(recent: recent, hostRoot: base).documentRef
 
@@ -198,13 +198,15 @@ final class CodeEditorHostTests: XCTestCase {
         XCTAssertTrue(CodeEditorDocuments.open(ref, store: store) { shown.append($0) })
         XCTAssertEqual(shown.map(\.lastPathComponent), ["Routed"], "the library is asked for the project's folder")
         let (model, _) = try await workspace(recent)
-        XCTAssertEqual(model.phoneTab, .senko, "the workspace opens on Senko, over the tab it was left on")
+        XCTAssertTrue(model.senkoOpen, "the workspace opens on Senko")
+        XCTAssertEqual(model.phoneTab, .code, "over the mode it was left in")
 
         // A project already open goes to Senko in place.
-        model.phoneTab = .files
+        model.choose(.files)
         shown = []
         XCTAssertTrue(CodeEditorDocuments.open(DocumentRef(kind: "code", id: ref.id, name: "Old name"), store: store) { shown.append($0) })
-        XCTAssertEqual(model.phoneTab, .senko)
+        XCTAssertTrue(model.senkoOpen)
+        XCTAssertEqual(model.phoneTab, .files)
         let attached = await CodeEditorDocuments.openAndAttach(ref, store: store) { shown.append($0) }
         XCTAssertTrue(attached === model.senko, "the ask route gets the project's attached host")
 
@@ -394,7 +396,7 @@ final class CodeEditorHostTests: XCTestCase {
         let (model, host) = try await workspace(recent, loadVM: { _ in h.vm })
         XCTAssertTrue(host.chat.isOpen)
         for tab in CodePhoneTab.allCases {
-            model.phoneTab = tab
+            model.choose(tab)
             XCTAssertTrue(h.vm.editorHost === host, "attached on \(tab)")
         }
 

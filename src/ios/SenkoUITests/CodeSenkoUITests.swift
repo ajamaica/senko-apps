@@ -3,7 +3,7 @@ import XCTest
 /// Senko Code's project chat (Phase 3 Task 2) on a store of its own (`-codeTestFolder`) with the scripted chat model
 /// (`-codeAskFake YES`). The flag is on in debug builds.
 final class CodeSenkoUITests: XCTestCase {
-    /// A project opens on the Senko tab with the shared panel; ⌘K on a selection in Code puts it on the chip; a send
+    /// A project opens on Senko, the shared panel over the editor; ⌘K on a selection in Code puts it on the chip; a send
     /// gets the scripted reply; after a relaunch the main chat list has one row for the project with the Code icon and
     /// its name, and tapping it opens the project on Senko with its history.
     @MainActor
@@ -16,13 +16,13 @@ final class CodeSenkoUITests: XCTestCase {
         openCode(app)
 
         tap(app, "code.project.\(name)")
-        XCTAssertTrue(element(app, "code.senko.panel").waitForExistence(timeout: 15), "the shared panel in the Senko tab")
-        XCTAssertTrue(app.buttons["code.tab.senko"].isSelected, "a project opens on Senko")
+        XCTAssertTrue(element(app, "code.senko.panel").waitForExistence(timeout: 15), "a project opens on Senko")
+        XCTAssertFalse(app.buttons["code.tab.code"].isSelected, "no mode is chosen under the panel")
         XCTAssertTrue(element(app, "code.senko.empty").waitForExistence(timeout: 10), "no messages yet: the empty state")
-        XCTAssertFalse(element(app, "code.senko.close").exists, "the tab closes nothing")
+        XCTAssertFalse(element(app, "code.senko.close").exists, "the panel is put away, not closed")
         XCTAssertFalse(element(app, "code.senko.grabber").exists)
 
-        // A word selected in Code, then ⌘K: Senko's tab with the selection on the chip.
+        // A word selected in Code, then ⌘K: Senko's panel with the selection on the chip.
         tap(app, "code.tab.code")
         let editor = element(app, "code.editor.text")
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
@@ -37,7 +37,7 @@ final class CodeSenkoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
         app.typeKey("k", modifierFlags: .command)
         XCTAssertTrue(element(app, "code.senko.chip").waitForExistence(timeout: 10), "⌘K puts the selection on the chip")
-        XCTAssertTrue(app.buttons["code.tab.senko"].isSelected, "⌘K shows Senko")
+        XCTAssertTrue(element(app, "code.senko.panel").exists, "⌘K shows Senko")
 
         // Send: the scripted reply streams in.
         let field = element(app, "code.senko.field")
@@ -67,11 +67,10 @@ final class CodeSenkoUITests: XCTestCase {
         // The row opens the project on Senko, with its history.
         row.tap()
         XCTAssertTrue(element(app, "code.senko.panel").waitForExistence(timeout: 30), "the project opens on Senko")
-        XCTAssertTrue(app.buttons["code.tab.senko"].isSelected)
         XCTAssertTrue(reply(app).waitForExistence(timeout: 20), "the history is still there")
     }
 
-    /// Phase 3 Task 7: a scripted `file_edit` shows its diff card in the Senko tab and the panel's Updated row; the
+    /// Phase 3 Task 7: a scripted `file_edit` shows its diff card in Senko's panel and the panel's Updated row; the
     /// card's Undo takes the editor's text back. Then the person types in the file and sends again: Senko's edit waits,
     /// on the card and above the editor, and Accept puts it in. The same chat opened from the main chat list while the
     /// project is open shows the same card.
@@ -102,7 +101,7 @@ final class CodeSenkoUITests: XCTestCase {
         XCTAssertTrue(waitUntil(timeout: 10) { (editor.value as? String)?.contains("Edited by Senko") == false }, "the edit is undone")
 
         // Asked again: Senko streams a while before its edit, and meanwhile the person types at the end of the file.
-        tap(app, "code.tab.senko")
+        tap(app, "code.workspace.ask")
         send(app, "Add it again #typing")
         hideComposerKeyboard(app)
         tap(app, "code.tab.code")
@@ -130,13 +129,13 @@ final class CodeSenkoUITests: XCTestCase {
         XCTAssertFalse(element(app, "code.pending").exists, "nothing waits any more")
         // The card says Accepted.
         hideCodeKeyboard(app)
-        tap(app, "code.tab.senko")
+        tap(app, "code.workspace.ask")
         XCTAssertTrue(waitUntil(timeout: 20) { self.reveal(app, "code.card.diff.state", tries: 3)
             && self.element(app, "code.card.diff.state").label.contains("Accepted") }, "the card says Accepted")
     }
 
     /// The command and approval cards on a project the runtime sees (`-codeTestSharedLibrary`): `#run` shows the command
-    /// card with its output; `#check` asks first (a command the check can't read), and from the Code tab the banner says
+    /// card with its output; `#check` asks first (a command the check can't read), and from the Code mode the banner says
     /// Senko is waiting and takes the person to the card; Allow runs it.
     @MainActor
     func testCommandAndApprovalCards() {
@@ -172,12 +171,12 @@ final class CodeSenkoUITests: XCTestCase {
         XCTAssertTrue(element(app, "code.approve.risk.0").label.contains("can’t tell what this command does"))
         shot(app, "3-approval-card")
         tap(app, "code.tab.code")
-        XCTAssertTrue(element(app, "code.approve.banner").waitForExistence(timeout: 10), "the banner on the Code tab")
+        XCTAssertTrue(element(app, "code.approve.banner").waitForExistence(timeout: 10), "the banner in the Code mode")
         shot(app, "4-approval-from-code-tab")
         tap(app, "code.tab.files")
         XCTAssertTrue(element(app, "code.approve.banner").waitForExistence(timeout: 5), "and on Files")
         tap(app, "code.approve.banner.show")
-        XCTAssertTrue(app.buttons["code.tab.senko"].isSelected, "it takes the person to Senko")
+        XCTAssertTrue(element(app, "code.senko.panel").waitForExistence(timeout: 5), "it takes the person to Senko")
         XCTAssertFalse(element(app, "code.approve.banner").exists)
         XCTAssertTrue(reveal(app, "code.approve.allow"))
         tap(app, "code.approve.allow")
@@ -306,7 +305,7 @@ final class CodeSenkoUITests: XCTestCase {
         return target.exists && target.isHittable
     }
 
-    /// The composer's keyboard goes away (a drag on the transcript), so the tab bar comes back.
+    /// The composer's keyboard goes away (a drag on the transcript), so the tool strip comes back.
     @MainActor
     private func hideComposerKeyboard(_ app: XCUIApplication) {
         let transcript = element(app, "code.senko.transcript")
@@ -319,13 +318,13 @@ final class CodeSenkoUITests: XCTestCase {
         }
     }
 
-    /// The editor's keyboard goes away (its bar's Hide key), so the tab bar comes back.
+    /// The editor's keyboard goes away (its bar's Hide key), so the tool strip comes back.
     @MainActor
     private func hideCodeKeyboard(_ app: XCUIApplication) {
-        for _ in 0..<4 where !element(app, "code.tab.senko").exists {
+        for _ in 0..<4 where !element(app, "code.tab.code").exists {
             let hide = element(app, "code.keys.hideKeyboard")
             if hide.waitForExistence(timeout: 2), hide.isHittable { hide.tap() }
-            if element(app, "code.tab.senko").waitForExistence(timeout: 3) { return }
+            if element(app, "code.tab.code").waitForExistence(timeout: 3) { return }
         }
     }
 

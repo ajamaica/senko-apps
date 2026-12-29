@@ -36,8 +36,8 @@ final class CodeUITests: XCTestCase {
         tap(app, "code.create.confirm")
 
         // The workspace stub shows the project; ✕ returns to the library, which lists it.
-        XCTAssertTrue(app.staticTexts["code.workspace.title"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.staticTexts["code.workspace.title"].label, "demo")
+        XCTAssertTrue(app.buttons["code.workspace.title"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["code.workspace.title"].label.contains("demo"))
         tap(app, "code.workspace.close")
         XCTAssertTrue(element(app, "code.project.demo").waitForExistence(timeout: 10))
 
@@ -87,7 +87,7 @@ final class CodeUITests: XCTestCase {
         openCode(app)
 
         tap(app, "code.project.demo")
-        // A project opens on the Senko tab.
+        // A project opens on Senko.
         XCTAssertTrue(element(app, "code.senko.panel").waitForExistence(timeout: 10))
         tap(app, "code.tab.code")
         let editor = element(app, "code.editor.text")
@@ -97,13 +97,13 @@ final class CodeUITests: XCTestCase {
         XCTAssertTrue(waitUntil { (editor.value(forKey: "hasKeyboardFocus") as? Bool) == true }, "the editor takes the keyboard")
         app.typeText("hello")
         XCTAssertTrue(waitUntil { (editor.value as? String)?.contains("hello") == true })
-        XCTAssertTrue(element(app, "code.editor.status").exists)
 
         // Past the autosave delay, then close the project and open it again.
         Thread.sleep(forTimeInterval: 3)
+        XCTAssertTrue(app.buttons["code.workspace.title"].label.contains("Saved"), "the title says so")
         tap(app, "code.workspace.close")
         tap(app, "code.project.demo")
-        // The project reopens on the tab it had (Code), with README.md.
+        // The project reopens on the mode it had (Code), with README.md.
         let again = element(app, "code.editor.text")
         XCTAssertTrue(again.waitForExistence(timeout: 10))
         XCTAssertTrue(waitUntil { (again.value as? String)?.contains("hello") == true }, "hello was saved")
@@ -398,23 +398,20 @@ final class CodeUITests: XCTestCase {
     /// beside its icon.
     private static let iconOnlyPrefixes = ["code.keys."]
     private static let iconOnlyCircles: Set<String> = [
-        "code.library.add", "production.close", "code.workspace.close", "code.workspace.quickOpen", "code.workspace.more",
-        "code.workspace.search", "code.find.previous", "code.find.next", "code.find.close", "code.search.close",
+        "code.library.add", "production.close", "code.workspace.close", "code.workspace.quickOpen", "code.workspace.undo",
+        "code.workspace.redo", "code.workspace.ask", "code.find.previous", "code.find.next", "code.find.close", "code.search.close",
         "code.replace.back", "code.files.collapse", "code.files.expand", "code.terminal.open", "code.create.close",
         "code.clone.close", "code.quickOpen.close", "code.palette.close", "code.move.close", "code.files.name.cancel",
         "code.tabs.close",
-        // The shared Ask Senko panel's own circles in the Senko tab (model, the composer's attach, mic, send and stop,
+        // The shared Ask Senko panel's own circles (Minimize, model, the composer's attach, mic, send and stop,
         // the chip's ✕): the same controls every editor's panel has.
-        "code.senko.model", "code.senko.attach", "code.senko.mic", "code.senko.send", "code.senko.stop",
+        "code.senko.minimize", "code.senko.model", "code.senko.attach", "code.senko.mic", "code.senko.send", "code.senko.stop",
         "code.senko.chip.remove", "code.senko.editExit",
     ]
 
-    /// A tab's top actions, which iPhone Duo's folded display moves to the side rail as icon circles with an accessibility
-    /// label (the workspace's own rail pattern); elsewhere they are icon and label. Exempt only while in the rail.
-    private static let sideRailCircles: Set<String> = ["code.run.add", "code.run.openTerminal"]
-
-    /// Icon and label while they fit; compact circles in a narrow Files pane.
-    private static let collapsible: Set<String> = ["code.files.search", "code.files.newFile", "code.files.newFolder"]
+    /// Icon and label while they fit; compact circles in a narrow Files pane or stage bar.
+    private static let collapsible: Set<String> = ["code.files.search", "code.files.newFile", "code.files.newFolder",
+                                                   "code.run.add", "code.run.openTerminal", "code.git.pull", "code.git.push", "code.git.openPR"]
 
     private static func isStackedTab(_ id: String) -> Bool { id.hasPrefix("code.tab.") || id.hasPrefix("code.pane.") && !id.contains("divider") }
 
@@ -438,13 +435,11 @@ final class CodeUITests: XCTestCase {
                 // action's title only on rows taller than these, so they show their icon; the label is still required,
                 // and each row's hold menu has the same actions with icon and label.
                 continue
-            } else if Self.sideRailCircles.contains(id), button.frame.minX > app.windows.firstMatch.frame.width * 0.8 {
-                continue
             } else if Self.collapsible.contains(id), button.frame.width < 60 {
-                // The Files tools as compact circles in a narrow Files pane.
+                // Compact circles where the labels have no room.
                 XCTAssertLessThanOrEqual(button.frame.width, 56, "\(id) is narrow without being a compact circle", file: file, line: line)
             } else if Self.isStackedTab(id) {
-                // A tab with its icon above its title (the phone tabs; the middle column's tabs when narrow).
+                // A tab with its icon above its title (the tool strip; the middle column's tabs when narrow).
                 XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(id) is under 44 pt", file: file, line: line)
             } else if !Self.isIconOnly(id) {
                 XCTAssertTrue(button.frame.width >= 60 && button.frame.width >= button.frame.height,
@@ -455,7 +450,7 @@ final class CodeUITests: XCTestCase {
     }
 
     /// Walks every Code surface a UI test can reach: the library with its + menu, a project's ⋯ menu and the New project
-    /// and Clone sheets; the workspace's editor with the keyboard bar and the find bar, quick open, the ⋯ menu and the
+    /// and Clone sheets; the workspace's editor with the keyboard bar and the find bar, quick open, the Project menu and the
     /// command palette; Files with a row's hold menu, its swipe actions and the name and move sheets; project search with
     /// its options, Preview replace and the replace preview; Senko, Git and Run; and the wide panes with Files shown and
     /// hidden. Not reached: notices that need a failure (save failed, changed or deleted on disk, restore notice, clone
@@ -503,14 +498,14 @@ final class CodeUITests: XCTestCase {
             XCTAssertTrue(element(app, "code.find").waitForExistence(timeout: 5))
             seen.formUnion(checkButtons(app))
             tap(app, "code.find.close")
-            // The tab bar steps aside while the keyboard is up.
+            // The tool strip steps aside while the keyboard is up.
             if element(app, "code.keys.hideKeyboard").exists { tap(app, "code.keys.hideKeyboard") }
-            // Quick open, the ⋯ menu, the palette.
+            // Quick open, the Project menu, the palette.
             tap(app, "code.workspace.quickOpen")
             XCTAssertTrue(element(app, "code.quickOpen.close").waitForExistence(timeout: 5))
             seen.formUnion(checkButtons(app))
             tap(app, "code.quickOpen.close")
-            tap(app, "code.workspace.more")
+            tap(app, "code.workspace.title")
             XCTAssertTrue(element(app, "code.workspace.more.palette").waitForExistence(timeout: 5))
             seen.formUnion(checkButtons(app))
             tap(app, "code.workspace.more.palette")
@@ -637,7 +632,7 @@ final class CodeUITests: XCTestCase {
         XCTAssertEqual(found, [], "use the ember Senko mark")
     }
 
-    /// German at AX3: the phone tab bar, the keyboard bar and the replace preview fit the screen; nothing overlaps or
+    /// German at AX3: the tool strip, the keyboard bar and the replace preview fit the screen; nothing overlaps or
     /// falls off the edge, and the labels are the German ones.
     @MainActor
     func testLongTranslationsDontClip() {
@@ -646,10 +641,10 @@ final class CodeUITests: XCTestCase {
         let window = app.windows.firstMatch.frame
         tap(app, "code.project.demo")
         tap(app, "code.tab.code")
-        let tabs = ["code.tab.files", "code.tab.code", "code.tab.senko", "code.tab.git", "code.tab.run"].map { element(app, $0) }
+        let tabs = ["code.tab.files", "code.tab.code", "code.tab.git", "code.tab.run"].map { element(app, $0) }
         XCTAssertTrue(tabs[0].waitForExistence(timeout: 10))
         XCTAssertEqual(tabs[0].label, "Dateien")
-        XCTAssertEqual(tabs[4].label, "Ausführen")
+        XCTAssertEqual(tabs[3].label, "Ausführen")
         assertInside(tabs, window)
         assertApart(tabs)
 
@@ -694,7 +689,7 @@ final class CodeUITests: XCTestCase {
         tap(app, "code.workspace.close")
     }
 
-    /// Arabic: the chrome mirrors (the phone tabs run right to left, the workspace's ✕ sits on the right), while the
+    /// Arabic: the chrome mirrors (the tool strip runs right to left, the workspace's ✕ sits on the right), while the
     /// code stays left to right (its geometry is CodeAccessibilityTests.testCodeStaysLeftToRightInARightToLeftInterface).
     @MainActor
     func testRightToLeftChromeAndLeftToRightCode() {
@@ -704,10 +699,11 @@ final class CodeUITests: XCTestCase {
         let files = element(app, "code.tab.files"), run = element(app, "code.tab.run")
         XCTAssertTrue(files.waitForExistence(timeout: 10))
         XCTAssertEqual(files.label, "الملفات")
-        XCTAssertGreaterThan(files.frame.minX, run.frame.minX, "Files, the first tab, is on the right")
-        let close = element(app, "code.workspace.close"), quickOpen = element(app, "code.workspace.quickOpen")
-        if close.exists, quickOpen.exists, close.frame.minY == quickOpen.frame.minY {
-            XCTAssertGreaterThan(close.frame.minX, quickOpen.frame.minX, "✕ leads, on the right")
+        XCTAssertGreaterThan(files.frame.minX, run.frame.minX, "Files, the first mode, is on the right")
+        let close = element(app, "code.workspace.close"), undo = element(app, "code.workspace.undo")
+        // One bar; beside the Duo's rail they are one above the other.
+        if close.exists, undo.exists, abs(close.frame.midY - undo.frame.midY) < 2 {
+            XCTAssertGreaterThan(close.frame.minX, undo.frame.minX, "✕ leads, on the right")
         }
         tap(app, "code.tab.code")
         let editor = element(app, "code.editor.text")
