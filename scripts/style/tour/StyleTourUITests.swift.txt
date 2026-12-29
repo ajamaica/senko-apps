@@ -2950,7 +2950,7 @@ final class StyleTourUITests: XCTestCase {
             capture("code-workspace", "populated")
             let editor = any("code.editor.text")
             if ok(editor) { editor.tap(); Thread.sleep(forTimeInterval: 1); capture("code-workspace", "keyboard"); dismissKeyboard() }
-            try go("code.workspace.more")
+            try go("code.workspace.title")
             capture("code-more-menu", "populated", menu: true)
             try go("code.workspace.more.palette")
             capture("code-command-palette", "keyboard", settle: 1)
@@ -2998,7 +2998,7 @@ final class StyleTourUITests: XCTestCase {
         launch(["-codeTestFolder", UUID().uuidString] + args)
         try go("home.production", "production.tab.code")
         try need(tap(any("code.project.\(name)"), timeout: 30), "project \(name)")
-        try need(app.staticTexts["code.workspace.title"].waitForExistence(timeout: 20), "workspace")
+        try need(app.buttons["code.workspace.title"].waitForExistence(timeout: 20), "workspace")
         Thread.sleep(forTimeInterval: 1.5)
         if let tab { try codeTab(tab) }
     }
@@ -3083,11 +3083,11 @@ final class StyleTourUITests: XCTestCase {
             hideKeyboard()
             capture("code-quick-open", "empty", settle: 1)
             dismiss()
-            try go("code.workspace.more", "code.workspace.more.palette")
+            try go("code.workspace.title", "code.workspace.more.palette")
             hideKeyboard()
             capture("code-command-palette", "populated", settle: 1)
             dismiss()
-            try go("code.workspace.more", "code.workspace.more.terminal")
+            try go("code.tab.run", "code.run.openTerminal")
             capture("code-terminal", "populated", settle: 4)
         }
         walk("workspace-empty", ["code-workspace"]) {
@@ -3096,7 +3096,7 @@ final class StyleTourUITests: XCTestCase {
             let name = field("code.create.name")
             try act(name, "project name") { $0.typeText("blank-\(Int.random(in: 100...999))") }
             try go("code.create.confirm")
-            try need(app.staticTexts["code.workspace.title"].waitForExistence(timeout: 20), "workspace")
+            try need(app.buttons["code.workspace.title"].waitForExistence(timeout: 20), "workspace")
             try codeTab("code")
             capture("code-workspace", "empty", settle: 1.5)
         }
@@ -3129,7 +3129,7 @@ final class StyleTourUITests: XCTestCase {
             dismiss()
             // No diagnostics: the status line shows no Problems count, so Problems opens from the command palette.
             var problemsOpen = tap("code.status.problems", swipes: 0)
-            if !problemsOpen, tap("code.workspace.more", swipes: 0), tap("code.workspace.more.palette", swipes: 0) {
+            if !problemsOpen, tap("code.workspace.title", swipes: 0), tap("code.workspace.more.palette", swipes: 0) {
                 // The palette's search field has focus: "Problems" filters the commands down to the panel's row.
                 Thread.sleep(forTimeInterval: 0.6)
                 app.typeText("Problems"); Thread.sleep(forTimeInterval: 0.8)
@@ -3307,7 +3307,7 @@ final class StyleTourUITests: XCTestCase {
     }
 
     func palette(_ query: String, _ row: String) throws {
-        try go("code.workspace.more", "code.workspace.more.palette")
+        try go("code.workspace.title", "code.workspace.more.palette")
         let f = app.textFields["code.palette.field"]
         try act(f, "palette field") { $0.tap(); $0.typeText(query) }
         try go("code.palette.row.\(row)")

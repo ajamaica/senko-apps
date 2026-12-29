@@ -1835,11 +1835,13 @@ Ask Senko are in the bar or rail; there is nothing else in it.
 | Share | PNG | H.264 MP4 | none |
 | Export | JPG, WEBP, TIFF, PSD | ProRes, Motion JPEG, DNxHR, GIF, audio only, project with media | none |
 | Copy | yes | yes; left out on a platform where duplicating a project with its media is not a small job | none |
-| App section | "Image": Image Size… (the current size as its value) and the image commands | "Video": Project settings… (frame size and rate), Relink media (only while media is missing) | "Project": Command palette; Problems and Language server while the status line is not on screen |
+| App section | "Image": Image Size… (the current size as its value) and the image commands | "Video": Project settings… (frame size and rate), Relink media (only while media is missing) | none |
 | Info | size, layers, file size | length, format, file size | folder, branch, files |
 
 The Project section holds Info, History (Photos and Videos on phones; wide has it in the inspector), the app's
-Preferences if it has any, and Delete last. Photos keeps a Save row there while the picture is not saved. A command
+Preferences if it has any, and Delete last. Code has its commands there, before Delete: Command palette, and Problems
+and Language server while the status line is not on screen. A folder opened in place in Code has Remove from recents
+instead of Delete. Photos keeps a Save row there while the picture is not saved. A command
 with another home has no menu row (Audio mixer and Editing tools are the strip's Audio and Tools, Add Image is the
 stage bar's Add, Search in project is in the Files view, Open Terminal is in the Run view, and in the workspace on
 wide).
@@ -1871,7 +1873,7 @@ something to show.
 - Code: the status line under the editor, 30, always shown with the Code mode: the file's path at the leading end,
   the problem count and the language-server chip (both buttons), the caret's line and column, the language, the
   read-only lock. The path takes the room the rest leaves, truncates from its start, shows the file in Files on a tap,
-  and is left out when less than 80 remains.
+  and is left out when less than 80 remains. Wide keeps the path in the breadcrumb over the editor, not here.
 
 On wide, Photos and Videos have no context bar: what it holds is in the inspector's Properties tab, and Videos'
 timeline toolbar keeps Split, Duplicate and Delete. Code keeps its status line.
@@ -2101,7 +2103,8 @@ its place.
 8. Ask Senko has no slot of its own. A tools app (Photos, Videos) draws its panel over or beside the shell and reports
    it as open. Code passes its panel in the `stage` slot on phones and Duo folded (the strip stays, no mode selected,
    choosing a mode closes it) and in the `inspector` slot on wide, falling back to the `stage` slot when the column does
-   not fit.
+   not fit. In the `stage` slot the panel has Minimize, on the Duo's rail with its Model, and makes its own room for the
+   keyboard.
 9. Delete the app's navigation bar items, `sideRailActions`, bottom bars, tool tiles, ⋯ menu and header. Keep open
    state (tool, form, mode, pane widths) in the app's model, so it survives a fold, an unfold or a rotation.
 10. Check the forms the app uses on iOS, with the keyboard up and Ask Senko open, at the largest text size and in
