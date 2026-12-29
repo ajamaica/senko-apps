@@ -143,12 +143,12 @@ extension VideosEditor {
                    relink: { item, force in relinkItem = item; forceReplacement = force; importingTimeline = false; requestImport(.files) }) {
             if host == .inspector {
                 if model.selectedClip != .null {
-                    clipList.accessibilityElement(children: .contain).accessibilityIdentifier("videos.inspector.clip")
+                    clipList(id: "videos.inspector.clip")
                 } else {
                     VideoProjectSummary(model: model) { model.choose("sequence.settings") }
                 }
             } else if model.openPanel == .clip {
-                clipList
+                clipList()
             }
         }
     }
@@ -229,8 +229,9 @@ extension VideosEditor {
     }
     /// The Clip list (the Clip panel, and wide's Properties with a clip selected): the clip's header, its Sound, Timing
     /// and Effects (VideoClipHeader.swift), then Ask Senko, Move, Split and Fit to frame, its title, the nudges, masks
-    /// and Delete.
-    private var clipList: some View {
+    /// and Delete. `id` goes on the list itself: on the page around it two elements have it, and a container of its own stays
+    /// in VoiceOver's way when a form covers the list.
+    private func clipList(id: String? = nil) -> some View {
         List {
             if model.selectedClip == .null {
                 SenkoSectionEmpty("No clip selected", systemImage: "rectangle.dashed", message: "Tap a clip on the timeline to trim it, add effects or adjust its sound.")
@@ -277,7 +278,7 @@ extension VideosEditor {
                 Section { Button("Delete clip", systemImage: "trash", role: .destructive) { model.runEdit("edit.clear") }.foregroundStyle(SenkoColor.error) }
                 }.listRowBackground(SenkoColor.surface)
             }
-        }.videoSheetPage().disabled(locked)
+        }.accessibilityIdentifier(id ?? "", isEnabled: id != nil).videoSheetPage().disabled(locked)
     }
     private func trim(_ edge: String, _ delta: Int64) { model.runEdit("timeline.trim", ["clip": model.selectedClip["clip"], "edge": .string(edge), "deltaFrames": .integer(delta)]) }
 }

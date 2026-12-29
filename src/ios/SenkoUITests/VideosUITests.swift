@@ -1335,10 +1335,7 @@ final class VideosUITests: XCTestCase {
         // The short inspector's clip list is lazy: drag it a row at a time until each row is there.
         let list = any["videos.inspector.clip"]
         func reveal(_ element: XCUIElement) {
-            for _ in 0..<12 where !(element.exists && element.isHittable) {
-                list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
-                    .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)), withVelocity: .slow, thenHoldForDuration: 0.3)
-            }
+            for _ in 0..<12 where !(element.exists && element.isHittable) { dragUp(list) }
         }
         let speed = any["videos.clip.speed"]
         reveal(speed)
