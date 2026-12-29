@@ -187,7 +187,9 @@ struct VideosEditor: View {
             // Wide and landscape put the clip's Split, Duplicate and Delete on the timeline's toolbar (the rest is in the Clip
             // list: Properties, or the rail's Clip).
             if !wide, layout.mode != .landscape, model.selectedClipRef != nil {
-                SenkoStageBar { VideoContextBar(model: model) { id in model.choose(id) } }
+                SenkoStageBar {
+                    if let row = model.trimRow { VideoTrimBar(model: model, row: row) } else { VideoContextBar(model: model) { id in model.choose(id) } }
+                }
                     .modifier(VideoAskCovered(covered: askCovers(layout)))
             }
         } panelAccessory: {
