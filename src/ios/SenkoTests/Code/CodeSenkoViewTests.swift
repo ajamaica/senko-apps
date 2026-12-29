@@ -250,13 +250,19 @@ final class CodeSenkoViewTests: XCTestCase {
         let (model, _) = try await workspace()
         model.choose(.code)
         let (screen, window) = try await hosted(CodeWorkspaceView(model: model), width: 1210, height: 834)
-        _ = try await waitUntil { model.layout == .wide && screen.node(id: "code.senko.panel", in: window) != nil }
+        // The panel's node is there before the editor has its place in the wide layout.
+        let placed = try await waitUntil {
+            guard model.layout == .wide, let editor = Self.find(CodeTextView.self, in: window),
+                  let panel = screen.node(id: "code.senko.panel", in: window) else { return false }
+            return editor.convert(editor.bounds, to: window).maxX <= panel.frame.minX
+        }
+        XCTAssertTrue(placed, "the pane is beside the editor")
         XCTAssertEqual(model.layout, .wide)
         XCTAssertFalse(model.senkoInMiddle)
         let editor = try XCTUnwrap(Self.find(CodeTextView.self, in: window))
         let panel = try XCTUnwrap(screen.node(id: "code.senko.panel", in: window))
         let editorFrame = editor.convert(editor.bounds, to: window)
-        XCTAssertLessThanOrEqual(editorFrame.maxX, panel.frame.minX + 1, "the pane is beside the editor")
+        XCTAssertLessThanOrEqual(editorFrame.maxX, panel.frame.minX, "the pane is beside the editor")
         // In the editor's column, clear of the divider's drag area.
         let beside = CGPoint(x: editorFrame.midX, y: editorFrame.midY)
         let hit = try XCTUnwrap(window.hitTest(beside, with: nil))
