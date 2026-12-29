@@ -165,10 +165,10 @@ class VideosChromeTest {
         try {
             assertEquals(700f, VideosLayout.wideMinWidth)
             VideosLayout.wideMinWidthOverride = 0f
-            assertEquals(0f, VideosLayout.wideMinWidth)
+            assertEquals(if (com.usesenko.app.BuildConfig.DEBUG) 0f else 700f, VideosLayout.wideMinWidth)
             assertFalse(VideosLayout.tabletopAnyWindow)
             VideosLayout.debugTabletopAnyWindow = true
-            assertTrue(VideosLayout.tabletopAnyWindow)
+            assertEquals(com.usesenko.app.BuildConfig.DEBUG, VideosLayout.tabletopAnyWindow)
         } finally { VideosLayout.wideMinWidthOverride = null; VideosLayout.debugTabletopAnyWindow = false }
     }
 
