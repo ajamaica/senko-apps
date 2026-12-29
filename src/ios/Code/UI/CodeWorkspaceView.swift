@@ -244,6 +244,7 @@ struct CodeWorkspaceView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .environment(\.codePresents, menuGone)
             .modifier(ShellPanelGate(wanted: wantsToPresent, open: $menuGone))
             .modifier(CodeFilePromptSheets(model: model, open: menuGone))
         } stageBar: {
@@ -269,7 +270,7 @@ struct CodeWorkspaceView: View {
     private var wantsToPresent: Bool {
         commands.quickOpen || commands.palette || commands.outline || commands.problems || commands.languageServer
             || model.locations != nil || model.renaming != nil || model.codeActions != nil || terminal || model.unsaved != nil
-            || confirming != nil || model.error != nil || model.filePrompts.isAsking
+            || confirming != nil || model.error != nil || model.filePrompts.isAsking || commands.modeAsks
     }
 
     /// `shown` once the Project menu has gone.

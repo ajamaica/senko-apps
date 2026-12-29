@@ -12,6 +12,7 @@ struct CodeRunTab: View {
     let openTerminal: () -> Void
     /// Add command and Open Terminal are in the shell's stage bar.
     var actionsInBar = false
+    @Environment(\.codePresents) private var open
     @State private var selected: UUID?
     /// A target picked for a command for this session (the saved one otherwise).
     @State private var targets: [UUID: CodeRunCommand.Target] = [:]
@@ -42,7 +43,7 @@ struct CodeRunTab: View {
         }
         .background(SenkoColor.paper)
         .task { await run.loadSuggestions() }
-        .sheet(item: Binding(get: { run.editing }, set: { run.editing = $0 })) { item in
+        .sheet(item: Binding(get: { open ? run.editing : nil }, set: { run.editing = $0 })) { item in
             CodeRunCommandEditor(run: run, editing: item) { saved in
                 if let saved { selected = saved.id; targets[saved.id] = nil }
             }

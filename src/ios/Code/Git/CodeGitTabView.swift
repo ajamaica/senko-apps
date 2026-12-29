@@ -7,6 +7,7 @@ struct CodeGitTab: View {
     let git: CodeGitModel
     /// The branch, Pull, Push and Open pull request are in the shell's stage bar.
     var actionsInBar = false
+    @Environment(\.codePresents) private var open
 
     var body: some View {
         content
@@ -15,18 +16,18 @@ struct CodeGitTab: View {
             // Leaving the tab never stops a tapped fetch, pull or push (only closing the project does); on return the tab
             // shows it running, or how it ended.
             .task { await git.refresh() }
-            .sheet(item: Binding(get: { git.diffTarget }, set: { git.diffTarget = $0 })) { _ in CodeDiffView(git: git) }
-            .sheet(isPresented: Binding(get: { git.choosingBranch }, set: { git.choosingBranch = $0 })) { CodeBranchPicker(git: git) }
-            .sheet(isPresented: Binding(get: { git.showConflicts }, set: { git.showConflicts = $0 })) { CodeConflictView(git: git) }
-            .sheet(item: Binding(get: { git.askRemote }, set: { if $0 == nil { git.cancelRemote() } })) { remote in
+            .sheet(item: Binding(get: { open ? git.diffTarget : nil }, set: { git.diffTarget = $0 })) { _ in CodeDiffView(git: git) }
+            .sheet(isPresented: Binding(get: { open && git.choosingBranch }, set: { git.choosingBranch = $0 })) { CodeBranchPicker(git: git) }
+            .sheet(isPresented: Binding(get: { open && git.showConflicts }, set: { git.showConflicts = $0 })) { CodeConflictView(git: git) }
+            .sheet(item: Binding(get: { open ? git.askRemote : nil }, set: { if $0 == nil { git.cancelRemote() } })) { remote in
                 CodeRemoteAsk(remote: remote, use: { git.useRemote($0) }, cancel: { git.cancelRemote() })
             }
-            .sheet(item: Binding(get: { git.hostKey.map(GitHostKeySheetItem.init) }, set: { if $0 == nil { git.dismissHostKey() } })) { item in
+            .sheet(item: Binding(get: { open ? git.hostKey.map(GitHostKeySheetItem.init) : nil }, set: { if $0 == nil { git.dismissHostKey() } })) { item in
                 CodeHostKeySheet(question: item.question, subject: .server,
                                  trust: { await git.trustHostKey($0) }, forget: { await git.forgetHostKey($0) },
                                  dismiss: { git.dismissHostKey() })
             }
-            .sheet(isPresented: Binding(get: { git.openingPullRequest }, set: { git.openingPullRequest = $0 })) { pullRequestSheet }
+            .sheet(isPresented: Binding(get: { open && git.openingPullRequest }, set: { git.openingPullRequest = $0 })) { pullRequestSheet }
     }
 
     @ViewBuilder private var content: some View {

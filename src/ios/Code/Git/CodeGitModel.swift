@@ -105,6 +105,10 @@ final class CodeGitModel {
     private(set) var busy = false
     /// An SSH remote's host-key question a fetch, pull or push met (the same sheet as Settings › Build machines).
     var hostKey: GitHostKeyQuestion?
+    /// One of the tab's sheets is to show.
+    var isAsking: Bool {
+        hostKey != nil || askRemote != nil || diffTarget != nil || showConflicts || choosingBranch || openingPullRequest
+    }
     /// The commit the form's Commit makes: the engine's dry run of the index the status shows (tree, parents, branch),
     /// made each time the status is read. The commit is bound to it (`expectTree`, `expectParents`, `expectBranch`).
     private(set) var commitPlan: GitCommitPreview?

@@ -23,6 +23,11 @@ struct CodeShellActions {
     let forget: () -> Void
 }
 
+extension EnvironmentValues {
+    /// Git's and Run's sheets may show: the Project menu is out of their way (`ShellPanelGate`, which the workspace holds).
+    @Entry var codePresents = true
+}
+
 extension CodeCommands {
     // MARK: What shows
 
@@ -43,6 +48,26 @@ extension CodeCommands {
     /// The status line is on screen: with the editor and a file of the project, and not over a phone's keyboard.
     func showsStatusLine(keyboardUp: Bool) -> Bool {
         editorShows && model.active != nil && !model.peekShown && !(model.layout == .phone && keyboardUp)
+    }
+
+    /// Git or Run asks something, and is in front of the person. A question that comes while another mode shows waits for its
+    /// own, without holding up what the workspace presents.
+    var modeAsks: Bool {
+        let mode: CodeStage? = switch model.layout {
+        case .phone: stage
+        case .wide where search.plan != nil: nil
+        case .wide:
+            switch model.middleTab(senkoInMiddle: model.senkoInMiddle) {
+            case .git: .git
+            case .run: .run
+            default: nil
+            }
+        }
+        return switch mode {
+        case .git: model.git?.isAsking == true
+        case .run: model.run?.editing != nil
+        default: false
+        }
     }
 
     // MARK: Senko and search
