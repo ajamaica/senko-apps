@@ -284,6 +284,32 @@ final class CodeShellTests: XCTestCase {
         XCTAssertFalse(commands.shellCommands {}.canRedo)
     }
 
+    /// Git's stage bar stays 48 tall at the largest text size: all icons there, the branch too, which is still spoken.
+    func testGitBarKeepsItsHeightAtTheLargestTextSize() async throws {
+        let recent = try await fx.project("Bar", ["a.swift": "a\n"])
+        try CodeGitFixtures.initRepository(at: fx.root(recent))
+        let (model, _) = try await fx.workspace(recent, open: ["a.swift"])
+        let git = try XCTUnwrap(model.git)
+        await git.refresh()
+        let branch = try XCTUnwrap(git.status?.branch)
+        func height(_ view: some View, _ size: DynamicTypeSize) -> CGFloat {
+            UIHostingController(rootView: view.dynamicTypeSize(size))
+                .sizeThatFits(in: CGSize(width: Self.folded.width - UIEdgeInsets.duoFolded.right, height: .greatestFiniteMagnitude)).height
+        }
+        XCTAssertGreaterThan(height(SenkoStageBar { CodeGitAction(git: git, kind: .branch, circle: false) }, .accessibility5), 48,
+                             "the name would make it taller")
+        for size in [DynamicTypeSize.large, .accessibility1, .accessibility5] {
+            XCTAssertEqual(height(CodeGitBar(git: git), size), StudioShellMetrics.stageBar, accuracy: 0.5, "\(size)")
+        }
+
+        let window = hosting.host(CodeGitBar(git: git), width: 382, height: 120, typeSize: .accessibility5, safeArea: false, insets: .zero)
+        try await wait(for: "code.git.branchPicker", in: window)
+        XCTAssertEqual(hosting.element("code.git.branchPicker", in: window)?.accessibilityLabel, "Branch \(branch)")
+        for id in ["code.git.branchPicker", "code.git.pull", "code.git.push"] {
+            XCTAssertLessThanOrEqual(try frame(id, in: window).width, 48.5, "\(id) is a circle")
+        }
+    }
+
     /// Folded beside the Duo's rail, every mode has the same four things there: Git's and Run's own actions are in the stage
     /// bar, and nothing of the workspace reaches under the rail.
     func testGitAndRunAddNothingToTheRail() async throws {

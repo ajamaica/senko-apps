@@ -152,14 +152,15 @@ struct CodeGitTab: View {
 
 
 /// Git's stage bar on phones: the branch, Pull, Push and Open pull request, each labelled where they fit; else the branch
-/// keeps its name and the rest are circles.
+/// keeps its name and the rest are circles. At the accessibility text sizes all are circles: a name that large makes the bar taller.
 struct CodeGitBar: View {
     let git: CodeGitModel
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         SenkoStageBar(line: .bottom) {
             ViewThatFits(in: .horizontal) {
-                row(circles: false)
+                if !textSize.isAccessibilitySize { row(circles: false) }
                 row(circles: true)
             }
             .padding(.horizontal, SenkoSpace.s12)
@@ -169,7 +170,7 @@ struct CodeGitBar: View {
 
     private func row(circles: Bool) -> some View {
         HStack(spacing: SenkoSpace.s8) {
-            CodeGitAction(git: git, kind: .branch, circle: false)
+            CodeGitAction(git: git, kind: .branch, circle: textSize.isAccessibilitySize)
             Spacer(minLength: SenkoSpace.s0)
             ForEach([CodeGitAction.Kind.pull, .push, .openPR], id: \.self) { CodeGitAction(git: git, kind: $0, circle: circles) }
         }
@@ -201,7 +202,7 @@ struct CodeGitAction: View {
         .codeBarActionStyle(circle: circle, .secondary)
         .codeVisibleLTR()
         .disabled(git.busy || git.running != nil)
-        .accessibilityLabel(Text("Branch \(CodeVisibleText.plain(git.status?.branch ?? ""))"))
+        .accessibilityLabel(git.status?.branch.map { Text("Branch \(CodeVisibleText.plain($0))") } ?? CodeGitTab.branchText(git))
         .accessibilityIdentifier("code.git.branchPicker")
     }
 
