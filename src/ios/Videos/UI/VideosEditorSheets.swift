@@ -71,7 +71,7 @@ extension VideosEditor {
             }
             .modifier(VideoFormSurface(panel: model.formHeader))
             .modifier(VideoFormSheet(model: model, detent: $formDetent, cap: tabletopSheetHeight))
-            .modifier(VideoErrorAlert(model: model, shown: true))
+            .modifier(VideoErrorAlert(model: model, shown: formInSheet))
         case .history: VideoHistorySheet(model: model, cap: tabletopSheetHeight)
         case .share(let url): EditorActivityView(url: url) { sheetGone(sheet) }
             .presentationDetents([.medium, .large]).ignoresSafeArea()

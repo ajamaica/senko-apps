@@ -324,8 +324,8 @@ private struct VideoClipTimingForm: View {
                 } footer: { Text("Positive values move the edge later; negative values move it earlier.") }
             }
         }
-        // A start being typed is one of the values kept for each clip.
-        .onChange(of: clips.map { $0["clip"] }) { _, _ in drafts?.endTyping(session) }
+        // A start being typed is one of the values Move keeps for each clip; Trim's number is for the clip that went.
+        .onChange(of: clips.map { $0["clip"] }) { _, _ in drafts?.endTyping(session, keeping: moving) }
     }
     private func options(_ param: String) -> [VideoMenuOption] {
         (labels?.params[param]?.choiceList ?? []).map { VideoMenuOption($0.value, videoKey($0.label)) }
