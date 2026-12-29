@@ -63,10 +63,11 @@ final class CodeCommands {
     /// Off for later phases (`CodeShortcuts.unavailable`), while a close waits for an answer, and where it has nothing
     /// to act on: edits need a text tab shown in the editor (read-only and binary tabs take none; nothing edits from the
     /// Files mode or a Git or Run pane), caret moves a shown editor, tab keys a tab. On wide windows the editor shows
-    /// beside Files and Senko (`CodeWorkspaceModel.editorOnScreen`).
+    /// beside Files and Senko (`CodeWorkspaceModel.editorOnScreen`). Never by whether `view` is connected: the bar asks
+    /// before the editor connects, and nothing would tell it to ask again.
     func canRun(_ id: CodeCommandID) -> Bool {
         guard CodeShortcuts.isAvailable(id), model.unsaved == nil, model.session != nil else { return false }
-        let shown = view != nil && editorShows && model.showsEditor
+        let shown = editorShows && model.showsEditor
         let text = shown && model.active?.kind == .text
         switch id {
         case .quickOpen, .commandPalette, .projectSearch: return true
