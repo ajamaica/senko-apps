@@ -87,8 +87,10 @@ class MCPRestoreApprovalTest {
         val webOnly = requireNotNull(MCPRepository.promptSnippet(listOf(managed), connectedApps = false))
         val free = requireNotNull(MCPRepository.promptSnippet(listOf(managed), connectedApps = true, webTools = false))
         assertTrue(free.contains("google_calendar_events"))
-        assertFalse(free.contains("web_search"))
-        assertTrue(webOnly.contains("web_search"))
+        assertFalse(free.contains("web_read"))
+        assertTrue(webOnly.contains("web_read"))
+        assertFalse(webOnly.contains("web_search"))
+        assertTrue(webOnly.contains("search the web with browser_use"))
         assertFalse(webOnly.contains("google_calendar_events"))
         assertFalse(requireNotNull(MCPRepository.promptSnippet(custom, connectedApps = true)).contains("senko-web"))
     }
