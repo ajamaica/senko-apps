@@ -104,6 +104,9 @@ import SwiftUI
             mediaTrackID = nil
             // One project's file and chat never show over the next.
             sharing = nil
+            pendingRename = nil
+            folderSize = nil
+            folderSizeRevision = nil
             dropAsk()
             // Item and clip ids restart per project: the last one's tiles must never show in the next.
             filmstrips.removeAll()
@@ -118,8 +121,12 @@ import SwiftUI
     private(set) var projectID: UUID?
     @ObservationIgnored fileprivate var projectGeneration = 0
     /// The latest name a queued rename will apply, and the queue's task.
-    @ObservationIgnored fileprivate var pendingRename: String?
+    fileprivate(set) var pendingRename: String?
     @ObservationIgnored fileprivate var renameTask: Task<Void, Never>?
+    /// The project's size on disk as Info last read it, the revision it is of, and the project being read now.
+    fileprivate var folderSize: Int64?
+    @ObservationIgnored fileprivate var folderSizeRevision: VideoJSON?
+    @ObservationIgnored fileprivate var folderSizeReading: Int?
     var transferLabel: String?
     var transferProgress: Double?
     var cancellingTransfer = false
@@ -1124,8 +1131,13 @@ import SwiftUI
 
 // MARK: - Editor chrome (V2): title row, rename, Share, "Updated by Senko"
 extension VideosModel {
-    /// The open project's name (the title row and the rename sheet).
+    /// The open project's name, as it is in the project.
     var projectTitle: String { snapshot["project"]["name"].text }
+    /// The name to show: the new one at once, while its rename waits (for a voice-over, or other work) and runs.
+    var shownTitle: String {
+        let title = pendingRename ?? projectTitle
+        return title.isEmpty ? AppLocalized("Untitled Video") : title
+    }
 
     /// Renames the open project (host op `rename`, an undoable edit). Blank names keep the title; long ones are cut to
     /// 80 characters (`VideosChrome.validTitle`, never inside an emoji); the same name makes no call. Picture-neutral:
@@ -1155,12 +1167,30 @@ extension VideosModel {
                     }
                     try await self.update()
                 }) else { continue }
-                if self.pendingRename == wanted { self.pendingRename = nil }
                 await work.value
+                if self.pendingRename == wanted { self.pendingRename = nil }
             }
         }
         renameTask = task
         await task.value
+    }
+
+    /// The project's size on disk for Info: nil until it has been read, then the last one while a changed project is read
+    /// again. Its folder is listed off the main thread, once per revision, and only when Info asks.
+    func projectSize() -> Int64? {
+        guard let id = projectID else { return nil }
+        let revision = snapshot["revision"], generation = projectGeneration
+        if folderSizeRevision != revision, folderSizeReading != generation {
+            folderSizeRevision = revision
+            folderSizeReading = generation
+            Task {
+                let size = await Task.detached { (try? VideosWorker.directory()).map { VideosWorker.size(of: $0.appendingPathComponent(id.uuidString)) } }.value
+                guard projectGeneration == generation else { return }
+                folderSizeReading = nil
+                folderSize = size
+            }
+        }
+        return folderSize
     }
 
     /// The title row's save state: the engine saves after every edit, so it is saved unless work that changes the project

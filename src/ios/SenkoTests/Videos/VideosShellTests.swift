@@ -36,7 +36,6 @@ final class VideosShellTests: XCTestCase {
         XCTAssertEqual(section.rows.map(\.id), ["videos.menu.settings"], "nothing to relink")
         XCTAssertEqual(section.rows[0].value, "1280 × 720 · 24 fps")
         XCTAssertEqual(try XCTUnwrap(menu.info)().map(\.value).prefix(2), ["0:06", "1280 × 720 · 24 fps"])
-        XCTAssertNotEqual(try XCTUnwrap(menu.info)()[2].value, "–", "the project is on disk")
 
         section.rows[0].action()
         try await wait { chosen == ["sequence.settings"] }
@@ -104,6 +103,88 @@ final class VideosShellTests: XCTestCase {
         XCTAssertEqual(opened["sequence"]["video"].array.map { $0["items"].array.count }, clips.array.map { $0["items"].array.count },
                        "the copy has the last change")
         try await copy.close()
+    }
+
+    /// A copy has its own media: with the project it was made from deleted, nothing in it is missing.
+    func testACopyKeepsItsMedia() async throws {
+        let model = VideosModel()
+        await model.perform {
+            model.snapshot = try await model.worker.create(name: "Original", preset: "landscape", fps: 30)
+            model.open = true
+            try await model.update()
+        }?.value
+        let original = try XCTUnwrap(model.projectID)
+        removeAtTeardown([original])
+        let picture = FileManager.default.temporaryDirectory.appendingPathComponent("copied-\(UUID().uuidString).png")
+        addTeardownBlock { try? FileManager.default.removeItem(at: picture) }
+        try UIGraphicsImageRenderer(size: CGSize(width: 64, height: 36)).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 64, height: 36))
+        }.write(to: picture)
+        model.importMedia(picture)
+        try await wait { !model.busy && model.transferLabel == nil && model.snapshot["sequence"]["durationFrames"].int > 0 }
+        XCTAssertNil(model.error)
+        let library = try await libraryIDs()
+        await model.duplicateProject()?.value
+        let made = try await libraryIDs().subtracting(library)
+        removeAtTeardown(Array(made))
+        await model.deleteOpenProject()?.value
+        XCTAssertFalse(model.open)
+        try FileManager.default.removeItem(at: picture)
+
+        let copy = VideosWorker(), projects = try await copy.list()
+        XCTAssertFalse(projects.contains { $0.id == original }, "the original is gone")
+        let opened = try await copy.open(XCTUnwrap(projects.first { made.contains($0.id) }))
+        XCTAssertGreaterThan(opened["sequence"]["durationFrames"].int, 0)
+        let missing = try await copy.host(["op": .string("offline")]).array
+        XCTAssertEqual(missing, [])
+        try await copy.close()
+    }
+
+    /// Info's size is read off the main thread, once for a project as it is: "–" until it is there, and again after an edit.
+    func testInfoReadsTheSizeOnce() async throws {
+        let model = try await videosAskEditor(self)
+        let info = try XCTUnwrap(model.shellMenu(actions()).info), folder = try VideosWorker.directory().appendingPathComponent(XCTUnwrap(model.projectID).uuidString)
+        XCTAssertEqual(info()[2].value, "–", "not listed while the menu draws")
+        try await wait { info()[2].value != "–" }
+        XCTAssertEqual(info()[2].value, VideosWorker.size(of: folder).formatted(.byteCount(style: .file)))
+        let extra = folder.appendingPathComponent("assets/extra.bin")
+        try FileManager.default.createDirectory(at: extra.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(count: 3_000_000).write(to: extra)
+        let before = info()[2].value
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(info()[2].value, before, "the same project isn't listed again")
+        await model.run("timeline.select", ["clips": .array([.integer(model.askMatte)])])?.value
+        await model.run("sequence.addEdit")?.value
+        XCTAssertEqual(info()[2].value, before, "the last size, until the new one is there")
+        try await wait { info()[2].value != before }
+        XCTAssertEqual(info()[2].value, VideosWorker.size(of: folder).formatted(.byteCount(style: .file)))
+    }
+
+    /// A rename waits for a voice-over to end; the bar has the new name at once, and never the old one again.
+    func testAWaitingRenameShowsItsName() async throws {
+        let model = try await videosAskEditor(self), old = model.projectTitle
+        model.recordingSince = Date()
+        model.shellMenu(actions()).rename("Harbor")
+        try await wait { model.shellDocument.name == "Harbor" }
+        XCTAssertEqual(model.projectTitle, old, "the project waits")
+        model.recordingSince = nil
+        for _ in 0..<500 where model.projectTitle != "Harbor" || model.busy {
+            XCTAssertEqual(model.shellDocument.name, "Harbor")
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(model.projectTitle, "Harbor")
+        XCTAssertEqual(model.shellDocument.name, "Harbor")
+
+        // The project closes with a name still waiting: the next one never shows it.
+        model.recordingSince = Date()
+        model.shellMenu(actions()).rename("Lost")
+        try await wait { model.shellDocument.name == "Lost" }
+        model.recordingSince = nil
+        model.open = false
+        XCTAssertNotEqual(model.shellDocument.name, "Lost")
+        model.open = true
+        try await model.update()
     }
 
     /// No room for a copy: it says so, and nothing is left in the library.

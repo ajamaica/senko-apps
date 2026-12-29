@@ -108,7 +108,7 @@ extension ImagesEditorModel {
     }
 
     /// Runs a menu command that needs the image: after the work running now, or not at all, with a note while Ask Senko
-    /// holds it and an error when the work outlasts the wait. A menu row can't be shown as off.
+    /// holds it and an error when the work outlasts the wait: a command that is on always answers.
     private func whenAvailable(_ command: @escaping @MainActor () async -> Void) {
         guard !closing, !isEnded, !saysSenkoIsWorking() else { return }
         Task {

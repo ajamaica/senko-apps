@@ -25,7 +25,7 @@ extension VideosModel {
 
     var shellDocument: ShellDocument {
         let state = saveState
-        return ShellDocument(app: .videos, name: projectTitle.isEmpty ? AppLocalized("Untitled Video") : projectTitle,
+        return ShellDocument(app: .videos, name: shownTitle,
                              state: AppLocalized(String.LocalizationValue(EditorHeaderRules.saveStateText(busy: state.busy, saved: state.saved, failed: state.failed))),
                              stateIsError: state.failed)
     }
@@ -92,10 +92,9 @@ extension VideosModel {
 
     private var shellInfo: [(label: LocalizedStringKey, value: String)] {
         let sequence = snapshot["sequence"], rate = sequence["settings"]["frame_rate"]
-        let bytes = projectID.flatMap { id in (try? VideosWorker.directory()).map { VideosWorker.size(of: $0.appendingPathComponent(id.uuidString)) } }
         return [("Length", VideosChrome.durationText(frames: sequence["durationFrames"].int, rateNum: rate["num"].int, rateDen: rate["den"].int)),
                 ("Format", shellFormat),
-                ("File size", bytes.map { $0.formatted(.byteCount(style: .file)) } ?? "–")]
+                ("File size", projectSize().map { $0.formatted(.byteCount(style: .file)) } ?? "–")]
     }
 
     /// Runs a menu command that needs the project: after a title being typed and the work running now, or not at all, with

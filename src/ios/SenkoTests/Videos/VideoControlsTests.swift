@@ -311,7 +311,7 @@ final class VideoControlsTests: XCTestCase {
         ]
         // A view that draws a picture: `Image(`, `Label(`/`Label {`, a `systemImage:`, or a picture view — not
         // `.accessibilityLabel` or `Text`.
-        let picture = try NSRegularExpression(pattern: #"(?<![.\w])(Image\(|Label\s*[({]|systemImage:|VideoProjectThumbnail\(|VideoCameraPreview\(|EditorChipLabel\(|SenkoCircleLabel\(|SenkoMark\.(?:scaled)?[iI]mage\(|VideoToolTile\()"#)
+        let picture = try NSRegularExpression(pattern: #"(?<![.\w])(Image\(|Label\s*[({]|systemImage:|VideoProjectThumbnail\(|VideoCameraPreview\(|EditorChipLabel\(|SenkoCircleLabel\(|SenkoMark\.(?:scaled)?[iI]mage\()"#)
         func drawsPicture(_ text: String) -> Bool { picture.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil }
         let files = try FileManager.default.contentsOfDirectory(at: Self.uiDirectory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "swift" }
         XCTAssertGreaterThanOrEqual(files.count, 8)
