@@ -107,7 +107,7 @@ struct CodeFileActions: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: SenkoSpace.s8) { buttons { Label($0, systemImage: $1).fixedSize() }.buttonStyle(.senko(.secondary)) }
+            HStack(spacing: SenkoSpace.s8) { buttons { Label($0, systemImage: $1).fixedSize() }.codeBarActionStyle(circle: false, .secondary) }
             HStack(spacing: SenkoSpace.s8) { buttons { SenkoCircleLabel(symbol: $1) }.buttonStyle(.senkoCircle) }
         }
         .disabled(model.session == nil)

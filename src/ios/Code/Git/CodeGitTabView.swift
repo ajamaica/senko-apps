@@ -164,6 +164,7 @@ struct CodeGitBar: View {
             }
             .padding(.horizontal, SenkoSpace.s12)
         }
+        .environment(\.codeCompactActions, true)
     }
 
     private func row(circles: Bool) -> some View {
@@ -251,7 +252,20 @@ extension View {
     /// A Git or Run bar action: a circle as a plain button, at `opacity.disabled` while off (the circle
     /// draws no state of its own); otherwise the Style action of `kind`.
     @ViewBuilder func codeBarActionStyle(circle: Bool, _ kind: SenkoActionButtonStyle.Kind) -> some View {
-        if circle { buttonStyle(.plain).modifier(CodeCircleDimming()) } else { buttonStyle(.senko(kind)) }
+        if circle { buttonStyle(.plain).modifier(CodeCircleDimming()) } else { modifier(CodePillStyle(kind: kind)) }
+    }
+}
+
+extension EnvironmentValues {
+    /// In a stage bar, 48 tall: its pills are the compact ones, which keep off its edges.
+    @Entry var codeCompactActions = false
+}
+
+private struct CodePillStyle: ViewModifier {
+    let kind: SenkoActionButtonStyle.Kind
+    @Environment(\.codeCompactActions) private var compact
+    func body(content: Content) -> some View {
+        content.buttonStyle(.senko(kind, size: compact ? .compact : .regular, bodyLabel: true))
     }
 }
 

@@ -116,6 +116,7 @@ struct CodePhoneStageBar: View {
             SenkoStageBar(line: .bottom) {
                 CodeFileActions(model: model) { commands.run(.projectSearch) }.padding(.horizontal, SenkoSpace.s12)
             }
+            .environment(\.codeCompactActions, true)
         case .search:
             SenkoStageBar(line: .bottom) {
                 heading("Search").padding(.leading, SenkoSpace.s16)

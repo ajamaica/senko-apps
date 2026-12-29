@@ -308,6 +308,7 @@ struct CodeRunBar: View {
             }
             .padding(.horizontal, SenkoSpace.s12)
         }
+        .environment(\.codeCompactActions, true)
     }
 }
 
