@@ -156,6 +156,162 @@ enum CameraLiveText {
         let a = Locale.Language(identifier: a.maximalIdentifier), b = Locale.Language(identifier: b.maximalIdentifier)
         return a.languageCode == b.languageCode && a.script == b.script
     }
+
+    /// Whether two readings of one line are close enough for the translation of one to stand for the other: the scanner
+    /// took a character or two differently, at most one edit in every twelve characters. Short text has no such room:
+    /// 入口 and 出口 are different signs.
+    static func sameReading(_ a: String, _ b: String) -> Bool {
+        if a == b { return true }
+        let a = Array(a), b = Array(b)
+        let allowed = max(a.count, b.count) / 12
+        guard allowed > 0, abs(a.count - b.count) <= allowed else { return false }
+        return b.difference(from: a).count <= allowed
+    }
+}
+
+/// What the lines in view show in Translate, and which of their text is still to be translated.
+///
+/// The scanner reads a line again many times a second, and small print seldom reads the same twice: a paragraph gets a
+/// character wrong here, another there. A translation therefore goes to the line that asked for it, whatever that line
+/// reads by the time it arrives, and a line keeps its translation while its text stays close to the text it was made
+/// from. Only text a line in view still needs waits its turn, so a line that reads the same every time isn't kept
+/// behind each new reading of the paragraph next to it.
+struct CameraLiveLabels {
+    struct Line: Equatable, Sendable {
+        let id: UUID
+        /// `CameraLiveText.translationKey` of the line's text.
+        let key: String
+    }
+
+    /// Translations by the text they were made from.
+    private(set) var translations: [String: String] = [:]
+    /// The translation each line in view shows.
+    private(set) var shown: [UUID: String] = [:]
+    /// The text each shown translation was made from.
+    private var source: [UUID: String] = [:]
+    private var lines: [Line] = []
+    /// Text waiting for a translation, oldest first.
+    private var pending: [String] = []
+    /// Text that was asked for, so it is asked for once.
+    private var attempted: Set<String> = []
+    /// The lines that read each text while its translation is awaited.
+    private var askers: [String: Set<UUID>] = [:]
+
+    var hasPending: Bool { !pending.isEmpty }
+
+    /// The lines the scanner has in view now. True when there is new text to translate.
+    @discardableResult mutating func see(_ lines: [Line]) -> Bool {
+        self.lines = lines
+        refresh()
+        return enqueue()
+    }
+
+    /// Queues what the lines in view still need. True when there is new text to translate.
+    @discardableResult mutating func requeue() -> Bool { enqueue() }
+
+    /// The next text to translate, the newest first.
+    mutating func next() -> String? {
+        prune()
+        return pending.popLast()
+    }
+
+    /// Up to `limit` texts to translate in one request, the newest first. The rest is asked for again when it is next seen.
+    mutating func batch(limit: Int) -> [String] {
+        prune()
+        let batch = Array(pending.reversed().prefix(limit))
+        for key in pending.dropLast(batch.count) { attempted.remove(key); askers[key] = nil }
+        pending.removeAll()
+        return batch
+    }
+
+    /// A translation arrived: every line that asked for it shows it, unless the line's text has one of its own by now.
+    mutating func translated(_ key: String, as text: String) {
+        translations[key] = text
+        let reading = Dictionary(lines.map { ($0.id, $0.key) }, uniquingKeysWith: { first, _ in first })
+        for id in askers.removeValue(forKey: key) ?? [] {
+            guard let now = reading[id], translations[now] == nil else { continue }
+            shown[id] = text
+            source[id] = key
+        }
+        refresh()
+    }
+
+    /// A translation was interrupted: its text goes back to the front of the queue.
+    mutating func putBack(_ key: String) { pending.append(key) }
+
+    /// Text that can't be translated is left as it reads.
+    mutating func failed(_ key: String) { askers[key] = nil }
+
+    /// Text whose request didn't arrive is asked for again the next time it is seen.
+    mutating func forget(_ keys: [String]) {
+        for key in keys { attempted.remove(key); askers[key] = nil }
+    }
+
+    /// The text's language settled: what failed under the last guess gets another try. True when there is text to translate.
+    @discardableResult mutating func retryUntranslated() -> Bool {
+        attempted = Set(translations.keys)
+        pending.removeAll()
+        askers.removeAll()
+        return enqueue()
+    }
+
+    /// Another language to translate from or into: nothing translated so far applies. True when there is text to translate.
+    @discardableResult mutating func reset() -> Bool {
+        translations.removeAll()
+        shown.removeAll()
+        source.removeAll()
+        attempted.removeAll()
+        pending.removeAll()
+        askers.removeAll()
+        return enqueue()
+    }
+
+    private mutating func refresh() {
+        var next: [UUID: String] = [:], from: [UUID: String] = [:]
+        for line in lines {
+            if let text = translations[line.key] {
+                next[line.id] = text
+                from[line.id] = line.key
+            } else if let previous = shown[line.id] {
+                next[line.id] = previous
+                from[line.id] = source[line.id]
+            }
+        }
+        shown = next
+        source = from
+    }
+
+    /// Whether a line's text still has to be translated: it has no translation, and the line shows none made from
+    /// text close to it.
+    private func needs(_ line: Line) -> Bool {
+        guard translations[line.key] == nil else { return false }
+        guard shown[line.id] != nil, let from = source[line.id] else { return true }
+        return !CameraLiveText.sameReading(from, line.key)
+    }
+
+    private mutating func enqueue() -> Bool {
+        var added = false
+        for line in lines {
+            if attempted.contains(line.key) {
+                // Still awaited: this line reads the same text and takes the same translation.
+                if askers[line.key] != nil { askers[line.key]?.insert(line.id) }
+                continue
+            }
+            guard needs(line) else { continue }
+            attempted.insert(line.key)
+            askers[line.key] = [line.id]
+            pending.append(line.key)
+            added = true
+        }
+        return added
+    }
+
+    /// Drops the text no line in view needs any more. It is asked for again if it comes back.
+    private mutating func prune() {
+        let needed = Set(lines.filter(needs).map(\.key))
+        for key in pending where !needed.contains(key) { attempted.remove(key); askers[key] = nil }
+        pending.removeAll { !needed.contains($0) }
+    }
 }
 
 /// Settles the detected source language so one ambiguous frame (a brand name, a short label)
