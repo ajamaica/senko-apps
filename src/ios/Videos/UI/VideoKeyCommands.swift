@@ -129,10 +129,8 @@ extension VideosModel {
 
     /// What `action` does now (`typing`: a text input on screen has the keys). Undo and Redo follow the header's buttons.
     func shortcutOutcome(_ action: VideoShortcutAction, typing: Bool) -> VideoKeyOutcome {
-        let locked = busy || recordingSince != nil
-        return VideoShortcuts.outcome(action, typing: typing, editingBlocked: editingBlocked,
-                                      canUndo: !locked && snapshot["canUndo"].flag, canRedo: !locked && snapshot["canRedo"].flag,
-                                      hasSelection: selectedClip != .null)
+        VideoShortcuts.outcome(action, typing: typing, editingBlocked: editingBlocked, canUndo: canUndo, canRedo: canRedo,
+                               hasSelection: selectedClip != .null)
     }
 
     /// The frames a step key moves at this sequence's rate.

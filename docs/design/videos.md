@@ -234,6 +234,7 @@ same form is in the inspector's Properties; in landscape it stays a sheet.
   live with the project, so folding, unfolding and rotating keep them.
 - **While a form is open** its clip stays selected: the preview handles of other
   clips and the hardware keys for the clip wait.
+- **Undo and Redo** wait while the form holds a change or text being typed.
 - **Typing:** the row typed in stays above the keyboard. The monitor and the panel
   keep 120 each while they fit; on shorter windows the monitor gives way.
 
@@ -373,10 +374,13 @@ ranges, choices) and the engine's effect `paramInfo`:
 
 On Android, forms use an `EditorPanelHeader` (`videos.panel.header`,
 `videos.panel.close`) and an ember Apply or Create (`videos.panel.apply`) at the
-bottom; on iOS the [tool panel](#tool-panel-ios)'s header has them. Edit forms
-keep Apply disabled until something changes; in create forms Create is enabled
-as soon as the form opens. A number field left with the text it showed writes
-nothing. A menu whose choice doesn't fit beside its label puts the choice under
+bottom; on iOS the [tool panel](#tool-panel-ios)'s header has Cancel and Apply,
+for a create form too. Edit forms keep Apply disabled until something changes
+(on iOS, text being typed is a change); a create form can be applied as soon as
+it opens. On iOS Apply takes the number still being typed, or stays at a field
+whose text isn't a value and says so; closing a tool that writes at once (Clip,
+Title, Transition) writes the number still being typed. A number field left with
+the text it showed writes nothing. A menu whose choice doesn't fit beside its label puts the choice under
 it on up to two lines. Pan's slider fills from its centre.
 Validation notes use the error tint. The raw catalogue ("All editing commands")
 keeps its generic forms. New video: name well, Landscape / Portrait / Square
@@ -454,7 +458,7 @@ monitor stays tappable for the eyedropper:
   never under the form.
 - **Tabletop (V4):** the sheet or bottom panel no taller than the flat half (see
   [Tabletop](#tabletop-v4)).
-- **iOS compact and landscape:** a medium/large sheet (large only at accessibility
+- **iOS landscape:** a medium/large sheet (large only at accessibility
   text sizes) that drops to medium and allows background taps up through medium
   while sampling, so the monitor above it stays tappable.
 - A dim scrim closes the form, except while the eyedropper is armed. While

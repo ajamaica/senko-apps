@@ -14,11 +14,13 @@ struct VideoFormState: Equatable {
 
 /// The unsaved values of the open form, kept off its view: a layout change moves a form between the panel, the inspector
 /// and a sheet (a new view), and the values typed so far go with it. Keys are `<session>/<name>`: the session is a command's
-/// id, `tools`, or `tools/cmd:<id>` for one opened from All editing commands. `open` drops every other form's values, so a
+/// id, `clip`, `tools`, or `tools/cmd:<id>` for one opened from All editing commands. `open` drops every other form's values, so a
 /// form opened again starts fresh.
 @MainActor @Observable
 final class VideoFormDrafts {
     static let tools = "tools"
+    /// The Clip list, in its panel or the inspector.
+    static let clip = "clip"
     static func tools(_ command: VideoCommand) -> String { "\(tools)/cmd:\(command.id)" }
 
     private var values: [String: Any] = [:]
@@ -31,6 +33,7 @@ final class VideoFormDrafts {
     private func leave(keeping keeps: (String) -> Bool) {
         values = values.filter { keeps($0.key) }
         typing = typing.filter { keeps($0.key) }
+        commits = commits.filter { keeps($0.key) }
         forms = forms.filter { keeps($0.key + "/") }
         applies = applies.filter { keeps($0.key + "/") }
         countTyping()
@@ -60,6 +63,8 @@ final class VideoFormDrafts {
     /// Text typed in a field and not yet committed (`<session>/typing.<id>`), apart from `values` so a keystroke redraws
     /// nothing that reads the drafts.
     @ObservationIgnored private var typing: [String: Any] = [:]
+    /// Writes such text without its field, which a fold or scrolling may have taken away; false when it isn't a value.
+    @ObservationIgnored private var commits: [String: () -> Bool] = [:]
     /// The sessions with such text, which is as good as a change.
     private var typingSessions: Set<String> = []
     @ObservationIgnored private var focused: [String: Set<UUID>] = [:]
@@ -80,10 +85,38 @@ final class VideoFormDrafts {
     func isShown(_ key: String) -> Bool { !(shown[key]?.isEmpty ?? true) }
 
     func typing<Value>(_ key: String, as type: Value.Type = Value.self) -> Value? { typing[key] as? Value }
-    func setTyping<Value>(_ key: String, _ value: Value?) {
+    func setTyping<Value>(_ key: String, _ value: Value?, commit: (() -> Bool)? = nil) {
         typing[key] = value
+        commits[key] = value == nil ? nil : commit
         countTyping()
     }
+    /// Commits what is being typed in `session`, as leaving its field does. Returns the field whose text isn't a value, which
+    /// keeps it.
+    func commitTyping(_ session: String) -> String? {
+        var wrong: String?
+        for key in typing.keys.sorted() where key.hasPrefix(session + Self.typingMark) {
+            if commits[key]?() ?? true { setTyping(key, nil as String?) } else { wrong = wrong ?? key }
+        }
+        return wrong
+    }
+    /// `commitTyping`, and text that isn't a value is dropped. True when there was any text.
+    @discardableResult func finishTyping(_ session: String) -> Bool {
+        guard isTyping(session) else { return false }
+        if commitTyping(session) != nil { dropTyping(session) }
+        return true
+    }
+    func dropTyping(_ session: String) {
+        for key in typing.keys where key.hasPrefix(session + Self.typingMark) { setTyping(key, nil as String?) }
+    }
+
+    /// The field a form scrolls to and gives the keyboard; `turn` tells two requests apart.
+    struct Wanted: Equatable {
+        let key: String
+        let turn: Int
+    }
+    private(set) var wanted: Wanted?
+    func want(_ key: String) { wanted = Wanted(key: key, turn: (wanted?.turn ?? 0) + 1) }
+
     /// A field of `key` took (`on`) or lost the keyboard, in one host.
     func setFocused(_ key: String, _ id: UUID, _ on: Bool) {
         if on { focused[key, default: []].insert(id) } else { focused[key]?.remove(id) }
@@ -99,13 +132,20 @@ extension VideosModel {
     private var openFormID: String? { selectedCommand?.id ?? (toolsOpen ? VideoFormDrafts.tools : nil) }
     /// The draft session of the form on top.
     private var formSession: String? {
-        selectedCommand?.id ?? (toolsOpen ? toolsCommand.map(VideoFormDrafts.tools) ?? VideoFormDrafts.tools : nil)
+        if let selectedCommand { return selectedCommand.id }
+        if toolsOpen { return toolsCommand.map(VideoFormDrafts.tools) ?? VideoFormDrafts.tools }
+        return openPanel == .clip || layoutMode == .wide ? VideoFormDrafts.clip : nil
     }
-    /// The form on top holds something its closing would lose.
+    /// The form on top holds a change that isn't in the project, or text being typed: Undo and Redo wait, which could take away
+    /// what the change is for.
     var formChangeWaits: Bool {
         guard let formSession else { return false }
         return drafts.state(formSession).changed || drafts.isTyping(formSession)
     }
+    /// Closing the form on top would lose that change.
+    var closingLosesChange: Bool { formChangeWaits && !(formSession.map(Self.writesAtOnce.contains) ?? false) }
+    /// The tools whose controls write at once: closing one writes what is still being typed there.
+    static let writesAtOnce: Set<String> = [titlePanelCommand.id, transitionPanelCommand.id, VideoFormDrafts.clip]
     /// Where the open form or the Clip panel goes.
     var formPlacement: StudioPanelPlacement { VideoInspectorRules.placement(form: selectedCommand?.id, mode: layoutMode) }
     /// A form or the Clip panel is up, wherever it goes.
@@ -117,6 +157,10 @@ extension VideosModel {
         host == formPlacement && (host != .inspector || inspectorTab == .properties)
     }
 
+    /// Whether a field in `host` that loses the keyboard was left. A fold takes its host away, and an alert only borrows the
+    /// keyboard: what is being typed there goes on after both.
+    func fieldWasLeft(in host: StudioPanelPlacement) -> Bool { formHostIsLive(host) && error == nil }
+
     // MARK: Its header
 
     /// The shell's panel; nil while nothing is open and where the form is in the inspector or a sheet.
@@ -126,8 +170,7 @@ extension VideosModel {
     /// Close for a tool whose controls write at once.
     var formHeader: StudioPanel? {
         if let command = selectedCommand {
-            let atOnce = [Self.titlePanelCommand.id, Self.transitionPanelCommand.id].contains(command.id)
-            return header(command.id, videoFormTitle(command), atOnce ? .tool : commandKind(command.id))
+            return header(command.id, videoFormTitle(command), Self.writesAtOnce.contains(command.id) ? .tool : commandKind(command.id))
         }
         if toolsOpen {
             if let command = toolsCommand {
@@ -182,9 +225,12 @@ extension VideosModel {
     func cancelForm() {
         if !formApplying { closeForm() }
     }
-    /// A form closes itself (it applied, its title went): nothing when another is open by now.
+    /// A form closes itself (it applied, its title went), and what is typed there has nowhere to go: nothing when another is
+    /// open by now.
     func closeForm(_ session: String) {
-        if formSession == session { closeForm() }
+        guard formSession == session else { return }
+        drafts.dropTyping(session)
+        closeForm()
     }
     private func closeForm() {
         if selectedCommand != nil { selectedCommand = nil }
@@ -194,6 +240,7 @@ extension VideosModel {
     }
     /// Closes every form, Editing tools, the Clip panel and Media.
     func closeForms() {
+        finishTyping()
         selectedCommand = nil
         toolsOpen = false
         openPanel = nil
@@ -206,6 +253,7 @@ extension VideosModel {
         let closed = formGeneration
         formGeneration += 1
         formApplying = false
+        finishTyping()
         drafts.open(openFormID)
         if openFormID != nil, layoutMode == .wide { inspectorTab = .properties }
         endSampling()
@@ -214,23 +262,32 @@ extension VideosModel {
         endPreviewShape(owner: closed)
     }
 
+    /// Writes what is still being typed in the tools that write at once, but for the one that stays open. True when there was
+    /// any.
+    @discardableResult func finishTyping() -> Bool {
+        Self.writesAtOnce.filter { $0 != selectedCommand?.id }.reduce(false) { drafts.finishTyping($1) || $0 }
+    }
+
     // MARK: Applying
 
-    /// The header's Apply. What is still being typed is committed first, as leaving its field does. The form closes when it
-    /// has applied; one that failed stays as it was, and `error` says why.
+    /// The header's Apply. What is still being typed is committed first, as leaving its field does, wherever the field is by
+    /// now; text that isn't a value stops it there. The form closes when it has applied; one that failed stays as it was. Either
+    /// way `error` says why.
     func applyForm() {
         guard let session = formSession, !formApplying else { return }
         guard drafts.isTyping(session) else { return runApply(session) }
+        if let wrong = drafts.commitTyping(session) {
+            error = AppLocalized("Enter a finite number within range.")
+            return drafts.want(wrong)
+        }
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         let generation = formGeneration
         Task { [weak self] in
             let end = ContinuousClock.now + .milliseconds(500)
-            while let self, self.formGeneration == generation, self.drafts.isTyping(session) || !self.drafts.state(session).canApply,
-                  ContinuousClock.now < end {
-                try? await Task.sleep(for: .milliseconds(16))
-            }
-            guard let self, self.formGeneration == generation, self.formSession == session, !self.formApplying, !self.drafts.isTyping(session)
-            else { return }
+            // The form reports what it can apply once it has drawn the committed value.
+            repeat { try? await Task.sleep(for: .milliseconds(16)) }
+            while self?.formGeneration == generation && self?.drafts.state(session).canApply == false && ContinuousClock.now < end
+            guard let self, self.formGeneration == generation, self.formSession == session, !self.formApplying else { return }
             self.runApply(session)
         }
     }

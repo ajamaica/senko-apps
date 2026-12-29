@@ -349,6 +349,8 @@ private struct VideoClipTimingForm: View {
 /// changed parameters as one History step (one Undo), as keyframes at the playhead when asked.
 private struct VideoEffectControls: View {
     @Environment(\.videoFormClose) private var dismiss
+    @Environment(\.videoFormDrafts) private var drafts
+    @Environment(\.videoFormDraftSession) private var session
     let model: VideosModel
     @VideoFormDraft("effectControls.index") private var index = 0
     @VideoFormDraft("effectControls.values") private var values: [String: VideoJSON] = [:]
@@ -356,6 +358,8 @@ private struct VideoEffectControls: View {
     @VideoFormDraft("effectControls.base") private var base: [String: VideoJSON] = [:]
     @VideoFormDraft("effectControls.changed") private var changed: Set<String> = []
     @VideoFormDraft("effectControls.keyframe") private var keyframe = false
+    /// The clip, and its effects' ids in order, that the values were loaded from.
+    @VideoFormDraft("effectControls.source") private var source: [VideoJSON] = []
     /// Loaded once per open form: the same form shown again after a layout change keeps its edits.
     @VideoFormDraft("effectControls.started") private var started = false
     /// The points with a crosshair (their sliders wait in Exact values). Motion's Position (the clip box's) and offsets
@@ -394,14 +398,13 @@ private struct VideoEffectControls: View {
         }
         // The effect added last (not a built-in one such as Motion): the one just applied is the one to adjust.
         .onAppear {
-            guard !started else { showPoints(); return }
+            guard !started else { reload(); return }
             started = true
-            let applied = Set(model.commands.first { $0.id == "effects.apply" }?.fields.first { $0.name == "effect" }?.choices ?? [])
-            index = instances.lastIndex { applied.contains($0["effect"].text) } ?? 0
-            load()
+            start()
         }
         .onChange(of: index) { _, _ in load() }
         .onChange(of: model.snapshot["revision"]) { _, _ in reload() }
+        .onChange(of: model.selectedClip["clip"]) { _, _ in reload() }
         .onChange(of: values) { _, _ in showPoints() }
         // The points leave the preview when the form closes (VideosModel.formChanged), not when it moves to another host or
         // hides behind another inspector tab.
@@ -416,15 +419,35 @@ private struct VideoEffectControls: View {
         let stored = instance["params"][info["id"].text]["value"]
         return stored == .null ? info["default"] : stored
     }
+    private func start() {
+        let applied = Set(model.commands.first { $0.id == "effects.apply" }?.fields.first { $0.name == "effect" }?.choices ?? [])
+        index = instances.lastIndex { applied.contains($0["effect"].text) } ?? 0
+        load()
+    }
+    private var sourceNow: [VideoJSON] { [model.selectedClip["clip"]] + instances.map { $0["effect"] } }
+    /// The clip is the one the values are for, and the effect at `index` too. Effects have no ids of their own: one that went
+    /// may be this one when another of its kind took its place.
+    private var sameSource: Bool {
+        let now = sourceNow, upTo = index + 2
+        guard source.count >= upTo, now.prefix(upTo) == source.prefix(upTo) else { return false }
+        return now.count >= source.count || !source.dropFirst(upTo).contains(source[upTo - 1])
+    }
     private func load() {
+        source = sourceNow
         var loaded: [String: VideoJSON] = [:]
         for info in infos { loaded[info["id"].text] = stored(info) }
         values = loaded; base = loaded; changed = []; keyframe = false
         showPoints()
     }
-    /// The project changed under the form: each parameter it changed takes the new value (an unsaved edit of it is
+    /// The project changed under the form. Another clip or effect is in the place of the one it was for: its changes go, and
+    /// what is typed with them. Else each parameter it changed takes the new value (an unsaved edit of it is
     /// replaced); the others keep their edits.
     private func reload() {
+        guard sameSource else {
+            drafts?.dropTyping(session)
+            return start()
+        }
+        source = sourceNow
         for info in infos {
             let param = info["id"].text, now = stored(info)
             guard now != base[param] else { continue }

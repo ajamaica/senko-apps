@@ -158,7 +158,7 @@ extension VideosModel {
     func setClipVolume(_ db: Double, clip id: VideoJSON) {
         let sound = soundClips(id)
         guard !sound.isEmpty else { settleUnsentWrite(); return }
-        runEdit("clip.audioGain", ["clips": .array(sound), "mode": .string("set"), "db": .number(db)])
+        writeSetting("clip.audioGain", ["clips": .array(sound), "mode": .string("set"), "db": .number(db)])
     }
     /// The selected clip's speed in percent (100: normal), whichever way it plays; nil with nothing selected.
     var clipSpeedPercent: Double? {
@@ -170,7 +170,7 @@ extension VideosModel {
     /// to forward), one History step; nothing once the clip is gone.
     func setClipSpeed(_ percent: Double, clip id: VideoJSON) {
         guard let item = clipItem(id) else { settleUnsentWrite(); return }
-        runEdit("clip.speedDuration", ["clips": .array([id]), "speed": .number(percent), "reverse": .bool(item["reverse"].flag)])
+        writeSetting("clip.speedDuration", ["clips": .array([id]), "speed": .number(percent), "reverse": .bool(item["reverse"].flag)])
     }
     /// The effects added to the selected clip (Effects › Add effect's choices; not built-ins such as Motion), with their
     /// display names and whether each is on.

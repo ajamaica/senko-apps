@@ -9,6 +9,8 @@ extension EnvironmentValues {
     @Entry var videoFormClose: @MainActor @Sendable () -> Void = {}
     /// Where the form is shown (`VideosModel.formHostIsLive`).
     @Entry var videoFormHost: StudioPanelPlacement = .inPlace
+    /// Whether a field that loses the keyboard was left (`VideosModel.fieldWasLeft`).
+    @Entry var videoFormFieldLeft: @MainActor @Sendable () -> Bool = { true }
     /// The form drafts of the open form (`VideoFormDraft`).
     @Entry var videoFormDrafts: VideoFormDrafts? = nil
     /// The draft session the form belongs to (`VideoFormDrafts`).
@@ -48,7 +50,7 @@ struct VideoForms<Base: View>: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            base.modifier(VideoFormUnder(covered: model.formOpen))
+            base.modifier(VideoFormUnder(covered: model.formOpen)).modifier(session(VideoFormDrafts.clip))
             if model.toolsOpen { tools.modifier(VideoFormUnder(covered: model.selectedCommand != nil)) }
             if let command = model.selectedCommand {
                 VideoCommandForm(command: command, model: model).id(command.id).modifier(session(command.id))
@@ -57,6 +59,7 @@ struct VideoForms<Base: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(SenkoColor.paper)
         .environment(\.videoFormHost, host)
+        .environment(\.videoFormFieldLeft) { model.fieldWasLeft(in: host) }
     }
 
     private var tools: some View {

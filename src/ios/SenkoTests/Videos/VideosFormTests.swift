@@ -391,4 +391,292 @@ final class VideosFormTests: VideosHostedTestCase {
         model.previewTap(at: middle, in: size)
         try await wait { model.selectedClip["clip"].int == title.clip }
     }
+
+    // MARK: What is being typed
+
+    /// Apply takes a number still being typed after a fold has taken its field away.
+    func testApplyTakesWhatWasTypedBeforeAFold() async throws {
+        let model = try await videosAskEditor(self)
+        await model.run("timeline.select", ["clips": .array([.integer(model.askMatte)])])?.value
+        let (_, window) = try await host(model, size: Self.wide)
+        model.choose("effects.setParam")
+        hosting?.settle(window)
+        let (typed, param) = try lastField(in: window)
+        XCTAssertNotEqual(value(of: param, in: model), 1)
+        try await type("1", in: typed, window)
+        resize(window, to: Self.phone)
+        XCTAssertNil(field("videos.form.effects.setParam.\(param).value", in: window), "the new list starts at its top")
+        XCTAssertTrue(isOn("studio.panel.apply", in: window))
+        try press("studio.panel.apply", in: window)
+        try await wait { model.selectedCommand == nil && !model.busy }
+        XCTAssertNil(model.error)
+        XCTAssertEqual(value(of: param, in: model), 1)
+        XCTAssertEqual(model.askPast.last?.hasPrefix("Edit "), true)
+    }
+
+    /// Text that isn't a value stops Apply: it applies nothing, says why and brings the field back into view.
+    func testApplyStopsAtTextThatIsNotAValue() async throws {
+        let model = try await videosAskEditor(self)
+        await model.run("timeline.select", ["clips": .array([.integer(model.askMatte)])])?.value
+        let (_, window) = try await host(model, size: Self.wide)
+        model.choose("effects.setParam")
+        hosting?.settle(window)
+        let steps = model.askPast, first = try XCTUnwrap(fields(in: XCTUnwrap(formList(in: window))).first)
+        try await type("9", in: first, window)
+        first.resignFirstResponder()
+        try await catchUp(window)
+        XCTAssertTrue(model.formChangeWaits)
+        let (typed, param) = try lastField(in: window)
+        try await type("abc", in: typed, window)
+        for size in [Self.wide, Self.phone] {
+            resize(window, to: size)
+            try press("studio.panel.apply", in: window)
+            try await wait { model.error != nil }
+            XCTAssertEqual(model.error, "Enter a finite number within range.")
+            XCTAssertEqual(model.selectedCommand?.id, "effects.setParam")
+            XCTAssertEqual(model.askPast, steps, "nothing is applied")
+            try await wait { presented(in: window) is UIAlertController }
+            model.error = nil
+            try await wait { presented(in: window) == nil }
+            try await catchUp(window)
+            let list = try XCTUnwrap(formList(in: window)), shown = list.convert(list.bounds, to: window)
+            let row = try XCTUnwrap(field("videos.form.effects.setParam.\(param).value", in: window))
+            XCTAssertEqual(row.text, "abc")
+            XCTAssertTrue(shown.contains(row.convert(row.bounds, to: window)), "in view")
+        }
+        let row = try XCTUnwrap(field("videos.form.effects.setParam.\(param).value", in: window))
+        try await type("1", in: row, window)
+        try press("studio.panel.apply", in: window)
+        try await wait { model.selectedCommand == nil && !model.busy }
+        XCTAssertEqual(value(of: param, in: model), 1)
+        XCTAssertEqual(model.askPast.count, steps.count + 1)
+    }
+
+    /// A tool that writes at once writes what is being typed when it closes, whatever closes it, as one step; text that
+    /// isn't a value is dropped.
+    func testAToolWritesWhatIsBeingTypedWhenItCloses() async throws {
+        let model = try await videosAskEditor(self)
+        let layer = try XCTUnwrap(model.overlays.first(where: \.isLayer)), title = VideoTitleTarget(clip: layer.clip, layer: try XCTUnwrap(layer.layer))
+        await model.run("timeline.select", ["clips": .array([.integer(model.askMatte)])])?.value
+        let (_, window) = try await host(model)
+        func typeSize(_ text: String) async throws {
+            model.openTitlePanel(title)
+            hosting?.settle(window)
+            reveal("videos.panel.title.size.value", in: window)
+            try await type(text, in: XCTUnwrap(field("videos.panel.title.size.value", in: window)), window)
+        }
+        func typeSpeed(_ text: String) async throws {
+            model.show(.clip)
+            hosting?.settle(window)
+            reveal("videos.clip.speed.value", in: window)
+            try await type(text, in: XCTUnwrap(field("videos.clip.speed.value", in: window)), window)
+        }
+        var steps = model.askPast.count
+        func written(_ count: Int = 1, _ line: UInt = #line, _ done: @escaping () -> Bool) async throws {
+            steps += count
+            try await wait({ model.askPast.count >= steps && !model.busy && done() }, line: line)
+            try await catchUp(window)
+            XCTAssertEqual(model.askPast.count, steps, line: line)
+            XCTAssertNil(model.error, line: line)
+        }
+
+        try await typeSize("80")
+        XCTAssertTrue(isOn("videos.tool.audio", in: window), "nothing would be lost")
+        try press("studio.panel.close", in: window)
+        try await written { model.titleParam(title, "size").double == 80 }
+        try await typeSize("60")
+        try press("videos.tool.audio", in: window)
+        XCTAssertEqual(model.selectedCommand?.id, "mixer.setStrip")
+        try await written { model.titleParam(title, "size").double == 60 }
+        try await typeSize("large")
+        try press("studio.panel.close", in: window)
+        try await written(0) { model.titleParam(title, "size").double == 60 }
+
+        try await typeSpeed("200")
+        try press("studio.panel.close", in: window)
+        try await written { model.clipSpeedPercent == 200 }
+        try await typeSpeed("150")
+        try press("videos.clip.trim", in: window)
+        try await written { model.clipSpeedPercent == 150 }
+        // Split cuts the clip that has its new speed.
+        try await typeSpeed("100")
+        try press("videos.tool.split", in: window)
+        try await written(2) { model.askVideo.array.first?["items"].array.count == 2 }
+        XCTAssertEqual(model.clipSpeedPercent, 100)
+        try await typeSpeed("125")
+        await model.prepareForAsk()
+        try await written { model.clipSpeedPercent == 125 }
+    }
+
+    /// A speed half typed goes along on a fold, and is written to the clip it was typed for.
+    func testAFoldKeepsAHalfTypedSpeed() async throws {
+        let model = try await videosAskEditor(self)
+        await model.run("timeline.select", ["clips": .array([.integer(model.askMatte)])])?.value
+        let (_, window) = try await host(model)
+        model.show(.clip)
+        hosting?.settle(window)
+        reveal("videos.clip.speed.value", in: window)
+        let folded = try XCTUnwrap(field("videos.clip.speed.value", in: window))
+        try await type("15", in: folded, window)
+        XCTAssertTrue(model.formChangeWaits)
+        resize(window, to: Self.wide)
+        XCTAssertNil(model.openPanel)
+        XCTAssertTrue(model.formChangeWaits)
+        try await wait { folded.window == nil && field("videos.clip.speed.value", in: window)?.isFirstResponder == true }
+        let speed = try XCTUnwrap(field("videos.clip.speed.value", in: window))
+        XCTAssertEqual(speed.text, "15")
+        speed.insertText("0")
+        try await catchUp(window)
+        let matte = model.askMatte, title = try XCTUnwrap(model.overlays.first(where: \.isLayer)).clip
+        await model.run("timeline.select", ["clips": .array([.integer(title)])])?.value
+        try await wait { model.clipItem(.integer(matte))?["speed"].double == 1.5 && !model.busy }
+        try await catchUp(window)
+        XCTAssertEqual(model.selectedClip["clip"].int, title)
+        XCTAssertEqual(model.clipSpeedPercent, 100, "the other clip has its own")
+        XCTAssertFalse(model.formChangeWaits)
+
+        // Folding away from the inspector closes the clip's list.
+        reveal("videos.clip.speed.value", in: window)
+        try await type("50", in: XCTUnwrap(field("videos.clip.speed.value", in: window)), window)
+        resize(window, to: Self.phone)
+        try await wait { model.clipSpeedPercent == 50 && !model.busy }
+        XCTAssertNil(model.error)
+    }
+
+    /// The editor's Close saves what is being typed in a tool.
+    func testCloseSavesWhatIsBeingTyped() async throws {
+        let model = try await videosAskEditor(self)
+        await model.run("timeline.select", ["clips": .array([.integer(model.askMatte)])])?.value
+        let project = try await videosAskFixtureProject(model)
+        let (_, window) = try await host(model)
+        model.show(.clip)
+        hosting?.settle(window)
+        reveal("videos.clip.speed.value", in: window)
+        try await type("200", in: XCTUnwrap(field("videos.clip.speed.value", in: window)), window)
+        let left = await model.leave()
+        XCTAssertTrue(left)
+        let worker = VideosWorker()
+        let opened = try await worker.open(project)
+        XCTAssertEqual(opened["sequence"]["video"].array.first?["items"].array.first?["speed"].double, 2)
+        try await worker.close()
+    }
+
+    // MARK: Undo under a form
+
+    /// Undo and Redo wait for a form's change: they could take away the clip or the effect it is for.
+    func testUndoWaitsForAFormsChange() async throws {
+        let model = try await videosAskEditor(self)
+        let (_, window) = try await tintedForm(model)
+        XCTAssertTrue(isOn("videos.undo", in: window))
+        try await type("30", in: lastField(in: window).0, window)
+        try await catchUp(window)
+        for typing in [true, false] {
+            XCTAssertTrue(model.formChangeWaits)
+            XCTAssertFalse(isOn("videos.undo", in: window), "typing \(typing)")
+            XCTAssertFalse(model.shellCommands.canUndo)
+            XCTAssertEqual(model.shortcutOutcome(.undo, typing: false), .swallow)
+            XCTAssertEqual(model.shortcutOutcome(.redo, typing: false), .swallow)
+            XCTAssertEqual(model.shortcutOutcome(.undo, typing: true), .pass, "the field's own")
+            fields(in: window).first(where: \.isFirstResponder)?.resignFirstResponder()
+            try await catchUp(window)
+        }
+        try press("studio.panel.cancel", in: window)
+        XCTAssertTrue(isOn("videos.undo", in: window))
+        XCTAssertEqual(model.shortcutOutcome(.undo, typing: false), .run)
+        model.undo()
+        try await wait { !model.busy && model.shellCommands.canRedo }
+        model.choose("timeline.trim")
+        hosting?.settle(window)
+        try press("videos.form.timeline.trim.delta.next", in: window)
+        XCTAssertFalse(model.shellCommands.canRedo)
+    }
+
+    /// An effect taken away by other means takes the changes made to it along: they never go to the one now in its place.
+    func testAFormDropsTheChangesOfAnEffectThatWent() async throws {
+        let model = try await videosAskEditor(self)
+        let (_, window) = try await tintedForm(model)
+        let others = model.selectedClip["effects"].array.filter { $0["effect"].text != "tint" }
+        let (typed, _) = try lastField(in: window)
+        try await type("30", in: typed, window)
+        typed.resignFirstResponder()
+        try await catchUp(window)
+        XCTAssertTrue(isOn("studio.panel.apply", in: window))
+        await model.run("edit.undo")?.value
+        hosting?.settle(window)
+        XCTAssertEqual(model.selectedClip["effects"].array, others)
+        XCTAssertEqual(model.selectedCommand?.id, "effects.setParam")
+        XCTAssertFalse(model.formChangeWaits)
+        XCTAssertFalse(isOn("studio.panel.apply", in: window))
+
+        // Another clip's effects are no better.
+        await model.run("edit.redo")?.value
+        hosting?.settle(window)
+        model.closeForms()
+        model.choose("effects.setParam")
+        hosting?.settle(window)
+        try await type("40", in: lastField(in: window).0, window)
+        XCTAssertTrue(model.formChangeWaits)
+        let title = try XCTUnwrap(model.overlays.first(where: \.isLayer)).clip
+        await model.run("timeline.select", ["clips": .array([.integer(title)])])?.value
+        try await catchUp(window)
+        XCTAssertFalse(model.formChangeWaits)
+    }
+
+    /// Apply never says it is done when none of the change could be written.
+    func testApplySaysWhenThereIsNothingToWriteItTo() async throws {
+        let model = try await videosAskEditor(self)
+        await model.run("timeline.select", ["clips": .array([.integer(model.askMatte)])])?.value
+        var done = 0
+        XCTAssertNil(model.applyEffectParams(["no_such_setting": .number(1)], effect: 0, keyframe: false) { done += 1 })
+        XCTAssertEqual(done, 0)
+        XCTAssertEqual(model.error, "That did not work. Try again.")
+        model.error = nil
+        XCTAssertNil(model.applyEffectParams([:], effect: 0, keyframe: false) { done += 1 })
+        XCTAssertEqual(done, 1, "nothing was changed")
+        XCTAssertNil(model.error)
+    }
+
+    // MARK: Helpers
+
+    /// Effect controls on a Tint just added to the color clip.
+    private func tintedForm(_ model: VideosModel) async throws -> (SlidesHosting, UIWindow) {
+        await model.run("timeline.select", ["clips": .array([.integer(model.askMatte)])])?.value
+        await model.run("effects.apply", ["clips": .array([.integer(model.askMatte)]), "effect": .string("tint")])?.value
+        XCTAssertNil(model.error)
+        XCTAssertTrue(model.selectedClip["effects"].array.contains { $0["effect"].text == "tint" })
+        let hosted = try await host(model)
+        model.choose("effects.setParam")
+        hosted.0.settle(hosted.1)
+        return hosted
+    }
+
+    private func value(of param: String, in model: VideosModel) -> Double? {
+        model.selectedClip["effects"].array.first { $0["params"][param] != .null }?["params"][param]["value"].double
+    }
+
+    /// Puts the keyboard in a field and types over what it has.
+    private func type(_ text: String, in field: UITextField, _ window: UIWindow) async throws {
+        XCTAssertTrue(field.becomeFirstResponder())
+        try await catchUp(window)
+        field.selectAll(nil)
+        field.insertText(text)
+        try await catchUp(window)
+    }
+
+    /// Effect controls' last number, scrolled to, and the setting it is for.
+    private func lastField(in window: UIWindow) throws -> (UITextField, String) {
+        let list = try XCTUnwrap(formList(in: window)), prefix = "videos.form.effects.setParam."
+        for step in 0..<40 {
+            let top = -list.adjustedContentInset.top, end = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
+            list.contentOffset.y = max(top, end - CGFloat(step) * 40)
+            hosting?.settle(window, turns: 3)
+            let shown = list.convert(list.bounds, to: window)
+            guard let found = fields(in: list).last(where: { shown.contains($0.convert($0.bounds, to: window)) }) else { continue }
+            let id = try XCTUnwrap(hosting?.ids(in: window).first {
+                $0.hasPrefix(prefix) && $0.hasSuffix(".value") && field($0, in: window) === found
+            })
+            return (found, String(id.dropFirst(prefix.count).dropLast(".value".count)))
+        }
+        return try XCTUnwrap(nil, "a number in the form")
+    }
 }

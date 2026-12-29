@@ -30,6 +30,11 @@ extension VideosModel {
                              stateIsError: state.failed)
     }
 
+    /// Undo and Redo wait for the work running, and for a form's change (`formChangeWaits`), in the bar, on the rail and for the
+    /// keys.
+    var canUndo: Bool { !editsRefused && !formChangeWaits && snapshot["canUndo"].flag }
+    var canRedo: Bool { !editsRefused && !formChangeWaits && snapshot["canRedo"].flag }
+
     /// Close would lose a voice-over still recording: off until it is stopped or discarded.
     var shellCommands: ShellCommands {
         ShellCommands(close: { [weak self] in Task { await self?.leave() } }, canClose: recordingSince == nil,
@@ -38,7 +43,7 @@ extension VideosModel {
                           self?.undo()
                       },
                       redo: { [weak self] in self?.redo() },
-                      canUndo: !editsRefused && snapshot["canUndo"].flag, canRedo: !editsRefused && snapshot["canRedo"].flag,
+                      canUndo: canUndo, canRedo: canRedo,
                       canAsk: askEntryEnabled, ask: { [weak self] in self?.openAsk() },
                       askWorking: askMinimized && askWorking, askOpen: askOpen)
     }
@@ -72,7 +77,7 @@ extension VideosModel {
 
     /// They open another form: not over one that holds a change.
     private func videoRows(_ actions: VideosShellActions, enabled: Bool) -> [ShellMenuRow] {
-        let enabled = enabled && !formChangeWaits
+        let enabled = enabled && !closingLosesChange
         var rows = [ShellMenuRow(id: "videos.menu.settings", title: "Project settings…", symbol: "gearshape", value: shellFormat, enabled: enabled) { [weak self] in
             self?.whenAvailable { _ in actions.choose("sequence.settings") }
         }]
@@ -124,9 +129,9 @@ extension VideosModel {
 
     /// The six tools; `column`: wide's, whose inspector has its own Media tab and shows the clip in Properties. A tool opens in
     /// place of the one that is open, and its tile, tapped again, closes it. All off, for VoiceOver too, while work runs and
-    /// while the open form holds a change: its Cancel and Apply come first.
+    /// while closing the open form would lose a change: its Cancel and Apply come first.
     func shellTools(column: Bool, _ actions: VideosShellActions) -> [SenkoToolStrip.Item] {
-        let free = !editsRefused && !formChangeWaits, clip = selectedClip != .null
+        let free = !editsRefused && !closingLosesChange, clip = selectedClip != .null
         func tool(_ id: String, _ title: LocalizedStringKey, _ symbol: String, selected: Bool = false, needsClip: Bool = false,
                   action: @escaping () -> Void) -> SenkoToolStrip.Item {
             SenkoToolStrip.Item(id: "videos.tool.\(id)", title: title, symbol: symbol, selected: selected, enabled: free && (clip || !needsClip),

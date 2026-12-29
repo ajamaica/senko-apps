@@ -71,7 +71,10 @@ import SwiftUI
         }
     }
     /// Media's sheet or the Clip panel; wide has both in its inspector.
-    var openPanel: VideoPanel?
+    var openPanel: VideoPanel? {
+        // Into wide it closes for the inspector, which has the same list.
+        didSet { if oldValue == .clip, openPanel != .clip, layoutMode != .wide { drafts.finishTyping(VideoFormDrafts.clip) } }
+    }
     /// The open form's unsaved values: they outlive the views, which a fold or a rotation makes again elsewhere.
     @ObservationIgnored let drafts = VideoFormDrafts()
     /// The open form's Apply runs: it stays until that is over, and nothing closes it by hand meanwhile.
@@ -173,7 +176,9 @@ import SwiftUI
     /// Titles (VideoTitleEditing.swift): the typing session, the Title panel's layer, the debounce, the title commands'
     /// queue, the pending "tap again to type" on a selected title.
     var titleEditing: VideoTitleEditing?
-    var titlePanelTarget: VideoTitleTarget?
+    var titlePanelTarget: VideoTitleTarget? {
+        didSet { if oldValue != titlePanelTarget { drafts.finishTyping(Self.titlePanelCommand.id) } }
+    }
     @ObservationIgnored var titleDebounceTask: Task<Void, Never>?
     @ObservationIgnored var titleQueue: Task<Void, Never>?
     @ObservationIgnored var previewEditTask: Task<Void, Never>?
@@ -185,7 +190,9 @@ import SwiftUI
     /// A Title panel change waiting for its debounce (a color pick); `settleTitle` writes it at once.
     @ObservationIgnored var titlePendingWrite: (target: VideoTitleTarget, key: String, value: VideoJSON, task: Task<Void, Never>)?
     /// The Transition panel's transition, by where it sits (a type change re-applies it under a new id).
-    var transitionPanelTarget: VideoTransitionTarget?
+    var transitionPanelTarget: VideoTransitionTarget? {
+        didSet { if oldValue != transitionPanelTarget { drafts.finishTyping(Self.transitionPanelCommand.id) } }
+    }
     /// Destination chosen in Media or by a timeline lane; nil lets the media type choose.
     var mediaTrackID: Int64?
     /// The timeline's ripple toggle: trims move the later clips. Per editor session (reset when a project opens), not saved.
@@ -199,7 +206,10 @@ import SwiftUI
     /// Bumped when the model moves the zoom and leading frame itself (the zoom keys): the timeline scrolls to them.
     var timelineScrollRequest = 0
     /// The arrangement the editor last laid out (VideosLayout.mode): mode-dependent menus and shortcuts read it.
-    var layoutMode: VideosLayoutMode = .compact
+    var layoutMode: VideosLayoutMode = .compact {
+        // The inspector's Clip list has no panel to go to.
+        didSet { if oldValue == .wide, layoutMode != .wide, openPanel != .clip { drafts.finishTyping(VideoFormDrafts.clip) } }
+    }
     /// The wide inspector's tab; kept while the layout switches. A project opens on `VideoInspectorRules.initialTab`
     /// (`applyInitialInspectorTab`); the tab chosen after that is remembered per project for this session.
     var inspectorTab: VideoInspectorTab = .properties {
@@ -615,8 +625,10 @@ import SwiftUI
         }
         dropAsk()
         // A title being typed keeps its text: it is sent, then the project closes.
-        // So does a Title panel change still waiting (a color pick).
-        if titleEditing != nil || titlePendingWrite != nil, settleTitle() { selectedCommand = nil; afterTitleCommands { [weak self] in self?.close() }; return }
+        // So does a Title panel change still waiting (a color pick), and a number still being typed in a tool.
+        let typed = Self.writesAtOnce.contains(where: drafts.isTyping)
+        if typed { closeForms() }
+        if typed || titleEditing != nil || titlePendingWrite != nil, settleTitle() { selectedCommand = nil; afterTitleCommands { [weak self] in self?.close() }; return }
         closeForms(); discardRecording(); endSampling(); resetPreview(); _ = stopPlayback(); pendingPlayhead = nil; previewKey = nil; readyRanges = []; dismissSenkoUpdate(); saveFailed = false; perform { try await self.worker.close(); self.open = false; self.projects = try await self.worker.list() } }
     /// Close as the shell's ✕ and "Open in new window" ask for it: after the work running now, but not after Ask Senko's,
     /// which `close()` stops. False: the project is still open, and `error` says why, or there is a file to share first (the
@@ -810,7 +822,8 @@ import SwiftUI
     /// as one all-or-nothing `batch`, one History step "Edit <effect>" (the engine's English name, which History shows
     /// translated through history-labels.json's "Edit " pattern; adding the effect is "Apply <effect>"), so one Undo takes them all back. Colors go as "#rrggbb";
     /// animatable ones become keyframes at the playhead when `keyframe`. Nothing changed: nothing is sent and `onSuccess`
-    /// runs. A failure applies nothing, shows the error and leaves the form open. The task is nil when nothing started
+    /// runs. A failure applies nothing, shows the error and leaves the form open, and so does a value the effect has no
+    /// parameter for (the effect that had it went). The task is nil when nothing started
     /// at once (no change, or a title being typed lands first).
     /// One command per parameter: the batch takes at most 100 (`VideosAsk.batchCap`), far more than any effect has.
     @discardableResult
@@ -827,6 +840,10 @@ import SwiftUI
             if info["type"].text == "color" { value = .string(VideoColor.hex(VideoColor.color(rgba: value.array))) }
             return (id: "effects.setParam", params: ["clip": selectedClip["clip"], "effect": .integer(Int64(index)), "param": .string(param), "value": value,
                                                      "keyframe": .bool(keyframe && info["animatable"].flag), "time": time])
+        }
+        guard steps.count == values.count else {
+            error = AppLocalized("That did not work. Try again.")
+            return nil
         }
         guard !steps.isEmpty else { onSuccess?(); return nil }
         let name = definition["name"].text
@@ -1263,6 +1280,7 @@ extension VideosModel {
         // A title being typed is the person's own edit, newer than the agent's: it is sent first, and the guard below
         // then leaves the agent's change alone.
         if titleEditing != nil || titlePendingWrite != nil, settleTitle() { afterTitleCommands { [weak self] in self?.undoSenkoUpdate() }; return }
+        guard !formChangeWaits else { return }
         guard senkoUpdate, snapshot["revision"] == senkoRevision else { dismissSenkoUpdate(); return }
         let undo = senkoRun?.undo(at: .init(snapshot)) ?? .undoLast
         switch undo {
@@ -1449,7 +1467,7 @@ extension VideosModel {
 
     /// The duration slider, on release: `sequence.setTransition {frames}` (one step).
     func setTransitionFrames(_ transition: Int64, frames: Int64) {
-        runTimeline("sequence.setTransition", ["transition": .integer(transition), "frames": .integer(frames)])
+        writeSetting("sequence.setTransition", ["transition": .integer(transition), "frames": .integer(frames)])
     }
 
     /// A type tap. `sequence.setTransition` keeps the type (it edits settings, Reverse and the span), so the edge is
@@ -1465,7 +1483,7 @@ extension VideosModel {
 
     /// Remove (the panel's error-tinted button): `sequence.removeTransition` (one step); the panel closes.
     func removeTransition(_ transition: Int64) {
-        if transitionPanelOpen { selectedCommand = nil }
+        if transitionPanelOpen { closeForm(Self.transitionPanelCommand.id) }
         transitionPanelTarget = nil
         runTimeline("sequence.removeTransition", ["transitions": .array([.integer(transition)])])
     }

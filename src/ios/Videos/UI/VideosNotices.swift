@@ -49,7 +49,7 @@ struct VideosNotices: View {
             SenkoBanner(text: Text("Updated by Senko"), symbol: nil, floating: floating) {
                 Button { model.undoSenkoUpdate() } label: {
                     Image(systemName: "arrow.uturn.backward").frame(minWidth: 44, minHeight: 44)
-                }.accessibilityLabel("Undo").help("Undo").disabled(locked).accessibilityIdentifier("videos.editor.senkoBanner.undo")
+                }.accessibilityLabel("Undo").help("Undo").disabled(locked || model.formChangeWaits).accessibilityIdentifier("videos.editor.senkoBanner.undo")
                 Button { model.dismissSenkoUpdate() } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44) }
                     .accessibilityLabel("Dismiss update").help("Dismiss update").accessibilityIdentifier("videos.editor.senkoBanner.dismiss")
             }
