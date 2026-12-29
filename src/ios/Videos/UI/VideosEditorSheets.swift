@@ -9,25 +9,9 @@ extension VideosEditor {
     func presentations(_ content: some View) -> some View {
         content
         .sheet(item: presentedSheet, onDismiss: presentPendingImport) { sheet in
-            switch sheet {
-            case .tools: editingTools.modifier(VideoFormSheet(model: model, detent: $formDetent, cap: tabletopSheetHeight)).modifier(formDrafts)
-            case .command(let command): VideoCommandForm(command: command, model: model)
-                .modifier(VideoFormSheet(model: model, detent: $formDetent, cap: tabletopSheetHeight)).modifier(formDrafts)
-            case .history: VideoHistorySheet(model: model, cap: tabletopSheetHeight)
-            case .share(let url): EditorActivityView(url: url) { model.sharing = nil }
-                .presentationDetents([.medium, .large]).ignoresSafeArea()
-            case .panel(let panel):
-                VStack(spacing: 0) {
-                    EditorPanelHeader(symbol: panel == .media ? "photo.on.rectangle" : "slider.horizontal.3", title: panel == .media ? "Media" : "Clip",
-                                      closable: true, closeID: "videos.panel.close") { self.panel = nil }
-                        .accessibilityElement(children: .contain).accessibilityIdentifier("videos.panel.header")
-                    if panel == .media { media(column: false) } else { inspector }
-                }
-                .background(SenkoColor.paper)
-                .presentationDetents(tabletopSheetHeight.map { [.height($0)] } ?? (dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large]))
-                .presentationDragIndicator(.visible)
-            }
+            sheetContent(sheet).onChange(of: sheet.id, initial: true) { sheetUp = sheet }
         }
+        .onChange(of: model.sharing) { if case .share = sheetUp { sheetUp = nil } }
         .background {
             Color.clear.fileImporter(isPresented: $importing, allowedContentTypes: importingTimeline ? [.data] : importingAudio ? [.audio] : [.movie, .audio, .image]) { result in
                 switch result { case .success(let url): model.importMedia(url, relink: relinkItem, force: forceReplacement, interchange: importingTimeline); case .failure(let error): model.error = error.localizedDescription }
@@ -70,6 +54,26 @@ extension VideosEditor {
         }
         #endif
     }
+    @ViewBuilder private func sheetContent(_ sheet: VideoSheet) -> some View {
+        switch sheet {
+        case .tools: editingTools.modifier(VideoFormSheet(model: model, detent: $formDetent, cap: tabletopSheetHeight)).modifier(formDrafts)
+        case .command(let command): VideoCommandForm(command: command, model: model)
+            .modifier(VideoFormSheet(model: model, detent: $formDetent, cap: tabletopSheetHeight)).modifier(formDrafts)
+        case .history: VideoHistorySheet(model: model, cap: tabletopSheetHeight)
+        case .share(let url): EditorActivityView(url: url) { sheetGone(sheet) }
+            .presentationDetents([.medium, .large]).ignoresSafeArea()
+        case .panel(let panel):
+            VStack(spacing: 0) {
+                EditorPanelHeader(symbol: panel == .media ? "photo.on.rectangle" : "slider.horizontal.3", title: panel == .media ? "Media" : "Clip",
+                                  closable: true, closeID: "videos.panel.close") { self.panel = nil }
+                    .accessibilityElement(children: .contain).accessibilityIdentifier("videos.panel.header")
+                if panel == .media { media(column: false) } else { inspector }
+            }
+            .background(SenkoColor.paper)
+            .presentationDetents(tabletopSheetHeight.map { [.height($0)] } ?? (dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large]))
+            .presentationDragIndicator(.visible)
+        }
+    }
     enum VideoImport { case photos, files, audio }
     private func requestImport(_ source: VideoImport) {
         pendingImport = source
@@ -95,26 +99,36 @@ extension VideosEditor {
             }
         }
     }
-    /// The sheet that is open, or waits for the shell's menu to go.
+    /// The sheet that is open, or waits for the shell's menu to go. A finished file's Share waits for whatever else is over
+    /// the editor, and stays once it is up.
     var wantedSheet: VideoSheet? {
+        if let url = model.sharing, shareUp { return .share(url) }
         let mode = model.layoutMode
         func sheet(_ host: VideoInspectorRules.Host) -> Bool { VideoInspectorRules.isSheet(host, mode: mode) }
         if tools, sheet(.tools) { return .tools }
         if history, sheet(.history) { return .history }
         if let command = model.selectedCommand, sheet(.command) { return .command(command) }
-        if let url = model.sharing { return .share(url) }
+        if let url = model.sharing, !pickerOrAlert { return .share(url) }
         if let panel, sheet(.panel) { return .panel(panel) }
         return nil
     }
+    var shareUp: Bool { if case .share = sheetUp { true } else { false } }
+    private var pickerOrAlert: Bool { pendingImport != nil || importing || photos || deletingOpen || model.error != nil }
     private var presentedSheet: Binding<VideoSheet?> {
-        Binding(get: { menuGone ? wantedSheet : nil }, set: {
-            guard $0 == nil else { return }
-            // Wide shows only Share as a sheet: the inline forms, tools and panels stay as they are. The mode is read
-            // now, not when the binding was made: the sheet a change into wide takes down writes nil through the binding
-            // of the compact layout.
-            model.sharing = nil
-            if model.layoutMode != .wide { tools = false; history = false; panel = nil; model.selectedCommand = nil }
-        })
+        Binding(get: { menuGone ? wantedSheet : nil }, set: { if $0 == nil, let sheetUp { sheetGone(sheetUp) } })
+    }
+    /// `sheet` was closed: it alone, so a file waiting behind it is offered next.
+    private func sheetGone(_ sheet: VideoSheet) {
+        // Wide shows only Share as a sheet: an inline form and the tools stay as they are. The mode is read now: the sheet
+        // a change into wide takes down comes here too.
+        let inline = model.layoutMode == .wide
+        switch sheet {
+        case .share(let url): if model.sharing == url { model.sharing = nil }
+        case .command(let command): if !inline, model.selectedCommand?.id == command.id { model.selectedCommand = nil }
+        case .tools: if !inline { tools = false }
+        case .history: history = false
+        case .panel: panel = nil
+        }
     }
     /// The open form's id (Editing tools: "tools"): drafts and the inspector follow it.
     var openForm: String? { model.selectedCommand?.id ?? (tools ? "tools" : nil) }

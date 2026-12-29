@@ -51,7 +51,10 @@ import SwiftUI
     @ObservationIgnored private(set) var formGeneration = 0
     /// The form generation whose mask or points the preview shows.
     @ObservationIgnored var previewShapeOwner: Int?
-    var sharing: URL?
+    /// A finished file waiting to be shared, or being shared. The open project's only.
+    var sharing: URL? { didSet { stayedToShare = false } }
+    /// `leave` kept the project open for `sharing` once: the next one closes.
+    @ObservationIgnored private var stayedToShare = false
     /// The playhead: the playback clock while playing, else the committed frame.
     var frame: Int64 {
         get { playback.isActive ? playback.clockFrame : committedFrame }
@@ -68,6 +71,9 @@ import SwiftUI
             projectGeneration &+= 1
             projectID = nil
             mediaTrackID = nil
+            // One project's file and chat never show over the next.
+            sharing = nil
+            dropAsk()
             // Item and clip ids restart per project: the last one's tiles must never show in the next.
             filmstrips.removeAll()
             initialTabPending = open
@@ -572,15 +578,22 @@ import SwiftUI
         // A title being typed keeps its text: it is sent, then the project closes.
         // So does a Title panel change still waiting (a color pick).
         if titleEditing != nil || titlePendingWrite != nil, settleTitle() { selectedCommand = nil; afterTitleCommands { [weak self] in self?.close() }; return }
-        selectedCommand = nil; discardRecording(); endSampling(); resetPreview(); _ = stopPlayback(); pendingPlayhead = nil; previewKey = nil; readyRanges = []; dismissSenkoUpdate(); saveFailed = false; perform { try await self.worker.close(); self.open = false; self.projects = try await self.worker.list() } }
+        selectedCommand = nil; toolsOpen = false; discardRecording(); endSampling(); resetPreview(); _ = stopPlayback(); pendingPlayhead = nil; previewKey = nil; readyRanges = []; dismissSenkoUpdate(); saveFailed = false; perform { try await self.worker.close(); self.open = false; self.projects = try await self.worker.list() } }
     /// Close as the shell's ✕ and "Open in new window" ask for it: after the work running now, but not after Ask Senko's,
-    /// which `close()` stops. False: the project is still open, and `error` says why.
+    /// which `close()` stops. False: the project is still open, and `error` says why, or there is a file to share first (the
+    /// person asked for it, and it is the open project's).
     @discardableResult func leave() async -> Bool {
         guard open, !leaving, recordingSince == nil else { return false }
         leaving = true
         defer { leaving = false }
         if !askHolding { await waitUntilIdle() }
         guard askHolding || !busy else { sayStillWorking(); return false }
+        if sharing != nil, !stayedToShare {
+            stayedToShare = true
+            // A form's sheet would cover it.
+            if layoutMode != .wide { selectedCommand = nil; toolsOpen = false }
+            return false
+        }
         let project = projectGeneration
         close()
         // Ask Senko's stop, a typed title and the close itself, each in its turn.
@@ -1147,6 +1160,7 @@ extension VideosModel {
             try await self.worker.deleteOpen()
             self.pendingPlayhead = nil; self.previewKey = nil; self.readyRanges = []; self.dismissSenkoUpdate(); self.saveFailed = false
             self.resetPreview()
+            self.selectedCommand = nil; self.toolsOpen = false
             self.open = false; self.snapshot = .null
             self.projects = try await self.worker.list()
         }

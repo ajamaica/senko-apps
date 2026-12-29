@@ -13,7 +13,7 @@ final class VideosShellTests: XCTestCase {
 
     override func tearDown() async throws {
         await hosting?.tearDown()
-        for key in ["debug.hingePosture", "videosDebugKeyboardHeight"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["debug.hingePosture", "videosDebugKeyboardHeight", "videosUITestOpen"] { UserDefaults.standard.removeObject(forKey: key) }
     }
 
     // MARK: The Project menu
@@ -260,6 +260,165 @@ final class VideosShellTests: XCTestCase {
         model.busy = false
         try await wait { !model.open }
         XCTAssertNil(model.error)
+    }
+
+    // MARK: A finished file
+
+    /// A file that is ready while History is up is offered once History closes, and closing Share is the end of it.
+    func testAFinishedFileWaitsForHistory() async throws {
+        let model = try await videosAskEditor(self), file = try finishedFile()
+        UserDefaults.standard.set("history", forKey: "videosUITestOpen")
+        let (hosting, window) = try await host(model)
+        try await wait { hosting.element("videos.history.done", in: window) != nil }
+        model.sharing = file
+        hosting.settle(window)
+        XCTAssertFalse(sharing(in: window), "History keeps its place")
+        try closeSheet(in: window)
+        try await wait { sharing(in: window) }
+        XCTAssertEqual(model.sharing, file)
+        XCTAssertNil(hosting.element("videos.history.done", in: window))
+        try closeSheet(in: window)
+        try await wait { model.sharing == nil && presented(in: window) == nil }
+        hosting.settle(window)
+        XCTAssertNil(presented(in: window))
+    }
+
+    /// The same behind a form: closing it closes only the form.
+    func testAFinishedFileWaitsForAForm() async throws {
+        let model = try await videosAskEditor(self), file = try finishedFile()
+        let settings = try await command("sequence.settings", in: model)
+        let (hosting, window) = try await host(model)
+        model.selectedCommand = settings
+        try await wait { presented(in: window) != nil }
+        model.sharing = file
+        hosting.settle(window)
+        XCTAssertFalse(sharing(in: window))
+        try closeSheet(in: window)
+        try await wait { sharing(in: window) }
+        XCTAssertNil(model.selectedCommand)
+        XCTAssertEqual(model.sharing, file)
+        // A form asked for now waits its turn.
+        model.selectedCommand = settings
+        hosting.settle(window)
+        XCTAssertTrue(sharing(in: window), "Share stays once it is up")
+        try closeSheet(in: window)
+        try await wait { model.sharing == nil && presented(in: window) != nil && !sharing(in: window) }
+        XCTAssertEqual(model.selectedCommand?.id, settings.id)
+        model.selectedCommand = nil
+        try await wait { presented(in: window) == nil }
+    }
+
+    /// Unfolding takes History's and a form's sheet down; the file behind it isn't lost, and the form goes on in the inspector.
+    func testAFinishedFileOutlivesUnfolding() async throws {
+        let model = try await videosAskEditor(self), file = try finishedFile()
+        let settings = try await command("sequence.settings", in: model)
+        for form in [false, true] {
+            if form { UserDefaults.standard.removeObject(forKey: "videosUITestOpen") } else { UserDefaults.standard.set("history", forKey: "videosUITestOpen") }
+            let (hosting, window) = try await host(model)
+            if form { model.selectedCommand = settings }
+            try await wait { presented(in: window) != nil }
+            model.sharing = file
+            hosting.settle(window)
+            resize(window, to: Self.wide)
+            XCTAssertEqual(model.layoutMode, .wide)
+            try await wait { sharing(in: window) }
+            hosting.settle(window)
+            XCTAssertEqual(model.sharing, file, "form: \(form)")
+            XCTAssertEqual(model.selectedCommand?.id, form ? settings.id : nil)
+            XCTAssertEqual(model.inspectorTab, form ? .properties : .history)
+            try closeSheet(in: window)
+            try await wait { model.sharing == nil && presented(in: window) == nil }
+            XCTAssertEqual(model.selectedCommand?.id, form ? settings.id : nil, "it isn't in the sheet")
+            await hosting.tearDown()
+        }
+        model.selectedCommand = nil
+    }
+
+    /// An alert that is up when the file is ready keeps its place too.
+    func testAFinishedFileWaitsForAnAlert() async throws {
+        let model = try await videosAskEditor(self), file = try finishedFile()
+        let (hosting, window) = try await host(model)
+        model.sayStillWorking()
+        try await wait { presented(in: window) is UIAlertController }
+        model.sharing = file
+        hosting.settle(window)
+        XCTAssertTrue(presented(in: window) is UIAlertController)
+        model.error = nil
+        try await wait { sharing(in: window) }
+        XCTAssertEqual(model.sharing, file)
+        try closeSheet(in: window)
+        try await wait { model.sharing == nil && presented(in: window) == nil }
+    }
+
+    /// Close while a file is being made: the project stays open to share it, though History was over the editor, and the next
+    /// Close goes.
+    func testCloseOffersTheFileItWaitedFor() async throws {
+        let model = try await videosAskEditor(self)
+        UserDefaults.standard.set("history", forKey: "videosUITestOpen")
+        let (hosting, window) = try await host(model)
+        try await wait { hosting.element("videos.history.done", in: window) != nil }
+        model.share(.project)
+        XCTAssertTrue(model.busy)
+        XCTAssertTrue(try XCTUnwrap(hosting.element("videos.editor.done", in: window)).accessibilityActivate())
+        try await wait { sharing(in: window) }
+        XCTAssertTrue(model.open)
+        XCTAssertNil(model.error)
+        XCTAssertNotNil(model.sharing)
+        try closeSheet(in: window)
+        try await wait { model.sharing == nil && presented(in: window) == nil }
+        hosting.settle(window)
+        XCTAssertTrue(try XCTUnwrap(hosting.element("videos.editor.done", in: window)).accessibilityActivate())
+        try await wait { !model.open }
+        XCTAssertNil(model.error)
+    }
+
+    /// "Open in new window" asks the same `leave`: it stays for the file once, with a form's sheet out of the way, and never twice.
+    func testLeaveStaysOnceForAFile() async throws {
+        let model = try await videosAskEditor(self), file = try finishedFile()
+        model.selectedCommand = try await command("sequence.settings", in: model)
+        model.perform {
+            try await Task.sleep(for: .milliseconds(200))
+            model.sharing = file
+        }
+        var left = await model.leave()
+        XCTAssertFalse(left)
+        XCTAssertTrue(model.open)
+        XCTAssertEqual(model.sharing, file)
+        XCTAssertNil(model.selectedCommand)
+        XCTAssertNil(model.error)
+        left = await model.leave()
+        XCTAssertTrue(left)
+        XCTAssertFalse(model.open)
+        XCTAssertNil(model.error)
+    }
+
+    /// Nothing one project had up shows over the next: a file to share, the tools, or Ask Senko.
+    func testTheNextProjectStartsWithNothingUp() async throws {
+        for deletes in [false, true] {
+            let model = try await videosAskEditor(self), file = try finishedFile()
+            model.askLoadVM = { _ in AIChatViewModel() }
+            model.openAsk()
+            XCTAssertTrue(model.askOpen)
+            model.toolsOpen = true
+            model.sharing = file
+            if deletes { await model.deleteOpenProject()?.value } else { model.close() }
+            try await wait { !model.open && !model.busy }
+            XCTAssertNil(model.error)
+            await model.perform {
+                model.snapshot = try await model.worker.create(name: "Next", preset: "landscape", fps: 30)
+                model.open = true
+                try await model.update()
+            }?.value
+            removeAtTeardown([try XCTUnwrap(model.projectID)])
+            XCTAssertNil(model.sharing, "deletes: \(deletes)")
+            XCTAssertFalse(model.formOpen)
+            XCTAssertFalse(model.askOpen)
+            XCTAssertNil(model.askHost)
+            let (hosting, window) = try await host(model)
+            XCTAssertNil(presented(in: window))
+            XCTAssertNil(hosting.element("videos.ask.panel", in: window))
+            await hosting.tearDown()
+        }
     }
 
     // MARK: Tools
@@ -552,6 +711,26 @@ final class VideosShellTests: XCTestCase {
         window.frame = CGRect(origin: .zero, size: size)
         window.layoutIfNeeded()
         hosting?.settle(window, turns: 12)
+    }
+
+    private func finishedFile() throws -> URL {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt")
+        try Data("Senko".utf8).write(to: file)
+        addTeardownBlock { try? FileManager.default.removeItem(at: file) }
+        return file
+    }
+
+    private func presented(in window: UIWindow) -> UIViewController? { window.rootViewController?.presentedViewController }
+
+    /// The system's Share sheet is up.
+    private func sharing(in window: UIWindow) -> Bool {
+        func has(_ controller: UIViewController) -> Bool { controller is UIActivityViewController || controller.children.contains(where: has) }
+        return presented(in: window).map { !$0.isBeingDismissed && has($0) } ?? false
+    }
+
+    /// Takes the sheet down as a swipe does: SwiftUI hears of it from UIKit.
+    private func closeSheet(in window: UIWindow) throws {
+        try XCTUnwrap(presented(in: window)).dismiss(animated: false)
     }
 
     private func isOn(_ id: String, in window: UIWindow, line: UInt = #line) -> Bool {

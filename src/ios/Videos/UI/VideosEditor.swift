@@ -33,7 +33,9 @@ struct VideosEditor: View {
     @State var forceReplacement = false
     @State var importingTimeline = false
     @State var pendingImport: VideoImport?
-    @State private var deletingOpen = false
+    @State var deletingOpen = false
+    /// The sheet on screen, or the last one that was: what its closing closes.
+    @State var sheetUp: VideoSheet?
     /// The shell's menu is out of the way of what the editor presents (`wantsToPresent`).
     @State var menuGone = false
     /// Counts the times the shell's menu has gone, whose name field may have had the keys.
@@ -118,7 +120,7 @@ struct VideosEditor: View {
         // The shell's bar shows the name; the screen keeps its title for VoiceOver and presentation.
         .navigationTitle(model.projectTitle)
         .tracksSideRail($sideRail)
-        .alert("Delete Video?", isPresented: Binding(get: { menuGone && deletingOpen }, set: { if !$0 { deletingOpen = false } })) {
+        .alert("Delete Video?", isPresented: Binding(get: { menuGone && deletingOpen && !shareUp }, set: { if !$0 { deletingOpen = false } })) {
             Button("Delete", role: .destructive) { model.deleteOpenProject() }.disabled(model.busy)
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -154,7 +156,9 @@ struct VideosEditor: View {
         let wide = layout.mode == .wide
         let actions = VideosShellActions(show: show, openPanel: panel, choose: choose, history: { history = true },
                                          delete: { deletingOpen = true })
-        return StudioShell(document: model.shellDocument, commands: model.shellCommands, menu: model.shellMenu(actions), ids: .videos,
+        var commands = model.shellCommands
+        commands.close = { Task { await leaveProject() } }
+        return StudioShell(document: model.shellDocument, commands: commands, menu: model.shellMenu(actions), ids: .videos,
                            form: layout.form, tools: model.shellTools(column: false, actions), columnTools: model.shellTools(column: true, actions),
                            toolsLabel: "Video tools", toolsID: "videos.tools",
                            stripCovered: askCovers(layout), keyboardUp: layout.keyboardUp, wide: layout.wide, openInWindow: newWindow,
@@ -239,7 +243,14 @@ struct VideosEditor: View {
     }
 
     private var newWindow: ShellWindow {
-        ShellWindow(route: { model.projectID.map { .videos(projectId: $0, sharedMediaURL: nil) } }, leave: { await model.leave() })
+        ShellWindow(route: { model.projectID.map { .videos(projectId: $0, sharedMediaURL: nil) } }, leave: leaveProject)
+    }
+
+    /// The model's `leave`. When the project stays open to share a file, History doesn't stay over it.
+    @discardableResult private func leaveProject() async -> Bool {
+        let left = await model.leave()
+        if !left, model.sharing != nil { history = false }
+        return left
     }
 
     // MARK: Ask Senko
@@ -298,7 +309,7 @@ struct VideosEditor: View {
     /// Providers opens, as Photos.
     private func openAISettings() {
         Task {
-            guard await model.leave() else { return }
+            guard await leaveProject() else { return }
             leave()
             try? await Task.sleep(for: .milliseconds(500))
             await UIApplication.shared.open(EditorChatSettings.url)
