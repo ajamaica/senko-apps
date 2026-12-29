@@ -56,8 +56,12 @@ final class CodeShellTests: XCTestCase {
     }
 
     @nonobjc private func wait(_ what: String, _ done: () -> Bool, line: UInt = #line) async throws {
-        for _ in 0..<500 where !done() { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertTrue(done(), what, line: line)
+        // Stops at the first yes. `done` may settle the window, which takes 0.4 s, so it is never asked again after that.
+        let end = Date().addingTimeInterval(30)
+        while !done() {
+            guard Date() < end else { return XCTFail(what, line: line) }
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 
     private func tap(_ id: String, in window: UIWindow, line: UInt = #line) throws {
