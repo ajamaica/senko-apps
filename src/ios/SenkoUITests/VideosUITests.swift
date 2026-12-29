@@ -186,12 +186,14 @@ final class VideosUITests: XCTestCase {
                 "file.newColorMatte", "timeline.trim", "timeline.move"]
         for form in forms {
             let app = launch(slow: false, language: lang, extra: ["-videosUITestOpen", form])
-            let header = app.descendants(matching: .any)["videos.panel.header"]
-            XCTAssertTrue(header.waitForExistence(timeout: 30), form)
+            let up = form == "media" ? app.descendants(matching: .any)["videos.panel.header"] : formClose(app)
+            XCTAssertTrue(up.waitForExistence(timeout: 30), form)
             RunLoop.current.run(until: Date().addingTimeInterval(1.5))
             shot("\(prefix)form-\(form)")
             if form == "effects.setParam" {
-                app.buttons["videos.form.effects.setParam.black.eyedropper"].tap()
+                let dropper = app.buttons["videos.form.effects.setParam.black.eyedropper"]
+                reveal(dropper, in: app)
+                dropper.tap()
                 XCTAssertTrue(app.descendants(matching: .any)["videos.preview.sampling"].waitForExistence(timeout: 5))
                 RunLoop.current.run(until: Date().addingTimeInterval(1.5))
                 shot("\(prefix)form-effects-eyedropper")
@@ -206,8 +208,9 @@ final class VideosUITests: XCTestCase {
     func testEyedropperPicksFromPreviewAndCancels() {
         let app = launch(slow: false, extra: ["-videosUITestOpen", "effects.setParam"])
         let dropper = app.buttons["videos.form.effects.setParam.black.eyedropper"]
-        XCTAssertTrue(dropper.waitForExistence(timeout: 30))
-        let apply = app.buttons["videos.panel.apply"], sampling = app.descendants(matching: .any)["videos.preview.sampling"]
+        XCTAssertTrue(formClose(app).waitForExistence(timeout: 30))
+        reveal(dropper, in: app)
+        let apply = app.buttons["studio.panel.apply"], sampling = app.descendants(matching: .any)["videos.preview.sampling"]
         XCTAssertFalse(apply.isEnabled, "nothing changed yet")
         dropper.tap()
         XCTAssertTrue(sampling.waitForExistence(timeout: 5), "the monitor shows the crosshair state")
@@ -422,9 +425,9 @@ final class VideosUITests: XCTestCase {
     func testMaskVerticesOnPreview() {
         continueAfterFailure = false
         let app = launch(slow: false, extra: ["-videosUITestOpen", "masks.add"])
-        let create = app.buttons["videos.panel.apply"]
+        let create = app.buttons["studio.panel.apply"]
         XCTAssertTrue(create.waitForExistence(timeout: 30))
-        XCTAssertTrue(app.descendants(matching: .any)["videos.form.exactValues"].exists, "Create mask has Exact values")
+        reveal(app.descendants(matching: .any)["videos.form.exactValues"].firstMatch, in: app)
         XCTAssertFalse(app.descendants(matching: .any)["videos.form.masks.add.center.x"].exists, "collapsed")
         XCTAssertTrue(waitFor { create.isEnabled })
         create.tap()
@@ -452,36 +455,37 @@ final class VideosUITests: XCTestCase {
                       "one Undo moves the vertex back (the mask stays): \(vertices[0].frame.midY), was \(before.midY)")
     }
 
-    /// Mask controls leaves the editor's bar reachable (the mask is edited on the preview above the sheet): Close closes the
+    /// Mask controls leaves the editor's bar reachable (the mask is edited on the preview above the panel): Close closes the
     /// form with the project, with no error.
     @MainActor
     func testDoneClosesMaskControls() {
         continueAfterFailure = false
         let app = launch(slow: false, extra: ["-videosUITestOpen", "masks.set"])
         let any = app.descendants(matching: .any)
-        let header = any["videos.panel.header"]
+        let close = formClose(app)
         XCTAssertTrue(any["videos.preview.mask.vertex.0"].waitForExistence(timeout: 30), "the mask shows on the preview")
+        XCTAssertTrue(close.exists)
         app.buttons["videos.editor.done"].tap()
-        XCTAssertTrue(waitFor(10) { !header.exists }, "Done closes the form")
+        XCTAssertTrue(waitFor(10) { !close.exists }, "Done closes the form")
         XCTAssertTrue(app.buttons["videos.add"].waitForExistence(timeout: 10), "back in the library")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         XCTAssertFalse(app.alerts.firstMatch.exists, "no error")
-        XCTAssertFalse(header.exists)
+        XCTAssertFalse(close.exists)
     }
 
-    /// The bar's title over Mask controls: the form goes first, so the Project menu's Share never runs under it, and a menu row
-    /// then opens in its place.
+    /// The Project menu opens over Mask controls, which has nothing to lose, and Project settings opens in its place.
     @MainActor
     func testProjectMenuTakesTheFormsPlace() {
         continueAfterFailure = false
         let app = launch(slow: false, extra: ["-videosUITestOpen", "masks.set"])
-        let any = app.descendants(matching: .any), header = any["videos.panel.header"]
+        let any = app.descendants(matching: .any)
         XCTAssertTrue(any["videos.preview.mask.vertex.0"].waitForExistence(timeout: 30), "the mask shows on the preview")
+        XCTAssertTrue(any["videos.panel.masks.set"].exists)
         openProjectMenu(app)
-        XCTAssertFalse(header.exists, "the form has gone")
         XCTAssertTrue(app.buttons["videos.projectMenu.share"].isEnabled)
         projectMenuRow("videos.menu.settings", in: app).tap()
-        XCTAssertTrue(header.waitForExistence(timeout: 10), "Project settings")
+        XCTAssertTrue(any["videos.panel.sequence.settings"].waitForExistence(timeout: 10), "Project settings")
+        XCTAssertFalse(any["videos.panel.masks.set"].exists)
         XCTAssertFalse(app.textFields["videos.projectMenu.name"].exists)
         XCTAssertFalse(any["videos.preview.mask.vertex.0"].exists)
         XCTAssertFalse(app.alerts.firstMatch.exists, "no error")
@@ -495,7 +499,8 @@ final class VideosUITests: XCTestCase {
         let app = launch(slow: false, extra: ["-videosUITestOpen", "effects.setParam", "-videosUITestEffect", "spherize"])
         let any = app.descendants(matching: .any)
         let exact = app.buttons["videos.form.exactValues"], x = any["videos.form.effects.setParam.center.x"]
-        XCTAssertTrue(exact.waitForExistence(timeout: 30))
+        XCTAssertTrue(formClose(app).waitForExistence(timeout: 30))
+        reveal(exact, in: app)
         XCTAssertFalse(x.exists, "Exact values starts collapsed")
         let crosshair = any["videos.preview.point.center"]
         XCTAssertTrue(crosshair.waitForExistence(timeout: 10), "the centre is a crosshair on the preview")
@@ -508,12 +513,8 @@ final class VideosUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         XCTAssertEqual(crosshair.frame.midX, before.midX + 40, accuracy: 4, "the engine holds the new centre")
         exact.tap()
-        // The sliders open below the medium sheet's fold: raise the sheet to show them. Raised first, since the Style
-        // slider rows (48 tall) put the X slider past the rows the form has loaded at the medium height.
-        let header = any["videos.panel.header"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2))
-        header.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)))
-        XCTAssertTrue(x.waitForExistence(timeout: 5), "Exact values opens to the X/Y sliders")
-        XCTAssertTrue(waitFor(5) { x.isHittable }, "the sliders show")
+        // The sliders open below the rows the panel shows.
+        reveal(x, in: app)
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         snap(app, "v3-exact-values")
     }
@@ -617,7 +618,7 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(waitFor(5) { black.isSelected })
         // Past the write and its refresh, then a fresh panel (no picked color held in its state): it reads the engine.
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        app.buttons["videos.panel.close"].tap()
+        app.buttons["studio.panel.close"].tap()
         XCTAssertTrue(waitFor(10) { !color.exists }, "the panel closes")
         app.buttons["videos.tool.clip"].tap()
         let row = app.buttons["videos.clip.title"]
@@ -760,11 +761,11 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(waitFor(10) { moved.exists && moved.label.contains("starts 00:00:00,") }, "one Undo: \(moved.label)")
     }
 
-    /// iPad, the Title panel open (its form sheet leaves the timeline in view): the playhead head still scrubs, but a clip
+    /// iPad, the Title panel open in the inspector (the timeline stays in view): the playhead head still scrubs, but a clip
     /// tap does not select (clips, trims, moves and transition chips wait for the form).
     @MainActor
     func testIPadFormKeepsScrubbing() throws {
-        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad form sheet only") }
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
         continueAfterFailure = false
         let app = launch(slow: false, extra: ["-videosUITestOpen", "title"])
         let any = app.descendants(matching: .any)
@@ -863,26 +864,26 @@ final class VideosUITests: XCTestCase {
         snap(app, "v3-timeline-add-transition")
         add.tap()
         XCTAssertTrue(any["videos.panel.transition"].waitForExistence(timeout: 20), "the Transition panel opens")
+        // The panel is in the timeline's place: the field shows the length until it closes.
+        let field = app.textFields["videos.panel.transition.duration.value"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let before = Int(((field.value as? String) ?? "").prefix(while: \.isNumber)) ?? 0
+        XCTAssertGreaterThan(before, 0, "\(String(describing: field.value))")
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        snap(app, "v3-transition-panel")
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "12\n")
+        let undo = app.buttons["videos.undo"]
+        XCTAssertTrue(waitFor(10) { (field.value as? String)?.hasPrefix("12") == true && undo.isEnabled }, "typed: \(String(describing: field.value))")
+        for id in ["videos.panel.transition.remove", "videos.panel.transition.type.cross_dissolve"] { reveal(any[id].firstMatch, in: app) }
+        app.buttons["studio.panel.close"].tap()
+        XCTAssertTrue(waitFor(10) { !any["videos.panel.transition"].exists })
         let chip = any.matching(NSPredicate(format: "identifier BEGINSWITH %@", "videos.timeline.transition.")).firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "a chip on the cut")
         XCTAssertFalse(add.exists, "the cut has its transition now")
-        let before = frames(chip)
-        XCTAssertGreaterThan(before, 0, chip.label)
-        XCTAssertTrue(any["videos.panel.transition.remove"].exists)
-        XCTAssertTrue(any["videos.panel.transition.type.cross_dissolve"].exists)
-        RunLoop.current.run(until: Date().addingTimeInterval(0.8))
-        snap(app, "v3-transition-panel")
-        let field = app.textFields["videos.panel.transition.duration.value"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + "12\n")
         XCTAssertTrue(waitFor(10) { frames(chip) == 12 }, "the chip reads 12 frames: \(chip.label)")
-        let undo = app.buttons["videos.undo"]
-        XCTAssertTrue(waitFor(10) { undo.isEnabled })
         undo.tap()
         XCTAssertTrue(waitFor(10) { frames(chip) == before }, "one Undo restores \(before): \(chip.label)")
-        app.buttons["videos.panel.close"].tap()
-        XCTAssertTrue(waitFor(10) { !any["videos.panel.transition"].exists })
         RunLoop.current.run(until: Date().addingTimeInterval(0.8))
         snap(app, "v3-transition-chip")
     }
@@ -1201,14 +1202,23 @@ final class VideosUITests: XCTestCase {
         }, uniquingKeysWith: { a, _ in a })
     }
 
-    /// Closes the open form (or Editing tools, `id`) with its ✕ (`videos.panel.close`). The forced-wide seam lays wide out
-    /// on the Duo's outer display, whose editor is 382 points (466 less the system side rail's 84): with the 320-point
-    /// inspector wide needs 428 and the inspector ran into the rail, where a tap on the ✕'s centre did not reach it.
-    /// `launchWide` narrows the inspector to 200 (`-videosDebugWideInspectorWidth`), so everything fits and the monitor
-    /// keeps a 74-point column; a plain tap lands.
+    /// The open form's own way out, in the shell's panel, the inspector or a sheet: Close, or Cancel for a command.
     @MainActor
-    private func closeInspectorForm(_ app: XCUIApplication, id: String = "videos.panel.close") {
-        app.buttons[id].tap()
+    private func formClose(_ app: XCUIApplication) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier IN %@", ["studio.panel.close", "studio.panel.cancel"])).firstMatch
+    }
+
+    /// Scrolls the open form until `element` can be touched: its list is lazy, and shows a few rows at a time.
+    @MainActor
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, line: UInt = #line) {
+        let inspector = app.descendants(matching: .any)["videos.inspector"]
+        for _ in 0..<30 where !(element.exists && element.isHittable) {
+            let lists = app.collectionViews.allElementsBoundByIndex
+            guard let list = inspector.exists ? lists.first(where: { inspector.frame.contains($0.frame.center) && $0.isHittable }) : lists.last(where: \.isHittable)
+            else { break }
+            dragUp(list)
+        }
+        XCTAssertTrue(element.exists, "\(element)", line: line)
     }
 
     /// Drags a list up by its leading margin: over a row the drag may start on a control (a menu), which doesn't scroll.
@@ -1220,12 +1230,9 @@ final class VideosUITests: XCTestCase {
         margin(0.85).press(forDuration: 0.1, thenDragTo: margin(0.3), withVelocity: .slow, thenHoldForDuration: 0.3)
     }
 
-    /// Taps the DEBUG layout toggle: the editor's, or the form sheet's when the sheet covers it.
+    /// Taps the DEBUG layout toggle.
     @MainActor
-    private func toggleLayout(_ app: XCUIApplication) {
-        let sheet = app.buttons["videos.debug.toggleCompact.sheet"]
-        if sheet.exists && sheet.isHittable { sheet.tap() } else { app.buttons["videos.debug.toggleCompact"].tap() }
-    }
+    private func toggleLayout(_ app: XCUIApplication) { app.buttons["videos.debug.toggleCompact"].tap() }
 
     /// The fixture, paused, in the wide arrangement on any simulator (`-videosDebugWideMinWidth 300`), its inspector 200
     /// points wide (`-videosDebugWideInspectorWidth 200`) so the folded Duo's 382-point editor fits it: the monitor keeps
@@ -1244,15 +1251,15 @@ final class VideosUITests: XCTestCase {
     func testWideFormOpensInInspector() {
         continueAfterFailure = false
         let app = launchWide()
-        let any = app.descendants(matching: .any), inspector = any["videos.inspector"]
+        let inspector = app.descendants(matching: .any)["videos.inspector"]
         let effects = app.buttons["videos.tool.effects"]
         XCTAssertTrue(waitFor(10) { effects.isEnabled })
         effects.tap()
-        let header = inspector.descendants(matching: .any)["videos.panel.header"]
-        XCTAssertTrue(header.waitForExistence(timeout: 10), "the form is in the inspector")
+        let cancel = inspector.buttons["studio.panel.cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10), "the form is in the inspector")
         XCTAssertTrue(app.buttons["videos.inspector.tab.properties"].isSelected, "a form selects Properties")
-        XCTAssertEqual(any.matching(identifier: "videos.panel.header").count, 1, "no sheet beside it")
-        XCTAssertTrue(inspector.frame.contains(header.frame.center), "header \(header.frame) inspector \(inspector.frame)")
+        XCTAssertEqual(app.buttons.matching(identifier: "studio.panel.cancel").count, 1, "no panel or sheet beside it")
+        XCTAssertTrue(inspector.frame.contains(cancel.frame.center), "Cancel \(cancel.frame) inspector \(inspector.frame)")
         let menu = inspector.buttons["videos.form.effects.apply.effect"]
         XCTAssertTrue(menu.waitForExistence(timeout: 5))
         menu.tap()
@@ -1260,7 +1267,7 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(gaussian.waitForExistence(timeout: 5))
         gaussian.tap()
         XCTAssertTrue(waitFor(5) { ((menu.value as? String) ?? "").localizedCaseInsensitiveContains("Gaussian") }, "picked: \(String(describing: menu.value))")
-        XCTAssertTrue(header.exists, "still in the inspector")
+        XCTAssertTrue(cancel.exists, "still in the inspector")
         let matte = clips(app, named: "Color Matte").firstMatch
         XCTAssertTrue(matte.exists && matte.isHittable, "the timeline stays in view: \(matte.frame)")
         snap(app, "v4-wide-form-inspector")
@@ -1313,9 +1320,8 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(settings.exists && settings.isEnabled, "Project settings")
         // Its settings open in place (the project settings form), and closing it brings the summary back.
         settings.tap()
-        let form = project.exists ? project : any["videos.inspector"]
-        XCTAssertTrue(form.descendants(matching: .any)["videos.panel.header"].waitForExistence(timeout: 10), "the settings form in the inspector")
-        closeInspectorForm(app)
+        XCTAssertTrue(any["videos.inspector"].buttons["studio.panel.cancel"].waitForExistence(timeout: 10), "the settings form in the inspector")
+        formClose(app).tap()
         XCTAssertTrue(project.waitForExistence(timeout: 10), "closed: the summary again")
         let mattes = clips(app, named: "Color Matte")
         mattes.firstMatch.tap()
@@ -1408,7 +1414,7 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(waitFor(10) { mattes.firstMatch.isSelected })
         app.buttons["videos.tool.clip"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["videos.clip.header"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.descendants(matching: .any)["videos.clip.speed"].exists)
+        reveal(app.descendants(matching: .any)["videos.clip.speed"], in: app)
         snap(app, "t5-phone-clip-sheet")
     }
 
@@ -1423,7 +1429,7 @@ final class VideosUITests: XCTestCase {
     }
 
     /// Audio gain open in the inspector with 6 typed (not committed: no return), then the layout goes compact (DEBUG
-    /// `videos.debug.toggleCompact`): the same form is up in the sheet and its field still reads 6.
+    /// `videos.debug.toggleCompact`): the same form is in the panel and its field still reads 6.
     @MainActor
     func testFormSurvivesWideToCompact() {
         continueAfterFailure = false
@@ -1438,8 +1444,8 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(waitFor(10) { volume.isEnabled && volume.isHittable }, "Audio gain in the clip's Properties")
         volume.tap()
         let field = app.textFields["videos.form.clip.audioGain.db.value"]
-        XCTAssertTrue(inspector.descendants(matching: .any)["videos.panel.header"].waitForExistence(timeout: 10), "the form opens in the inspector")
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(inspector.buttons["studio.panel.cancel"].waitForExistence(timeout: 10), "the form opens in the inspector")
+        reveal(field, in: app)
         field.tap()
         XCTAssertTrue(waitFor(5) { app.keyboards.count > 0 })
         let shown = (field.value as? String) ?? ""
@@ -1447,48 +1453,54 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(waitFor(5) { (field.value as? String) == "6" }, "typed: \(String(describing: field.value))")
         toggleLayout(app)
         XCTAssertTrue(waitFor(10) { !inspector.exists }, "compact: no inspector")
-        XCTAssertTrue(any["videos.panel.header"].waitForExistence(timeout: 10), "the form is up in the sheet")
+        XCTAssertTrue(any["videos.panel.clip.audioGain"].waitForExistence(timeout: 10), "the form is in the panel")
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(waitFor(5) { ((field.value as? String) ?? "").hasPrefix("6") }, "the typing survives: \(String(describing: field.value))")
         snap(app, "v4-form-wide-to-compact")
     }
 
-    /// A form open in wide: the tool column is disabled (not just untouchable), so VoiceOver cannot activate it either.
+    /// A form in wide with a change to lose: the tool column is disabled (not just untouchable), so VoiceOver cannot activate
+    /// it either; with nothing to lose it stays live. The media list and the clip's actions wait for any form.
     @MainActor
     func testGatedToolsAreDisabledForVoiceOver() {
         continueAfterFailure = false
         let app = launchWide()
-        let split = app.buttons["videos.tool.split"]
+        let split = app.buttons["videos.tool.split"], inspector = app.descendants(matching: .any)["videos.inspector"]
         XCTAssertTrue(waitFor(10) { split.isEnabled }, "live with no form")
         app.buttons["videos.tool.effects"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["videos.panel.header"].waitForExistence(timeout: 10))
-        XCTAssertTrue(waitFor(5) { !split.isEnabled }, "a form disables the tools")
+        XCTAssertTrue(formClose(app).waitForExistence(timeout: 10))
+        XCTAssertTrue(waitFor(5) { split.isEnabled }, "nothing to lose yet")
+        inspector.buttons["videos.form.effects.apply.effect"].tap()
+        let gaussian = app.buttons.matching(NSPredicate(format: "label ==[c] %@", "Gaussian blur")).firstMatch
+        XCTAssertTrue(gaussian.waitForExistence(timeout: 5))
+        gaussian.tap()
+        XCTAssertTrue(waitFor(5) { !split.isEnabled }, "a change waits for Cancel or Apply")
         app.buttons["videos.inspector.tab.media"].tap()
         XCTAssertFalse(app.buttons["videos.mediaColumn.photos"].isEnabled, "and the media list")
         app.buttons["videos.inspector.tab.properties"].tap()
-        closeInspectorForm(app)
+        formClose(app).tap()
         XCTAssertTrue(waitFor(10) { split.isEnabled }, "closing the form brings them back")
         XCTAssertTrue(app.buttons["videos.inspector.tab.properties"].isSelected, "the tab is kept")
         XCTAssertTrue(app.descendants(matching: .any)["videos.inspector.clip"].waitForExistence(timeout: 5), "Properties returns to the clip")
-        // Editing tools inline gate the same way: the tools and the timeline toolbar's clip actions wait for them.
+        // Editing tools gate the timeline toolbar's clip actions, and lose nothing when another tool takes their place.
         let duplicate = app.buttons["videos.timeline.duplicate"]
         XCTAssertTrue(waitFor(5) { duplicate.isEnabled })
         app.buttons["videos.tool.tools"].tap()
-        XCTAssertTrue(app.buttons["videos.tools.done"].waitForExistence(timeout: 10), "the tools are in the inspector")
-        XCTAssertTrue(waitFor(5) { !split.isEnabled && !duplicate.isEnabled }, "the tools gate the column and the toolbar")
-        closeInspectorForm(app, id: "videos.tools.done")
-        XCTAssertTrue(waitFor(10) { split.isEnabled && duplicate.isEnabled }, "Done brings them back")
+        XCTAssertTrue(app.buttons["studio.panel.close"].waitForExistence(timeout: 10), "the tools are in the inspector")
+        XCTAssertTrue(waitFor(5) { !duplicate.isEnabled && split.isEnabled }, "the tools gate the toolbar alone")
+        formClose(app).tap()
+        XCTAssertTrue(waitFor(10) { duplicate.isEnabled }, "Close brings it back")
     }
 
-    /// Wide: Editing tools › All editing commands › a command pushed in the inspector, then compact: the tools sheet
-    /// shows the same pushed form.
+    /// Wide: Editing tools › All editing commands › a command opened in the inspector, then compact: the panel shows the
+    /// same form.
     @MainActor
     func testToolsPushedFormSurvivesWideToCompact() {
         continueAfterFailure = false
         let app = launchWide(["-videosUITestLayoutToggle", "YES"])
         let inspector = app.descendants(matching: .any)["videos.inspector"]
         app.buttons["videos.tool.tools"].tap()
-        XCTAssertTrue(app.buttons["videos.tools.done"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["studio.panel.close"].waitForExistence(timeout: 10))
         let all = app.descendants(matching: .any)["videos.tools.page.allCommands"].firstMatch
         // The list is lazy in the short inspector: scroll until the row is there.
         // Swipe only until the row is loaded (the list's end holds Import a timeline, which a swipe could tap); the tap
@@ -1503,19 +1515,21 @@ final class VideosUITests: XCTestCase {
         }
         XCTAssertTrue(all.exists, "All editing commands")
         all.tap()
-        XCTAssertTrue(app.buttons["videos.tools.back"].waitForExistence(timeout: 10), "the page shows in place, in the inspector")
-        XCTAssertTrue(inspector.frame.contains(app.buttons["videos.tools.back"].frame.center))
-        // The first command in the list (in place of the list, the form; its header in the inspector).
-        let row = inspector.cells.firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        row.tap()
-        let header = inspector.descendants(matching: .any)["videos.panel.header"]
-        XCTAssertTrue(header.waitForExistence(timeout: 10), "the form is in the inspector")
-        let title = header.staticTexts.firstMatch.label
-        XCTAssertFalse(title.isEmpty)
+        XCTAssertTrue(app.buttons["studio.panel.back"].waitForExistence(timeout: 10), "the page shows in place, in the inspector")
+        XCTAssertTrue(inspector.frame.contains(app.buttons["studio.panel.back"].frame.center))
+        // The first command in the list (in place of the list, the form).
+        // The lists under the page are still there, out of reach.
+        XCTAssertTrue(waitFor(10) { inspector.cells.allElementsBoundByIndex.contains(where: \.isHittable) })
+        // By its top: the short inspector may cut the row.
+        inspector.cells.allElementsBoundByIndex.first(where: \.isHittable)?.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        let form = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "videos.panel.tools/cmd:")).firstMatch
+        XCTAssertTrue(form.waitForExistence(timeout: 10), "the form is in the inspector")
+        XCTAssertTrue(inspector.frame.contains(form.frame.center))
+        let id = form.identifier
         toggleLayout(app)
         XCTAssertTrue(waitFor(10) { !inspector.exists }, "compact")
-        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10), "the tools sheet shows the pushed form \(title)")
+        XCTAssertTrue(app.descendants(matching: .any)[id].waitForExistence(timeout: 10), "the panel shows the same form \(id)")
+        XCTAssertTrue(app.buttons["studio.panel.cancel"].isHittable)
         snap(app, "v4-tools-pushed-compact")
     }
 
@@ -1527,34 +1541,23 @@ final class VideosUITests: XCTestCase {
         // The fixture's matte selected with a Tint, its Effect controls open: closed, the clip stays selected.
         let app = launchWide(["-videosUITestLayoutToggle", "YES", "-videosUITestOpen", "effects.setParam"])
         let any = app.descendants(matching: .any), inspector = any["videos.inspector"]
-        let close = app.buttons["videos.panel.close"]
-        XCTAssertTrue(close.waitForExistence(timeout: 30)); closeInspectorForm(app)
+        let close = app.buttons["studio.panel.cancel"]
+        XCTAssertTrue(close.waitForExistence(timeout: 30)); close.tap()
         let toolsButton = app.buttons["videos.tool.tools"]
         XCTAssertTrue(waitFor(10) { toolsButton.isEnabled }); toolsButton.tap()
-        XCTAssertTrue(app.buttons["videos.tools.done"].waitForExistence(timeout: 10))
-        // The short inspector's lists are lazy: drag a row at a time until the element is in view.
-        // In compact, the tools sheet's list: the last one on screen (the sheet is on top).
-        func reveal(_ element: XCUIElement) {
-            for _ in 0..<30 where !(element.exists && element.isHittable) {
-                let list = inspector.exists ? inspector.collectionViews.allElementsBoundByIndex.first(where: { inspector.frame.contains($0.frame.center) })
-                    : app.collectionViews.allElementsBoundByIndex.last(where: { $0.isHittable })
-                guard let list else { break }
-                dragUp(list)
-            }
-            XCTAssertTrue(element.exists, "\(element)")
-        }
+        XCTAssertTrue(app.buttons["studio.panel.close"].waitForExistence(timeout: 10))
         let page = any["videos.tools.page.keyframes"].firstMatch
-        reveal(page); page.tap()
-        XCTAssertTrue(app.buttons["videos.tools.back"].waitForExistence(timeout: 10), "the page in place, in the inspector")
+        reveal(page, in: app); page.tap()
+        XCTAssertTrue(app.buttons["studio.panel.back"].waitForExistence(timeout: 10), "the page in place, in the inspector")
         let add = app.buttons["videos.tools.keyframes.add"]
-        reveal(add)
+        reveal(add, in: app)
         XCTAssertTrue(waitFor(10) { add.isEnabled }); add.tap()
         // Its row is "Source frame <n>" (`videos.tools.keyframes.key.<n>`), n the playhead's source frame.
         let key = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "videos.tools.keyframes.key.")).firstMatch
         XCTAssertTrue(waitFor(10) { key.exists }, "a keyframe at the playhead")
-        reveal(key); key.tap()
+        reveal(key, in: app); key.tap()
         let field = app.textFields["videos.tools.keyframes.frame"], next = app.buttons["videos.tools.keyframes.frame.next"]
-        reveal(next)
+        reveal(next, in: app)
         let chosen = (field.value as? String) ?? ""
         for _ in 0..<3 { next.tap() }
         XCTAssertTrue(waitFor(5) { (field.value as? String) != chosen }, "moved from \(chosen)")
@@ -1562,17 +1565,17 @@ final class VideosUITests: XCTestCase {
         app.buttons["videos.inspector.tab.media"].tap()
         XCTAssertTrue(waitFor(5) { !field.exists })
         app.buttons["videos.inspector.tab.properties"].tap()
-        XCTAssertTrue(app.buttons["videos.tools.back"].waitForExistence(timeout: 10), "the page again")
+        XCTAssertTrue(app.buttons["studio.panel.back"].waitForExistence(timeout: 10), "the page again")
         // The new host starts at the top of the page: scroll down to the keyframe's fields.
-        reveal(field)
+        reveal(next, in: app)
         XCTAssertTrue(field.exists, "another tab keeps the chosen keyframe")
         XCTAssertEqual(field.value as? String, moved, "and its unapplied frame")
         toggleLayout(app)
         XCTAssertTrue(waitFor(10) { !inspector.exists }, "compact")
-        XCTAssertTrue(waitFor(10) { app.navigationBars.count > 0 }, "the tools sheet")
+        XCTAssertTrue(app.buttons["studio.panel.back"].waitForExistence(timeout: 10), "the page in the panel")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
-        reveal(field)
-        XCTAssertTrue(field.exists, "the tools sheet shows the same keyframe")
+        reveal(next, in: app)
+        XCTAssertTrue(field.exists, "the panel shows the same keyframe")
         XCTAssertTrue(waitFor(5) { (field.value as? String) == moved }, "its unapplied frame: \(String(describing: field.value))")
         snap(app, "v4-tools-keyframe-draft-compact")
     }
@@ -1630,7 +1633,7 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["videos.inspector"].waitForExistence(timeout: 10), "wide")
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
         XCTAssertEqual(probe(app)["shape"], "point", "the crosshair stays")
-        XCTAssertTrue(app.descendants(matching: .any)["videos.inspector"].descendants(matching: .any)["videos.panel.header"].exists, "the form is inline")
+        XCTAssertTrue(app.descendants(matching: .any)["videos.inspector"].buttons["studio.panel.cancel"].exists, "the form is inline")
     }
 
     /// Compact → wide with Mask controls: the mask stays drawn on the preview.
@@ -1683,7 +1686,7 @@ final class VideosUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchWide(["-videosUITestOpen", "masks.set", "-videosUITestEffect", "spherize", "-videosUITestTimelineProbe", "YES"])
         XCTAssertTrue(waitFor(30) { probe(app)["shape"] == "mask" }, "the mask shows: \(probe(app))")
-        closeInspectorForm(app)
+        formClose(app).tap()
         XCTAssertTrue(waitFor(10) { probe(app)["shape"] == "none" }, "closing takes the mask away: \(probe(app))")
         let list = app.descendants(matching: .any)["videos.inspector.clip"]
         XCTAssertTrue(list.waitForExistence(timeout: 10), "Properties returns to the clip")
@@ -1704,7 +1707,8 @@ final class VideosUITests: XCTestCase {
         continueAfterFailure = false
         let app = launchWide(["-videosUITestLayoutToggle", "YES", "-videosUITestOpen", "effects.setParam", "-videosUITestTimelineProbe", "YES"])
         let dropper = app.buttons["videos.form.effects.setParam.black.eyedropper"]
-        XCTAssertTrue(dropper.waitForExistence(timeout: 30))
+        XCTAssertTrue(formClose(app).waitForExistence(timeout: 30))
+        reveal(dropper, in: app)
         dropper.tap()
         XCTAssertTrue(waitFor(5) { probe(app)["sampling"] != "none" }, "armed: \(probe(app))")
         let armed = probe(app)["sampling"]
@@ -1714,17 +1718,18 @@ final class VideosUITests: XCTestCase {
         XCTAssertEqual(probe(app)["sampling"], armed, "still armed")
         app.descendants(matching: .any)["videos.monitor"].coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.7)).tap()
         XCTAssertTrue(waitFor(5) { probe(app)["sampling"] == "none" }, "the tap picked and disarmed")
-        XCTAssertTrue(waitFor(5) { app.buttons["videos.panel.apply"].isEnabled }, "the picked color is a change to apply")
+        XCTAssertTrue(waitFor(5) { app.buttons["studio.panel.apply"].isEnabled }, "the picked color is a change to apply")
     }
 
-    /// The eyedropper armed in the compact sheet, then wide: still armed.
+    /// The eyedropper armed in the compact panel, then wide: still armed.
     @MainActor
     func testEyedropperSurvivesCompactToWide() {
         continueAfterFailure = false
         let app = launchWide(["-videosUITestLayoutToggle", "YES", "-videosUITestForceCompact", "YES", "-videosUITestOpen", "effects.setParam",
                               "-videosUITestTimelineProbe", "YES"], wide: false)
         let dropper = app.buttons["videos.form.effects.setParam.black.eyedropper"]
-        XCTAssertTrue(dropper.waitForExistence(timeout: 30))
+        XCTAssertTrue(formClose(app).waitForExistence(timeout: 30))
+        reveal(dropper, in: app)
         dropper.tap()
         XCTAssertTrue(waitFor(5) { probe(app)["sampling"] != "none" }, "armed: \(probe(app))")
         let armed = probe(app)["sampling"]
@@ -1908,17 +1913,31 @@ final class VideosUITests: XCTestCase {
         snap(app, "v4-tabletop-typing")
     }
 
-    /// Tabletop: a form opens as a sheet no taller than the flat half, so its top stays 8 below the crease and the whole
-    /// monitor shows above it (the sheet's height is measured from the screen's bottom, past the area's safe inset).
+    /// Tabletop: a form is in the panel on the flat half, whole under the crease and over the strip.
     @MainActor
-    func testTabletopFormSheetStaysBelowCrease() {
+    func testTabletopFormStaysBelowCrease() {
         continueAfterFailure = false
         let (app, crease) = launchTabletop()
         let audio = app.buttons["videos.tool.audio"]
         XCTAssertTrue(waitFor(10) { audio.isEnabled })
         audio.tap()
+        let any = app.descendants(matching: .any), panel = any["videos.panel.mixer.setStrip"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "the Audio form is in the panel")
+        XCTAssertGreaterThanOrEqual(panel.frame.minY, crease + 8 - 0.5, "panel \(panel.frame) crease \(crease)")
+        XCTAssertLessThanOrEqual(any["videos.monitor"].frame.maxY, crease - 8 + 0.5)
+        XCTAssertLessThanOrEqual(panel.frame.maxY, any["videos.tools"].frame.minY + 0.5, "the strip stays in reach")
+        XCTAssertEqual(probe(app)["mode"], "tabletop")
+        snap(app, "v4-tabletop-form-panel")
+    }
+
+    /// Tabletop: Project settings opens as a sheet no taller than the flat half, so its top stays 8 below the crease and the
+    /// whole monitor shows above it (the sheet's height is measured from the screen's bottom, past the area's safe inset).
+    @MainActor
+    func testTabletopSettingsSheetStaysBelowCrease() {
+        continueAfterFailure = false
+        let (app, crease) = launchTabletop(["-videosUITestOpen", "sequence.settings"])
         let any = app.descendants(matching: .any), sheet = any["videos.debug.formSheet"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "the Audio form opens as a sheet")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 30), "the settings open as a sheet")
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         let top = sheet.frame.minY, monitor = any["videos.monitor"].frame
         XCTAssertGreaterThanOrEqual(top, crease + 8 - 0.5, "sheet top \(top) crease \(crease) \(String(describing: sheet.value))")
@@ -1984,31 +2003,23 @@ final class VideosUITests: XCTestCase {
         CGFloat(Double(probe(app)["safeBottom"] ?? "") ?? -1)
     }
 
-    /// Tabletop with a keyboard up (V4 final review M4; `-videosDebugKeyboardHeight 300`: the Duo simulator shows no
-    /// software keyboard, and the seam never lifts a sheet as a real one does): the form sheet lowers its detent by the
-    /// keyboard's height (at least 120), so a real keyboard lifting it by that much keeps its top 8 below the crease.
+    /// Tabletop with a keyboard up (`-videosDebugKeyboardHeight 300`: the Duo simulator shows no software keyboard): the
+    /// Title panel keeps its field and its buttons between the picture and the keyboard.
     @MainActor
-    func testTabletopFormSheetLowersForKeyboard() {
+    func testTabletopFormStaysAboveTheKeyboard() {
         continueAfterFailure = false
-        let (app, crease) = launchTabletop(["-videosUITestOpen", "title", "-videosDebugKeyboardHeight", "300"])
+        // Not `launchPaused`: the transport gives its room to the keyboard.
+        let app = launch(slow: false, extra: ["-debug.hingePosture", "partiallyOpen", "-videosDebugTabletopAnyWindow", "YES",
+                                              "-videosUITestTimelineProbe", "YES", "-videosUITestOpen", "title", "-videosDebugKeyboardHeight", "300"])
         let field = app.textFields["videos.panel.title.text"]
         XCTAssertTrue(field.waitForExistence(timeout: 30), "the Title panel")
-        let any = app.descendants(matching: .any), sheet = any["videos.debug.formSheet"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 10), "the form sheet's probe")
         RunLoop.current.run(until: Date().addingTimeInterval(1.5))
-        // The probe reads "cap=<rest> detent=<typing>".
-        let value = (sheet.value as? String) ?? ""
-        let numbers = Dictionary(value.split(separator: " ").compactMap { pair -> (String, CGFloat)? in
-            let kv = pair.split(separator: "=").map(String.init)
-            return kv.count == 2 ? (kv[0], CGFloat(Double(kv[1]) ?? -1)) : nil
-        }, uniquingKeysWith: { a, _ in a })
-        let cap = numbers["cap"] ?? -1, detent = numbers["detent"] ?? -1
-        XCTAssertGreaterThan(cap, 0, "a tabletop cap: \(value)")
-        XCTAssertEqual(detent, max(120, cap - 300), accuracy: 0.5, "the typing detent: \(value)")
-        // The sheet is the typing detent's height: its top lies (cap − detent) below the resting top, crease + 8.
-        let top = sheet.frame.minY
-        XCTAssertGreaterThanOrEqual(top, crease + 8 + (cap - detent) - 1.5, "sheet top \(top) crease \(crease) \(value)")
-        XCTAssertGreaterThanOrEqual(any["videos.panel.title.text"].frame.minY, top, "the field is in the lowered sheet")
+        let monitor = app.descendants(matching: .any)["videos.monitor"].frame, keys = app.windows.firstMatch.frame.maxY - 300
+        for element in [field, app.buttons["studio.panel.close"]] {
+            XCTAssertTrue(element.isHittable, "\(element) \(element.frame)")
+            XCTAssertGreaterThanOrEqual(element.frame.minY, monitor.maxY - 0.5, "under the picture")
+            XCTAssertLessThanOrEqual(element.frame.maxY, keys + 0.5, "over the keyboard")
+        }
         XCTAssertEqual(probe(app)["mode"], "tabletop")
         snap(app, "v4-tabletop-form-keyboard")
     }

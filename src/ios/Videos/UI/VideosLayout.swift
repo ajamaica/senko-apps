@@ -45,18 +45,10 @@ enum VideosLayout {
     static let sheetFloatInset: CGFloat = 8
     /// Tabletop: a sheet's one detent. A detent's height counts from the bottom safe inset, as the editor area's height
     /// does, so it is the area's height (`areaHeight`, keyboard counted in) less `flatTop` and the sheet's float inset:
-    /// the sheet's top lands on `flatTop` and never covers the preview (pinned by testTabletopFormSheetStaysBelowCrease).
+    /// the sheet's top lands on `flatTop` and never covers the preview (pinned by testTabletopSettingsSheetStaysBelowCrease).
     static func tabletopSheetHeight(areaHeight: CGFloat, flatTop: CGFloat) -> CGFloat {
         max(0, areaHeight - flatTop - sheetFloatInset)
     }
-
-    /// Tabletop: a sheet's detent while an on-screen keyboard is up. A sheet keeps its detent height and rides up over the
-    /// keyboard, so the detent gives the keyboard's height back to keep the top on the flat half, but never under
-    /// `tabletopTypingSheetMin` (the content scrolls). Android twin: `tabletopTypingPanelMax`. Pinned in layout-cases.json.
-    static func tabletopTypingSheetHeight(cap: CGFloat, keyboard: CGFloat) -> CGFloat {
-        max(tabletopTypingSheetMin, cap - keyboard)
-    }
-    static let tabletopTypingSheetMin: CGFloat = 120
 
     /// The viewer panel's bar under the picture: the playhead's timecode, the transport and the sequence's length
     /// (`VideoViewerBar`). Every formula below keeps this much for it (they kept 72 for the old transport row).

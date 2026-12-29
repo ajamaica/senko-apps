@@ -536,22 +536,18 @@ final class VideosChromeTests: XCTestCase {
         XCTAssertEqual(VideoInspectorTab.allCases.map(\.title), ["Media", "Properties", "History"])
     }
 
-    /// Wide shows tools, History, forms and the Media/Clip panels inline (no sheet); Share stays a sheet everywhere.
-    func testWideKeepsOnlyShareAsSheet() {
-        for host in [VideoInspectorRules.Host.tools, .history, .command, .panel] {
-            XCTAssertFalse(VideoInspectorRules.isSheet(host, mode: .wide), "\(host)")
-            for mode in [VideosLayoutMode.compact, .landscape, .tabletop] { XCTAssertTrue(VideoInspectorRules.isSheet(host, mode: mode), "\(host) \(mode)") }
+    /// A form is in the shell's panel in compact and tabletop, in the inspector in wide, on a sheet in landscape; the
+    /// project's settings, which aren't a tool, on a sheet wherever there is no inspector. The shell's own rule agrees.
+    func testWhereAFormGoes() {
+        for form in [nil, "effects.apply", "timeline.trim", VideosModel.titlePanelCommand.id] {
+            XCTAssertEqual(VideoInspectorRules.placement(form: form, mode: .compact), .inPlace)
+            XCTAssertEqual(VideoInspectorRules.placement(form: form, mode: .tabletop), .inPlace)
         }
-        for mode in [VideosLayoutMode.compact, .wide, .landscape, .tabletop] { XCTAssertTrue(VideoInspectorRules.isSheet(.share, mode: mode)) }
-    }
-
-    /// Properties hosts the open form first (a command form, which covers the Title and Transition panels), then the tools
-    /// list, then the selected clip, else the project's summary.
-    func testPropertiesContentOrder() {
-        XCTAssertEqual(VideoInspectorRules.properties(command: true, tools: true, clip: true), .command)
-        XCTAssertEqual(VideoInspectorRules.properties(command: false, tools: true, clip: true), .tools)
-        XCTAssertEqual(VideoInspectorRules.properties(command: false, tools: false, clip: true), .clip)
-        XCTAssertEqual(VideoInspectorRules.properties(command: false, tools: false, clip: false), .project)
+        let forms: [(VideosLayoutMode, StudioForm)] = [(.compact, .compact), (.tabletop, .tabletop(upper: 200, flatTop: 216)), (.landscape, .landscape), (.wide, .wide)]
+        for (mode, form) in forms {
+            XCTAssertEqual(VideoInspectorRules.placement(form: "effects.apply", mode: mode), StudioShellRules.panel(form: form), "\(mode)")
+            XCTAssertEqual(VideoInspectorRules.placement(form: "sequence.settings", mode: mode), mode == .wide ? .inspector : .sheet, "\(mode)")
+        }
     }
 
     /// Entering wide: an open History sheet becomes the History tab, a form or the tools the Properties tab, the Media
@@ -620,15 +616,11 @@ final class VideosChromeTests: XCTestCase {
         // area with flatTop 237 gets 289, so the sheet's top lands on flatTop (297 put it 8 higher, 331 a further 34).
         XCTAssertEqual(VideosLayout.tabletopSheetHeight(areaHeight: 534, flatTop: 237), 289)
         XCTAssertEqual(VideosLayout.tabletopSheetHeight(areaHeight: 534, flatTop: 530), 0, "never negative")
-        // A keyboard lifts a sheet by its height: the typing detent gives that back (the top stays on flatTop), never
-        // under 120 (V4 final review M4).
-        XCTAssertEqual(VideosLayout.tabletopTypingSheetHeight(cap: 289, keyboard: 100), 189)
-        XCTAssertEqual(VideosLayout.tabletopTypingSheetHeight(cap: 289, keyboard: 300), 120)
     }
 
-    /// A form's unsaved values outlive its view while the same form stays open (a mode change moves it between the sheet
-    /// and the inspector), and are dropped once another form, or none, is open. Keys are scoped by form ("<form>/<key>"),
-    /// so a new form's values written before the editor notices the change are kept.
+    /// A form's unsaved values outlive its view while the same form stays open (a mode change moves it between the panel, the
+    /// inspector and a sheet), and are dropped once another form, or none, is open. Keys are scoped by form
+    /// ("<form>/<key>").
     func testFormDraftsFollowTheOpenForm() {
         let drafts = VideoFormDrafts()
         drafts.open("clip.audioGain")
@@ -651,7 +643,7 @@ final class VideosChromeTests: XCTestCase {
 
     /// The open form owns what it shows: a close or a replacement bumps the generation and ends the closing form's mask or
     /// points at once; a shape the next form already shows is never cleared by the old one; the same form staying open
-    /// (moving between its sheet and the inspector, another tab) bumps nothing. Editing tools count as a form.
+    /// (moving to another host, another tab) bumps nothing. Editing tools count as a form.
     func testFormChangeEndsOnlyItsOwnShape() {
         let model = VideosModel()
         model.selectedCommand = VideosModel.transitionPanelCommand
@@ -672,26 +664,65 @@ final class VideosChromeTests: XCTestCase {
         model.selectedCommand = nil; model.toolsOpen = false
     }
 
-    /// Drafts: removing and dropping keys, typing kept apart and dropped with its form, and which fields have the keyboard.
+    /// Typing is kept apart and dropped with its form; until it is committed its form counts as changed. Which fields have
+    /// the keyboard.
     func testFormDraftsTypingAndFocus() {
-        let drafts = VideoFormDrafts()
-        drafts.setTyping("clip.audioGain/typing.db", "6")
-        XCTAssertEqual(drafts.typing("clip.audioGain/typing.db", as: String.self), "6")
+        let drafts = VideoFormDrafts(), key = VideoFormDrafts.typingKey("clip.audioGain", "db")
+        drafts.setTyping(key, "6")
+        XCTAssertEqual(drafts.typing(key, as: String.self), "6")
         drafts.open("clip.audioGain")
-        XCTAssertEqual(drafts.typing("clip.audioGain/typing.db", as: String.self), "6", "the same form keeps it")
+        XCTAssertEqual(drafts.typing(key, as: String.self), "6", "the same form keeps it")
+        XCTAssertTrue(drafts.isTyping("clip.audioGain"))
+        drafts.setTyping(key, nil as String?)
+        XCTAssertFalse(drafts.isTyping("clip.audioGain"))
+        drafts.setTyping(key, "7")
         drafts.open(nil)
-        XCTAssertNil(drafts.typing("clip.audioGain/typing.db", as: String.self))
+        XCTAssertNil(drafts.typing(key, as: String.self))
+        XCTAssertFalse(drafts.isTyping("clip.audioGain"))
         let field = UUID()
         XCTAssertFalse(drafts.anyFocused)
         drafts.setFocused("titlePanel.text", field, true)
         XCTAssertTrue(drafts.anyFocused)
         drafts.setFocused("titlePanel.text", field, false)
         XCTAssertFalse(drafts.anyFocused)
-        drafts.set("tools/cmd:a/params", 1); drafts.set("tools/tools.chosen", 2)
-        drafts.drop(prefix: "tools/cmd:")
-        XCTAssertNil(drafts.value(for: "tools/cmd:a/params", as: Int.self))
-        drafts.remove("tools/tools.chosen")
-        XCTAssertNil(drafts.value(for: "tools/tools.chosen", as: Int.self))
+    }
+
+    /// What a form reports to its header goes with the form, and a page or a command left in Editing tools takes its own
+    /// values along and no others.
+    func testLeavingAFormDropsItsOwnDrafts() {
+        let model = VideosModel(), drafts = model.drafts
+        let command = VideoCommand(id: "masks.add", label: "Mask", supported: true, enabled: true, reason: nil, fields: []) // l10n-ok: a test value
+        var applied = 0
+        model.selectedCommand = command
+        drafts.report("masks.add", VideoFormState(canApply: true, changed: true)) { applied += 1 }
+        XCTAssertTrue(model.formChangeWaits)
+        model.applyForm()
+        XCTAssertEqual(applied, 1)
+        model.openTools()
+        XCTAssertNil(model.selectedCommand)
+        XCTAssertEqual(drafts.state("masks.add"), VideoFormState())
+        XCTAssertNil(drafts.apply("masks.add"))
+        XCTAssertFalse(model.formChangeWaits)
+
+        drafts.set("tools/tools.forceReplacement", true)
+        model.toolsPage = .allCommands
+        drafts.set("tools/page.allCommands.search", "mask")
+        model.toolsCommand = command
+        drafts.set("tools/cmd:masks.add/params", 1)
+        drafts.report("tools/cmd:masks.add", VideoFormState(canApply: true, changed: true))
+        XCTAssertTrue(model.formChangeWaits)
+        model.cancelForm()
+        XCTAssertNil(model.toolsCommand)
+        XCTAssertNil(drafts.value(for: "tools/cmd:masks.add/params", as: Int.self))
+        XCTAssertFalse(model.formChangeWaits)
+        XCTAssertEqual(drafts.value(for: "tools/page.allCommands.search", as: String.self), "mask", "back in the list as it was")
+        model.toolsPage = nil
+        XCTAssertNil(drafts.value(for: "tools/page.allCommands.search", as: String.self))
+        XCTAssertEqual(drafts.value(for: "tools/tools.forceReplacement", as: Bool.self), true)
+        model.toolsPage = .tracking
+        model.cancelForm()
+        XCTAssertFalse(model.toolsOpen)
+        XCTAssertNil(model.toolsPage)
+        XCTAssertNil(drafts.value(for: "tools/tools.forceReplacement", as: Bool.self))
     }
 }
-

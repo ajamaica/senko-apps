@@ -17,16 +17,8 @@ struct VideosEditor: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State var importing = false
     @State var importingAudio = false
-    /// Editing tools are open (on the model: opening and closing them is a form change, `VideosModel.formChanged`).
-    var tools: Bool {
-        get { model.toolsOpen }
-        nonmutating set { model.toolsOpen = newValue }
-    }
     /// The Project menu › History's sheet (compact, landscape and tabletop; wide shows History in its inspector).
     @State var history = false
-    @State var panel: VideoPanel?
-    /// The open form's unsaved values, so a layout change moving it between its sheet and the inspector keeps them.
-    @State var drafts = VideoFormDrafts()
     @State var photos = false
     @State var photo: PhotosPickerItem?
     @State var relinkItem: Int64?
@@ -43,7 +35,7 @@ struct VideosEditor: View {
     @Environment(\.windowSize) private var windowSize
     /// iPhone Duo's outer display, where the shell's buttons and Ask Senko's share the side rail.
     @State private var sideRail = WindowMetrics.hasSideRail()
-    /// The command and tools sheets' height: the eyedropper lowers them to medium so the monitor shows above.
+    /// The forms' sheet's height: the eyedropper lowers them to medium so the monitor shows above.
     @State var formDetent: PresentationDetent = .large
     /// Tabletop: the sheets' height, at most the flat half (`VideosLayout.tabletopSheetHeight`); nil in the other modes.
     @State var tabletopSheetHeight: CGFloat?
@@ -66,14 +58,12 @@ struct VideosEditor: View {
             } message: { Text(model.error ?? "") }
     }
     var locked: Bool { model.editsRefused }
-    /// A form is open, Editing tools included. On a sheet with a mask, points, a title or a transition on screen the editor
-    /// behind it takes touches (the monitor, Undo, and the timeline's ruler and playhead head); in wide it sits beside the
-    /// timeline. Clip selection, trim, move, the transition chips, media and tools wait for it either way, so the form never
-    /// loses its clip under it.
+    /// A form is open, Editing tools included. In wide it sits beside the timeline, whose clip selection, trim, move and
+    /// transition chips wait for it, as media does, so the form never loses its clip under it.
     private var formOpen: Bool { model.formOpen }
     /// Changes whenever the key host may have lost the keys: a form, sheet, menu or alert closed, typing ended, a new layout.
     private var keyReclaim: Int {
-        ([model.formOpen, model.titleEditing == nil, history, panel == nil, menusClosed, deletingOpen, model.sharing == nil,
+        ([model.formOpen, model.titleEditing == nil, history, model.openPanel == nil, menusClosed, deletingOpen, model.sharing == nil,
           scenePhase == .active, model.error == nil, model.layoutMode, model.askOpen] as [AnyHashable]).hashValue
     }
     private var wantsToPresent: Bool { wantedSheet != nil || deletingOpen || model.error != nil }
@@ -154,14 +144,20 @@ struct VideosEditor: View {
     /// plays) and the timeline.
     private func shell(_ layout: VideosShellLayout) -> some View {
         let wide = layout.mode == .wide
-        let actions = VideosShellActions(show: show, openPanel: panel, choose: choose, history: { history = true },
-                                         delete: { deletingOpen = true })
+        let actions = VideosShellActions(show: model.show, choose: model.choose, history: {
+            // A step taken back could take the form's clip with it.
+            model.closeForms()
+            history = true
+        }, delete: { deletingOpen = true })
+        let panel = model.shellPanel
+        // Over the panel the viewer's bar has its place under the picture, but for the keyboard, which needs its room.
+        let barInStage = panel == nil ? !layout.scrolls : !layout.keyboardUp
         var commands = model.shellCommands
         commands.close = { Task { await leaveProject() } }
         return StudioShell(document: model.shellDocument, commands: commands, menu: model.shellMenu(actions), ids: .videos,
                            form: layout.form, tools: model.shellTools(column: false, actions), columnTools: model.shellTools(column: true, actions),
-                           toolsLabel: "Video tools", toolsID: "videos.tools",
-                           stripCovered: askCovers(layout), keyboardUp: layout.keyboardUp, wide: layout.wide, openInWindow: newWindow,
+                           toolsLabel: "Video tools", toolsID: "videos.tools", panel: panel,
+                           stripCovered: askCovers(layout), keyboardUp: layout.keyboardUp, wide: layout.wide(typingInInspector: typingInInspector), openInWindow: newWindow,
                            sideRailOverride: sideRailOverride) {
             // A voice-over recording lasts, so it takes its own room, clear of the bar's line; the passing notices float over
             // the monitor.
@@ -171,13 +167,13 @@ struct VideosEditor: View {
         } stage: {
             monitor(layout)
         } stageBar: {
-            if !layout.scrolls { viewerBar.padding(.bottom, askReserve(layout)) }
+            if barInStage { viewerBar.padding(.bottom, askReserve(layout)) }
         } workspace: {
             if layout.scrolls {
                 ScrollView {
                     VStack(spacing: SenkoSpace.s12) {
                         VideosNotices(model: model, recording: false)
-                        viewerBar
+                        if !barInStage { viewerBar }
                         timeline().padding(.horizontal, SenkoSpace.s12)
                     }.padding(.bottom, SenkoSpace.s12)
                 }
@@ -187,14 +183,14 @@ struct VideosEditor: View {
         } contextBar: {
             // Wide and landscape put the clip's Split, Duplicate and Delete on the timeline's toolbar (the rest is in the Clip
             // list: Properties, or the rail's Clip).
-            if !wide, layout.mode != .landscape, model.selectedClipRef != nil, !formOpen {
-                SenkoStageBar { VideoContextBar(model: model) { id in choose(id) } }
+            if !wide, layout.mode != .landscape, model.selectedClipRef != nil {
+                SenkoStageBar { VideoContextBar(model: model) { id in model.choose(id) } }
                     .modifier(VideoAskCovered(covered: askCovers(layout)))
             }
         } panelAccessory: {
             EmptyView()
         } panelBody: {
-            EmptyView()
+            if panel != nil { forms(.inPlace) }
         } columnFoot: {
             EmptyView()
         } leadingPane: {
@@ -206,6 +202,11 @@ struct VideosEditor: View {
                 } properties: { inspectorProperties }
             }
         }
+    }
+
+    /// A setting in the inspector has the keyboard (a title is typed on the picture beside it).
+    private var typingInInspector: Bool {
+        model.formOpen && model.formPlacement == .inspector && model.inspectorTab == .properties && model.titleEditing?.inline != true
     }
 
     private func monitor(_ layout: VideosShellLayout) -> some View {
@@ -236,9 +237,9 @@ struct VideosEditor: View {
     /// `wide`: its toolbar has "+ Media" (the other forms have the Media tool) and the zoom slider; `clipActions`: the
     /// selected clip's Split, Duplicate and Delete (the context bar's, where no context bar shows them).
     private func timeline(wide: Bool = false, clipActions: Bool = false, scrollsTracks: Bool = false) -> some View {
-        VideoTimeline(model: model, wide: wide, clipActions: clipActions, editsLocked: formOpen, addMedia: { show(.media) },
+        VideoTimeline(model: model, wide: wide, clipActions: clipActions, editsLocked: formOpen, addMedia: { model.show(.media) },
                       chooseClipAction: { action in
-                          if let ref = model.selectedClipRef { model.performContextAction(action, ref, open: choose) }
+                          if let ref = model.selectedClipRef { model.performContextAction(action, ref, open: model.choose) }
                       }, scrollsTracks: scrollsTracks)
     }
 

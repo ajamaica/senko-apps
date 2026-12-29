@@ -85,9 +85,11 @@ tracks scroll under it. A persistent, horizontally scrollable tool strip opens
 Media, Clip, Split, Effects, Audio and Tools, and the context bar above it
 carries the selected clip's actions. Share (export) and history live in the
 header capsule.
-Media and Clip open as panels with an `EditorPanelHeader`; tool forms follow
-[Form-panel hosting](#form-panel-hosting). iOS sheets can expand, and use the
-large detent at accessibility text sizes.
+On iOS, Clip, Editing tools, the Title and Transition panels and every form open
+in the studio shell's tool panel (see [Tool panel (iOS)](#tool-panel-ios)); Media
+stays a sheet, which can expand and uses the large detent at accessibility text
+sizes. On Android, Media and Clip open as panels with an `EditorPanelHeader` and
+tool forms follow [Form-panel hosting](#form-panel-hosting).
 
 Portrait previews grow with the width, up to a 16:9 frame or 40 % of the
 height. Phone landscape places the preview beside the timeline and moves the
@@ -111,7 +113,7 @@ tracks. VoiceOver and TalkBack adjust the playhead head one frame at a time (see
 [Timeline](#timeline)); frame-step buttons sit
 either side of a prominent Play button. Undo, Redo, Share and ⋯ share one
 trailing capsule, matching Photos. Media, Clip and Editing tools share the
-grouped settings-list style under an `EditorPanelHeader`. Hold a clip before dragging it to move it, so ordinary
+grouped settings-list style under one header row. Hold a clip before dragging it to move it, so ordinary
 horizontal scrolling does not also move clips.
 
 ### Touch controls
@@ -212,6 +214,29 @@ the timeline stay in view. Opening any form selects Properties; closing it
 returns Properties to the clip and keeps the tab. Share stays a sheet. History is
 a tab here, so the ⋯ menu has no History item in wide.
 
+### Tool panel (iOS)
+
+On phones, a folded fold and tabletop, a form takes the place of the timeline,
+its toolbar and the clip bar: directly above the tool strip, under the transport.
+The preview, the transport, the strip and the side rail stay in view. In wide the
+same form is in the inspector's Properties; in landscape it stays a sheet.
+
+- **Header:** the shared `StudioPanelHeader`. A form that changes the project
+  only when asked has Cancel and Apply (`studio.panel.cancel`,
+  `studio.panel.apply`); one whose settings act at once (Clip, Title, Transition,
+  Editing tools) has Close (`studio.panel.close`). A page of Editing tools puts
+  its own title in the header, with Back (`studio.panel.back`). The header is the
+  same row in the wide inspector and in landscape's sheet.
+- **Closing:** Close, or the strip's selected tool again. The strip opens another
+  tool over the form, until the form holds a change not applied yet; then only
+  Cancel and Apply leave it. After either, you are back where the form was opened.
+- **State:** the values typed, the open page of Editing tools and an open Title
+  live with the project, so folding, unfolding and rotating keep them.
+- **While a form is open** its clip stays selected: the preview handles of other
+  clips and the hardware keys for the clip wait.
+- **Typing:** the row typed in stays above the keyboard. The monitor and the panel
+  keep 120 each while they fit; on shorter windows the monitor gives way.
+
 ### Tabletop (V4)
 
 A half-open fold whose crease leaves at least 160 pt/dp above and 140 below it is
@@ -234,9 +259,10 @@ and landscape:
   timeline toolbar row 64), the viewer bar and timeline scroll under the fixed
   monitor, the timeline's toolbar with them. The context bar and strip stay
   pinned, and notices show inline.
-- **Sheets:** forms, Editing tools and the Media and Clip panels are no taller
-  than the flat half, so their top lands at `crease + 8` and the whole preview
-  shows above them.
+- **Forms and sheets:** on iOS forms are in the tool panel, in the flat half. The
+  Media sheet, and on Android forms, Editing tools and the Clip panel too, are no
+  taller than the flat half, so their top lands at `crease + 8` and the whole
+  preview shows above them.
   - **iOS:** one detent, `area − flatTop − 8`, because a partial sheet floats
     8 pt over the bottom inset on iOS 27.1.
   - **Android:** the bottom form panel is capped at `area − flatTop`, never
@@ -345,8 +371,9 @@ ranges, choices) and the engine's effect `paramInfo`:
 | Time | `VideoTimecodeField`: −/+ frame steppers, typed timecode or frames, Use playhead |
 | Text | Text well |
 
-Forms use an `EditorPanelHeader` (`videos.panel.header`, `videos.panel.close`)
-and an ember Apply or Create (`videos.panel.apply`) at the bottom. Edit forms
+On Android, forms use an `EditorPanelHeader` (`videos.panel.header`,
+`videos.panel.close`) and an ember Apply or Create (`videos.panel.apply`) at the
+bottom; on iOS the [tool panel](#tool-panel-ios)'s header has them. Edit forms
 keep Apply disabled until something changes; in create forms Create is enabled
 as soon as the form opens. A number field left with the text it showed writes
 nothing. A menu whose choice doesn't fit beside its label puts the choice under

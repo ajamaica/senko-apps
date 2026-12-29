@@ -40,15 +40,46 @@ import SwiftUI
     private(set) var editing = false
     var error: String?
     var progress: Double?
-    /// The open form (a sheet on phones, the inspector's Properties in wide). Changing it closes the old form
-    /// (`formChanged`).
+    // MARK: Forms (VideoForms.swift)
+
+    /// The open command's form, in the shell's panel, the inspector's Properties or a sheet (`formPlacement`). Changing it
+    /// closes the old form (`formChanged`).
     var selectedCommand: VideoCommand? { didSet { if oldValue?.id != selectedCommand?.id { formChanged() } } }
-    /// Editing tools are open (the sheet, or Properties in wide); a form like the commands.
-    var toolsOpen = false { didSet { if oldValue != toolsOpen { formChanged() } } }
-    /// Bumps each time the open form changes (a close or a replacement), never when a form only moves between its sheet
-    /// and the inspector or hides behind another inspector tab. What a form shows on the preview is owned by its
+    /// Editing tools are open: a form like the commands. They open at their start.
+    var toolsOpen = false {
+        didSet {
+            guard oldValue != toolsOpen else { return }
+            if !toolsOpen { toolsPage = nil }
+            formChanged()
+        }
+    }
+    /// The open page of Editing tools; one left forgets its unfinished choices.
+    var toolsPage: VideoToolsPage? {
+        didSet {
+            guard oldValue != toolsPage else { return }
+            toolsCommand = nil
+            if let oldValue { drafts.leave("\(VideoFormDrafts.tools)/\(oldValue.draftPrefix)") }
+            drafts.report(VideoFormDrafts.tools, VideoFormState())
+        }
+    }
+    /// The command open from All editing commands, over its list.
+    var toolsCommand: VideoCommand? {
+        didSet {
+            guard oldValue?.id != toolsCommand?.id else { return }
+            formApplying = false
+            if let oldValue { drafts.leave(VideoFormDrafts.tools(oldValue) + "/") }
+        }
+    }
+    /// Media's sheet or the Clip panel; wide has both in its inspector.
+    var openPanel: VideoPanel?
+    /// The open form's unsaved values: they outlive the views, which a fold or a rotation makes again elsewhere.
+    @ObservationIgnored let drafts = VideoFormDrafts()
+    /// The open form's Apply runs: it stays until that is over, and nothing closes it by hand meanwhile.
+    var formApplying = false
+    /// Bumps each time the open form changes (a close or a replacement), never when a form only moves to another host
+    /// (a fold) or hides behind another inspector tab. What a form shows on the preview is owned by its
     /// generation (`previewShapeOwner`).
-    @ObservationIgnored private(set) var formGeneration = 0
+    @ObservationIgnored var formGeneration = 0
     /// The form generation whose mask or points the preview shows.
     @ObservationIgnored var previewShapeOwner: Int?
     /// A finished file waiting to be shared, or being shared. The open project's only.
@@ -77,6 +108,7 @@ import SwiftUI
             // Item and clip ids restart per project: the last one's tiles must never show in the next.
             filmstrips.removeAll()
             initialTabPending = open
+            closeForms()
             // Closed for a document chat's project (`openFromChat`): that one opens next.
             if oldValue, !open, let id = chatRequest { openProject(id) }
         }
@@ -297,7 +329,7 @@ import SwiftUI
     /// the project; moving the playhead, selecting, reading, exporting and refreshing do not.
     @discardableResult
     func perform(stopsPlayback: Bool = true, edits: Bool = false, onSuccess: (@MainActor () -> Void)? = nil, _ action: @escaping @MainActor () async throws -> Void) -> Task<Void, Never>? {
-        guard !editsRefused else { workSettled &+= 1; return nil }
+        guard !editsRefused else { workSettled &+= 1; formApplying = false; return nil }
         let playbackFrame = stopsPlayback ? stopPlayback() : nil
         busy = true
         editing = edits
@@ -315,7 +347,7 @@ import SwiftUI
     }
     /// Work is over: the model is free again, and a playhead commit or an outside change that waited for it goes out.
     private func finishWork() {
-        busy = false; editing = false
+        busy = false; editing = false; formApplying = false
         workSettled &+= 1
         if let frame = pendingPlayhead { pendingPlayhead = nil; commitPlayhead(frame) }
         else if externalChanges { externalChanges = false; syncFromEngine() }
@@ -553,7 +585,7 @@ import SwiftUI
         inspectorTab = VideoInspectorRules.initialTab(hasClips: hasClips, saved: projectID.flatMap { savedInspectorTabs[$0] })
         applyingInitialTab = false
     }
-    /// Done: the open form (a sheet over the editor) closes with the project.
+    /// Done: the open form closes with the project.
     func close() {
         // The clip menu's Ask Senko still on its way never opens over the next project.
         pendingAskOpen?.cancel()
@@ -578,7 +610,7 @@ import SwiftUI
         // A title being typed keeps its text: it is sent, then the project closes.
         // So does a Title panel change still waiting (a color pick).
         if titleEditing != nil || titlePendingWrite != nil, settleTitle() { selectedCommand = nil; afterTitleCommands { [weak self] in self?.close() }; return }
-        selectedCommand = nil; toolsOpen = false; discardRecording(); endSampling(); resetPreview(); _ = stopPlayback(); pendingPlayhead = nil; previewKey = nil; readyRanges = []; dismissSenkoUpdate(); saveFailed = false; perform { try await self.worker.close(); self.open = false; self.projects = try await self.worker.list() } }
+        closeForms(); discardRecording(); endSampling(); resetPreview(); _ = stopPlayback(); pendingPlayhead = nil; previewKey = nil; readyRanges = []; dismissSenkoUpdate(); saveFailed = false; perform { try await self.worker.close(); self.open = false; self.projects = try await self.worker.list() } }
     /// Close as the shell's ✕ and "Open in new window" ask for it: after the work running now, but not after Ask Senko's,
     /// which `close()` stops. False: the project is still open, and `error` says why, or there is a file to share first (the
     /// person asked for it, and it is the open project's).
@@ -591,7 +623,7 @@ import SwiftUI
         if sharing != nil, !stayedToShare {
             stayedToShare = true
             // A form's sheet would cover it.
-            if layoutMode != .wide { selectedCommand = nil; toolsOpen = false }
+            if formPlacement == .sheet { closeForms() }
             return false
         }
         let project = projectGeneration
@@ -1160,7 +1192,6 @@ extension VideosModel {
             try await self.worker.deleteOpen()
             self.pendingPlayhead = nil; self.previewKey = nil; self.readyRanges = []; self.dismissSenkoUpdate(); self.saveFailed = false
             self.resetPreview()
-            self.selectedCommand = nil; self.toolsOpen = false
             self.open = false; self.snapshot = .null
             self.projects = try await self.worker.list()
         }
@@ -1444,27 +1475,6 @@ extension VideosModel {
     }
 }
 
-extension VideosModel {
-    /// The open form changed: the one that closed ends what it had going, at once and whichever host showed it: the
-    /// eyedropper, a Title panel typing session (and a change waiting for its debounce), and its mask or points on the
-    /// preview (only its own: a shape the next form shows is never touched).
-    func formChanged() {
-        let closed = formGeneration
-        formGeneration += 1
-        endSampling()
-        if titleEditing?.inline == false { endTitleEditing() }
-        flushTitleWrite()
-        endPreviewShape(owner: closed)
-    }
-
-    /// Whether a form host is the one the editor shows now: the inspector's Properties in wide (`inline`), the sheet
-    /// otherwise. A view leaving a host that is no longer live moved (a layout change) or hid (another tab); one leaving
-    /// the live host really went.
-    func formHostIsLive(inline: Bool) -> Bool {
-        inline ? layoutMode == .wide && inspectorTab == .properties : layoutMode != .wide
-    }
-}
-
 // MARK: - Ask Senko: the editor held for a message, the panel's entry points
 
 extension VideosModel {
@@ -1509,8 +1519,7 @@ extension VideosModel {
     /// a preview gesture, a ruler drag, the eyedropper and a clip menu are dropped.
     func prepareForAsk() async {
         await settleTitleForAsk()
-        selectedCommand = nil
-        toolsOpen = false
+        closeForms()
         // Closing a form may write its title change still waiting.
         await settleTitleForAsk()
         cancelPreviewGesture()

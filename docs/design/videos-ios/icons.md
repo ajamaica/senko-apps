@@ -98,14 +98,17 @@ inspector's Properties tab. While a form is open the strip, the rail, the tool c
 A project with no clips opens on the Media tab (unless another tab was chosen for it this session). `videos.inspector.empty`
 is gone.
 
-Forms open in Properties with their usual header (close `videos.panel.close`) and Apply; Share stays a sheet. Entering
-wide moves an open form or Editing tools inline (History becomes the History tab; a Media or Clip panel becomes its tab
-and closes); leaving wide puts the form or tools back in their sheet with their values, pushed page and typing.
+Forms open in Properties with the tool panel's header; Share stays a sheet. Entering wide moves an open form or Editing
+tools inline (History becomes the History tab; a Media or Clip panel becomes its tab and closes); leaving wide puts the form
+or tools back in the tool panel (landscape: a sheet) with their values, page and typing.
 
-Editing tools inline (no navigation stack of their own): header `wrench.and.screwdriver` with close `videos.tools.done`;
-pages `videos.tools.page.<scopes|keyframes|multicam|tracking|speech|allCommands>` (trailing `chevron.forward`); a page's bar
-has Back `chevron.backward` (icon only, `videos.tools.back`); All editing commands searches with `videos.tools.search` and
-shows the chosen command's form in place (its close goes back to the list). DEBUG only: `videos.debug.toggleCompact` (`rectangle.portrait.arrowtriangle.2.outward`,
+Tool panel (iOS; one header in the panel, the inspector and landscape's sheet), `videos.panel.<session>`: a command's id
+(`videos.panel.effects.setParam`), `videos.panel.videos.title`, `videos.panel.videos.transition`, `videos.panel.clip`,
+`videos.panel.tools`, and `videos.panel.tools/cmd:<command>` for a command opened from All editing commands. Its buttons are
+the shell's: `studio.panel.cancel` (`xmark`), `studio.panel.apply` (`checkmark`), `studio.panel.close` (`xmark`),
+`studio.panel.back` (`chevron.backward`). Editing tools' pages are `videos.tools.page.<scopes|keyframes|multicam|tracking|speech|allCommands>`
+(trailing `chevron.forward`); All editing commands searches with `videos.tools.search` and shows the chosen command's form
+in place (Cancel goes back to the list). DEBUG only: `videos.debug.toggleCompact` (`rectangle.portrait.arrowtriangle.2.outward`,
 `-videosUITestLayoutToggle YES`) lays the editor out as compact and back.
 
 Android (V4 Task 8) uses the same ids. Its open form has one host in every arrangement (`VideoFormPanel`: bottom panel,
@@ -157,10 +160,10 @@ scans `src/ios/Videos/UI/*.swift` and fails on any other text-only button.
 
 | Action | SF Symbol | Where |
 |---|---|---|
-| Apply | `checkmark` | every tool panel (ember primary at the bottom; the bar's in All editing commands), `videos.panel.apply` |
+| Apply | `checkmark` | every command form: iOS the panel header, `studio.panel.apply`; Android at the bottom, `videos.panel.apply` |
 | Create | `plus` | Color clip, Title, Create mask, New video |
-| Cancel / close a panel | `chevron.down` (header) · `xmark` (eyedropper prompt, transfer banner) | `videos.panel.close`, `videos.preview.sampling.cancel` |
-| Done | `checkmark` | editor header, Editing tools |
+| Cancel / close a panel | iOS `xmark` (panel header), `chevron.down` (Media, New video); `xmark` (eyedropper prompt, transfer banner) | `studio.panel.cancel`, `studio.panel.close`, `videos.panel.close`, `videos.preview.sampling.cancel` |
+| Done | `checkmark` | editor header |
 | Fit timeline | `arrow.up.left.and.arrow.down.right` | timeline toolbar (icon only) |
 | Zoom out / in | `minus.magnifyingglass` / `plus.magnifyingglass` | timeline toolbar |
 | + Media / Add media slot / "+" tile | `plus` | timeline toolbar, empty first lane, after the last clip |
@@ -191,8 +194,8 @@ scans `src/ios/Videos/UI/*.swift` and fails on any other text-only button.
 | Create camera source / switch / Cut to | `plus.rectangle.on.rectangle` / `video` / `scissors` | Multi-camera |
 | Track mask | `scope` | Mask tracking |
 
-Panel headers (`EditorPanelHeader`, ember glyph): Media `photo.on.rectangle`, Clip `slider.horizontal.3`, New video `film`,
-curated commands their `symbol` in `src/shared/videos/ui/command-labels.json`, Effect controls `slider.horizontal.3`.
+Panel headers (`EditorPanelHeader`, ember glyph): Media `photo.on.rectangle`, New video `film`; on Android also Clip, and
+curated commands their `symbol` in `src/shared/videos/ui/command-labels.json`. The iOS tool panel's header has a title only.
 
 ## Preview (V3)
 
@@ -218,7 +221,7 @@ Android `ui/editor/EditorTransformBox.kt`); the ids below are invisible accessib
 
 | Control | iOS | Android | Id (both) |
 |---|---|---|---|
-| Panel header | `textformat` | `Title` | `videos.panel.header` |
+| Panel header | — (title only) | `Title` | iOS `videos.panel.videos.title`, Android `videos.panel.header` |
 | Clip panel ▸ Title (clips with a text layer) | `textformat` | `Title` | `videos.clip.title` |
 | Media ▸ Title (adds a title and starts typing) | `textformat` | `Title` | `videos.media.title` |
 | Text, Font, Style, Size, Duration | — | — | `videos.panel.title.text`, `.font`, `.style`, `.size`, `.duration` (typed value `.value`) |
@@ -429,9 +432,9 @@ steps through action 16 with `VideoUpdates.changed()`.
 
 | Group | Ids |
 |---|---|
-| Panels | `videos.panel.header`, `videos.panel.close`, `videos.panel.apply` |
+| Panels | `videos.panel.header`, `videos.panel.close`; Android forms also `videos.panel.apply`; iOS forms `videos.panel.<session>` and `studio.panel.{cancel,apply,close,back}` |
 | Curated forms | `videos.form.<command>.<param>` (e.g. `videos.form.clip.audioGain.db`); per axis `.x` / `.y` (`videos.form.masks.add.center.x`, `videos.form.masks.add.size.y`); a slider's typed value `<id>.value`; a color row's eyedropper `<id>.eyedropper`; a timecode field's `<id>.previous`, `<id>.next`, `<id>.playhead`; Move with several clips `videos.form.timeline.move.moves.<clip>`; Effect controls `videos.form.effects.setParam.effect`, `.<param>`, `.keyframe`; Mask controls `videos.form.masks.set.mask`, `.delete` |
-| Editing tools | `videos.tools.done`, `videos.tools.gpu`, `videos.tools.hwDecoding`, `videos.tools.forceReplacement`, `videos.tools.speech.language`, `videos.tools.speech.captions`, `videos.tools.scopes.kind`, `videos.tools.keyframes.{effect,parameter,component,frame,value,interpolation}`, `videos.tools.multicam.{method,audio}`, `videos.tools.tracking.{direction,method,frames}`; Working space `videos.form.sequence.settings.workingSpace` |
+| Editing tools | `videos.tools.done` (Android), `videos.tools.gpu`, `videos.tools.hwDecoding`, `videos.tools.forceReplacement`, `videos.tools.speech.language`, `videos.tools.speech.captions`, `videos.tools.scopes.kind`, `videos.tools.keyframes.{effect,parameter,component,frame,value,interpolation}`, `videos.tools.multicam.{method,audio}`, `videos.tools.tracking.{direction,method,frames}`; Working space `videos.form.sequence.settings.workingSpace` |
 | New video | `videos.new.name`, `videos.new.format.{landscape,portrait,square}`, `videos.new.fps`, `videos.new.create` |
 | Eyedropper | `videos.preview.sampling` (the monitor's crosshair state), `videos.preview.sampling.cancel` |
 | Raw form (All editing commands, Android) | `videos.form.raw.<field>` |

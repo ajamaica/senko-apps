@@ -186,7 +186,7 @@ struct VideoPreviewOverlay: View {
             .accessibilityElement()
             .accessibilityLabel(item.isLayer ? Text(verbatim: item.text ?? item.name ?? "") : Text("Clip"))
             .accessibilityValue(Text(verbatim: model.previewChip ?? ""))
-            .videoClipMenuActions(model, ref: model.selectedCommand == nil ? model.clipRef(item.clip) : nil)
+            .videoClipMenuActions(model, ref: model.formOpen ? nil : model.clipRef(item.clip))
             .accessibilityIdentifier("videos.preview.box")
         ForEach(VideoHandle.allCases, id: \.self) { handle in
             if let point = handles[handle] {

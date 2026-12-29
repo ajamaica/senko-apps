@@ -231,7 +231,7 @@ extension VideosModel {
 
     /// A hold on a clip lifted without moving: its menu (not while busy, recording or under a form).
     func openClipMenu(_ clip: Int64, preview: Bool) {
-        guard clipActionsIdle, selectedCommand == nil, clipRef(clip) != nil else { return }
+        guard clipActionsIdle, !formOpen, clipRef(clip) != nil else { return }
         if preview {
             // A gesture on the preview is dropped, never committed; nothing types or plays on from this touch.
             cancelPreviewGesture(); previewTouch = nil

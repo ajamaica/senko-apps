@@ -4,52 +4,20 @@ import SwiftUI
 /// (`VideoFieldControl`); the editor's own tools use the curated forms (VideoCommandLabels).
 struct VideoTools: View {
     let model: VideosModel
-    @Environment(\.videoFormDrafts) private var drafts
-    @Environment(\.videoFormDraftSession) private var session
-    @State private var search = ""
-    /// The pushed command, a draft: a layout change moving Editing tools keeps the form it shows.
-    @VideoFormDraft("tools.chosen") private var chosen: VideoCommand? = nil
-    /// Set in the wide inspector: no navigation stack there, so the chosen form shows in place of the list.
-    @Environment(\.videoFormClose) private var inlineClose
+    @VideoFormDraft("page.allCommands.search") private var search = ""
+
     var body: some View {
-        if inlineClose != nil {
-            if let chosen {
-                // In place of the list; its close goes back to the list.
-                VideoCommandForm(command: chosen, model: model).id(chosen.id)
-                    .environment(\.videoAdvanced, true)
-                    .environment(\.videoFormClose) { pop() }
-                    .transformEnvironment(\.videoFormDraftSession) { $0 += "/\(Self.pushed(chosen))" }
-            } else {
-                VStack(spacing: 0) {
-                    SenkoSearchField(text: $search, prompt: "Find an editing tool")
-                        .padding(.horizontal, SenkoSpace.s12).padding(.vertical, SenkoSpace.s6).accessibilityIdentifier("videos.tools.search")
-                    list
-                }
-            }
-        } else {
-            // The page's title only in the sheet's stack: inline it would retitle the editor's own bar.
-            list.searchable(text: $search, prompt: "Find an editing tool")
-                .senkoNavigationTitle(Text("All editing commands"))
-                .navigationDestination(isPresented: Binding(get: { chosen != nil }, set: { if !$0 { pop() } })) {
-                    if let chosen {
-                        // Pushed: closing pops back to the list, its drafts under its own key.
-                        VideoCommandForm(command: chosen, model: model)
-                            .environment(\.videoEmbeddedNavigation, true).environment(\.videoAdvanced, true)
-                            .environment(\.videoFormClose, nil)
-                            .transformEnvironment(\.videoFormDraftSession) { $0 += "/\(Self.pushed(chosen))" }
-                    }
-                }
+        VStack(spacing: SenkoSpace.s0) {
+            SenkoSearchField(text: $search, prompt: "Find an editing tool")
+                .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8).accessibilityIdentifier("videos.tools.search")
+            list
         }
     }
-    /// Back to the list: the form's values go too, so choosing it again starts fresh on the current selection.
-    private func pop() {
-        if let chosen { drafts?.drop(prefix: "\(session)/\(Self.pushed(chosen))/") }
-        chosen = nil
-    }
+
     private var list: some View {
         List(model.commands.filter { $0.supported && (search.isEmpty || videoLocalized(videoCommandTitle($0)).localizedCaseInsensitiveContains(search)
                                                         || $0.label.localizedCaseInsensitiveContains(search) || $0.id.localizedCaseInsensitiveContains(search)) }) { command in
-            Button { chosen = command } label: {
+            Button { model.toolsCommand = command } label: {
                 Label {
                     VStack(alignment: .leading) {
                         // The curated, translated title when the command has one, else the engine's label.
@@ -63,8 +31,6 @@ struct VideoTools: View {
         }
         .videoSheetPage()
     }
-    /// A pushed form's draft session under Editing tools'.
-    static func pushed(_ command: VideoCommand) -> String { "cmd:\(command.id)" }
 }
 
 extension EnvironmentValues {
@@ -78,7 +44,7 @@ struct VideoCommandForm: View {
     @Environment(\.videoAdvanced) private var advanced
     let command: VideoCommand
     let model: VideosModel
-    /// A draft (VideoFormDraft): a layout change moving the form between its sheet and the inspector keeps the values.
+    /// A draft (VideoFormDraft): a layout change moving the form to another host keeps the values.
     @VideoFormDraft private var params: [String: VideoJSON]
     init(command: VideoCommand, model: VideosModel) {
         self.command = command; self.model = model
@@ -118,12 +84,21 @@ struct VideoCommandForm: View {
     }
 }
 
+/// Once per open form: what it opened with is kept, and its values are drafts from now on, so the form shown again elsewhere
+/// starts from them, not from where the playhead is by then.
+@MainActor private func keepInitial(_ params: Binding<[String: VideoJSON]>, in initial: Binding<[String: VideoJSON]?>) {
+    guard initial.wrappedValue == nil else { return }
+    let opened = params.wrappedValue
+    params.wrappedValue = opened
+    initial.wrappedValue = opened
+}
+
 // MARK: - Curated form
 
 /// A curated command from its label table: sliders, swatches, toggles, menus, timecode and text in the table's order;
 /// hidden fields keep what the form filled (the selection, the playhead, defaults).
 private struct VideoCuratedForm: View {
-    @VideoFormDismiss private var dismiss
+    @Environment(\.videoFormClose) private var dismiss
     let command: VideoCommand
     let labels: VideoCommandLabel
     let model: VideosModel
@@ -144,12 +119,11 @@ private struct VideoCuratedForm: View {
     private var needsChange: Bool {
         !creates && !visible.isEmpty && !labels.params.values.contains { $0.choicesFrom == "effects" }
     }
-    private var changed: Bool { !needsChange || initial.map { $0 != params } ?? false }
+    private var changed: Bool { initial.map { $0 != params } ?? false }
     private var needsFonts: Bool { labels.params.values.contains { $0.choicesFrom == "fonts" } }
 
     var body: some View {
-        VideoFormScaffold(symbol: labels.symbol, title: labels.title, applyTitle: creates ? "Create" : "Apply",
-                          applySymbol: creates ? "plus" : "checkmark", canApply: valid && changed && !model.busy, apply: apply) {
+        VideoFormScaffold(canApply: valid && (changed || !needsChange), changed: changed, apply: apply) {
             Section {
                 ForEach(visible, id: \.self) { name in row(name) }
                 if visible.isEmpty { Text("Apply this tool to the current selection.").foregroundStyle(SenkoColor.secondary) }
@@ -158,7 +132,7 @@ private struct VideoCuratedForm: View {
             }
             if let reason = command.reason, !command.enabled { Section { Text(reason).foregroundStyle(SenkoColor.secondary) } }
         }
-        .onAppear { if initial == nil { initial = params } }
+        .onAppear { keepInitial($params, in: $initial) }
         .task { if needsFonts { fonts = await model.titleFonts() } }
     }
 
@@ -256,13 +230,14 @@ private struct VideoCuratedForm: View {
 
 /// The generic form: one native control per engine field, optional fields under More options. Advanced only.
 private struct VideoRawForm: View {
-    @VideoFormDismiss private var dismiss
+    @Environment(\.videoFormClose) private var dismiss
     let command: VideoCommand
     let model: VideosModel
     @Binding var params: [String: VideoJSON]
+    @VideoFormDraft("raw.initial") private var initial: [String: VideoJSON]? = nil
     var body: some View {
-        VideoFormScaffold(symbol: VideoCommandLabels.table[command.id]?.symbol ?? "slider.horizontal.3", title: videoKey(videoCommandTitle(command)),
-                          canApply: !model.busy && command.enabled && command.fields.allSatisfy { $0.accepts(params[$0.name] ?? .null) },
+        VideoFormScaffold(canApply: command.enabled && command.fields.allSatisfy { $0.accepts(params[$0.name] ?? .null) },
+                          changed: initial.map { $0 != params } ?? false,
                           apply: { model.runEdit(command.id, params, onSuccess: { dismiss() }) }) {
             Section {
                 ForEach(visibleFields.filter { !$0.optional }) { field in control(field) }
@@ -274,6 +249,7 @@ private struct VideoRawForm: View {
             if !optional.isEmpty { Section("More options") { ForEach(optional) { field in control(field) } } }
             if let reason = command.reason, !command.enabled { Section { Text(reason).foregroundStyle(SenkoColor.secondary) } }
         }
+        .onAppear { keepInitial($params, in: $initial) }
     }
     /// The selected clip already fills clip fields, so they are not asked for again.
     private var visibleFields: [VideoField] {
@@ -289,7 +265,7 @@ private struct VideoRawForm: View {
 /// Trim: the edge and mode menus and one "Trim by" timecode row with frame steppers. Move: one timecode row per selected
 /// clip editing its start (clip and track kept), then Insert and Move linked clips.
 private struct VideoClipTimingForm: View {
-    @VideoFormDismiss private var dismiss
+    @Environment(\.videoFormClose) private var dismiss
     let command: VideoCommand
     let model: VideosModel
     @VideoFormDraft private var starts: [Int64: Int64]
@@ -309,12 +285,13 @@ private struct VideoClipTimingForm: View {
     private var locked: Bool { clips.contains { track(of: $0)["locked"].flag } }
     private var limit: Int64 { Int64.max / max(1, model.ticksPerFrame) }
     private var valid: Bool {
-        guard !clips.isEmpty, !locked, command.enabled, !model.busy else { return false }
-        if moving { return clips.contains { starts[$0["clip"].int] != $0["startFrame"].int } }
-        return delta != 0
+        !clips.isEmpty && !locked && command.enabled && changed
+    }
+    private var changed: Bool {
+        moving ? clips.contains { starts[$0["clip"].int] != $0["startFrame"].int } : delta != 0
     }
     var body: some View {
-        VideoFormScaffold(symbol: labels?.symbol ?? "timeline.selection", title: labels?.title ?? (moving ? "Move" : "Trim"), canApply: valid, apply: apply) {
+        VideoFormScaffold(canApply: valid, changed: changed, apply: apply) {
             if clips.isEmpty { Text("Select a timeline clip first.").foregroundStyle(SenkoColor.secondary) }
             else if locked { Text("Unlock this track before editing its clip.").foregroundStyle(SenkoColor.secondary) }
             else if moving {
@@ -371,7 +348,7 @@ private struct VideoClipTimingForm: View {
 /// Position and offsets keep theirs in the list). Apply writes the
 /// changed parameters as one History step (one Undo), as keyframes at the playhead when asked.
 private struct VideoEffectControls: View {
-    @VideoFormDismiss private var dismiss
+    @Environment(\.videoFormClose) private var dismiss
     let model: VideosModel
     @VideoFormDraft("effectControls.index") private var index = 0
     @VideoFormDraft("effectControls.values") private var values: [String: VideoJSON] = [:]
@@ -388,7 +365,7 @@ private struct VideoEffectControls: View {
     private var instance: VideoJSON { instances.indices.contains(index) ? instances[index] : .null }
     private var infos: [VideoJSON] { model.effectDefinition(instance["effect"].text)["paramInfo"].array }
     var body: some View {
-        VideoFormScaffold(symbol: "slider.horizontal.3", title: "Effect controls", canApply: !changed.isEmpty && !model.busy, apply: apply) {
+        VideoFormScaffold(canApply: !changed.isEmpty, changed: !changed.isEmpty, apply: apply) {
             if instances.isEmpty {
                 SenkoSectionEmpty("No effects on this clip", systemImage: "camera.filters", message: "Add an effect, then adjust its settings here.") {
                     Button { model.selectedCommand = model.commands.first { $0.id == "effects.apply" } } label: {
@@ -426,8 +403,8 @@ private struct VideoEffectControls: View {
         .onChange(of: index) { _, _ in load() }
         .onChange(of: model.snapshot["revision"]) { _, _ in reload() }
         .onChange(of: values) { _, _ in showPoints() }
-        // The points leave the preview when the form closes (VideosModel.formChanged), not when it moves between its sheet
-        // and the inspector or hides behind another inspector tab.
+        // The points leave the preview when the form closes (VideosModel.formChanged), not when it moves to another host or
+        // hides behind another inspector tab.
     }
     private func row(_ info: VideoJSON) -> some View {
         let param = info["id"].text
@@ -474,7 +451,7 @@ private struct VideoEffectControls: View {
 /// start as that box. Creating opens Mask controls on the new mask. Mask controls: name, inverted, mode, tracking,
 /// feather, opacity and expansion, with the mask drawn on the paused preview (drag a vertex, a tangent or the inside).
 private struct VideoMaskForm: View {
-    @VideoFormDismiss private var dismiss
+    @Environment(\.videoFormClose) private var dismiss
     let model: VideosModel
     let creating: Bool
     @VideoFormDraft("mask.selection") private var selection = ""
@@ -507,13 +484,20 @@ private struct VideoMaskForm: View {
         [.string(name), .bool(inverted), .string(mode), .string(trackMethod), .number(feather), .number(opacity), .number(expansion)]
     }
     private var valid: Bool {
-        guard model.selectedClip != .null, !model.busy else { return false }
-        return creating ? width > 0 && height > 0 : mask != .null && current != loaded
+        guard model.selectedClip != .null else { return false }
+        return creating ? width > 0 && height > 0 : changed
+    }
+    private var changed: Bool {
+        guard creating else { return mask != .null && current != loaded }
+        return started && (shape != "ellipse" || [centerX, centerY, width, height] != Self.box(in: bounds))
+    }
+    /// A new mask's centre and size: the middle half of the picture.
+    private static func box(in bounds: CGSize) -> [Double] {
+        let half = [Double(bounds.width / 2).rounded(), Double(bounds.height / 2).rounded()]
+        return half + half
     }
     var body: some View {
-        VideoFormScaffold(symbol: labels?.symbol ?? "circle.dashed", title: labels?.title ?? (creating ? "Create mask" : "Mask controls"),
-                          applyTitle: creating ? "Create" : "Apply", applySymbol: creating ? "plus" : "checkmark",
-                          canApply: valid, apply: apply) {
+        VideoFormScaffold(canApply: valid, changed: changed, apply: apply) {
             if creating {
                 Section {
                     VideoMenuRow(title: videoLabel(command, "shape"), options: options("shape"), selection: $shape, id: "videos.form.masks.add.shape", symbol: "square.on.circle")
@@ -563,9 +547,8 @@ private struct VideoMaskForm: View {
                 return
             }
             started = true
-            let frame = bounds
-            centerX = (frame.width / 2).rounded(); centerY = (frame.height / 2).rounded()
-            width = (frame.width / 2).rounded(); height = (frame.height / 2).rounded()
+            let box = Self.box(in: bounds)
+            centerX = box[0]; centerY = box[1]; width = box[2]; height = box[3]
             // The engine's selected mask (the one just created), else the first.
             selection = (masks.first { $0["selected"].flag } ?? masks.first).map(key) ?? ""; load()
         }
@@ -637,7 +620,7 @@ enum VideoDefaultNames {
 /// One strip: the track menu (every strip, by name), volume and pan sliders, mute and solo, automation, and the output
 /// (Mix or a submix other than this one; the Mix strip has none).
 private struct VideoMixerForm: View {
-    @VideoFormDismiss private var dismiss
+    @Environment(\.videoFormClose) private var dismiss
     let model: VideosModel
     @VideoFormDraft("mixer.strip") private var strip = ""
     @VideoFormDraft("mixer.volume") private var volume = 0.0
@@ -655,9 +638,9 @@ private struct VideoMixerForm: View {
     /// Set up once per open form (VideoEffectControls.started).
     @VideoFormDraft("mixer.started") private var started = false
     private var current: [VideoJSON] { [.number(volume), .number(pan), .bool(muted), .bool(solo), .string(output), .string(mode)] }
+    private var changed: Bool { started && current != loaded }
     var body: some View {
-        VideoFormScaffold(symbol: labels?.symbol ?? "slider.vertical.3", title: labels?.title ?? "Audio mixer",
-                          canApply: !model.busy && selected != .null && current != loaded, apply: apply) {
+        VideoFormScaffold(canApply: selected != .null && changed, changed: changed, apply: apply) {
             Section {
                 VideoMenuRow(title: videoLabel("mixer.setStrip", "strip"), options: VideoMixerChoices.strips(strips), selection: $strip, id: "videos.form.mixer.setStrip.strip", symbol: "waveform")
                 slider("volumeDb", $volume)

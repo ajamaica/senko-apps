@@ -26,7 +26,7 @@ struct VideoProjectSummary: View {
                 }
             }.listRowBackground(SenkoColor.surface)
         }
-        .senkoSettingsPage()
+        .videoSheetPage()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("videos.inspector.project")
     }

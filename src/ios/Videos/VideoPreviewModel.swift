@@ -361,7 +361,7 @@ extension VideosModel {
         // The overlays are still the last frame's (a frame step, an edit): selecting from them could pick an item that is no
         // longer there. The tap only counts toward a double tap.
         guard overlaysFresh else { return }
-        let items = overlays.filter { !$0.adjustment }
+        let items = previewItems
         guard let index = VideoPreviewGeometry.hit(point, quads: items.map { previewViewQuad($0.quad, size) }, picture: previewPicture(size)) else {
             previewTarget = nil
             return
@@ -399,6 +399,13 @@ extension VideosModel {
         }
     }
 
+    /// What a touch can take: beside an open form its own clip alone, but for a title's or a transition's settings, which
+    /// follow what is chosen on the picture.
+    private var previewItems: [VideoOverlayItem] {
+        let own = formOpen && !titlePanelOpen && !transitionPanelOpen
+        return overlays.filter { !$0.adjustment && (!own || selection.contains($0.clip)) }
+    }
+
     private var selection: [Int64] { snapshot["sequence"]["selection"].array.map(\.int) }
 
     /// The drag a touch at `start` grabs: the selected item's corner (scale), knob (rotate) or inside (move), else the
@@ -414,7 +421,7 @@ extension VideosModel {
             }
         }
         if grabbed == nil {
-            let items = overlays.filter { !$0.adjustment }
+            let items = previewItems
             guard let index = VideoPreviewGeometry.hit(start, quads: items.map { previewViewQuad($0.quad, size) }, picture: previewPicture(size)),
                   !items[index].locked else { return nil }
             grabbed = (items[index], .position)

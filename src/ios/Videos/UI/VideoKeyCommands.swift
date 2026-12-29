@@ -116,8 +116,9 @@ enum VideoShortcuts {
 extension VideosModel {
     /// A form is open: a command's form, a panel in the form host (Title, Transition) or Editing tools.
     var formOpen: Bool { selectedCommand != nil || toolsOpen }
-    /// The editing keys wait: work running, a voice-over recording, a clip action on its way, or a form open.
-    var editingBlocked: Bool { busy || recordingSince != nil || clipActionPending || formOpen }
+    /// The editing keys wait: work running, a voice-over recording, a clip action on its way, or a form, Media or the Clip
+    /// panel open.
+    var editingBlocked: Bool { busy || recordingSince != nil || clipActionPending || formOpen || openPanel != nil }
 
     /// The in and out points (frames; the snapshot holds ticks), nil when unmarked.
     var inOutFrames: (in: Int64?, out: Int64?) {

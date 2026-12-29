@@ -138,8 +138,12 @@ struct VideoMenuRow: View {
     var symbol = "slider.horizontal.3"
 
     private var name: some View {
-        Label { Text(title) } icon: { Image(systemName: symbol).foregroundStyle(SenkoColor.secondary).accessibilityHidden(true) }
-            .senkoType(.body).foregroundStyle(SenkoColor.ink)
+        // Not a Label: at its own size in a list row, a Label gives its title no width.
+        HStack(spacing: SenkoSpace.s8) {
+            Image(systemName: symbol).foregroundStyle(SenkoColor.secondary).accessibilityHidden(true)
+            Text(title)
+        }
+        .senkoType(.body).foregroundStyle(SenkoColor.ink)
     }
 
     var body: some View {
@@ -155,6 +159,8 @@ struct VideoMenuRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // The menu is a full touch target by itself: with a list's own insets too, two rows fill a folded panel.
+        .listRowInsets(.vertical, SenkoSpace.s4)
     }
 
     private var chosen: Text { options.first { $0.value == selection }?.text ?? Text(verbatim: selection) }
@@ -186,8 +192,15 @@ struct VideoToggleRow: View {
     let id: String
     var body: some View {
         Toggle(isOn: $isOn) { Text(title).senkoType(.body) }
-            .tint(SenkoColor.ember).frame(minHeight: 44).accessibilityIdentifier(id)
+            .tint(SenkoColor.ember).frame(minHeight: 44).listRowInsets(.vertical, SenkoSpace.s4).accessibilityIdentifier(id)
     }
+}
+
+/// Text typed in a field and not yet committed, and what the field showed when it took the keys. It is in the form's drafts,
+/// so the field in another host (a layout change moves the form) shows it and carries on.
+struct VideoTyping: Equatable {
+    let text: String
+    let shown: String
 }
 
 /// A slider row over a number: label · ember track · value and unit, as EditorSliderRow draws it, snapped to the step.
@@ -224,10 +237,7 @@ struct VideoSliderControl: View {
     @Environment(\.videoFormDraftSession) private var session
     /// The field is taking the keyboard back after a layout change: its restored text is kept, not reset.
     @State private var restoring = false
-    /// Text typed and not yet committed, kept in the form's drafts so the field in the other host (a layout change moves
-    /// the form between its sheet and the inspector) shows it and carries on.
-    private struct Typing { let text: String; let shown: String }
-    private var typingKey: String { "\(session)/typing.\(id)" }
+    private var typingKey: String { VideoFormDrafts.typingKey(session, id) }
     @State private var fieldID = UUID()
 
     private var model: VideoSliderModel { VideoSliderModel(range: range, step: step, limit: limit) }
@@ -241,7 +251,7 @@ struct VideoSliderControl: View {
         row.withTextRole(.body).fillingFrom(origin).sliderIdentifier(id)
             .withValueField(text: $typing, focused: $focused, id: id + ".value", onSubmit: commit)
         .onAppear {
-            if let draft = drafts?.typing(typingKey, as: Typing.self) {
+            if let draft = drafts?.typing(typingKey, as: VideoTyping.self) {
                 typing = draft.text; shownAtFocus = draft.shown; restoring = true
                 Task { @MainActor in
                     // The keyboard comes back here unless another field already took it.
@@ -254,7 +264,7 @@ struct VideoSliderControl: View {
         .onChange(of: value) { _, next in if !focused && !restoring { typing = shown(next) } }
         // Only text that differs from what the field showed is a draft (the same text writes nothing on commit either).
         .onChange(of: typing) { _, text in
-            if focused { drafts?.setTyping(typingKey, text == shownAtFocus ? nil : Typing(text: text, shown: shownAtFocus)) }
+            if focused { drafts?.setTyping(typingKey, text == shownAtFocus ? nil : VideoTyping(text: text, shown: shownAtFocus)) }
         }
         .onDisappear { drafts?.setFocused(typingKey, fieldID, false) }
         .onChange(of: focused) { _, now in
@@ -295,7 +305,7 @@ struct VideoSliderControl: View {
     /// A typed number lands within the hard range; the text it showed, anything not a number or the same value writes
     /// nothing.
     private func commit() {
-        drafts?.setTyping(typingKey, nil as Typing?)
+        drafts?.setTyping(typingKey, nil as VideoTyping?)
         if let next = model.commit(typed: typing, shown: shownAtFocus, current: value) { value = next; onCommit?(next) }
         typing = shown(value)
     }
@@ -399,8 +409,7 @@ struct VideoColorRow: View {
     let model: VideosModel
     let id: String
     @Environment(\.videoFormDrafts) private var drafts
-    /// Set in the inspector: this row's host is the inline one (`VideosModel.formHostIsLive`).
-    @Environment(\.videoFormClose) private var inlineClose
+    @Environment(\.videoFormHost) private var host
     @State private var rowID = UUID()
 
     var body: some View {
@@ -429,10 +438,10 @@ struct VideoColorRow: View {
             guard model.samplingID == id else { return }
             // A row gone from the host the editor shows ends its eyedropper. One whose host is no longer shown (moved by a
             // layout change, hidden by another tab) keeps it, and a closing form ends it itself (VideosModel.formChanged).
-            let inline = inlineClose != nil, drafts = drafts
+            let host = host, drafts = drafts
             Task { @MainActor in
                 await Task.yield(); await Task.yield()
-                if model.samplingID == id, model.formHostIsLive(inline: inline), !(drafts?.isShown("colorRow." + id) ?? false) { model.endSampling() }
+                if model.samplingID == id, model.formHostIsLive(host), !(drafts?.isShown("colorRow." + id) ?? false) { model.endSampling() }
             }
         }
     }
@@ -458,7 +467,16 @@ struct VideoTimecodeField: View {
     var playhead: Int64?
     let id: String
     @State private var text = ""
+    /// What the field showed when it took focus: leaving it with that text writes nothing.
+    @State private var shownAtFocus = ""
     @FocusState private var focused: Bool
+    @Environment(\.videoFormDrafts) private var drafts
+    @Environment(\.videoFormDraftSession) private var session
+    /// The field is taking the keyboard back after a layout change: its restored text is kept, not reset.
+    @State private var restoring = false
+    private var typingKey: String { VideoFormDrafts.typingKey(session, id) }
+    @State private var fieldID = UUID()
+    private var shown: String { VideoTimecode.text(frames: frames, fps: fps, signed: signed) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: SenkoSpace.s6) {
@@ -486,9 +504,28 @@ struct VideoTimecodeField: View {
                 .disabled(!range.contains(playhead) || playhead == frames).accessibilityIdentifier(id + ".playhead")
             }
         }
-        .onAppear { text = VideoTimecode.text(frames: frames, fps: fps, signed: signed) }
-        .onChange(of: frames) { _, next in text = VideoTimecode.text(frames: next, fps: fps, signed: signed) }
-        .onChange(of: focused) { _, now in if !now { commit() } }
+        .onAppear {
+            guard let draft = drafts?.typing(typingKey, as: VideoTyping.self) else { text = shown; return }
+            text = draft.text; shownAtFocus = draft.shown; restoring = true
+            Task { @MainActor in
+                // As VideoSliderControl's field: the keyboard comes back here unless another field already took it.
+                try? await Task.sleep(for: .milliseconds(150)); if !(drafts?.anyFocused ?? false) { focused = true }
+                try? await Task.sleep(for: .milliseconds(300)); if !focused { restoring = false }
+            }
+        }
+        .onChange(of: frames) { _, _ in
+            text = shown
+            if focused { shownAtFocus = shown }
+        }
+        .onChange(of: text) { _, text in
+            if focused { drafts?.setTyping(typingKey, text == shownAtFocus ? nil : VideoTyping(text: text, shown: shownAtFocus)) }
+        }
+        .onDisappear { drafts?.setFocused(typingKey, fieldID, false) }
+        .onChange(of: focused) { _, now in
+            drafts?.setFocused(typingKey, fieldID, now)
+            if now, restoring { restoring = false; return }
+            if now { shownAtFocus = text } else { commit() }
+        }
     }
 
     private func step(_ delta: Int64, symbol: String, label: LocalizedStringKey, suffix: String) -> some View {
@@ -506,8 +543,9 @@ struct VideoTimecodeField: View {
 
     /// A typed value lands in range; text that isn't timecode goes back to the current value.
     private func commit() {
+        drafts?.setTyping(typingKey, nil as VideoTyping?)
         if let parsed = VideoTimecode.frames(text, fps: fps) { set(parsed) }
-        text = VideoTimecode.text(frames: frames, fps: fps, signed: signed)
+        text = shown; shownAtFocus = shown
     }
 }
 
@@ -703,63 +741,92 @@ struct VideoCurvePoints: View {
     }
 }
 
-// MARK: - Panel scaffold
+// MARK: - Form scaffold
 
-extension EnvironmentValues {
-    /// The form is pushed inside All editing commands (one navigation bar there).
-    @Entry var videoEmbeddedNavigation = false
-}
-
-/// A Videos tool panel: from the editor, the panel header (glyph, title, close) above the form and the ember Apply at the
-/// bottom; pushed inside All editing commands, the bar's title and Apply.
+/// A Videos form's rows. Its title, Cancel and Apply are the header's (`VideosModel.formHeader`): the form reports what it
+/// can apply, and whether it holds a change, to its drafts.
 struct VideoFormScaffold<Content: View>: View {
-    @VideoFormDismiss private var dismiss
-    @Environment(\.videoEmbeddedNavigation) private var embedded
-    let symbol: String
-    let title: LocalizedStringKey
-    var applyTitle: LocalizedStringKey = "Apply"
-    var applySymbol = "checkmark"
-    var canApply = true
-    /// Nil: a panel with nothing to commit.
+    @Environment(\.videoFormDrafts) private var drafts
+    @Environment(\.videoFormDraftSession) private var session
+    var canApply = false
+    var changed = false
+    /// Nil: a tool whose controls write at once.
     var apply: (() -> Void)?
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        if embedded {
-            Form { content().listRowBackground(SenkoColor.surface) }
-                .videoSheetPage()
-                .senkoNavigationTitle(Text(title))
-                .toolbar {
-                    if let apply {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button(action: apply) { Label(applyTitle, systemImage: applySymbol) }
-                                .disabled(!canApply).accessibilityIdentifier("videos.panel.apply")
-                        }
-                    }
-                }
-        } else {
-            VStack(spacing: 0) {
-                EditorPanelHeader(symbol: symbol, title: title, closable: true, closeID: "videos.panel.close") { dismiss() }
-                    .accessibilityElement(children: .contain).accessibilityIdentifier("videos.panel.header")
-                Form { content().listRowBackground(SenkoColor.surface) }
-                    .videoSheetPage()
+        Form { content().listRowBackground(SenkoColor.surface) }
+            .videoSheetPage()
+            .onChange(of: VideoFormState(canApply: canApply, changed: changed), initial: true) { _, state in
+                drafts?.report(session, state, apply: apply)
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let apply {
-                    // Full width, as the base bar was: the Style button's full-width form (through the label).
-                    Button(action: apply) { Label(applyTitle, systemImage: applySymbol).frame(maxWidth: .infinity) }
-                        .buttonStyle(.senko(.primary)).disabled(!canApply)
-                        .padding(.horizontal, SenkoSpace.s16).padding(.vertical, SenkoSpace.s8)
-                        .background(SenkoColor.paper)
-                        .accessibilityIdentifier("videos.panel.apply")
-                }
-            }
-            .background(SenkoColor.paper)
-        }
     }
 }
 
 extension View {
-    /// Every Videos sheet and pushed panel shares the Senko grouped page.
-    func videoSheetPage() -> some View { senkoSettingsPage() }
+    /// Every Videos form and list shares the Senko grouped page, and keeps the field being typed in where it is seen.
+    /// Its cards line up with the header's title, beside the side rail and in the narrow inspector too.
+    func videoSheetPage() -> some View {
+        // Half of the margin is padding: a list touching the side rail runs under it and drops that side's margin.
+        // The other half stays the list's own: with none, it draws its cards square and without their insets.
+        senkoSettingsPage().contentMargins(.horizontal, SenkoSpace.s8, for: .scrollContent).contentMargins(.top, SenkoSpace.s8, for: .scrollContent)
+            .background(VideoTypedRowReveal())
+            .padding(.horizontal, SenkoSpace.s8).background(SenkoColor.paper)
+    }
+}
+
+/// Scrolls the row being typed in into view when its list gets shorter (the keyboard) or another field takes the keys: the
+/// panel makes room for the keyboard as a layout does, which a list doesn't answer by itself.
+private struct VideoTypedRowReveal: UIViewRepresentable {
+    func makeUIView(context: Context) -> Probe { Probe() }
+    func updateUIView(_ view: Probe, context: Context) {}
+
+    final class Probe: UIView {
+        private var size = CGSize.zero
+
+        init() {
+            super.init(frame: .zero)
+            isUserInteractionEnabled = false
+            for name in [UITextField.textDidBeginEditingNotification, UIResponder.keyboardDidShowNotification] {
+                NotificationCenter.default.addObserver(self, selector: #selector(revealSoon), name: name, object: nil)
+            }
+        }
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") } // l10n-ok: never shown
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.size != size else { return }
+            size = bounds.size
+            revealSoon()
+        }
+
+        /// Once the list has its new size.
+        @objc private func revealSoon() {
+            DispatchQueue.main.async { [weak self] in self?.reveal() }
+        }
+
+        private func reveal() {
+            guard let window, let field = SlidesFirstResponder.current as? UIView, field.window === window,
+                  let list = field.above(UIScrollView.self), list.convert(list.bounds, to: window).intersects(convert(bounds, to: window)) else { return }
+            let room = list.bounds.inset(by: list.adjustedContentInset)
+            let row = field.above(UICollectionViewCell.self) ?? field
+            let whole = row.convert(row.bounds, to: list), text = field.convert(field.bounds, to: list)
+            // A row taller than the room shows its field.
+            let margin = min(SenkoSpace.s4, max(0, (room.height - text.height) / 2))
+            let target = whole.height <= room.height ? whole : text.insetBy(dx: 0, dy: -margin)
+            guard !room.contains(target) else { return }
+            list.scrollRectToVisible(target, animated: false)
+        }
+    }
+}
+
+private extension UIView {
+    func above<Kind: UIView>(_ kind: Kind.Type) -> Kind? {
+        var view = superview
+        while let next = view {
+            if let found = next as? Kind { return found }
+            view = next.superview
+        }
+        return nil
+    }
 }

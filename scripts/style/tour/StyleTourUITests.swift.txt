@@ -2764,7 +2764,7 @@ final class StyleTourUITests: XCTestCase {
         }
         walk("forms", ["videos-command-form", "videos-control-menus"]) {
             try video(["-videosUITestOpen", "effects.setParam"])
-            try need(any("videos.panel.header").waitForExistence(timeout: 30), "form")
+            try need(any("videos.panel.effects.setParam").waitForExistence(timeout: 30), "form")
             capture("videos-command-form", "populated", settle: 1.5)
             let f = app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH %@", "videos.form.")).firstMatch
             if ok(f) { f.tap(); Thread.sleep(forTimeInterval: 0.8); capture("videos-command-form", "keyboard") }
@@ -2776,8 +2776,8 @@ final class StyleTourUITests: XCTestCase {
         walk("forms-mask", ["videos-control-menus", "videos-command-form"]) {
             try video(["-videosUITestOpen", "masks.add"])
             // The hook selects the matte; when its form doesn't come up, the Clip panel's Masks › Create mask opens it.
-            if !any("videos.panel.header").waitForExistence(timeout: 8) {
-                if app.buttons["videos.tools.done"].exists { _ = tap("videos.tools.done", swipes: 0); Thread.sleep(forTimeInterval: 0.8) }
+            if !any("videos.panel.masks.add").waitForExistence(timeout: 8) {
+                if app.buttons["studio.panel.close"].exists { _ = tap("studio.panel.close", swipes: 0); Thread.sleep(forTimeInterval: 0.8) }
                 if tap("videos.tool.clip", swipes: 0) {
                     Thread.sleep(forTimeInterval: 1)
                     dump("videos-clip-panel")
@@ -2785,7 +2785,7 @@ final class StyleTourUITests: XCTestCase {
                     Thread.sleep(forTimeInterval: 1.2)
                 }
             }
-            try need(any("videos.panel.header").waitForExistence(timeout: 10), "mask form")
+            try need(any("videos.panel.masks.add").waitForExistence(timeout: 10), "mask form")
             // The mask's number fields wait in the "Exact values" disclosure; once open, drag the panel up to bring one above the keyboard line.
             if tap("Exact values", swipes: 0) { Thread.sleep(forTimeInterval: 1) }
             let field = app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH %@", "videos.form.")).firstMatch
@@ -2800,7 +2800,7 @@ final class StyleTourUITests: XCTestCase {
         }
         walk("forms-title", ["videos-title", "videos-panel-sheet", "videos-history"]) {
             try video(["-videosUITestOpen", "title"])
-            if !any("videos.panel.header").waitForExistence(timeout: 8) {
+            if !any("videos.panel.videos.title").waitForExistence(timeout: 8) {
                 // The title clip on V2 ("Senko"), selected; its Title panel from the context bar.
                 let clip = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Senko")).allElementsBoundByIndex.first { $0.frame.minY > 300 }
                 if let clip { screenRoot.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: clip.frame.midX, dy: clip.frame.midY)).tap(); Thread.sleep(forTimeInterval: 1) }
@@ -2808,7 +2808,7 @@ final class StyleTourUITests: XCTestCase {
                 // The selected title clip's Clip panel offers "Title (text clip)" (videos.clip.title).
                 if tap("videos.tool.clip", swipes: 0) { Thread.sleep(forTimeInterval: 1); _ = tap("videos.clip.title") }
             }
-            try need(any("videos.panel.header").waitForExistence(timeout: 10), "title panel")
+            try need(any("videos.panel.videos.title").waitForExistence(timeout: 10), "title panel")
             capture("videos-title", "populated", settle: 1.5)
             let t = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
             if ok(t) { t.tap(); Thread.sleep(forTimeInterval: 0.8); capture("videos-title", "keyboard") }

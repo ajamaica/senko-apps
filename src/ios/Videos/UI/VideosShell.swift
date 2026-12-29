@@ -12,10 +12,9 @@ extension ShellIDs {
 
 /// What the Project menu and the tools open in the editor's screen.
 struct VideosShellActions {
-    /// Media or Clip: a sheet, or in wide its inspector tab. `openPanel`: the one that is up.
+    /// Media's sheet or the Clip panel, or in wide their inspector tab.
     let show: (VideoPanel) -> Void
-    let openPanel: VideoPanel?
-    /// A command's form.
+    /// A command's form, in place of what is open.
     let choose: (String) -> Void
     let history: () -> Void
     let delete: () -> Void
@@ -63,20 +62,23 @@ extension VideosModel {
             appSection: ShellMenuSection(title: "Video", rows: videoRows(actions, enabled: !recording)),
             info: { [weak self] in self?.shellInfo ?? [] },
             projectRows: layoutMode == .wide ? [] : [
-                ShellMenuRow(id: "videos.menu.history", title: "History", symbol: "clock.arrow.circlepath", enabled: !recording, action: actions.history),
+                ShellMenuRow(id: "videos.menu.history", title: "History", symbol: "clock.arrow.circlepath", enabled: !recording && !formChangeWaits,
+                             action: actions.history),
             ],
             delete: { [weak self] in self?.whenAvailable { _ in actions.delete() } },
             canDelete: !recording,
             tilesOff: recording ? [.share, .export, .copy] : empty ? [.share] : [])
     }
 
+    /// They open another form: not over one that holds a change.
     private func videoRows(_ actions: VideosShellActions, enabled: Bool) -> [ShellMenuRow] {
+        let enabled = enabled && !formChangeWaits
         var rows = [ShellMenuRow(id: "videos.menu.settings", title: "Project settings…", symbol: "gearshape", value: shellFormat, enabled: enabled) { [weak self] in
             self?.whenAvailable { _ in actions.choose("sequence.settings") }
         }]
         if !missingMedia.isEmpty {
             rows.append(ShellMenuRow(id: "videos.menu.relink", title: "Relink media (\(missingMedia.count))", symbol: "exclamationmark.triangle",
-                                     enabled: enabled) { [weak self] in self?.whenAvailable { $0.toolsOpen = true } })
+                                     enabled: enabled) { [weak self] in self?.whenAvailable { $0.openTools() } })
         }
         return rows
     }
@@ -121,23 +123,32 @@ extension VideosModel {
 
     // MARK: Tools
 
-    /// The six tools; `column`: wide's, whose inspector has its own Media tab and shows the clip in Properties. All off, for
-    /// VoiceOver too, while a form is open or work runs.
+    /// The six tools; `column`: wide's, whose inspector has its own Media tab and shows the clip in Properties. A tool opens in
+    /// place of the one that is open, and its tile, tapped again, closes it. All off, for VoiceOver too, while work runs and
+    /// while the open form holds a change: its Cancel and Apply come first.
     func shellTools(column: Bool, _ actions: VideosShellActions) -> [SenkoToolStrip.Item] {
-        let free = !editsRefused && !formOpen, clip = selectedClip != .null
+        let free = !editsRefused && !formChangeWaits, clip = selectedClip != .null
         func tool(_ id: String, _ title: LocalizedStringKey, _ symbol: String, selected: Bool = false, needsClip: Bool = false,
                   action: @escaping () -> Void) -> SenkoToolStrip.Item {
             SenkoToolStrip.Item(id: "videos.tool.\(id)", title: title, symbol: symbol, selected: selected, enabled: free && (clip || !needsClip),
-                                hint: needsClip && !clip ? "Select a clip on the timeline first." : nil, action: action)
+                                hint: needsClip && !clip ? "Select a clip on the timeline first." : nil) { [weak self] in
+                if selected { self?.closeForms() } else { action() }
+            }
         }
-        let media = tool("media", "Media", "photo.on.rectangle", selected: actions.openPanel == .media) { actions.show(.media) }
+        let form = selectedCommand?.id, ownForms = ["effects.apply", "mixer.setStrip"]
+        // A form opened from the Clip panel is the clip's, but for one that has a tile of its own.
+        let clipOpen = column ? inspectorTab == .properties && !formOpen && clip
+            : openPanel == .clip && !toolsOpen && !(form.map(ownForms.contains) ?? false)
+        let media = tool("media", "Media", "photo.on.rectangle", selected: openPanel == .media) { actions.show(.media) }
         let rest = [
-            tool("clip", "Clip", "slider.horizontal.3", selected: column ? inspectorTab == .properties && !formOpen && clip : actions.openPanel == .clip,
-                 needsClip: true) { actions.show(.clip) },
-            tool("split", "Split (clip)", "scissors", needsClip: true) { [weak self] in self?.runEdit("sequence.addEdit") },
-            tool("effects", "Effects", "camera.filters", selected: selectedCommand?.id == "effects.apply", needsClip: true) { actions.choose("effects.apply") },
-            tool("audio", "Audio", "waveform", selected: selectedCommand?.id == "mixer.setStrip") { actions.choose("mixer.setStrip") },
-            tool("tools", "Tools", "wrench.and.screwdriver", selected: toolsOpen) { [weak self] in self?.toolsOpen = true },
+            tool("clip", "Clip", "slider.horizontal.3", selected: clipOpen, needsClip: true) { actions.show(.clip) },
+            tool("split", "Split (clip)", "scissors", needsClip: true) { [weak self] in
+                self?.closeForms()
+                self?.runEdit("sequence.addEdit")
+            },
+            tool("effects", "Effects", "camera.filters", selected: form == ownForms[0], needsClip: true) { actions.choose(ownForms[0]) },
+            tool("audio", "Audio", "waveform", selected: form == ownForms[1]) { actions.choose(ownForms[1]) },
+            tool("tools", "Tools", "wrench.and.screwdriver", selected: toolsOpen) { [weak self] in self?.openTools() },
         ]
         return column ? rest : [media] + rest
     }
@@ -153,8 +164,7 @@ struct VideosShellLayout: Equatable {
     let scrolls: Bool
     /// The monitor's greatest height; the stage's own where there is none.
     let monitorMax: CGFloat
-    /// Tabletop: the sheets' height, at most the flat half. From the split at rest, so typing in a form never resizes its
-    /// sheet.
+    /// Tabletop: the sheets' height, at most the flat half. From the split at rest, so typing never resizes a sheet.
     let sheetHeight: CGFloat?
     let landscapeStageWidth: CGFloat
     /// Landscape: the most Ask Senko's sheet takes from the stage, which keeps 48 above its bar.
@@ -206,7 +216,9 @@ struct VideosShellLayout: Equatable {
 
     private static let askStageMin: CGFloat = 48
 
-    var wide: StudioWide {
-        StudioWide(inspectorWidth: VideosLayout.debugWideInspectorWidth, workspaceUnderInspector: true, landscapeStageWidth: landscapeStageWidth)
+    /// `typingInInspector`: a form there has the keyboard, and takes the timeline's height beside the picture.
+    func wide(typingInInspector: Bool) -> StudioWide {
+        StudioWide(inspectorWidth: VideosLayout.debugWideInspectorWidth, workspaceUnderInspector: !(keyboardUp && typingInInspector),
+                   landscapeStageWidth: landscapeStageWidth)
     }
 }
