@@ -43,6 +43,7 @@ final class CodeShellTests: XCTestCase {
         model.connect(view)
         let commands = CodeCommands(model: model)
         commands.connect(view)
+        commands.followModes()
         return (commands, view)
     }
 
@@ -57,6 +58,40 @@ final class CodeShellTests: XCTestCase {
     @nonobjc private func wait(_ what: String, _ done: () -> Bool, line: UInt = #line) async throws {
         for _ in 0..<500 where !done() { try await Task.sleep(for: .milliseconds(20)) }
         XCTAssertTrue(done(), what, line: line)
+    }
+
+    private func tap(_ id: String, in window: UIWindow, line: UInt = #line) throws {
+        XCTAssertTrue(try XCTUnwrap(hosting.element(id, in: window), id, line: line).accessibilityActivate(), id, line: line)
+    }
+
+    /// Waits for `id` to show, or with `gone` to have gone.
+    private func wait(for id: String, gone: Bool = false, in window: UIWindow, line: UInt = #line) async throws {
+        try await wait(gone ? "\(id) goes" : "\(id) shows", { hosting.settle(window, turns: 1); return (hosting.element(id, in: window) == nil) == gone },
+                       line: line)
+    }
+
+    private func canUndo(in window: UIWindow) -> Bool {
+        hosting.element("code.workspace.undo", in: window)?.accessibilityTraits.contains(.notEnabled) == false
+    }
+
+    /// Opens the Project menu and taps one of its rows.
+    private func chooseInMenu(_ id: String, in window: UIWindow, line: UInt = #line) async throws {
+        try tap("code.workspace.title", in: window, line: line)
+        try await wait(for: id, in: window, line: line)
+        try tap(id, in: window, line: line)
+        try await wait("the menu goes", { hosting.settle(window, turns: 1); return hosting.element("code.workspace.menu.close", in: window) == nil },
+                       line: line)
+    }
+
+    /// Taps the button `title` of the alert on screen.
+    private func answerAlert(_ title: String, in window: UIWindow, line: UInt = #line) async throws {
+        try await wait("the alert shows", { window.rootViewController?.presentedViewController is UIAlertController }, line: line)
+        let alert = try XCTUnwrap(window.rootViewController?.presentedViewController as? UIAlertController, line: line)
+        let button = try XCTUnwrap(alert.actions.first { $0.title == title }, title, line: line)
+        typealias Handler = @convention(block) (UIAlertAction) -> Void
+        let handler = try XCTUnwrap(button.value(forKey: "handler") as AnyObject?, line: line)
+        alert.dismiss(animated: false)
+        unsafeBitCast(handler, to: Handler.self)(button)
     }
 
     // MARK: The modes and Senko
@@ -128,7 +163,103 @@ final class CodeShellTests: XCTestCase {
         }
     }
 
+    /// Search is over the modes on a phone, and a mode chosen takes its place, also after SwiftUI has made the workspace's view
+    /// again: that makes commands nobody keeps, which must not take over what the mode closes.
+    func testAChosenModeClosesSearchAfterOtherCommandsWereMade() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Search", ["a.swift": "a\n"]))
+        model.choose(.files)
+        let window = hosted(model)
+        try await wait(for: "code.files.search", in: window)
+        try tap("code.files.search", in: window)
+        try await wait(for: "code.search.query", in: window)
+        _ = CodeCommands(model: model)
+        try tap("code.tab.git", in: window)
+        try await wait(for: "code.search.query", gone: true, in: window)
+        XCTAssertTrue(isSelected("code.tab.git", in: window))
+    }
+
+    /// The editor under the other modes is the one the person left: the same view, caret and place.
+    func testTheEditorSurvivesFilesAndSenko() async throws {
+        let text = (1...300).map { "let line\($0) = \($0)\n" }.joined()
+        let (model, _) = try await fx.workspace(try await fx.project("Keep", ["a.swift": text]), open: ["a.swift"])
+        model.choose(.code)
+        let window = hosted(model)
+        func editor() -> CodeTextView? { hosting.elements(in: window).lazy.compactMap { $0 as? CodeTextView }.first }
+        try await wait("the editor shows") { hosting.settle(window, turns: 1); return editor().map { $0.bounds.height > 0 } == true }
+        let view = try XCTUnwrap(editor())
+        let caret = [CodeSel(caret: CodePos(line: 120, col: 3))]
+        view.selections = caret
+        view.scroll(toLine: 110)
+        hosting.settle(window)
+        let place = view.contentOffset.y
+        XCTAssertGreaterThan(place, 0)
+
+        model.choose(.files)
+        try await wait("Files shows") { hosting.settle(window); return isSelected("code.tab.files", in: window) }
+        try tap("code.workspace.ask", in: window)
+        try await wait(for: "code.senko.panel", in: window)
+        try tap("code.tab.code", in: window)
+        try await wait("Code shows") { hosting.settle(window); return isSelected("code.tab.code", in: window) }
+        XCTAssertTrue(editor() === view, "not made again")
+        XCTAssertTrue(model.view === view)
+        XCTAssertEqual(view.selections, caret)
+        XCTAssertEqual(view.contentOffset.y, place, accuracy: 0.5)
+    }
+
+    /// Escape acts on what is on screen: the editor's cards go with it, and a find it left open doesn't take the key.
+    func testEscapeSkipsWhatTheEditorTookWithIt() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Escape", ["a.swift": "a\n"]), open: ["a.swift"])
+        let (commands, view) = commands(model)
+        defer { withExtendedLifetime(view) {} }
+        model.choose(.code)
+        commands.run(.find)
+        XCTAssertTrue(commands.find.isOpen)
+        commands.run(.projectSearch)
+        XCTAssertEqual(commands.stage, .search)
+        let escape = UIKeyCommand(title: "", action: #selector(UIResponder.resignFirstResponder), input: UIKeyCommand.inputEscape,
+                                  propertyList: CodeKeyCommands.escape)
+        commands.perform(key: escape)
+        XCTAssertEqual(commands.stage, .code, "the first Escape closes Search")
+        XCTAssertTrue(commands.find.isOpen)
+        commands.perform(key: escape)
+        XCTAssertFalse(commands.find.isOpen)
+
+        let window = hosted(model)
+        try await wait("the editor shows") { hosting.settle(window, turns: 1); return canUndo(in: window) }
+        let tab = try XCTUnwrap(model.active)
+        model.hover = CodeHoverShown(tab: tab.id, revision: tab.revision, pos: CodePos(line: 0, col: 0), diagnostics: [], loading: true)
+        model.choose(.files)
+        try await wait("the card goes") { hosting.settle(window, turns: 1); return model.hover == nil }
+    }
+
     // MARK: The bar
+
+    /// The bar's Undo follows what is shown, not when the text view connects, which nothing tells the bar: on a phone after a
+    /// binary file, on wide after Git, which takes the editor away.
+    func testUndoIsOnAgainOnceTheEditorIsBack() async throws {
+        let files = ["a.swift": "a\n", "b.bin": "\u{0}\u{1}\u{0}"]
+        let (model, _) = try await fx.workspace(try await fx.project("Back", files), open: ["a.swift", "b.bin"])
+        XCTAssertEqual(model.active?.kind, .binary)
+        model.choose(.code)
+        let phone = hosted(model)
+        try await wait("Undo is off") { hosting.settle(phone, turns: 1); return hosting.element("code.workspace.undo", in: phone) != nil && !canUndo(in: phone) }
+        model.activate(try XCTUnwrap(model.tabs.first).id)
+        try await wait("Undo is on after the binary file") { hosting.settle(phone, turns: 1); return canUndo(in: phone) }
+        phone.isHidden = true
+        phone.rootViewController = nil
+
+        let (second, _) = try await fx.workspace(try await fx.project("Wide", ["a.swift": "a\n"]), open: ["a.swift"])
+        second.choose(.git)
+        let size = CGSize(width: 1210, height: 834)
+        let wide = hosting.host(CodeWorkspaceView(model: second, sideRailOverride: false) {}.environment(\.windowSize, size),
+                                width: size.width, height: size.height, insets: .zero)
+        try await wait("wide shows Git") {
+            hosting.settle(wide, turns: 1)
+            return second.layout == .wide && hosting.element("code.workspace.undo", in: wide) != nil && !canUndo(in: wide)
+        }
+        second.choose(.code)
+        try await wait("Undo is on after Git") { hosting.settle(wide, turns: 1); return canUndo(in: wide) }
+    }
 
     func testUndoIsDisabledOutsideTheCodeMode() async throws {
         let (model, _) = try await fx.workspace(try await fx.project("Undo", ["a.swift": "a\n"]), open: ["a.swift"])
@@ -213,7 +344,10 @@ final class CodeShellTests: XCTestCase {
         let ids = ["code.status.problems", "code.editor.status.caret", "code.editor.status.language"]
         let roomy = line(1200)
         let whole = try ids.map { try frame($0, in: roomy).width }
-        let fullPath = try frame("code.status.path", in: roomy)
+        // The path's own width: its button fills whatever room there is.
+        let fullPath = try frame("path", in: hosting.host(Text(verbatim: path).senkoType(.caption).fixedSize().accessibilityIdentifier("path"),
+                                                          width: 1200, height: 60, safeArea: false, insets: .zero))
+        XCTAssertGreaterThan(try frame("code.status.path", in: roomy).width, fullPath.width, "all of it, with room")
 
         let window = line(380)
         let frames = try ids.map { try frame($0, in: window) }
@@ -224,7 +358,7 @@ final class CodeShellTests: XCTestCase {
         }
         let shown = try frame("code.status.path", in: window)
         XCTAssertGreaterThanOrEqual(shown.width, CodeStatusLine.leastPath - 0.5)
-        XCTAssertLessThan(shown.width, fullPath.width, "the path is what gives way")
+        XCTAssertLessThan(shown.width, fullPath.width, "the path is what gives way: cut, while the rest is whole")
         XCTAssertEqual(([shown] + frames).map(\.minX), ([shown] + frames).map(\.minX).sorted(), "path, problems, caret, language")
         XCTAssertEqual(hosting.element("code.status.path", in: window)?.accessibilityLabel, path, "VoiceOver reads all of it")
 
@@ -284,7 +418,154 @@ final class CodeShellTests: XCTestCase {
         XCTAssertEqual(bar.pinnedIDs, ["code.keys.hideKeyboard"])
     }
 
+    // MARK: What Git and Run ask
+
+    /// The question comes by itself when a fetch, pull or push fails. With the Project menu open it waits for it, and shows
+    /// once it has gone.
+    func testTheHostKeyQuestionComesAfterTheProjectMenu() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Key", ["a.swift": "a\n", ".git/HEAD": "ref: refs/heads/main\n"]))
+        let git = try XCTUnwrap(model.git)
+        model.choose(.git)
+        let window = hosted(model)
+        try tap("code.workspace.title", in: window)
+        try await wait(for: "code.workspace.menu.close", in: window)
+        git.hostKey = .unknown(BuildMachineHostKey(host: "github.com", port: 22, fingerprint: "SHA256:f"))
+        hosting.settle(window, turns: 20)
+        XCTAssertNotNil(hosting.element("code.workspace.menu.close", in: window), "the menu stays up")
+        XCTAssertNil(hosting.element("code.machines.hostKey", in: window))
+        try tap("code.workspace.menu.close", in: window)
+        try await wait(for: "code.machines.hostKey", in: window)
+        XCTAssertNotNil(git.hostKey)
+        git.dismissHostKey()
+        try await wait(for: "code.machines.hostKey", gone: true, in: window)
+    }
+
+    /// A question of Git's or Run's holds the menu's way only where it can show.
+    func testAQuestionWaitsForItsMode() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Asks", ["a.swift": "a\n"]))
+        let (commands, view) = commands(model)
+        defer { withExtendedLifetime(view) {} }
+        let git = try XCTUnwrap(model.git), run = try XCTUnwrap(model.run)
+        let modes = [CodePhoneTab.files, .code, .git, .run]
+        func asking() -> [CodePhoneTab] { modes.filter { model.choose($0); return commands.modeAsks } }
+        for layout in [CodeLayoutMode.phone, .wide] {
+            model.layout = layout
+            XCTAssertEqual(asking(), [], "\(layout)")
+            git.choosingBranch = true
+            XCTAssertEqual(asking(), [.git], "\(layout)")
+            git.choosingBranch = false
+            run.editing = .new(CodeRunCommand(label: "Build", command: "make"), needsEdit: false)
+            XCTAssertEqual(asking(), [.run], "\(layout)")
+            run.editing = nil
+        }
+        model.layout = .phone
+        git.choosingBranch = true
+        model.choose(.git)
+        model.senkoOpen = true
+        XCTAssertFalse(commands.modeAsks, "Git is under Senko's panel")
+    }
+
     // MARK: The Project menu
+
+    /// Rename in the menu: a name that can't be used is refused aloud and the menu's field told; one taken while the project
+    /// was open is found out once it is let go.
+    func testARenameThatFailsSaysSo() async throws {
+        let recent = try await fx.project("Named", ["a.swift": "a\n"])
+        let (model, _) = try await fx.workspace(recent)
+        let name = model.title
+        await model.rename("up/down")
+        XCTAssertNotNil(model.error)
+        XCTAssertEqual(model.renamesRefused, 1)
+        XCTAssertEqual(model.title, name)
+        model.error = nil
+
+        await model.rename("Next")
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.renamesRefused, 1)
+        XCTAssertEqual(model.title, "Next")
+        try FileManager.default.createDirectory(at: fx.store.library.appendingPathComponent("Next"), withIntermediateDirectories: true)
+        await model.close(answered: true)
+        do {
+            try await model.finishLeaving()
+            XCTFail("the folder kept its name")
+        } catch { XCTAssertEqual(error as? CodeFailure, .nameTaken) }
+        XCTAssertEqual(fx.store.recent(recent.id)?.title, name)
+        XCTAssertEqual(fx.text(recent, "a.swift"), "a\n")
+    }
+
+    /// Delete, from the menu to the folder: asked about first, then the workspace closes, edits and all, and the files go once
+    /// the screen that opened the project has let go too.
+    func testDeleteRemovesTheProjectOnceItIsLetGo() async throws {
+        let recent = try await fx.project("Delete", ["a.swift": "a\n"]), other = try await fx.project("Other", ["b.swift": "b\n"])
+        let opener = CodeProjectOpener(coordinator: fx.coordinator)
+        let opened = try await opener.open(recent.id)
+        XCTAssertTrue(opened)
+        let (model, _) = try await fx.workspace(recent, open: ["a.swift"])
+        model.choose(.code)
+        var left = 0
+        let window = hosting.host(CodeWorkspaceView(model: model, sideRailOverride: false) { left += 1 }.environment(\.windowSize, Self.phone),
+                                  width: Self.phone.width, height: Self.phone.height, insets: Self.phoneInsets)
+        try await wait("the editor shows") { hosting.settle(window, turns: 1); return canUndo(in: window) }
+        model.perform(.insert("X"))
+        XCTAssertEqual(model.active?.dirty, true)
+
+        try await chooseInMenu("code.workspace.menu.delete", in: window)
+        try await answerAlert("Cancel", in: window)
+        try await wait("the alert goes") { hosting.settle(window, turns: 1); return window.rootViewController?.presentedViewController == nil }
+        XCTAssertEqual(left, 0)
+        XCTAssertNil(model.removal)
+
+        try await chooseInMenu("code.workspace.menu.delete", in: window)
+        try await answerAlert("Delete", in: window)
+        try await wait("the workspace is left") { left == 1 }
+        XCTAssertNil(model.unsaved, "the edits go with the files, unasked")
+        XCTAssertNotNil(fx.text(recent, "a.swift"), "still there while the opener holds it")
+        await opener.close()
+        try await model.finishLeaving()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fx.root(recent).path))
+        XCTAssertNil(fx.store.recent(recent.id))
+        XCTAssertEqual(fx.text(other, "b.swift"), "b\n")
+        XCTAssertNotNil(fx.store.recent(other.id))
+    }
+
+    /// Remove from recents: Cancel on unsaved changes keeps the project open and forgets what was asked; done, the folder stays.
+    func testRemoveFromRecentsStopsAtUnsavedChanges() async throws {
+        let folder = fx.base.appendingPathComponent("Picked", isDirectory: true), file = folder.appendingPathComponent("a.swift")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("a\n".utf8).write(to: file)
+        let recent = try await fx.coordinator.openFolder(folder)
+        let opener = CodeProjectOpener(coordinator: fx.coordinator)
+        let opened = try await opener.open(recent.id)
+        XCTAssertTrue(opened)
+        let (model, _) = try await fx.workspace(recent, open: ["a.swift"])
+        model.choose(.code)
+        var left = 0
+        let window = hosting.host(CodeWorkspaceView(model: model, sideRailOverride: false) { left += 1 }.environment(\.windowSize, Self.phone),
+                                  width: Self.phone.width, height: Self.phone.height, insets: Self.phoneInsets)
+        try await wait("the editor shows") { hosting.settle(window, turns: 1); return canUndo(in: window) }
+        model.perform(.insert("X"))
+        // Changed on disk meanwhile: the last save can't settle it, so closing asks.
+        try Data("theirs, longer\n".utf8).write(to: file)
+
+        try await chooseInMenu("code.workspace.menu.forget", in: window)
+        try await wait("closing asks") { hosting.settle(window, turns: 1); return model.unsaved == .project }
+        XCTAssertEqual(model.removal, .forget)
+        let cancelled = await model.resolveUnsaved(.cancel)
+        XCTAssertFalse(cancelled)
+        XCTAssertNil(model.removal, "the next ✕ only closes")
+        XCTAssertEqual(left, 0)
+        XCTAssertNotNil(fx.store.recent(recent.id))
+        try await wait("the question goes") { hosting.settle(window, turns: 1); return window.rootViewController?.presentedViewController == nil }
+
+        try await chooseInMenu("code.workspace.menu.forget", in: window)
+        try await wait("closing asks again") { hosting.settle(window, turns: 1); return model.unsaved == .project }
+        let discarded = await model.resolveUnsaved(.discard)
+        XCTAssertTrue(discarded)
+        await opener.close()
+        try await model.finishLeaving()
+        XCTAssertNil(fx.store.recent(recent.id))
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "theirs, longer\n", "the folder and its files stay")
+    }
 
     /// A folder opened in place isn't the app's to delete: its menu takes it off the recents, and says that.
     func testLinkedFolderHasNoDelete() async throws {
