@@ -95,6 +95,7 @@ struct CodeWorkspaceView: View {
         #endif
         .onAppear {
             hardwareKeyboard.start()
+            commands.followModes()
             applyLayout()
             settleSize()
         }

@@ -43,7 +43,11 @@ final class CodeCommands {
         find = CodeFindModel(workspace: model)
         search = CodeSearchModel(host: model, backend: searchBackend ?? model.coordinator)
         find.view = { [weak self] in self?.view }
-        // On phones Search is over the modes: a mode chosen anywhere (a card, a tile) takes its place.
+    }
+
+    /// On phones Search is over the modes: a mode chosen anywhere (a card, a tile) takes its place. Called by the workspace
+    /// as it appears, not in `init`: SwiftUI makes commands it never keeps, and the model follows only one.
+    func followModes() {
         model.onChoose = { [weak self] in if self?.model.layout == .phone { self?.search.hide() } }
     }
 
