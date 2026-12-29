@@ -376,7 +376,7 @@ Delete are on the timeline toolbar (`videos.timeline.<action>`), the rest are Cl
 | Action | iOS SF Symbol | Android (Material Outlined) | Id (both) |
 |---|---|---|---|
 | Split | `scissors` | `ContentCut` | `videos.context.split` |
-| Trim (iOS: its row; `videos.trim.edge`, `.earlier` `chevron.left`, `.later` `chevron.right`, `.value`, `.done` `checkmark`) | `timeline.selection` | `EditorGlyphs.Trim` (In and Out brackets about a clip bar; `Straighten` read as a ruler) | `videos.context.trim` |
+| Trim | `timeline.selection` | `EditorGlyphs.Trim` (In and Out brackets about a clip bar; `Straighten` read as a ruler) | `videos.context.trim` |
 | Speed | `gauge.with.dots.needle.67percent` | `Speed` | `videos.context.speed` |
 | Volume | `speaker.wave.2` | `AutoMirrored.VolumeUp` | `videos.context.volume` |
 | Effects | `camera.filters` | `Tonality` | `videos.context.effects` |

@@ -1867,8 +1867,7 @@ something to show.
 
 - Photos: the Move bar and the Crop bar, 48.
 - Videos: the selected clip's bar, 48: the clip's name, Split, Trim, Speed, Volume, Effects, Duplicate, Delete and Ask
-  Senko about the clip. Trim changes the bar in place to its row (`VideoTrimBar`: Start | End, a frame earlier or later,
-  the time trimmed, Done), so the timeline stays in view: options that need the workspace go here, not to the tool panel.
+  Senko about the clip.
 - Code: the status line under the editor, 30, always shown with the Code mode: the file's path at the leading end,
   the problem count and the language-server chip (both buttons), the caret's line and column, the language, the
   read-only lock. The path takes the room the rest leaves, truncates from its start, shows the file in Files on a tap,

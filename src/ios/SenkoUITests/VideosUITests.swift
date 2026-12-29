@@ -948,39 +948,6 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(waitFor(10) { mattes.count == 1 }, "one Undo: \(mattes.count)")
     }
 
-    /// Trim in the context bar (phones): one tap trims a frame, a held button goes on, the edge under the playhead; each frame
-    /// is an Undo step. Done brings the clip's actions back.
-    @MainActor
-    func testTrimRowStepsAndRepeatsWhileHeld() throws {
-        continueAfterFailure = false
-        let app = launchPaused()
-        let mattes = clips(app, named: "Color Matte")
-        XCTAssertTrue(mattes.firstMatch.waitForExistence(timeout: 10))
-        mattes.firstMatch.tap()
-        let trim = app.buttons["videos.context.trim"]
-        guard trim.waitForExistence(timeout: 5) else { throw XCTSkip("no context bar in wide or landscape") }
-        XCTAssertTrue(waitFor(10) { trim.isEnabled })
-        trim.tap()
-        let later = app.buttons["videos.trim.later"], done = app.buttons["videos.trim.done"]
-        XCTAssertTrue(later.waitForExistence(timeout: 5))
-        func starts(_ time: String) -> Bool { mattes.firstMatch.label.contains("starts \(time),") }
-        later.tap()
-        XCTAssertTrue(waitFor(10) { starts("00:00:01") }, mattes.firstMatch.label)
-        later.press(forDuration: 3)
-        XCTAssertTrue(waitFor(10) { !starts("00:00:01") && !starts("00:00:02") }, "held, it goes on: \(mattes.firstMatch.label)")
-        // It stops when let go.
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
-        let held = mattes.firstMatch.label
-        RunLoop.current.run(until: Date().addingTimeInterval(1))
-        XCTAssertEqual(mattes.firstMatch.label, held)
-        snap(app, "trim-row")
-        app.buttons["videos.undo"].tap()
-        XCTAssertTrue(waitFor(10) { mattes.firstMatch.label != held }, "a frame back")
-        XCTAssertTrue(done.isHittable)
-        done.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["videos.context"].waitForExistence(timeout: 5))
-    }
-
     /// Wide's "+ Media" stays on the timeline's toolbar once the timeline has clips (the fixture's); a phone has the strip's
     /// Media instead. There is no empty slot; the dashed "+" after the first video track's last clip moves the playhead to the sequence's end and opens Media.
     @MainActor
