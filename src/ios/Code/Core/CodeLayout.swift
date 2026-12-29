@@ -216,28 +216,6 @@ enum CodePaneSlot: Equatable, Sendable {
     case placeholder
 }
 
-/// Where the workspace's top actions go. On iPhone Duo's folded display the system moves only the last trailing bar item
-/// into the side rail, so ✕, Go to file and ⋯ leave the bar and go to `sideRailActions` together (Search stays in
-/// the wide bar).
-enum CodeChrome {
-    enum Action: String, CaseIterable, Sendable {
-        case close, quickOpen, search, more
-        var accessibilityID: String { "code.workspace.\(rawValue)" }
-    }
-
-    struct Placement: Equatable, Sendable {
-        var leading: [Action]
-        var trailing: [Action]
-        var rail: [Action]
-    }
-
-    static func actions(mode: CodeLayoutMode, sideRail: Bool) -> Placement {
-        let trailing: [Action] = mode == .wide ? [.quickOpen, .search, .more] : [.quickOpen, .more]
-        guard sideRail else { return Placement(leading: [.close], trailing: trailing, rail: []) }
-        return Placement(leading: [], trailing: trailing.filter { $0 == .search }, rail: [.close, .quickOpen, .more])
-    }
-}
-
 /// The window size the layout reads. Only a size delivered while the window's scene is active (`isActive`) applies at once: iPhone Duo lays a
 /// backgrounded window out at its inner display's 951 × 669 for the switcher snapshot, and that must never switch the
 /// workspace. A size that changed while the app was away (a real fold) applies on `settle`, a moment after the return,

@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 
 /// The keyboard bar above the software keyboard (the text view's `inputAccessoryView`): the keys of
-/// src/shared/code/ui/keyboard-bar.json this phase shows, in its order, scrolling sideways, with Hide keyboard pinned at
-/// the trailing end. Every key is an icon with an accessibility label (bracket and punctuation glyphs are Code's own
+/// src/shared/code/ui/keyboard-bar.json this phase shows, in its order, scrolling sideways, then what the folded Duo's rail has no
+/// room for above the keyboard (`show(dropped:)`: Ask Senko), and Hide keyboard pinned at the trailing end. Every key is an icon with an accessibility label (bracket and punctuation glyphs are Code's own
 /// asset images, never text), 44 pt square, id `code.keys.<id>`. A key runs through `CodeCommands.run`; one that can't
 /// run now (edits on a read-only tab) is disabled. The text view drops it while a hardware keyboard
 /// is attached. The keys keep their left-to-right order in right-to-left layouts (brackets and arrows are code and
@@ -13,6 +13,12 @@ final class CodeKeyboardBar: UIView {
     private weak var commands: CodeCommands?
     private var buttons: [(key: CodeBarKey, button: UIButton)] = []
     private(set) var hideButton: UIButton!
+    /// The dropped rail tools, then Hide keyboard.
+    private let pinned = UIStackView()
+    private var dropped: [ShellRail.Tool] = []
+
+    /// The ids of the buttons pinned at the trailing end, in order.
+    var pinnedIDs: [String] { pinned.arrangedSubviews.compactMap(\.accessibilityIdentifier) }
 
     /// The ids of the keys shown, in order.
     var keyIDs: [String] { buttons.map(\.key.id) }
@@ -35,7 +41,7 @@ final class CodeKeyboardBar: UIView {
         row.semanticContentAttribute = .forceLeftToRight
         for key in CodeKeyboardBarLayout.shown {
             if key.divider { row.addArrangedSubview(Self.divider()) }
-            let button = Self.key(icon: key.ios, label: CodeKeyboardBarLayout.label(key), id: key.id) { [weak self] in
+            let button = Self.key(image: Self.icon(key.ios), label: CodeKeyboardBarLayout.label(key), id: key.id) { [weak self] in
                 self?.commands?.run(key.command)
             }
             if key.command == .goToDefinition { addHistoryMenu(to: button) }
@@ -48,14 +54,17 @@ final class CodeKeyboardBar: UIView {
         scroll.semanticContentAttribute = .forceLeftToRight
         scroll.addSubview(row)
 
-        hideButton = Self.key(icon: "keyboard.chevron.compact.down", label: AppLocalized("Hide keyboard"), id: "hideKeyboard") { [weak self] in
+        hideButton = Self.key(image: Self.icon("keyboard.chevron.compact.down"), label: AppLocalized("Hide keyboard"), id: "hideKeyboard") { [weak self] in
             _ = self?.commands?.view?.resignFirstResponder()
         }
         let pin = Self.divider()
         let top = UIView()
         top.backgroundColor = UIColor(SenkoColor.line)
-        for view in [scroll, row, pin, hideButton!, top] as [UIView] { view.translatesAutoresizingMaskIntoConstraints = false }
-        [scroll, pin, hideButton, top].forEach { addSubview($0!) }
+        pinned.axis = .horizontal
+        pinned.semanticContentAttribute = .forceLeftToRight
+        pinned.addArrangedSubview(hideButton)
+        for view in [scroll, row, pin, pinned, top] as [UIView] { view.translatesAutoresizingMaskIntoConstraints = false }
+        for view in [scroll, pin, pinned, top] as [UIView] { addSubview(view) }
         NSLayoutConstraint.activate([
             top.topAnchor.constraint(equalTo: topAnchor), top.leftAnchor.constraint(equalTo: leftAnchor),
             top.rightAnchor.constraint(equalTo: rightAnchor), top.heightAnchor.constraint(equalToConstant: 1 / UIScreen.main.scale),
@@ -67,9 +76,9 @@ final class CodeKeyboardBar: UIView {
             row.centerYAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerYAnchor),
             row.heightAnchor.constraint(equalToConstant: 44),
             pin.centerYAnchor.constraint(equalTo: centerYAnchor),
-            hideButton.leftAnchor.constraint(equalTo: pin.rightAnchor, constant: 4),
-            hideButton.rightAnchor.constraint(equalTo: safeAreaLayoutGuide.rightAnchor, constant: -4),
-            hideButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            pinned.leftAnchor.constraint(equalTo: pin.rightAnchor, constant: 4),
+            pinned.rightAnchor.constraint(equalTo: safeAreaLayoutGuide.rightAnchor, constant: -4),
+            pinned.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
         refresh()
     }
@@ -81,6 +90,17 @@ final class CodeKeyboardBar: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         refresh()
+    }
+
+    /// Shows the rail tools the keyboard covers, before Hide keyboard. Undo and Redo are keys of the bar already.
+    func show(dropped tools: [ShellRail.Tool]) {
+        guard tools != dropped else { return }
+        dropped = tools
+        for view in pinned.arrangedSubviews where view !== hideButton { view.removeFromSuperview() }
+        guard tools.contains(.ask) else { return }
+        let ask = Self.key(image: SenkoMark.uiImage(size: .control), label: AppLocalized("Ask Senko"), id: "ask") { [weak self] in self?.commands?.toggleSenko() }
+        ask.configuration?.baseForegroundColor = UIColor(SenkoColor.ember)
+        pinned.insertArrangedSubview(ask, at: 0)
     }
 
     /// Each key enabled when its command can run now.
@@ -118,9 +138,9 @@ final class CodeKeyboardBar: UIView {
         return UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium))
     }
 
-    private static func key(icon: String, label: String, id: String, action: @escaping () -> Void) -> UIButton {
+    private static func key(image: UIImage?, label: String, id: String, action: @escaping () -> Void) -> UIButton {
         var look = UIButton.Configuration.plain()
-        look.image = Self.icon(icon)
+        look.image = image
         look.contentInsets = .zero
         look.baseForegroundColor = UIColor(SenkoColor.ink)
         let button = UIButton(configuration: look, primaryAction: UIAction { _ in action() })

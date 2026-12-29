@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// The open project's screen: the project's title and branch, ✕, Go to file and ⋯ (and Search on wide windows), over
-/// the phone tabs (`CodePhoneTabs`) or the wide panes (`CodeWidePanes`), as `CodeLayout` decides from the window. On the
-/// folded iPhone Duo, ✕, Go to file and ⋯ go to the side rail (`CodeChrome`). Everything shown (tabs, cursors, the phone
-/// tab, pane widths) lives in `CodeWorkspaceModel`, so a fold, an unfold or the Duo's brief background layout loses
-/// nothing; layout switches wait for the foreground. The library (or `CodeProjectScreen`) opened the project and holds it while this shows; the
-/// workspace model takes its own hold, flushes autosave and closes its buffers before ✕ dismisses; the library closes it
-/// when its cover goes any other way (`CodeOpenWorkspace`), never this view on disappearing.
+/// The open project's screen, in the studio app shell (docs/design/senko-style.md, "Studio app shell"): the shell's bar and
+/// Project menu over one mode at a time with the tool strip (the phone layout), or over the wide panes (`CodeWidePanes`), as
+/// `CodeLayout` decides from the window. Everything shown (tabs, cursors, the mode, Senko's panel, pane widths) lives in
+/// `CodeWorkspaceModel`, so a fold, an unfold or the Duo's brief background layout loses nothing; layout switches wait for
+/// the foreground. The library (or `CodeProjectScreen`) opened the project and holds it while this shows; the workspace model
+/// takes its own hold, flushes autosave and closes its buffers before ✕ dismisses; the library closes it when its cover goes
+/// any other way (`CodeOpenWorkspace`), never this view on disappearing.
 struct CodeWorkspaceView: View {
-    let project: CodeRecent
     /// Leaves the workspace once its project has closed; nil dismisses it (the library's cover).
     private let onClose: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
@@ -19,8 +18,12 @@ struct CodeWorkspaceView: View {
     /// Shortcuts, keyboard-bar keys and palette rows, and which of Go to file and the palette is up.
     @State private var commands: CodeCommands
     @State private var hardwareKeyboard = OfficeHardwareKeyboard()
-    /// iPhone Duo's side rail (see `tracksSideRail`).
-    @State private var sideRail = WindowMetrics.hasSideRail()
+    /// Tests: the Duo side rail as given instead of the window's.
+    private let sideRailOverride: Bool?
+    /// The Project menu is out of the way of what the workspace presents (`ShellPanelGate`).
+    @State private var menuGone = false
+    /// Delete, or a Remove from recents that would discard kept edits, waits for the person's answer.
+    @State private var confirming: CodeRemoval?
     /// The whole window, keyboard included, and the hinge: what `CodeLayout` reads.
     @State private var windowSize: CGSize = .zero
     /// Which measured window sizes the layout takes (never the Duo's background snapshot size).
@@ -30,6 +33,8 @@ struct CodeWorkspaceView: View {
     @State private var posture: HingePosture = .unavailable
     /// The software keyboard is up (a hardware keyboard's bar alone doesn't count).
     @State private var keyboardUp = false
+    /// Any keyboard's frame in the window, a hardware one's bar included.
+    @State private var keyboardFrame: CGRect?
     /// Wide panes: how far the content keeps up from the bottom for that keyboard (`CodeLayout.keyboardInset`), in whole
     /// points so the keyboard's own small frame changes don't lay the workspace out again.
     @State private var keyboardInset: CGFloat = 0
@@ -37,104 +42,43 @@ struct CodeWorkspaceView: View {
 
     /// A workspace over `model`. Its owner closes the model when the workspace goes for good (the library's
     /// `CodeOpenWorkspace`; tests close their own).
-    init(model: CodeWorkspaceModel, onClose: (() -> Void)? = nil) {
+    init(model: CodeWorkspaceModel, sideRailOverride: Bool? = nil, onClose: (() -> Void)? = nil) {
         self.onClose = onClose
-        project = model.project
+        self.sideRailOverride = sideRailOverride
         _model = State(initialValue: model)
         _commands = State(initialValue: CodeCommands(model: model))
     }
 
     private var fold: CodeFold? { CodeLayout.fold(posture: posture, size: windowSize) }
-    /// A book fold down the window: the bar's title and actions keep to either side of it.
-    private var bookFold: CodeFold? {
-        guard let fold, fold.isBook, fold.rect.minX > 0, fold.rect.maxX < windowSize.width else { return nil }
-        return fold
+
+    var body: some View { presenting }
+
+    /// The shell in its place in the window.
+    private var placed: some View {
+        let wide = model.layout == .wide
+        return shell
+            // On a book fold the phone layout keeps to the side before it.
+            .frame(width: phoneWidth)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Wide panes: the keyboard's room comes from its frame, not SwiftUI's keyboard safe area. A hardware keyboard's
+            // bar (or a frame left over from before a fold) otherwise held an empty band across the bottom of every pane on
+            // the unfolded Duo. The phone layout keeps SwiftUI's keyboard avoidance.
+            .padding(.bottom, wide ? keyboardInset : 0)
+            .ignoresSafeArea(wide ? .keyboard : [], edges: .bottom)
+            .background(CodeKeyHost(commands: commands).frame(width: 0, height: 0).accessibilityHidden(true))
+            .background(SenkoColor.paper.ignoresSafeArea())
+            // No top scroll edge effect (the panes' lists; the editor's text view turns its own off): on Duo's outer
+            // display its soft band showed as a lighter line across the top, over the bar's paper.
+            .scrollEdgeEffectHidden(true, for: .top)
+            .tint(SenkoColor.ember).foregroundStyle(SenkoColor.ink)
     }
 
-    var body: some View {
-        // Read here, in the body itself: the navigation stack's content alone doesn't bring the screen back for them.
+    /// What the workspace follows: the window, the keyboard, the modes and the scene.
+    private var following: some View {
+        // Read here, in the view itself, so the screen comes back for them.
+        let stage = commands.stage
         let searching = commands.search.shown
-        let placement = CodeChrome.actions(mode: model.layout, sideRail: sideRail)
-        NavigationStack {
-            VStack(spacing: 0) {
-                if !model.droppedAtRestore.isEmpty {
-                    CodeRestoreNotice(names: model.droppedAtRestore.map { ($0 as NSString).lastPathComponent }) {
-                        model.dismissRestoreNotice()
-                    }
-                    .padding(.vertical, 4)
-                    // In book posture it keeps to the side before the fold.
-                    .frame(width: bookFold.map { max(0, $0.rect.minX - 8) })
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if model.layout == .wide {
-                    CodeWidePanes(model: model, commands: commands, hardwareKeyboard: hardwareKeyboard.attached, fold: fold,
-                                  openMatch: openMatch, openTerminal: { terminal = true }, closeSearch: closeSearch)
-                        // Rules frame the panes: one under the bar, and one closing them off from the side rail (the
-                        // rail is on the right in every language).
-                        .overlay(alignment: .top) {
-                            Rectangle().fill(SenkoColor.line).frame(height: CodeLayout.divider)
-                                .allowsHitTesting(false).accessibilityHidden(true)
-                        }
-                        .overlay {
-                            if sideRail {
-                                HStack(spacing: 0) {
-                                    Spacer(minLength: 0)
-                                    Rectangle().fill(SenkoColor.line).frame(width: CodeLayout.divider)
-                                }
-                                .environment(\.layoutDirection, .leftToRight)
-                                .allowsHitTesting(false).accessibilityHidden(true)
-                            }
-                        }
-                } else {
-                    CodePhoneTabs(model: model, commands: commands, hardwareKeyboard: hardwareKeyboard.attached,
-                                  keyboardUp: keyboardUp, openMatch: openMatch, openTerminal: { terminal = true },
-                                  closeSearch: closeSearch)
-                        .frame(width: phoneWidth)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                // Wide panes: the keyboard's room comes from its frame, not SwiftUI's keyboard safe area. A hardware
-                // keyboard's bar (or a frame left over from before a fold) otherwise held an empty band across the bottom
-                // of every pane on the unfolded Duo. The phone layout keeps SwiftUI's keyboard avoidance (its tab bar
-                // and Senko's composer are built around it).
-                .padding(.bottom, model.layout == .wide ? keyboardInset : 0)
-                .ignoresSafeArea(model.layout == .wide ? .keyboard : [], edges: .bottom)
-                .background(CodeKeyHost(commands: commands).frame(width: 0, height: 0).accessibilityHidden(true))
-                .background(SenkoColor.paper)
-                // No top scroll edge effect (the panes' lists; the editor's text view turns its own off): on Duo's
-                // outer display its soft band showed as a lighter line across the top, over the bar's paper.
-                .scrollEdgeEffectHidden(true, for: .top)
-                .toolbar {
-                    // A fold splits the panes. Never center a heading across the hinge.
-                    ToolbarItem(placement: .principal) {
-                        if bookFold == nil || placement.leading.isEmpty { title }
-                    }
-                    if !placement.leading.isEmpty {
-                        ToolbarItem(placement: .topBarLeading) {
-                            HStack(spacing: 12) {
-                                ForEach(placement.leading, id: \.self) { action($0, inBar: true) }
-                                if let bookFold {
-                                    title.frame(maxWidth: max(0, bookFold.rect.minX - 80), alignment: .center)
-                                }
-                            }
-                        }.sharedBackgroundVisibility(.hidden)
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        HStack(spacing: 4) { ForEach(placement.trailing, id: \.self) { action($0, inBar: true) } }
-                    }.sharedBackgroundVisibility(.hidden)
-                }
-                .navigationBarTitleDisplayMode(.inline)
-                // Paper on every tab, as the other editors' bars: the editor's text view otherwise turns the bar to its
-                // scrolled (lighter, ruled) look on the Code tab only.
-                .toolbarBackground(SenkoColor.paper, for: .navigationBar)
-                .toolbarBackground(.visible, for: .navigationBar)
-                .sideRailActions(sideRail) {
-                    ForEach(placement.rail, id: \.self) { action($0, inBar: false).buttonStyle(.plain) }
-                }
-                .tracksSideRail($sideRail)
-        }
-        .tint(SenkoColor.ember).foregroundStyle(SenkoColor.ink)
+        return placed
         .background {
             // The window's own bounds (not the content's, which the Duo's rail, the bars and the keyboard cut into).
             CodeWindowSizeReader(window: windowRef) { size, scene in
@@ -159,20 +103,25 @@ struct CodeWorkspaceView: View {
         .onChange(of: typeSize) { applyLayout() }
         .onChange(of: model.layout) { commands.reclaimKeys() }
         .onChange(of: model.activeTab) { commands.reclaimKeys() }
-        .onChange(of: model.phoneTab) { _, tab in
+        .onChange(of: stage) { _, stage in
             commands.reclaimKeys()
             // A shell may have made or removed files since the list was read: Files shows the folder as it is now.
-            if tab == .files { Task { await model.foregrounded() } }
+            if stage == .files { Task { await model.foregrounded() } }
         }
+        .onChange(of: model.phoneTab) { commands.reclaimKeys() }
         // A finished run usually leaves files behind (a build, a migration): the tree and the open tabs follow.
         .onChange(of: model.run?.state.isActive) { _, active in
             if active == false { Task { await model.foregrounded() } }
         }
         .onChange(of: searching) { commands.reclaimKeys() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
+            keyboardFrame = Self.windowFrame(note, in: windowRef.window)
             keyboard(softwareKeyboard(note))
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard(nil) }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            keyboardFrame = nil
+            keyboard(nil)
+        }
         .onChange(of: scenePhase) { _, phase in
             // Sizes seen while away (the Duo's switcher snapshot) never apply; a real change while away does, a moment
             // after the return, unless a newer size came.
@@ -184,36 +133,41 @@ struct CodeWorkspaceView: View {
                 background.end()
             }
         }
+    }
+
+    /// The sheets, the Terminal and the alerts, each after the Project menu has gone.
+    private var presenting: some View {
+        following
         // No close on disappearing: the Terminal's full-screen cover takes this view off screen while the project stays
         // open. ✕ closes it (requestClose), and the library closes it when its cover goes (CodeOpenWorkspace).
-        .sheet(isPresented: $commands.quickOpen, onDismiss: { commands.reclaimKeys() }) {
+        .sheet(isPresented: clear($commands.quickOpen), onDismiss: { commands.reclaimKeys() }) {
             CodeQuickOpen(model: model) { path in
                 commands.quickOpen = false
                 Task {
                     await model.open(path, preview: true)
-                    if model.active?.path == path { model.phoneTab = .code }
+                    if model.active?.path == path { model.choose(.code) }
                 }
             }
         }
-        .sheet(isPresented: $commands.palette, onDismiss: { commands.paletteDismissed() }) {
+        .sheet(isPresented: clear($commands.palette), onDismiss: { commands.paletteDismissed() }) {
             CodeCommandPalette(commands: commands)
         }
-        .sheet(isPresented: $commands.outline, onDismiss: { commands.reclaimKeys() }) {
+        .sheet(isPresented: clear($commands.outline), onDismiss: { commands.reclaimKeys() }) {
             CodeOutlineSheet(model: model)
         }
-        .sheet(isPresented: $commands.problems, onDismiss: { commands.reclaimKeys() }) {
+        .sheet(isPresented: clear($commands.problems), onDismiss: { commands.reclaimKeys() }) {
             CodeProblemsSheet(model: model)
         }
-        .sheet(item: $model.locations, onDismiss: { commands.reclaimKeys() }) { shown in
+        .sheet(item: clear($model.locations), onDismiss: { commands.reclaimKeys() }) { shown in
             CodeLocationsSheet(model: model, shown: shown)
         }
-        .sheet(item: $model.renaming, onDismiss: { commands.reclaimKeys() }) { rename in
+        .sheet(item: clear($model.renaming), onDismiss: { commands.reclaimKeys() }) { rename in
             CodeRenameSheet(rename: rename)
         }
-        .sheet(item: $model.codeActions, onDismiss: { commands.reclaimKeys() }) { actions in
+        .sheet(item: clear($model.codeActions), onDismiss: { commands.reclaimKeys() }) { actions in
             CodeActionsSheet(actions: actions)
         }
-        .sheet(isPresented: $commands.languageServer, onDismiss: {
+        .sheet(isPresented: clear($commands.languageServer), onDismiss: {
             if commands.outlineAfterServer {
                 commands.outlineAfterServer = false
                 commands.run(.outline)
@@ -224,12 +178,12 @@ struct CodeWorkspaceView: View {
                 CodeServerSheet(service: language, language: tab.language) { commands.outlineAfterServer = true }
             }
         }
-        .fullScreenCover(isPresented: $terminal, onDismiss: {
+        .fullScreenCover(isPresented: clear($terminal), onDismiss: {
             commands.reclaimKeys()
             // What the person did in the Terminal shows in the project at once.
             Task { await model.foregrounded() }
         }) { CodeTerminalScreen(title: model.run?.title, directory: model.run?.guestRoot) }
-        .confirmationDialog("Unsaved changes", isPresented: Self.unsavedShown(model),
+        .confirmationDialog("Unsaved changes", isPresented: clear(Self.unsavedShown(model)),
                             titleVisibility: .visible) {
             Button { answer(.saveMine) } label: { Label("Save my version", systemImage: "checkmark") }
                 .accessibilityIdentifier("code.editor.unsaved.save")
@@ -240,16 +194,107 @@ struct CodeWorkspaceView: View {
         } message: {
             Text("Some edits aren’t saved in their files yet. Choose what happens to them.")
         }
-        .alert("Code (app name)", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+        .alert("Delete project?", isPresented: clear(asking(.delete))) {
+            Button("Delete", role: .destructive) { close(removing: .delete) }
+                .accessibilityIdentifier("code.workspace.delete.confirm")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("“\(model.title)” and its files are removed from this device.")
+        }
+        .alert(Text("Remove “\(model.title)” from recents?"), isPresented: clear(asking(.forget))) {
+            Button("Cancel", role: .cancel) {}
+            Button(role: .destructive) { close(removing: .forget) } label: { Label("Remove from recents", systemImage: "xmark.circle") }
+                .accessibilityIdentifier("code.workspace.forget.confirm")
+        } message: {
+            Text("Unsaved edits kept from last time will be discarded. The project’s folder stays.")
+        }
+        .alert("Code (app name)", isPresented: clear(Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } }))) {
             Button("OK", role: .cancel) {}
         } message: { Text(verbatim: model.error ?? "") }
     }
 
+    // MARK: The shell
+
+    private var shell: some View {
+        let wide = model.layout == .wide
+        let actions = CodeShellActions(delete: { confirming = .delete }, forget: forget)
+        return StudioShell(document: model.shellDocument, commands: commands.shellCommands { close() },
+                           menu: commands.shellMenu(actions, keyboardUp: keyboardUp), ids: .code, form: wide ? .wide : .compact,
+                           tools: commands.shellTools, columnTools: [], toolsLabel: "Code (app name)", toolsID: "code.tabs.modes",
+                           stageBarEdge: .top, keyboardUp: !wide && keyboardUp, openInWindow: newWindow,
+                           sideRailOverride: sideRailOverride) {
+            if !model.droppedAtRestore.isEmpty {
+                CodeRestoreNotice(names: model.droppedAtRestore.map { ($0 as NSString).lastPathComponent }) {
+                    model.dismissRestoreNotice()
+                }
+                .padding(.vertical, SenkoSpace.s4)
+                // In book posture it keeps to the side before the fold.
+                .frame(width: wide ? bookFold.map { max(0, $0.rect.minX - SenkoSpace.s8) } : nil)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } stage: {
+            Group {
+                if wide {
+                    CodeWidePanes(model: model, commands: commands, hardwareKeyboard: hardwareKeyboard.attached, fold: fold,
+                                  openMatch: openMatch, openTerminal: { terminal = true }, closeSearch: commands.closeSearch)
+                } else {
+                    CodePhoneStage(commands: commands, hardwareKeyboard: hardwareKeyboard.attached, keyboard: keyboardFrame,
+                                   sideRail: sideRailOverride, openMatch: openMatch, openTerminal: { terminal = true })
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .modifier(ShellPanelGate(wanted: wantsToPresent, open: $menuGone))
+            .modifier(CodeFilePromptSheets(model: model, open: menuGone))
+        } stageBar: {
+            if !wide { CodePhoneStageBar(commands: commands) { terminal = true } }
+        } workspace: {
+            EmptyView()
+        } contextBar: {
+            if !wide { CodePhoneContextBar(commands: commands, keyboardUp: keyboardUp) }
+        } panelAccessory: {
+            EmptyView()
+        } panelBody: {
+            EmptyView()
+        } columnFoot: {
+            EmptyView()
+        } leadingPane: {
+            EmptyView()
+        } inspector: {
+            EmptyView()
+        }
+    }
+
+    /// Something of the workspace's own is to be presented: it waits for the Project menu to go.
+    private var wantsToPresent: Bool {
+        commands.quickOpen || commands.palette || commands.outline || commands.problems || commands.languageServer
+            || model.locations != nil || model.renaming != nil || model.codeActions != nil || terminal || model.unsaved != nil
+            || confirming != nil || model.error != nil || model.filePrompts.isAsking
+    }
+
+    /// `shown` once the Project menu has gone.
+    private func clear(_ shown: Binding<Bool>) -> Binding<Bool> {
+        Binding(get: { menuGone && shown.wrappedValue }, set: { shown.wrappedValue = $0 })
+    }
+
+    private func clear<Item>(_ shown: Binding<Item?>) -> Binding<Item?> {
+        Binding(get: { menuGone ? shown.wrappedValue : nil }, set: { shown.wrappedValue = $0 })
+    }
+
+    private func asking(_ removal: CodeRemoval) -> Binding<Bool> {
+        Binding(get: { confirming == removal }, set: { if !$0, confirming == removal { confirming = nil } })
+    }
+
     // MARK: Layout
+
+    /// A book fold down the window: the notice keeps to the side before it.
+    private var bookFold: CodeFold? {
+        guard let fold, fold.isBook, fold.rect.minX > 0, fold.rect.maxX < windowSize.width else { return nil }
+        return fold
+    }
 
     /// The phone layout's width: the window, or the side before a book fold.
     private var phoneWidth: CGFloat? {
-        guard windowSize.width > 0, let fold, fold.isBook else { return nil }
+        guard model.layout == .phone, windowSize.width > 0, let fold, fold.isBook else { return nil }
         return CodeLayout.phoneWidth(width: windowSize.width, fold: fold)
     }
 
@@ -296,12 +341,18 @@ struct CodeWorkspaceView: View {
         guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return nil }
         let screen = WindowMetrics.bounds()
         guard frame.height > CodeLayout.softwareKeyboardMin, frame.minY < screen.maxY - 1 else { return nil }
-        // The notification's frame is in screen coordinates; the panes measure themselves in the window's.
-        guard let window = windowRef.window else { return frame }
+        return Self.windowFrame(note, in: windowRef.window)
+    }
+
+    /// The keyboard's end frame in `window`: the notification's is in screen coordinates, and the content measures itself in
+    /// the window's.
+    private static func windowFrame(_ note: Notification, in window: UIWindow?) -> CGRect? {
+        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return nil }
+        guard let window else { return frame }
         return window.convert(frame, from: window.screen.coordinateSpace)
     }
 
-    // MARK: Bar
+    // MARK: Leaving
 
     /// Whether the unsaved-changes dialog shows. It going away without an answer (a tap outside its iPad popover)
     /// counts as Cancel, so commands run again and the next ✕ asks again.
@@ -319,75 +370,49 @@ struct CodeWorkspaceView: View {
         }
     }
 
-    /// The title sits at the bar's leading edge (wide panes, book posture) rather than in its centre.
-
-    /// The project's title and branch, or Search / Replace preview over it while the phone shows Search.
-    @ViewBuilder private var title: some View {
-        if commands.search.shown, model.layout == .phone {
-            VStack(spacing: 0) {
-                Text(commands.search.plan == nil ? LocalizedStringKey("Search") : LocalizedStringKey("Replace preview"))
-                    .senkoType(.headline).foregroundStyle(SenkoColor.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text(verbatim: project.title).senkoType(.caption).foregroundStyle(SenkoColor.secondary)
-            }
-            .lineLimit(1)
-        } else {
-            VStack(spacing: 0) {
-                Text(verbatim: project.title).senkoType(.headline)
-                    .foregroundStyle(SenkoColor.ink).lineLimit(1)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("code.workspace.title")
-                if let branch = model.gitBranch {
-                    // Title and icon: a bar's Label otherwise draws its icon alone.
-                    Label { Text(verbatim: branch) } icon: { Image(systemName: "arrow.triangle.branch") }
-                        .labelStyle(.titleAndIcon)
-                        .senkoType(.caption).foregroundStyle(SenkoColor.secondary).lineLimit(1)
-                        .accessibilityLabel(Text("Branch \(branch)"))
-                }
-            }
+    /// ✕, and the Project menu's Delete and Remove from recents (`removal`, done by the screen that opened the project once
+    /// it is let go). Waits for a replace that is writing files; Delete then closes without asking about edits, which go with
+    /// the files.
+    private func close(removing removal: CodeRemoval? = nil) {
+        guard !closing else {
+            SenkoPassingNote.show(CodeWorkspaceModel.stillWorking, systemImage: "hourglass")
+            return
+        }
+        closing = true
+        Task {
+            defer { closing = false }
+            guard await commands.replaceSettled() else { return }
+            model.removal = removal
+            if removal == .delete { await model.close(answered: true) } else if await !model.requestClose() { return }
+            leave()
         }
     }
 
-    @ViewBuilder private func action(_ action: CodeChrome.Action, inBar: Bool) -> some View {
-        switch action {
-        case .close: leadingButton
-        case .quickOpen:
-            if !(commands.search.shown && model.layout == .phone) {
-                quickOpenButton(capsule: inBar && model.layout == .wide && bookFold == nil)
-            }
-        case .search:
-            if bookFold == nil {
-                Button { commands.run(.projectSearch) } label: { Label("Search", systemImage: "magnifyingglass") }
-                    .labelStyle(.titleAndIcon)
-                    .buttonStyle(.senko(.secondary))
-                    .accessibilityIdentifier(action.accessibilityID)
-            } else {
-                // After a book fold the actions are circles, so they fit the side after it.
-                Button { commands.run(.projectSearch) } label: { SenkoCircleLabel(symbol: "magnifyingglass") }
-                    .accessibilityLabel(Text("Search")).accessibilityIdentifier(action.accessibilityID)
-            }
-        case .more: moreMenu
+    /// Remove from recents, asked about first when it would discard edits kept from an earlier close, as in the library.
+    private func forget() {
+        Task {
+            if await model.coordinator.forgetDiscardsEdits(model.project.id) { confirming = .forget } else { close(removing: .forget) }
         }
     }
 
-    /// ✕ for the project; on the phone, ✕ for Search and ‹ back to the results from the replace preview.
-    @ViewBuilder private var leadingButton: some View {
-        if model.layout == .phone, commands.search.plan != nil {
-            Button { commands.search.cancelPreview() } label: { SenkoCircleLabel(symbol: "chevron.backward") }
-                .disabled(commands.search.applying)
-                .accessibilityLabel(Text("Back to results")).accessibilityIdentifier("code.replace.back")
-        } else if model.layout == .phone, commands.search.shown {
-            Button(action: closeSearch) { SenkoCircleLabel(symbol: "xmark") }
-                .accessibilityLabel(Text("Close search")).accessibilityIdentifier("code.search.close")
-        } else {
-            closeButton
-        }
+    private var newWindow: ShellWindow {
+        ShellWindow(route: {
+            guard let root = await model.coordinator.nextRoot(model.project.id) else { return nil }
+            return .code(projectURL: root)
+        }, leave: {
+            guard !closing else { return false }
+            closing = true
+            defer { closing = false }
+            guard await commands.replaceSettled(), await model.requestClose() else { return false }
+            leave()
+            // The project is one window's at a time: the new one opens it once this one has let go.
+            let id = model.project.id
+            for _ in 0..<250 where CodeLiveWorkspaces.isLive(id) { try? await Task.sleep(for: .milliseconds(20)) }
+            return !CodeLiveWorkspaces.isLive(id)
+        })
     }
 
-    private func closeSearch() {
-        commands.search.hide()
-        commands.reclaimKeys()
-    }
+    // MARK: Search
 
     /// A tapped result: the file in the editor with the match selected (the phone leaves Search; wide keeps it beside).
     private func openMatch(_ match: CodeSearchMatch) {
@@ -396,62 +421,8 @@ struct CodeWorkspaceView: View {
             await model.show(match.path, selection: selection)
             guard model.active?.path == match.path else { return }
             if model.layout == .phone { commands.search.hide() }
-            model.phoneTab = .code
+            model.choose(.code)
         }
-    }
-
-    @ViewBuilder private func quickOpenButton(capsule: Bool) -> some View {
-        if capsule {
-            Button { commands.quickOpen = true } label: { Label("Go to file", systemImage: "doc.text.magnifyingglass") }
-                .labelStyle(.titleAndIcon)
-                .buttonStyle(.senko(.secondary))
-                .disabled(model.session == nil)
-                .accessibilityIdentifier("code.workspace.quickOpen")
-        } else {
-            Button { commands.quickOpen = true } label: { SenkoCircleLabel(symbol: "doc.text.magnifyingglass") }
-                .disabled(model.session == nil)
-                .accessibilityLabel(Text("Go to file")).accessibilityIdentifier("code.workspace.quickOpen")
-        }
-    }
-
-    /// ⋯: the command palette, project search (the phone's bar has no Search) and the Terminal.
-    private var moreMenu: some View {
-        Menu {
-            Button { commands.run(.commandPalette) } label: { Label("Command palette", systemImage: "command") }
-                .accessibilityIdentifier("code.workspace.more.palette")
-            if model.layout == .phone {
-                Button { commands.run(.projectSearch) } label: { Label("Search in project", systemImage: "magnifyingglass") }
-                    .accessibilityIdentifier("code.workspace.more.search")
-            }
-            Button { terminal = true } label: { Label("Open Terminal", systemImage: "terminal") }
-                .accessibilityIdentifier("code.workspace.more.terminal")
-        } label: { SenkoCircleLabel(symbol: "ellipsis") }
-            .disabled(model.session == nil)
-            .accessibilityLabel(Text("More")).accessibilityIdentifier(CodeChrome.Action.more.accessibilityID)
-    }
-
-    private var closeButton: some View {
-        Button {
-            guard !closing else { return }
-            closing = true
-            Task {
-                if await model.requestClose() { leave() } else { closing = false }
-            }
-        } label: { SenkoCircleLabel(symbol: "xmark") }
-            .accessibilityLabel(Text("Close project")).accessibilityIdentifier(CodeChrome.Action.close.accessibilityID)
-            .opensInWindow(leave: {
-                guard !closing else { return false }
-                closing = true
-                guard await model.requestClose() else { closing = false; return false }
-                leave()
-                // The project is one window's at a time: the new one opens it once this one has let go.
-                let id = model.project.id
-                for _ in 0..<250 where CodeLiveWorkspaces.isLive(id) { try? await Task.sleep(for: .milliseconds(20)) }
-                return !CodeLiveWorkspaces.isLive(id)
-            }, route: {
-                guard let root = await model.coordinator.root(model.project.id) else { return nil }
-                return .code(projectURL: root)
-            })
     }
 }
 

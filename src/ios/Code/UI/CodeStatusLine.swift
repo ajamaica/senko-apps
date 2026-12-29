@@ -1,12 +1,17 @@
 import SwiftUI
 
-/// The line under the editor: the file's language (as shown, `languageName`), the caret's line and column, a lock
-/// while read-only, and whether the edits are saved. Android twin: code/ui/CodeStatusLine.kt.
+/// The status line: the file's path (phones), the problem count and the language-server chip, the caret's line and
+/// column, the language as shown (`languageName`), and a lock while read-only. The path takes the room the rest leaves, is
+/// cut at its start, shows the file in Files on a tap, and is left out where less than `leastPath` remains. Whether the
+/// edits are saved is under the project's name. On phones it is the shell's context bar, on wide it is under the editor.
+/// Android twin: code/ui/CodeStatusLine.kt.
 struct CodeStatusLine: View {
     let language: String
     let caret: CodePos?
     let readOnly: Bool
-    let state: SaveState
+    /// Nil: no path (wide, whose breadcrumb has it).
+    var path: String? = nil
+    var showInFiles: () -> Void = {}
     /// The active file's language-server chip (Phase 5), while `CodeFeature` is on.
     var server: CodeServerStatus? = nil
     var openServer: () -> Void = {}
@@ -14,36 +19,44 @@ struct CodeStatusLine: View {
     var problems: CodeDiagnosticsModel.Counts = .init()
     var openProblems: () -> Void = {}
 
-    enum SaveState { case saved, edited, notSaved, none }
+    static let leastPath: CGFloat = 80
 
     var body: some View {
-        // One line while everything fits; in a narrow editor column each part wraps onto a second line instead of
-        // being cut short (no measuring: nothing here changes size in a loop).
-        HStack(spacing: 12) {
-            details
-            Spacer(minLength: 0)
-            // Whole words where they fit; on a narrow line the counts become one number and then the chip its icon
-            // (each keeps its full words for VoiceOver), never a word cut in half.
+        SenkoStageBar(.status) {
+            // The path goes first; then the counts become one number and the chip its icon (each keeps its full words for
+            // VoiceOver), never a word cut in half.
             ViewThatFits(in: .horizontal) {
-                trailing(compactCounts: false, compactChip: false)
-                trailing(compactCounts: true, compactChip: false)
-                trailing(compactCounts: true, compactChip: true)
+                if path != nil { row(showsPath: true, compactCounts: false, compactChip: false) }
+                row(showsPath: false, compactCounts: false, compactChip: false)
+                row(showsPath: false, compactCounts: true, compactChip: false)
+                row(showsPath: false, compactCounts: true, compactChip: true)
             }
-            saveText
+            .padding(.horizontal, SenkoSpace.s14)
         }
         .senkoType(.caption)
         .foregroundStyle(SenkoColor.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 14).padding(.vertical, 4)
-        .frame(minHeight: 30)
-        .background(SenkoColor.paper)
-        .overlay(alignment: .top) { Rectangle().fill(SenkoColor.line).frame(height: 1) }
-        .accessibilityElement(children: server == nil && problems.isEmpty ? .combine : .contain)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("code.editor.status")
     }
 
-    private func trailing(compactCounts: Bool, compactChip: Bool) -> some View {
-        HStack(spacing: 12) {
+    private func row(showsPath: Bool, compactCounts: Bool, compactChip: Bool) -> some View {
+        HStack(spacing: SenkoSpace.s12) {
+            if showsPath, let path {
+                Button(action: showInFiles) {
+                    HStack(spacing: SenkoSpace.s4) {
+                        Image(systemName: "folder").senkoIcon(SenkoIconSize.small).accessibilityHidden(true)
+                        Text(verbatim: CodeVisibleText.plain(path)).lineLimit(1).truncationMode(.head).codeVisibleLTR()
+                    }
+                    .frame(minWidth: Self.leastPath, idealWidth: Self.leastPath, maxWidth: .infinity, alignment: .leading)
+                    .frame(minHeight: StudioShellMetrics.statusLine)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Show in Files"))
+                .accessibilityIdentifier("code.status.path")
+            } else {
+                Spacer(minLength: SenkoSpace.s0)
+            }
             if let label = CodeDiagnosticsModel.label(problems) {
                 Button(action: openProblems) {
                     Label {
@@ -52,7 +65,7 @@ struct CodeStatusLine: View {
                     } icon: { Image(systemName: "exclamationmark.triangle") }
                         .labelStyle(.titleAndIcon)
                         .foregroundStyle(problems.errors > 0 ? SenkoColor.error : SenkoColor.secondary)
-                        .frame(minHeight: 30)
+                        .frame(minHeight: StudioShellMetrics.statusLine)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -62,27 +75,15 @@ struct CodeStatusLine: View {
                 .accessibilityIdentifier("code.status.problems")
             }
             if let server { CodeServerStatusChip(status: server, open: openServer, compact: compactChip).fixedSize() }
-        }
-    }
-
-    @ViewBuilder private var details: some View {
-        Text(verbatim: language)
-        if let caret {
-            Text("Ln \(Int(caret.line) + 1), Col \(Int(caret.col) + 1)").monospacedDigit()
-                .accessibilityIdentifier("code.editor.status.caret")
-        }
-        if readOnly {
-            Label("Read-only", systemImage: "lock").labelStyle(.titleAndIcon)
-                .foregroundStyle(SenkoColor.ink).fontWeight(.medium)
-        }
-    }
-
-    @ViewBuilder private var saveText: some View {
-        switch state {
-        case .saved: Text("Saved")
-        case .edited: Text("Edited")
-        case .notSaved: Text("Not saved")
-        case .none: EmptyView()
+            if let caret {
+                Text("Ln \(Int(caret.line) + 1), Col \(Int(caret.col) + 1)").monospacedDigit()
+                    .accessibilityIdentifier("code.editor.status.caret")
+            }
+            Text(verbatim: language).accessibilityIdentifier("code.editor.status.language")
+            if readOnly {
+                Label("Read-only", systemImage: "lock").labelStyle(.titleAndIcon)
+                    .foregroundStyle(SenkoColor.ink).fontWeight(.medium)
+            }
         }
     }
 
@@ -110,5 +111,24 @@ struct CodeStatusLine: View {
         case "sql": "SQL"
         default: AppLocalized("Plain text")
         }
+    }
+}
+
+extension CodeStatusLine {
+    /// The line for the file shown in the editor; nil with no file open, and for a file outside the project.
+    @MainActor init?(commands: CodeCommands, showsPath: Bool) {
+        let model = commands.model
+        guard !model.peekShown, let tab = model.active else { return nil }
+        let binary = tab.kind == .binary
+        self.init(language: binary ? AppLocalized("Binary") : Self.languageName(tab.language),
+                  caret: binary ? nil : tab.selections.first?.head, readOnly: tab.kind == .readOnly,
+                  path: showsPath ? tab.path : nil,
+                  showInFiles: {
+                      model.tree.reveal(tab.path)
+                      model.choose(.files)
+                  },
+                  server: binary ? nil : model.language?.status(forLanguage: tab.language),
+                  openServer: { commands.run(.languageServer) },
+                  problems: model.diagnostics.counts, openProblems: { commands.run(.problems) })
     }
 }

@@ -115,7 +115,7 @@ struct CodeApprovalCardView: View {
 }
 
 /// On the phone, while Senko waits for an answer and another tab (Code, Files, Search, Git, Run) is on screen: a bar
-/// over the tab bar that says so and takes the person to the request's card on the Senko tab. Android twin:
+/// over the tool strip that says so and takes the person to the request's card in Senko's panel. Android twin:
 /// code/senko/cards/CodeApprovalBanner.kt.
 // style: exception (Style composition: senkoCard(accent:) with SenkoMark, Style type and a CodeCardButton; its spacing is on SenkoSpace)
 struct CodeApprovalBanner: View {

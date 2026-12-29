@@ -93,6 +93,9 @@ final class CodeGitModel {
     var askRemote: GitRemote?
     private(set) var conflicts: [GitConflict] = []
     var showConflicts = false
+    /// The branch picker and the pull request sheet, opened from the stage bar or the wide header.
+    var choosingBranch = false
+    var openingPullRequest = false
     private(set) var mergeParents: [Parent] = []
     /// Files an abort left as they are (edited since the pull).
     private(set) var kept: [String] = []

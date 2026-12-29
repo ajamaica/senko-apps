@@ -43,6 +43,8 @@ final class CodeCommands {
         find = CodeFindModel(workspace: model)
         search = CodeSearchModel(host: model, backend: searchBackend ?? model.coordinator)
         find.view = { [weak self] in self?.view }
+        // On phones Search is over the modes: a mode chosen anywhere (a card, a tile) takes its place.
+        model.onChoose = { [weak self] in if self?.model.layout == .phone { self?.search.hide() } }
     }
 
     /// The view the bar sits on and the editing key commands come from.
@@ -56,11 +58,11 @@ final class CodeCommands {
 
     /// Off for later phases (`CodeShortcuts.unavailable`), while a close waits for an answer, and where it has nothing
     /// to act on: edits need a text tab shown in the editor (read-only and binary tabs take none; nothing edits from the
-    /// Files tab or a Git or Run pane), caret moves a shown editor, tab keys a tab. On wide windows the editor shows
+    /// Files mode or a Git or Run pane), caret moves a shown editor, tab keys a tab. On wide windows the editor shows
     /// beside Files and Senko (`CodeWorkspaceModel.editorOnScreen`).
     func canRun(_ id: CodeCommandID) -> Bool {
         guard CodeShortcuts.isAvailable(id), model.unsaved == nil, model.session != nil else { return false }
-        let shown = view != nil && model.editorOnScreen && model.showsEditor
+        let shown = view != nil && editorShows && model.showsEditor
         let text = shown && model.active?.kind == .text
         switch id {
         case .quickOpen, .commandPalette, .projectSearch: return true
@@ -172,6 +174,8 @@ final class CodeCommands {
         case .projectSearch:
             quickOpen = false
             palette = false
+            // On phones Senko's panel would cover it.
+            if model.layout == .phone { model.senkoOpen = false }
             search.show()
         case .askSenko:
             // The selection becomes the chip and Senko comes into view (the phone's editor goes with its tab).

@@ -9,7 +9,7 @@ struct CodePanes: Equatable, Sendable {
     var filesHidden = false
 }
 
-/// Writes a workspace's state (tabs, cursors, scroll lines, tab recency, the phone tab, pane widths, expanded folders,
+/// Writes a workspace's state (tabs, cursors, scroll lines, tab recency, the mode, Senko's panel, pane widths, expanded folders,
 /// recent files) to the project's app data: 500 ms after the last change, and at once on `flush` (leaving the
 /// foreground, closing). It watches `snapshot` itself (Observation), so every change the snapshot reads is saved
 /// without the model calling in. Nothing is written before `start` (the saved tabs are back): an empty, half-loaded
@@ -99,15 +99,15 @@ final class CodeStateSaver {
     // MARK: Snapshot and restore
 
     /// The state to write for these tabs and panes.
-    static func snapshot(tabs: [CodeTab], active: Int?, phoneTab: CodePhoneTab, panes: CodePanes, expanded: Set<String>,
-                         recentFiles: [String]) -> CodeProjectState {
+    static func snapshot(tabs: [CodeTab], active: Int?, phoneTab: CodePhoneTab, senkoOpen: Bool, panes: CodePanes,
+                         expanded: Set<String>, recentFiles: [String]) -> CodeProjectState {
         var widths: [String: Double] = [:]
         widths[paneFiles] = panes.files
         widths[paneSenko] = panes.senko
         return CodeProjectState(
             tabs: tabs.map { CodeTabState(path: $0.path, selections: $0.selections, scrollLine: $0.scrollLine, lastUsed: $0.lastUsed) },
             activeTab: active, expandedFolders: expanded.sorted(), paneWidths: widths, recentFiles: recentFiles,
-            phoneTab: phoneTab.rawValue, filesHidden: panes.filesHidden)
+            phoneTab: phoneTab.rawValue, filesHidden: panes.filesHidden, senkoOpen: senkoOpen)
     }
 
     /// The panes a saved state had.
@@ -115,9 +115,15 @@ final class CodeStateSaver {
         CodePanes(files: state.paneWidths[paneFiles], senko: state.paneWidths[paneSenko], filesHidden: state.filesHidden)
     }
 
-    /// The phone tab a saved state had; a project opens on Senko.
+    /// The mode a saved state had: the editor for a new project, and for an older state left on the Senko tab.
     static func phoneTab(_ state: CodeProjectState) -> CodePhoneTab {
-        state.phoneTab.flatMap(CodePhoneTab.init(rawValue:)) ?? .senko
+        let saved = state.phoneTab.flatMap(CodePhoneTab.init(rawValue:)) ?? .senko
+        return saved == .senko ? .code : saved
+    }
+
+    /// Whether a saved state had Senko's panel open; a new project opens on it.
+    static func senkoOpen(_ state: CodeProjectState) -> Bool {
+        state.senkoOpen ?? ((state.phoneTab.flatMap(CodePhoneTab.init(rawValue:)) ?? .senko) == .senko)
     }
 
     static let paneFiles = "files"

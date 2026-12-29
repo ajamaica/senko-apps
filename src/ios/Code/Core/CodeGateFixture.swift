@@ -56,7 +56,7 @@ enum CodeGateFixture {
 
         // Tree: the request to the root's rows on screen in the Files tab.
         while model.loading || model.tree.rows.isEmpty { try? await Task.sleep(for: .milliseconds(1)) }
-        model.phoneTab = .files
+        model.choose(.files)
         await frame()
         out["tree_shown_ms"] = ms(since: start)
         out["tree_root_rows"] = model.tree.rows.count
@@ -100,7 +100,7 @@ enum CodeGateFixture {
         out["search_files"] = search.results.count
 
         // Typing: 200 keystrokes in the middle of the 5,000-line file, each through the text view and drawn.
-        model.phoneTab = .code
+        model.choose(.code)
         await model.show(typePath, selection: CodeSel(caret: CodePos(line: 2_500, col: 0)))
         guard let view = await textView(model) else { return write(out, error: "no editor") }
         await frame()
@@ -137,10 +137,10 @@ enum CodeGateFixture {
         out["highlight20000_after_key_ms"] = summary(keys)
         out["highlight20000_after_main_stall_ms"] = probe.stop()
 
-        // Leave the project as it opened (no tabs, Senko tab), so the next launch measures the same thing.
+        // Leave the project as it opened (no tabs, Senko open), so the next launch measures the same thing.
         try? await model.flush()
         for tab in model.tabs { _ = await model.closeTab(tab.id) }
-        model.phoneTab = .senko
+        model.senkoOpen = true
         try? await Task.sleep(for: .seconds(1))
         write(out, error: nil)
     }

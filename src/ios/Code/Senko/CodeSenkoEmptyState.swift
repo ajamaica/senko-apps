@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the Senko tab shows while the project's chat has no messages (the shared panel's empty-state slot): the ember
+/// What Senko's panel shows while the project's chat has no messages (the shared panel's empty-state slot): the ember
 /// Senko mark, "Tell Senko what you want to change in <project>." and three examples built from the project, each an
 /// icon and a label (`code.senko.empty.example.<n>`). A tap puts the example in the composer, to send or change. Android
 /// twin: code/senko/CodeSenkoEmptyState.kt.

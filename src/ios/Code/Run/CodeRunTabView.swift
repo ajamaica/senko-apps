@@ -1,20 +1,20 @@
 import SwiftUI
 
-/// The Run tab (phone tab and the wide middle column's Run): the project's saved commands, Senko's suggestions from the
+/// The Run mode (the phone's stage and the wide middle column's Run): the project's saved commands, Senko's suggestions from the
 /// project's files, the chosen command with its full text and where it runs, Run, then this session's runs; the
 /// terminal below while a run is on screen. A run starts only from Run (`code.run.start`), which sits under the
 /// command's full text and its target: what is shown is what runs, on the machine named, every time. A suggestion's
 /// chip never runs anything: it opens the editor filled in, for the person to read, change and save. Untrusted text
-/// (commands, machine names, suggestion names) is drawn through `CodeVisibleText`, left to right. On iPhone Duo's folded
-/// display the tab's top actions go to the side rail, under the workspace's own. Android twin: code/run/CodeRunTab.kt.
+/// (commands, machine names, suggestion names) is drawn through `CodeVisibleText`, left to right. Add command
+/// and Open Terminal are at its top on wide and in the stage bar on phones (`CodeRunBar`). Android twin: code/run/CodeRunTab.kt.
 struct CodeRunTab: View {
     let run: CodeRunController
     let openTerminal: () -> Void
-    @State private var sideRail = WindowMetrics.hasSideRail()
+    /// Add command and Open Terminal are in the shell's stage bar.
+    var actionsInBar = false
     @State private var selected: UUID?
     /// A target picked for a command for this session (the saved one otherwise).
     @State private var targets: [UUID: CodeRunCommand.Target] = [:]
-    @State private var editing: CodeRunEditing?
     @State private var machinesSheet = false
 
     var body: some View {
@@ -22,7 +22,7 @@ struct CodeRunTab: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        header
+                        if !actionsInBar { header }
                         if !run.localRunsAvailable { noLocalRunsNote }
                         commandsSection
                         suggestionsSection
@@ -42,9 +42,7 @@ struct CodeRunTab: View {
         }
         .background(SenkoColor.paper)
         .task { await run.loadSuggestions() }
-        .sideRailActions(sideRail, topInset: CodeGitTab.railInset) { railActions }
-        .tracksSideRail($sideRail)
-        .sheet(item: $editing) { item in
+        .sheet(item: Binding(get: { run.editing }, set: { run.editing = $0 })) { item in
             CodeRunCommandEditor(run: run, editing: item) { saved in
                 if let saved { selected = saved.id; targets[saved.id] = nil }
             }
@@ -77,43 +75,12 @@ struct CodeRunTab: View {
                 .senkoType(.headline).foregroundStyle(SenkoColor.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 4)
-            if !sideRail {
-                // Icon and label always (outside the side rail): side by side when they fit, else one under another.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { addButton(circle: false); terminalButton(circle: false) }
-                    VStack(alignment: .trailing, spacing: 6) { addButton(circle: false); terminalButton(circle: false) }
-                }
+            // Icon and label always: side by side when they fit, else one under another.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { CodeRunActions(run: run, openTerminal: openTerminal, circle: false) }
+                VStack(alignment: .trailing, spacing: 6) { CodeRunActions(run: run, openTerminal: openTerminal, circle: false) }
             }
         }
-    }
-
-    @ViewBuilder private var railActions: some View {
-        addButton(circle: true)
-        terminalButton(circle: true)
-    }
-
-    private func addButton(circle: Bool) -> some View {
-        Button { editing = .new(CodeRunCommand(label: "", command: "", target: defaultTarget), needsEdit: false) } label: {
-            if circle { SenkoCircleLabel(symbol: "plus") } else { Label("Add command", systemImage: "plus") }
-        }
-        .codeBarActionStyle(circle: circle, .secondary)
-        .accessibilityLabel(Text("Add command"))
-        .accessibilityIdentifier("code.run.add")
-    }
-
-    /// The project's own terminal: the person's shell, started in the project's folder (not confined to it).
-    private func terminalButton(circle: Bool) -> some View {
-        Button(action: openTerminal) {
-            if circle { SenkoCircleLabel(symbol: "terminal") } else { Label("Open Terminal", systemImage: "terminal") }
-        }
-        .codeBarActionStyle(circle: circle, .secondary)
-        .accessibilityLabel(Text("Open Terminal"))
-        .accessibilityIdentifier("code.run.openTerminal")
-    }
-
-    private var defaultTarget: CodeRunCommand.Target {
-        if run.localRunsAvailable { return .device }
-        return run.availableMachines.first.map { .machine($0.id) } ?? .device
     }
 
     private var noLocalRunsNote: some View {
@@ -165,7 +132,7 @@ struct CodeRunTab: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
             .accessibilityIdentifier("code.run.command.\(index)")
-            Button { editing = .edit(command) } label: { Label("Edit", systemImage: "pencil") }
+            Button { run.editing = .edit(command) } label: { Label("Edit", systemImage: "pencil") }
                 .buttonStyle(.senko(.secondary)).labelStyle(.titleAndIcon)
                 .disabled(run.state.isActive && run.current?.command.id == command.id)
                 .accessibilityIdentifier("code.run.command.\(index).edit")
@@ -227,7 +194,7 @@ struct CodeRunTab: View {
             machinesSheet = true
             return
         }
-        editing = .new(CodeRunCommand(label: CodeRunMessages.label(suggestion), command: suggestion.command, target: target),
+        run.editing = .new(CodeRunCommand(label: CodeRunMessages.label(suggestion), command: suggestion.command, target: target),
                        needsEdit: suggestion.needsEdit)
     }
 
@@ -328,6 +295,50 @@ struct CodeRunTab: View {
 }
 
 /// What the editor sheet edits.
+/// Run's stage bar on phones: Add command and Open Terminal, labelled where they fit. Nothing here runs a command.
+struct CodeRunBar: View {
+    let run: CodeRunController
+    let openTerminal: () -> Void
+
+    var body: some View {
+        SenkoStageBar(line: .bottom) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: SenkoSpace.s8) { CodeRunActions(run: run, openTerminal: openTerminal, circle: false) }
+                HStack(spacing: SenkoSpace.s8) { CodeRunActions(run: run, openTerminal: openTerminal, circle: true) }
+            }
+            .padding(.horizontal, SenkoSpace.s12)
+        }
+    }
+}
+
+/// Add command (its editor, `CodeRunController.editing`) and Open Terminal, as labelled pills or circles.
+struct CodeRunActions: View {
+    let run: CodeRunController
+    let openTerminal: () -> Void
+    let circle: Bool
+
+    var body: some View {
+        Button { run.editing = .new(CodeRunCommand(label: "", command: "", target: defaultTarget), needsEdit: false) } label: {
+            if circle { SenkoCircleLabel(symbol: "plus") } else { Label("Add command", systemImage: "plus") }
+        }
+        .codeBarActionStyle(circle: circle, .secondary)
+        .accessibilityLabel(Text("Add command"))
+        .accessibilityIdentifier("code.run.add")
+        // The project's own terminal: the person's shell, started in the project's folder (not confined to it).
+        Button(action: openTerminal) {
+            if circle { SenkoCircleLabel(symbol: "terminal") } else { Label("Open Terminal", systemImage: "terminal") }
+        }
+        .codeBarActionStyle(circle: circle, .secondary)
+        .accessibilityLabel(Text("Open Terminal"))
+        .accessibilityIdentifier("code.run.openTerminal")
+    }
+
+    private var defaultTarget: CodeRunCommand.Target {
+        if run.localRunsAvailable { return .device }
+        return run.availableMachines.first.map { .machine($0.id) } ?? .device
+    }
+}
+
 enum CodeRunEditing: Identifiable {
     case new(CodeRunCommand, needsEdit: Bool)
     case edit(CodeRunCommand)

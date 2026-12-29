@@ -542,7 +542,7 @@ enum CodeCardFixtures {
 }
 #endif
 
-/// Which approval cards are on screen (`CodeEditorHost.approvalCard(_:onScreen:)`), for the Senko tab's banner, and how
+/// Which approval cards are on screen (`CodeEditorHost.approvalCard(_:onScreen:)`), for the banner in Senko's panel, and how
 /// far each waiting card's command has been read (Allow waits for the whole of it).
 @MainActor @Observable
 final class CodeApprovalScreen {
