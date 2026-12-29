@@ -60,7 +60,7 @@ struct CodeFileRow: View {
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button(role: .destructive) { action(.delete(entry.path)) } label: { Label("Delete", systemImage: "trash") }
                 .accessibilityIdentifier("code.files.swipe.delete")
-            Button { action(.move(entry.path)) } label: { Label("Move", systemImage: "folder.badge.arrow.forward") }
+            Button { action(.move(entry.path)) } label: { Label("Move", systemImage: "arrow.forward.folder") }
                 .accessibilityIdentifier("code.files.swipe.move")
             Button { action(.rename(entry.path)) } label: { Label("Rename", systemImage: "pencil") }
                 .accessibilityIdentifier("code.files.swipe.rename")
@@ -81,7 +81,7 @@ struct CodeFileRow: View {
             .accessibilityIdentifier("code.files.menu.newFolder")
         Button { action(.rename(entry.path)) } label: { Label("Rename", systemImage: "pencil") }
             .accessibilityIdentifier("code.files.rename")
-        Button { action(.move(entry.path)) } label: { Label("Move", systemImage: "folder.badge.arrow.forward") }
+        Button { action(.move(entry.path)) } label: { Label("Move", systemImage: "arrow.forward.folder") }
             .accessibilityIdentifier("code.files.move")
         Divider()
         Button(role: .destructive) { action(.delete(entry.path)) } label: { Label("Delete", systemImage: "trash") }

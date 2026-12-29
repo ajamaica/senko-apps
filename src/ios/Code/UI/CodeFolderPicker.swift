@@ -31,7 +31,7 @@ struct CodeFolderPicker: View {
             List {
                 Section {
                     Button { pick(folder) } label: {
-                        Label("Move here", systemImage: "folder.badge.arrow.forward")
+                        Label("Move here", systemImage: "arrow.forward.folder")
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     }
                     .disabled(folder == (moving as NSString).deletingLastPathComponent)
