@@ -700,23 +700,41 @@ final class VideosFormTests: VideosHostedTestCase {
         XCTAssertNil(model.error)
     }
 
-    /// A form with Apply takes it among its changes, which another tab keeps.
+    /// A form with Apply takes it among its changes, which another tab keeps: Undo waits there too, until Apply or Cancel. Text
+    /// that isn't a value is no change.
     func testAnotherInspectorTabKeepsAFormsTypedNumber() async throws {
         let model = try await videosAskEditor(self)
         let (_, window) = try await tintedForm(model)
         resize(window, to: Self.wide)
-        let (typed, param) = try lastField(in: window)
-        try await type("30", in: typed, window)
-        try press("videos.inspector.tab.media", in: window)
-        try await catchUp(window)
-        XCTAssertFalse(model.drafts.isTyping("effects.setParam"))
-        model.inspectorTab = .properties
-        try await catchUp(window)
-        XCTAssertTrue(isOn("studio.panel.apply", in: window))
-        try press("studio.panel.apply", in: window)
-        try await wait { model.selectedCommand == nil && !model.busy }
-        XCTAssertNil(model.error)
-        XCTAssertEqual(value(of: param, in: model), 30)
+        for (text, end) in [("30", "cancel"), ("abc", "cancel"), ("30", "apply")] {
+            let taken = text == "30"
+            if model.selectedCommand == nil { model.choose("effects.setParam") }
+            hosting?.settle(window)
+            let (typed, param) = try lastField(in: window), before = value(of: param, in: model)
+            XCTAssertNotEqual(before, 30)
+            try await type(text, in: typed, window)
+            XCTAssertFalse(isOn("videos.undo", in: window))
+            try press("videos.inspector.tab.media", in: window)
+            try await catchUp(window)
+            XCTAssertFalse(model.drafts.isTyping("effects.setParam"))
+            XCTAssertEqual(model.formChangeWaits, taken, text)
+            XCTAssertEqual(model.closingLosesChange, taken, text)
+            XCTAssertEqual(isOn("videos.undo", in: window), !taken, text)
+            XCTAssertEqual(isOn("videos.tool.audio", in: window), !taken, text)
+            try press("videos.inspector.tab.properties", in: window)
+            try await catchUp(window)
+            let values = model.drafts.value(for: "effects.setParam/effectControls.values", as: [String: VideoJSON].self)
+            XCTAssertEqual(values?[param]?.double, taken ? 30 : before, text)
+            XCTAssertEqual(model.formChangeWaits, taken, text)
+            XCTAssertEqual(isOn("studio.panel.apply", in: window), taken, text)
+            try press("studio.panel.\(end)", in: window)
+            try await wait { model.selectedCommand == nil && !model.busy }
+            try await catchUp(window)
+            XCTAssertFalse(model.formChangeWaits)
+            XCTAssertTrue(isOn("videos.undo", in: window))
+            XCTAssertNil(model.error)
+            XCTAssertEqual(value(of: param, in: model), end == "apply" ? 30 : before)
+        }
     }
 
     /// Exact values closed over a number being typed: the form takes it.
@@ -806,7 +824,19 @@ final class VideosFormTests: VideosHostedTestCase {
         XCTAssertFalse(model.formChangeWaits)
         XCTAssertNil(model.error)
 
+        // Another tab of the inspector: the page takes it, and it goes on waiting for the page's Apply.
         try press("videos.tools.keyframes.key.30", in: window)
+        try await typeFrame("25")
+        try press("videos.inspector.tab.media", in: window)
+        try await catchUp(window)
+        XCTAssertFalse(model.drafts.isTyping("tools"))
+        XCTAssertTrue(model.formChangeWaits)
+        XCTAssertFalse(isOn("videos.undo", in: window))
+        try press("videos.inspector.tab.properties", in: window)
+        try await catchUp(window)
+        XCTAssertTrue(model.formChangeWaits)
+        XCTAssertEqual(model.drafts.value(for: "tools/page.keyframes.frame", as: Int64.self), 25)
+
         try await typeFrame("20")
         model.toolsPage = nil
         try await catchUp(window)
