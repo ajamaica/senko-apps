@@ -228,7 +228,7 @@ Symbols are the same on both platforms: `SenkoControl.Action.height`, `SenkoCont
 
 Every control is at least 48 tall to touch, and grows with the text size rather than clipping. These are the only
 controls allowed under 48, each a documented form: the status chip, 30 high (`SenkoChip` status form, both
-platforms: a status line that must not grow); the popover menu row, 44 (iOS `SenkoPopoverMenuRow`, the system menu's
+platforms: a status line that must not grow; on iOS the capsule is drawn 24 inside the 30 it is touched on); the popover menu row, 44 (iOS `SenkoPopoverMenuRow`, the system menu's
 row); the menu field and the format sheet's field row, 44 (Android `SenkoMenuField`, `SenkoToolRow(minHeight)`);
 the in-card action size (iOS `.inCard`: no minimum or hit frame inside a fixed-height rich card); and the
 compact action, drawn 40 (`control.action.compactHeight`) inside a 48 touch area.
@@ -728,8 +728,9 @@ over; the Project 3 clean-up moved their call sites onto it.
   must not grow (Code's language-server chip): a 30 dp capsule (`icon.inline` 16 glyph, 8 side padding, 4 gap, the
   label in `micro` on one line, `surface` fill and `line` border), tapped on its face as the line allows. An action
   only (`selected` null, button role); `showsLabel = false` is the icon alone on a narrow line.
-- **Status form (iOS):** `SenkoChip(status: Text, systemImage:, showsLabel:, action:)`, the same look and metrics
-  (`SenkoChip.statusHeight` 30: the 16 `inline` glyph with `s14` split above and below); `showsLabel: false` is the
+- **Status form (iOS):** `SenkoChip(status: Text, systemImage:, showsLabel:, action:)`, the same look, 30 tall to
+  touch (`SenkoChip.statusHeight`), with the capsule drawn 24 in the middle (`statusDrawnHeight`: the 16 `inline`
+  glyph with `s4` above and below), so it keeps 3 off the status line's hairlines; `showsLabel: false` is the
   icon alone and the caller keeps the spoken label (Code's `code.status.server`).
 - **Not for:** exclusive choices (`SenkoSegmented`), workspace modes or status (`SenkoBadge`). **Replaces:**
   iOS `EditorChipButtonStyle` (removed); Android `FilterChip`.

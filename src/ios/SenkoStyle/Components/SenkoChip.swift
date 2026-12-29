@@ -1,7 +1,7 @@
 import SwiftUI
 
 #if DEBUG
-/// The chip's drawn outline, for tests that check it is 40 inside the 48 touch area.
+/// The chip's drawn outline, for tests that check it is 40 inside the 48 touch area (24 inside 30 in the status form).
 struct SenkoChipDrawnKey: PreferenceKey {
     static let defaultValue: Anchor<CGRect>? = nil
     static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
@@ -65,8 +65,9 @@ struct SenkoChip: View {
     }
 
     /// The status form: a compact read-out that opens its details, inside a status line that must not grow (Code's
-    /// language-server chip). A 30 capsule: the 16 `inline` glyph with 7 above and below, 8 side padding, a 4 gap and the
-    /// title in `micro` on one line, `surface` with a `line` border; tapped on its face as the line allows. An action
+    /// language-server chip). A capsule drawn 24: the 16 `inline` glyph with 4 above and below, 8 side padding, a 4 gap and the
+    /// title in `micro` on one line, `surface` with a `line` border. It is 30 to touch, the line's whole height, so the
+    /// capsule keeps 3 off the line's edges. An action
     /// only, never selected. `showsLabel: false` is the icon alone on a narrow line (the caller keeps the spoken label).
     init(status title: Text, systemImage: String, showsLabel: Bool = true, action: @escaping () -> Void) {
         self.init(title: title, icon: AnyView(Image(systemName: systemImage).senkoIcon(SenkoIconSize.inline)),
@@ -75,8 +76,10 @@ struct SenkoChip: View {
         self.showsLabel = showsLabel
     }
 
-    /// The status form's height: the inline glyph and `s14` split above and below it (30).
+    /// The status form's height, all of it to touch: the inline glyph and `s14` split above and below it (30).
     static let statusHeight = SenkoIconSize.inline + SenkoSpace.s14
+    /// The status form's capsule: the inline glyph and `s4` above and below it (24).
+    static let statusDrawnHeight = SenkoIconSize.inline + SenkoSpace.s8
 
     private init(title: Text, icon: AnyView?, isSelected: Bool, action: @escaping () -> Void) {
         self.title = title; self.icon = icon; self.isSelected = isSelected; self.action = action
@@ -98,7 +101,7 @@ struct SenkoChip: View {
             }
             .foregroundStyle(SenkoColor.ink)
             .padding(.horizontal, SenkoSpace.s8)
-            .frame(minHeight: Self.statusHeight)
+            .frame(minHeight: Self.statusDrawnHeight)
             #if targetEnvironment(macCatalyst)
             .background(hovered ? SenkoColor.raised : SenkoColor.surface, in: Capsule())
             .onHover { hovered = $0 }
@@ -106,7 +109,9 @@ struct SenkoChip: View {
             .background(SenkoColor.surface, in: Capsule())
             #endif
             .overlay(Capsule().strokeBorder(SenkoColor.line, lineWidth: SenkoBorder.regular))
-            .contentShape(Capsule())
+            .chipDrawnAnchor()
+            .padding(.vertical, (Self.statusHeight - Self.statusDrawnHeight) / 2)
+            .contentShape(Rectangle())
         }
         .buttonStyle(SenkoPressButtonStyle())
         .opacity(enabled ? 1 : SenkoOpacity.disabled)

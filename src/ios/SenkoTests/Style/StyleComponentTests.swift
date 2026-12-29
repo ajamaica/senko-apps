@@ -445,14 +445,20 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertGreaterThan(wide.width, narrow.width)
     }
 
-    /// SenkoChip's status form (Code's language-server chip): a 30 capsule that never grows the status line; the icon
-    /// alone is narrower than icon and label.
+    /// SenkoChip's status form (Code's language-server chip): 30 to touch, so it never grows the status line, with the capsule
+    /// drawn 24 in the middle of it, off the line's hairlines; the icon alone is narrower than icon and label.
     @MainActor func testChipStatusFormIsThirtyTall() {
         let full = fit(SenkoChip(status: Text(verbatim: "Python · Mac"), systemImage: "server.rack") { }.fixedSize())
         let icon = fit(SenkoChip(status: Text(verbatim: "Python · Mac"), systemImage: "server.rack", showsLabel: false) { }.fixedSize())
         XCTAssertEqual(SenkoChip.statusHeight, 30)
         XCTAssertEqual(full.height, 30, accuracy: 0.5)
         XCTAssertLessThan(icon.width, full.width)
+        for label in [true, false] {
+            let chip = SenkoChip(status: Text(verbatim: "Python · Mac"), systemImage: "server.rack", showsLabel: label) { }
+            let line = frame(of: SenkoChipDrawnKey.self, in: SenkoStageBar(.status) { chip }.frame(maxHeight: .infinity, alignment: .top))
+            XCTAssertEqual(line.height, 24, accuracy: 0.5, "the capsule")
+            XCTAssertEqual(fit(SenkoStageBar(.status) { chip }, width: 320).height, 30, accuracy: 0.5, "the line")
+        }
     }
 
     /// `senkoCard(accent:)` draws the border in ember instead of `line`, at the same size.
