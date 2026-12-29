@@ -54,7 +54,7 @@ struct CodeProjectScreen: View {
         Task {
             await shown?.close()
             await opener.close()
-            do { try await shown?.model.finishRemoval() } catch {
+            do { try await shown?.model.finishLeaving() } catch {
                 // The project is still there; its screen isn't. The alert's OK leaves.
                 workspace = nil
                 self.error = CodeFailure.message(for: error)

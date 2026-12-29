@@ -434,6 +434,9 @@ actor CodeCoordinator {
         settleName(id)
     }
 
+    /// The project's title now; nil once it is forgotten.
+    func title(_ id: CodeProjectID) -> String? { store.recent(id)?.title }
+
     /// The folder's waiting rename, unless a workspace holds the project or it has unsaved edits kept open.
     private func settleName(_ id: CodeProjectID) {
         guard store.recent(id)?.pendingName != nil, (try? closeUnheld(id)) != nil else { return }

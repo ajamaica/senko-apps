@@ -136,7 +136,7 @@ extension CodeCommands {
             rows.append(ShellMenuRow(id: "code.workspace.menu.forget", title: "Remove from recents", symbol: "xmark.circle",
                                      action: actions.forget))
         }
-        return ShellMenu(rename: { [weak self] name in Task { await self?.model.rename(name) } },
+        return ShellMenu(rename: { [weak self] name in Task { await self?.model.rename(name) } }, renamesRefused: model.renamesRefused,
                          info: { [weak self] in self?.model.shellInfo ?? [] }, projectRows: rows, delete: delete)
     }
 
@@ -220,14 +220,18 @@ extension CodeWorkspaceModel {
             try await coordinator.renameOpenProject(project.id, to: name)
             title = name
         } catch {
+            renamesRefused += 1
             self.error = CodeFailure.message(for: error)
         }
     }
 
-    /// Deletes or forgets the project, as the Project menu asked, once its workspace has closed and the screen that opened it
-    /// has given back its own hold.
-    func finishRemoval() async throws {
-        guard let removal else { return }
+    /// What waits until the workspace has closed and the screen that opened it has given back its own hold: the project is
+    /// deleted or forgotten, as the Project menu asked, or its folder has taken the name it was given. Throws when it couldn't.
+    func finishLeaving() async throws {
+        guard let removal else {
+            guard let now = await coordinator.title(project.id), now != title else { return }
+            throw await coordinator.libraryNames().contains(title) ? CodeFailure.nameTaken : CodeFailure.storage("rename failed")
+        }
         self.removal = nil
         switch removal {
         case .delete: try await coordinator.deleteProject(project.id)

@@ -20,6 +20,8 @@ struct ShellMenuSection {
 /// What one editor offers in its shell's menu. A nil or empty value leaves its tile or row out.
 struct ShellMenu {
     var rename: (String) -> Void
+    /// Counts the names the app couldn't give: at each one the open menu's field shows the document's own again.
+    var renamesRefused = 0
     var share: (() -> Void)?
     var export: [ShellMenuRow] = []
     /// Why Share or some of Export's rows are off: over Export's rows, and Share's hint.

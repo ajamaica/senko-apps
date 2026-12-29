@@ -50,8 +50,10 @@ final class CodeWorkspaceModel {
     /// Senko's chat is running a message (the Ask button's ring while the panel is away).
     private(set) var askWorking = false
     @ObservationIgnored private var askWatch: EditorAskWatch?
-    /// Delete or Remove from recents, chosen in the Project menu and done once the project is let go (`finishRemoval`).
+    /// Delete or Remove from recents, chosen in the Project menu and done once the project is let go (`finishLeaving`).
     var removal: CodeRemoval?
+    /// Counts the names the Project menu's field couldn't give: it shows the real one again.
+    var renamesRefused = 0
     /// The project's folder on this device, once it is open.
     private(set) var root: URL?
     /// How many files the project has, for the Project menu's Info (`countFiles`); nil until counted.
