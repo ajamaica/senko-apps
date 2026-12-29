@@ -30,6 +30,9 @@ struct VideosEditor: View {
     @State var sheetUp: VideoSheet?
     /// The shell's menu is out of the way of what the editor presents (`wantsToPresent`).
     @State var menuGone = false
+    /// A picker or an alert is over the editor, or on its way out (`wantedSheet`).
+    @State var othersUp = false
+    @State var host = ShellHost()
     /// Counts the times the shell's menu has gone, whose name field may have had the keys.
     @State private var menusClosed = 0
     @Environment(\.windowSize) private var windowSize

@@ -19,6 +19,17 @@ extension VideosEditor {
             }
             Color.clear.photosPicker(isPresented: $photos, selection: $photo, matching: .any(of: [.images, .videos]), preferredItemEncoding: .compatible)
         }
+        .background(ShellHostReader(host: host, form: .phone, afterPanel: ShellAfterPanel()))
+        .onChange(of: pickerOrAlert, initial: true) { _, up in
+            guard !up else {
+                othersUp = true
+                return
+            }
+            Task {
+                await host.waitUntilClear()
+                if !pickerOrAlert { othersUp = false }
+            }
+        }
         .onChange(of: photo) { _, item in if let item { photo = nil; model.importPhoto(item) } }
         // Entering wide moves what is up into the inspector: History becomes its tab, a form or the tools Properties, Media
         // and Clip their tab (History, Media and Clip close: leaving wide later never brings back a stale one). Leaving wide
@@ -97,12 +108,12 @@ extension VideosEditor {
         }
     }
     /// The sheet that is open, or waits for the shell's menu to go. A finished file's Share waits for whatever else is over
-    /// the editor, and stays once it is up.
+    /// the editor, its dismissal included (what is asked for before that is lost), and stays once it is up.
     var wantedSheet: VideoSheet? {
         if let url = model.sharing, shareUp { return .share(url) }
         if history, model.layoutMode != .wide { return .history }
         if model.formUp, model.formPlacement == .sheet { return .form }
-        if let url = model.sharing, !pickerOrAlert { return .share(url) }
+        if let url = model.sharing, !pickerOrAlert, !othersUp { return .share(url) }
         if model.openPanel == .media, model.layoutMode != .wide { return .media }
         return nil
     }
