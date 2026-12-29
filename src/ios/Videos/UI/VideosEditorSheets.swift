@@ -141,7 +141,7 @@ extension VideosEditor {
                    relink: { item, force in relinkItem = item; forceReplacement = force; importingTimeline = false; requestImport(.files) }) {
             if host == .inspector {
                 if model.selectedClip != .null {
-                    clipList.accessibilityIdentifier("videos.inspector.clip")
+                    clipList.accessibilityElement(children: .contain).accessibilityIdentifier("videos.inspector.clip")
                 } else {
                     VideoProjectSummary(model: model) { model.choose("sequence.settings") }
                 }

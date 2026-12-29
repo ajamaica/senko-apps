@@ -603,12 +603,11 @@ final class VideosUITests: XCTestCase {
         continueAfterFailure = false
         let app = launch(slow: false, extra: ["-videosUITestOpen", "title"])
         let any = app.descendants(matching: .any)
+        XCTAssertTrue(any["videos.panel.title.text"].waitForExistence(timeout: 30), "the Title panel opens on the fixture's title")
+        for id in ["font", "style", "size"] { reveal(any["videos.panel.title.\(id)"], in: app) }
         let color = any["videos.panel.title.color"]
-        XCTAssertTrue(color.waitForExistence(timeout: 30), "the Title panel opens on the fixture's title")
-        for id in ["text", "font", "style", "size", "align", "background", "duration"] {
-            XCTAssertTrue(any["videos.panel.title.\(id)"].exists, id)
-        }
         let white = color.buttons["White"], black = color.buttons["Black"]
+        reveal(black, in: app)
         XCTAssertTrue(white.isSelected, "the title starts white")
         RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         snap(app, "v3-title-panel")
@@ -622,12 +621,15 @@ final class VideosUITests: XCTestCase {
         XCTAssertTrue(waitFor(10) { !color.exists }, "the panel closes")
         app.buttons["videos.tool.clip"].tap()
         let row = app.buttons["videos.clip.title"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        XCTAssertTrue(any["videos.panel.clip"].waitForExistence(timeout: 10), "the clip's panel")
+        reveal(row, in: app)
         row.tap()
-        XCTAssertTrue(color.waitForExistence(timeout: 10))
+        XCTAssertTrue(any["videos.panel.title.text"].waitForExistence(timeout: 10))
+        reveal(black, in: app)
         XCTAssertTrue(waitFor(5) { black.isSelected && !white.isSelected }, "the engine's fill is black")
         app.buttons["videos.undo"].tap()
         XCTAssertTrue(waitFor(10) { redo.isEnabled && white.isSelected && !black.isSelected }, "one Undo restores white")
+        for id in ["align", "background", "duration"] { reveal(any["videos.panel.title.\(id)"], in: app) }
     }
 
     // MARK: Timeline (V3 task 10)
