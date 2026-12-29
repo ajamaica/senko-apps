@@ -295,7 +295,6 @@ struct CodeRunTab: View {
     private func runAgain() { run.runAgain() }
 }
 
-/// What the editor sheet edits.
 /// Run's stage bar on phones: Add command and Open Terminal, labelled where they fit. Nothing here runs a command.
 struct CodeRunBar: View {
     let run: CodeRunController
@@ -340,6 +339,7 @@ struct CodeRunActions: View {
     }
 }
 
+/// What the editor sheet edits.
 enum CodeRunEditing: Identifiable {
     case new(CodeRunCommand, needsEdit: Bool)
     case edit(CodeRunCommand)

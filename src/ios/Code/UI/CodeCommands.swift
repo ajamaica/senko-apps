@@ -117,9 +117,9 @@ final class CodeCommands {
     func perform(key: UIKeyCommand) {
         switch key.propertyList as? String {
         case CodeKeyCommands.escape:
-            // A list, the signature banner or the Info card closes first; then find, then Search.
+            // A list, the signature banner or the Info card closes first; then find, where the editor shows it; then Search.
             if model.dismissPopups() { return }
-            if find.isOpen { find.close() } else if search.shown { search.hide(); reclaimKeys() }
+            if find.isOpen, editorShows { find.close() } else if search.shown { search.hide(); reclaimKeys() }
             return
         case CodeKeyCommands.listUp:
             return model.moveSelection(by: -1)

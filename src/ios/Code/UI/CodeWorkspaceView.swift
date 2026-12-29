@@ -33,7 +33,7 @@ struct CodeWorkspaceView: View {
     @State private var posture: HingePosture = .unavailable
     /// The software keyboard is up (a hardware keyboard's bar alone doesn't count).
     @State private var keyboardUp = false
-    /// Any keyboard's frame in the window, a hardware one's bar included.
+    /// Phones: any keyboard's frame in the window, a hardware one's bar included.
     @State private var keyboardFrame: CGRect?
     /// Wide panes: how far the content keeps up from the bottom for that keyboard (`CodeLayout.keyboardInset`), in whole
     /// points so the keyboard's own small frame changes don't lay the workspace out again.
@@ -78,6 +78,7 @@ struct CodeWorkspaceView: View {
         // Read here, in the view itself, so the screen comes back for them.
         let stage = commands.stage
         let searching = commands.search.shown
+        let editing = commands.editorShows
         return placed
         .background {
             // The window's own bounds (not the content's, which the Duo's rail, the bars and the keyboard cut into).
@@ -109,6 +110,8 @@ struct CodeWorkspaceView: View {
             // A shell may have made or removed files since the list was read: Files shows the folder as it is now.
             if stage == .files { Task { await model.foregrounded() } }
         }
+        // The editor's lists and cards go with it: left open unseen, one would take the next Escape.
+        .onChange(of: editing) { _, editing in if !editing { model.dismissPopups() } }
         .onChange(of: model.phoneTab) { commands.reclaimKeys() }
         // A finished run usually leaves files behind (a build, a migration): the tree and the open tabs follow.
         .onChange(of: model.run?.state.isActive) { _, active in
@@ -116,11 +119,12 @@ struct CodeWorkspaceView: View {
         }
         .onChange(of: searching) { commands.reclaimKeys() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-            keyboardFrame = Self.windowFrame(note, in: windowRef.window)
+            let frame = model.layout == .phone ? Self.windowFrame(note, in: windowRef.window) : nil
+            if keyboardFrame != frame { keyboardFrame = frame }
             keyboard(softwareKeyboard(note))
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            keyboardFrame = nil
+            if keyboardFrame != nil { keyboardFrame = nil }
             keyboard(nil)
         }
         .onChange(of: scenePhase) { _, phase in
