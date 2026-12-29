@@ -1958,7 +1958,8 @@ An app on the shell may not draw navigation bar items, `sideRailActions`, a bott
 Context menus on a selection and keyboard shortcuts stay.
 
 The shell has no slot of its own for Ask Senko. Photos and Videos draw their panel over or beside the shell and report
-that it is open. Code passes its Senko panel in the `stage` slot on phones and Duo folded, with the stage bar and
+that it is open. Code lays its Senko panel over the `stage` slot on phones and Duo folded, from outside the shell (which
+draws none of its zones under the side rail, where the panel has its model and Minimize), with the stage bar and
 context bar left out (the strip stays, no mode is selected, and choosing a mode closes it), and in the `inspector` slot
 on wide, or in the `stage` slot as on phones when the column does not fit (see [Ask Senko](#ask-senko)).
 

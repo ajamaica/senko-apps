@@ -419,7 +419,8 @@ private struct EditorChatPanelBody: View {
             composer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(SenkoColor.paper)
+        // Beside the rail its own box only: spread under it, the paper would cover the container's buttons there.
+        .background(SenkoColor.paper, ignoresSafeAreaEdges: railActions ? [] : .all)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(id(.panel))
         .sideRailActions(railActions, topInset: railTopInset) {

@@ -9,9 +9,6 @@ import SwiftUI
 struct CodePhoneStage: View {
     let commands: CodeCommands
     let hardwareKeyboard: Bool
-    /// The keyboard's frame in the window; nil: none.
-    let keyboard: CGRect?
-    let sideRail: Bool?
     let openMatch: (CodeSearchMatch) -> Void
     let openTerminal: () -> Void
 
@@ -36,10 +33,7 @@ struct CodePhoneStage: View {
         switch stage {
         case .code: EmptyView()
         case .senko:
-            // The shell keeps still under an open panel's keyboard, so the panel makes its own room for it.
-            GeometryReader { proxy in
-                senko.padding(.bottom, EditorChatKeyboard.overlap(keyboard: keyboard, container: proxy.frame(in: .global)))
-            }
+            SenkoColor.paper.anchorPreference(key: CodeSenkoPlace.self, value: .bounds) { $0 }
         case .search:
             CodeSearchPane(search: commands.search, commands: commands, open: openMatch, close: commands.closeSearch)
         case .replacePreview:
@@ -56,12 +50,52 @@ struct CodePhoneStage: View {
             }
         }
     }
+}
 
-    @ViewBuilder private var senko: some View {
-        if let senko = model.senko {
+/// Where the stage leaves room for Senko's panel.
+struct CodeSenkoPlace: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+/// Senko's panel over the phone's stage. It lies over the shell, not in the stage: the shell draws nothing of its zones under
+/// the Duo's side rail, and the panel has its model and Minimize there.
+struct CodePhoneSenko: View {
+    let commands: CodeCommands
+    /// The keyboard's frame in the window; nil: none.
+    let keyboard: CGRect?
+    let sideRail: Bool?
+    let place: Anchor<CGRect>
+
+    @State private var onRail = WindowMetrics.hasSideRail()
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        GeometryReader { shell in
+            let stage = shell[place]
+            // The shell keeps still under an open panel's keyboard, so the panel makes its own room for it.
+            GeometryReader { proxy in
+                panel.padding(.bottom, EditorChatKeyboard.overlap(keyboard: keyboard, container: proxy.frame(in: .global)))
+            }
+            // The shell's hairline beside the rail is under the panel's paper: it goes on over it.
+            .overlay(alignment: screenRightAlignment(in: direction)) {
+                if sideRail ?? onRail {
+                    Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular)
+                        .accessibilityHidden(true).allowsHitTesting(false)
+                }
+            }
+            .frame(height: stage.height)
+            .padding(.top, stage.minY)
+        }
+        .ignoresSafeArea(.keyboard)
+        .tracksSideRail($onRail)
+    }
+
+    @ViewBuilder private var panel: some View {
+        if let senko = commands.model.senko {
             CodeSenkoView(host: senko, minimize: { commands.toggleSenko() }, sideRail: sideRail)
         } else {
-            CodeSenkoLoading(loading: model.loading)
+            CodeSenkoLoading(loading: commands.model.loading)
         }
     }
 }

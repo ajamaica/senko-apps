@@ -304,6 +304,51 @@ final class CodeShellTests: XCTestCase {
         }
     }
 
+    /// Folded, Senko's model and Minimize are on the rail between ✕ and Undo: drawn there, not only in the accessibility tree
+    /// (the shell draws none of its zones under the rail).
+    func testSenkoHasItsButtonsOnTheRail() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Minimize", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.senkoOpen = true
+        let window = hosted(model, rail: true)
+        try await wait(for: "code.senko.minimize", in: window)
+        hosting.settle(window)
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        // The workspace's own circles stay drawn there too: the panel's paper keeps to its box.
+        let circles = ["code.workspace.close", "code.senko.model", "code.senko.minimize", "code.workspace.undo"]
+        var last: CGRect?
+        for id in circles {
+            let place = try frame(id, in: window)
+            XCTAssertGreaterThanOrEqual(place.minX, Self.folded.width - UIEdgeInsets.duoFolded.right - 0.5, id)
+            XCTAssertGreaterThan(try inks(image, in: place), 1, "\(id) is drawn")
+            if let last { XCTAssertGreaterThanOrEqual(place.minY, last.maxY - 0.5, "\(id) is under the one before") }
+            last = place
+        }
+        let panel = try frame("code.senko.panel", in: window), strip = try frame("code.tab.files", in: window)
+        XCTAssertLessThanOrEqual(panel.maxY, strip.minY + 0.5, "the strip stays under the panel")
+        let edge = Self.folded.width - UIEdgeInsets.duoFolded.right
+        XCTAssertGreaterThan(try inks(image, in: CGRect(x: edge - 2, y: panel.midY, width: 4, height: 1)), 1, "the hairline beside the rail")
+
+        try tap("code.senko.minimize", in: window)
+        XCTAssertFalse(model.senkoOpen)
+        try await wait(for: "code.senko.panel", gone: true, in: window)
+    }
+
+    /// How many colours are in `rect` of `image`: one where nothing is drawn.
+    private func inks(_ image: UIImage, in rect: CGRect) throws -> Int {
+        let area = rect.applying(CGAffineTransform(scaleX: image.scale, y: image.scale)).integral
+        let part = try XCTUnwrap(image.cgImage?.cropping(to: area))
+        var data = [UInt32](repeating: 0, count: part.width * part.height)
+        data.withUnsafeMutableBytes { bytes in
+            CGContext(data: bytes.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8,
+                      bytesPerRow: part.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+        }
+        return Set(data).count
+    }
+
     private func isSelected(_ id: String, in window: UIWindow) -> Bool {
         hosting.element(id, in: window)?.accessibilityTraits.contains(.selected) ?? false
     }

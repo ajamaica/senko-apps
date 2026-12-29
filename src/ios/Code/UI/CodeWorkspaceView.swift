@@ -57,6 +57,9 @@ struct CodeWorkspaceView: View {
     private var placed: some View {
         let wide = model.layout == .wide
         return shell
+            .overlayPreferenceValue(CodeSenkoPlace.self) { place in
+                if let place { CodePhoneSenko(commands: commands, keyboard: keyboardFrame, sideRail: sideRailOverride, place: place) }
+            }
             // On a book fold the phone layout keeps to the side before it.
             .frame(width: phoneWidth)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -243,8 +246,8 @@ struct CodeWorkspaceView: View {
                     CodeWidePanes(model: model, commands: commands, hardwareKeyboard: hardwareKeyboard.attached, fold: fold,
                                   openMatch: openMatch, openTerminal: { terminal = true }, closeSearch: commands.closeSearch)
                 } else {
-                    CodePhoneStage(commands: commands, hardwareKeyboard: hardwareKeyboard.attached, keyboard: keyboardFrame,
-                                   sideRail: sideRailOverride, openMatch: openMatch, openTerminal: { terminal = true })
+                    CodePhoneStage(commands: commands, hardwareKeyboard: hardwareKeyboard.attached,
+                                   openMatch: openMatch, openTerminal: { terminal = true })
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
