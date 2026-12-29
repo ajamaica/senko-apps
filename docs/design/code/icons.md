@@ -122,7 +122,7 @@ Rules that apply to every row:
 | New folder | `folder.badge.plus` | `CreateNewFolder` | `code.files.newFolder` |
 | Row menu | n/a | n/a | `code.files.menu` |
 | Row menu › Rename | `pencil` | `Edit` | `code.files.rename` |
-| Row menu › Move | `folder` + arrow: `folder.badge.arrow.forward` † | `DriveFileMove` | `code.files.move` |
+| Row menu › Move | `folder` + arrow: `arrow.forward.folder` | `DriveFileMove` | `code.files.move` |
 | Row menu › Delete (asks) | `trash` | `Delete` | `code.files.delete` |
 | Hide files (wide) | `sidebar.left` | `ViewSidebar` | `code.files.collapse` |
 | Show files (wide, collapsed strip) | `sidebar.left` | `ViewSidebar` | `code.files.expand` |
@@ -238,10 +238,10 @@ Controls Tasks 9 to 11 added that the tables above didn't list.
 | Unsaved changes on close › Save my version / Discard / Cancel | `checkmark` / `trash` / `xmark` | `Check` / `Delete` / `Close` | `code.editor.unsaved.save`, `.discard`, `.cancel` |
 | Restore notice (tabs that couldn't be opened again) › Dismiss | `exclamationmark.triangle` › `xmark` | `WarningAmber` › `Close` | `code.workspace.restoreNotice`, `code.workspace.restoreNotice.dismiss` |
 | Row menu › New file / New folder | `doc.badge.plus` / `folder.badge.plus` | `AutoMirrored.Outlined.NoteAdd` / `CreateNewFolder` | `code.files.menu.newFile`, `code.files.menu.newFolder` |
-| Row swipe › Rename / Move / Delete (toward the start; closed, out of the accessibility tree) | `pencil` / `folder.badge.arrow.forward` / `trash` | `Edit` / `AutoMirrored.Outlined.DriveFileMove` / `Delete` | `code.files.swipe.rename`, `.move`, `.delete` |
+| Row swipe › Rename / Move / Delete (toward the start; closed, out of the accessibility tree) | `pencil` / `arrow.forward.folder` / `trash` | `Edit` / `AutoMirrored.Outlined.DriveFileMove` / `Delete` | `code.files.swipe.rename`, `.move`, `.delete` |
 | Name sheet: field, Create / Rename, Cancel | `doc.badge.plus`, `folder.badge.plus` or `pencil`; `xmark` | `Check`; `Close` | `code.files.name`, `code.files.name.confirm`, `code.files.name.cancel` |
 | Delete (asks) › Delete / Cancel | `trash` / `xmark` | `Delete` / `Close` | `code.files.delete.confirm`, `code.files.delete.cancel` |
-| Move sheet: Up one folder, a folder, Move here | `chevron.left`, `folder`, `folder.badge.arrow.forward` | `AutoMirrored.Outlined.ArrowBack`, `Folder`, `AutoMirrored.Outlined.DriveFileMove` | `code.move.up`, `code.move.folder.<path>`, `code.move.here` |
+| Move sheet: Up one folder, a folder, Move here | `chevron.left`, `folder`, `arrow.forward.folder` | `AutoMirrored.Outlined.ArrowBack`, `Folder`, `AutoMirrored.Outlined.DriveFileMove` | `code.move.up`, `code.move.folder.<path>`, `code.move.here` |
 | Files empty state | `folder` | `Folder` | `code.files.empty` |
 | Editor empty / loading | `doc.text` | n/a | `code.editor.empty`, `code.editor.loading` |
 | Replace preview truncated notice | `exclamationmark.triangle` | `WarningAmber` | `code.replace.truncated` |
