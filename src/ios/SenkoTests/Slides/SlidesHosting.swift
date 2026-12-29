@@ -20,22 +20,31 @@ final class SlidesHosting {
 
     /// Waits (up to 10 s) for the test host's active window scene, preferring the key window's, as SheetsRibbonTests does.
     func waitForScene() async throws {
-        // UIKit loads its accessibility support a moment after the first `init` of a run asks for it; a view made sooner never
-        // gets its identifier.
-        if !Self.awake {
-            try await Task.sleep(for: .seconds(1))
-            Self.awake = true
-        }
         for attempt in 0..<100 {
             let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
             scene = scenes.first { $0.activationState == .foregroundActive && $0.windows.contains(where: \.isKeyWindow) }
                 ?? scenes.first { $0.activationState == .foregroundActive }
                 // A system alert or a simulator that isn't drawing leaves the scene inactive; windows still host there.
                 ?? (attempt >= 20 ? scenes.first { $0.activationState == .foregroundInactive } : nil)
-            if scene != nil { return }
+            if let scene { return await Self.waitForIdentifiers(in: scene) }
             try await Task.sleep(for: .milliseconds(100))
         }
         _ = try XCTUnwrap(scene, "the test host's window scene connects")
+    }
+
+    /// UIKit loads its accessibility support a moment after the first `init` of a run asks for it, and a view made sooner
+    /// never gets its identifier: tries new ones until one has it (up to 5 s).
+    private static func waitForIdentifiers(in scene: UIWindowScene) async {
+        for _ in 0..<50 where !awake {
+            let window = UIWindow(windowScene: scene)
+            window.rootViewController = UIHostingController(rootView: TextField("", text: .constant("")).accessibilityIdentifier("hosting.awake"))
+            window.isHidden = false
+            window.layoutIfNeeded()
+            try? await Task.sleep(for: .milliseconds(100))
+            func named(_ view: UIView) -> Bool { identifier(view) == "hosting.awake" || view.subviews.contains(where: named) }
+            awake = named(window)
+            window.isHidden = true
+        }
     }
 
     private var restoreAccessibility: (() -> Void)?

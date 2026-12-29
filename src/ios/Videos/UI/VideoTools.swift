@@ -368,7 +368,7 @@ private struct VideoEffectControls: View {
         VideoFormScaffold(canApply: !changed.isEmpty, changed: !changed.isEmpty, apply: apply) {
             if instances.isEmpty {
                 SenkoSectionEmpty("No effects on this clip", systemImage: "camera.filters", message: "Add an effect, then adjust its settings here.") {
-                    Button { model.selectedCommand = model.commands.first { $0.id == "effects.apply" } } label: {
+                    Button { model.openForm("effects.apply") } label: {
                         Label("Add effect", systemImage: "camera.filters")
                     }.buttonStyle(.senko(.primary, fullWidth: false)).fixedSize()
                 }.listRowBackground(Color.clear)
@@ -512,7 +512,7 @@ private struct VideoMaskForm: View {
                 }
             } else if masks.isEmpty {
                 SenkoSectionEmpty("No masks on this clip", systemImage: "circle.dashed", message: "Create a mask to limit an effect to part of the frame.") {
-                    Button { model.selectedCommand = model.commands.first { $0.id == "masks.add" } } label: {
+                    Button { model.openForm("masks.add") } label: {
                         Label("Create mask", systemImage: "plus")
                     }.buttonStyle(.senko(.primary, fullWidth: false)).fixedSize()
                 }.listRowBackground(Color.clear)
@@ -588,9 +588,7 @@ private struct VideoMaskForm: View {
                 })])
             }
             // Then Mask controls on the new mask (the engine selects it), drawn on the preview to shape it there.
-            model.runEdit("masks.add", params, onSuccess: {
-                if let controls = model.commands.first(where: { $0.id == "masks.set" }) { model.selectedCommand = controls } else { dismiss() }
-            })
+            model.runEdit("masks.add", params, onSuccess: { model.openForm("masks.set") })
         } else {
             var params: [String: VideoJSON] = ["clip": clip["clip"], "effect": mask["effect"], "mask": mask["mask"],
                                                "inverted": .bool(inverted), "mode": .string(mode), "feather": .number(feather),

@@ -82,8 +82,9 @@ Rename: Android kit `EditorRenameDialog` (`Close`, `Check`), with `videos.rename
 
 Wide windows: the tool column on the left (60 pt/dp, 52 pt/dp tiles; the active tool on a raised tile with an ember tint)
 has no Media tool (the inspector's Media tab replaces it), and Clip selects the
-inspector's Properties tab. While a form is open the strip, the rail, the tool column and the media list are disabled
-(not only untouchable), so VoiceOver cannot activate them.
+inspector's Properties tab. On iOS the strip, the rail and the tool column are disabled while closing the open form
+would lose a change, and the media list while any form is open; on Android all of them while any form is open. Disabled,
+not only untouchable, so VoiceOver cannot activate them.
 
 ### Wide inspector (V4, `videos.inspector`, 320 pt beside the monitor)
 
@@ -161,7 +162,7 @@ scans `src/ios/Videos/UI/*.swift` and fails on any other text-only button.
 | Action | SF Symbol | Where |
 |---|---|---|
 | Apply | `checkmark` | every command form: iOS the panel header, `studio.panel.apply`; Android at the bottom, `videos.panel.apply` |
-| Create | `plus` | Color clip, Title, Create mask, New video |
+| Create | `plus` | New video; Android also Color clip, Title and Create mask, whose iOS forms have the header's Apply |
 | Cancel / close a panel | iOS `xmark` (panel header), `chevron.down` (Media, New video); `xmark` (eyedropper prompt, transfer banner) | `studio.panel.cancel`, `studio.panel.close`, `videos.panel.close`, `videos.preview.sampling.cancel` |
 | Done | `checkmark` | editor header |
 | Fit timeline | `arrow.up.left.and.arrow.down.right` | timeline toolbar (icon only) |
