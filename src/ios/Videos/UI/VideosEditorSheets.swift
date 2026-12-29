@@ -41,7 +41,7 @@ extension VideosEditor {
             history = false; model.openPanel = nil
         }
         // A number still being typed in the Clip list is the clip's it was typed for.
-        .onChange(of: model.selectedClip["clip"]) { model.drafts.finishTyping(VideoFormDrafts.clip) }
+        .onChange(of: model.selectedClip["clip"]) { model.drafts.endTyping(VideoFormDrafts.clip) }
         #if DEBUG
         // `-videosUITestOpen media|clip|history|ask`: that panel, History or Ask Senko's panel (screenshots; tabletop on the Duo's outer display
         // folds ⋯ into the system column).

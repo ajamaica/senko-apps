@@ -266,6 +266,8 @@ private struct VideoRawForm: View {
 /// clip editing its start (clip and track kept), then Insert and Move linked clips.
 private struct VideoClipTimingForm: View {
     @Environment(\.videoFormClose) private var dismiss
+    @Environment(\.videoFormDrafts) private var drafts
+    @Environment(\.videoFormDraftSession) private var session
     let command: VideoCommand
     let model: VideosModel
     @VideoFormDraft private var starts: [Int64: Int64]
@@ -302,6 +304,7 @@ private struct VideoClipTimingForm: View {
                                            frames: Binding(get: { starts[key] ?? clip["startFrame"].int }, set: { starts[key] = $0 }),
                                            range: 0...limit, fps: model.nominalFPS, playhead: model.frame,
                                            id: clips.count == 1 ? "videos.form.timeline.move.moves" : "videos.form.timeline.move.moves.\(key)")
+                            .environment(\.videoFormOwner, "\(key)")
                     }
                 } header: { if clips.count == 1, let clip = clips.first { Text(verbatim: clip.mediaName).textCase(nil) } }
                 Section {
@@ -321,6 +324,8 @@ private struct VideoClipTimingForm: View {
                 } footer: { Text("Positive values move the edge later; negative values move it earlier.") }
             }
         }
+        // A start being typed is one of the values kept for each clip.
+        .onChange(of: clips.map { $0["clip"] }) { _, _ in drafts?.endTyping(session) }
     }
     private func options(_ param: String) -> [VideoMenuOption] {
         (labels?.params[param]?.choiceList ?? []).map { VideoMenuOption($0.value, videoKey($0.label)) }
@@ -362,6 +367,8 @@ private struct VideoEffectControls: View {
     @VideoFormDraft("effectControls.source") private var source: [VideoJSON] = []
     /// Loaded once per open form: the same form shown again after a layout change keeps its edits.
     @VideoFormDraft("effectControls.started") private var started = false
+    /// Counts the loads: what is typed is for the effect loaded last (`videoFormOwner`).
+    @VideoFormDraft("effectControls.loads") private var loads = 0
     /// The points with a crosshair (their sliders wait in Exact values). Motion's Position (the clip box's) and offsets
     /// stay in the main list.
     private var pointInfos: [VideoJSON] { infos.filter { VideosModel.isPreviewPoint($0, effect: instance["effect"].text) } }
@@ -396,6 +403,7 @@ private struct VideoEffectControls: View {
                 }
             }
         }
+        .environment(\.videoFormOwner, "\(index).\(loads)")
         // The effect added last (not a built-in one such as Motion): the one just applied is the one to adjust.
         .onAppear {
             guard !started else { reload(); return }
@@ -432,7 +440,10 @@ private struct VideoEffectControls: View {
         guard source.count >= upTo, now.prefix(upTo) == source.prefix(upTo) else { return false }
         return now.count >= source.count || !source.dropFirst(upTo).contains(source[upTo - 1])
     }
+    /// The values of the effect at `index`, in place of those of another and of what is being typed for it.
     private func load() {
+        drafts?.endTyping(session, keeping: false)
+        loads += 1
         source = sourceNow
         var loaded: [String: VideoJSON] = [:]
         for info in infos { loaded[info["id"].text] = stored(info) }
@@ -443,10 +454,7 @@ private struct VideoEffectControls: View {
     /// what is typed with them. Else each parameter it changed takes the new value (an unsaved edit of it is
     /// replaced); the others keep their edits.
     private func reload() {
-        guard sameSource else {
-            drafts?.dropTyping(session)
-            return start()
-        }
+        guard sameSource else { return start() }
         source = sourceNow
         for info in infos {
             let param = info["id"].text, now = stored(info)
@@ -475,6 +483,8 @@ private struct VideoEffectControls: View {
 /// feather, opacity and expansion, with the mask drawn on the paused preview (drag a vertex, a tangent or the inside).
 private struct VideoMaskForm: View {
     @Environment(\.videoFormClose) private var dismiss
+    @Environment(\.videoFormDrafts) private var drafts
+    @Environment(\.videoFormDraftSession) private var session
     let model: VideosModel
     let creating: Bool
     @VideoFormDraft("mask.selection") private var selection = ""
@@ -570,12 +580,11 @@ private struct VideoMaskForm: View {
                 return
             }
             started = true
-            let box = Self.box(in: bounds)
-            centerX = box[0]; centerY = box[1]; width = box[2]; height = box[3]
-            // The engine's selected mask (the one just created), else the first.
-            selection = (masks.first { $0["selected"].flag } ?? masks.first).map(key) ?? ""; load()
+            start()
         }
         .onChange(of: selection) { _, _ in load() }
+        .onChange(of: model.selectedClip["clip"]) { _, _ in start() }
+        .environment(\.videoFormOwner, "\(model.selectedClip["clip"].int).\(selection)")
         // The mask leaves the preview when the form closes (VideosModel.formChanged).
     }
     private func options(_ param: String) -> [VideoMenuOption] {
@@ -586,7 +595,16 @@ private struct VideoMaskForm: View {
         return VideoSliderControl(title: label?.label ?? LocalizedStringKey(param), value: value, range: (label?.min ?? 0)...(label?.max ?? 100),
                                   step: label?.step, unit: label?.unit, id: "videos.form.masks.set.\(param)")
     }
+    private func start() {
+        let box = Self.box(in: bounds)
+        centerX = box[0]; centerY = box[1]; width = box[2]; height = box[3]
+        // The engine's selected mask (the one just created), else the first.
+        selection = (masks.first { $0["selected"].flag } ?? masks.first).map(key) ?? ""
+        load()
+    }
+    /// The picked mask's values, in place of another's and of what is being typed for it.
     private func load() {
+        drafts?.endTyping(session, keeping: false)
         guard mask != .null else { return }
         if !creating { model.showMaskOnPreview(clip: mask["clip"].int, effect: Int(mask["effect"].int), mask: Int(mask["mask"].int)) }
         name = VideoDefaultNames.mask(mask["name"].text); inverted = mask["inverted"].flag; mode = mask["mode"].text.lowercased()
@@ -642,6 +660,8 @@ enum VideoDefaultNames {
 /// (Mix or a submix other than this one; the Mix strip has none).
 private struct VideoMixerForm: View {
     @Environment(\.videoFormClose) private var dismiss
+    @Environment(\.videoFormDrafts) private var drafts
+    @Environment(\.videoFormDraftSession) private var session
     let model: VideosModel
     @VideoFormDraft("mixer.strip") private var strip = ""
     @VideoFormDraft("mixer.volume") private var volume = 0.0
@@ -683,6 +703,7 @@ private struct VideoMixerForm: View {
         }
         .onAppear { if !started { started = true; strip = strips.first?["ref"].text ?? ""; load() } }
         .onChange(of: strip) { _, _ in load() }
+        .environment(\.videoFormOwner, strip)
     }
     private func slider(_ param: String, _ value: Binding<Double>) -> some View {
         let label = labels?.params[param]
@@ -690,6 +711,7 @@ private struct VideoMixerForm: View {
                                   step: label?.step, unit: label?.unit, id: "videos.form.mixer.setStrip.\(param)")
     }
     private func load() {
+        drafts?.endTyping(session, keeping: false)
         volume = selected["volumeDb"].double; pan = selected["pan"].double; muted = selected["muted"].flag; solo = selected["solo"].flag
         output = selected["output"].text.isEmpty ? "Mix" : selected["output"].text; mode = selected["mode"].text.isEmpty ? "Read" : selected["mode"].text
         loaded = current

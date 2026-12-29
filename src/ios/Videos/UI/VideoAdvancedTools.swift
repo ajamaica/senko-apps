@@ -216,6 +216,8 @@ struct VideoKeyframePanel: View {
     @VideoFormDraft("page.keyframes.component") private var component = 0
     private var effects: [VideoJSON] { model.selectedClip["effects"].array }
     private var effect: VideoJSON { effects.indices.contains(effectIndex) ? effects[effectIndex] : .null }
+    /// What the values being edited are for (`videoFormOwner`).
+    private var owner: String { "\(model.selectedClip["clip"].int).\(effectIndex).\(parameter).\(selectedTime ?? -1)" }
     private var parameters: [String] { effect["params"].object.keys.sorted() }
     private var points: [VideoJSON] { effect["params"][parameter]["points"].array }
     /// The chosen keyframe's values differ from the project's.
@@ -271,13 +273,16 @@ struct VideoKeyframePanel: View {
                     .accessibilityIdentifier("videos.tools.keyframes.key.\(key["time"].int / model.ticksPerFrame)")
                 }
                 if let selectedTime {
-                    VideoTimecodeField(title: "Source frame", frames: $frame, range: 0...Int64.max / max(1, model.ticksPerFrame), fps: model.nominalFPS,
-                                       id: "videos.tools.keyframes.frame")
-                    VideoEffectParamRow(info: info, value: $value, frame: model.frameSize, source: model.sourceSize, model: model, id: "videos.tools.keyframes.value",
-                                        effect: effects.indices.contains(effectIndex) ? effects[effectIndex]["effect"].text : "")
+                    Group {
+                        VideoTimecodeField(title: "Source frame", frames: $frame, range: 0...Int64.max / max(1, model.ticksPerFrame), fps: model.nominalFPS,
+                                           id: "videos.tools.keyframes.frame")
+                        VideoEffectParamRow(info: info, value: $value, frame: model.frameSize, source: model.sourceSize, model: model, id: "videos.tools.keyframes.value",
+                                            effect: effects.indices.contains(effectIndex) ? effects[effectIndex]["effect"].text : "")
+                    }.environment(\.videoFormOwner, owner)
                     VideoMenuRow(title: "Interpolation", options: Self.interpolations.map { VideoMenuOption($0, videoControlLabel($0)) },
                                  selection: $interpolation, id: "videos.tools.keyframes.interpolation", symbol: "point.topleft.down.curvedto.point.bottomright.up")
                     Button("Apply value and interpolation", systemImage: "checkmark") {
+                        guard model.takeTyping(session) else { return }
                         var next = value
                         if info["type"].text == "color" { next = .string(VideoColor.hex(VideoColor.color(rgba: value.array))) }
                         model.editKeyframe(base: base, time: selectedTime, frame: frame, value: next, interpolation: interpolation); self.selectedTime = nil
@@ -290,6 +295,8 @@ struct VideoKeyframePanel: View {
         }.listRowBackground(SenkoColor.surface) }.videoSheetPage()
             // The keyframe's own Apply is in the page: a change of its values waits for it.
             .onChange(of: edited, initial: true) { _, edited in drafts?.report(session, VideoFormState(changed: edited)) }
+            // Another keyframe, or none: its values take the place of the last one's, and of what is being typed for it.
+            .onChange(of: owner) { _, _ in drafts?.endTyping(session, keeping: false) }
             .onAppear { if !parameters.contains(parameter) { parameter = parameters.first ?? "" } }.onChange(of: effectIndex) { _, _ in parameter = parameters.first ?? ""; selectedTime = nil }.onChange(of: parameter) { _, _ in selectedTime = nil; component = 0 }
             .task(id: "\(model.selectedClip["clip"].int):\(effectIndex):\(parameter):\(model.snapshot["revision"].int)") { curve = (try? await model.keyframeCurve(base)) ?? .null }
     }

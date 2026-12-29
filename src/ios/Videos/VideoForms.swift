@@ -71,7 +71,10 @@ final class VideoFormDrafts {
     @ObservationIgnored private var shown: [String: Set<UUID>] = [:]
 
     private static let typingMark = "/typing."
-    static func typingKey(_ session: String, _ field: String) -> String { session + typingMark + field }
+    /// `owner`: what the value belongs to, where that can change under the field (`videoFormOwner`).
+    static func typingKey(_ session: String, _ field: String, owner: String = "") -> String {
+        session + typingMark + (owner.isEmpty ? field : "\(field)#\(owner)")
+    }
     private func countTyping() {
         let now = Set(typing.keys.compactMap { key in key.range(of: Self.typingMark).map { String(key[..<$0.lowerBound]) } })
         if now != typingSessions { typingSessions = now }
@@ -91,7 +94,7 @@ final class VideoFormDrafts {
         countTyping()
     }
     /// Commits what is being typed in `session`, as leaving its field does. Returns the field whose text isn't a value, which
-    /// keeps it.
+    /// keeps it (Apply points at it).
     func commitTyping(_ session: String) -> String? {
         var wrong: String?
         for key in typing.keys.sorted() where key.hasPrefix(session + Self.typingMark) {
@@ -99,20 +102,23 @@ final class VideoFormDrafts {
         }
         return wrong
     }
-    /// `commitTyping`, and text that isn't a value is dropped. True when there was any text.
-    @discardableResult func finishTyping(_ session: String) -> Bool {
+    /// Ends what is being typed in `session`, before what it was typed for changes or its field goes. Only a fold, a rotation
+    /// and an alert take a field away without this, and it goes on after them. The text goes where it was typed for: a tool that
+    /// writes at once writes it, a form takes it among its changes, and text that isn't a value is dropped. `keeping` false: the
+    /// form drops its changes too, for another item. True when there was any text.
+    @discardableResult func endTyping(_ session: String, keeping: Bool = true) -> Bool {
         guard isTyping(session) else { return false }
-        if commitTyping(session) != nil { dropTyping(session) }
-        return true
-    }
-    func dropTyping(_ session: String) {
+        if keeping { _ = commitTyping(session) }
         for key in typing.keys where key.hasPrefix(session + Self.typingMark) { setTyping(key, nil as String?) }
+        return true
     }
 
     /// The field a form scrolls to and gives the keyboard; `turn` tells two requests apart.
     struct Wanted: Equatable {
         let key: String
         let turn: Int
+        /// The field's row, which stays while its owner changes (`typingKey` without one).
+        var row: String { String(key.prefix { $0 != "#" }) }
     }
     private(set) var wanted: Wanted?
     func want(_ key: String) { wanted = Wanted(key: key, turn: (wanted?.turn ?? 0) + 1) }
@@ -229,7 +235,7 @@ extension VideosModel {
     /// open by now.
     func closeForm(_ session: String) {
         guard formSession == session else { return }
-        drafts.dropTyping(session)
+        drafts.endTyping(session, keeping: false)
         closeForm()
     }
     private func closeForm() {
@@ -265,8 +271,12 @@ extension VideosModel {
     /// Writes what is still being typed in the tools that write at once, but for the one that stays open. True when there was
     /// any.
     @discardableResult func finishTyping() -> Bool {
-        Self.writesAtOnce.filter { $0 != selectedCommand?.id }.reduce(false) { drafts.finishTyping($1) || $0 }
+        Self.writesAtOnce.filter { $0 != selectedCommand?.id }.reduce(false) { drafts.endTyping($1) || $0 }
     }
+
+    /// The open form's fields, or some, leave the screen while it stays open (another inspector tab, Exact values closed): what
+    /// is being typed there ends.
+    func fieldsWent() { if let formSession { drafts.endTyping(formSession) } }
 
     // MARK: Applying
 
@@ -276,10 +286,7 @@ extension VideosModel {
     func applyForm() {
         guard let session = formSession, !formApplying else { return }
         guard drafts.isTyping(session) else { return runApply(session) }
-        if let wrong = drafts.commitTyping(session) {
-            error = AppLocalized("Enter a finite number within range.")
-            return drafts.want(wrong)
-        }
+        guard takeTyping(session) else { return }
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         let generation = formGeneration
         Task { [weak self] in
@@ -290,6 +297,14 @@ extension VideosModel {
             guard let self, self.formGeneration == generation, self.formSession == session, !self.formApplying else { return }
             self.runApply(session)
         }
+    }
+
+    /// Takes what is still being typed in a form for its Apply. False: text that isn't a value, which it says and points at.
+    func takeTyping(_ session: String) -> Bool {
+        guard let wrong = drafts.commitTyping(session) else { return true }
+        error = AppLocalized("Enter a finite number within range.")
+        drafts.want(wrong)
+        return false
     }
 
     private func runApply(_ session: String) {

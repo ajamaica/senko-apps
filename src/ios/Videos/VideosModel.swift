@@ -58,7 +58,10 @@ import SwiftUI
         didSet {
             guard oldValue != toolsPage else { return }
             toolsCommand = nil
-            if let oldValue { drafts.leave("\(VideoFormDrafts.tools)/\(oldValue.draftPrefix)") }
+            if let oldValue {
+                drafts.endTyping(VideoFormDrafts.tools, keeping: false)
+                drafts.leave("\(VideoFormDrafts.tools)/\(oldValue.draftPrefix)")
+            }
             drafts.report(VideoFormDrafts.tools, VideoFormState())
         }
     }
@@ -73,7 +76,7 @@ import SwiftUI
     /// Media's sheet or the Clip panel; wide has both in its inspector.
     var openPanel: VideoPanel? {
         // Into wide it closes for the inspector, which has the same list.
-        didSet { if oldValue == .clip, openPanel != .clip, layoutMode != .wide { drafts.finishTyping(VideoFormDrafts.clip) } }
+        didSet { if oldValue == .clip, openPanel != .clip, layoutMode != .wide { drafts.endTyping(VideoFormDrafts.clip) } }
     }
     /// The open form's unsaved values: they outlive the views, which a fold or a rotation makes again elsewhere.
     @ObservationIgnored let drafts = VideoFormDrafts()
@@ -172,12 +175,14 @@ import SwiftUI
     var previewMaskVertex: Int?
     var previewPointValues: [String: VideoJSON] = [:]
     /// The forms' "Exact values" disclosure: collapsed until opened, then kept open for this session.
-    var exactValuesExpanded = false
+    var exactValuesExpanded = false {
+        didSet { if !exactValuesExpanded { fieldsWent() } }
+    }
     /// Titles (VideoTitleEditing.swift): the typing session, the Title panel's layer, the debounce, the title commands'
     /// queue, the pending "tap again to type" on a selected title.
     var titleEditing: VideoTitleEditing?
     var titlePanelTarget: VideoTitleTarget? {
-        didSet { if oldValue != titlePanelTarget { drafts.finishTyping(Self.titlePanelCommand.id) } }
+        didSet { if oldValue != titlePanelTarget { drafts.endTyping(Self.titlePanelCommand.id) } }
     }
     @ObservationIgnored var titleDebounceTask: Task<Void, Never>?
     @ObservationIgnored var titleQueue: Task<Void, Never>?
@@ -191,7 +196,7 @@ import SwiftUI
     @ObservationIgnored var titlePendingWrite: (target: VideoTitleTarget, key: String, value: VideoJSON, task: Task<Void, Never>)?
     /// The Transition panel's transition, by where it sits (a type change re-applies it under a new id).
     var transitionPanelTarget: VideoTransitionTarget? {
-        didSet { if oldValue != transitionPanelTarget { drafts.finishTyping(Self.transitionPanelCommand.id) } }
+        didSet { if oldValue != transitionPanelTarget { drafts.endTyping(Self.transitionPanelCommand.id) } }
     }
     /// Destination chosen in Media or by a timeline lane; nil lets the media type choose.
     var mediaTrackID: Int64?
@@ -208,12 +213,16 @@ import SwiftUI
     /// The arrangement the editor last laid out (VideosLayout.mode): mode-dependent menus and shortcuts read it.
     var layoutMode: VideosLayoutMode = .compact {
         // The inspector's Clip list has no panel to go to.
-        didSet { if oldValue == .wide, layoutMode != .wide, openPanel != .clip { drafts.finishTyping(VideoFormDrafts.clip) } }
+        didSet { if oldValue == .wide, layoutMode != .wide, openPanel != .clip { drafts.endTyping(VideoFormDrafts.clip) } }
     }
     /// The wide inspector's tab; kept while the layout switches. A project opens on `VideoInspectorRules.initialTab`
     /// (`applyInitialInspectorTab`); the tab chosen after that is remembered per project for this session.
     var inspectorTab: VideoInspectorTab = .properties {
-        didSet { if let projectID, !applyingInitialTab { savedInspectorTabs[projectID] = inspectorTab } }
+        didSet {
+            if let projectID, !applyingInitialTab { savedInspectorTabs[projectID] = inspectorTab }
+            // Its Properties has the open form, or the Clip list.
+            if layoutMode == .wide, oldValue == .properties, inspectorTab != .properties { fieldsWent() }
+        }
     }
     @ObservationIgnored private var savedInspectorTabs: [UUID: VideoInspectorTab] = [:]
     @ObservationIgnored private var applyingInitialTab = false
@@ -1472,13 +1481,18 @@ extension VideosModel {
 
     /// A type tap. `sequence.setTransition` keeps the type (it edits settings, Reverse and the span), so the edge is
     /// re-applied with the new type and the transition's current length: FilmCraft replaces the one at that cut in the
-    /// same step (`edit::add_transition`). The new one is centred on the cut, as an applied transition is.
+    /// same step (`edit::add_transition`). The new one is centred on the cut, as an applied transition is. A length still being
+    /// typed is written first, to the one it was typed for, and the new one takes it.
     func setTransitionType(_ target: VideoTransitionTarget, effect: String) {
-        guard let current = transition(target), current["effect"].text != effect, let anchor = target.to ?? target.from else { return }
+        guard let shown = transition(target), shown["effect"].text != effect, let anchor = target.to ?? target.from else { return }
         let edge: VideoEdge = target.to != nil ? .in : .out
-        let frames = max(1, current["duration"].int / max(1, ticksPerFrame))
-        runTimeline("sequence.applyVideoTransition", ["clip": .integer(anchor), "edge": .string(edge.rawValue), "effect": .string(effect),
-                                                      "frames": .integer(frames), "reverse": .bool(current["reverse"].flag)])
+        drafts.endTyping(Self.transitionPanelCommand.id)
+        afterSettlingTitle { [weak self] in
+            guard let self, let current = self.transition(target) else { return }
+            let frames = max(1, current["duration"].int / max(1, self.ticksPerFrame))
+            self.runTimeline("sequence.applyVideoTransition", ["clip": .integer(anchor), "edge": .string(edge.rawValue), "effect": .string(effect),
+                                                               "frames": .integer(frames), "reverse": .bool(current["reverse"].flag)])
+        }
     }
 
     /// Remove (the panel's error-tinted button): `sequence.removeTransition` (one step); the panel closes.

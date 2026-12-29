@@ -15,6 +15,9 @@ extension EnvironmentValues {
     @Entry var videoFormDrafts: VideoFormDrafts? = nil
     /// The draft session the form belongs to (`VideoFormDrafts`).
     @Entry var videoFormDraftSession = ""
+    /// What the values of the fields here belong to, where that can change under them: a clip, an effect, a mask, a transition.
+    /// It is in the key of what is typed (`VideoFormDrafts.typingKey`), so text typed for one never goes to the next.
+    @Entry var videoFormOwner = ""
 }
 
 /// A form's `@State` that survives the form moving between the panel, the inspector and a sheet: its value lives in the editor's

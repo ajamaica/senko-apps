@@ -146,8 +146,9 @@ struct VideoTransitionPanel: View {
                 Section {
                     VideoSliderControl(title: "Duration (clip)", value: $frames, range: 2...Double(max(3, top)), step: 1,
                                        format: { AppLocalized("\(Int64($0.rounded())) frames") }, limit: 2...Double(max(3, top)),
-                                       id: "videos.panel.transition.duration", owner: "\(id)",
+                                       id: "videos.panel.transition.duration",
                                        onCommit: { model.setTransitionFrames(id, frames: min(top, Int64($0.rounded()))) })
+                        .environment(\.videoFormOwner, "\(id)")
                         // Room for two frames or less: nothing to choose (the track would offer a third).
                         .disabled(top < 3)
                     Button(role: .destructive) { model.removeTransition(id) } label: {

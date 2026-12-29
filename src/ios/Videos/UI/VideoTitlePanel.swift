@@ -35,8 +35,8 @@ struct VideoTitlePanel: View {
                     VideoMenuRow(title: "Font", options: fontOptions(target), selection: menu(target, "font", fallback: Self.engineFont), id: "videos.panel.title.font", symbol: "textformat")
                     VideoMenuRow(title: "Style (font)", options: styleOptions(target), selection: menu(target, "font_style", fallback: Self.engineStyle), id: "videos.panel.title.style", symbol: "bold.italic.underline")
                     VideoSliderControl(title: "Size", value: $size, range: 8...400, step: 1, unit: "px", limit: 1...2000, id: "videos.panel.title.size",
-                                       owner: owner(target),
                                        onCommit: { model.setTitleProp(target, "size", .number($0)) })
+                        .environment(\.videoFormOwner, owner(target))
                     VideoColorRow(title: "Color", color: colorBinding(target, "fill_color", fallback: [1, 1, 1, 1], shown: $color), model: model,
                                   id: "videos.panel.title.color")
                     alignRow(target)
@@ -50,7 +50,8 @@ struct VideoTitlePanel: View {
                                       model: model, id: "videos.panel.title.background.color")
                     }
                     VideoSliderControl(title: "Duration (clip)", value: $seconds, range: 0.5...30, step: 0.5, unit: "s", limit: 0.5...3_600,
-                                       id: "videos.panel.title.duration", owner: owner(target), onCommit: { model.setTitleDuration(target, seconds: $0) })
+                                       id: "videos.panel.title.duration", onCommit: { model.setTitleDuration(target, seconds: $0) })
+                        .environment(\.videoFormOwner, owner(target))
                 }
             }
         }

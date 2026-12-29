@@ -220,9 +220,6 @@ struct VideoSliderControl: View {
     var limit: ClosedRange<Double>?
     var origin: Double?
     let id: String
-    /// What the value belongs to, where that can change under the field (another clip is selected): text typed for one never
-    /// goes to the next.
-    var owner = ""
     /// Set: the value is written here once per change, on release (a drag), on a typed value, or a moment after a change
     /// with no drag (VoiceOver's adjust), never while the thumb moves.
     var onCommit: ((Double) -> Void)?
@@ -238,10 +235,11 @@ struct VideoSliderControl: View {
     @FocusState private var focused: Bool
     @Environment(\.videoFormDrafts) private var drafts
     @Environment(\.videoFormDraftSession) private var session
+    @Environment(\.videoFormOwner) private var owner
     @Environment(\.videoFormFieldLeft) private var wasLeft
     /// The field is taking the keyboard back after a layout change: its restored text is kept, not reset.
     @State private var restoring = false
-    private var typingKey: String { VideoFormDrafts.typingKey(session, owner.isEmpty ? id : "\(id)#\(owner)") }
+    private var typingKey: String { VideoFormDrafts.typingKey(session, id, owner: owner) }
     @State private var fieldID = UUID()
 
     private var model: VideoSliderModel { VideoSliderModel(range: range, step: step, limit: limit) }
@@ -270,7 +268,7 @@ struct VideoSliderControl: View {
         .onChange(of: typing) { _, text in if focused { keep(text) } }
         .onChange(of: typingKey) { old, _ in
             drafts?.setFocused(old, fieldID, false)
-            typing = shown(value); shownAtFocus = typing; focused = false
+            typing = shown(value); shownAtFocus = typing; focused = false; restoring = false
         }
         .onChange(of: drafts?.wanted) { _, wanted in if wanted?.key == typingKey { focused = true } }
         .onDisappear { drafts?.setFocused(typingKey, fieldID, false) }
@@ -324,10 +322,11 @@ struct VideoSliderControl: View {
     }
 
     /// A typed number lands within the hard range; the text it showed, anything not a number or the same value writes
-    /// nothing.
+    /// nothing. Neither does text that isn't in the drafts any more: it was ended there, for what it was typed for.
     private func commit() {
+        let pending = drafts.map { $0.typing(typingKey, as: VideoTyping.self) != nil } ?? true
         drafts?.setTyping(typingKey, nil as VideoTyping?)
-        _ = write(typing, shown: shownAtFocus, over: value)
+        if pending { _ = write(typing, shown: shownAtFocus, over: value) }
         typing = shown(value)
     }
 
@@ -370,7 +369,7 @@ struct VideoClipValueSlider: View {
     @State private var dragClip: VideoJSON?
 
     var body: some View {
-        VideoSliderControl(title: title, value: $value, range: range, step: step, unit: unit, limit: limit, id: id, owner: "\(clip.int)",
+        VideoSliderControl(title: title, value: $value, range: range, step: step, unit: unit, limit: limit, id: id,
                            onCommit: { commit($0, dragClip ?? clip) },
                            onDrag: { editing in
                                if editing { dragClip = clip; return }
@@ -378,6 +377,7 @@ struct VideoClipValueSlider: View {
                                if dragClip != clip { value = current }
                                dragClip = nil
                            })
+            .environment(\.videoFormOwner, "\(clip.int)")
             .disabled(model.editsRefused)
             .onChange(of: current, initial: true) { _, next in if dragClip == nil { value = next } }
             .onChange(of: model.workSettled) { if dragClip == nil { value = current } }
@@ -507,10 +507,11 @@ struct VideoTimecodeField: View {
     @FocusState private var focused: Bool
     @Environment(\.videoFormDrafts) private var drafts
     @Environment(\.videoFormDraftSession) private var session
+    @Environment(\.videoFormOwner) private var owner
     @Environment(\.videoFormFieldLeft) private var wasLeft
     /// The field is taking the keyboard back after a layout change: its restored text is kept, not reset.
     @State private var restoring = false
-    private var typingKey: String { VideoFormDrafts.typingKey(session, id) }
+    private var typingKey: String { VideoFormDrafts.typingKey(session, id, owner: owner) }
     @State private var fieldID = UUID()
     private var shown: String { VideoTimecode.text(frames: frames, fps: fps, signed: signed) }
 
@@ -565,6 +566,7 @@ struct VideoTimecodeField: View {
             if now { shownAtFocus = text } else { left() }
         }
         .id(typingKey)
+        .id(VideoFormDrafts.typingKey(session, id))
     }
 
     private func step(_ delta: Int64, symbol: String, label: LocalizedStringKey, suffix: String) -> some View {
@@ -592,10 +594,11 @@ struct VideoTimecodeField: View {
         }
     }
 
-    /// A typed value lands in range; text that isn't timecode goes back to the current value.
+    /// A typed value lands in range; text that isn't timecode goes back to the current value. As VideoSliderControl's field.
     private func commit() {
+        let pending = drafts.map { $0.typing(typingKey, as: VideoTyping.self) != nil } ?? true
         drafts?.setTyping(typingKey, nil as VideoTyping?)
-        _ = write(text)
+        if pending { _ = write(text) }
         text = shown; shownAtFocus = shown
     }
 
@@ -817,7 +820,7 @@ struct VideoFormScaffold<Content: View>: View {
             Form { content().listRowBackground(SenkoColor.surface) }
                 .videoSheetPage()
                 // A field whose text isn't a value, wherever the form was scrolled to.
-                .onChange(of: drafts?.wanted) { _, wanted in if let wanted { rows.scrollTo(wanted.key) } }
+                .onChange(of: drafts?.wanted) { _, wanted in if let wanted { rows.scrollTo(wanted.row) } }
         }
             .onChange(of: VideoFormState(canApply: canApply, changed: changed), initial: true) { _, state in
                 drafts?.report(session, state, apply: apply)

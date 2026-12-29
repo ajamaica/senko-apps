@@ -235,6 +235,11 @@ same form is in the inspector's Properties; in landscape it stays a sheet.
 - **While a form is open** its clip stays selected: the preview handles of other
   clips and the hardware keys for the clip wait.
 - **Undo and Redo** wait while the form holds a change or text being typed.
+- **What is typed** belongs to the clip, effect, mask, keyframe or transition it was
+  typed for. A fold, a rotation and an alert keep it. Anything else that takes its
+  field away (another inspector tab, Exact values closed) ends it: Clip, Title and
+  Transition write it, a form takes it among its changes. Another effect, mask,
+  strip or keyframe picked in the form drops it with the form's other changes.
 - **Typing:** the row typed in stays above the keyboard. The monitor and the panel
   keep 120 each while they fit; on shorter windows the monitor gives way.
 
