@@ -814,6 +814,27 @@ final class VideosFormTests: VideosHostedTestCase {
         XCTAssertEqual(keys(), [0, 30])
     }
 
+    /// Landscape: why Apply stopped is said over the sheet the form is in.
+    func testApplySaysWhyOverTheSheet() async throws {
+        let model = try await videosAskEditor(self)
+        await model.run("timeline.select", ["clips": .array([.integer(model.askMatte)])])?.value
+        let (_, window) = try await host(model, size: Self.sideways)
+        model.choose("effects.setParam")
+        try await wait { presented(in: window).map { !$0.isBeingPresented } ?? false }
+        try await catchUp(window)
+        let sheet = try XCTUnwrap(presented(in: window))
+        let first = try XCTUnwrap(fields(in: sheet.view).first)
+        try await type("abc", in: first, window)
+        try press("studio.panel.apply", in: window)
+        XCTAssertEqual(model.error, "Enter a finite number within range.")
+        try await wait { sheet.presentedViewController is UIAlertController }
+        XCTAssertIdentical(presented(in: window), sheet, "the form stays")
+        model.error = nil
+        try await wait { sheet.presentedViewController == nil }
+        XCTAssertEqual(model.selectedCommand?.id, "effects.setParam")
+        XCTAssertEqual(first.text, "abc")
+    }
+
     // MARK: Undo under a form
 
     /// Undo and Redo wait for a form's change: they could take away the clip or the effect it is for.

@@ -55,10 +55,7 @@ struct VideosEditor: View {
     @State private var shellBottom: CGFloat = 0
 
     var body: some View {
-        presentations(editor)
-            .alert("Video could not be updated", isPresented: Binding(get: { menuGone && model.error != nil }, set: { if !$0 { model.error = nil } })) {
-                Button("OK") { model.error = nil }
-            } message: { Text(model.error ?? "") }
+        presentations(editor).modifier(VideoErrorAlert(model: model, shown: menuGone && !formInSheet))
     }
     var locked: Bool { model.editsRefused }
     /// A form is open, Editing tools included. In wide it sits beside the timeline, whose clip selection, trim, move and

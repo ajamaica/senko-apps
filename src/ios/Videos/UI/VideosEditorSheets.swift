@@ -71,6 +71,7 @@ extension VideosEditor {
             }
             .modifier(VideoFormSurface(panel: model.formHeader))
             .modifier(VideoFormSheet(model: model, detent: $formDetent, cap: tabletopSheetHeight))
+            .modifier(VideoErrorAlert(model: model, shown: true))
         case .history: VideoHistorySheet(model: model, cap: tabletopSheetHeight)
         case .share(let url): EditorActivityView(url: url) { sheetGone(sheet) }
             .presentationDetents([.medium, .large]).ignoresSafeArea()
@@ -119,6 +120,9 @@ extension VideosEditor {
         if model.openPanel == .media, model.layoutMode != .wide { return .media }
         return nil
     }
+    /// The open form is in a sheet, which then says what went wrong: an alert of the editor's own would take it down, and the
+    /// form with it.
+    var formInSheet: Bool { if case .form = wantedSheet { true } else { false } }
     var shareUp: Bool { if case .share = sheetUp { true } else { false } }
     private var pickerOrAlert: Bool { pendingImport != nil || importing || photos || deletingOpen || model.error != nil }
     private var presentedSheet: Binding<VideoSheet?> {
@@ -292,6 +296,17 @@ private struct VideoFormSurface: ViewModifier {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(panel?.id ?? "", isEnabled: panel != nil)
             .accessibilityAction(.escape) { panel?.close() }
+    }
+}
+
+/// Says why something could not be done, over the editor or the sheet it is on.
+struct VideoErrorAlert: ViewModifier {
+    let model: VideosModel
+    let shown: Bool
+    func body(content: Content) -> some View {
+        content.alert("Video could not be updated", isPresented: Binding(get: { shown && model.error != nil }, set: { if !$0 { model.error = nil } })) {
+            Button("OK") { model.error = nil }
+        } message: { Text(model.error ?? "") }
     }
 }
 

@@ -240,6 +240,7 @@ same form is in the inspector's Properties; in landscape it stays a sheet.
   field away (another inspector tab, Exact values closed) ends it: Clip, Title and
   Transition write it, a form takes it among its changes. Another effect, mask,
   strip or keyframe picked in the form drops it with the form's other changes.
+- **Errors** show over landscape's sheet, and the form stays.
 - **Typing:** the row typed in stays above the keyboard. The monitor and the panel
   keep 120 each while they fit; on shorter windows the monitor gives way.
 
