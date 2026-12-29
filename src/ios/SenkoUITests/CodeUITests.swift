@@ -398,7 +398,7 @@ final class CodeUITests: XCTestCase {
     /// beside its icon.
     private static let iconOnlyPrefixes = ["code.keys."]
     private static let iconOnlyCircles: Set<String> = [
-        "code.library.add", "production.close", "code.workspace.close", "code.workspace.quickOpen", "code.workspace.undo",
+        "code.library.add", "production.close", "code.workspace.close", "code.workspace.menu.close", "code.workspace.quickOpen", "code.workspace.undo",
         "code.workspace.redo", "code.workspace.ask", "code.find.previous", "code.find.next", "code.find.close", "code.search.close",
         "code.replace.back", "code.files.collapse", "code.files.expand", "code.terminal.open", "code.create.close",
         "code.clone.close", "code.quickOpen.close", "code.palette.close", "code.move.close", "code.files.name.cancel",
@@ -409,9 +409,10 @@ final class CodeUITests: XCTestCase {
         "code.senko.chip.remove", "code.senko.editExit",
     ]
 
-    /// Icon and label while they fit; compact circles in a narrow Files pane or stage bar.
+    /// Icon and label while they fit; the icon alone in a narrow Files pane, stage bar, status line or terminal header.
     private static let collapsible: Set<String> = ["code.files.search", "code.files.newFile", "code.files.newFolder",
-                                                   "code.run.add", "code.run.openTerminal", "code.git.pull", "code.git.push", "code.git.openPR"]
+                                                   "code.run.add", "code.run.openTerminal", "code.git.pull", "code.git.push", "code.git.openPR",
+                                                   "code.problems.toggle", "code.status.server"]
 
     private static func isStackedTab(_ id: String) -> Bool { id.hasPrefix("code.tab.") || id.hasPrefix("code.pane.") && !id.contains("divider") }
 
@@ -462,7 +463,7 @@ final class CodeUITests: XCTestCase {
         continueAfterFailure = true
         var seen: Set<String> = []
         do {
-            let app = seededApp()
+            let app = seededApp(extra: ["-officeHardwareKeyboard", "NO"])
             // The library, its + menu, New project and Clone, a project's ⋯ menu.
             XCTAssertTrue(element(app, "code.project.demo").waitForExistence(timeout: 10))
             seen.formUnion(checkButtons(app))
@@ -637,7 +638,7 @@ final class CodeUITests: XCTestCase {
     @MainActor
     func testLongTranslationsDontClip() {
         continueAfterFailure = true
-        let app = seededApp(language: "de", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
+        let app = seededApp(language: "de", extra: ["-officeHardwareKeyboard", "NO", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
         let window = app.windows.firstMatch.frame
         tap(app, "code.project.demo")
         tap(app, "code.tab.code")
@@ -694,7 +695,7 @@ final class CodeUITests: XCTestCase {
     @MainActor
     func testRightToLeftChromeAndLeftToRightCode() {
         continueAfterFailure = true
-        let app = seededApp(language: "ar")
+        let app = seededApp(language: "ar", extra: ["-officeHardwareKeyboard", "NO"])
         tap(app, "code.project.demo")
         let files = element(app, "code.tab.files"), run = element(app, "code.tab.run")
         XCTAssertTrue(files.waitForExistence(timeout: 10))
@@ -723,7 +724,7 @@ final class CodeUITests: XCTestCase {
     @MainActor
     func testFolderRowsAndTabsSayTheirState() {
         continueAfterFailure = false
-        let app = seededApp()
+        let app = seededApp(extra: ["-officeHardwareKeyboard", "NO"])
         tap(app, "code.project.demo")
         tap(app, "code.tab.files")
         tap(app, "code.files.newFolder")
@@ -775,6 +776,8 @@ final class CodeUITests: XCTestCase {
     // MARK: Helpers
 
     /// The app on a fresh test store with a seeded `demo` project (README.md open in its one tab), in Code.
+    /// A test of the keyboard bar passes `-officeHardwareKeyboard NO`: a simulator reports the Mac's keyboard, and the bar stays
+    /// away while one is attached.
     @MainActor
     private func seededApp(language: String = "en", extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
