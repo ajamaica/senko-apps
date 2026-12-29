@@ -36,7 +36,6 @@
     <string name="people_chat_share_link">लिंक शेयर करें</string>
     <string name="people_chat_share_message">Senko में मेरी ग्रुप चैट में शामिल हों। लिंक 24 घंटे तक चलता है।</string>
     <string name="people_chat_copy_link">लिंक कॉपी करें</string>
-    <string name="people_chat_link_copied">लिंक कॉपी हो गया</string>
     <string name="people_chat_earlier_link">पहले बनाया गया लिंक अगले %1$s तक चलेगा। लिंक दोबारा नहीं दिखाए जा सकते, और नया लिंक बनाने पर पुराना बंद हो जाता है।</string>
     <string name="people_chat_make_link_body">लिंक बनाएँ और उन लोगों को भेजें जिन्हें आप यहाँ चाहते हैं। यह 24 घंटे तक चलता है।</string>
     <string name="people_chat_make_link">लिंक बनाएँ</string>

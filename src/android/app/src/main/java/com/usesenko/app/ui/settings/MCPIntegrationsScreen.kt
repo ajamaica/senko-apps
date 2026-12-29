@@ -1,5 +1,10 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.components.senkoDisclosure
+import com.usesenko.app.ui.settings.kit.SettingsMetrics
+import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.settings.kit.SettingsReveal
+import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -24,14 +29,11 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Key
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -591,6 +593,8 @@ private fun MCPFormTab(
                 title = stringResource(R.string.mcp_form_oauth_section),
                 icon = Icons.Outlined.Lock,
                 onClick = { oauthExpanded = !oauthExpanded },
+                modifier = Modifier.senkoDisclosure(oauthExpanded) { oauthExpanded = !oauthExpanded },
+                onClickLabel = stringResource(if (oauthExpanded) R.string.hide else R.string.show),
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (oauthAuthorized) {
@@ -601,15 +605,11 @@ private fun MCPFormTab(
                             )
                             Spacer(Modifier.width(8.dp))
                         }
-                        Icon(
-                            imageVector = if (oauthExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        SenkoDisclosureChevron(oauthExpanded, size = SenkoIconSize.large)
                     }
                 },
             )
-            if (oauthExpanded) {
+            SettingsReveal(oauthExpanded, dividerStart = SettingsMetrics.RowHorizontalPadding) {
                 TextFieldRow(
                     value = draft.oauthClientId,
                     onValueChange = { draft = draft.copy(oauthClientId = it) },

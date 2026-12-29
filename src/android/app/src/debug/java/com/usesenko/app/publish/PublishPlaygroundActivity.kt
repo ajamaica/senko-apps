@@ -25,7 +25,7 @@ import com.usesenko.app.ui.theme.SenkoTheme
  *
  * `show`: sheet-publish, sheet-terms, sheet-replace, sheet-delete, list, list-menu (the first row's
  * More menu open), list-empty, list-no-subscription, list-unavailable, list-loading, home (Home's
- * "On the web" section), preview-working, preview-done, preview-updated, preview-copied, preview-failed.
+ * "On the web" section), preview-working, preview-done, preview-updated, preview-failed.
  * Nothing here publishes anything: the buttons do nothing.
  */
 class PublishPlaygroundActivity : ComponentActivity() {
@@ -41,8 +41,8 @@ class PublishPlaygroundActivity : ComponentActivity() {
                         show.startsWith("sheet-") -> PublishConsentSheet(request(show)) { finish() }
                         show.startsWith("preview-") -> Box(Modifier.fillMaxSize().statusBarsPadding()) {
                             PublishStatusBar(
-                                preview(show), copied = show == "preview-copied",
-                                onOpen = {}, onCopy = {}, onShare = {}, onRetry = {}, onClose = ::finish,
+                                preview(show),
+                                onOpen = {}, onCopy = { true }, onShare = {}, onRetry = {}, onClose = ::finish,
                             )
                         }
                         // Home's own gutter and width cap, so the section sits as it does there.
@@ -106,7 +106,7 @@ class PublishPlaygroundActivity : ComponentActivity() {
     )
 
     private fun preview(show: String): PublishFromPreview.State = when (show) {
-        "preview-done", "preview-copied" -> PublishFromPreview.State.Done("https://trip-planner-abc234.senko.website")
+        "preview-done" -> PublishFromPreview.State.Done("https://trip-planner-abc234.senko.website")
         "preview-updated" -> PublishFromPreview.State.Done("https://trip-planner-abc234.senko.website", updated = true)
         "preview-failed" -> PublishFromPreview.State.Failed("worker.js may import only from \"cloudflare:workers\".", published = false)
         else -> PublishFromPreview.State.Working(updating = false)

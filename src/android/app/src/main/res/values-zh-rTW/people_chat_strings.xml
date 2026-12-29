@@ -33,7 +33,6 @@
     <string name="people_chat_share_link">分享連結</string>
     <string name="people_chat_share_message">來 Senko 加入我的群組聊天吧。連結 24 小時內有效。</string>
     <string name="people_chat_copy_link">複製連結</string>
-    <string name="people_chat_link_copied">已複製連結</string>
     <string name="people_chat_earlier_link">先前建立的連結還有 %1$s有效。連結無法再次顯示，建立新連結後舊連結就會失效。</string>
     <string name="people_chat_make_link_body">建立一個連結，傳給你想邀請的人。連結 24 小時內有效。</string>
     <string name="people_chat_make_link">建立連結</string>

@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,8 +62,8 @@ import com.usesenko.app.ui.components.SenkoDialog
 import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.components.SenkoSpinner
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.scheduled.FormSection
-import com.usesenko.app.ui.settings.kit.LocalSettingsNotes
 import com.usesenko.app.ui.settings.kit.SettingsGroup
 import com.usesenko.app.ui.settings.kit.SettingsItem
 import com.usesenko.app.ui.settings.kit.SettingsPage
@@ -210,9 +211,8 @@ private fun FieldColumn(content: @Composable ColumnScope.() -> Unit) = Column(
 )
 
 @Composable
-private fun UrlSection(model: WebhookTasksViewModel, task: WebhookTask?, busy: Boolean, onPlans: () -> Unit) {
+internal fun UrlSection(model: WebhookTasksViewModel, task: WebhookTask?, busy: Boolean, onPlans: () -> Unit) {
     val context = LocalContext.current
-    val notes = LocalSettingsNotes.current
     val access by model.access.collectAsState()
     val gone by model.gone.collectAsState()
     val readable by model.readable.collectAsState()
@@ -241,15 +241,16 @@ private fun UrlSection(model: WebhookTasksViewModel, task: WebhookTask?, busy: B
             else -> {
                 if (shown) {
                     UrlText(task.url)
-                    val copied = stringResource(R.string.image_copied_toast)
+                    // "Copied" belongs to the address it was tapped on: a new address starts without it.
+                    val copied = key(task.url) { rememberSenkoConfirmation(stringResource(R.string.image_copied_toast)) }
                     SenkoActionButton(
                         stringResource(R.string.webhook_copy_url), Icons.Outlined.ContentCopy,
                         {
                             // The address is all it takes to post to the webhook.
-                            context.copySensitive(task.url)
-                            notes.show(copied, Icons.Default.Check)
+                            if (context.copySensitive(task.url)) copied.confirm()
                         },
                         kind = SenkoActionKind.Secondary, fillWidth = true, modifier = Modifier.fillMaxWidth(),
+                        confirmation = copied,
                     )
                 }
                 SenkoActionButton(

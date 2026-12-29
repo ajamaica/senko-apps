@@ -37,9 +37,6 @@ internal object InfoDivider {
             secondRuleX = totalWidth - rule,
         )
     }
-
-    /** How long the summary sheet's copy button shows its check mark. */
-    const val COPIED_MS = 1500L
 }
 
 /** The "Resume" banner under an interrupted agent turn. */

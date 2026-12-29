@@ -300,7 +300,9 @@ private struct EditorChatPanelBody: View {
             let room = max(0, container - keyboard - top)
             let rest = EditorChatSheetMetrics.visibleHeight(detent, container: container, topInset: top,
                                                             collapsedHeight: collapsed, keyboard: keyboard, halfFloor: floor)
-            let drawn = dragHeight.map { EditorChatSheetMetrics.draggedHeight($0, collapsedHeight: collapsed, room: room) } ?? rest
+            let drawn = dragHeight.map {
+                EditorChatSheetMetrics.draggedHeight($0, collapsedHeight: collapsed, room: room, most: container - keyboard)
+            } ?? rest
             // Pulled shorter than collapsed, the sheet sinks past the bottom edge; its content is laid out as collapsed.
             let least = min(collapsed, room, rest)
             let height = max(drawn, least)

@@ -33,6 +33,7 @@ import com.usesenko.app.ui.components.SenkoActionKind
 import com.usesenko.app.ui.components.SenkoDialog
 import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoIconButton
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.theme.ChatColors
 import kotlinx.coroutines.Dispatchers
@@ -143,20 +144,20 @@ private fun NoticeLabel(block: AssistantBlock, ink: Color, withDetail: Boolean, 
 @Composable
 private fun CompactSummarySheet(summary: String, onDismiss: () -> Unit, onRevert: (() -> Unit)? = null) {
     val clipboard = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
-    val copyCheck = remember { CopyCheck(InfoDivider.COPIED_MS) }
+    val copied = rememberSenkoConfirmation(stringResource(R.string.image_copied_toast))
     var confirming by remember { mutableStateOf(false) }
     StandardChatSheet(
         title = stringResource(R.string.chat_compact_summary_title),
         onDismiss = onDismiss,
         leadingAction = {
             SenkoIconButton(
-                icon = if (copyCheck.shown) Icons.Default.Check else Icons.Default.ContentCopy,
+                icon = Icons.Default.ContentCopy,
                 contentDescription = stringResource(R.string.common_copy),
                 onClick = {
                     clipboard.setText(AnnotatedString(summary))
-                    copyCheck.copied(scope)
+                    copied.confirm()
                 },
+                confirmation = copied,
             )
         },
     ) {

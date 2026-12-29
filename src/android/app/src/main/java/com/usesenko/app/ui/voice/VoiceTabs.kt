@@ -2,6 +2,7 @@ package com.usesenko.app.ui.voice
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.theme.senkoSpec
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -389,10 +390,11 @@ private fun TranslationBubble(turn: VoiceTurn, label: (String) -> String, onRepl
                 style = MaterialTheme.typography.bodySmall, color = VoiceColors.secondary)
             Spacer(Modifier.width(SenkoSpace.s8))
             if (turn.state == TurnState.DONE) {
+                val confirmation = rememberSenkoConfirmation(copied)
                 SenkoIconButton(Icons.Outlined.ContentCopy, stringResource(R.string.common_copy), {
                     clipboard.setText(AnnotatedString(turn.translatedText ?: turn.sourceText))
-                    onCopied(copied)
-                })
+                    confirmation.confirm()
+                }, confirmation = confirmation)
                 SenkoIconButton(Icons.AutoMirrored.Outlined.VolumeUp, stringResource(R.string.voice_listen_again), onReplay)
             }
             if (turn.usedFallback) Icon(Icons.Outlined.Cloud, stringResource(R.string.voice_translated_online), Modifier.size(SenkoIconSize.inline), tint = VoiceColors.faint)

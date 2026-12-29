@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.chat
 
+import androidx.compose.runtime.key
 import com.usesenko.app.ui.theme.SenkoType
 import com.usesenko.app.ui.theme.SenkoSpace
 import com.usesenko.app.ui.components.SenkoNavigationPicker
@@ -230,7 +231,8 @@ private fun MenuEntries(entries: List<ChatMenuEntry>, state: ChatMenuState, run:
                     ChatMenuEntry.Section.Kind.CHAT_DETAILS -> R.string.chat_menu_chat_details
                     ChatMenuEntry.Section.Kind.ADVANCED -> R.string.settings_advanced
                 }
-                ChatOptionsSection(stringResource(title)) { MenuEntries(entry.entries, state, run, cacheConfirmed) }
+                // A section remembers whether it is open, so that has to stay with its kind.
+                key(entry.kind) { ChatOptionsSection(stringResource(title)) { MenuEntries(entry.entries, state, run, cacheConfirmed) } }
             }
             is ChatMenuEntry.Item -> MenuRow(entry.item, state, run, cacheConfirmed)
         }

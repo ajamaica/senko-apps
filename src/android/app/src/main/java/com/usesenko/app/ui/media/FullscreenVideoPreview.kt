@@ -4,9 +4,10 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.view.View
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -32,6 +33,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.usesenko.app.R
+import com.usesenko.app.ui.components.detectSettleDrags
+import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoSettle
+import com.usesenko.app.ui.theme.senkoSettleTo
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -57,7 +63,8 @@ private fun FullscreenMedia(file: File, playback: NativeMediaPlayback, dismiss: 
     val latestDismiss by rememberUpdatedState(dismiss)
     var controls by remember { mutableStateOf(true) }
     var scrubbing by remember { mutableStateOf(false) }
-    var offset by remember { mutableFloatStateOf(0f) }
+    val offset = remember { Animatable(0f) }
+    val reduceMotion by rememberUpdatedState(LocalReduceMotion.current)
     var sharingError by remember { mutableStateOf<String?>(null) }
     var sharing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -71,10 +78,23 @@ private fun FullscreenMedia(file: File, playback: NativeMediaPlayback, dismiss: 
     // style: exception (Camera and media overlays: the full-screen player is white on black)
     Surface(color = Color.Black, contentColor = Color.White, modifier = Modifier.fillMaxSize().testTag("media.fullscreen")) {
         Box(Modifier.fillMaxSize().pointerInput(playback, threshold) {
-            detectVerticalDragGestures(onVerticalDrag = { change, delta -> change.consume(); offset = (offset + delta).coerceAtLeast(0f) },
-                onDragCancel = { offset = 0f }, onDragEnd = { if (offset > threshold) close() else offset = 0f })
+            // The finger's own travel: the video follows it down and resists on the way up.
+            var finger = 0f
+            fun comeBack(velocity: Float = 0f) { scope.launch { offset.senkoSettleTo(0f, velocity, reduceMotion) } }
+            detectSettleDrags(
+                Orientation.Vertical,
+                // Caught on its way back, the video goes on from where it is drawn; the first move stops the settle.
+                onStart = { finger = SenkoSettle.unresisted(offset.value, 0f, Float.POSITIVE_INFINITY) },
+                onCancel = { comeBack() },
+                onRelease = { velocity -> if (finger > threshold) close() else comeBack(velocity) },
+            ) { delta ->
+                finger += delta
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    offset.snapTo(SenkoSettle.resisted(finger, 0f, Float.POSITIVE_INFINITY))
+                }
+            }
         }) {
-            Box(Modifier.fillMaxSize().offset { IntOffset(0, offset.roundToInt()) }
+            Box(Modifier.fillMaxSize().offset { IntOffset(0, offset.value.roundToInt()) }
                 .clickable { controls = !controls }.testTag("media.toggle-controls"), contentAlignment = Alignment.Center) {
                 MediaSurface(playback)
             }

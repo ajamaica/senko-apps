@@ -1,5 +1,8 @@
 package com.usesenko.app.ui.settings
 
+import com.usesenko.app.ui.components.senkoDisclosure
+import com.usesenko.app.ui.settings.kit.SettingsReveal
+import com.usesenko.app.ui.components.SenkoDisclosureChevron
 import com.usesenko.app.ui.components.SenkoIconTone
 import com.usesenko.app.ui.components.SenkoIconButton
 import androidx.compose.foundation.background
@@ -37,7 +40,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Layers
@@ -104,6 +106,8 @@ import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.components.SenkoMenuItem
 import com.usesenko.app.ui.theme.SenkoIconSize
+import com.usesenko.app.ui.theme.rememberSenkoRowsMove
+import com.usesenko.app.ui.theme.senkoReorderMotion
 
 private const val MANAGED_GROUP_PREFIX = "senko-managed-"
 
@@ -146,6 +150,9 @@ fun ModelGroupsScreen(
     )
     val groups = config.modelGroups
     var showAssignments by remember { mutableStateOf(false) }
+    // The rows below the assignments are pushed by them, and at the end of the page the rows above are brought down.
+    val rowsMove = rememberSenkoRowsMove(
+        listOf(groups.map { it.id }, config.agentLoopGroupIds.toList(), config.agentLoopModelEntryIds.toList()), open = showAssignments)
     var showNewGroupDialog by rememberSaveable { mutableStateOf(false) }
     // [T-android-swipe-row-actions] Hoisted so the confirmation survives
     // recomposition and reorder.
@@ -200,6 +207,7 @@ fun ModelGroupsScreen(
                     groups = groups,
                     config = config,
                     reorderState = reorderState,
+                    rowsMove = rowsMove,
                     onDragStopped = releaseGroup,
                     onOpen = onGroupClick,
                     onDelete = { groupToDelete = it },
@@ -219,6 +227,7 @@ fun ModelGroupsScreen(
                 providerRepository = providerRepository,
                 config = config,
                 reorderState = reorderState,
+                rowsMove = rowsMove,
                 onGroupDragStopped = releasePinnedGroup,
                 onEntryDragStopped = releasePinnedEntry,
                 onRemove = { pinToRemove = it },
@@ -310,13 +319,14 @@ private fun LazyListScope.groupItems(
     groups: List<ModelGroup>,
     config: ProviderConfig,
     reorderState: ReorderableLazyListState,
+    rowsMove: Boolean,
     onDragStopped: () -> Unit,
     onOpen: (String) -> Unit,
     onDelete: (ModelGroup) -> Unit,
 ) {
     item("groups_section_header") { LazyGroupHeader(stringResource(R.string.agent_loop_models_groups)) }
     itemsIndexed(groups, key = { _, g -> KEY_GROUP + g.id }) { index, group ->
-        ReorderableItem(state = reorderState, key = KEY_GROUP + group.id) {
+        ReorderableItem(state = reorderState, key = KEY_GROUP + group.id, animateItemModifier = Modifier.senkoReorderMotion(this, rowsMove)) {
             val handle = Modifier.draggableHandle(onDragStopped = onDragStopped)
             LazyCardRow(isFirst = index == 0, isLast = index == groups.lastIndex, dividerStart = HandleLabelInset) {
                 val colors = MaterialTheme.colorScheme
@@ -465,15 +475,13 @@ private fun AssignmentsGroup(
             title = stringResource(R.string.model_groups_assignments),
             subtitle = stringResource(R.string.model_groups_assignments_hint),
             onClick = onToggle,
+            modifier = Modifier.senkoDisclosure(expanded, onToggle),
             trailing = {
-                Icon(
-                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                SenkoDisclosureChevron(expanded, size = SenkoIconSize.large)
             },
+            onClickLabel = stringResource(if (expanded) R.string.hide else R.string.show),
         )
-        if (expanded) {
+        SettingsReveal(expanded, dividerStart = SettingsMetrics.RowHorizontalPadding) {
             GroupChoiceRow(
                 icon = Icons.AutoMirrored.Outlined.Chat,
                 label = stringResource(R.string.model_groups_new_chats),
@@ -570,6 +578,7 @@ private fun LazyListScope.agentLoopItems(
     providerRepository: ProviderRepository,
     config: ProviderConfig,
     reorderState: ReorderableLazyListState,
+    rowsMove: Boolean,
     onGroupDragStopped: () -> Unit,
     onEntryDragStopped: () -> Unit,
     onRemove: (PinnedRemoval) -> Unit,
@@ -600,7 +609,7 @@ private fun LazyListScope.agentLoopItems(
     }
 
     itemsIndexed(pinnedGroups, key = { _, g -> KEY_AGENT_GROUP + g.id }) { index, group ->
-        ReorderableItem(state = reorderState, key = KEY_AGENT_GROUP + group.id) {
+        ReorderableItem(state = reorderState, key = KEY_AGENT_GROUP + group.id, animateItemModifier = Modifier.senkoReorderMotion(this, rowsMove)) {
             val handle = Modifier.draggableHandle(onDragStopped = onGroupDragStopped)
             val resolved = resolvedMemberCount(group, config)
             LazyCardRow(isFirst = index == 0, isLast = index == totalRows - 1, dividerStart = HandleLabelInset) {
@@ -620,7 +629,7 @@ private fun LazyListScope.agentLoopItems(
     }
 
     itemsIndexed(pinnedEntries, key = { _, e -> KEY_AGENT_ENTRY + e.id }) { index, entry ->
-        ReorderableItem(state = reorderState, key = KEY_AGENT_ENTRY + entry.id) {
+        ReorderableItem(state = reorderState, key = KEY_AGENT_ENTRY + entry.id, animateItemModifier = Modifier.senkoReorderMotion(this, rowsMove)) {
             val handle = Modifier.draggableHandle(onDragStopped = onEntryDragStopped)
             val row = pinnedGroups.size + index
             LazyCardRow(isFirst = row == 0, isLast = row == totalRows - 1, dividerStart = HandleLabelInset) {

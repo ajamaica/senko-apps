@@ -1,5 +1,6 @@
 package com.usesenko.app.office.ui
 
+import com.usesenko.app.ui.theme.senkoItemMotion
 import com.usesenko.app.ui.components.SenkoNavigationBar
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionKind
@@ -344,36 +345,43 @@ private fun DocumentsList(onClose: () -> Unit, open: (File) -> Unit) {
                 } else if (slidesTab) {
                     LazyColumn(Modifier.align(Alignment.TopCenter).widthIn(max = OfficeLayout.LIST_MAX_WIDTH.dp).fillMaxSize().testTag("office.slides.list")) {
                         items(shown, key = { it.file.path }) { document ->
-                            DocumentRow(
-                                document,
-                                kind = OfficeTab.SLIDES,
-                                onOpen = { project(document.file)?.let(::openPresentation) },
-                                onRename = { renamingPath = document.file.path },
-                                onDuplicate = { project(document.file)?.let { p -> slides({ officeDuplicate(p) }) } },
-                                onShare = { share(context, document.file, "application/octet-stream", model) },
-                                onExportMarkdown = null,
-                                onDelete = { deletingPath = document.file.path },
-                            )
+                            Box(Modifier.senkoItemMotion(this)) {
+                                DocumentRow(
+                                    document,
+                                    kind = OfficeTab.SLIDES,
+                                    onOpen = { project(document.file)?.let(::openPresentation) },
+                                    onRename = { renamingPath = document.file.path },
+                                    onDuplicate = { project(document.file)?.let { p -> slides({ officeDuplicate(p) }) } },
+                                    onShare = { share(context, document.file, "application/octet-stream", model) },
+                                    onExportMarkdown = null,
+                                    onDelete = { deletingPath = document.file.path },
+                                )
+                            }
                         }
                     }
                 } else {
                     // No wider than OfficeLayout.LIST_MAX_WIDTH, centered, on a wide window (plan ruling 7).
-                    LazyColumn(
-                        Modifier.align(Alignment.TopCenter).widthIn(max = OfficeLayout.LIST_MAX_WIDTH.dp).fillMaxSize()
-                            .testTag(if (sheetsTab) "office.sheets.list" else "office.documents.list"),
-                    ) {
-                        items(shown, key = { it.file.path }) { document ->
-                            val isSheet = SheetFiles.isSheet(document.file.name)
-                            DocumentRow(
-                                document,
-                                kind = if (isSheet) OfficeTab.SHEETS else OfficeTab.DOCS,
-                                onOpen = { open(document.file) },
-                                onRename = { renamingPath = document.file.path },
-                                onDuplicate = { scope.launch { model.serial { duplicate(document) } } },
-                                onShare = { share(context, document.file, if (isSheet) SheetFiles.mime(document.file) else DOCX_MIME, model) },
-                                onExportMarkdown = if (isSheet) null else ({ exportMarkdown(scope, context, model, document) }),
-                                onDelete = { deletingPath = document.file.path },
-                            )
+                    // Its own list for each tab: switching tabs swaps the files at once, with no rows moving.
+                    androidx.compose.runtime.key(sheetsTab) {
+                        LazyColumn(
+                            Modifier.align(Alignment.TopCenter).widthIn(max = OfficeLayout.LIST_MAX_WIDTH.dp).fillMaxSize()
+                                .testTag(if (sheetsTab) "office.sheets.list" else "office.documents.list"),
+                        ) {
+                            items(shown, key = { it.file.path }) { document ->
+                                val isSheet = SheetFiles.isSheet(document.file.name)
+                                Box(Modifier.senkoItemMotion(this)) {
+                                    DocumentRow(
+                                        document,
+                                        kind = if (isSheet) OfficeTab.SHEETS else OfficeTab.DOCS,
+                                        onOpen = { open(document.file) },
+                                        onRename = { renamingPath = document.file.path },
+                                        onDuplicate = { scope.launch { model.serial { duplicate(document) } } },
+                                        onShare = { share(context, document.file, if (isSheet) SheetFiles.mime(document.file) else DOCX_MIME, model) },
+                                        onExportMarkdown = if (isSheet) null else ({ exportMarkdown(scope, context, model, document) }),
+                                        onDelete = { deletingPath = document.file.path },
+                                    )
+                                }
+                            }
                         }
                     }
                 }

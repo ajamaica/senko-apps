@@ -42,7 +42,6 @@
     <string name="people_chat_share_link">Поділитися посиланням</string>
     <string name="people_chat_share_message">Приєднуйтеся до мого групового чату в Senko. Посилання діє 24 години.</string>
     <string name="people_chat_copy_link">Копіювати посилання</string>
-    <string name="people_chat_link_copied">Посилання скопійовано</string>
     <string name="people_chat_earlier_link">Створене раніше посилання діє ще %1$s. Показати посилання вдруге не можна, а нове посилання вимкне попереднє.</string>
     <string name="people_chat_make_link_body">Створіть посилання й надішліть його тим, кого хочете тут бачити. Воно діє 24 години.</string>
     <string name="people_chat_make_link">Створити посилання</string>

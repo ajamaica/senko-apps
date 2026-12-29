@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import com.usesenko.app.R
 import com.usesenko.app.ui.navigation.ShownChat
 import com.usesenko.app.ui.sessions.BootAnimation.Piece
-import com.usesenko.app.ui.theme.SenkoSpace
 
 /** One launch's animation: armed before the first frame, then played by [BootAnimationHost]. */
 @Stable
@@ -102,7 +101,7 @@ fun Modifier.bootReveal(piece: Piece, index: Int = 0): Modifier = composed {
         // Not an offscreen layer: that would clip what a piece draws outside its bounds (the peeking mascot).
         compositingStrategy = CompositingStrategy.ModulateAlpha
         alpha = progress
-        translationY = (1f - progress) * SenkoSpace.s12.toPx()
+        translationY = (1f - progress) * BootAnimation.RISE_DP.dp.toPx()
         if (piece == Piece.RequestEntry) {
             val scale = REQUEST_ENTRY_START_SCALE + (1f - REQUEST_ENTRY_START_SCALE) * progress
             scaleX = scale

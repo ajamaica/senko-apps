@@ -38,8 +38,9 @@ import com.usesenko.app.ui.theme.senkoSpec
 
 /**
  * Senko Style 1.0 bare toolbar icon: an 18 dp ink glyph in a 48 dp target. Selected draws [selectedIcon] (pass the
- * filled glyph) on a `raised` 40 dp circle. The circle fades in, and a [selectedIcon] that differs from [icon] takes its
- * place with the icon toggle ([SenkoGlyphSwap]). [selected] null is a plain action (a pager step): drawn unselected,
+ * filled glyph) on a `raised` 40 dp circle. The circle fades in and out over `quick` as [selected] changes (at once under
+ * reduced motion, and no fade for a button first shown selected), and a [selectedIcon] that differs from [icon] takes
+ * its place with the icon toggle ([SenkoGlyphSwap]). [selected] null is a plain action (a pager step): drawn unselected,
  * with no selected state for screen readers to announce. [fillSlot] makes the target the whole space [modifier] gives
  * it, at least 48 dp (a weighted tool bar slot, such as the browser's back and forward), instead of a 48 dp circle.
  * [tone] keeps a glyph's colour role: ink by default, ember for an editor header's actions, muted for secondary

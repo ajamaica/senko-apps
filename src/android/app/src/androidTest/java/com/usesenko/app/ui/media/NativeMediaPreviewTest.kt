@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -23,6 +24,8 @@ import androidx.core.content.FileProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.usesenko.app.R
+import com.usesenko.app.ui.theme.LocalReduceMotion
+import com.usesenko.app.ui.theme.SenkoMotion
 import com.usesenko.app.ui.theme.SenkoTheme
 import org.junit.After
 import org.junit.Assert.*
@@ -232,6 +235,87 @@ class NativeMediaPreviewTest {
         waitFor { ui.onAllNodesWithTag("media.error").fetchSemanticsNodes().isNotEmpty() }
         tag("close").performClick()
         ui.runOnIdle { assertEquals(2, dismissals) }
+    }
+
+    /** The fullscreen player at rest with the clock stopped, handed to [check]. */
+    private fun fullscreen(reduceMotion: Boolean = false, check: (dismissals: () -> Int) -> Unit) {
+        val file = video()
+        var dismissals = 0
+        show {
+            CompositionLocalProvider(LocalReduceMotion provides reduceMotion) { SenkoFullscreenVideoPlayer(file) { dismissals++ } }
+        }
+        waitFor { ui.onAllNodesWithTag("media.toggle-controls").fetchSemanticsNodes().isNotEmpty() }
+        ui.mainClock.autoAdvance = false
+        try { check { dismissals } } finally { ui.mainClock.autoAdvance = true }
+    }
+
+    /** How far down the video is drawn, in dp. */
+    private fun videoOffset() = tag("toggle-controls").fetchSemanticsNode().positionInRoot.y / ui.density.density
+
+    private fun pullVideo(dp: Float, moves: Int, millis: Long) = tag("fullscreen").performTouchInput {
+        down(center)
+        repeat(moves) { moveBy(Offset(0f, dp * ui.density.density / moves), delayMillis = millis) }
+    }
+
+    private fun videoSettling(): List<Float> = List((SenkoMotion.SETTLE_RESPONSE * 4_000 / 16).toInt()) {
+        ui.mainClock.advanceTimeByFrame()
+        videoOffset()
+    }
+
+    /** Let go short of closing, the video travels back instead of jumping, and never on past where it was let go. */
+    @Test fun fullscreenVideoReturnsWithoutAJump() = fullscreen { dismissals ->
+        pullVideo(60f, moves = 10, millis = 4)
+        ui.mainClock.advanceTimeByFrame()
+        val pulled = videoOffset()
+        assertTrue("it follows the finger: $pulled", pulled in 40f..60f)
+        tag("fullscreen").performTouchInput { up() }
+        val back = videoSettling()
+        assertTrue("jumped from $pulled to ${back.first()}", back.first() > pulled * 0.5f)
+        assertTrue("went on to ${back.max()} from $pulled", back.max() <= pulled + 1f)
+        assertTrue("passed its place: ${back.min()}", back.min() >= -1f)
+        assertEquals(0f, back.last(), 0.5f)
+        assertEquals(0, dismissals())
+    }
+
+    @Test fun fullscreenVideoPushedUpResistsAndReturns() = fullscreen { dismissals ->
+        pullVideo(-100f, moves = 10, millis = 16)
+        ui.mainClock.advanceTimeByFrame()
+        val pushed = videoOffset()
+        assertTrue("resisted: $pushed", pushed < -20f && pushed >= -100 * SenkoMotion.DRAG_RESISTANCE - 1f)
+        tag("fullscreen").performTouchInput { up() }
+        val back = videoSettling()
+        assertTrue("went on to ${back.min()} from $pushed", back.min() >= pushed - 1f)
+        assertEquals(0f, back.last(), 0.5f)
+        assertEquals(0, dismissals())
+    }
+
+    @Test fun fullscreenVideoComesBackWhenItsDragIsCancelled() = fullscreen { dismissals ->
+        pullVideo(120f, moves = 10, millis = 16)
+        tag("fullscreen").performTouchInput { cancel() }
+        assertEquals(0f, videoSettling().last(), 0.5f)
+        assertEquals(0, dismissals())
+    }
+
+    /** The controls still answer a tap while the video travels back. */
+    @Test fun fullscreenVideoTakesATapWhileItReturns() = fullscreen { _ ->
+        pullVideo(60f, moves = 10, millis = 16)
+        tag("fullscreen").performTouchInput { up() }
+        repeat(2) { ui.mainClock.advanceTimeByFrame() }
+        assertTrue("still on its way", videoOffset() > 5f)
+        tag("close").assertExists()
+        tag("toggle-controls").performTouchInput { down(center); up() }
+        repeat(2) { ui.mainClock.advanceTimeByFrame() }
+        tag("close").assertDoesNotExist()
+        assertEquals(0f, videoSettling().last(), 0.5f)
+    }
+
+    @Test fun underReduceMotionFullscreenVideoIsBackAtOnce() = fullscreen(reduceMotion = true) { _ ->
+        pullVideo(60f, moves = 10, millis = 16)
+        ui.mainClock.advanceTimeByFrame()
+        assertTrue(videoOffset() > 40f)
+        tag("fullscreen").performTouchInput { up() }
+        ui.mainClock.advanceTimeByFrame()
+        assertEquals(0f, videoOffset(), 0.5f)
     }
 
     @Test fun shareIntentsGrantReadAccessForCoveredAndStagedFiles() {

@@ -1,5 +1,7 @@
 package com.usesenko.app.ui.settings
 
+import androidx.compose.runtime.key
+import com.usesenko.app.ui.components.SenkoConfirmationState
 import com.usesenko.app.ui.components.SenkoIconTone
 import com.usesenko.app.ui.components.SenkoIconButton
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +42,7 @@ import com.usesenko.app.R
 import com.usesenko.app.data.EnvVarPrivacyStore
 import com.usesenko.app.data.repository.EnvVarRepository
 import com.usesenko.app.deeplink.DeepLinkCoordinator
+import com.usesenko.app.ui.components.rememberSenkoConfirmation
 import com.usesenko.app.ui.settings.kit.SecretFieldRow
 import com.usesenko.app.ui.components.SenkoSectionEmpty
 import com.usesenko.app.ui.settings.kit.SettingsGroup
@@ -75,8 +78,15 @@ private sealed interface EnvVarPresentation {
 
 /** An icon-only action in a variable row; ember, or error when destructive. */
 @Composable
-private fun RowAction(icon: ImageVector, label: String, onClick: () -> Unit, destructive: Boolean = false) {
-    SenkoIconButton(icon, label, onClick, selected = null, tone = if (destructive) SenkoIconTone.Error else SenkoIconTone.Ember)
+private fun RowAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    destructive: Boolean = false,
+    confirmation: SenkoConfirmationState? = null,
+) {
+    SenkoIconButton(icon, label, onClick, selected = null, tone = if (destructive) SenkoIconTone.Error else SenkoIconTone.Ember,
+        confirmation = confirmation)
 }
 
 /** Page-owned transient state. Reveals deliberately follow names, including reused names. */
@@ -129,22 +139,25 @@ fun EnvironmentVariablesScreen(envVarRepository: EnvVarRepository, onBack: () ->
                 )
             }
             storedEntries.forEach { entry ->
-                val revealed = page.isRevealed(entry.key)
-                // Hidden rows never load their secret; entry changes refresh visible rows.
-                val displayedValue = if (revealed) envVarRepository.getValue(entry.key).orEmpty() else ""
-                EnvironmentEntryRow(
-                    entry = entry,
-                    value = displayedValue,
-                    revealed = revealed,
-                    edit = {
-                        page.openEditor(EnvVarDraft(entry.id, entry.key,
-                            envVarRepository.getValue(entry.key).orEmpty(), entry.note))
-                    },
-                    reveal = { page.toggleReveal(entry.key) },
-                    // The clip holds the value, so the system is told not to preview it.
-                    copy = { context.copySensitive("${entry.key}=${envVarRepository.getValue(entry.key).orEmpty()}") },
-                    delete = { page.requestDeletion(entry.id) },
-                )
+                // What a row shows for a moment stays with it when a row above it is deleted.
+                key(entry.id) {
+                    val revealed = page.isRevealed(entry.key)
+                    // Hidden rows never load their secret; entry changes refresh visible rows.
+                    val displayedValue = if (revealed) envVarRepository.getValue(entry.key).orEmpty() else ""
+                    EnvironmentEntryRow(
+                        entry = entry,
+                        value = displayedValue,
+                        revealed = revealed,
+                        edit = {
+                            page.openEditor(EnvVarDraft(entry.id, entry.key,
+                                envVarRepository.getValue(entry.key).orEmpty(), entry.note))
+                        },
+                        reveal = { page.toggleReveal(entry.key) },
+                        // The clip holds the value, so the system is told not to preview it.
+                        copy = { context.copySensitive("${entry.key}=${envVarRepository.getValue(entry.key).orEmpty()}") },
+                        delete = { page.requestDeletion(entry.id) },
+                    )
+                }
             }
         }
     }
@@ -169,9 +182,10 @@ private fun EnvironmentEntryRow(
     revealed: Boolean,
     edit: () -> Unit,
     reveal: () -> Unit,
-    copy: () -> Unit,
+    copy: () -> Boolean,
     delete: () -> Unit,
 ) {
+    val copied = rememberSenkoConfirmation(stringResource(R.string.image_copied_toast))
     val displayedValue = if (revealed) value else MASKED_VALUE
     val description = if (entry.note.isBlank()) displayedValue else "$displayedValue\n${entry.note}"
     SettingsItem(userContent = true, title = entry.key, subtitle = description, onClick = edit, trailing = {
@@ -181,7 +195,8 @@ private fun EnvironmentEntryRow(
                 label = stringResource(if (revealed) R.string.env_var_hide_value else R.string.env_var_show_value),
                 icon = if (revealed) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
             )
-            RowAction(Icons.Outlined.ContentCopy, stringResource(R.string.common_copy), copy)
+            RowAction(Icons.Outlined.ContentCopy, stringResource(R.string.common_copy), { if (copy()) copied.confirm() },
+                confirmation = copied)
             RowAction(Icons.Outlined.Delete, stringResource(R.string.common_delete), delete, destructive = true)
         }
     })
