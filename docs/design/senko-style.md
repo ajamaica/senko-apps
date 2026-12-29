@@ -1358,6 +1358,7 @@ The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Cod
     snaps to whole tiles, about 64 wide. The selected tile is brought into view, also when a strip, column or rail gets
     less room. It stops growing at the largest standard text size; a long press shows the large-content viewer. A
     `line` hairline is on the edge toward the stage: the top, the column's trailing edge or the rail's leading edge.
+    Its accessibility frame is the strip's own bounds, so it ends where the strip does (at a book fold, too).
   - Not for: an Office editor's tool groups (`SenkoToolDock`), navigation tabs or settings choices.
   - Replaces: Photos' tool tiles, `VideoToolTile`, and `SenkoModeControl` in Code's workspace.
 - **Stage bar:** `SenkoStageBar(_:line:content:)`, a `.bar` form 48 tall and a `.status` form 30 tall, on `surface`

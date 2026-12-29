@@ -61,6 +61,8 @@ struct SenkoToolStrip: View {
         // Outside the parts that scale with the text, so their metrics stop here too.
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityElement(children: .contain)
+        // The strip's own bounds: without this the scrolling strip's frame is wider than the strip by its margins.
+        .contentShape(.accessibility, Rectangle())
         .accessibilityLabel(Text(label))
         .accessibilityIdentifier(id)
     }
