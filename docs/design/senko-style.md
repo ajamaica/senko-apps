@@ -1887,7 +1887,11 @@ above the tool strip. It never covers the stage, the stage bar or the rail.
 - The inspector with an on-screen keyboard up for a command's field or the Text tool's (Photos): Layers steps aside and
   Properties has the whole column until the typing ends. It comes back as it was, with a layer's name half typed still
   open. A layer's name is typed in Layers, which stays.
-- Body: the app's content for that tool, scrolling when it is taller than its room.
+- On a page the tool opened, the title is the page's and Back (`chevron.backward`) is before it.
+- Body: the app's content for that tool, scrolling when it is taller than its room. Content that is a `Form` or a
+  `List` scrolls itself (`contentScrolls`): it has the height under the header and keeps its own place, and the panel
+  takes all the room it can have. Where that is too little for the header and a row, a title on a row of its own goes and
+  VoiceOver has it; a title beside the buttons stays.
 - A command's settings are panel content too (Photos' Effects and More; Videos' Effects, Audio and Tools), with the
   live preview on the stage.
 - Room on phones. Photos: the panel takes height from the stage (Layers up to 45 % of the editor, other tools up to

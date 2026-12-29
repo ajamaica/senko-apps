@@ -81,6 +81,7 @@ struct StyleGalleryView: View {
         case stageBar = "style-stagebar-bar"
         case statusLine = "style-stagebar-status"
         case panelCommand = "style-panel-command"
+        case panelList = "style-panel-list"
         case compactTools = "style-studio-compact-tools"
         case compactModes = "style-studio-compact-modes"
         case foldedTools = "style-studio-folded-tools"
@@ -1192,6 +1193,7 @@ struct StyleGalleryView: View {
                     SenkoCloseButton {}
                 }
                 studioState(.panelCommand)
+                studioState(.panelList)
             }
         case .SenkoFindBar:
             section("SenkoFindBar", "SenkoFindBar") {
@@ -1274,6 +1276,15 @@ struct StyleGalleryStudioState: View {
                     }
                 }
             })
+        case .panelList:
+            // A form or a list scrolls itself under the header; a page of the tool has Back.
+            StudioToolPanel(panel: StudioPanel(id: state.rawValue, title: key("Tools"), room: .replacesWorkspace, contentScrolls: true, back: {}, close: {}),
+                            height: SenkoControl.hitArea * 6) {
+                EmptyView()
+            } content: {
+                List(Self.tools, id: \.name) { tool in Label(key(tool.name), systemImage: tool.symbol).listRowBackground(SenkoColor.surface) }
+                    .senkoSettingsPage()
+            }
         default: EmptyView()
         }
     }

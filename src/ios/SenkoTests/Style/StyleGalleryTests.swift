@@ -38,7 +38,7 @@ final class StyleGalleryTests: XCTestCase {
     func testGalleryShowsTheStudioStates() async throws {
         XCTAssertEqual(StyleGalleryView.studioStateNames,
                        ["style-strip-fits", "style-strip-scrolls", "style-strip-action", "style-strip-column", "style-strip-rail",
-                        "style-stagebar-bar", "style-stagebar-status", "style-panel-command",
+                        "style-stagebar-bar", "style-stagebar-status", "style-panel-command", "style-panel-list",
                         "style-studio-compact-tools", "style-studio-compact-modes", "style-studio-folded-tools",
                         "style-studio-folded-modes", "style-studio-wide-tools", "style-studio-wide-modes"])
         let hosting = SlidesHosting()
