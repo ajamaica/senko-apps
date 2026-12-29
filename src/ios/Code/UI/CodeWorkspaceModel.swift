@@ -54,6 +54,8 @@ final class CodeWorkspaceModel {
     var removal: CodeRemoval?
     /// Counts the names the Project menu's field couldn't give: it shows the real one again.
     var renamesRefused = 0
+    /// The Project menu gave the project a name, which its folder takes once it is let go (`finishLeaving`).
+    var renamed = false
     /// The project's folder on this device, once it is open.
     private(set) var root: URL?
     /// How many files the project has, for the Project menu's Info (`countFiles`); nil until counted.

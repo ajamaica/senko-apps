@@ -219,6 +219,7 @@ extension CodeWorkspaceModel {
         do {
             try await coordinator.renameOpenProject(project.id, to: name)
             title = name
+            renamed = true
         } catch {
             renamesRefused += 1
             self.error = CodeFailure.message(for: error)
@@ -229,7 +230,8 @@ extension CodeWorkspaceModel {
     /// deleted or forgotten, as the Project menu asked, or its folder has taken the name it was given. Throws when it couldn't.
     func finishLeaving() async throws {
         guard let removal else {
-            guard let now = await coordinator.title(project.id), now != title else { return }
+            // Only a name given here: a folder renamed in Files has another title than this workspace too.
+            guard renamed, let now = await coordinator.title(project.id), now != title else { return }
             throw await coordinator.libraryNames().contains(title) ? CodeFailure.nameTaken : CodeFailure.storage("rename failed")
         }
         self.removal = nil

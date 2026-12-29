@@ -173,9 +173,10 @@ final class CodeShellTests: XCTestCase {
         try tap("code.files.search", in: window)
         try await wait(for: "code.search.query", in: window)
         _ = CodeCommands(model: model)
-        try tap("code.tab.git", in: window)
+        // As a tile does; not tapped, as Search has the keyboard and the strip may be hidden for it.
+        model.choose(.git)
         try await wait(for: "code.search.query", gone: true, in: window)
-        XCTAssertTrue(isSelected("code.tab.git", in: window))
+        XCTAssertEqual(model.phoneTab, .git)
     }
 
     /// The editor under the other modes is the one the person left: the same view, caret and place.
@@ -491,6 +492,20 @@ final class CodeShellTests: XCTestCase {
         } catch { XCTAssertEqual(error as? CodeFailure, .nameTaken) }
         XCTAssertEqual(fx.store.recent(recent.id)?.title, name)
         XCTAssertEqual(fx.text(recent, "a.swift"), "a\n")
+    }
+
+    /// A folder renamed in Files, opened from a library row that still has its old name: nobody asked for a name here, so
+    /// leaving says nothing.
+    func testAFolderRenamedInFilesIsNoFailedRename() async throws {
+        let recent = try await fx.project("Row", ["a.swift": "a\n"])
+        let moved = "Moved-\(UUID().uuidString.prefix(8))"
+        try FileManager.default.moveItem(at: fx.root(recent), to: fx.store.library.appendingPathComponent(moved))
+        let (model, _) = try await fx.workspace(recent, open: ["a.swift"])
+        XCTAssertEqual(model.title, recent.title, "the row's name")
+        XCTAssertEqual(fx.store.recent(recent.id)?.title, moved, "the folder's own, found as it opened")
+        await model.close(answered: true)
+        try await model.finishLeaving()
+        XCTAssertEqual(fx.store.recent(recent.id)?.title, moved)
     }
 
     /// Delete, from the menu to the folder: asked about first, then the workspace closes, edits and all, and the files go once
