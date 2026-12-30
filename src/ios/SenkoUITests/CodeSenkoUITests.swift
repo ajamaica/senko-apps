@@ -95,6 +95,7 @@ final class CodeSenkoUITests: XCTestCase {
         tap(app, "code.card.diff.undo")
         XCTAssertTrue(waitUntil(timeout: 15) { self.element(app, "code.card.diff.state").label.contains("Undone") }, "the card says Undone")
         shot(app, "6-undo-result")
+        hideComposerKeyboard(app)
         tap(app, "code.tab.code")
         let editor = element(app, "code.editor.text")
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
@@ -286,12 +287,12 @@ final class CodeSenkoUITests: XCTestCase {
         return app
     }
 
-    /// Puts the keyboard away and scrolls Senko's transcript until `id` shows (rows off screen aren't in the tree).
+    /// Scrolls Senko's transcript until `id` shows (rows off screen aren't in the tree). The first drag puts the keyboard
+    /// away; Escape would only hide it for a second here, and the transcript would move again under the next question.
     @MainActor
     private func reveal(_ app: XCUIApplication, _ id: String, tries: Int = 8) -> Bool {
         let target = element(app, id)
         if target.exists && target.isHittable { return true }
-        if app.keyboards.count > 0 { app.typeKey(XCUIKeyboardKey.escape, modifierFlags: []) }
         let transcript = element(app, "code.senko.transcript")
         for attempt in 0..<(tries * 2) {
             if target.exists && target.isHittable { return true }
