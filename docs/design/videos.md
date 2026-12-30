@@ -798,7 +798,9 @@ The Ask Senko chip and menu row were added in V5 ([Ask Senko](#ask-senko-v5)).
 - **Trim row** (iOS, `videos.trim`): Trim changes the bar in place instead: Start |
   End, a frame earlier or later (held, they repeat; one Undo step a frame), the
   time trimmed since it opened, and Done. The playhead goes with the edge. It is
-  no form and locks nothing; exact numbers stay in the Trim form.
+  no form and locks nothing; exact numbers stay in the Trim form. A step still on
+  its way trims the clip and edge it was made for, even if the row has changed or
+  closed since; Undo, Ask Senko and Close wait for it.
 - **Wide and landscape** have no context bar. Split, Duplicate and Delete are
   on the timeline toolbar; Speed (slider and Speed options), Volume, Trim,
   Effects and Ask Senko are rows in the Clip list (wide Properties, the

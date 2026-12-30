@@ -128,7 +128,7 @@ import SwiftUI
     /// The open project's id (its folder's name, `VideoProject.id`), read from the worker at the first `update()` after a
     /// project opens; nil while none is open. Ask Senko's host and the chat's routing name the project by it.
     private(set) var projectID: UUID?
-    @ObservationIgnored fileprivate var projectGeneration = 0
+    @ObservationIgnored fileprivate(set) var projectGeneration = 0
     /// The latest name a queued rename will apply, and the queue's task.
     fileprivate(set) var pendingRename: String?
     @ObservationIgnored fileprivate var renameTask: Task<Void, Never>?

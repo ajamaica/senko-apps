@@ -262,6 +262,15 @@ extension VideosModel {
         sendTitleSteps([(id: id, params: params)])
     }
 
+    /// A change that is worked out only when its turn comes (a step of the trim row), in the same turns. Not in a project opened
+    /// since: there `work` gets false.
+    func takeSettingTurn(_ work: @escaping @MainActor (Bool) -> Void) {
+        settleTitle()
+        titleStep = nil
+        let project = projectGeneration
+        enqueueTitle(whenClosed: true) { [weak self] in work(self.map { $0.open && $0.projectGeneration == project } ?? false) }
+    }
+
     /// The title queue: `work` runs after the work queued before it, once the model is free (and the project still open,
     /// unless `whenClosed`). `run` marks the model busy at once, so the next item waits for this one's refresh.
     private func enqueueTitle(whenClosed: Bool = false, _ work: @escaping @MainActor () -> Void) {

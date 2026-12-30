@@ -176,6 +176,50 @@ final class VideosTrimRowTests: VideosHostedTestCase {
         XCTAssertTrue(isOn("videos.trim.later", in: window))
     }
 
+    /// A step still on its way belongs to the clip and the edge it was made for, whatever the row is by then.
+    func testAStepGoesWhereItWasMadeFor() async throws {
+        let (model, _, window) = try await trimming()
+        let title = try XCTUnwrap(model.overlays.first(where: \.isLayer)).clip
+        let ref = try XCTUnwrap(model.clipRef(title))
+        try press("videos.trim.later", in: window, settles: false)
+        model.setTrimEdge(.out)
+        try await wait { frames(model) == [1, 144] }
+        try await settled(model, window)
+        XCTAssertEqual(model.frame, 143, "the last frame, which was asked for after it")
+        try await choose(0, model, window)
+        try press("videos.trim.later", in: window, settles: false)
+        model.trimRow = VideoTrimRow(clip: title, length: ref.end - ref.start)
+        try await wait { frames(model) == [2, 144] }
+        try await settled(model, window)
+        let after = try XCTUnwrap(model.clipRef(title))
+        XCTAssertEqual([after.start, after.end], [ref.start, ref.end])
+        if model.trimRow == nil { try await open(model, window) }
+        try press("videos.trim.later", in: window, settles: false)
+        try press("videos.trim.done", in: window)
+        try await wait { frames(model) == [3, 144] }
+        XCTAssertNil(model.trimRow)
+        XCTAssertNil(model.error)
+    }
+
+    /// What is asked for right after a step waits for it: Undo takes that step back, and Ask Senko finds it done.
+    func testWhatComesAfterAStepWaitsForIt() async throws {
+        let (model, _, window) = try await trimming()
+        try await step("later", model, window)
+        try press("videos.trim.later", in: window, settles: false)
+        model.undo()
+        try await settled(model, window)
+        try await wait { model.snapshot["canRedo"].flag && !model.busy && model.titleQueue == nil }
+        XCTAssertEqual(frames(model), [1, 144])
+        try await settled(model, window)
+        XCTAssertTrue(isOn("videos.undo", in: window))
+        XCTAssertTrue(isOn("videos.trim.later", in: window))
+        try press("videos.trim.later", in: window, settles: false)
+        await model.prepareForAsk()
+        XCTAssertEqual(frames(model), [2, 144])
+        XCTAssertFalse(model.busy)
+        XCTAssertNil(model.error)
+    }
+
     /// The row goes with its clip, and for whatever else opens.
     func testEachWayTheRowEnds() async throws {
         let (model, hosting, window) = try await trimming()
