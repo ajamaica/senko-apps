@@ -296,13 +296,18 @@ extension VideosModel {
     }
 
     /// Undo in the header: a typing session ends first (its text is one step), then the step is taken back.
-    func undo() { afterSettlingTitle { [weak self] in self?.runOrRecord("edit.undo") { self?.showTrimEdge() } } }
+    func undo() { afterSettlingTitle { [weak self] in self?.stepHistory("edit.undo") } }
     /// Redo: the typing's own step clears the redo stack, so the redo runs only while there is still one to take.
     func redo() {
         afterSettlingTitle { [weak self] in
             guard let self, self.snapshot["canRedo"].flag else { return }
-            self.runOrRecord("edit.redo") { [weak self] in self?.showTrimEdge() }
+            self.stepHistory("edit.redo")
         }
+    }
+    /// A playhead on the trim row's edge stays on it.
+    private func stepHistory(_ id: String) {
+        let follows = isOnTrimEdge
+        runOrRecord(id) { [weak self] in if follows { self?.showTrimEdge() } }
     }
     /// Previous / next frame: the typing ends before the playhead leaves the title.
     func stepFrame(_ frames: Int64) { afterSettlingTitle { [weak self] in self?.runOrRecord("playhead.step", ["frames": .integer(frames)]) } }

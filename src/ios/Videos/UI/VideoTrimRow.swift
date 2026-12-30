@@ -30,10 +30,17 @@ extension VideosModel {
         showTrimEdge()
     }
 
-    /// The monitor shows the edge: the clip's first frame, or the last one inside it. Undo and Redo move the edge as well.
+    /// The frame at the edge: the clip's first, or the last one inside it. Nil while no row shows (wide and landscape keep it
+    /// for when their layout goes).
+    private var trimEdgeFrame: Int64? {
+        guard layoutMode.hasContextBar, let trimRow, let ref = clipRef(trimRow.clip) else { return nil }
+        return trimFrame(trimRow.edge, start: ref.start, end: ref.end)
+    }
+    /// The playhead is on the row's edge: it goes with it when Undo or Redo moves it.
+    var isOnTrimEdge: Bool { trimEdgeFrame == frame }
+    /// The monitor shows the edge.
     func showTrimEdge() {
-        guard let trimRow, let ref = clipRef(trimRow.clip) else { return }
-        let shown = trimFrame(trimRow.edge, start: ref.start, end: ref.end)
+        guard let shown = trimEdgeFrame else { return }
         if shown != frame || isPlaying || pendingPlayhead != nil { movePlayhead(to: shown) }
     }
     private func trimFrame(_ edge: VideoEdge, start: Int64, end: Int64) -> Int64 { (edge == .in ? start : end - 1) / ticksPerFrame }
@@ -61,7 +68,7 @@ extension VideosModel {
             let delta = here ? self.trimStep(row, frames) : 0
             guard delta != 0, let ref = self.clipRef(row.clip) else { return self.trimStepPending = false }
             var steps = [self.trimCommand(clip: row.clip, edge: row.edge, delta: delta, ripple: self.timelineRipple)]
-            if self.trimRow == row {
+            if self.trimRow == row, self.layoutMode.hasContextBar {
                 // With the later clips following, the clip still starts where it did.
                 let start = row.edge == .in && !self.timelineRipple ? ref.start + delta : ref.start
                 let shown = self.trimFrame(row.edge, start: start, end: row.edge == .out ? ref.end + delta : ref.end)

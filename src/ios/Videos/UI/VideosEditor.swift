@@ -181,9 +181,7 @@ struct VideosEditor: View {
                 timelinePanel(layout.mode)
             }
         } contextBar: {
-            // Wide and landscape put the clip's Split, Duplicate and Delete on the timeline's toolbar (the rest is in the Clip
-            // list: Properties, or the rail's Clip).
-            if !wide, layout.mode != .landscape, model.selectedClipRef != nil {
+            if layout.mode.hasContextBar, model.selectedClipRef != nil {
                 SenkoStageBar {
                     if let row = model.trimRow { VideoTrimBar(model: model, row: row) } else { VideoContextBar(model: model) { id in model.choose(id) } }
                 }

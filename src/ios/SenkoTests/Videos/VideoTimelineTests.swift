@@ -77,6 +77,32 @@ final class VideoTimelineTests: XCTestCase {
                        Int64.min...Int64.max)
     }
 
+    /// A command's trim stops where the clip or any clip linked to it does, on every track and at either edge.
+    func testTrimStopsAtTheLinkedClipsLimits() {
+        func linked(_ clip: VideoJSON) -> VideoJSON {
+            guard case .object(var values) = clip else { return clip }
+            values["link"] = .integer(9)
+            return .object(values)
+        }
+        func track(_ clips: VideoJSON...) -> VideoJSON { .object(["items": .array(clips)]) }
+        let picture = linked(clip(start: 10, frames: 48, sourceIn: 10, media: 100))
+        // Six frames of media at either end; then three before the clip in front, four before the next.
+        let sound = linked(clip(id: 2, start: 10, frames: 48, sourceIn: 6, media: 60))
+        let other = linked(clip(id: 3, start: 10, frames: 48, sourceIn: 20, media: 200))
+        let beside = track(clip(id: 4, frames: 7, media: nil), other, clip(id: 5, start: 62, frames: 10, media: nil))
+        func room(_ edge: VideoEdge, _ frames: Int64, _ tracks: [VideoJSON], ripple: Bool = false) -> Int64 {
+            VideoTimelineMath.trim(edge, of: picture, in: tracks, by: frames * frame, frameTicks: frame, ripple: ripple) / frame
+        }
+        XCTAssertEqual(room(.in, -20, [track(picture)]), -10)
+        XCTAssertEqual(room(.in, -20, [track(picture), track(sound)]), -6)
+        XCTAssertEqual(room(.out, 20, [track(picture), track(sound)]), 6)
+        XCTAssertEqual(room(.in, -20, [track(picture), track(sound), beside]), -3)
+        XCTAssertEqual(room(.out, 20, [track(picture), track(sound), beside]), 4)
+        XCTAssertEqual(room(.in, -20, [track(picture), track(sound), beside], ripple: true), -6)
+        XCTAssertEqual(room(.out, 20, [track(picture), track(sound), beside], ripple: true), 6)
+        XCTAssertEqual(room(.in, 1, [track(picture), track(sound), beside]), 1)
+    }
+
     func testSnapToPlayhead() {
         let playhead = 100 * frame
         let within = 4 * frame

@@ -240,6 +240,43 @@ final class VideosTrimRowTests: VideosHostedTestCase {
         try await press("videos.undo", [0, 145], 0)
     }
 
+    /// Undo and Redo take a playhead that is somewhere else nowhere, and nor does a row that isn't shown.
+    func testThePlayheadStaysWhereItWasPut() async throws {
+        let (model, _, window) = try await trimming()
+        func press(_ id: String, _ expected: [Int64], _ shown: Int64, line: UInt = #line) async throws {
+            try self.press(id, in: window, line: line)
+            try await wait({ frames(model) == expected }, line: line)
+            try await settled(model, window)
+            XCTAssertEqual(model.frame, shown, line: line)
+            XCTAssertEqual(model.snapshot["sequence"]["playhead"].int / model.ticksPerFrame, shown, "the engine's", line: line)
+        }
+        try await press("videos.trim.later", [1, 144], 1)
+        model.movePlayhead(to: 50)
+        try await settled(model, window)
+        try await press("videos.undo", [0, 144], 50)
+        try await press("videos.redo", [1, 144], 50)
+
+        // Unfolded, the row waits out of sight.
+        resize(window, to: Self.wide)
+        try await settled(model, window)
+        XCTAssertNotNil(model.trimRow)
+        try await press("videos.undo", [0, 144], 50)
+        try await press("videos.redo", [1, 144], 50)
+        model.movePlayhead(to: 1)
+        try await settled(model, window)
+        try await press("videos.undo", [0, 144], 1)
+
+        // A step still on its way when the row goes out of sight.
+        resize(window, to: Self.phone)
+        model.movePlayhead(to: 50)
+        try await settled(model, window)
+        try self.press("videos.trim.later", in: window, settles: false)
+        model.layoutMode = .wide
+        try await wait { frames(model) == [1, 144] }
+        try await wait { model.titleQueue == nil && !model.busy }
+        XCTAssertEqual(model.frame, 50)
+    }
+
     /// With the later clips following, a start step changes where the clip ends: End, chosen before it lands, shows the new last frame.
     func testTheOtherEdgeShowsWhereAStepLeftIt() async throws {
         let (model, _, window) = try await trimming()
