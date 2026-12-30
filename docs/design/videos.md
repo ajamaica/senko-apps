@@ -792,9 +792,17 @@ The Ask Senko chip and menu row were added in V5 ([Ask Senko](#ask-senko-v5)).
   under the name, so on most phones Ask Senko starts off screen; the header and
   the clip menu still offer Ask. It shows while a clip is selected and hides
   while a form is open; its 48 pt/dp are always counted in the compact monitor
-  height, so selecting a clip never moves the monitor. Trim, Speed, Volume and
-  Effects open `timeline.trim`, `clip.speedDuration`, `clip.audioGain` and
-  `effects.apply` the way the tool strip opens forms.
+  height, so selecting a clip never moves the monitor. Speed, Volume and
+  Effects open `clip.speedDuration`, `clip.audioGain` and `effects.apply` the way
+  the tool strip opens forms; so does Trim (`timeline.trim`) on Android.
+- **Trim row** (iOS, `videos.trim`): Trim changes the bar in place instead: Start |
+  End, a frame earlier or later (held, they repeat; one Undo step a frame), the
+  time trimmed since it opened, and Done. A step stops where the clip or a clip
+  linked to it (its sound) has no more room. The playhead goes with the edge,
+  after Undo and Redo too if it was on it. It is no form and locks nothing; exact
+  numbers stay in the Trim form. A step still on its way trims the clip and edge
+  it was made for, even if the row has changed or closed since; Undo, Ask Senko
+  and Close wait for it.
 - **Wide and landscape** have no context bar. Split, Duplicate and Delete are
   on the timeline toolbar; Speed (slider and Speed options), Volume, Trim,
   Effects and Ask Senko are rows in the Clip list (wide Properties, the

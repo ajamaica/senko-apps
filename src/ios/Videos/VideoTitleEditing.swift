@@ -262,6 +262,15 @@ extension VideosModel {
         sendTitleSteps([(id: id, params: params)])
     }
 
+    /// A change that is worked out only when its turn comes (a step of the trim row), in the same turns. Not in a project opened
+    /// since: there `work` gets false.
+    func takeSettingTurn(_ work: @escaping @MainActor (Bool) -> Void) {
+        settleTitle()
+        titleStep = nil
+        let project = projectGeneration
+        enqueueTitle(whenClosed: true) { [weak self] in work(self.map { $0.open && $0.projectGeneration == project } ?? false) }
+    }
+
     /// The title queue: `work` runs after the work queued before it, once the model is free (and the project still open,
     /// unless `whenClosed`). `run` marks the model busy at once, so the next item waits for this one's refresh.
     private func enqueueTitle(whenClosed: Bool = false, _ work: @escaping @MainActor () -> Void) {
@@ -287,20 +296,25 @@ extension VideosModel {
     }
 
     /// Undo in the header: a typing session ends first (its text is one step), then the step is taken back.
-    func undo() { afterSettlingTitle { [weak self] in self?.runOrRecord("edit.undo") } }
+    func undo() { afterSettlingTitle { [weak self] in self?.stepHistory("edit.undo") } }
     /// Redo: the typing's own step clears the redo stack, so the redo runs only while there is still one to take.
     func redo() {
         afterSettlingTitle { [weak self] in
             guard let self, self.snapshot["canRedo"].flag else { return }
-            self.runOrRecord("edit.redo")
+            self.stepHistory("edit.redo")
         }
+    }
+    /// A playhead on the trim row's edge stays on it.
+    private func stepHistory(_ id: String) {
+        let follows = isOnTrimEdge
+        runOrRecord(id) { [weak self] in if follows { self?.showTrimEdge() } }
     }
     /// Previous / next frame: the typing ends before the playhead leaves the title.
     func stepFrame(_ frames: Int64) { afterSettlingTitle { [weak self] in self?.runOrRecord("playhead.step", ["frames": .integer(frames)]) } }
     /// `run`, or the test seam's recorder when one is set (`previewCalls`).
-    private func runOrRecord(_ id: String, _ params: [String: VideoJSON] = [:]) {
+    private func runOrRecord(_ id: String, _ params: [String: VideoJSON] = [:], onSuccess: (@MainActor () -> Void)? = nil) {
         if let calls = previewCalls { calls.run([(id: id, params: params)]); return }
-        run(id, params)
+        run(id, params, onSuccess: onSuccess)
     }
 
     // MARK: Title panel commands

@@ -74,8 +74,8 @@ enum VideoMenuAction: String, CaseIterable, Identifiable {
 }
 
 /// The context bar's actions (ids `videos.context.<rawValue>`): Split, Duplicate and Delete send commands as the menu's do;
-/// Trim, Speed, Volume and Effects open the form the editor already has for them; Ask Senko (last, the Senko mark) opens
-/// the Ask panel about the clip.
+/// Trim puts its own row in the bar's place (VideoTrimRow.swift); Speed, Volume and Effects open the form the editor already
+/// has for them; Ask Senko (last, the Senko mark) opens the Ask panel about the clip.
 enum VideoContextAction: String, CaseIterable, Identifiable {
     case split, trim, speed, volume, effects, duplicate, delete, askSenko
 
@@ -107,17 +107,16 @@ enum VideoContextAction: String, CaseIterable, Identifiable {
     var isDestructive: Bool { self == .delete }
     /// Opens Ask Senko (no form, no commands).
     var opensAsk: Bool { self == .askSenko }
-    /// The form it opens (the Trim form, `clip.speedDuration`, `clip.audioGain`, the Effects tool), or nil.
+    /// The form it opens (`clip.speedDuration`, `clip.audioGain`, the Effects tool), or nil.
     var form: String? {
         switch self {
-        case .trim: "timeline.trim"
         case .speed: "clip.speedDuration"
         case .volume: "clip.audioGain"
         case .effects: "effects.apply"
-        case .split, .duplicate, .delete, .askSenko: nil
+        case .split, .trim, .duplicate, .delete, .askSenko: nil
         }
     }
-    /// The menu action with the same commands (nil for a form).
+    /// The menu action with the same commands (nil for a form or the trim row).
     var menuAction: VideoMenuAction? {
         switch self {
         case .split: .split
@@ -162,8 +161,8 @@ extension VideosModel {
     func contextActionEnabled(_ action: VideoContextAction, _ ref: VideoClipRef) -> Bool {
         if action.opensAsk { return askEntryEnabled }
         if let menu = action.menuAction { return clipActionEnabled(menu, ref) }
-        guard clipActionsIdle, let form = action.form else { return false }
-        return commands.contains { $0.id == form }
+        guard clipActionsIdle, let command = action == .trim ? "timeline.trim" : action.form else { return false }
+        return commands.contains { $0.id == command }
     }
 
     /// Runs the action's commands as one piece of work (nothing lands between its select and its edit), after a title being
@@ -194,12 +193,15 @@ extension VideosModel {
     }
 
     /// A context bar chip: Ask Senko opens the panel about the clip (a title being typed is written first, so it lands
-    /// before Senko's step), a form chip opens its form (`open`), the rest run their commands.
+    /// before Senko's step), Trim opens its row, a form chip opens its form (`open`), the rest run their commands.
     func performContextAction(_ action: VideoContextAction, _ ref: VideoClipRef, open: (String) -> Void) {
         if action.opensAsk {
             guard contextActionEnabled(action, ref) else { return }
             settleTitle()
             openAsk(scope: askScope(clip: ref.clip, preview: false))
+        } else if action == .trim {
+            guard contextActionEnabled(action, ref) else { return }
+            openTrimRow(ref)
         } else if let form = action.form {
             open(form)
         } else if let menu = action.menuAction {
@@ -335,7 +337,7 @@ struct VideoHoldDrag: UIGestureRecognizerRepresentable {
 
 /// The selected clip's actions in one 48-point row: the clip's name leading (semibold), then each action as an ember icon
 /// and label (Delete too; dim while unavailable), Ask Senko last with the Senko mark. Above the tool strip on phones
-/// (wide and landscape put Split, Duplicate and Delete on the timeline's toolbar and the rest in the Clip list). A row too
+/// (its place goes to `VideoTrimBar` while a clip is trimmed there; wide and landscape put Split, Duplicate and Delete on the timeline's toolbar and the rest in the Clip list). A row too
 /// narrow for every action scrolls them sideways under the name.
 struct VideoContextBar: View {
     let model: VideosModel
