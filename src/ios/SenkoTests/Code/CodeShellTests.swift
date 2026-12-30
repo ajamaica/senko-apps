@@ -31,9 +31,10 @@ final class CodeShellTests: XCTestCase {
     private static let folded = CGSize(width: 466, height: 678)
 
     /// The workspace on a phone, or beside the folded Duo's rail.
-    private func hosted(_ model: CodeWorkspaceModel, rail: Bool = false) -> UIWindow {
+    private func hosted(_ model: CodeWorkspaceModel, rail: Bool = false, direction: LayoutDirection = .leftToRight) -> UIWindow {
         let size = rail ? Self.folded : Self.phone
-        return hosting.host(CodeWorkspaceView(model: model, sideRailOverride: rail) {}.environment(\.windowSize, size),
+        return hosting.host(CodeWorkspaceView(model: model, sideRailOverride: rail) {}.environment(\.windowSize, size)
+                                .environment(\.layoutDirection, direction),
                             width: size.width, height: size.height, insets: rail ? .duoFolded : Self.phoneInsets)
     }
 
@@ -330,6 +331,52 @@ final class CodeShellTests: XCTestCase {
         }
     }
 
+    /// The file tabs keep off the rail, which is on the right in every language: in right-to-left they start beside it.
+    func testFileTabsKeepOffTheRail() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Tabs", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            let window = hosted(model, rail: true, direction: direction)
+            try await wait(for: "code.tabs", in: window)
+            let tabs = try frame("code.tabs", in: window)
+            let scroll = try XCTUnwrap(scrollView(at: CGPoint(x: tabs.midX, y: tabs.midY), in: window))
+            let shown = scroll.convert(scroll.bounds, to: window)
+            XCTAssertLessThanOrEqual(shown.maxX, Self.folded.width - UIEdgeInsets.duoFolded.right + 0.5, "\(direction)")
+            XCTAssertGreaterThan(shown.width, 300, "it keeps the strip's width")
+        }
+    }
+
+    /// Nothing of Senko's empty panel takes touches under the rail but its own two buttons: neither its scroll view nor its
+    /// paper, which no view of UIKit's shows. What lies under it there gets them.
+    func testSenkosEmptyPanelLeavesTheRailItsTouches() async throws {
+        struct Under: UIViewRepresentable {
+            let view: UIView
+            func makeUIView(context: Context) -> UIView { view }
+            func updateUIView(_ view: UIView, context: Context) {}
+        }
+        let (_, host) = try await fx.workspace(try await fx.project("Under", ["a.swift": "a\n"]))
+        let under = UIView()
+        let window = hosting.host(ZStack {
+            Under(view: under).ignoresSafeArea()
+            CodeSenkoView(host: host, minimize: {}, sideRail: true)
+        }, width: Self.folded.width, height: Self.folded.height, insets: .duoFolded)
+        try await wait(for: "code.senko.empty", in: window)
+        let panel = try frame("code.senko.panel", in: window)
+        let own = try ["code.senko.model", "code.senko.minimize"].map { try frame($0, in: window).insetBy(dx: -8, dy: -8) }
+        let x = Self.folded.width - UIEdgeInsets.duoFolded.right / 2
+        let points = stride(from: panel.minY + 4, to: panel.maxY, by: 20).map { CGPoint(x: x, y: $0) }
+            .filter { point in !own.contains { $0.contains(point) } }
+        XCTAssertGreaterThan(points.count, 10)
+        for point in points { XCTAssertTrue(window.hitTest(point, with: nil) === under, "\(point)") }
+        XCTAssertFalse(window.hitTest(CGPoint(x: panel.minX + 20, y: panel.midY), with: nil) === under, "the panel has its own touches")
+    }
+
+    private func scrollView(at point: CGPoint, in window: UIWindow) -> UIView? {
+        var hit = window.hitTest(point, with: nil)
+        while let view = hit, !(view is UIScrollView) { hit = view.superview }
+        return hit
+    }
+
     /// Folded, Senko's model and Minimize are on the rail between ✕ and Undo: drawn there, not only in the accessibility tree
     /// (the shell draws none of its zones under the rail).
     func testSenkoHasItsButtonsOnTheRail() async throws {
@@ -355,9 +402,7 @@ final class CodeShellTests: XCTestCase {
         try await wait(for: "code.senko.empty", in: window)
         for id in circles {
             let place = try frame(id, in: window)
-            var hit = window.hitTest(CGPoint(x: place.midX, y: place.midY), with: nil)
-            while let view = hit, !(view is UIScrollView) { hit = view.superview }
-            XCTAssertNil(hit, "\(id) is under a scroll view")
+            XCTAssertNil(scrollView(at: CGPoint(x: place.midX, y: place.midY), in: window), "\(id) is under a scroll view")
         }
         let panel = try frame("code.senko.panel", in: window), strip = try frame("code.tab.files", in: window)
         XCTAssertLessThanOrEqual(panel.maxY, strip.minY + 0.5, "the strip stays under the panel")

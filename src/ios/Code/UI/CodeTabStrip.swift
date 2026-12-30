@@ -47,6 +47,8 @@ struct CodeTabStrip: View {
         .padding(.bottom, SenkoBorder.regular)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("code.tabs")
+        // In right-to-left the tabs start beside Duo's side rail: a line's width of room keeps them off it, as the Files list.
+        .padding(.horizontal, SenkoBorder.regular)
     }
 
     /// The peek of a file outside the project: a lock, its file name, ✕ while shown. Not a project tab (never saved,
