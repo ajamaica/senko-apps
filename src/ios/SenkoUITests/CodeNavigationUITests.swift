@@ -307,7 +307,7 @@ final class CodeNavigationUITests: XCTestCase {
         let app = XCUIApplication()
         let name = "nav-" + UUID().uuidString.prefix(6).lowercased()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3",
-                                "-permissionWelcomeCompletedV2", "YES", "-cloudSync.v2.enabled", "NO",
+                                "-permissionWelcomeCompletedV2", "YES", "-cloudSync.v2.enabled", "NO", "-officeHardwareKeyboard", "NO",
                                 "-codeTestFolder", UUID().uuidString, "-codeTestSeed", name, "-codeServerSeed", "nav",
                                 "-codeTestDeviceSeed", server.deviceSeed, "-codeRunMachine", "\(server.port),\(server.fingerprintA)"]
         app.launch()
