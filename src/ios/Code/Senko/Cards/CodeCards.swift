@@ -415,7 +415,7 @@ struct CodeCardsView: View {
                 // brings its top into view once, and again when the banner asks.
                 .background {
                     if live {
-                        CodeScreenProbe(reveal: !host.approvalScreen.revealed.contains(key),
+                        CodeScreenProbe(card: true, reveal: !host.approvalScreen.revealed.contains(key),
                                         report: { host.approvalCard(key, onScreen: $0.any) },
                                         revealed: { _ = host.approvalScreen.revealed.insert(key) })
                     }

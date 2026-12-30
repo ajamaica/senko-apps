@@ -357,6 +357,10 @@ final class CodeShellTests: XCTestCase {
         }
         let (_, host) = try await fx.workspace(try await fx.project("Under", ["a.swift": "a\n"]))
         let under = UIView()
+        under.backgroundColor = UIColor(patternImage: UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { drawing in
+            UIColor.black.setFill()
+            drawing.fill(CGRect(x: 0, y: 0, width: 2, height: 4))
+        })
         let window = hosting.host(ZStack {
             Under(view: under).ignoresSafeArea()
             CodeSenkoView(host: host, minimize: {}, sideRail: true)
@@ -370,6 +374,42 @@ final class CodeShellTests: XCTestCase {
         XCTAssertGreaterThan(points.count, 10)
         for point in points { XCTAssertTrue(window.hitTest(point, with: nil) === under, "\(point)") }
         XCTAssertFalse(window.hitTest(CGPoint(x: panel.minX + 20, y: panel.midY), with: nil) === under, "the panel has its own touches")
+        // Its paper is drawn over what is under it, and stops at the rail.
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+        }
+        XCTAssertEqual(try inks(image, in: CGRect(x: panel.minX + 4, y: panel.midY, width: 12, height: 12)), 1, "paper")
+        XCTAssertGreaterThan(try inks(image, in: CGRect(x: x, y: panel.maxY - 20, width: 12, height: 12)), 1, "the rail's own ground")
+    }
+
+    /// Beside the rail, Senko's panel ends at its own keyboard, with the composer over it.
+    func testSenkosPanelEndsAtItsKeyboard() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Keys", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.senkoOpen = true
+        let window = hosted(model, rail: true)
+        try await wait(for: "code.senko.field", in: window)
+        let before = try frame("code.senko.panel", in: window)
+        var keyboard: CGRect?
+        let frames = NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)
+            .sink { keyboard = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect }
+        defer { frames.cancel() }
+        let field = try XCTUnwrap(hosting.elements(in: window).lazy.compactMap { $0 as? UITextView }
+            .first { $0.accessibilityIdentifier == "code.senko.field" })
+        // A bar of its own, so something comes up with a hardware keyboard attached too.
+        let bar: CGFloat = 60
+        field.inputAccessoryView = UIView(frame: CGRect(x: 0, y: 0, width: 100, height: bar))
+        XCTAssertTrue(field.accessibilityActivate())
+        defer { field.resignFirstResponder() }
+        try await wait("the keyboard") { keyboard != nil }
+        hosting.settle(window, turns: 20)
+        let top = try XCTUnwrap(keyboard).minY
+        XCTAssertLessThan(top, before.maxY, "the keyboard comes up over the panel")
+        let panel = try frame("code.senko.panel", in: window)
+        // The test process counts the bar's height twice from its second keyboard on.
+        XCTAssertLessThanOrEqual(panel.maxY, top + 1)
+        XCTAssertGreaterThanOrEqual(panel.maxY, top - bar - 1)
+        XCTAssertEqual(panel.minY, before.minY, accuracy: 0.5)
+        XCTAssertLessThanOrEqual(try frame("code.senko.composer", in: window).maxY, top)
     }
 
     private func scrollView(at point: CGPoint, in window: UIWindow) -> UIView? {

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Senko
 
@@ -114,41 +115,145 @@ final class CodeCardsFixTests: XCTestCase {
         XCTAssertTrue(CodeApprovalCardView(card: card, waiting: true) { _ in }.allowEnabled, "no command to read")
     }
 
-    /// A card's row is drawn before it is measured, too short for it. When it gets its height, its content then takes its
-    /// place, and nothing has to scroll, the command counts as on screen at once: no hint to scroll on a card that is all there.
-    func testACommandIsReadWhenItsRowIsMeasuredWithoutAScroll() async throws {
-        final class Viewport: NSObject, UICollectionViewDelegate, MessageListViewport {
-            var visible = CGRect.zero
-            func visibleContentRect() -> CGRect { visible }
-            func reveal(_ rect: CGRect) {}
+    /// A row of a list, and a card in it as SwiftUI draws one: centred, so above the row's top while the row is too short.
+    @MainActor
+    private final class ProbeRow: NSObject, UICollectionViewDelegate, MessageListViewport {
+        let window: UIWindow
+        let list: UICollectionView
+        let row: UICollectionViewCell
+        let content: UIView
+        let command: CodeScreenProbe.ProbeView
+        var visible: CGRect
+        private(set) var reports: [CodeOnScreen] = []
+        /// When each report came.
+        private(set) var times: [Date] = []
+
+        /// The card fills its content, `height` tall, in a row that is still `rowHeight` tall.
+        init(command rect: CGRect, card height: CGFloat = 160, inset: CGFloat = 0, rowHeight: CGFloat = 44, visible: CGFloat) throws {
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: 300, height: 600)
+            window.isHidden = false
+            list = UICollectionView(frame: window.bounds, collectionViewLayout: UICollectionViewFlowLayout())
+            row = UICollectionViewCell(frame: CGRect(x: 0, y: 0, width: 300, height: rowHeight))
+            content = UIView(frame: CGRect(x: 0, y: (rowHeight - height) / 2, width: 300, height: height))
+            command = CodeScreenProbe.ProbeView(frame: rect)
+            self.visible = CGRect(x: 0, y: 0, width: 300, height: visible)
+            super.init()
+            list.delegate = self
+            window.addSubview(list)
+            list.addSubview(row)
+            row.contentView.addSubview(content)
+            let card = CodeScreenProbe.ProbeView(frame: content.bounds.insetBy(dx: 0, dy: inset))
+            card.isCard = true
+            content.addSubview(card)
+            command.report = { [weak self] in self?.reports.append($0); self?.times.append(Date()) }
+            content.addSubview(command)
         }
-        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        defer { window.isHidden = true }
-        window.frame = CGRect(x: 0, y: 0, width: 300, height: 600)
-        window.isHidden = false
-        let list = UICollectionView(frame: window.bounds, collectionViewLayout: UICollectionViewFlowLayout())
-        let viewport = Viewport()
-        viewport.visible = list.bounds
-        list.delegate = viewport
-        window.addSubview(list)
-        let row = UICollectionViewCell(frame: CGRect(x: 0, y: 0, width: 300, height: 44))
-        list.addSubview(row)
 
-        // Drawn too high for the short row, as SwiftUI draws a card centred in it.
-        let content = UIView(frame: CGRect(x: 0, y: -60, width: 300, height: 160))
-        row.contentView.addSubview(content)
-        let probe = CodeScreenProbe.ProbeView(frame: CGRect(x: 10, y: 40, width: 280, height: 40))
+        func visibleContentRect() -> CGRect { visible }
+        func reveal(_ rect: CGRect) {}
+        var endSeen: Bool { reports.contains(where: \.bottom) }
+        func close() { window.isHidden = true }
+    }
+
+    private func pause(_ milliseconds: Int = 200) async throws { try await Task.sleep(for: .milliseconds(milliseconds)) }
+
+    /// When a row gets its height, its content then takes its place, and nothing has to scroll, the command counts as on
+    /// screen soon after: no hint to scroll on a card that is all there.
+    func testACommandIsReadWhenItsRowIsMeasuredWithoutAScroll() async throws {
+        let at = try ProbeRow(command: CGRect(x: 10, y: 40, width: 280, height: 40), visible: 600)
+        defer { at.close() }
+        try await pause()
+        at.row.frame.size.height = 160
+        try await pause()
+        XCTAssertFalse(at.endSeen, "drawn outside its row: its place isn't known yet")
+        let placed = Date()
+        at.content.frame.origin.y = 0
+        try await pause(500)
+        XCTAssertEqual(at.reports.last, .whole)
+        XCTAssertLessThan(try XCTUnwrap(at.times.last).timeIntervalSince(placed), 0.25)
+    }
+
+    /// The row has its new height while its content is still drawn too high: a command far down the card is inside the row and
+    /// inside the visible bounds there, though its end belongs below them. However late the content moves, it isn't read.
+    func testACommandDrawnTooHighIsNotRead() async throws {
+        for wait in [nil, 0, 200] as [Int?] {
+            let at = try ProbeRow(command: CGRect(x: 10, y: 70, width: 280, height: 40), visible: 90)
+            defer { at.close() }
+            try await pause()
+            at.row.frame.size.height = 160
+            if let wait { try await pause(wait) }
+            at.content.frame.origin.y = 0
+            try await pause()
+            XCTAssertFalse(at.endSeen, "its end is at 110, 90 shows; moved after \(wait.map(String.init) ?? "nothing")")
+            XCTAssertEqual(at.reports.last, CodeOnScreen(top: true, bottom: false, any: true))
+        }
+    }
+
+    /// A growth so small that the card stays inside its row's margins: only a layout that keeps still is judged.
+    func testASmallGrowthIsJudgedWhenItIsOver() async throws {
+        let at = try ProbeRow(command: CGRect(x: 10, y: 70, width: 280, height: 40), inset: 10, rowHeight: 148, visible: 106)
+        defer { at.close() }
+        // At its old size the end was at 104. In place it is at 110, 106 shows.
+        at.row.frame.size.height = 160
+        try await pause(0)
+        at.content.frame.origin.y = 0
+        try await pause()
+        XCTAssertFalse(at.endSeen)
+        XCTAssertEqual(at.reports.last, CodeOnScreen(top: true, bottom: false, any: true))
+    }
+
+    /// A part with no size has no place: the end of a long command isn't read before it is laid out.
+    func testAnEmptyPartIsNotRead() async throws {
+        XCTAssertEqual(CodeOnScreen(CGRect(x: 0, y: 40, width: 0, height: 0), in: CGRect(x: 0, y: 0, width: 300, height: 300)), .off)
+        let at = try ProbeRow(command: CGRect(x: 10, y: 40, width: 0, height: 0), card: 500, rowHeight: 500, visible: 300)
+        defer { at.close() }
+        try await pause()
+        XCTAssertFalse(at.reports.contains { $0.top || $0.bottom || $0.any })
+        at.command.frame.size = CGSize(width: 280, height: 440)
+        try await pause()
+        XCTAssertFalse(at.endSeen)
+        XCTAssertEqual(at.reports.last, CodeOnScreen(top: true, bottom: false, any: true))
+    }
+
+    /// A real SwiftUI card gains a notice while the end of its command is under the keyboard, and the keyboard gives some room
+    /// back: when its row is measured again, SwiftUI still draws it in its old place for a moment, where the end would show.
+    func testACardThatGrowsIsReadInItsNewPlaceOnly() async throws {
+        struct Card: View {
+            let grown: Bool
+            let report: (CodeOnScreen) -> Void
+            var body: some View {
+                VStack(spacing: 0) {
+                    if grown { Color.clear.frame(height: 60) }
+                    Color.clear.frame(height: 100)
+                    Color.clear.frame(height: 40).background { CodeScreenProbe(report: report) }
+                }
+                .background { CodeScreenProbe(card: true, report: { _ in }) }
+            }
+        }
+        // The command's end is at 140, with the notice at 200.
+        let at = try ProbeRow(command: .zero, rowHeight: 140, visible: 130)
+        defer { at.close() }
+        at.content.removeFromSuperview()
         var reports: [CodeOnScreen] = []
-        probe.report = { reports.append($0) }
-        content.addSubview(probe)
-        try await Task.sleep(for: .milliseconds(200))
-        row.frame.size.height = 160
-        try await Task.sleep(for: .milliseconds(200))
-        XCTAssertEqual(reports.last, .off, "drawn outside its row: its place isn't known yet")
-
-        content.frame.origin.y = 0
-        try await Task.sleep(for: .milliseconds(200))
+        func show(grown: Bool) {
+            at.row.contentConfiguration = UIHostingConfiguration { Card(grown: grown) { reports.append($0) } }.margins(.all, 0)
+        }
+        show(grown: false)
+        try await pause(400)
+        let topOnly = CodeOnScreen(top: true, bottom: false, any: true)
+        XCTAssertEqual(reports.last, topOnly)
+        show(grown: true)
+        at.visible.size.height = 180
+        at.row.frame.size.height = 200
+        try await pause(400)
+        XCTAssertFalse(reports.contains(where: \.bottom))
+        XCTAssertEqual(reports.last, topOnly)
+        // The keyboard goes.
+        at.visible.size.height = 600
+        at.list.contentOffset.y = 1
+        try await pause(400)
         XCTAssertEqual(reports.last, .whole)
     }
 

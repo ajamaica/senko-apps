@@ -265,6 +265,7 @@ struct CodeServerStartCardView: View {
         .padding(SenkoSpace.s14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .senkoCard(accent: card.phase == .ready)
+        .background { if transcript, card.phase == .ready { CodeScreenProbe(card: true, report: { _ in }) } }
         .task { if !transcript { await card.open() } }
         .task(id: card.version) {
             guard card.phase == .ready else { return }

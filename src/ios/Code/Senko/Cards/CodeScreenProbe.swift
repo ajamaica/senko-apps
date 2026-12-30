@@ -14,13 +14,14 @@ struct CodeOnScreen: Equatable {
     static let off = CodeOnScreen(top: false, bottom: false, any: false)
     static let whole = CodeOnScreen(top: true, bottom: true, any: true)
 
-    /// `rect` against `visible` (one coordinate space), with a point of slack for rounding.
+    /// `rect` against `visible` (one coordinate space), with a point of slack for rounding. An empty `rect` has no place yet.
     init(_ rect: CGRect, in visible: CGRect) {
         let slack: CGFloat = 1
         func inside(_ y: CGFloat) -> Bool { y >= visible.minY - slack && y <= visible.maxY + slack }
-        top = !visible.isEmpty && inside(rect.minY)
-        bottom = !visible.isEmpty && inside(rect.maxY)
-        any = !visible.isEmpty && rect.maxY > visible.minY && rect.minY < visible.maxY
+        let placed = !visible.isEmpty && !rect.isEmpty
+        top = placed && inside(rect.minY)
+        bottom = placed && inside(rect.maxY)
+        any = placed && rect.maxY > visible.minY && rect.minY < visible.maxY
     }
 
     init(top: Bool, bottom: Bool, any: Bool) {
@@ -32,8 +33,14 @@ struct CodeOnScreen: Equatable {
 
 /// A clear view behind a card's part that reports where that part sits against the transcript's visible bounds as the
 /// list scrolls, and, while `reveal` is true, brings it into view (all of it when it fits, else its top) and says so.
-/// Used for the waiting approval card only. Outside a transcript (nothing to scroll) it reports the whole part showing.
+/// Used for waiting cards only. Outside a transcript (nothing to scroll) it reports the whole part showing.
+///
+/// What it reports turns a card's main button on for good, so it never answers from inside a layout: the part, its card,
+/// its row and the visible height must have kept their places for `ProbeView.settle`, and the whole card must fit in its row.
+/// Until then it says nothing new.
 struct CodeScreenProbe: UIViewRepresentable {
+    /// This is behind the whole card, not a part of it.
+    var card = false
     var reveal = false
     let report: (CodeOnScreen) -> Void
     var revealed: () -> Void = {}
@@ -43,8 +50,9 @@ struct CodeScreenProbe: UIViewRepresentable {
     func updateUIView(_ view: ProbeView, context: Context) {
         view.report = report
         view.revealed = revealed
+        view.isCard = card
         if reveal { view.scheduleReveal() }
-        view.check()
+        view.schedule()
     }
 
     static func dismantleUIView(_ view: ProbeView, coordinator: ()) { view.send(.off) }
@@ -52,6 +60,15 @@ struct CodeScreenProbe: UIViewRepresentable {
     final class ProbeView: UIView {
         var report: ((CodeOnScreen) -> Void)?
         var revealed: (() -> Void)?
+        /// Behind the whole card.
+        var isCard = false
+        /// How long a layout keeps still before it is judged. A row gets its place, its height and its content's place one
+        /// after the other, up to a frame apart; this is three.
+        static let settle: TimeInterval = 0.05
+        private static let frame: TimeInterval = 1.0 / 60
+        /// Where things were at the last look, and since when.
+        private var place: (at: Place, since: TimeInterval)?
+        private var scheduled = false
         private weak var list: UIScrollView?
         private var observations: [NSKeyValueObservation] = []
         private var last: CodeOnScreen?
@@ -75,6 +92,7 @@ struct CodeScreenProbe: UIViewRepresentable {
             super.didMoveToWindow()
             observations = []
             list = nil
+            place = nil
             guard window != nil else { send(.off); return }
             var view = superview
             while let current = view {
@@ -82,7 +100,7 @@ struct CodeScreenProbe: UIViewRepresentable {
                 view = current.superview
             }
             if let list {
-                let changed: (UIScrollView) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.check() } }
+                let changed: (UIScrollView) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.moved() } }
                 observations = [
                     list.observe(\.contentOffset) { scroll, _ in changed(scroll) },
                     list.observe(\.contentSize) { scroll, _ in changed(scroll) },
@@ -92,31 +110,78 @@ struct CodeScreenProbe: UIViewRepresentable {
                 // The row gets its measured height, and then its content its place in it, without the list moving when the
                 // whole card already shows: watch what this view is drawn in, up to the row.
                 if let row {
-                    let moved: (UIView) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.check() } }
+                    let moved: (UIView) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.moved() } }
                     for part in sequence(first: self as UIView, next: { $0 === row ? nil : $0.superview }) {
                         observations += [part.observe(\.frame) { part, _ in moved(part) }, part.observe(\.center) { part, _ in moved(part) },
                                          part.observe(\.bounds) { part, _ in moved(part) }]
                     }
                 }
             }
-            DispatchQueue.main.async { [weak self] in self?.check() }
+            moved()
         }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            check()
+            moved()
         }
 
-        func check() {
-            guard window != nil else { return send(.off) }
-            guard let list, let viewport else { return send(.whole) }
+        /// Something this view's place depends on changed, maybe with the rest of the layout still to come: a reveal follows
+        /// at once, the report later.
+        private func moved() {
             // While a reveal runs, every move of the row (its new height, the list's own scroll) brings it back,
             // until the person touches the list.
-            if let until = revealUntil, Date() < until, !inReveal {
+            if let list, let until = revealUntil, Date() < until, !inReveal {
                 if list.isTracking || list.isDragging { revealUntil = nil } else { revealNow() }
             }
-            // A row not yet measured to hold this view draws it at the wrong place: not on screen until it is.
-            send(heldByRow ? CodeOnScreen(convert(bounds, to: list), in: viewport.visibleContentRect()) : .off)
+            // The card's place counts for its parts too.
+            if isCard, let row { Self.probes(in: row).forEach { $0.schedule() } } else { schedule() }
+        }
+
+        /// One look in a turn of its own, however many changes ask for it.
+        func schedule() {
+            guard !scheduled, window != nil else { return }
+            scheduled = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + Self.frame) { [weak self] in
+                self?.scheduled = false
+                self?.check()
+            }
+        }
+
+        private func check() {
+            guard window != nil else { return send(.off) }
+            guard let list, let viewport else { return send(bounds.isEmpty ? .off : .whole) }
+            guard let row, !bounds.isEmpty else { return send(.off) }
+            let visible = viewport.visibleContentRect()
+            let now = Place(part: convert(bounds, to: row),
+                            cards: Self.probes(in: row).filter(\.isCard).map { $0.convert($0.bounds, to: row) },
+                            row: row.frame, visible: visible.size)
+            let time = CACurrentMediaTime()
+            if place?.at != now { place = (now, time) }
+            guard let place, time - place.since >= Self.settle, !layoutWaits(in: list) else { return schedule() }
+            // A row not yet measured to hold its card draws it at the wrong place, above its own top.
+            send(now.cardFits ? CodeOnScreen(convert(bounds, to: list), in: visible) : .off)
+        }
+
+        private struct Place: Equatable {
+            /// This view and the row's cards, in the row.
+            var part: CGRect
+            var cards: [CGRect]
+            /// The row, in the list's content.
+            var row: CGRect
+            var visible: CGSize
+
+            var cardFits: Bool {
+                !cards.isEmpty && (cards + [part]).allSatisfy { !$0.isEmpty && $0.minY >= -1 && $0.maxY <= row.height + 1 }
+            }
+        }
+
+        /// Whether a view from this one up to `list` still waits for its layout.
+        private func layoutWaits(in list: UIView) -> Bool {
+            sequence(first: self as UIView, next: { $0 === list ? nil : $0.superview }).contains { $0.layer.needsLayout() }
+        }
+
+        private static func probes(in view: UIView) -> [ProbeView] {
+            view.subviews.flatMap { ($0 as? ProbeView).map { [$0] } ?? probes(in: $0) }
         }
 
         /// The row (collection view cell) this view is in.
@@ -136,8 +201,9 @@ struct CodeScreenProbe: UIViewRepresentable {
         func send(_ state: CodeOnScreen) {
             guard state != last else { return }
             last = state
-            // Never while SwiftUI updates a view: the report changes observed state.
-            DispatchQueue.main.async { [weak self] in self?.report?(state) }
+            // Never while SwiftUI updates a view: the report changes observed state. To who asked when it was measured.
+            let report = report
+            DispatchQueue.main.async { report?(state) }
         }
 
         /// Brings this view into view once its row has been measured to hold it (a row still at its estimated height
@@ -165,7 +231,7 @@ struct CodeScreenProbe: UIViewRepresentable {
 
         private func revealNow() {
             guard window != nil, let list, let viewport, !inReveal, let until = revealUntil, Date() < until else { return }
-            guard heldByRow else { return }
+            guard !bounds.isEmpty, heldByRow else { return }
             inReveal = true
             defer { inReveal = false }
             viewport.reveal(convert(bounds, to: list))
