@@ -178,11 +178,13 @@ SWIFT = [
     ("shrink", re.compile(r"\bminimumScaleFactor\s*(?:\(|=(?!=))")),
 ]
 SWIFT_DECLARE = dict(SWIFT)["declare"]
-# The editors on the studio app shell. A library screen is not one, nor is a sheet with a file of its own.
-STUDIO_EDITORS = ("src/ios/Images/UI/ImagesEditorView.swift", "src/ios/Videos/UI/VideosEditor.swift",
-                  "src/ios/Code/UI/CodeWorkspaceView.swift", "src/ios/Code/UI/CodePhoneTabs.swift",
-                  "src/ios/Code/UI/CodeWidePanes.swift", "src/ios/Code/Git/CodeGitTabView.swift",
-                  "src/ios/Code/Run/CodeRunTabView.swift")
+# The editors on the studio app shell, with what they put in it. A library screen is not one.
+STUDIO_EDITORS = ("src/ios/Images/UI/ImagesEditorView.swift", "src/ios/Images/UI/ImagesShell.swift",
+                  "src/ios/Images/UI/ImagesWideChrome.swift", "src/ios/Videos/UI/VideosEditor.swift",
+                  "src/ios/Videos/UI/VideosShell.swift", "src/ios/Videos/UI/VideosEditorSheets.swift",
+                  "src/ios/Code/UI/CodeWorkspaceView.swift", "src/ios/Code/UI/CodeShell.swift",
+                  "src/ios/Code/UI/CodePhoneTabs.swift", "src/ios/Code/UI/CodeWidePanes.swift",
+                  "src/ios/Code/Git/CodeGitTabView.swift", "src/ios/Code/Run/CodeRunTabView.swift")
 # Editor chrome only an app shell draws (docs/design/senko-style.md, "Office app shell" and "Studio app shell"):
 # (rule, the editors' files, what is not an editor among them, the chrome, the reason).
 SHELL_CHROME = (

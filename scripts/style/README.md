@@ -236,12 +236,13 @@ Rules:
   keeps its buttons with a marker. Not seen: a `ToolbarItem {` with no parentheses, and chrome behind a helper that
   lives outside these folders.
 - `studio-shell`: iOS `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(`, `SenkoModeControl(` or `SenkoToolStrip(`
-  in an editor on the studio app shell: `ImagesEditorView.swift`, `VideosEditor.swift`, `CodeWorkspaceView.swift`,
-  `CodePhoneTabs.swift`, `CodeWidePanes.swift`, `CodeGitTabView.swift` and `CodeRunTabView.swift` (`STUDIO_EDITORS` in
-  `check_style.py`; a test keeps the list to files that exist, so add an editor file there when one is split off). The
-  shell (`src/ios/SenkoShell/Studio/`) draws an editor's bars and tools. The libraries and the sheets with files of
-  their own are not read; a sheet's bar inside a listed file keeps its buttons with a marker. Not seen, as above: a
-  `ToolbarItem {` with no parentheses, and chrome behind a helper in another file.
+  in an editor on the studio app shell. The files are listed by name (`STUDIO_EDITORS` in `check_style.py`): Photos'
+  `ImagesEditorView.swift`, `ImagesShell.swift` and `ImagesWideChrome.swift`; Videos' `VideosEditor.swift`,
+  `VideosShell.swift` and `VideosEditorSheets.swift`; Code's `CodeWorkspaceView.swift`, `CodeShell.swift`,
+  `CodePhoneTabs.swift`, `CodeWidePanes.swift`, `CodeGitTabView.swift` and `CodeRunTabView.swift`. Add a file there when
+  one is split off an editor; a test checks that the listed ones exist. The shell (`src/ios/SenkoShell/Studio/`) draws an
+  editor's bars and tools. The libraries and other files are not read; a sheet's bar in a listed file keeps its buttons
+  with a marker. Not seen, as above: a `ToolbarItem {` with no parentheses, and chrome behind a helper in another file.
 - `circle-press`: iOS, a `Button` whose label holds a `SenkoCircleLabel(` and whose own modifiers (read across lines
   and through `#if`) include `.buttonStyle(.plain)` or `PlainButtonStyle()`: use `.buttonStyle(.senkoCircle)`, which
   presses, or `SenkoCircleButton`. A `Menu` or `NavigationLink` label is not a button's. A marker on the style's line

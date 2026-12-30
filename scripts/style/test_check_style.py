@@ -1185,9 +1185,10 @@ class StudioShellChrome(unittest.TestCase):
 
     setUp, write, run_check, assert_clean = CheckStyle.setUp, CheckStyle.write, CheckStyle.run_check, CheckStyle.assert_clean
 
-    EDITORS = ("src/ios/Images/UI/ImagesEditorView.swift", "src/ios/Videos/UI/VideosEditor.swift", "src/ios/Code/UI/CodeWorkspaceView.swift",
-               "src/ios/Code/UI/CodePhoneTabs.swift", "src/ios/Code/UI/CodeWidePanes.swift", "src/ios/Code/Git/CodeGitTabView.swift",
-               "src/ios/Code/Run/CodeRunTabView.swift")
+    EDITORS = ("src/ios/Images/UI/ImagesEditorView.swift", "src/ios/Images/UI/ImagesShell.swift", "src/ios/Images/UI/ImagesWideChrome.swift",
+               "src/ios/Videos/UI/VideosEditor.swift", "src/ios/Videos/UI/VideosShell.swift", "src/ios/Videos/UI/VideosEditorSheets.swift",
+               "src/ios/Code/UI/CodeWorkspaceView.swift", "src/ios/Code/UI/CodeShell.swift", "src/ios/Code/UI/CodePhoneTabs.swift",
+               "src/ios/Code/UI/CodeWidePanes.swift", "src/ios/Code/Git/CodeGitTabView.swift", "src/ios/Code/Run/CodeRunTabView.swift")
     CHROME = (".sideRailActions(true) {", "ToolbarItem(placement: .topBarTrailing) {", "ToolbarItemGroup(placement: .bottomBar) {",
               "SenkoModeControl(modes: modes, selection: $mode)", "SenkoToolStrip(items: items, axis: .horizontal)")
 
@@ -1232,7 +1233,7 @@ class StudioShellChrome(unittest.TestCase):
         self.assertEqual(len(self.hits(rel, "// style: exception (Sheet: x)\nToolbarItem(a) {\n")), 1)
 
     def test_studio_shell_is_in_the_summary(self):
-        self.write(self.EDITORS[1], "x.sideRailActions(true) {\n")
+        self.write(self.EDITORS[0], "x.sideRailActions(true) {\n")
         self.assertRegex(self.run_check("--summary").stdout, r"studio-shell:\s+ios 1,\s+android 0")
 
 
