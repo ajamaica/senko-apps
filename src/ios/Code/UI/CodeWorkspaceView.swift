@@ -121,6 +121,8 @@ struct CodeWorkspaceView: View {
         // The editor's lists and cards go with it: left open unseen, one would take the next Escape.
         .onChange(of: editing) { _, editing in if !editing { model.dismissPopups() } }
         .onChange(of: model.phoneTab) { commands.reclaimKeys() }
+        // Senko's field may have had the keyboard, and it goes with the column.
+        .onChange(of: model.senkoOpen) { _, open in if !open { commands.reclaimKeys() } }
         // A finished run usually leaves files behind (a build, a migration): the tree and the open tabs follow.
         .onChange(of: model.run?.state.isActive) { _, active in
             if active == false { Task { await model.foregrounded() } }
@@ -131,7 +133,7 @@ struct CodeWorkspaceView: View {
             if previewing, model.layout == .wide, model.senkoInMiddle { model.senkoOpen = false }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-            keyboardFrame = softwareKeyboard(note)
+            keyboardFrame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
             applyKeyboard()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
@@ -295,7 +297,9 @@ struct CodeWorkspaceView: View {
             return CGRect(x: frame.minX, y: 0, width: frame.width, height: 0)
         } action: { shellSpan = $0 }
         .onChange(of: senkoInMiddle, initial: true) { _, inMiddle in
-            if model.senkoInMiddle != inMiddle { model.senkoInMiddle = inMiddle }
+            guard model.senkoInMiddle != inMiddle else { return }
+            if inMiddle { commands.keepTypingInFront() }
+            model.senkoInMiddle = inMiddle
         }
     }
 
@@ -353,43 +357,30 @@ struct CodeWorkspaceView: View {
         let mode = CodeLayout.mode(width: windowSize.width, height: windowSize.height, idiom: UIDevice.current.userInterfaceIdiom,
                                    accessibility: typeSize.isAccessibilitySize, fold: fold)
         guard mode != model.layout else { return }
+        if mode == .phone { commands.keepTypingInFront() }
         model.layout = mode
         if mode == .phone { model.senkoInMiddle = false }
     }
 
     /// Whether the software keyboard is up and the room the content keeps for it, from its last frame and the window alone (the
     /// content ends at the window's bottom safe area), so no measured layout feeds back into it. Done again when the window or
-    /// its layout changes. A frame that ends above the window's bottom is from before that change, and counts for nothing.
+    /// its layout changes: only a keyboard docked at the bottom of the screen as it is now counts.
     private func applyKeyboard() {
-        let frame = keyboardFrame.flatMap { frame in
-            windowRef.window.map { frame.maxY >= $0.bounds.maxY - 1 } == false ? nil : frame
+        let window = windowRef.window
+        let frame = keyboardFrame.flatMap { frame -> CGRect? in
+            guard let window, CodeLayout.isSoftwareKeyboard(frame, screen: window.screen.bounds) else { return nil }
+            // The content measures itself in the window's coordinates.
+            return window.convert(frame, from: window.screen.coordinateSpace)
         }
         let up = frame != nil
         if keyboardUp != up { keyboardUp = up }
         var inset: CGFloat = 0
-        if model.layout == .wide, let window = windowRef.window {
+        if model.layout == .wide, let window {
             var content = window.bounds
             content.size.height -= window.safeAreaInsets.bottom
             inset = CodeLayout.keyboardInset(keyboard: frame, container: content).rounded()
         }
         if keyboardInset != inset { keyboardInset = inset }
-    }
-
-    /// The software keyboard's end frame in window coordinates while it covers part of the screen; nil when it hides or
-    /// for a hardware keyboard's bar alone.
-    private func softwareKeyboard(_ note: Notification) -> CGRect? {
-        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return nil }
-        let screen = WindowMetrics.bounds()
-        guard frame.height > CodeLayout.softwareKeyboardMin, frame.minY < screen.maxY - 1 else { return nil }
-        return Self.windowFrame(note, in: windowRef.window)
-    }
-
-    /// The keyboard's end frame in `window`: the notification's is in screen coordinates, and the content measures itself in
-    /// the window's.
-    private static func windowFrame(_ note: Notification, in window: UIWindow?) -> CGRect? {
-        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return nil }
-        guard let window else { return frame }
-        return window.convert(frame, from: window.screen.coordinateSpace)
     }
 
     // MARK: Leaving

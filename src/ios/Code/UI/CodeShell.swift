@@ -73,6 +73,12 @@ extension CodeCommands {
     /// Ask Senko: opens the panel, or puts it away over the mode it was opened on. On wide it shows and hides the column.
     func toggleSenko() { model.senkoOpen.toggle() }
 
+    /// Senko's column stops fitting, so its panel is about to cover the stage. What is being typed in stays in front: over an
+    /// editor with the keyboard the panel closes instead, and its chat goes on as after Minimize.
+    func keepTypingInFront() {
+        if view?.isFirstResponder == true { model.senkoOpen = false }
+    }
+
     /// The approval banner: Senko's panel, at the request that waits.
     func showApproval() {
         model.senkoOpen = true
@@ -107,7 +113,7 @@ extension CodeCommands {
         ShellCommands(close: close, undo: { [weak self] in self?.run(.undo) }, redo: { [weak self] in self?.run(.redo) },
                       canUndo: canRun(.undo), canRedo: canRun(.redo), ask: { [weak self] in self?.toggleSenko() },
                       askWorking: model.askWorking && !model.senkoOpen,
-                      askOpen: model.senkoOpen, askCovers: model.layout == .phone)
+                      askOpen: model.senkoOpen, askToggles: true, askCovers: model.layout == .phone)
     }
 
     // MARK: The modes

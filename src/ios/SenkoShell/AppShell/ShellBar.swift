@@ -66,7 +66,7 @@ struct ShellBar: View {
 
     @ViewBuilder private var askSenko: some View {
         if ask.showsPill(barWidth: width) {
-            SenkoAskPill(working: commands.askWorking, action: commands.ask)
+            SenkoAskPill(working: commands.askWorking, on: commands.askOpen && commands.askToggles, action: commands.ask)
                 .disabled(!commands.canAsk)
                 .accessibilityAddTraits(commands.askOpen ? .isSelected : [])
                 .accessibilityIdentifier(ids.ask)

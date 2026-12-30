@@ -228,9 +228,9 @@ final class CodeLayoutTests: XCTestCase {
         }
     }
 
-    /// Plan review focus 3: type in tab 2 of 3 with a composition open, fold before autosave fires. The tabs, the active
-    /// tab and the caret stay; the half-converted text never reaches the engine or the disk; the typed text is on disk
-    /// after the flush.
+    /// Plan review focus 3: type in tab 2 of 3 beside Senko with a composition open, fold before autosave fires. The tabs, the
+    /// active tab, the caret, the composition and the keyboard stay, so Senko's panel, which would cover them, closes; the
+    /// half-converted text never reaches the engine or the disk; the typed text is on disk after the flush.
     func testFoldMidTypingKeepsTextTabsAndCursor() async throws {
         let (coordinator, recent) = try await project(["a.swift": "let a = 1\n", "b.swift": "let b = 2\n", "c.swift": "let c = 3\n"])
         let model = CodeWorkspaceModel(project: recent, coordinator: coordinator, autosaveDelay: .seconds(60))
@@ -243,10 +243,16 @@ final class CodeLayoutTests: XCTestCase {
         let second = try XCTUnwrap(model.tabs.first { $0.path == "b.swift" })
         model.activate(second.id)
         try await waitUntil { model.layout == .wide }
-        // A project opens on Senko: show the editor.
+        // A project opens on Senko: show the editor, with Senko beside it.
         model.choose(.code)
-        try await waitUntil { Self.find(CodeTextView.self, in: window) != nil }
+        model.panes.filesHidden = true
+        model.senkoOpen = true
+        try await waitUntil("Senko has a column") {
+            Self.find(CodeTextView.self, in: window) != nil && Self.elements(window).contains { $0.id == "code.senko.panel" }
+                && !model.senkoCoversStage
+        }
         let wideText = try XCTUnwrap(Self.find(CodeTextView.self, in: window))
+        XCTAssertTrue(wideText.becomeFirstResponder())
         wideText.selectedTextRange = wideText.textRange(from: CodeTextPosition(line: 0, col: 9), to: CodeTextPosition(line: 0, col: 9))
         wideText.insertText(" + 1")
         wideText.setMarkedText("にほ", selectedRange: NSRange(location: 2, length: 0))
@@ -263,9 +269,12 @@ final class CodeLayoutTests: XCTestCase {
         let line = try XCTUnwrap(session.lines(buffer: buffer, first: 0, count: 1).lines.first?.text)
         XCTAssertEqual(line, "let b = 2 + 1", "the composition never reached the engine")
 
-        // The phone shows the same file in its Code mode; the flush puts the typed text on disk, and the state is saved.
-        model.choose(.code)
-        try await waitUntil { Self.find(CodeTextView.self, in: window)?.window != nil }
+        // The phone shows the same editor, still being typed in; the flush puts the typed text on disk, and the state is saved.
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(model.senkoOpen, "Senko isn't over what is being typed in")
+        XCTAssertTrue(Self.find(CodeTextView.self, in: window) === wideText)
+        XCTAssertTrue(wideText.isFirstResponder, "the keyboard stays")
+        XCTAssertEqual(wideText.markedTextRange.flatMap { wideText.text(in: $0) }, "にほ", "the composition goes on")
         await model.scenePhaseChanged(.background)
         XCTAssertEqual(try disk("b.swift"), "let b = 2 + 1\n")
         let saved = store.state(for: recent.id)
@@ -459,6 +468,22 @@ final class CodeLayoutTests: XCTestCase {
                        "a software keyboard: its overlap with the content, the home indicator's room not counted twice")
         XCTAssertEqual(CodeLayout.keyboardInset(keyboard: CGRect(x: 0, y: 0, width: 951, height: 669), container: content), 649,
                        "never more than the content")
+    }
+
+    /// A keyboard takes room only while it is docked at the screen's bottom. Where the window ends says nothing: an iPad's can
+    /// hang below the screen (Stage Manager) or end well above it.
+    func testOnlyADockedKeyboardCounts() {
+        let screen = CGRect(x: 0, y: 0, width: 1194, height: 834)
+        func docked(_ y: CGFloat, _ height: CGFloat, screen: CGRect = screen) -> Bool {
+            CodeLayout.isSoftwareKeyboard(CGRect(x: 0, y: y, width: screen.width, height: height), screen: screen)
+        }
+        XCTAssertTrue(docked(434, 400))
+        XCTAssertTrue(docked(433.5, 400), "but for rounding")
+        XCTAssertFalse(docked(765, 69), "a hardware keyboard's bar")
+        XCTAssertFalse(docked(834, 400), "hidden, below the screen")
+        XCTAssertFalse(docked(300, 400), "undocked")
+        XCTAssertFalse(CodeLayout.isSoftwareKeyboard(.zero, screen: screen), "floating")
+        XCTAssertFalse(docked(378, 300, screen: CGRect(x: 0, y: 0, width: 669, height: 951)), "the folded Duo's, once it is open")
     }
 
     /// Review fix I2: in book posture on the unfolded Duo (fold down the middle), no control's real frame crosses the

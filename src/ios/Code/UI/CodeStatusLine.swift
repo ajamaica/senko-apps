@@ -2,9 +2,9 @@ import SwiftUI
 
 /// The status line: the file's path, the problem count and the language-server chip, the caret's line and
 /// column, the language as shown (`languageName`), and a lock while read-only. The path takes the room the rest leaves, is
-/// cut at its start, shows the file in Files on a tap, and is left out where less than `leastPath` remains. Whether the
-/// edits are saved is under the project's name. On phones it is the shell's context bar, on wide it is under the editor.
-/// Android twin: code/ui/CodeStatusLine.kt.
+/// cut at its start, and shows the file in Files on a tap; where less than `leastPath` remains its folder icon stays as the
+/// button. Whether the edits are saved is under the project's name. On phones it is the shell's context bar, on wide it is
+/// under the editor. Android twin: code/ui/CodeStatusLine.kt.
 struct CodeStatusLine: View {
     let language: String
     let caret: CodePos?
@@ -22,7 +22,7 @@ struct CodeStatusLine: View {
 
     var body: some View {
         SenkoStageBar(.status) {
-            // The path goes first; then the counts become one number and the chip its icon (each keeps its full words for
+            // The path's text goes first; then the counts become one number and the chip its icon (each keeps its full words for
             // VoiceOver), never a word cut in half.
             ViewThatFits(in: .horizontal) {
                 if path != nil { row(showsPath: true, compactCounts: false, compactChip: false) }
@@ -40,17 +40,23 @@ struct CodeStatusLine: View {
 
     private func row(showsPath: Bool, compactCounts: Bool, compactChip: Bool) -> some View {
         HStack(spacing: SenkoSpace.s12) {
-            if showsPath, let path {
+            if let path {
                 Button(action: showInFiles) {
                     HStack(spacing: SenkoSpace.s4) {
                         Image(systemName: "folder").senkoIcon(SenkoIconSize.small).accessibilityHidden(true)
-                        Text(verbatim: CodeVisibleText.plain(path)).lineLimit(1).truncationMode(.head).codeVisibleLTR()
+                        if showsPath {
+                            Text(verbatim: CodeVisibleText.plain(path)).lineLimit(1).truncationMode(.head).codeVisibleLTR()
+                        }
                     }
-                    .frame(minWidth: Self.leastPath, idealWidth: Self.leastPath, maxWidth: .infinity, alignment: .leading)
+                    .frame(minWidth: showsPath ? Self.leastPath : StudioShellMetrics.statusLine,
+                           idealWidth: showsPath ? Self.leastPath : StudioShellMetrics.statusLine,
+                           maxWidth: showsPath ? .infinity : nil, alignment: .leading)
                     .frame(minHeight: StudioShellMetrics.statusLine)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(Text(verbatim: CodeVisibleText.plain(path)))
                 .accessibilityHint(Text("Show in Files"))
                 .accessibilityIdentifier("code.status.path")
             } else {

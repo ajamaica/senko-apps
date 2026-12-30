@@ -188,9 +188,11 @@ struct SenkoEditorTitle: View {
 
 /// Ask Senko on an editor's tab row (Docs, Slides, Sheets): the ember Senko mark and "Ask Senko" in ember `body`
 /// emphasis on an ember capsule at `opacity.toneFill`, at least 44 tall. `working` turns the mark's ring while Senko
-/// works with the panel minimized. The caller adds the identifier, `.disabled` and the selected trait.
+/// works with the panel minimized. `on`, for a pill that also puts the panel away: ember fill and `onEmber` label while the
+/// panel is open. The caller adds the identifier, `.disabled` and the selected trait.
 struct SenkoAskPill: View {
     var working = false
+    var on = false
     let action: () -> Void
 
     var body: some View {
@@ -204,8 +206,8 @@ struct SenkoAskPill: View {
             .senkoType(.body, emphasis: true)
             .padding(.horizontal, SenkoSpace.s12)
             .frame(minHeight: SenkoControl.Action.height - SenkoSpace.s4)
-            .foregroundStyle(SenkoColor.ember)
-            .background(SenkoColor.ember.opacity(SenkoOpacity.toneFill), in: Capsule())
+            .foregroundStyle(on ? SenkoColor.onEmber : SenkoColor.ember)
+            .background(SenkoColor.ember.opacity(on ? 1 : SenkoOpacity.toneFill), in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

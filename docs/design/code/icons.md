@@ -20,7 +20,8 @@ Rules that apply to every row:
   `code.find.previous`, `.next`, `.close`, `code.search.close`, `code.replace.back`, `code.files.collapse`, `.expand` (Android),
   `code.terminal.open`, and the sheets' ✕), the active tab's ✕ (`code.tabs.close`, a 44 pt glyph inside the tab,
   tolerated for now), and Files' Search / New file / New folder, which become compact circles when the Files pane is too
-  narrow for their labels (200 pt / dp in German or Japanese). Third class: system swipe actions on file rows and
+  narrow for their labels (200 pt / dp in German or Japanese), and iOS's status line path (`code.status.path`), whose folder
+  stays alone when the text has no room. Third class: system swipe actions on file rows and
   library rows (iOS: `code.files.swipe.*`, `code.project.swipe.*`). iOS draws a swipe action's title only on rows
   taller than these (44 pt file rows, library rows), so they show their icon with an accessibility label; the plan
   requires swipe on phone, and each row's hold menu carries the same actions with icon and label. Rows stay their height.

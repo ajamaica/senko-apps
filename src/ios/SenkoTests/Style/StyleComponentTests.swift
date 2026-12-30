@@ -987,6 +987,20 @@ final class StyleComponentTests: XCTestCase {
         XCTAssertLessThan(size.width, 300, "the pill hugs its label")
     }
 
+    /// Open, the pill is filled with ember; closed, it has the tint. It takes the same room either way.
+    func testAskPillShowsItsPanelOpen() throws {
+        func fill(on: Bool) throws -> UIColor {
+            let renderer = ImageRenderer(content: SenkoAskPill(on: on) {}.background(SenkoColor.paper).environment(\.colorScheme, .light))
+            renderer.scale = 1
+            let image = try XCTUnwrap(renderer.cgImage)
+            return try XCTUnwrap(pixel(image, x: image.width / 2, y: 4))
+        }
+        let ember = UIColor(SenkoColor.ember).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+        XCTAssertTrue(close(try fill(on: true), ember))
+        XCTAssertFalse(close(try fill(on: false), ember))
+        XCTAssertEqual(fit(SenkoAskPill(on: true) {}, width: 600), fit(SenkoAskPill {}, width: 600))
+    }
+
     /// A section header's View all is small text with a chevron, at the 48 touch height, the header no taller than that
     /// plus its 8 above and 4 below.
     func testSectionHeaderKeepsTheTouchHeight() {

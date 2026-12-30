@@ -328,8 +328,9 @@ final class CodeUITests: XCTestCase {
         XCTAssertTrue(tree.waitForNonExistence(timeout: 5))
         tap(app, "code.workspace.close")
         tap(app, "code.project.demo")
+        // The saved state comes a moment after the shell.
         XCTAssertTrue(element(app, "code.tab.files").waitForExistence(timeout: 10))
-        XCTAssertFalse(tree.exists, "Files stays hidden")
+        XCTAssertTrue(tree.waitForNonExistence(timeout: 10), "Files stays hidden")
         tap(app, "code.tab.files")
         XCTAssertTrue(tree.waitForExistence(timeout: 5))
         tap(app, "code.workspace.close")
@@ -415,7 +416,7 @@ final class CodeUITests: XCTestCase {
     /// Icon and label while they fit; the icon alone in a narrow Files pane, stage bar, status line or terminal header.
     private static let collapsible: Set<String> = ["code.files.search", "code.files.newFile", "code.files.newFolder",
                                                    "code.run.add", "code.run.openTerminal", "code.git.pull", "code.git.push", "code.git.openPR",
-                                                   "code.problems.toggle", "code.status.server"]
+                                                   "code.problems.toggle", "code.status.server", "code.status.path"]
 
     private static func isStackedTab(_ id: String) -> Bool { id.hasPrefix("code.tab.") }
 

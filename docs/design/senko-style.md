@@ -1318,9 +1318,10 @@ over; the Project 3 clean-up moved their call sites onto it.
     actions; its tap is unchanged. A bar button takes the same menu with `.senkoHoldMenu(_:)`.
   - Not for: workspace modes (`SenkoModeControl`), wide windows (the ribbon) or a floating card.
   - Replaces: `OfficeToolBar` and each editor's own tool bar items.
-- **Ask pill:** `SenkoAskPill(working:action:)`: Ask Senko at the end of an editor's ribbon tab row (Docs, Slides,
+- **Ask pill:** `SenkoAskPill(working:on:action:)`: Ask Senko at the end of an editor's ribbon tab row (Docs, Slides,
   Sheets) or of an app shell's bar from 600 wide (under that, the mark alone), the ember Senko mark and "Ask Senko" in ember `body` emphasis on an ember capsule at `opacity.toneFill`, at
-  least 44 tall; `working` turns the mark's ring. While the ribbon shows, the editor's bar and Duo's rail have no Ask.
+  least 44 tall; `working` turns the mark's ring. `on` (iOS), only where a tap also puts the panel away (Code): ember fill
+  and `onEmber` mark and label while the panel is open. While the ribbon shows, the editor's bar and Duo's rail have no Ask.
 - **Panel header:** `SenkoPanelHeader { tabs } actions: { … }`: the tabs at their own width beside the actions
   (`SenkoIconButton`s with `tone: .ember` for Undo and Redo, `SenkoCloseButton`) while they fit whole, else the actions
   on a row of their own above full-width tabs. In the Office app shell's tool panel the only action is Close, and
@@ -1877,7 +1878,7 @@ something to show.
 - Code: the status line under the editor, 30, always shown with the Code mode: the file's path at the leading end,
   the problem count and the language-server chip (both buttons), the caret's line and column, the language, the
   read-only lock. The path takes the room the rest leaves, truncates from its start, shows the file in Files on a tap,
-  and is left out when less than 80 remains. On wide it is at the foot of the stage, and the path shows the Files pane.
+  and keeps only its folder icon, still a button, when less than 80 remains. On wide it is at the foot of the stage, and the path shows the Files pane.
 
 On wide, Photos and Videos have no context bar: what it holds is in the inspector's Properties tab, and Videos'
 timeline toolbar keeps Split, Duplicate and Delete. Code keeps its status line.
@@ -2056,7 +2057,7 @@ The button is in the bar or the rail in all three apps. What it opens depends on
 | App | Phones and Duo folded | Wide |
 | --- | --- | --- |
 | Photos, Videos | A sheet over the tool area; the strip steps aside under it and keeps its room, so the stage does not resize. | A column beside the editor. |
-| Code | The panel fills the stage, stage bar and context bar. The strip stays, with no mode selected; tapping a mode closes the panel and shows that mode. | The inspector column. The button shows and hides it, and choosing a mode leaves it open. When the column does not fit beside a 360 editor (the unfolded Duo held upright, a narrow iPad window), the panel fills the stage as on phones and choosing a mode closes it. |
+| Code | The panel fills the stage, stage bar and context bar. The strip stays, with no mode selected; tapping a mode closes the panel and shows that mode. | The inspector column. The button shows and hides it, and choosing a mode leaves it open. When the column does not fit beside a 360 editor (the unfolded Duo held upright, a narrow iPad window), the panel fills the stage as on phones and choosing a mode closes it. If it stops fitting while the editor has the keyboard (a fold, Files or Search opening), the panel closes instead, so what is being typed in stays in front; its chat goes on as after Minimize. |
 
 - Code has no Senko mode. A new project opens with the panel open, and a reopened project comes back as it was left
   (panel open or not, and its mode).

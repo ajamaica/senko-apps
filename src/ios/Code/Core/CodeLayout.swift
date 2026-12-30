@@ -153,6 +153,13 @@ enum CodeLayout {
     /// SwiftUI's own keyboard avoidance would hold an empty band across the bottom of the whole workspace.
     static let softwareKeyboardMin: CGFloat = 120
 
+    /// Whether `frame` is a software keyboard docked at the bottom of `screen` (both in screen coordinates). One that ends
+    /// above that takes no room: it is undocked, or from before a fold changed the screen. The window's own bottom doesn't
+    /// tell: an iPad's can be below the screen's (Stage Manager).
+    static func isSoftwareKeyboard(_ frame: CGRect, screen: CGRect) -> Bool {
+        frame.height > softwareKeyboardMin && frame.minY < screen.maxY - 1 && frame.maxY >= screen.maxY - 1
+    }
+
     /// How far the workspace's content keeps up from its bottom for the keyboard: the software keyboard's overlap with
     /// `container` (both in window coordinates), 0 with no keyboard, a keyboard below the window (hidden or hiding) or
     /// only the hardware keyboard's bar. The workspace ignores SwiftUI's keyboard safe area and pads by this instead, so
