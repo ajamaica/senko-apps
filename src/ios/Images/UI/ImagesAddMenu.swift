@@ -52,7 +52,7 @@ enum ImagesAddMenu {
         }
     }
 
-    /// The same items as a UIKit menu (the blank slot's). Everything is disabled while the model is busy, as the
+    /// The same items as a UIKit menu (the blank slot's). Everything is disabled while the model is busy or a command's settings hold a change, as the
     /// SwiftUI entry points are.
     @MainActor static func uiMenu(model: ImagesEditorModel, addPhoto: @escaping () -> Void, addFile: @escaping () -> Void) -> UIMenu {
         func element(_ entry: Entry) -> UIMenuElement {
@@ -69,7 +69,7 @@ enum ImagesAddMenu {
             }
             item.accessibilityIdentifier = entry.id
             if let spoken = entry.spoken { item.accessibilityLabel = AppLocalized(String.LocalizationValue(spoken)) }
-            if model.busy { item.attributes = .disabled }
+            if model.busy || model.formChangeWaits { item.attributes = .disabled }
             return item
         }
         return UIMenu(children: entries(model: model).map(element))

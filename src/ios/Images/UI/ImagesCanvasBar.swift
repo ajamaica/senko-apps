@@ -145,7 +145,7 @@ struct ImagesCanvasBar: View {
         .menuStyle(.button)
         .buttonStyle(.senko(filled ? .primary : .secondary, size: .compact, fullWidth: false, emberLabel: true, bodyLabel: true))
         .menuOrder(.fixed)
-        .disabled(model.busy)
+        .disabled(model.busy || model.formChangeWaits)
         .accessibilityLabel("Add")
         .accessibilityIdentifier("images.bar.add")
     }
@@ -175,6 +175,7 @@ struct ImagesCanvasBar: View {
         }
         .buttonStyle(.plain)
         .hoverEffect(.highlight)
+        .disabled(model.formChangeWaits)
         .accessibilityLabel(nameText)
         .accessibilityHint("Opens Layers")
         .accessibilityAddTraits(open ? .isSelected : [])

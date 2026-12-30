@@ -12,7 +12,7 @@ extension ShellIDs {
 
 /// What the Project menu opens in the editor's screen. `share` takes the format.
 struct ImagesShellActions {
-    let share: (String) -> Void
+    let share: @MainActor (String) async -> Void
     let imageSize: () -> Void
     let history: () -> Void
     let delete: () -> Void
@@ -47,10 +47,10 @@ extension ImagesEditorModel {
     func shellMenu(_ actions: ImagesShellActions) -> ShellMenu {
         ShellMenu(
             rename: { [weak self] name in Task { await self?.rename(to: name) } },
-            share: { [weak self] in self?.whenAvailable { actions.share(ImagesChrome.shareFormat) } },
+            share: { [weak self] in self?.export(ImagesChrome.shareFormat, actions.share) },
             export: ImagesChrome.exportFormats.map { format in
                 ShellMenuRow(id: format, title: LocalizedStringKey(format.uppercased()), symbol: "photo") { [weak self] in
-                    self?.whenAvailable { actions.share(format) }
+                    self?.export(format, actions.share)
                 }
             },
             copy: { [weak self] in self?.whenAvailable { await self?.duplicateProject() } },
@@ -60,13 +60,16 @@ extension ImagesEditorModel {
             delete: { [weak self] in self?.whenAvailable(actions.delete) })
     }
 
+    /// They change the image: not under a command's settings that hold a change.
     private func imageRows(_ actions: ImagesShellActions) -> [ShellMenuRow] {
         let size = ShellMenuRow(id: "images.menu.imageSize", title: "Image Size…", symbol: "arrow.up.left.and.arrow.down.right",
-                                value: ImagesNoToolPane.sizeText(width: snapshot.width, height: snapshot.height)) { [weak self] in
+                                value: ImagesNoToolPane.sizeText(width: snapshot.width, height: snapshot.height),
+                                enabled: !formChangeWaits) { [weak self] in
             self?.whenAvailable(actions.imageSize)
         }
         return [size] + ImagesCommand.supported.filter { $0.inspector == .image }.map { command in
-            ShellMenuRow(id: "images.menu.\(command.id)", title: LocalizedStringKey(command.title), symbol: command.symbol) { [weak self] in
+            ShellMenuRow(id: "images.menu.\(command.id)", title: LocalizedStringKey(command.title), symbol: command.symbol,
+                         enabled: !formChangeWaits) { [weak self] in
                 self?.whenAvailable { await self?.apply(command.operation) }
             }
         }
@@ -76,7 +79,8 @@ extension ImagesEditorModel {
     private func projectRows(_ actions: ImagesShellActions) -> [ShellMenuRow] {
         var rows: [ShellMenuRow] = []
         if layoutMode != .wide {
-            rows.append(ShellMenuRow(id: "images.menu.history", title: "History", symbol: "clock.arrow.circlepath", action: actions.history))
+            rows.append(ShellMenuRow(id: "images.menu.history", title: "History", symbol: "clock.arrow.circlepath",
+                                     enabled: !formChangeWaits, action: actions.history))
         }
         if !snapshot.isSaved {
             rows.append(ShellMenuRow(id: "images.menu.save", title: "Save", symbol: "square.and.arrow.down") { [weak self] in
@@ -107,11 +111,21 @@ extension ImagesEditorModel {
         } catch { self.error = Self.message(error) }
     }
 
+    /// Share and Export. Close waits for one from the tap on, so it isn't dropped while it waits for other work.
+    private func export(_ format: String, _ share: @escaping @MainActor (String) async -> Void) {
+        guard let work = whenAvailable({ await share(format) }) else { return }
+        exports += 1
+        Task {
+            await work.value
+            exports -= 1
+        }
+    }
+
     /// Runs a menu command that needs the image: after the work running now, or not at all, with a note while Ask Senko
     /// holds it and an error when the work outlasts the wait: a command that is on always answers.
-    private func whenAvailable(_ command: @escaping @MainActor () async -> Void) {
-        guard !closing, !isEnded, !saysSenkoIsWorking() else { return }
-        Task {
+    @discardableResult private func whenAvailable(_ command: @escaping @MainActor () async -> Void) -> Task<Void, Never>? {
+        guard !closing, !isEnded, !saysSenkoIsWorking() else { return nil }
+        return Task {
             await waitUntilIdle()
             guard !closing, !isEnded else { return }
             guard !busy else {
@@ -130,11 +144,13 @@ extension ImagesEditorModel {
 
     // MARK: Tools and panel
 
+    /// All off, for VoiceOver too, while a command's settings hold a change another tool would lose: their Cancel and Apply
+    /// come first.
     func shellTools(compact: Bool) -> [SenkoToolStrip.Item] {
         ImagesTool.visible(compact: compact).map { tool in
             let selected = selectedTool == tool.id
             return SenkoToolStrip.Item(id: "images.tool.\(tool.id.rawValue)", title: LocalizedStringKey(tool.title), symbol: tool.symbol,
-                                       selected: selected) { [weak self] in
+                                       selected: selected, enabled: !formChangeWaits) { [weak self] in
                 self?.openTool(selected ? nil : tool.id)
             }
         }

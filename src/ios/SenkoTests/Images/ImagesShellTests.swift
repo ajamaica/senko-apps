@@ -200,6 +200,163 @@ final class ImagesShellTests: XCTestCase {
         XCTAssertNil(model.error)
     }
 
+    /// Close while an export is being made: the editor stays open once to share the file, and the next Close goes.
+    func testCloseOffersTheFileItWaitedFor() async throws {
+        let model = try await imagesAskEditor(self)
+        var closed = 0
+        let (hosting, window) = try await host(model) { closed += 1 }
+        let menu = model.shellMenu(actions(share: { await model.share($0) }))
+        try XCTUnwrap(menu.export.first { $0.id == "psd" }).action()
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.editor.done", in: window)).accessibilityActivate())
+        try await wait { self.sharing(in: window) || closed > 0 }
+        // Close looks again every 50 ms.
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(closed, 0, "the file is offered first")
+        XCTAssertFalse(model.isEnded)
+        let file = try XCTUnwrap(model.sharing)
+        XCTAssertEqual(file.url.lastPathComponent, "Ask.psd")
+        XCTAssertGreaterThan(try Data(contentsOf: file.url).count, 0)
+        XCTAssertNil(model.error)
+        try XCTUnwrap(presented(in: window)).dismiss(animated: false)
+        try await wait { model.sharing == nil && self.presented(in: window) == nil }
+        hosting.settle(window)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.url.path), "written for its share sheet only")
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.editor.done", in: window)).accessibilityActivate())
+        try await wait { closed == 1 }
+        XCTAssertNil(model.error)
+    }
+
+    /// "Open in new window" asks the same `leave`: it stays for the file once, with a command's settings as they were, and
+    /// never twice.
+    func testLeaveStaysOnceForAFile() async throws {
+        let model = try await imagesAskEditor(self)
+        model.openTool(.effects)
+        open(try await command("image.adjustments.hueSaturation", in: model), in: model)
+        model.commandSettings?.values["hue"] = "40"
+        model.shellMenu(actions(share: { await model.share($0) })).share?()
+        var left = await model.leave()
+        XCTAssertFalse(left)
+        XCTAssertFalse(model.isEnded)
+        XCTAssertEqual(model.sharing?.url.lastPathComponent, "Ask.png")
+        XCTAssertEqual(model.commandSettings?.values, ["hue": "40"])
+        XCTAssertNil(model.error)
+        let file = try XCTUnwrap(model.sharing)
+        left = await model.leave()
+        XCTAssertTrue(left)
+        XCTAssertTrue(model.isEnded)
+        XCTAssertNil(model.error)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.url.path), "never offered, so it goes with the editor")
+    }
+
+    /// An export asked for while other work runs is waited for too: Close doesn't get in before it.
+    func testCloseWaitsForAnExportThatWaitsItsTurn() async throws {
+        // Three times, for the order they go in; the engine holds four open images.
+        for _ in 0..<3 {
+            let model = try await imagesAskEditor(self)
+            model.busy = true
+            model.shellMenu(actions(share: { await model.share($0) })).share?()
+            let leaving = Task { await model.leave() }
+            try await Task.sleep(for: .milliseconds(120))
+            model.busy = false
+            let left = await leaving.value
+            XCTAssertFalse(left)
+            XCTAssertNotNil(model.sharing)
+            model.sharing?.remove()
+        }
+    }
+
+    /// The export Close waited for fails: the editor stays and says why, and the next Close goes.
+    func testCloseSaysWhyTheExportFailed() async throws {
+        let model = try await imagesAskEditor(self)
+        var closed = 0
+        let (hosting, window) = try await host(model) { closed += 1 }
+        model.shellMenu(actions(share: { _ in await model.share("nope") })).share?()
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.editor.done", in: window)).accessibilityActivate())
+        try await wait { self.presented(in: window) is UIAlertController || closed > 0 }
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(closed, 0, "the message is seen first")
+        XCTAssertFalse(model.isEnded)
+        let alert = try XCTUnwrap(presented(in: window) as? UIAlertController)
+        XCTAssertNotNil(alert.message)
+        XCTAssertEqual(alert.message, model.error)
+        XCTAssertNil(model.sharing)
+        alert.dismiss(animated: false)
+        model.error = nil
+        hosting.settle(window)
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.editor.done", in: window)).accessibilityActivate())
+        try await wait { closed == 1 }
+    }
+
+    /// An export that outlasts Close's wait: the file still comes once the message about it is closed.
+    func testAFinishedFileWaitsForAnAlert() async throws {
+        let model = try await imagesAskEditor(self)
+        let (hosting, window) = try await host(model)
+        model.sayStillWorking()
+        try await wait { self.presented(in: window) is UIAlertController }
+        await model.share("png")
+        hosting.settle(window)
+        XCTAssertNotNil(model.sharing)
+        XCTAssertTrue(presented(in: window) is UIAlertController)
+        model.error = nil
+        try await wait { self.sharing(in: window) }
+        try XCTUnwrap(presented(in: window)).dismiss(animated: false)
+        try await wait { model.sharing == nil && self.presented(in: window) == nil }
+    }
+
+    /// An export that finishes behind another's share sheet, or before that one could come up: each gets its own, in turn.
+    func testEachExportGetsItsShareSheet() async throws {
+        let model = try await imagesAskEditor(self)
+        let (_, window) = try await host(model)
+        func share(_ name: String, behind: String? = nil) async throws {
+            try await wait { self.sharing(in: window) && model.sharing?.url.lastPathComponent == name }
+            let file = try XCTUnwrap(model.sharing)
+            XCTAssertEqual(file.url.lastPathComponent, name)
+            if let behind { await model.share(behind) }
+            XCTAssertTrue(FileManager.default.fileExists(atPath: file.url.path))
+            presented(in: window)?.dismiss(animated: false)
+            try await wait { model.sharing?.id != file.id && !FileManager.default.fileExists(atPath: file.url.path) }
+        }
+        await model.share("psd")
+        try await share("Ask.psd", behind: "png")
+        try await share("Ask.png")
+        model.sayStillWorking()
+        try await wait { self.presented(in: window) is UIAlertController }
+        await model.share("tiff")
+        await model.share("webp")
+        model.error = nil
+        try await share("Ask.tiff")
+        try await share("Ask.webp")
+        // A WebP can't keep the resolution: said once its own sheet has gone.
+        try await wait { self.presented(in: window) is UIAlertController }
+        XCTAssertEqual((presented(in: window) as? UIAlertController)?.message, model.error)
+        XCTAssertNil(model.sharing)
+    }
+
+    /// What an open command's form says in place is no alert to wait for: the file is shared over it, for Close too.
+    func testAFileIsSharedOverAFormsError() async throws {
+        let model = try await imagesAskEditor(self)
+        var closed = 0
+        let (hosting, window) = try await host(model) { closed += 1 }
+        open(try await command("image.canvasSize", in: model), in: model)
+        model.commandSettings?.values["width"] = "-5"
+        await model.applyCommand()
+        hosting.settle(window)
+        XCTAssertNotNil(model.error)
+        XCTAssertNotNil(model.commandSettings)
+        XCTAssertNil(presented(in: window), "the form says it")
+        model.shellMenu(actions(share: { await model.share($0) })).share?()
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.editor.done", in: window)).accessibilityActivate())
+        try await wait { self.sharing(in: window) || closed > 0 }
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(closed, 0)
+        XCTAssertNotNil(model.commandSettings)
+        try XCTUnwrap(presented(in: window)).dismiss(animated: false)
+        try await wait { model.sharing == nil && self.presented(in: window) == nil }
+        hosting.settle(window)
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.editor.done", in: window)).accessibilityActivate())
+        try await wait { closed == 1 }
+    }
+
     func testCommandsFollowTheEditor() async throws {
         let model = try await imagesAskEditor(self)
         var closed = 0
@@ -354,6 +511,114 @@ final class ImagesShellTests: XCTestCase {
             XCTAssertNil(model.selectedCommand, tile)
             XCTAssertNil(model.stagedImage, tile)
             XCTAssertEqual(model.selectedTool, tool, tile)
+        }
+    }
+
+    /// Changed settings: what would leave them behind or close them is off, for VoiceOver too, until Cancel or Apply. Close,
+    /// Ask Senko, Share, Export and Copy stay.
+    func testChangedSettingsTurnOffWhatWouldLoseThem() async throws {
+        let model = try await imagesAskEditor(self)
+        await model.run("layer.new.layer")
+        await model.run("layer.new.layer")
+        await model.apply(.undo)
+        model.agentNotice = true
+        let (hosting, window) = try await host(model)
+        model.openTool(.effects)
+        open(try await command("image.adjustments.hueSaturation", in: model), in: model)
+        let settings = try XCTUnwrap(model.commandSettings)
+        func check(_ on: Bool, _ what: String, line: UInt = #line) throws {
+            hosting.settle(window)
+            XCTAssertEqual(model.formChangeWaits, !on, what, line: line)
+            let commands = model.shellCommands(close: {}), menu = model.shellMenu(actions())
+            XCTAssertEqual([commands.canUndo, commands.canRedo], [on, on], what, line: line)
+            XCTAssertTrue(commands.canClose && commands.canAsk, what, line: line)
+            XCTAssertEqual(Set(try XCTUnwrap(menu.appSection).rows.map(\.enabled)), [on], what, line: line)
+            XCTAssertEqual(menu.projectRows.map(\.enabled), [on, true], "\(what): History, then Save", line: line)
+            XCTAssertEqual(menu.tilesOff, [], what, line: line)
+            for compact in [true, false] {
+                XCTAssertEqual(Set(model.shellTools(compact: compact).map(\.enabled)), [on], what, line: line)
+            }
+            for id in ["images.undo", "images.redo", "images.tool.effects", "images.tool.layers", "images.bar.add", "images.bar.layer",
+                       "images.agentNotice.undo"] {
+                let element = try XCTUnwrap(hosting.element(id, in: window), id, line: line)
+                XCTAssertEqual(!element.accessibilityTraits.contains(.notEnabled), on, "\(what): \(id)", line: line)
+            }
+        }
+        try check(true, "as they opened")
+        settings.preview.toggle()
+        try check(true, "Preview is no value")
+        settings.values["hue"] = "40"
+        // The notice goes after a while on its own.
+        model.agentNotice = true
+        try check(false, "a value")
+        settings.values["hue"] = " "
+        try check(true, "emptied again")
+        settings.values["hue"] = "4x"
+        try check(false, "a value that can't be read is typed all the same")
+        let version = model.snapshot.version
+        model.shellTools(compact: true).first { $0.id == "images.tool.paint" }.map { XCTAssertFalse($0.enabled) }
+        model.pencil(.palette)
+        XCTAssertTrue(model.commandSettings === settings, "the Pencil opens no tool over them either")
+        XCTAssertEqual(model.snapshot.version, version)
+        XCTAssertFalse(settings.isStale)
+        model.cancelCommand()
+        model.agentNotice = true
+        try check(true, "Cancel")
+        open(try await command("image.adjustments.hueSaturation", in: model), in: model)
+        model.commandSettings?.values["hue"] = "40"
+        XCTAssertTrue(model.formChangeWaits)
+        await model.applyCommand()
+        XCTAssertNil(model.commandSettings)
+        XCTAssertFalse(model.formChangeWaits)
+        XCTAssertTrue(model.shellCommands(close: {}).canUndo, "and Undo takes the command back")
+    }
+
+    /// Unfolded, History is beside the settings: its rows are off with the rest, and so is Layers' Add, which would open
+    /// Layers or Text in their place.
+    func testChangedSettingsTurnOffTheInspectorsHistory() async throws {
+        let model = try await imagesAskEditor(self)
+        await model.run("layer.new.layer")
+        let (hosting, window) = try await host(model)
+        resize(window, to: Self.wide, hosting)
+        model.openTool(.effects)
+        open(try await command("image.adjustments.hueSaturation", in: model), in: model)
+        hosting.settle(window)
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.panel.tab.history", in: window)).accessibilityActivate())
+        for on in [true, false] {
+            model.commandSettings?.values["hue"] = on ? nil : "40"
+            hosting.settle(window)
+            let row = try XCTUnwrap(hosting.element("images.history.row.0", in: window))
+            XCTAssertEqual(row.accessibilityRespondsToUserInteraction, on)
+            let add = try XCTUnwrap(hosting.element("images.layers.add", in: window))
+            XCTAssertEqual(!add.accessibilityTraits.contains(.notEnabled), on)
+        }
+        let version = model.snapshot.version
+        await model.jumpHistory(to: 0)
+        XCTAssertEqual(model.snapshot.version, version)
+        model.commandSettings?.values["hue"] = nil
+        await model.jumpHistory(to: 0)
+        XCTAssertNotEqual(model.snapshot.version, version)
+    }
+
+    /// A layer's own adjustment opens with its values: only others are a change.
+    func testALayersAdjustmentIsUnchangedAsItOpens() async throws {
+        let model = try await imagesAskEditor(self)
+        for (kind, params) in [("hueSaturation", ["hue": ImagesJSON.number(20)]), ("levels", ["gamma": .number(2)])] {
+            await model.run("layer.newAdjustmentLayer.\(kind)", params)
+            XCTAssertNil(model.error)
+            XCTAssertEqual(model.snapshot.document?.active?.adjustmentKind, kind)
+            let original = try await command("layer.newAdjustmentLayer.\(kind)", in: model)
+            open(.init(id: "layer.setAdjustment", label: original.label, menu: original.menu, params: original.params, enabled: true,
+                       disabledReason: nil, journal: true), in: model)
+            let settings = try XCTUnwrap(model.commandSettings), values = settings.values, tone = settings.toneParameters
+            XCTAssertFalse(tone.isEmpty, kind)
+            XCTAssertFalse(model.formChangeWaits, kind)
+            if settings.tone == nil { settings.values["hue"] = "30" } else { settings.toneParameters["gamma"] = .number(3) }
+            XCTAssertTrue(model.formChangeWaits, kind)
+            settings.values = values
+            settings.toneParameters = tone
+            XCTAssertFalse(model.formChangeWaits, "\(kind): put back")
+            model.cancelCommand()
         }
     }
 
@@ -937,7 +1202,15 @@ final class ImagesShellTests: XCTestCase {
         return (panel, canApply, apply)
     }
 
-    private func actions(share: @escaping (String) -> Void = { _ in }, imageSize: @escaping () -> Void = {},
+    private func presented(in window: UIWindow) -> UIViewController? { window.rootViewController?.presentedViewController }
+
+    /// The system's Share sheet is up.
+    private func sharing(in window: UIWindow) -> Bool {
+        func has(_ controller: UIViewController) -> Bool { controller is UIActivityViewController || controller.children.contains(where: has) }
+        return presented(in: window).map { !$0.isBeingDismissed && has($0) } ?? false
+    }
+
+    private func actions(share: @escaping @MainActor (String) async -> Void = { _ in }, imageSize: @escaping () -> Void = {},
                          delete: @escaping () -> Void = {}) -> ImagesShellActions {
         ImagesShellActions(share: share, imageSize: imageSize, history: {}, delete: delete)
     }
