@@ -30,19 +30,19 @@ extension VideosModel {
         showTrimEdge()
     }
 
-    /// The monitor shows the edge: the clip's first frame, or the last one inside it.
-    private func showTrimEdge() {
+    /// The monitor shows the edge: the clip's first frame, or the last one inside it. Undo and Redo move the edge as well.
+    func showTrimEdge() {
         guard let trimRow, let ref = clipRef(trimRow.clip) else { return }
         let shown = trimFrame(trimRow.edge, start: ref.start, end: ref.end)
         if shown != frame || isPlaying || pendingPlayhead != nil { movePlayhead(to: shown) }
     }
     private func trimFrame(_ edge: VideoEdge, start: Int64, end: Int64) -> Int64 { (edge == .in ? start : end - 1) / ticksPerFrame }
 
-    /// How far a step of `frames` moves the row's edge now (ticks); 0 at a limit.
+    /// How far a step of `frames` moves the row's edge now (ticks); 0 at a limit, the clip's or that of one linked to it.
     private func trimStep(_ trimRow: VideoTrimRow, _ frames: Int64) -> Int64 {
         guard let track = tracks.first(where: { $0["items"].array.contains { $0["clip"].int == trimRow.clip } }), !track["locked"].flag,
               let clip = track["items"].array.first(where: { $0["clip"].int == trimRow.clip }) else { return 0 }
-        return VideoTimelineMath.trim(trimRow.edge, of: clip, on: track, by: frames * ticksPerFrame, frameTicks: ticksPerFrame, ripple: timelineRipple)
+        return VideoTimelineMath.trim(trimRow.edge, of: clip, in: tracks, by: frames * ticksPerFrame, frameTicks: ticksPerFrame, ripple: timelineRipple)
     }
     /// Off at a limit, while something long has the editor, and under an alert, which a hold ends at. Not for the work of a
     /// step: that would end the hold too.
@@ -68,8 +68,8 @@ extension VideosModel {
                 steps.append((id: "playhead.set", params: ["frame": .integer(shown)]))
             }
             if let calls = self.previewCalls { self.trimStepPending = false; return calls.run(steps) }
-            // A linked clip can stop the edge short of that.
-            let landing = self.runAll(steps) { [weak self] in if self?.trimRow == row { self?.showTrimEdge() } }
+            // The row can have gone on to the clip's other edge, which a step can move too (later clips following).
+            let landing = self.runAll(steps) { [weak self] in if self?.trimRow?.clip == row.clip { self?.showTrimEdge() } }
             Task { [weak self] in await landing?.value; self?.trimStepPending = false }
         }
     }

@@ -117,6 +117,23 @@ enum VideoTimelineMath {
         return min(room.upperBound, max(room.lowerBound, trimDelta(edge: edge, dragTicks: ticks, clip: clip, frameTicks: frameTicks)))
     }
 
+    /// The same for a command: `timeline.trim` moves the clips linked to `clip` (its sound) with it, by what each has room for,
+    /// and records a step even when that is nothing. As the engine does while Linked Selection is on, which it is unless it was
+    /// turned off (the snapshot doesn't say).
+    static func trim(_ edge: VideoEdge, of clip: VideoJSON, in tracks: [VideoJSON], by ticks: Int64, frameTicks: Int64, ripple: Bool) -> Int64 {
+        func holds(_ track: VideoJSON) -> Bool { track["items"].array.contains { $0["clip"] == clip["clip"] } }
+        guard let own = tracks.first(where: holds) else { return 0 }
+        var room = trim(edge, of: clip, on: own, by: ticks, frameTicks: frameTicks, ripple: ripple)
+        guard clip["link"] != .null else { return room }
+        for track in tracks {
+            for item in track["items"].array where item["link"] == clip["link"] && item["clip"] != clip["clip"] {
+                let its = trim(edge, of: item, on: track, by: room, frameTicks: frameTicks, ripple: ripple)
+                if abs(its) < abs(room) { room = its }
+            }
+        }
+        return room
+    }
+
     /// `ticks`, or the nearest candidate within `within` of it.
     static func snap(ticks: Int64, to candidates: [Int64], within: Int64) -> Int64 {
         let near = candidates.filter { abs($0 - ticks) <= within }
@@ -851,9 +868,9 @@ struct VideoTimeline: View {
             .accessibilityHint("Drag to trim. Swipe up or down to trim one frame.")
             .accessibilityAdjustableAction { direction in
                 // One frame later (increment) or earlier, one command, within the clip's limits.
-                let delta = VideoTimelineMath.trim(edge, of: clip, on: track, by: (direction == .increment ? 1 : -1) * tpf, frameTicks: tpf,
+                let delta = VideoTimelineMath.trim(edge, of: clip, in: model.tracks, by: (direction == .increment ? 1 : -1) * tpf, frameTicks: tpf,
                                                    ripple: model.timelineRipple)
-                // Nothing to trim (a neighbour, the media's end): no command, no empty step.
+                // Nothing to trim (a neighbour, the media's end, its sound's): no command, no empty step.
                 model.timelineTrim(clip: clip["clip"].int, edge: edge, delta: delta, ripple: model.timelineRipple)
             }
             .accessibilityIdentifier("videos.timeline.trim.\(edge.rawValue)")

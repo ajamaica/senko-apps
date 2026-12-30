@@ -296,20 +296,20 @@ extension VideosModel {
     }
 
     /// Undo in the header: a typing session ends first (its text is one step), then the step is taken back.
-    func undo() { afterSettlingTitle { [weak self] in self?.runOrRecord("edit.undo") } }
+    func undo() { afterSettlingTitle { [weak self] in self?.runOrRecord("edit.undo") { self?.showTrimEdge() } } }
     /// Redo: the typing's own step clears the redo stack, so the redo runs only while there is still one to take.
     func redo() {
         afterSettlingTitle { [weak self] in
             guard let self, self.snapshot["canRedo"].flag else { return }
-            self.runOrRecord("edit.redo")
+            self.runOrRecord("edit.redo") { [weak self] in self?.showTrimEdge() }
         }
     }
     /// Previous / next frame: the typing ends before the playhead leaves the title.
     func stepFrame(_ frames: Int64) { afterSettlingTitle { [weak self] in self?.runOrRecord("playhead.step", ["frames": .integer(frames)]) } }
     /// `run`, or the test seam's recorder when one is set (`previewCalls`).
-    private func runOrRecord(_ id: String, _ params: [String: VideoJSON] = [:]) {
+    private func runOrRecord(_ id: String, _ params: [String: VideoJSON] = [:], onSuccess: (@MainActor () -> Void)? = nil) {
         if let calls = previewCalls { calls.run([(id: id, params: params)]); return }
-        run(id, params)
+        run(id, params, onSuccess: onSuccess)
     }
 
     // MARK: Title panel commands

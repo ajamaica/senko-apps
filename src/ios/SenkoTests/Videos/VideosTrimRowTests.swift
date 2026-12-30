@@ -220,6 +220,102 @@ final class VideosTrimRowTests: VideosHostedTestCase {
         XCTAssertNil(model.error)
     }
 
+    /// Undo and Redo move the edge, and the playhead stays with it: the last frame inside the clip, not the one after.
+    func testThePlayheadFollowsUndoAndRedo() async throws {
+        let (model, _, window) = try await trimming()
+        func press(_ id: String, _ expected: [Int64], _ shown: Int64, line: UInt = #line) async throws {
+            try self.press(id, in: window, line: line)
+            try await wait({ frames(model) == expected }, line: line)
+            try await settled(model, window)
+            XCTAssertEqual(model.frame, shown, line: line)
+            XCTAssertEqual(model.snapshot["sequence"]["playhead"].int / model.ticksPerFrame, shown, "the engine's", line: line)
+        }
+        try await choose(1, model, window)
+        try await press("videos.trim.later", [0, 145], 144)
+        try await press("videos.undo", [0, 144], 143)
+        XCTAssertTrue(isOn("videos.redo", in: window), "the playhead costs no step")
+        try await press("videos.redo", [0, 145], 144)
+        try await choose(0, model, window)
+        try await press("videos.trim.later", [1, 145], 1)
+        try await press("videos.undo", [0, 145], 0)
+    }
+
+    /// With the later clips following, a start step changes where the clip ends: End, chosen before it lands, shows the new last frame.
+    func testTheOtherEdgeShowsWhereAStepLeftIt() async throws {
+        let (model, _, window) = try await trimming()
+        await model.run("edit.clear", ["clips": .array([.integer(try XCTUnwrap(model.overlays.first(where: \.isLayer)).clip)])])?.value
+        await model.run("timeline.select", ["clips": .array([.integer(model.askMatte)])])?.value
+        try await settled(model, window)
+        try await open(model, window)
+        try press("videos.timeline.ripple", in: window)
+        try press("videos.trim.later", in: window, settles: false)
+        model.setTrimEdge(.out)
+        try await wait { frames(model) == [0, 143] }
+        try await settled(model, window)
+        XCTAssertNil(model.error)
+        XCTAssertEqual(model.frame, 142)
+    }
+
+    /// The sound linked to a clip is trimmed with it, so its room counts as well: its media's end, then a clip next to it.
+    func testALinkedSoundStopsTheSteps() async throws {
+        let (project, video, audio) = try VideoInspectorRulesTests.makeLinkedToneProject()
+        let model = VideosModel()
+        model.open(project)
+        try await wait { model.open && !model.busy }
+        addTeardownBlock { @MainActor in
+            model.close()
+            for _ in 0..<500 where model.open || model.busy { try? await Task.sleep(for: .milliseconds(20)) }
+            try? FileManager.default.removeItem(at: project.root)
+        }
+        await model.run("timeline.select", ["clips": .array([video])])?.value
+        let (hosting, window) = try await host(model)
+        try await open(model, window)
+        try await choose(1, model, window)
+        func sound() -> [Int64] {
+            guard let ref = model.clipRef(audio.int) else { return [] }
+            return [ref.start / model.ticksPerFrame, ref.end / model.ticksPerFrame]
+        }
+        /// Off, and nothing goes out, so History and its Redo stay as they are.
+        func stops(_ why: String, line: UInt = #line) async throws {
+            let history = model.snapshot["history"], at = frames(model)
+            XCTAssertFalse(isOn("videos.trim.later", in: window), why, line: line)
+            model.stepTrim(1)
+            try await wait({ model.titleQueue == nil && !model.busy }, line: line)
+            try XCTUnwrap(hosting.element("videos.timeline.trim.out", in: window), line: line).accessibilityIncrement()
+            try await settled(model, window)
+            try await wait({ model.titleQueue == nil && !model.busy }, line: line)
+            XCTAssertEqual(model.snapshot["history"], history, "\(why): no step", line: line)
+            XCTAssertEqual(frames(model), at, line: line)
+            XCTAssertNil(model.error, line: line)
+        }
+        XCTAssertEqual(sound(), [0, 144])
+        try await stops("the sound has no more media")
+        for _ in 0..<3 { try await step("earlier", model, window) }
+        XCTAssertEqual(sound(), [0, 141])
+
+        // Three frames of media are left, two of them before another sound.
+        let item = try XCTUnwrap(model.clipItem(audio))["item"]
+        await model.run("timeline.place", ["item": item, "track": .string("A1"), "time": .integer(143 * model.ticksPerFrame), "video": .bool(false), "audio": .bool(true)])?.value
+        XCTAssertNil(model.error)
+        await model.run("timeline.select", ["clips": .array([video])])?.value
+        try await settled(model, window)
+        if hosting.element("videos.trim", in: window) == nil { try await open(model, window) }
+        try await choose(1, model, window)
+        XCTAssertTrue(isOn("videos.trim.later", in: window))
+        model.stepTrim(5)
+        try await wait { frames(model) == [0, 143] }
+        try await settled(model, window)
+        XCTAssertEqual(sound(), [0, 143])
+        XCTAssertEqual(model.frame, 142)
+        try await stops("another sound is right after it")
+
+        // With later clips following, only the media stops it.
+        try press("videos.timeline.ripple", in: window)
+        try await step("later", model, window)
+        XCTAssertEqual(sound(), [0, 144])
+        try await stops("its media's end, later clips following")
+    }
+
     /// The row goes with its clip, and for whatever else opens.
     func testEachWayTheRowEnds() async throws {
         let (model, hosting, window) = try await trimming()
