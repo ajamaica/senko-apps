@@ -65,14 +65,15 @@ Rules:
                collectIsPressedAsState): use senkoPress. A marker on the call's first line or the value's line excuses it.
   office-shell iOS, the Docs, Sheets and Slides editors (src/ios/Office/ and src/ios/Decks/UI/, except the shell itself in
                src/ios/Office/Shell/ and the documents list in src/ios/Office/UI/): a line with .sideRailActions(,
-               ToolbarItem(, ToolbarItemGroup( or SenkoToolDock(. The Office app shell draws an editor's bars; the
-               bar of a dialog or sheet the editor opens takes a marker.
+               ToolbarItem(, ToolbarItemGroup( (or either with a `{`) or SenkoToolDock(. The Office app shell draws an
+               editor's bars; the bar of a dialog or sheet the editor opens takes a marker.
   circle-press iOS, read across lines: a Button whose label holds a SenkoCircleLabel( and whose own modifiers include
                .buttonStyle(.plain) or PlainButtonStyle(): use .senkoCircle, which presses. A marker on the style's
                line or the label's line excuses it. A style set on a container, or a label built by a helper, is not read.
   studio-shell iOS, the Photos, Videos and Code editors on the studio app shell (the files in STUDIO_EDITORS): a line with
-               .sideRailActions(, ToolbarItem(, ToolbarItemGroup(, SenkoModeControl( or SenkoToolStrip(. The studio app
-               shell draws an editor's bars and tools; the bar of a sheet the editor opens takes a marker.
+               .sideRailActions(, ToolbarItem(, ToolbarItemGroup( (or either with a `{`), SenkoModeControl( or
+               SenkoToolStrip(. The studio app shell draws an editor's bars and tools; the bar of a sheet the editor
+               opens takes a marker.
   bad-marker   an exception marker whose class is not one of EXCEPTION_CLASSES (the spec's table), whose reason is
                empty, or that does not parse; a Style composition marker that is not directly above a declaration,
                whose declaration's body uses no Senko Style component (a name starting with Senko/senko declared in a
@@ -189,10 +190,10 @@ STUDIO_EDITORS = ("src/ios/Images/UI/ImagesEditorView.swift", "src/ios/Images/UI
 # (rule, the editors' files, what is not an editor among them, the chrome, the reason).
 SHELL_CHROME = (
     ("office-shell", ("src/ios/Office/", "src/ios/Decks/UI/"), ("src/ios/Office/Shell/", "src/ios/Office/UI/"),
-     re.compile(r"\.sideRailActions\(|\bToolbarItem(?:Group)?\(|\bSenkoToolDock\("),
+     re.compile(r"\.sideRailActions\(|\bToolbarItem(?:Group)?\s*[({]|\bSenkoToolDock\("),
      "the Office app shell draws an editor's bars"),
     ("studio-shell", STUDIO_EDITORS, (),
-     re.compile(r"\.sideRailActions\(|\bToolbarItem(?:Group)?\(|\bSenkoModeControl\(|\bSenkoToolStrip\("),
+     re.compile(r"\.sideRailActions\(|\bToolbarItem(?:Group)?\s*[({]|\bSenkoModeControl\(|\bSenkoToolStrip\("),
      "the studio app shell draws an editor's bars and tools"),
 )
 _KT_RAW = (r"Button|OutlinedButton|TextButton|FilledTonalButton|ElevatedButton|(?:Filled|Outlined|FilledTonal)?IconButton|"

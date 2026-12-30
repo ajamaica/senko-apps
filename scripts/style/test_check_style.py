@@ -1144,6 +1144,7 @@ class OfficeShellChrome(unittest.TestCase):
     SHEETS = "src/ios/Office/Sheets/X.swift"
     DECK = "src/ios/Decks/UI/DeckScreen.swift"
     CHROME = (".sideRailActions(true) {", "ToolbarItem(placement: .topBarTrailing) {", "ToolbarItemGroup(placement: .bottomBar) {",
+              "ToolbarItem {", "ToolbarItemGroup {",
               "SenkoToolDock(items: items)")
 
     def hits(self, rel, text):
@@ -1190,6 +1191,7 @@ class StudioShellChrome(unittest.TestCase):
                "src/ios/Code/UI/CodeWorkspaceView.swift", "src/ios/Code/UI/CodeShell.swift", "src/ios/Code/UI/CodePhoneTabs.swift",
                "src/ios/Code/UI/CodeWidePanes.swift", "src/ios/Code/Git/CodeGitTabView.swift", "src/ios/Code/Run/CodeRunTabView.swift")
     CHROME = (".sideRailActions(true) {", "ToolbarItem(placement: .topBarTrailing) {", "ToolbarItemGroup(placement: .bottomBar) {",
+              "ToolbarItem {", "ToolbarItemGroup {",
               "SenkoModeControl(modes: modes, selection: $mode)", "SenkoToolStrip(items: items, axis: .horizontal)")
 
     def hits(self, rel, text):
