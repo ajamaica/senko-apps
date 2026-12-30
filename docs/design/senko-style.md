@@ -2125,7 +2125,7 @@ its place.
 2. Keep the app's own arrangement rule and pass its result as the `form`, with `wide` for its own widths. Do not add a
    layout check for the shell.
 3. Pass the `document` (app, name, detail, save state, error), the `commands` (Close, Undo, Redo, Ask Senko),
-   `keyboardUp` and, for iPad, `openInWindow` (see [Slots](#slots) for these inputs). Add the app to
+   `keyboardUp` and, for iPad, `openInWindow` (see [Slots](#slots-1) for these inputs). Add the app to
    `SenkoEditorTitle.App` if it is new.
 4. Build its Project menu: rename, the tiles it supports, export formats, view rows, its app section, Info and Delete.
 5. List the tools or modes for the strip, and the column's items and foot where they differ. Keep the existing
