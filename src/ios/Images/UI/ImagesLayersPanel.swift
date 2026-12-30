@@ -507,7 +507,7 @@ struct ImagesLayersPanel: View {
         .accessibilityLabel("Add")
         .accessibilityShowsLargeContentViewer { Label("Add", systemImage: "plus") }
         .accessibilityIdentifier("images.layers.add")
-        .disabled(model.busy)
+        .disabled(model.busy || model.formChangeWaits)
     }
 }
 
