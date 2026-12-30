@@ -92,7 +92,7 @@ final class CodeSenkoViewTests: XCTestCase {
 
     /// ⌘K (and the edit menu, which runs the same command) puts the selection on the chip; a new selection asked about
     /// replaces it; ✕ clears it; a caret clears a chip left from before; while a message runs the chip stays as it was
-    /// sent. The phone's Senko panel comes into view; on wide the Senko column already is.
+    /// sent. The phone's Senko panel comes into view; on wide the Senko column does.
     func testChipFollowsSelectionAndClears() async throws {
         let (model, host) = try await workspace()
         XCTAssertTrue(CodeShortcuts.isAvailable(.askSenko), "⌘K is on in Phase 3")
@@ -134,17 +134,19 @@ final class CodeSenkoViewTests: XCTestCase {
         harness.vm.cancel()
         _ = await harness.waitUntil(timeout: 20) { !self.harness.vm.isProcessing }
 
-        // Wide, with the Senko column on screen: the middle column keeps Code.
+        // Wide, with room for the Senko column: it opens beside Code, which stays.
         model.layout = .wide
         model.senkoInMiddle = false
+        model.senkoOpen = false
         model.choose(.code)
         host.askAboutSelection()
-        XCTAssertFalse(model.senkoOpen)
-        XCTAssertEqual(model.middleTab(senkoInMiddle: false), .code)
+        XCTAssertTrue(model.senkoOpen)
+        XCTAssertFalse(model.senkoCoversStage)
         XCTAssertEqual(host.state.chip?.label, "app.swift:2–3")
+        model.senkoOpen = false
         model.senkoInMiddle = true
         host.askAboutSelection()
-        XCTAssertEqual(model.middleTab(senkoInMiddle: true), .senko, "Senko's tab of the middle column")
+        XCTAssertTrue(model.senkoOpen && model.senkoCoversStage, "with none, it fills the stage")
     }
 
     /// The file in view is never a chip: with a caret, Ask Senko leaves the chip empty and the note names the file.
@@ -249,6 +251,7 @@ final class CodeSenkoViewTests: XCTestCase {
     func testTouchBesideThePaneReachesTheEditor() async throws {
         let (model, _) = try await workspace()
         model.choose(.code)
+        model.senkoOpen = true
         let (screen, window) = try await hosted(CodeWorkspaceView(model: model), width: 1210, height: 834)
         // The panel's node is there before the editor has its place in the wide layout.
         let placed = try await waitUntil {

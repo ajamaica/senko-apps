@@ -13,6 +13,8 @@ struct ShellBar: View {
     let openInWindow: ShellWindow?
     let state: ShellTopState
     let menu: ShellMenu
+    /// How far from the bar's start the title may reach; nil: as far as the buttons.
+    var titleEnd: CGFloat? = nil
 
     @State private var width: CGFloat = 0
 
@@ -33,6 +35,9 @@ struct ShellBar: View {
                         }
                 }
                 .padding(.horizontal, folded ? SenkoSpace.s0 : SenkoSpace.s4)
+                // Less the bar's own margin and ✕ before it.
+                .frame(maxWidth: titleEnd.map { max(0, $0 - SenkoSpace.s8 - SenkoControl.hitArea) }, alignment: .leading)
+            if titleEnd != nil { Spacer(minLength: SenkoSpace.s0) }
             if !folded {
                 SenkoIconButton("arrow.uturn.backward", label: "Undo", action: commands.undo)
                     .disabled(!commands.canUndo)

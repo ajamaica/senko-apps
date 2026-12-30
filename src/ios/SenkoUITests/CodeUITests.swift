@@ -291,7 +291,7 @@ final class CodeUITests: XCTestCase {
     }
 
     /// Phase 2 Task 11: the wide panes (forced with `-codeDebugLayout wide`, since only DeviceHub can unfold the Duo
-    /// simulator; turned sideways for the most room it has): Files hides to its strip and comes back, the divider is
+    /// simulator; turned sideways for the most room it has): Files hides and comes back, the divider is
     /// there with its 44 pt target, and Files hidden comes back with the project.
     @MainActor
     func testWidePanesCollapseAndResize() {
@@ -302,15 +302,13 @@ final class CodeUITests: XCTestCase {
         tap(app, "code.project.demo")
         let tree = element(app, "code.files.tree")
         XCTAssertTrue(tree.waitForExistence(timeout: 10))
-        // The middle column's tabs; Code shows the editor with the terminal slot under it.
-        tap(app, "code.pane.code")
+        // The mode column; Code shows the editor with the terminal slot under it.
+        tap(app, "code.tab.code")
         XCTAssertTrue(element(app, "code.terminal.slot").waitForExistence(timeout: 5), "the terminal slot under the editor")
-        XCTAssertFalse(element(app, "code.tab.files").exists, "no phone tab bar")
-
-        // Hide Files: the strip with Show files; show it again.
-        tap(app, "code.files.collapse")
+        // Hide Files; show it again.
+        tap(app, "code.tab.files")
         XCTAssertTrue(tree.waitForNonExistence(timeout: 5))
-        tap(app, "code.files.expand")
+        tap(app, "code.tab.files")
         XCTAssertTrue(tree.waitForExistence(timeout: 5))
 
         // The Files divider is there with its 44 pt target. This window (the folded Duo turned sideways) has no room to
@@ -319,18 +317,20 @@ final class CodeUITests: XCTestCase {
         // iPad-sized window) and Android's CodeWideLayoutTest (a real drag).
         let divider = element(app, "code.pane.divider.files")
         XCTAssertTrue(divider.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(divider.frame.width, 44)
+        // Its edges are at fractions of a point, so the width read back is 44 but for rounding.
+        XCTAssertGreaterThanOrEqual(divider.frame.width, 44 - 0.01)
         let start = divider.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         start.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: -40, dy: 0)))
         XCTAssertTrue(tree.exists)
 
         // Hidden Files is kept with the project: close with Files hidden, and it reopens hidden.
-        tap(app, "code.files.collapse")
+        tap(app, "code.tab.files")
         XCTAssertTrue(tree.waitForNonExistence(timeout: 5))
         tap(app, "code.workspace.close")
         tap(app, "code.project.demo")
-        XCTAssertTrue(element(app, "code.files.expand").waitForExistence(timeout: 10), "Files stays hidden")
-        tap(app, "code.files.expand")
+        XCTAssertTrue(element(app, "code.tab.files").waitForExistence(timeout: 10))
+        XCTAssertFalse(tree.exists, "Files stays hidden")
+        tap(app, "code.tab.files")
         XCTAssertTrue(tree.waitForExistence(timeout: 5))
         tap(app, "code.workspace.close")
     }
@@ -354,11 +354,11 @@ final class CodeUITests: XCTestCase {
             XCTAssertTrue(waitUntil { send.exists && send.frame.maxY >= window.maxY - 70 },
                           "the composer sits on the bottom \(when): \(send.frame) in \(window)", file: file, line: line)
         }
-        tap(app, "code.pane.senko")
+        // A new project opens on Senko, which fills the stage here.
         check("at first")
 
         // The editor's keyboard up and down again.
-        tap(app, "code.pane.code")
+        tap(app, "code.tab.code")
         let editor = element(app, "code.editor.text")
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()
@@ -369,7 +369,7 @@ final class CodeUITests: XCTestCase {
         }
         tap(app, "code.keys.hideKeyboard")
         XCTAssertTrue(waitUntil { app.keyboards.count == 0 })
-        tap(app, "code.pane.senko")
+        tap(app, "code.workspace.ask")
         check("after the editor's keyboard")
 
         // The composer with the keys (a hardware keyboard shows only its bar), then put away. The folded display's forced
@@ -403,7 +403,7 @@ final class CodeUITests: XCTestCase {
     private static let iconOnlyCircles: Set<String> = [
         "code.library.add", "production.close", "code.workspace.close", "code.workspace.menu.close", "code.workspace.quickOpen", "code.workspace.undo",
         "code.workspace.redo", "code.workspace.ask", "code.find.previous", "code.find.next", "code.find.close", "code.search.close",
-        "code.replace.back", "code.files.collapse", "code.files.expand", "code.terminal.open", "code.create.close",
+        "code.replace.back", "code.terminal.open", "code.create.close",
         "code.clone.close", "code.quickOpen.close", "code.palette.close", "code.move.close", "code.files.name.cancel",
         "code.tabs.close",
         // The shared Ask Senko panel's own circles (Minimize, model, the composer's attach, mic, send and stop,
@@ -417,7 +417,7 @@ final class CodeUITests: XCTestCase {
                                                    "code.run.add", "code.run.openTerminal", "code.git.pull", "code.git.push", "code.git.openPR",
                                                    "code.problems.toggle", "code.status.server"]
 
-    private static func isStackedTab(_ id: String) -> Bool { id.hasPrefix("code.tab.") || id.hasPrefix("code.pane.") && !id.contains("divider") }
+    private static func isStackedTab(_ id: String) -> Bool { id.hasPrefix("code.tab.") }
 
     private static func isIconOnly(_ id: String) -> Bool {
         iconOnlyPrefixes.contains { id.hasPrefix($0) } || iconOnlyCircles.contains(id)
@@ -573,12 +573,15 @@ final class CodeUITests: XCTestCase {
             let app = seededApp(extra: ["-codeDebugLayout", "wide"])
             tap(app, "code.project.demo")
             XCTAssertTrue(element(app, "code.files.tree").waitForExistence(timeout: 10))
-            tap(app, "code.pane.code")
+            tap(app, "code.tab.code")
             seen.formUnion(checkButtons(app))
-            tap(app, "code.files.collapse")
-            XCTAssertTrue(element(app, "code.files.expand").waitForExistence(timeout: 5))
+            tap(app, "code.tab.files")
+            XCTAssertTrue(element(app, "code.files.tree").waitForNonExistence(timeout: 5))
+            XCTAssertTrue(element(app, "code.files.search").exists, "Search is at the column's foot")
             seen.formUnion(checkButtons(app))
-            tap(app, "code.files.expand")
+            tap(app, "code.tab.git")
+            seen.formUnion(checkButtons(app))
+            tap(app, "code.tab.files")
             tap(app, "code.workspace.close")
         }
         for id in ["code.library.add", "code.library.new", "code.library.clone", "code.create.close", "code.create.confirm",
@@ -589,7 +592,7 @@ final class CodeUITests: XCTestCase {
                    "code.files.swipe.rename", "code.files.swipe.move", "code.files.swipe.delete", "code.project.swipe.delete",
                    "code.project.swipe.forget",
                    "code.search.case", "code.search.previewReplace", "code.replace.apply", "code.replace.back", "code.search.close",
-                   "code.files.collapse", "code.pane.code"] {
+                   "code.tab.git", "code.tab.run"] {
             XCTAssertTrue(seen.contains(id), "the walk reached \(id)")
         }
     }

@@ -38,6 +38,32 @@ final class CodeShellTests: XCTestCase {
                             width: size.width, height: size.height, insets: rail ? .duoFolded : Self.phoneInsets)
     }
 
+    /// The workspace on a wide window, once it has taken its layout: an iPad's, or the open Duo's held upright, which is 669
+    /// wide.
+    private func wide(_ model: CodeWorkspaceModel, width: CGFloat = 1194, rail: Bool = false,
+                      direction: LayoutDirection = .leftToRight, line: UInt = #line) async throws -> UIWindow {
+        // Never on its side: a phone would turn such a window upright.
+        let size = CGSize(width: width, height: max(width, 951))
+        let window = hosting.host(CodeWorkspaceView(model: model, sideRailOverride: rail) {}.environment(\.windowSize, size)
+                                      .environment(\.layoutDirection, direction),
+                                  width: size.width, height: size.height, insets: rail ? .duoFolded : .zero)
+        try await wait("wide", { hosting.settle(window, turns: 1); return model.layout == .wide }, line: line)
+        hosting.settle(window)
+        return window
+    }
+
+    /// Half a second in which what the window and the hinge report in turns of their own arrives too.
+    private func rest(_ window: UIWindow) async throws {
+        for _ in 0..<10 {
+            try await Task.sleep(for: .milliseconds(50))
+            hosting.settle(window, turns: 1)
+        }
+    }
+
+    private func editor(in window: UIWindow) -> CodeTextView? {
+        hosting.elements(in: window).lazy.compactMap { $0 as? CodeTextView }.first
+    }
+
     /// The commands of `model` with an editor of their own, as the workspace connects them.
     private func commands(_ model: CodeWorkspaceModel) -> (CodeCommands, CodeTextView) {
         let view = CodeTextView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
@@ -237,6 +263,301 @@ final class CodeShellTests: XCTestCase {
         model.hover = CodeHoverShown(tab: tab.id, revision: tab.revision, pos: CodePos(line: 0, col: 0), diagnostics: [], loading: true)
         model.choose(.files)
         try await wait("the card goes") { hosting.settle(window, turns: 1); return model.hover == nil }
+    }
+
+    // MARK: Wide
+
+    /// The mode column holds what the stage can show, and Files over it, which shows and hides the pane beside the stage.
+    func testWideModesAreCodeGitRunAndFilesToggles() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Modes", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        let window = try await wide(model)
+        try await wait(for: "code.tab.files", in: window)
+        try await wait(for: "code.files.tree", in: window)
+        let column = try ["code.tab.files", "code.tab.code", "code.tab.git", "code.tab.run"].map { try frame($0, in: window) }
+        for place in column {
+            XCTAssertGreaterThanOrEqual(place.minX, 0)
+            XCTAssertLessThanOrEqual(place.maxX, CodeLayout.modeColumn)
+        }
+        XCTAssertEqual(column.map(\.minY), column.map(\.minY).sorted(), "Files first")
+        func shows() -> [String] { ["files", "code", "git", "run"].filter { isSelected("code.tab.\($0)", in: window) } }
+        XCTAssertEqual(shows(), ["files", "code"])
+        XCTAssertGreaterThanOrEqual(try frame("code.files.tree", in: window).minX, CodeLayout.modeColumn)
+
+        for mode in ["git", "run", "code"] {
+            try tap("code.tab.\(mode)", in: window)
+            try await wait("\(mode) shows") { hosting.settle(window, turns: 1); return shows() == ["files", mode] }
+            XCTAssertEqual(model.phoneTab.rawValue, mode)
+        }
+        try tap("code.tab.files", in: window)
+        try await wait(for: "code.files.tree", gone: true, in: window)
+        XCTAssertEqual(shows(), ["code"], "the stage shows what it did")
+        XCTAssertTrue(model.panes.filesHidden)
+        let text = try XCTUnwrap(editor(in: window))
+        XCTAssertEqual(text.convert(text.bounds, to: window).minX, CodeLayout.modeColumn, accuracy: 0.5, "no strip is left beside it")
+        try tap("code.tab.git", in: window)
+        try await wait("Git shows") { hosting.settle(window, turns: 1); return shows() == ["git"] }
+        try tap("code.tab.files", in: window)
+        try await wait(for: "code.files.tree", in: window)
+        XCTAssertEqual(shows(), ["files", "git"])
+        XCTAssertFalse(hosting.ids(in: window).contains { $0.hasPrefix("code.pane.") && !$0.hasPrefix("code.pane.divider") }, "no tabs in the middle")
+    }
+
+    func testChoosingGitKeepsSenkosColumn() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Column", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        model.senkoOpen = true
+        let window = try await wide(model)
+        try await wait(for: "code.senko.panel", in: window)
+        for mode in ["git", "run", "code"] {
+            try tap("code.tab.\(mode)", in: window)
+            try await wait("\(mode) shows") { hosting.settle(window, turns: 1); return isSelected("code.tab.\(mode)", in: window) }
+            XCTAssertTrue(model.senkoOpen, mode)
+            let panel = try frame("code.senko.panel", in: window)
+            XCTAssertEqual(panel.maxX, 1194, accuracy: 0.5, mode)
+            XCTAssertEqual(panel.width, 378, accuracy: 0.5, mode)
+        }
+        XCTAssertTrue(canUndo(in: window), "Senko beside the editor takes nothing from it")
+    }
+
+    /// Too narrow for the column beside a 360 editor: the panel is in the stage's place, beside Files.
+    func testSenkoFillsTheStageWhenItsColumnDoesNotFit() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Fill", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        model.senkoOpen = true
+        let window = try await wide(model, width: 669)
+        try await wait(for: "code.senko.panel", in: window)
+        XCTAssertEqual(model.layout, .wide)
+        let panel = try frame("code.senko.panel", in: window), tree = try frame("code.files.tree", in: window)
+        XCTAssertGreaterThanOrEqual(panel.minX, tree.maxX)
+        XCTAssertEqual(panel.maxX, 669, accuracy: 0.5)
+        XCTAssertGreaterThanOrEqual(panel.width, 360)
+        XCTAssertFalse(isSelected("code.tab.code", in: window), "no mode shows")
+        XCTAssertTrue(isSelected("code.tab.files", in: window), "Files does")
+        XCTAssertFalse(canUndo(in: window))
+        try tap("code.workspace.ask", in: window)
+        try await wait(for: "code.senko.panel", gone: true, in: window)
+        XCTAssertTrue(isSelected("code.tab.code", in: window))
+    }
+
+    func testChoosingAModeClosesSenkoWhereItFillsTheStage() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Close", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        let window = try await wide(model, width: 669)
+        for mode in ["git", "run", "code"] {
+            model.senkoOpen = true
+            try await wait(for: "code.senko.panel", in: window)
+            try tap("code.tab.\(mode)", in: window)
+            try await wait(for: "code.senko.panel", gone: true, in: window)
+            XCTAssertFalse(model.senkoOpen, mode)
+            XCTAssertTrue(isSelected("code.tab.\(mode)", in: window), mode)
+        }
+    }
+
+    func testAskButtonShowsAndHidesTheColumn() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Ask", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        let window = try await wide(model)
+        try await wait("the editor shows") { hosting.settle(window, turns: 1); return editor(in: window) != nil && model.layout == .wide }
+        try await wait(for: "code.senko.panel", gone: true, in: window)
+        let text = try XCTUnwrap(editor(in: window))
+        func edge() -> CGFloat { text.convert(text.bounds, to: window).maxX }
+        XCTAssertEqual(edge(), 1194, accuracy: 0.5, "the editor has the room")
+        try tap("code.workspace.ask", in: window)
+        try await wait(for: "code.senko.panel", in: window)
+        XCTAssertTrue(isSelected("code.workspace.ask", in: window))
+        XCTAssertLessThanOrEqual(edge(), try frame("code.senko.panel", in: window).minX + 0.5)
+        try tap("code.workspace.ask", in: window)
+        try await wait(for: "code.senko.panel", gone: true, in: window)
+        XCTAssertEqual(edge(), 1194, accuracy: 0.5)
+        XCTAssertTrue(editor(in: window) === text)
+    }
+
+    func testFilesPaneIsOnTheLeadingSideRightToLeft() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Right", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        model.senkoOpen = true
+        let window = try await wide(model, direction: .rightToLeft)
+        try await wait(for: "code.senko.panel", in: window)
+        let tree = try frame("code.files.tree", in: window), panel = try frame("code.senko.panel", in: window)
+        XCTAssertGreaterThanOrEqual(try frame("code.tab.files", in: window).minX, 1194 - CodeLayout.modeColumn)
+        XCTAssertEqual(tree.maxX, 1194 - CodeLayout.modeColumn, accuracy: 2)
+        XCTAssertGreaterThan(tree.minX, panel.maxX)
+        XCTAssertEqual(panel.minX, 0, accuracy: 0.5)
+        let divider = try frame("code.pane.divider.files", in: window)
+        XCTAssertEqual(divider.midX, tree.minX, accuracy: 2, "its divider is on the stage's side")
+        XCTAssertEqual(try frame("code.pane.divider.senko", in: window).midX, panel.maxX, accuracy: 2)
+    }
+
+    /// Wide, folded and wide again: the editor is the same one, with its caret, its place and its Undo, and the panes keep
+    /// the widths they were given.
+    func testFoldKeepsTabsCaretAndPaneWidths() async throws {
+        let text = (1...300).map { "let line\($0) = \($0)\n" }.joined()
+        let (model, _) = try await fx.workspace(try await fx.project("Fold", ["a.swift": text, "b.swift": "b\n"]), open: ["b.swift", "a.swift"])
+        model.choose(.code)
+        model.panes = CodePanes(files: 300, senko: 340)
+        let window = try await wide(model)
+        try await wait("the editor shows") { hosting.settle(window, turns: 1); return canUndo(in: window) && editor(in: window) != nil }
+        let view = try XCTUnwrap(editor(in: window))
+        let caret = [CodeSel(caret: CodePos(line: 120, col: 3))]
+        view.selections = [CodeSel(caret: CodePos(line: 120, col: 0))]
+        view.insertText("abc")
+        view.scroll(toLine: 110)
+        hosting.settle(window)
+        let place = view.contentOffset.y
+        XCTAssertGreaterThan(place, 0)
+        XCTAssertEqual(view.selections, caret)
+
+        for size in [CGSize(width: 466, height: 951), CGSize(width: 1194, height: 1194)] {
+            window.frame = CGRect(origin: .zero, size: size)
+            let layout: CodeLayoutMode = size.width < 600 ? .phone : .wide
+            try await wait("\(layout) shows") { hosting.settle(window, turns: 2); return model.layout == layout }
+            try await rest(window)
+            XCTAssertEqual(model.tabs.map(\.path), ["b.swift", "a.swift"])
+            XCTAssertEqual(model.active?.path, "a.swift")
+            XCTAssertTrue(editor(in: window) === view, "\(layout): not made again")
+            XCTAssertEqual(view.selections, caret, "\(layout)")
+            XCTAssertEqual(view.contentOffset.y, place, accuracy: 0.5, "\(layout)")
+            XCTAssertEqual(view.undoManager?.canUndo, true, "\(layout)")
+            XCTAssertTrue(canUndo(in: window), "\(layout)")
+        }
+        XCTAssertEqual(model.panes, CodePanes(files: 300, senko: 340))
+        XCTAssertEqual(try frame("code.files.tree", in: window).width, 300, accuracy: 2)
+        try tap("code.workspace.undo", in: window)
+        try await wait("Undo takes back what was typed before the folds") {
+            view.selections == [CodeSel(caret: CodePos(line: 120, col: 0))]
+        }
+    }
+
+    /// Files and Search have no bar of their own while the pane is hidden, nor Go to file in Git and Run: the mode column has
+    /// them there. Never two at once.
+    func testGoToFileAndSearchAlwaysHaveOneButton() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Find", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        for width in [CGFloat(1194), 669] {
+            model.panes.filesHidden = false
+            let window = try await wide(model, width: width)
+            func count(_ id: String) -> Int {
+                hosting.elements(in: window).filter { SlidesHosting.identifier($0) == id && $0.accessibilityTraits.contains(.button) }.count
+            }
+            try await wait(for: "code.files.tree", in: window)
+            for hidden in [false, true] {
+                model.panes.filesHidden = hidden
+                for mode in [CodePhoneTab.code, .git, .run] {
+                    model.choose(mode)
+                    try await wait("\(mode) shows") { hosting.settle(window, turns: 4); return isSelected("code.tab.\(mode.rawValue)", in: window) }
+                    XCTAssertEqual(count("code.workspace.quickOpen"), 1, "Go to file: \(width) \(mode), Files hidden \(hidden)")
+                    XCTAssertEqual(count("code.files.search"), 1, "Search: \(width) \(mode), Files hidden \(hidden)")
+                }
+            }
+            // Search opens in the Files pane's place, and closing it brings back what was there.
+            try tap("code.files.search", in: window)
+            try await wait(for: "code.search.query", in: window)
+            XCTAssertEqual(count("code.files.search"), 0)
+            XCTAssertFalse(isSelected("code.tab.files", in: window))
+            try tap("code.search.close", in: window)
+            try await wait(for: "code.search.query", gone: true, in: window)
+            XCTAssertTrue(model.panes.filesHidden)
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+    }
+
+    /// The open Duo held half open like a book: a long title ends at the fold, and no pane or button crosses it.
+    func testALongTitleStopsAtTheFold() async throws {
+        UserDefaults.standard.set("partiallyOpen", forKey: "debug.hingePosture")
+        defer { UserDefaults.standard.removeObject(forKey: "debug.hingePosture") }
+        let name = "A project with a name far too long for half of a window"
+        let (model, _) = try await fx.workspace(try await fx.project(name, ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        for direction in [LayoutDirection.leftToRight, .rightToLeft] {
+            let window = try await wide(model, width: 669, rail: true, direction: direction)
+            try await wait(for: "code.tab.files", in: window)
+            let fold = try XCTUnwrap(CodeLayout.fold(posture: .partiallyOpen, size: window.bounds.size)).rect.minX
+            for filesHidden in [false, true] {
+                model.panes.filesHidden = filesHidden
+                try await rest(window)
+                for id in ["code.workspace.title", "code.workspace.close", "code.workspace.undo", "code.workspace.ask", "code.tab.files",
+                           "code.files.tree", "code.workspace.quickOpen"] {
+                    guard let place = hosting.element(id, in: window)?.accessibilityFrame else {
+                        XCTAssertTrue(filesHidden, "\(id) is there")
+                        continue
+                    }
+                    XCTAssertFalse(place.minX < fold - 0.5 && place.maxX > fold + 0.5, "\(id) at \(place), Files hidden \(filesHidden), \(direction)")
+                }
+                XCTAssertNil(hosting.element("code.pane.divider.files", in: window), "nothing to drag at the fold")
+                let title = try frame("code.workspace.title", in: window)
+                XCTAssertGreaterThan(title.width, 150, "it has the room up to the fold")
+                let text = try XCTUnwrap(editor(in: window)), box = text.convert(text.bounds, to: window)
+                XCTAssertFalse(box.minX < fold - 0.5 && box.maxX > fold + 0.5, "the editor at \(box), Files hidden \(filesHidden), \(direction)")
+            }
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+    }
+
+    /// Senko's field has the keyboard while the window folds: once it goes, nothing keeps its room.
+    func testFoldingWhileSenkoHasTheKeyboard() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Keys", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        model.senkoOpen = true
+        let window = try await wide(model, width: 669)
+        try await wait(for: "code.senko.field", in: window)
+        var keyboard = CGRect.zero
+        let frames = NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)
+            .sink { keyboard = $0.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect ?? .zero }
+        defer { frames.cancel() }
+        let field = try XCTUnwrap(hosting.elements(in: window).lazy.compactMap { $0 as? UITextView }
+            .first { $0.accessibilityIdentifier == "code.senko.field" })
+        // A bar as tall as a keyboard, so one comes up with a hardware keyboard attached too.
+        field.inputAccessoryView = UIView(frame: CGRect(x: 0, y: 0, width: 100, height: 260))
+        XCTAssertTrue(field.accessibilityActivate())
+        try await wait("the keyboard") { hosting.settle(window, turns: 1); return keyboard.height > CodeLayout.softwareKeyboardMin }
+
+        // No taller than the screen: a hidden keyboard lies under that, not under the window.
+        window.frame = CGRect(origin: .zero, size: Self.folded)
+        try await wait("folded") { hosting.settle(window, turns: 2); return model.layout == .phone }
+        try await rest(window)
+        XCTAssertTrue(model.senkoOpen)
+        window.endEditing(true)
+        try await wait(for: "code.tab.files", in: window)
+        hosting.settle(window, turns: 20)
+        XCTAssertGreaterThan(try frame("code.tab.files", in: window).maxY, Self.folded.height - 40, "the strip is back at the bottom")
+        XCTAssertGreaterThan(try frame("code.senko.composer", in: window).maxY, Self.folded.height - 120)
+    }
+
+    /// The editor has the keyboard while the window unfolds: UIKit may say nothing new about it, and the panes end at it all
+    /// the same. A frame that no longer reaches the window's bottom is from before the fold, and takes no room.
+    func testUnfoldingWithTheKeyboardUp() async throws {
+        let (model, _) = try await fx.workspace(try await fx.project("Unfold", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        let window = try await wide(model, width: 669)
+        func fold(_ width: CGFloat, height: CGFloat = 951) async throws {
+            window.frame = CGRect(x: 0, y: 0, width: width, height: height)
+            let layout: CodeLayoutMode = width < 600 ? .phone : .wide
+            try await wait("\(layout)") { hosting.settle(window, turns: 2); return model.layout == layout }
+            try await rest(window)
+        }
+        func keyboard(_ frame: CGRect?) {
+            NotificationCenter.default.post(name: frame == nil ? UIResponder.keyboardWillHideNotification : UIResponder.keyboardWillChangeFrameNotification,
+                                            object: nil, userInfo: frame.map { [UIResponder.keyboardFrameEndUserInfoKey: $0] })
+            hosting.settle(window)
+        }
+        func foot() throws -> CGFloat { try frame("code.terminal.slot", in: window).maxY }
+        try await fold(466)
+        keyboard(CGRect(x: 0, y: 600, width: 466, height: 351))
+        XCTAssertNil(hosting.element("code.tab.git", in: window), "the strip is hidden for it")
+        try await fold(669)
+        XCTAssertEqual(try foot(), 600, accuracy: 1, "the panes end at the keyboard")
+        keyboard(nil)
+        XCTAssertEqual(try foot(), 951, accuracy: 1)
+        keyboard(CGRect(x: 0, y: 600, width: 669, height: 351))
+        XCTAssertEqual(try foot(), 600, accuracy: 1)
+        try await fold(669, height: 1100)
+        XCTAssertEqual(try foot(), 1100, accuracy: 1, "a frame from before the window grew")
+        keyboard(nil)
+        try await fold(466)
+        XCTAssertNotNil(hosting.element("code.tab.git", in: window), "nothing of it is left")
     }
 
     // MARK: The bar
@@ -795,6 +1116,7 @@ final class CodeShellTests: XCTestCase {
                 XCTAssertFalse((tools.map(\.id) + rows.map(\.id)).contains("code.run.start"))
                 XCTAssertEqual(tools.count, 4)
                 XCTAssertFalse(rows.isEmpty)
+                XCTAssertFalse(commands.shellColumnTools.contains { $0.id == "code.run.start" })
                 tools.forEach { $0.action() }
                 rows.forEach { $0.action() }
             }

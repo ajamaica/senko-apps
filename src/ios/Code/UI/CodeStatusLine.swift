@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The status line: the file's path (phones), the problem count and the language-server chip, the caret's line and
+/// The status line: the file's path, the problem count and the language-server chip, the caret's line and
 /// column, the language as shown (`languageName`), and a lock while read-only. The path takes the room the rest leaves, is
 /// cut at its start, shows the file in Files on a tap, and is left out where less than `leastPath` remains. Whether the
 /// edits are saved is under the project's name. On phones it is the shell's context bar, on wide it is under the editor.
@@ -9,7 +9,6 @@ struct CodeStatusLine: View {
     let language: String
     let caret: CodePos?
     let readOnly: Bool
-    /// Nil: no path (wide, whose breadcrumb has it).
     var path: String? = nil
     var showInFiles: () -> Void = {}
     /// The active file's language-server chip (Phase 5), while `CodeFeature` is on.
@@ -116,17 +115,13 @@ struct CodeStatusLine: View {
 
 extension CodeStatusLine {
     /// The line for the file shown in the editor; nil with no file open, and for a file outside the project.
-    @MainActor init?(commands: CodeCommands, showsPath: Bool) {
+    @MainActor init?(commands: CodeCommands) {
         let model = commands.model
         guard !model.peekShown, let tab = model.active else { return nil }
         let binary = tab.kind == .binary
         self.init(language: binary ? AppLocalized("Binary") : Self.languageName(tab.language),
                   caret: binary ? nil : tab.selections.first?.head, readOnly: tab.kind == .readOnly,
-                  path: showsPath ? tab.path : nil,
-                  showInFiles: {
-                      model.tree.reveal(tab.path)
-                      model.choose(.files)
-                  },
+                  path: tab.path, showInFiles: { commands.showInFiles(tab.path) },
                   server: binary ? nil : model.language?.status(forLanguage: tab.language),
                   openServer: { commands.run(.languageServer) },
                   problems: model.diagnostics.counts, openProblems: { commands.run(.problems) })

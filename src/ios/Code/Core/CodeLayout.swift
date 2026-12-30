@@ -1,8 +1,8 @@
 import CoreGraphics
 import UIKit
 
-/// How the workspace arranges itself: phone tabs (Files · Code · Senko · Git · Run) or the wide panes (Files | editor |
-/// Senko).
+/// How the workspace arranges itself: one mode at a time over the tool strip, or on wide the mode column, then Files | the
+/// stage | Senko.
 enum CodeLayoutMode: String, Sendable, Equatable {
     case phone, wide
 }
@@ -22,7 +22,7 @@ struct CodeFold: Equatable, Sendable {
     var isTabletop: Bool { !vertical && halfOpened }
 }
 
-/// The widths of the wide panes. `senko` 0: the Senko column doesn't fit and Senko is a tab of the middle column.
+/// The widths of the wide panes. `senko` 0: the Senko column doesn't fit and Senko's panel fills the stage.
 struct CodeColumns: Equatable, Sendable {
     var files: CGFloat
     var editor: CGFloat
@@ -47,8 +47,10 @@ enum CodeLayout {
     static let filesDefault: CGFloat = 260
     static let filesMin: CGFloat = 200
     static let filesMax: CGFloat = 360
-    /// Files hidden: the strip with Show files.
+    /// Files hidden in `columns`: the strip with Show files. The studio shell has none (`studioColumns`).
     static let rail: CGFloat = 56
+    /// The studio shell's tool column, with the modes and Files.
+    static let modeColumn: CGFloat = StudioShellMetrics.column
     static let senkoMin: CGFloat = 320
     static let editorMin: CGFloat = 360
     static let divider: CGFloat = 1
@@ -76,11 +78,37 @@ enum CodeLayout {
         return mode(width: width, height: height, idiom: idiom, accessibility: accessibility)
     }
 
-    /// The wide panes for a window `width` wide. `files` and `senko` are the dragged widths (nil: the defaults). When the
-    /// editor would be under `editorMin`, Files gives way to `filesMin`, then Senko to `senkoMin`; only then does the
-    /// Senko column go (Senko becomes a tab of the middle column) and Files takes its width back.
+    /// The wide panes for a window `width` wide, with a strip in Files' place while it is hidden: Android's. `files` and
+    /// `senko` are the dragged widths (nil: the defaults). When the editor would be under `editorMin`, Files gives way to
+    /// `filesMin`, then Senko to `senkoMin`; only then does the Senko column go (Senko is in the middle) and Files takes
+    /// its width back.
     static func columns(width: CGFloat, filesOpen: Bool, files: CGFloat? = nil, senko: CGFloat? = nil,
                         fold: CodeFold? = nil) -> CodeColumns {
+        columns(width: width, filesOpen: filesOpen, files: files, senko: senko, fold: fold, strip: rail)
+    }
+
+    /// The panes in the studio shell, which give way as in `columns`. `width` is what is left beside the mode column, and
+    /// `fold` is measured from there. Files hidden takes nothing, and has no divider. With Senko's column put away
+    /// (`senkoOpen` false; `senko` is 0) Files gives way to the editor alone. After a book fold with Files hidden there is
+    /// only Senko's page, so its width is there with or without Senko.
+    static func studioColumns(width: CGFloat, filesOpen: Bool, files: CGFloat? = nil, senko: CGFloat? = nil,
+                              fold: CodeFold? = nil, senkoOpen: Bool = true) -> CodeColumns {
+        var columns = Self.columns(width: width, filesOpen: filesOpen, files: files, senko: senko, fold: fold, strip: 0)
+        guard !senkoOpen, columns.senko > 0 else { return columns }
+        let atFold = !columns.senkoDrags
+        guard !atFold else { return columns }
+        if columns.filesDrags {
+            columns.files = min(clamp(files ?? filesDefault, filesMin, filesMax), max(filesMin, width - columns.filesGap - editorMin))
+        }
+        columns.senko = 0
+        columns.senkoDrags = false
+        columns.editor = width - columns.files - columns.filesGap
+        return columns
+    }
+
+    private static func columns(width: CGFloat, filesOpen: Bool, files: CGFloat?, senko: CGFloat?, fold: CodeFold?,
+                                strip: CGFloat) -> CodeColumns {
+        let filesGap = filesOpen || strip > 0 ? divider : 0
         let savedFiles = clamp(files ?? filesDefault, filesMin, filesMax)
         let senkoWidth = clamp(senko ?? max(senkoMin, (width / 3).rounded(.down)), senkoMin, max(senkoMin, (width / 2).rounded(.down)))
         if let fold, fold.isBook, fold.rect.minX > 0, fold.rect.maxX < width {
@@ -92,31 +120,31 @@ enum CodeLayout {
                 if editor < editorMin { senko = 0; editor = after }
                 return CodeColumns(files: fold.rect.minX, editor: editor, senko: senko, filesGap: gap, filesDrags: false)
             }
-            return CodeColumns(files: rail, editor: fold.rect.minX - rail - divider, senko: width - fold.rect.minX - gap,
-                               senkoGap: gap, senkoDrags: false)
+            return CodeColumns(files: strip, editor: fold.rect.minX - strip - filesGap, senko: width - fold.rect.minX - gap,
+                               filesGap: filesGap, senkoGap: gap, filesDrags: false, senkoDrags: false)
         }
-        let start = filesOpen ? savedFiles : rail
+        let start = filesOpen ? savedFiles : strip
         var filesWidth = start
         var senkoWidthNow = senkoWidth
-        var editor = width - filesWidth - senkoWidthNow - 2 * divider
-        func giveWay(_ dividers: CGFloat) {
+        var editor = width - filesWidth - senkoWidthNow - filesGap - divider
+        func giveWay(_ gaps: CGFloat) {
             guard editor < editorMin, filesOpen else { return }
             filesWidth = max(filesMin, filesWidth - (editorMin - editor))
-            editor = width - filesWidth - senkoWidthNow - dividers * divider
+            editor = width - filesWidth - senkoWidthNow - gaps
         }
-        giveWay(2)
+        giveWay(filesGap + divider)
         // Then Senko gives way, down to its minimum.
         if editor < editorMin {
             senkoWidthNow = max(senkoMin, senkoWidthNow - (editorMin - editor))
-            editor = width - filesWidth - senkoWidthNow - 2 * divider
+            editor = width - filesWidth - senkoWidthNow - filesGap - divider
         }
         if editor < editorMin {
             senkoWidthNow = 0
             filesWidth = start
-            editor = width - filesWidth - divider
-            giveWay(1)
+            editor = width - filesWidth - filesGap
+            giveWay(filesGap)
         }
-        return CodeColumns(files: filesWidth, editor: editor, senko: senkoWidthNow, filesDrags: filesOpen,
+        return CodeColumns(files: filesWidth, editor: editor, senko: senkoWidthNow, filesGap: filesGap, filesDrags: filesOpen,
                            senkoDrags: senkoWidthNow > 0)
     }
 
@@ -185,16 +213,6 @@ enum CodeLayout {
         }
         let y = (size.height / 2).rounded(.down)
         return CodeFold(rect: CGRect(x: 0, y: y, width: size.width, height: 0), vertical: false, halfOpened: true)
-    }
-
-    /// Which pane the middle column shows for the selected tab: Code, Git, Run, or Senko when its own column doesn't
-    /// fit. Files (shown in its own pane) and Senko (with its column) show the editor.
-    static func middle(for tab: CodePhoneTab, senkoInMiddle: Bool) -> CodePhoneTab {
-        switch tab {
-        case .git, .run: tab
-        case .senko: senkoInMiddle ? .senko : .code
-        case .files, .code: .code
-        }
     }
 
     private static func clamp(_ value: CGFloat, _ low: CGFloat, _ high: CGFloat) -> CGFloat { min(max(value, low), high) }

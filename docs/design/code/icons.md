@@ -17,7 +17,7 @@ Rules that apply to every row:
   each screen's ✕ and top actions move to `sideRailActions` with the same ids.
 - The icon-only list is exact: the keyboard bar's keys (`code.keys.*`), the circles (`code.library.add`,
   `production.close`, `code.project.<title>.more`, `code.workspace.close`, `.quickOpen`, `.more`, `.search`,
-  `code.find.previous`, `.next`, `.close`, `code.search.close`, `code.replace.back`, `code.files.collapse`, `.expand`,
+  `code.find.previous`, `.next`, `.close`, `code.search.close`, `code.replace.back`, `code.files.collapse`, `.expand` (Android),
   `code.terminal.open`, and the sheets' ✕), the active tab's ✕ (`code.tabs.close`, a 44 pt glyph inside the tab,
   tolerated for now), and Files' Search / New file / New folder, which become compact circles when the Files pane is too
   narrow for their labels (200 pt / dp in German or Japanese). Third class: system swipe actions on file rows and
@@ -105,7 +105,7 @@ Rules that apply to every row:
 | Phone tab: Senko | Senko mark | `R.drawable.senko_mark` | `code.tab.senko` |
 | Phone tab: Git | `arrow.triangle.branch` | custom `ic_code_branch` | `code.tab.git` |
 | Phone tab: Run | `play` | `PlayArrow` | `code.tab.run` |
-| Wide middle column: Code / Git / Run (`EditorPanelTabs`) | as the phone tabs | as the phone tabs | `code.pane.code`, `code.pane.git`, `code.pane.run` |
+| Wide: Code / Git / Run (iOS: the mode column; Android: `EditorPanelTabs`) | as the phone tabs | as the phone tabs | iOS `code.tab.code`, `.git`, `.run`; Android `code.pane.code`, `.git`, `.run` |
 | Pane divider | n/a | n/a | `code.pane.divider.files`, `code.pane.divider.senko` |
 | Terminal slot (wide, collapsed) | `terminal` | `Terminal` | `code.terminal.slot` |
 | Terminal slot › Open Terminal | `terminal` | `Terminal` | `code.terminal.open` |
@@ -124,8 +124,7 @@ Rules that apply to every row:
 | Row menu › Rename | `pencil` | `Edit` | `code.files.rename` |
 | Row menu › Move | `folder` + arrow: `arrow.forward.folder` | `DriveFileMove` | `code.files.move` |
 | Row menu › Delete (asks) | `trash` | `Delete` | `code.files.delete` |
-| Hide files (wide) | `sidebar.left` | `ViewSidebar` | `code.files.collapse` |
-| Show files (wide, collapsed strip) | `sidebar.left` | `ViewSidebar` | `code.files.expand` |
+| Hide and show files (wide) | `folder`, Files in the mode column | `ViewSidebar` | iOS `code.tab.files`; Android `code.files.collapse`, `code.files.expand` |
 
 ## Editor
 
@@ -133,7 +132,7 @@ Rules that apply to every row:
 |---|---|---|---|
 | Tab strip / a tab | `doc` | `AutoMirrored.Outlined.InsertDriveFile` | `code.tabs`, `code.tabs.tab.<path>` |
 | Close tab (active tab only) | `xmark` | `Close` | `code.tabs.close` |
-| Breadcrumb / segment | `folder`, `doc` | `Folder`, `AutoMirrored.Outlined.InsertDriveFile` | `code.breadcrumb`, `code.breadcrumb.<index>` |
+| Breadcrumb / segment (Android; iOS has the path in the status line, `code.status.path`) | n/a | `Folder`, `AutoMirrored.Outlined.InsertDriveFile` | `code.breadcrumb`, `code.breadcrumb.<index>` |
 | Text view | n/a | n/a | `code.editor.text` |
 | Status line (language, Ln:Col, read-only; Android: saved) | `lock` when read-only | `Lock` | `code.editor.status` |
 | Read-only banner (`EditorBanner`) | `lock` | `Lock` | `code.editor.readOnly` |

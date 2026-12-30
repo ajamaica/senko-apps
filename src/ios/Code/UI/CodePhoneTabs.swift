@@ -1,12 +1,12 @@
 import SwiftUI
 
-// The phone layout's slots in the studio shell (docs/design/senko-style.md, "Studio app shell"): one mode at a time, chosen
-// in the tool strip, with Senko's panel, project search or the replace preview in its place (`CodeStage`). Android twin:
-// code/ui/CodePhoneTabs.kt.
+// The stage of the studio shell and its bar, on phones and on wide, and the phone's other slots (docs/design/senko-style.md,
+// "Studio app shell"): one mode at a time, with Senko's panel, project search or the replace preview in its place
+// (`CodeStage`). Android twin: code/ui/CodePhoneTabs.kt.
 
-/// The stage. The editor stays there under everything else, so a change of mode keeps its caret, its scroll place and what is
-/// being typed; covered, it is unseen, untouchable and out of the accessibility tree.
-struct CodePhoneStage: View {
+/// The stage. The editor stays there under everything else, so a change of mode or a fold keeps its caret, its scroll place
+/// and what is being typed; covered, it is unseen, untouchable and out of the accessibility tree.
+struct CodeStageView: View {
     let commands: CodeCommands
     let hardwareKeyboard: Bool
     let openMatch: (CodeSearchMatch) -> Void
@@ -17,34 +17,50 @@ struct CodePhoneStage: View {
     var body: some View {
         let stage = commands.stage
         ZStack {
-            CodeEditorView(model: model, commands: commands, hardwareKeyboard: hardwareKeyboard, showsStatusLine: false,
-                           onScreen: stage == .code)
+            CodeEditorView(model: model, commands: commands, hardwareKeyboard: hardwareKeyboard,
+                           showsStatusLine: model.layout == .wide, onScreen: stage == .code)
                 .opacity(stage == .code ? 1 : 0)
                 .disabled(stage != .code)
                 .allowsHitTesting(stage == .code)
                 .accessibilityHidden(stage != .code)
-            cover(stage)
+            CodeStageCover(commands: commands, stage: stage, openMatch: openMatch, openTerminal: openTerminal)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SenkoColor.paper, ignoresSafeAreaEdges: [])
     }
+}
 
-    @ViewBuilder private func cover(_ stage: CodeStage) -> some View {
+/// What `stage` shows over the editor. A wide window's pane has Files and project search from here too.
+struct CodeStageCover: View {
+    let commands: CodeCommands
+    let stage: CodeStage
+    let openMatch: (CodeSearchMatch) -> Void
+    let openTerminal: () -> Void
+
+    private var model: CodeWorkspaceModel { commands.model }
+
+    var body: some View {
         switch stage {
         case .code: EmptyView()
         case .senko:
-            SenkoColor.paper.anchorPreference(key: CodeSenkoPlace.self, value: .bounds) { $0 }
+            if model.layout == .phone {
+                SenkoColor.paper.anchorPreference(key: CodeSenkoPlace.self, value: .bounds) { $0 }
+            } else if let senko = model.senko {
+                CodeSenkoView(host: senko, minimize: { commands.toggleSenko() }, sideRail: false)
+            } else {
+                CodeSenkoLoading(loading: model.loading)
+            }
         case .search:
             CodeSearchPane(search: commands.search, commands: commands, open: openMatch, close: commands.closeSearch)
         case .replacePreview:
             if let plan = commands.search.plan { CodeReplacePreview(search: commands.search, plan: plan) }
         case .files:
-            CodeFileTree(model: model, search: { commands.run(.projectSearch) }, opened: { model.choose(.code) }, actionsInBar: true)
+            CodeFileTree(model: model, opened: { model.choose(.code) })
         case .git:
-            if let git = model.git { CodeGitTab(git: git, actionsInBar: true) } else { CodeGitPane(branch: model.gitBranch) }
+            if let git = model.git { CodeGitTab(git: git) } else { CodeGitPane(branch: model.gitBranch) }
         case .run:
             if let run = model.run {
-                CodeRunTab(run: run, openTerminal: openTerminal, actionsInBar: true)
+                CodeRunTab(run: run)
             } else {
                 CodeRunPane(openTerminal: openTerminal)
             }
@@ -95,16 +111,16 @@ struct CodePhoneSenko: View {
     }
 }
 
-/// The stage bar, above the stage: the open files and Go to file, or the top actions of Files, Git or Run; none under
-/// Senko's panel.
-struct CodePhoneStageBar: View {
+/// The bar over `stage`: the open files and Go to file, or the top actions of Files, Git or Run; none under Senko's panel.
+struct CodeStageBar: View {
     let commands: CodeCommands
+    let stage: CodeStage
     let openTerminal: () -> Void
 
     private var model: CodeWorkspaceModel { commands.model }
 
     var body: some View {
-        switch commands.stage {
+        switch stage {
         case .senko: EmptyView()
         case .code: CodeTabStrip(model: model) { commands.run(.quickOpen) }
         case .files:
@@ -150,6 +166,6 @@ struct CodePhoneContextBar: View {
                 .padding(.bottom, SenkoSpace.s6)
                 .background(SenkoColor.paper)
         }
-        if commands.showsStatusLine(keyboardUp: keyboardUp) { CodeStatusLine(commands: commands, showsPath: true) }
+        if commands.showsStatusLine(keyboardUp: keyboardUp) { CodeStatusLine(commands: commands) }
     }
 }

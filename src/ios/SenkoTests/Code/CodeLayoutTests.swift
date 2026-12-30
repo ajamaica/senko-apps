@@ -173,6 +173,38 @@ final class CodeLayoutTests: XCTestCase {
         XCTAssertEqual(CodeLayout.columns(width: 1600, filesOpen: true, files: 900).files, 360)
     }
 
+    /// The panes beside the mode column (iOS): Files, the editor and Senko in what it leaves of the window. Files hidden is
+    /// nothing at all, and the give-way order is `columns`' own.
+    func testStudioColumnsCases() {
+        XCTAssertEqual(CodeLayout.modeColumn, 60)
+        let rows: [(width: CGFloat, filesOpen: Bool, files: CGFloat, editor: CGFloat, senko: CGFloat)] = [
+            (1134, true, 260, 494, 378), (891, true, 209, 360, 320), (609, true, 248, 360, 0), (891, false, 0, 570, 320),
+            (609, false, 0, 609, 0), (807, true, 260, 546, 0), (807, false, 0, 486, 320),
+        ]
+        for row in rows {
+            let columns = CodeLayout.studioColumns(width: row.width, filesOpen: row.filesOpen)
+            let name = "\(row.width), Files \(row.filesOpen ? "open" : "hidden")"
+            XCTAssertEqual(columns.files, row.files, "\(name): files")
+            XCTAssertEqual(columns.editor, row.editor, "\(name): editor")
+            XCTAssertEqual(columns.senko, row.senko, "\(name): senko")
+            XCTAssertEqual(columns.filesGap, row.filesOpen ? CodeLayout.divider : 0, "\(name): no divider for a hidden pane")
+            XCTAssertEqual(columns.files + columns.filesGap + columns.editor + (columns.senko > 0 ? columns.senkoGap + columns.senko : 0),
+                           row.width, "\(name): the panes fill the width")
+        }
+        // Saved widths are kept while there is room.
+        let saved = CodeLayout.studioColumns(width: 1300, filesOpen: true, files: 300, senko: 400)
+        XCTAssertEqual([saved.files, saved.editor, saved.senko], [300, 598, 400])
+
+        // A book fold: Files ends at it, and what follows starts after it.
+        let fold = CodeFold(rect: CGRect(x: 567, y: 0, width: 0, height: 834), vertical: true, halfOpened: true)
+        let book = CodeLayout.studioColumns(width: 1134, filesOpen: true, fold: fold)
+        XCTAssertEqual([book.files, book.editor, book.senko], [567, 566, 0], "Senko does not fit beside a 360 editor there")
+        XCTAssertFalse(book.filesDrags, "the divider at the fold doesn't drag")
+        let hidden = CodeLayout.studioColumns(width: 1134, filesOpen: false, fold: fold)
+        XCTAssertEqual([hidden.files, hidden.editor, hidden.senko], [0, 567, 566], "the editor ends at the fold, Senko has the other page")
+        XCTAssertFalse(hidden.senkoDrags)
+    }
+
     func testNoControlSitsOnTheHinge() throws {
         let folded = try cases().filter { $0.fold != nil }
         XCTAssertGreaterThanOrEqual(folded.count, 6, "Fold and Duo cases, book and tabletop")
@@ -211,9 +243,8 @@ final class CodeLayoutTests: XCTestCase {
         let second = try XCTUnwrap(model.tabs.first { $0.path == "b.swift" })
         model.activate(second.id)
         try await waitUntil { model.layout == .wide }
-        // A project opens on Senko: show the editor (the middle column's Code).
+        // A project opens on Senko: show the editor.
         model.choose(.code)
-        XCTAssertTrue(model.editorOnScreen, "wide shows the editor beside Files and Senko")
         try await waitUntil { Self.find(CodeTextView.self, in: window) != nil }
         let wideText = try XCTUnwrap(Self.find(CodeTextView.self, in: window))
         wideText.selectedTextRange = wideText.textRange(from: CodeTextPosition(line: 0, col: 9), to: CodeTextPosition(line: 0, col: 9))
@@ -450,7 +481,7 @@ final class CodeLayoutTests: XCTestCase {
         try await waitUntil { !model.loading && model.layout == .wide }
         let fold = try XCTUnwrap(CodeLayout.fold(posture: .partiallyOpen, size: size))
         let needed: Set<String> = ["code.workspace.title", "code.workspace.close", "code.workspace.ask", "code.workspace.restoreNotice",
-                                   "code.workspace.quickOpen", "code.files.collapse", "code.pane.code"]
+                                   "code.workspace.quickOpen", "code.tab.files", "code.tab.code", "code.files.search"]
         let end = Date().addingTimeInterval(10)
         while !Set(Self.elements(window).map(\.id)).isSuperset(of: needed), Date() < end { try await Task.sleep(for: .milliseconds(100)) }
         let found = Self.elements(window).filter { $0.id.hasPrefix("code.") && $0.frame.width > 0 }
@@ -601,15 +632,16 @@ final class CodeLayoutTests: XCTestCase {
     }
 
     /// iPad sizes in a hosted window (the 27.1 simulator runtime has no iPad): landscape shows three panes with both
-    /// dividers; portrait has no room for the Senko column, which joins the middle column's tabs.
+    /// dividers; portrait has no room for the Senko column, whose panel fills the stage.
     func testWideWindowAtIPadSizes() async throws {
         let (coordinator, recent) = try await project(["a.swift": "a\n"])
         let model = CodeWorkspaceModel(project: recent, coordinator: coordinator)
+        model.senkoOpen = true
         let window = try hosted(model, size: CGSize(width: 1210, height: 834))
         try await waitUntil { !model.loading && model.layout == .wide }
         XCTAssertFalse(model.senkoInMiddle)
-        let wanted: Set<String> = ["code.pane.divider.files", "code.pane.divider.senko", "code.pane.code", "code.senko.panel",
-                                   "code.files.collapse", "code.workspace.quickOpen"]
+        let wanted: Set<String> = ["code.pane.divider.files", "code.pane.divider.senko", "code.tab.code", "code.senko.panel",
+                                   "code.tab.files", "code.workspace.quickOpen"]
         let end = Date().addingTimeInterval(10)
         while !Set(Self.elements(window).map(\.id)).isSuperset(of: wanted), Date() < end { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertEqual(wanted.subtracting(Self.elements(window).map(\.id)), [], "three panes, both dividers, Go to file beside the tabs")
@@ -622,7 +654,9 @@ final class CodeLayoutTests: XCTestCase {
 
         window.frame = CGRect(x: 0, y: 0, width: 834, height: 1210)
         try await waitUntil { model.senkoInMiddle }
-        try await waitUntil { Set(Self.elements(window).map(\.id)).contains("code.pane.senko") }
+        // The panel is where the editor was, with its Minimize; the column had none.
+        try await waitUntil { Set(Self.elements(window).map(\.id)).contains("code.senko.minimize") }
+        XCTAssertTrue(model.senkoOpen)
         XCTAssertEqual(model.layout, .wide)
     }
 }
