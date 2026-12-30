@@ -357,7 +357,7 @@ final class StudioShellTests: XCTestCase {
         XCTAssertEqual(setup.placement, .sheet)
 
         // Over the home indicator the rail's rule runs to the window's bottom edge, as the stage's does.
-        let phone = hosting.host(Editor(setup: setup), width: 844, height: 390, insets: UIEdgeInsets(top: 0, left: 0, bottom: 21, right: 0))
+        let phone = host(setup, size: CGSize(width: 844, height: 390), homeIndicator: 21)
         for x: CGFloat in [354, 844 - 80] {
             for y: CGFloat in [200, 388] {
                 XCTAssertTrue(isColour(SenkoColor.line, in: phone, x: x + SenkoBorder.regular / 2, y: y), "x \(x), y \(y)")
@@ -639,10 +639,10 @@ final class StudioShellTests: XCTestCase {
     private func label(_ id: String, in window: UIWindow) -> String? { hosting.element(id, in: window)?.accessibilityLabel }
 
     /// The shell edge to edge in a window, so sizes are exact; `keyboard`: a bottom inset of that height.
-    private func host(_ setup: Setup, size: CGSize = CGSize(width: 390, height: 844), keyboard: CGFloat = 0,
+    private func host(_ setup: Setup, size: CGSize = CGSize(width: 390, height: 844), keyboard: CGFloat = 0, homeIndicator: CGFloat = 0,
                       typeSize: DynamicTypeSize = .large, direction: LayoutDirection = .leftToRight) -> UIWindow {
         // A window with a phone's size on its side is turned upright on that phone; one as tall as it is wide isn't.
-        hosting.host(Editor(setup: setup).safeAreaPadding(.bottom, keyboard).environment(\.layoutDirection, direction)
+        hosting.host(Editor(setup: setup).safeAreaPadding(.bottom, keyboard + homeIndicator).environment(\.layoutDirection, direction)
                          .frame(width: size.width, height: size.height).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top),
                      width: size.width, height: max(size.width, size.height), typeSize: typeSize, safeArea: false, insets: .zero)
     }
