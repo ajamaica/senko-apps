@@ -150,7 +150,9 @@ final class ImagesEditorModel: Identifiable {
     @ObservationIgnored var autosaveSleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     @ObservationIgnored private var autosaveTask: Task<Void, Never>?
     /// Closed or deleted: nothing is left to save.
-    @ObservationIgnored private var ended = false
+    @ObservationIgnored private var ended = false {
+        didSet { if ended { exported.forEach { $0.remove() }; exported = [] } }
+    }
     /// A canvas gesture (stroke, selection, path or transform drag) is in progress. An autosave never starts
     /// then: its busy period would cancel the gesture and drop the stroke.
     @ObservationIgnored private(set) var gestureActive = false
@@ -193,12 +195,12 @@ final class ImagesEditorModel: Identifiable {
     /// The Ask Senko host holding the image now (`holdForAsk(_:)`): only it may step or let go, so a host whose message
     /// ends late can never act on a newer holder's image.
     @ObservationIgnored private var askHolder: ObjectIdentifier?
-    /// A finished export waiting to be shared, or being shared.
-    var sharing: ImagesExportFile? { didSet { stayedToShare = false } }
+    /// Finished exports, each until its share sheet has gone: one after the other. What was never offered goes with the editor.
+    private var exported: [ImagesExportFile] = [] { didSet { stayedToShare = false } }
+    /// The finished export waiting to be shared, or being shared.
+    var sharing: ImagesExportFile? { exported.first }
     /// `leave` kept the image open for `sharing` once: the next one closes.
     @ObservationIgnored private var stayedToShare = false
-    /// What the export couldn't keep, said once its share sheet has gone.
-    @ObservationIgnored var exportWarnings: [String] = []
     /// How many exports were asked for and aren't over: one may still wait for other work (ImagesShell.swift).
     @ObservationIgnored var exports = 0
     /// Close was tapped: a second tap waits for the first.
@@ -591,10 +593,14 @@ final class ImagesEditorModel: Identifiable {
         defer { finishWork() }
         do {
             let result = try await coordinator.export(id, format: format)
-            let file = try ImagesExportFile(ImagesExport(bytes: result.bytes, format: format, title: snapshot.title, warnings: result.warnings))
-            exportWarnings = file.warnings
-            sharing = file
+            exported.append(try ImagesExportFile(ImagesExport(bytes: result.bytes, format: format, title: snapshot.title, warnings: result.warnings)))
         } catch { self.error = Self.message(error) }
+    }
+    /// The share sheet of `sharing` has gone: what that export couldn't keep is said, and the next one's turn comes.
+    func shared() {
+        guard !exported.isEmpty else { return }
+        let warnings = exported.removeFirst().warnings
+        if !warnings.isEmpty { error = warnings.joined(separator: "\n") }
     }
     /// Close as the shell's ✕ and "Open in new window" ask for it: after the work running now and an export asked for, but
     /// not after Ask Senko's, which `close()` stops. False: the image is still open, and `error` says why, or there is a file

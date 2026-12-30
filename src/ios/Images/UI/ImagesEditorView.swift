@@ -139,15 +139,12 @@ struct ImagesEditorView: View {
             }
         }
         .background(ShellHostReader(host: host, form: .phone, afterPanel: ShellAfterPanel()))
-        .task(id: model.error == nil ? model.sharing?.id : nil) {
-            guard model.error == nil, let file = model.sharing else { return }
+        .task(id: alertWanted ? nil : model.sharing?.id) {
+            guard !alertWanted, offered == nil, let file = model.sharing else { return }
             while host.isPresenting, !Task.isCancelled { await host.waitUntilClear() }
-            if !Task.isCancelled { offered = file }
+            if !Task.isCancelled, model.sharing?.id == file.id { offered = file }
         }
-        .sheet(item: $offered, onDismiss: {
-            model.sharing = nil
-            if !model.exportWarnings.isEmpty { model.error = model.exportWarnings.joined(separator: "\n"); model.exportWarnings = [] }
-        }) { file in
+        .sheet(item: $offered, onDismiss: { model.shared() }) { file in
             ImagesActivityView(url: file.url) { offered = nil }
                 .presentationDetents([.medium, .large]).ignoresSafeArea()
                 // The export was written for this sheet only; once it is gone, so is the file.
@@ -173,11 +170,14 @@ struct ImagesEditorView: View {
         }
         // A command's settings are Properties' in the wide inspector.
         .onChange(of: model.selectedCommand?.id) { _, command in if command != nil { panelTab = .properties } }
-        .alert("Images", isPresented: Binding(get: { menuGone && model.error != nil && !formSaysTheError },
+        .alert("Images", isPresented: Binding(get: { menuGone && alertWanted },
                                               set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(model.error ?? "") }
     }
+
+    /// The error is an alert's to say.
+    private var alertWanted: Bool { model.error != nil && !formSaysTheError }
 
     /// A command's settings on screen say what went wrong in place, so no alert says it again.
     private var formSaysTheError: Bool {

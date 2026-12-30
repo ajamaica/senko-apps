@@ -240,11 +240,12 @@ final class ImagesShellTests: XCTestCase {
         XCTAssertEqual(model.sharing?.url.lastPathComponent, "Ask.png")
         XCTAssertEqual(model.commandSettings?.values, ["hue": "40"])
         XCTAssertNil(model.error)
+        let file = try XCTUnwrap(model.sharing)
         left = await model.leave()
         XCTAssertTrue(left)
         XCTAssertTrue(model.isEnded)
         XCTAssertNil(model.error)
-        model.sharing?.remove()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.url.path), "never offered, so it goes with the editor")
     }
 
     /// An export asked for while other work runs is waited for too: Close doesn't get in before it.
@@ -300,6 +301,60 @@ final class ImagesShellTests: XCTestCase {
         try await wait { self.sharing(in: window) }
         try XCTUnwrap(presented(in: window)).dismiss(animated: false)
         try await wait { model.sharing == nil && self.presented(in: window) == nil }
+    }
+
+    /// An export that finishes behind another's share sheet, or before that one could come up: each gets its own, in turn.
+    func testEachExportGetsItsShareSheet() async throws {
+        let model = try await imagesAskEditor(self)
+        let (_, window) = try await host(model)
+        func share(_ name: String, behind: String? = nil) async throws {
+            try await wait { self.sharing(in: window) && model.sharing?.url.lastPathComponent == name }
+            let file = try XCTUnwrap(model.sharing)
+            XCTAssertEqual(file.url.lastPathComponent, name)
+            if let behind { await model.share(behind) }
+            XCTAssertTrue(FileManager.default.fileExists(atPath: file.url.path))
+            presented(in: window)?.dismiss(animated: false)
+            try await wait { model.sharing?.id != file.id && !FileManager.default.fileExists(atPath: file.url.path) }
+        }
+        await model.share("psd")
+        try await share("Ask.psd", behind: "png")
+        try await share("Ask.png")
+        model.sayStillWorking()
+        try await wait { self.presented(in: window) is UIAlertController }
+        await model.share("tiff")
+        await model.share("webp")
+        model.error = nil
+        try await share("Ask.tiff")
+        try await share("Ask.webp")
+        // A WebP can't keep the resolution: said once its own sheet has gone.
+        try await wait { self.presented(in: window) is UIAlertController }
+        XCTAssertEqual((presented(in: window) as? UIAlertController)?.message, model.error)
+        XCTAssertNil(model.sharing)
+    }
+
+    /// What an open command's form says in place is no alert to wait for: the file is shared over it, for Close too.
+    func testAFileIsSharedOverAFormsError() async throws {
+        let model = try await imagesAskEditor(self)
+        var closed = 0
+        let (hosting, window) = try await host(model) { closed += 1 }
+        open(try await command("image.canvasSize", in: model), in: model)
+        model.commandSettings?.values["width"] = "-5"
+        await model.applyCommand()
+        hosting.settle(window)
+        XCTAssertNotNil(model.error)
+        XCTAssertNotNil(model.commandSettings)
+        XCTAssertNil(presented(in: window), "the form says it")
+        model.shellMenu(actions(share: { await model.share($0) })).share?()
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.editor.done", in: window)).accessibilityActivate())
+        try await wait { self.sharing(in: window) || closed > 0 }
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(closed, 0)
+        XCTAssertNotNil(model.commandSettings)
+        try XCTUnwrap(presented(in: window)).dismiss(animated: false)
+        try await wait { model.sharing == nil && self.presented(in: window) == nil }
+        hosting.settle(window)
+        XCTAssertTrue(try XCTUnwrap(hosting.element("images.editor.done", in: window)).accessibilityActivate())
+        try await wait { closed == 1 }
     }
 
     func testCommandsFollowTheEditor() async throws {
