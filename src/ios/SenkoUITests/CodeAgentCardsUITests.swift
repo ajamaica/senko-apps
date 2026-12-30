@@ -184,8 +184,9 @@ final class CodeAgentCardsUITests: XCTestCase {
         if app.keyboards.count > 0 { app.typeKey(XCUIKeyboardKey.escape, modifierFlags: []) }
         let transcript = element(app, "code.senko.transcript")
         for attempt in 0..<(tries * 2) {
-            if target.exists && target.isHittable { return true }
-            guard transcript.exists else { return false }
+            guard transcript.exists else { return target.exists && target.isHittable }
+            // XCTest can raise an error, not answer no, when asked about a control scrolled out of the transcript.
+            if target.exists, transcript.frame.intersects(target.frame), target.isHittable { return true }
             let up = downward || attempt < tries
             let from = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.7 : 0.3))
             let to = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.4 : 0.6))
