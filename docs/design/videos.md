@@ -802,7 +802,8 @@ The Ask Senko chip and menu row were added in V5 ([Ask Senko](#ask-senko-v5)).
   after Undo and Redo too if it was on it. It is no form and locks nothing; exact
   numbers stay in the Trim form. A step still on its way trims the clip and edge
   it was made for, even if the row has changed or closed since; Undo, Ask Senko
-  and Close wait for it.
+  and Close wait for it. A Split of the clip ends the row, and so does its Undo
+  or Redo.
 - **Wide and landscape** have no context bar. Split, Duplicate and Delete are
   on the timeline toolbar; Speed (slider and Speed options), Volume, Trim,
   Effects and Ask Senko are rows in the Clip list (wide Properties, the

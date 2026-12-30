@@ -8,7 +8,7 @@ import SwiftUI
     let worker = VideosWorker()
     let playback: VideoPlayback
     var projects: [VideoProject] = []
-    var snapshot = VideoJSON.null { didSet { followTrimRow() } }
+    var snapshot = VideoJSON.null { didSet { followTrimRow(from: oldValue) } }
     var commands: [VideoCommand] = []
     /// The paused still (full size, PNG) and its decoded image.
     var preview = Data() { didSet { previewImage = UIImage(data: preview) } }

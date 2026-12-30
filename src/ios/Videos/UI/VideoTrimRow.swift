@@ -20,9 +20,25 @@ extension VideosModel {
         }
     }
     func endTrimRow() { if trimRow != nil { trimRow = nil } }
-    /// It goes with its clip: another one selected, or none, ends it.
-    func followTrimRow() {
-        if let trimRow, selectedClip["clip"].int != trimRow.clip { self.trimRow = nil }
+    /// It goes with its clip: another one selected, or none, ends it. So does a cut of the clip, its Undo or its Redo, as the
+    /// length then changes by what nobody trimmed.
+    func followTrimRow(from old: VideoJSON) {
+        guard let trimRow else { return }
+        if selectedClip["clip"].int != trimRow.clip || wasCut(trimRow.clip, from: old) { self.trimRow = nil }
+    }
+    /// The clip has another length and its track other clips: a trim changes only the first.
+    private func wasCut(_ clip: Int64, from old: VideoJSON) -> Bool {
+        func track(_ project: VideoJSON) -> (length: Int64, clips: Set<Int64>)? {
+            for track in project["sequence"]["video"].array + project["sequence"]["audio"].array {
+                let items = track["items"].array
+                if let item = items.first(where: { $0["clip"].int == clip }) {
+                    return (item["end"].int - item["start"].int, Set(items.map { $0["clip"].int }))
+                }
+            }
+            return nil
+        }
+        guard let was = track(old), let now = track(snapshot) else { return false }
+        return was.length != now.length && was.clips != now.clips
     }
     func setTrimEdge(_ edge: VideoEdge) {
         guard trimRow != nil, trimRow?.edge != edge else { return }
