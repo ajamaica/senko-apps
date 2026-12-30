@@ -1,12 +1,9 @@
 import SwiftUI
 
-/// The Git mode (the phone's stage and the wide middle column's Git): on wide the branch, Pull, Push and Open pull
-/// request (phones have them in the stage bar, `CodeGitBar`), what is to push and pull, then notices, the changes, the commit form, stashes, history and remotes. Everything from the
+/// The Git mode, under its stage bar (`CodeGitBar`): what is to push and pull, then notices, the changes, the commit form, stashes, history and remotes. Everything from the
 /// repository is drawn through `CodeVisibleText` as plain text (never markdown, never a link). Android twin: code/git/CodeGitTab.kt.
 struct CodeGitTab: View {
     let git: CodeGitModel
-    /// The branch, Pull, Push and Open pull request are in the shell's stage bar.
-    var actionsInBar = false
     @Environment(\.codePresents) private var open
 
     var body: some View {
@@ -90,31 +87,13 @@ struct CodeGitTab: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if !actionsInBar {
-                HStack(spacing: 8) {
-                    CodeGitAction(git: git, kind: .branch, circle: false)
-                    Spacer(minLength: 4)
-                    counts
-                }
-                ViewThatFits(in: .horizontal) {
-                    actions
-                    ScrollView(.horizontal, showsIndicators: false) { actions }
-                }
-            } else {
-                counts
-            }
+            counts
             if let running = git.running { CodeGitProgress(running: running) }
             if let reason = git.pushBlocked, !reason.isEmpty, git.running == nil {
                 Label { Text(reason) } icon: { Image(systemName: "info.circle") }
                     .senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
                     .accessibilityIdentifier("code.git.push.reason")
             }
-        }
-    }
-
-    private var actions: some View {
-        HStack(spacing: 8) {
-            ForEach([CodeGitAction.Kind.pull, .push, .openPR], id: \.self) { CodeGitAction(git: git, kind: $0, circle: false) }
         }
     }
 
@@ -151,7 +130,7 @@ struct CodeGitTab: View {
 }
 
 
-/// Git's stage bar on phones: the branch, Pull, Push and Open pull request, each labelled where they fit; else the branch
+/// Git's stage bar: the branch, Pull, Push and Open pull request, each labelled where they fit; else the branch
 /// keeps its name and the rest are circles. At the accessibility text sizes all are circles: a name that large makes the bar taller.
 struct CodeGitBar: View {
     let git: CodeGitModel

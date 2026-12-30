@@ -1144,6 +1144,7 @@ class OfficeShellChrome(unittest.TestCase):
     SHEETS = "src/ios/Office/Sheets/X.swift"
     DECK = "src/ios/Decks/UI/DeckScreen.swift"
     CHROME = (".sideRailActions(true) {", "ToolbarItem(placement: .topBarTrailing) {", "ToolbarItemGroup(placement: .bottomBar) {",
+              "ToolbarItem {", "ToolbarItemGroup {",
               "SenkoToolDock(items: items)")
 
     def hits(self, rel, text):
@@ -1178,6 +1179,64 @@ class OfficeShellChrome(unittest.TestCase):
     def test_office_shell_is_in_the_summary(self):
         self.write(self.SHEETS, "x.sideRailActions(true) {\n")
         self.assertRegex(self.run_check("--summary").stdout, r"office-shell:\s+ios 1,\s+android 0")
+
+
+class StudioShellChrome(unittest.TestCase):
+    """The `studio-shell` rule: the Photos, Videos and Code editors draw no bar, rail button or tool strip of their own."""
+
+    setUp, write, run_check, assert_clean = CheckStyle.setUp, CheckStyle.write, CheckStyle.run_check, CheckStyle.assert_clean
+
+    EDITORS = ("src/ios/Images/UI/ImagesEditorView.swift", "src/ios/Images/UI/ImagesShell.swift", "src/ios/Images/UI/ImagesWideChrome.swift",
+               "src/ios/Videos/UI/VideosEditor.swift", "src/ios/Videos/UI/VideosShell.swift", "src/ios/Videos/UI/VideosEditorSheets.swift",
+               "src/ios/Code/UI/CodeWorkspaceView.swift", "src/ios/Code/UI/CodeShell.swift", "src/ios/Code/UI/CodePhoneTabs.swift",
+               "src/ios/Code/UI/CodeWidePanes.swift", "src/ios/Code/Git/CodeGitTabView.swift", "src/ios/Code/Run/CodeRunTabView.swift")
+    CHROME = (".sideRailActions(true) {", "ToolbarItem(placement: .topBarTrailing) {", "ToolbarItemGroup(placement: .bottomBar) {",
+              "ToolbarItem {", "ToolbarItemGroup {",
+              "SenkoModeControl(modes: modes, selection: $mode)", "SenkoToolStrip(items: items, axis: .horizontal)")
+
+    def hits(self, rel, text):
+        self.write(rel, text)
+        return [line for line in self.run_check().stdout.splitlines() if line.startswith(rel + ":") and ": studio-shell:" in line]
+
+    def test_studio_shell_flags_editor_chrome(self):
+        for rel in self.EDITORS:
+            for text in self.CHROME:
+                found = self.hits(rel, f"let a = 1\n    {text}\n")
+                self.assertEqual(len(found), 1, f"{rel} {text}: {found}")
+                self.assertTrue(found[0].startswith(f"{rel}:2: studio-shell:"), found[0])
+                self.assertEqual(self.run_check().returncode, 1)
+            self.write(rel, "let a = 1\n")
+
+    def test_studio_shell_reads_files_that_exist(self):
+        # A file that moves would leave the rule without a word.
+        sys.path.insert(0, str(SCRIPT.parent))
+        import check_style
+        self.assertEqual(check_style.STUDIO_EDITORS, self.EDITORS)
+        for rel in check_style.STUDIO_EDITORS:
+            self.assertTrue((SCRIPT.parents[2] / rel).is_file(), rel)
+
+    def test_studio_shell_leaves_the_shell_and_the_libraries(self):
+        for rel in ("src/ios/SenkoShell/Studio/StudioShell.swift", "src/ios/SenkoShell/AppShell/ShellTop.swift",
+                    "src/ios/Images/UI/ImagesLibraryView.swift", "src/ios/Videos/UI/VideosScreen.swift",
+                    "src/ios/Code/UI/CodeLibraryView.swift", "src/ios/SenkoTests/Videos/VideosEditor.swift"):
+            for text in self.CHROME:
+                self.assertEqual(self.hits(rel, text + "\n"), [], f"{rel} {text}")
+
+    def test_studio_shell_reads_code_only(self):
+        self.assert_clean(self.EDITORS[0], "// no ToolbarItem( here\nlet a = \"SenkoToolStrip(\"\nvar b: [SenkoToolStrip.Item] = []\n")
+
+    def test_studio_shell_marker(self):
+        rel = "src/ios/Code/Git/CodeGitTabView.swift"
+        marker = "// style: exception (System alerts, menus and lists: the branch sheet's own Cancel)"
+        self.assert_clean(rel, f"{marker}\nToolbarItem(placement: .cancellationAction) {{\n")
+        self.assertIn("System alerts, menus and lists 1", self.run_check().stdout)
+        # One marker is for one line, and a marker with no named class excuses nothing.
+        self.assertEqual(len(self.hits(rel, f"{marker}\nToolbarItem(a) {{\n}}\nToolbarItem(b) {{\n")), 1)
+        self.assertEqual(len(self.hits(rel, "// style: exception (Sheet: x)\nToolbarItem(a) {\n")), 1)
+
+    def test_studio_shell_is_in_the_summary(self):
+        self.write(self.EDITORS[0], "x.sideRailActions(true) {\n")
+        self.assertRegex(self.run_check("--summary").stdout, r"studio-shell:\s+ios 1,\s+android 0")
 
 
 class CircleButtonPress(unittest.TestCase):

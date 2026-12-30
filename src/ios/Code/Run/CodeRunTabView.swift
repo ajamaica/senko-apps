@@ -1,17 +1,14 @@
 import SwiftUI
 
-/// The Run mode (the phone's stage and the wide middle column's Run): the project's saved commands, Senko's suggestions from the
+/// The Run mode: the project's saved commands, Senko's suggestions from the
 /// project's files, the chosen command with its full text and where it runs, Run, then this session's runs; the
 /// terminal below while a run is on screen. A run starts only from Run (`code.run.start`), which sits under the
 /// command's full text and its target: what is shown is what runs, on the machine named, every time. A suggestion's
 /// chip never runs anything: it opens the editor filled in, for the person to read, change and save. Untrusted text
 /// (commands, machine names, suggestion names) is drawn through `CodeVisibleText`, left to right. Add command
-/// and Open Terminal are at its top on wide and in the stage bar on phones (`CodeRunBar`). Android twin: code/run/CodeRunTab.kt.
+/// and Open Terminal are in the stage bar (`CodeRunBar`). Android twin: code/run/CodeRunTab.kt.
 struct CodeRunTab: View {
     let run: CodeRunController
-    let openTerminal: () -> Void
-    /// Add command and Open Terminal are in the shell's stage bar.
-    var actionsInBar = false
     @Environment(\.codePresents) private var open
     @State private var selected: UUID?
     /// A target picked for a command for this session (the saved one otherwise).
@@ -23,7 +20,6 @@ struct CodeRunTab: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) {
-                        if !actionsInBar { header }
                         if !run.localRunsAvailable { noLocalRunsNote }
                         commandsSection
                         suggestionsSection
@@ -67,22 +63,6 @@ struct CodeRunTab: View {
     }
 
     private func target(of command: CodeRunCommand) -> CodeRunCommand.Target { targets[command.id] ?? command.target }
-
-    // MARK: Header
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Label { Text("Run") } icon: { Image(systemName: "play") }
-                .senkoType(.headline).foregroundStyle(SenkoColor.ink)
-                .accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 4)
-            // Icon and label always: side by side when they fit, else one under another.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { CodeRunActions(run: run, openTerminal: openTerminal, circle: false) }
-                VStack(alignment: .trailing, spacing: 6) { CodeRunActions(run: run, openTerminal: openTerminal, circle: false) }
-            }
-        }
-    }
 
     private var noLocalRunsNote: some View {
         Label { Text(CodeRunMessages.noLocalRuns) } icon: { Image(systemName: "info.circle") }
@@ -295,7 +275,7 @@ struct CodeRunTab: View {
     private func runAgain() { run.runAgain() }
 }
 
-/// Run's stage bar on phones: Add command and Open Terminal, labelled where they fit. Nothing here runs a command.
+/// Run's stage bar: Add command and Open Terminal, labelled where they fit. Nothing here runs a command.
 struct CodeRunBar: View {
     let run: CodeRunController
     let openTerminal: () -> Void

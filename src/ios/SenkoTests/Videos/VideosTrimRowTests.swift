@@ -396,6 +396,42 @@ final class VideosTrimRowTests: VideosHostedTestCase {
         XCTAssertNotNil(hosting.element("videos.context", in: window))
     }
 
+    /// A cut leaves the clip's first half selected, shorter by what nobody trimmed: it ends the row, whichever way it is made,
+    /// and so do its Undo and Redo.
+    func testACutEndsTheRow() async throws {
+        let (model, hosting, window) = try await trimming()
+        func ended(_ why: String, _ expected: [Int64], line: UInt = #line) async throws {
+            try await wait({ frames(model) == expected }, line: line)
+            try await settled(model, window)
+            XCTAssertNil(model.error, why, line: line)
+            XCTAssertEqual(model.selectedClip["clip"].int, model.askMatte, why, line: line)
+            XCTAssertNil(value(in: window), why, line: line)
+            XCTAssertNil(model.trimRow, why, line: line)
+            XCTAssertNotNil(hosting.element("videos.context", in: window), why, line: line)
+            model.endTrimRow()
+            try await settled(model, window)
+        }
+        let cuts: [(String, () throws -> Void)] = [
+            ("the strip", { try self.press("videos.tool.split", in: window) }),
+            ("the shortcut", { model.performShortcut(.split) }),
+            ("the clip's menu", { model.performClipAction(.split, try XCTUnwrap(model.clipRef(model.askMatte))) }),
+        ]
+        for (index, (why, cut)) in cuts.enumerated() {
+            if index > 0 { try await open(model, window) }
+            model.movePlayhead(to: 50)
+            try await settled(model, window)
+            XCTAssertNotNil(hosting.element("videos.trim", in: window), "scrubbing leaves the row")
+            try cut()
+            try await ended(why, [0, 50])
+            try await open(model, window)
+            model.runEdit("edit.undo")
+            try await ended("Undo after \(why)", [0, 144])
+        }
+        try await open(model, window)
+        model.runEdit("edit.redo")
+        try await ended("Redo", [0, 50])
+    }
+
     /// It has its place only where there is a context bar; a fold there and back finds it as it was.
     func testAFoldKeepsTheRow() async throws {
         let (model, hosting, window) = try await trimming()

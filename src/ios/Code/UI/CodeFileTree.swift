@@ -1,18 +1,14 @@
 import SwiftUI
 
-/// Files: Search, New file and New folder (`CodeFileActions`; the shell's stage bar on phones) above the project tree
-/// (`CodeFileTreeModel`). Tapping a file
+/// Files: the project tree (`CodeFileTreeModel`), under Search, New file and New folder (`CodeFileActions`, in
+/// `CodeStageBar`). Tapping a file
 /// opens a preview tab (pinned by a double tap in the tab strip, or an edit); rows' hold menus and swipes create, rename, move (a folder picker
 /// inside the project) and delete (asks, names the entry, and says when unsaved edits go with it; it goes to the
 /// engine's trash). Every change goes through the engine. Android twin: code/ui/CodeFileTree.kt.
 struct CodeFileTree: View {
     let model: CodeWorkspaceModel
-    /// Search in the project (`CodeSearchPane`).
-    let search: () -> Void
-    /// A file opened from the tree: the phone switches to the Code mode.
+    /// A file opened from the tree: the stage switches to the Code mode.
     let opened: () -> Void
-    /// Search, New file and New folder are in the shell's stage bar.
-    var actionsInBar = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -20,11 +16,6 @@ struct CodeFileTree: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if !actionsInBar {
-                CodeFileActions(model: model, search: search)
-                    .padding(.horizontal, SenkoSpace.s12).padding(.vertical, SenkoSpace.s8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
             if tree.rows.isEmpty, !model.loading {
                 SenkoEmptyState(title: "No files yet", message: "Add a file or a folder to this project.",
                                 symbol: "folder") { EmptyView() }

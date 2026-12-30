@@ -2987,11 +2987,11 @@ final class StyleTourUITests: XCTestCase {
     // -codeCardFixtures, -codeServerSeed; the loopback build machine of scripts/tests/code_ssh_test_server.sh)
 
     /// Opens a seeded project `name` with `args` (already holding its seed) and waits for the workspace.
-    /// A workspace tab: phones switch with code.tab.<name>; wide windows (Duo inner display) show the files tree beside
-    /// panes picked with code.pane.<name>, so Files needs no switch there.
+    /// A workspace mode, `code.tab.<name>` in the phone's strip and the wide window's column. One that shows is left alone:
+    /// in the column, Files hides its pane when tapped again.
     func codeTab(_ tab: String) throws {
-        if ok(button("code.tab.\(tab)")) || !any("code.pane.code").exists { try go("code.tab.\(tab)") }
-        else if tab != "files" { try go("code.pane.\(tab)") }
+        let mode = button("code.tab.\(tab)")
+        if !mode.exists || !mode.isSelected { try go("code.tab.\(tab)") }
         Thread.sleep(forTimeInterval: 1.5)
     }
     func codeProject(_ name: String, _ args: [String], tab: String? = nil) throws {

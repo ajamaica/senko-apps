@@ -59,7 +59,7 @@ enum VideoInspectorRules {
 /// model, so a fold or rotation keeps it.
 struct VideoInspector<Media: View, Properties: View>: View {
     @Bindable var model: VideosModel
-    /// A form is open: History waits for it, as the phone's ⋯ menu does.
+    /// A form is open: History waits for it, as the phone's Project menu does.
     let formOpen: Bool
     @ViewBuilder let media: () -> Media
     @ViewBuilder let properties: () -> Properties

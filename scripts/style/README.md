@@ -230,11 +230,20 @@ Rules:
   variable, a number inside an expression that also names something (`tween(if (open) 90 else motion)`) or held in a
   variable, delays, `withAnimation { }` and `.default`, `animate*AsState` without a spec, `CAKeyframeAnimation`, Android
   view animators, and a pressed state passed to another function.
-- `office-shell`: iOS `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(` or `SenkoToolDock(` in a file under
-  `src/ios/Office/` or `src/ios/Decks/UI/`: the Office app shell (`src/ios/Office/Shell/`, not read) draws an editor's
-  chrome. The documents list (`src/ios/Office/UI/`) is not an editor and is not read. A sheet's own navigation bar
-  keeps its buttons with a marker. Not seen: a `ToolbarItem {` with no parentheses, and chrome behind a helper that
-  lives outside these folders.
+- `office-shell`: iOS `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(` (or either with a `{` and no parentheses)
+  or `SenkoToolDock(` in a file under `src/ios/Office/` or `src/ios/Decks/UI/`: the Office app shell
+  (`src/ios/Office/Shell/`, not read) draws an editor's chrome. The documents list (`src/ios/Office/UI/`) is not an
+  editor and is not read. A sheet's own navigation bar keeps its buttons with a marker. Not seen: chrome behind a helper
+  that lives outside these folders.
+- `studio-shell`: iOS `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(` (or either with a `{` and no
+  parentheses), `SenkoModeControl(` or `SenkoToolStrip(` in an editor on the studio app shell. The files are listed by
+  name (`STUDIO_EDITORS` in `check_style.py`): Photos' `ImagesEditorView.swift`, `ImagesShell.swift` and
+  `ImagesWideChrome.swift`; Videos' `VideosEditor.swift`, `VideosShell.swift` and `VideosEditorSheets.swift`; Code's
+  `CodeWorkspaceView.swift`, `CodeShell.swift`, `CodePhoneTabs.swift`, `CodeWidePanes.swift`, `CodeGitTabView.swift` and
+  `CodeRunTabView.swift`. Add a file there when one is split off an editor; a test checks that the listed ones exist.
+  The shell (`src/ios/SenkoShell/Studio/`) draws an editor's bars and tools. The libraries and other files are not read;
+  a sheet's bar in a listed file keeps its buttons with a marker. Not seen, as above: chrome behind a helper in another
+  file.
 - `circle-press`: iOS, a `Button` whose label holds a `SenkoCircleLabel(` and whose own modifiers (read across lines
   and through `#if`) include `.buttonStyle(.plain)` or `PlainButtonStyle()`: use `.buttonStyle(.senkoCircle)`, which
   presses, or `SenkoCircleButton`. A `Menu` or `NavigationLink` label is not a button's. A marker on the style's line

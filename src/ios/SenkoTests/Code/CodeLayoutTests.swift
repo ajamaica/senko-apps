@@ -173,6 +173,38 @@ final class CodeLayoutTests: XCTestCase {
         XCTAssertEqual(CodeLayout.columns(width: 1600, filesOpen: true, files: 900).files, 360)
     }
 
+    /// The panes beside the mode column (iOS): Files, the editor and Senko in what it leaves of the window. Files hidden is
+    /// nothing at all, and the give-way order is `columns`' own.
+    func testStudioColumnsCases() {
+        XCTAssertEqual(CodeLayout.modeColumn, 60)
+        let rows: [(width: CGFloat, filesOpen: Bool, files: CGFloat, editor: CGFloat, senko: CGFloat)] = [
+            (1134, true, 260, 494, 378), (891, true, 209, 360, 320), (609, true, 248, 360, 0), (891, false, 0, 570, 320),
+            (609, false, 0, 609, 0), (807, true, 260, 546, 0), (807, false, 0, 486, 320),
+        ]
+        for row in rows {
+            let columns = CodeLayout.studioColumns(width: row.width, filesOpen: row.filesOpen)
+            let name = "\(row.width), Files \(row.filesOpen ? "open" : "hidden")"
+            XCTAssertEqual(columns.files, row.files, "\(name): files")
+            XCTAssertEqual(columns.editor, row.editor, "\(name): editor")
+            XCTAssertEqual(columns.senko, row.senko, "\(name): senko")
+            XCTAssertEqual(columns.filesGap, row.filesOpen ? CodeLayout.divider : 0, "\(name): no divider for a hidden pane")
+            XCTAssertEqual(columns.files + columns.filesGap + columns.editor + (columns.senko > 0 ? columns.senkoGap + columns.senko : 0),
+                           row.width, "\(name): the panes fill the width")
+        }
+        // Saved widths are kept while there is room.
+        let saved = CodeLayout.studioColumns(width: 1300, filesOpen: true, files: 300, senko: 400)
+        XCTAssertEqual([saved.files, saved.editor, saved.senko], [300, 598, 400])
+
+        // A book fold: Files ends at it, and what follows starts after it.
+        let fold = CodeFold(rect: CGRect(x: 567, y: 0, width: 0, height: 834), vertical: true, halfOpened: true)
+        let book = CodeLayout.studioColumns(width: 1134, filesOpen: true, fold: fold)
+        XCTAssertEqual([book.files, book.editor, book.senko], [567, 566, 0], "Senko does not fit beside a 360 editor there")
+        XCTAssertFalse(book.filesDrags, "the divider at the fold doesn't drag")
+        let hidden = CodeLayout.studioColumns(width: 1134, filesOpen: false, fold: fold)
+        XCTAssertEqual([hidden.files, hidden.editor, hidden.senko], [0, 567, 566], "the editor ends at the fold, Senko has the other page")
+        XCTAssertFalse(hidden.senkoDrags)
+    }
+
     func testNoControlSitsOnTheHinge() throws {
         let folded = try cases().filter { $0.fold != nil }
         XCTAssertGreaterThanOrEqual(folded.count, 6, "Fold and Duo cases, book and tabletop")
@@ -196,9 +228,9 @@ final class CodeLayoutTests: XCTestCase {
         }
     }
 
-    /// Plan review focus 3: type in tab 2 of 3 with a composition open, fold before autosave fires. The tabs, the active
-    /// tab and the caret stay; the half-converted text never reaches the engine or the disk; the typed text is on disk
-    /// after the flush.
+    /// Plan review focus 3: type in tab 2 of 3 beside Senko with a composition open, fold before autosave fires. The tabs, the
+    /// active tab, the caret, the composition and the keyboard stay, so Senko's panel, which would cover them, closes; the
+    /// half-converted text never reaches the engine or the disk; the typed text is on disk after the flush.
     func testFoldMidTypingKeepsTextTabsAndCursor() async throws {
         let (coordinator, recent) = try await project(["a.swift": "let a = 1\n", "b.swift": "let b = 2\n", "c.swift": "let c = 3\n"])
         let model = CodeWorkspaceModel(project: recent, coordinator: coordinator, autosaveDelay: .seconds(60))
@@ -211,11 +243,16 @@ final class CodeLayoutTests: XCTestCase {
         let second = try XCTUnwrap(model.tabs.first { $0.path == "b.swift" })
         model.activate(second.id)
         try await waitUntil { model.layout == .wide }
-        // A project opens on Senko: show the editor (the middle column's Code).
+        // A project opens on Senko: show the editor, with Senko beside it.
         model.choose(.code)
-        XCTAssertTrue(model.editorOnScreen, "wide shows the editor beside Files and Senko")
-        try await waitUntil { Self.find(CodeTextView.self, in: window) != nil }
+        model.panes.filesHidden = true
+        model.senkoOpen = true
+        try await waitUntil("Senko has a column") {
+            Self.find(CodeTextView.self, in: window) != nil && Self.elements(window).contains { $0.id == "code.senko.panel" }
+                && !model.senkoCoversStage
+        }
         let wideText = try XCTUnwrap(Self.find(CodeTextView.self, in: window))
+        XCTAssertTrue(wideText.becomeFirstResponder())
         wideText.selectedTextRange = wideText.textRange(from: CodeTextPosition(line: 0, col: 9), to: CodeTextPosition(line: 0, col: 9))
         wideText.insertText(" + 1")
         wideText.setMarkedText("にほ", selectedRange: NSRange(location: 2, length: 0))
@@ -232,9 +269,12 @@ final class CodeLayoutTests: XCTestCase {
         let line = try XCTUnwrap(session.lines(buffer: buffer, first: 0, count: 1).lines.first?.text)
         XCTAssertEqual(line, "let b = 2 + 1", "the composition never reached the engine")
 
-        // The phone shows the same file in its Code mode; the flush puts the typed text on disk, and the state is saved.
-        model.choose(.code)
-        try await waitUntil { Self.find(CodeTextView.self, in: window)?.window != nil }
+        // The phone shows the same editor, still being typed in; the flush puts the typed text on disk, and the state is saved.
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertFalse(model.senkoOpen, "Senko isn't over what is being typed in")
+        XCTAssertTrue(Self.find(CodeTextView.self, in: window) === wideText)
+        XCTAssertTrue(wideText.isFirstResponder, "the keyboard stays")
+        XCTAssertEqual(wideText.markedTextRange.flatMap { wideText.text(in: $0) }, "にほ", "the composition goes on")
         await model.scenePhaseChanged(.background)
         XCTAssertEqual(try disk("b.swift"), "let b = 2 + 1\n")
         let saved = store.state(for: recent.id)
@@ -430,6 +470,22 @@ final class CodeLayoutTests: XCTestCase {
                        "never more than the content")
     }
 
+    /// A keyboard takes room only while it is docked at the screen's bottom. Where the window ends says nothing: an iPad's can
+    /// hang below the screen (Stage Manager) or end well above it.
+    func testOnlyADockedKeyboardCounts() {
+        let screen = CGRect(x: 0, y: 0, width: 1194, height: 834)
+        func docked(_ y: CGFloat, _ height: CGFloat, screen: CGRect = screen) -> Bool {
+            CodeLayout.isSoftwareKeyboard(CGRect(x: 0, y: y, width: screen.width, height: height), screen: screen)
+        }
+        XCTAssertTrue(docked(434, 400))
+        XCTAssertTrue(docked(433.5, 400), "but for rounding")
+        XCTAssertFalse(docked(765, 69), "a hardware keyboard's bar")
+        XCTAssertFalse(docked(834, 400), "hidden, below the screen")
+        XCTAssertFalse(docked(300, 400), "undocked")
+        XCTAssertFalse(CodeLayout.isSoftwareKeyboard(.zero, screen: screen), "floating")
+        XCTAssertFalse(docked(378, 300, screen: CGRect(x: 0, y: 0, width: 669, height: 951)), "the folded Duo's, once it is open")
+    }
+
     /// Review fix I2: in book posture on the unfolded Duo (fold down the middle), no control's real frame crosses the
     /// fold: the bar's title and actions, the restore notice, the panes' buttons and dividers.
     func testBookPostureKeepsRealControlsOffTheFold() async throws {
@@ -450,7 +506,7 @@ final class CodeLayoutTests: XCTestCase {
         try await waitUntil { !model.loading && model.layout == .wide }
         let fold = try XCTUnwrap(CodeLayout.fold(posture: .partiallyOpen, size: size))
         let needed: Set<String> = ["code.workspace.title", "code.workspace.close", "code.workspace.ask", "code.workspace.restoreNotice",
-                                   "code.workspace.quickOpen", "code.files.collapse", "code.pane.code"]
+                                   "code.workspace.quickOpen", "code.tab.files", "code.tab.code", "code.files.search"]
         let end = Date().addingTimeInterval(10)
         while !Set(Self.elements(window).map(\.id)).isSuperset(of: needed), Date() < end { try await Task.sleep(for: .milliseconds(100)) }
         let found = Self.elements(window).filter { $0.id.hasPrefix("code.") && $0.frame.width > 0 }
@@ -601,15 +657,16 @@ final class CodeLayoutTests: XCTestCase {
     }
 
     /// iPad sizes in a hosted window (the 27.1 simulator runtime has no iPad): landscape shows three panes with both
-    /// dividers; portrait has no room for the Senko column, which joins the middle column's tabs.
+    /// dividers; portrait has no room for the Senko column, whose panel fills the stage.
     func testWideWindowAtIPadSizes() async throws {
         let (coordinator, recent) = try await project(["a.swift": "a\n"])
         let model = CodeWorkspaceModel(project: recent, coordinator: coordinator)
+        model.senkoOpen = true
         let window = try hosted(model, size: CGSize(width: 1210, height: 834))
         try await waitUntil { !model.loading && model.layout == .wide }
         XCTAssertFalse(model.senkoInMiddle)
-        let wanted: Set<String> = ["code.pane.divider.files", "code.pane.divider.senko", "code.pane.code", "code.senko.panel",
-                                   "code.files.collapse", "code.workspace.quickOpen"]
+        let wanted: Set<String> = ["code.pane.divider.files", "code.pane.divider.senko", "code.tab.code", "code.senko.panel",
+                                   "code.tab.files", "code.workspace.quickOpen"]
         let end = Date().addingTimeInterval(10)
         while !Set(Self.elements(window).map(\.id)).isSuperset(of: wanted), Date() < end { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertEqual(wanted.subtracting(Self.elements(window).map(\.id)), [], "three panes, both dividers, Go to file beside the tabs")
@@ -622,7 +679,9 @@ final class CodeLayoutTests: XCTestCase {
 
         window.frame = CGRect(x: 0, y: 0, width: 834, height: 1210)
         try await waitUntil { model.senkoInMiddle }
-        try await waitUntil { Set(Self.elements(window).map(\.id)).contains("code.pane.senko") }
+        // The panel is where the editor was, with its Minimize; the column had none.
+        try await waitUntil { Set(Self.elements(window).map(\.id)).contains("code.senko.minimize") }
+        XCTAssertTrue(model.senkoOpen)
         XCTAssertEqual(model.layout, .wide)
     }
 }

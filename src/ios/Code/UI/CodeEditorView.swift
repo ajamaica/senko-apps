@@ -7,9 +7,9 @@ struct CodeEditorView: View {
     let commands: CodeCommands
     /// A hardware keyboard is attached: the keyboard bar stays away.
     let hardwareKeyboard: Bool
-    var showsStatusLine = true
-    /// False while another mode or Senko covers the editor (phones): it stays as it is, and lets the keyboard go.
-    var onScreen = true
+    let showsStatusLine: Bool
+    /// False while another mode or Senko covers the editor: it stays as it is, and lets the keyboard go.
+    let onScreen: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,7 +38,7 @@ struct CodeEditorView: View {
                         .overlay(alignment: .topLeading) { wordList }
                         .overlay(alignment: .topLeading) { serverPopups }
                 }
-                if showsStatusLine { CodeStatusLine(commands: commands, showsPath: false) }
+                if showsStatusLine { CodeStatusLine(commands: commands) }
             } else if model.loading {
                 SenkoSpinner().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityIdentifier("code.editor.loading")
             } else {

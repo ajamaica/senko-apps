@@ -1318,9 +1318,10 @@ over; the Project 3 clean-up moved their call sites onto it.
     actions; its tap is unchanged. A bar button takes the same menu with `.senkoHoldMenu(_:)`.
   - Not for: workspace modes (`SenkoModeControl`), wide windows (the ribbon) or a floating card.
   - Replaces: `OfficeToolBar` and each editor's own tool bar items.
-- **Ask pill:** `SenkoAskPill(working:action:)`: Ask Senko at the end of an editor's ribbon tab row (Docs, Slides,
+- **Ask pill:** `SenkoAskPill(working:on:action:)`: Ask Senko at the end of an editor's ribbon tab row (Docs, Slides,
   Sheets) or of an app shell's bar from 600 wide (under that, the mark alone), the ember Senko mark and "Ask Senko" in ember `body` emphasis on an ember capsule at `opacity.toneFill`, at
-  least 44 tall; `working` turns the mark's ring. While the ribbon shows, the editor's bar and Duo's rail have no Ask.
+  least 44 tall; `working` turns the mark's ring. `on` (iOS), only where a tap also puts the panel away (Code): ember fill
+  and `onEmber` mark and label while the panel is open. While the ribbon shows, the editor's bar and Duo's rail have no Ask.
 - **Panel header:** `SenkoPanelHeader { tabs } actions: { … }`: the tabs at their own width beside the actions
   (`SenkoIconButton`s with `tone: .ember` for Undo and Redo, `SenkoCloseButton`) while they fit whole, else the actions
   on a row of their own above full-width tabs. In the Office app shell's tool panel the only action is Close, and
@@ -1721,8 +1722,8 @@ own buttons; the shell owns the trailing cluster (the rail items that did not fi
 
 The shell has no per-app switches: app differences come in through the slots. Bars are attached, not floating over the
 stage. Everything sits on `paper` and `surface` with `line` hairlines. An app keeps its own stage, tools, panels and
-timeline; their gestures, drawing and playback are not the shell's. The shell is built app by app on iOS, and an app's
-screen matches this section once it has moved.
+timeline; their gestures, drawing and playback are not the shell's. On iOS all three apps are on it; Android follows
+(see [Components](#components-2)).
 
 #### Zones
 Eight zones. On a phone they stack in this order, top to bottom.
@@ -1878,7 +1879,7 @@ something to show.
 - Code: the status line under the editor, 30, always shown with the Code mode: the file's path at the leading end,
   the problem count and the language-server chip (both buttons), the caret's line and column, the language, the
   read-only lock. The path takes the room the rest leaves, truncates from its start, shows the file in Files on a tap,
-  and is left out when less than 80 remains. Wide keeps the path in the breadcrumb over the editor, not here.
+  and keeps only its folder icon, still a button, when less than 80 remains. On wide it is at the foot of the stage, and the path shows the Files pane.
 
 On wide, Photos and Videos have no context bar: what it holds is in the inspector's Properties tab, and Videos'
 timeline toolbar keeps Split, Duplicate and Delete. Code keeps its status line.
@@ -1923,7 +1924,8 @@ snapping, the text-size cap, the large-content viewer and unavailable items are 
 | Videos | Media, Clip, Split, Effects, Audio, Tools. The strip is Media's home on the phone layout. |
 | Code | the modes Files, Code, Git, Run |
 
-Videos' Split and Effects are in the strip and in the clip bar. This is the one known exception to "one home".
+Videos' Split and Effects are in the strip and in the clip bar, one of the two exceptions to "one home" (see
+[Where each command lives](#where-each-command-lives)).
 
 On wide the strip stands upright as the **tool column**, 60 wide at the leading edge with 52 tiles. The app supplies
 the column's items, which may differ from the strip's (Videos leaves out Media, an inspector tab there; Photos adds
@@ -1954,9 +1956,27 @@ its notice card over the monitor are Videos' own.
 | context bar | no | the row for the selection |
 | panel | no | the open tool or command and its body |
 | column tools | no | the tool column's items, where they differ from the strip's |
-| column foot | no | what sits at the foot of the column |
+| column foot | no | what sits at the foot of the column (Photos' colours; Code's Search and Go to file) |
 | leading pane | no | a wide pane beside the stage (Code's Files) |
 | inspector | no | the wide trailing column |
+
+Beside the slots, `StudioShell` and its `ShellCommands` take what only the app knows. Each has a default, so nothing
+fails to build when one is forgotten:
+
+| Input | Pass | Without it |
+| --- | --- | --- |
+| `commands.askOpen` | Ask Senko's panel is up, in any placement | The rail keeps all its tools, under the panel's Model and Minimize, and the shell shrinks for the keyboard of a panel on a sheet. |
+| `stripCovered` | The panel is a sheet over the tool strip (Photos and Videos on phones, folded and tabletop) | The strip can be touched and is spoken under the sheet, and the sheet's keyboard hides it and moves the zones. |
+| `commands.askCovers` | The open panel is in the shell's own window, not on a sheet (Code on phones and Duo folded) | The shell takes no notice of the keyboard, and the panel's field is under it. |
+| `commands.askToggles` | Ask Senko also closes the open panel (Code) | The pill in the wide bar never looks on. |
+| `keyboardUp` | The software keyboard is up; the shell doesn't work it out. Code passes it on phones and Duo folded only. | The strip stays, on top of the keyboard, in the stage's room, and an open panel can be under 120 tall. |
+| `stageBarEdge` | `.top` for a stage bar above the stage (Code's file tabs) | It is under the stage. |
+| `wide` (`StudioWide`) | `inspectorWidth` where it isn't 320 (Code's is dragged); `titleEnd`, where a book fold starts; `workspaceUnderInspector` for a workspace as wide as the window (Videos); `landscapeStageWidth`, the monitor column's (Videos) | The inspector is 320, the title runs over the fold, the workspace stops at the inspector, and the monitor has half of the room beside the rail. |
+| `openInWindow` (`ShellWindow`) | What a new iPad window opens, and how the editor saves and closes first | ✕ has no "Open in new window" on iPad. |
+
+`stripCovered` and `askOpen` are set together: a sheet over the strip needs both, as `askOpen` keeps the shell still for
+the sheet's keyboard and `stripCovered` keeps its zones still. A panel that leaves the strip alone (a column beside the
+editor, Code's) sets `askOpen` and not `stripCovered`.
 
 An app on the shell may not draw navigation bar items, `sideRailActions`, a bottom bar or a tool tile of its own.
 Context menus on a selection and keyboard shortcuts stay.
@@ -2002,9 +2022,14 @@ Code on wide:
 - The **mode column** (60) holds Code, Git and Run, which choose what the stage shows. There are no middle tabs.
 - Files is not a mode there. The file tree is the pane beside the stage (200 to 360, dragged, saved), and the button
   that shows and hides it is at the top of the mode column. Search in project takes the pane's place while it is open.
+  Hidden, the pane leaves nothing behind.
+- The foot of the column has Search while the pane is hidden, and Go to file while the stage has no file tabs. With the
+  pane or the tabs there, theirs are the only ones.
+- Under the editor: the status line, then Problems while it is open and the terminal's bar (the `workspace` slot).
 - Git and Run take the stage; they are not side panes.
 - When the editor would be narrower than 360, Files gives way first, then Senko's column. A book fold keeps every pane
-  and divider off it.
+  and divider off it, and the title ends before it (`StudioWide.titleEnd`). With Files hidden and Senko closed the page
+  after the fold is blank.
 
 #### Where each command lives
 
@@ -2017,16 +2042,17 @@ Code on wide:
 | Find and Replace in the file | Code's find bar in the stage |
 | Zoom, Fit, Add, layer | Photos' stage bar |
 | Play, timecode | Videos' stage bar |
-| File tabs, Go to file | Code's stage bar |
-| Search in project | Code's Files view |
+| File tabs, Go to file | Code's stage bar (Go to file on wide in Git and Run: the mode column's foot) |
+| Search in project | Code's Files view (on wide with Files hidden: the mode column's foot) |
 | Pull, Push, Open pull request | Code's stage bar in Git |
 | Run, Open Terminal | Code's Run view |
 | Options for the selection | Context bar on phones, inspector on wide |
 | Tools, their options and a command's settings | Tool strip and panel on phones, tool column and inspector on wide |
 | Modes (Code) | Tool strip on phones, mode column on wide |
 
-A command is never reachable from two visible places in one layout, apart from Videos' Split and Effects. Context menus
-and keyboard shortcuts are not counted as a second place. A run in Code starts only from the Run view's own Run button,
+A command is never reachable from two visible places in one layout, with two exceptions: Videos' Split and Effects (the
+strip and the clip bar), and Code's Problems on wide, where the status line's count opens what it counts, beside the
+toggle in the terminal's bar. Context menus and keyboard shortcuts are not counted as a second place. A run in Code starts only from the Run view's own Run button,
 where the full command and its machine are shown.
 
 #### Hide and keyboard rules
@@ -2052,12 +2078,12 @@ The button is in the bar or the rail in all three apps. What it opens depends on
 | App | Phones and Duo folded | Wide |
 | --- | --- | --- |
 | Photos, Videos | A sheet over the tool area; the strip steps aside under it and keeps its room, so the stage does not resize. | A column beside the editor. |
-| Code | The panel fills the stage, stage bar and context bar. The strip stays, with no mode selected; tapping a mode closes the panel and shows that mode. | The inspector column. The button shows and hides it, and choosing a mode leaves it open. When the column does not fit beside a 360 editor (the unfolded Duo held upright, a narrow iPad window), the panel fills the stage as on phones and choosing a mode closes it. |
+| Code | The panel fills the stage, stage bar and context bar. The strip stays, with no mode selected; tapping a mode closes the panel and shows that mode. | The inspector column. The button shows and hides it, and choosing a mode leaves it open. When the column does not fit beside a 360 editor (the unfolded Duo held upright, a narrow iPad window), the panel fills the stage as on phones and choosing a mode closes it. If it stops fitting while the editor or another field of the stage has the keyboard (a fold, Files or Search opening), the panel closes instead, so what is being typed in stays in front; its chat goes on as after Minimize. |
 
 - Code has no Senko mode. A new project opens with the panel open, and a reopened project comes back as it was left
   (panel open or not, and its mode).
 - While Senko waits for an answer in Code and the panel is not on screen, the approval banner shows directly above the
-  tool strip; tapping it opens the panel at the request.
+  tool strip, or on wide under the stage, at the top of the workspace; tapping it opens the panel at the request.
 
 #### Metrics
 Points on iOS, dp on Android.
@@ -2096,28 +2122,32 @@ its place.
 
 #### How to put an app on the studio shell
 1. Replace the editor's body with one `StudioShell`. Keep the canvas, monitor or code editor as the `stage` slot.
-2. Keep the app's own arrangement rule and pass its result as the `form`. Do not add a layout check for the shell.
-3. Pass the `document` (app, name, detail, save state, error) and the `commands` (Close, Undo, Redo, Ask Senko). Add
-   the app to `SenkoEditorTitle.App` if it is new.
+2. Keep the app's own arrangement rule and pass its result as the `form`, with `wide` for its own widths. Do not add a
+   layout check for the shell.
+3. Pass the `document` (app, name, detail, save state, error), the `commands` (Close, Undo, Redo, Ask Senko),
+   `keyboardUp` and, for iPad, `openInWindow` (see [Slots](#slots-1) for these inputs). Add the app to
+   `SenkoEditorTitle.App` if it is new.
 4. Build its Project menu: rename, the tiles it supports, export formats, view rows, its app section, Info and Delete.
 5. List the tools or modes for the strip, and the column's items and foot where they differ. Keep the existing
    accessibility identifiers with their controls.
-6. Put the app's row for the stage in the stage bar, its second work area in the workspace, and its bar for the
+6. Put the app's row for the stage in the stage bar (`stageBarEdge` says which side of it), its second work area in the workspace, and its bar for the
    selection in the context bar.
 7. Give each tool a panel body with no header of its own, and say what room the panel takes: height from the stage, or
    the workspace's place. In the wide form, show the same content in the inspector.
-8. Ask Senko has no slot of its own. A tools app (Photos, Videos) draws its panel over or beside the shell and reports
-   it as open. Code passes its panel in the `stage` slot on phones and Duo folded (the strip stays, no mode selected,
-   choosing a mode closes it) and in the `inspector` slot on wide, falling back to the `stage` slot when the column does
-   not fit. In the `stage` slot the panel has Minimize, on the Duo's rail with its Model, and makes its own room for the
-   keyboard.
+8. Ask Senko has no slot of its own. Report its panel in `askOpen` wherever it is. A tools app (Photos, Videos) draws it
+   over or beside the shell, and sets `stripCovered` too while it is a sheet over the strip. Code sets `askToggles` and
+   lays its panel over the `stage` slot's place from outside the shell on phones and Duo folded (the strip stays, no mode
+   selected, choosing a mode closes it). There it sets `askCovers`, so the shell ends at the keyboard and the panel, as
+   tall as the stage, with it. On wide the panel goes in the `inspector` slot, or over the stage when the column does not
+   fit. Over the stage it has Minimize, on the Duo's rail with its Model.
 9. Delete the app's navigation bar items, `sideRailActions`, bottom bars, tool tiles, ⋯ menu and header. Keep open
    state (tool, form, mode, pane widths) in the app's model, so it survives a fold, an unfold or a rotation.
 10. Check the forms the app uses on iOS, with the keyboard up and Ask Senko open, at the largest text size and in
     right-to-left, and compare them with the gallery's shell states.
 
-The style check gets a `studio-shell` rule that refuses four things in the files of an app on the shell: navigation
-bar items, `sideRailActions`, a bottom bar, and a tool tile outside the shell.
+The style check (`studio-shell`) refuses `sideRailActions`, `ToolbarItem`, `SenkoModeControl` and `SenkoToolStrip` in the
+editors' files, which it lists by name. A sheet of the editor's own keeps its navigation bar's buttons with a marker that
+says so.
 
 ### iPhone Duo side rail (iOS)
 - **Use for:** on the Duo outer display every screen's ✕ and top icons go in the side rail.
@@ -2304,7 +2334,9 @@ on-token values included, so write `SenkoIconSize.*`; an iOS
 documents list in `src/ios/Office/UI/`), `circle-press` (iOS: a `Button` whose label holds a `SenkoCircleLabel` and whose
 own style is `.plain`; use `.buttonStyle(.senkoCircle)`, or `SenkoCircleButton`. A style set on a container around the
 button or given through a helper, a ternary or a variable, `PlainButtonStyle.plain`, a qualified `SwiftUI.Button`, and a
-label built by a helper are not seen), `bad-marker` (a marker that is not valid) and `padding` (off the space scale;
+label built by a helper are not seen), `studio-shell` (iOS: `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(`,
+`SenkoModeControl(` or `SenkoToolStrip(` in an editor's file of Photos, Videos or Code; the checker lists the files),
+`bad-marker` (a marker that is not valid) and `padding` (off the space scale;
 report only, with `--report-padding`). The glyph-size rule reads a call across lines to its closing parenthesis; a marker on the
 call's first line or on the size's own line excuses it. The exact patterns are in
 `scripts/style/README.md`; system chrome is never flagged. Content colours are excused by path in
