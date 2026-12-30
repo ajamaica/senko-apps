@@ -62,8 +62,6 @@ struct CodeSenkoPlace: PreferenceKey {
 /// the Duo's side rail, and the panel has its model and Minimize there.
 struct CodePhoneSenko: View {
     let commands: CodeCommands
-    /// The keyboard's frame in the window; nil: none.
-    let keyboard: CGRect?
     let sideRail: Bool?
     let place: Anchor<CGRect>
 
@@ -73,21 +71,18 @@ struct CodePhoneSenko: View {
     var body: some View {
         GeometryReader { shell in
             let stage = shell[place]
-            // The shell keeps still under an open panel's keyboard, so the panel makes its own room for it.
-            GeometryReader { proxy in
-                panel.padding(.bottom, EditorChatKeyboard.overlap(keyboard: keyboard, container: proxy.frame(in: .global)))
-            }
-            // The shell's hairline beside the rail is under the panel's paper: it goes on over it.
-            .overlay(alignment: screenRightAlignment(in: direction)) {
-                if sideRail ?? onRail {
-                    Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular)
-                        .accessibilityHidden(true).allowsHitTesting(false)
+            // The stage ends at the keyboard (`askCovers`), and the panel with it.
+            panel
+                // The shell's hairline beside the rail is under the panel's paper: it goes on over it.
+                .overlay(alignment: screenRightAlignment(in: direction)) {
+                    if sideRail ?? onRail {
+                        Rectangle().fill(SenkoColor.line).frame(width: SenkoBorder.regular)
+                            .accessibilityHidden(true).allowsHitTesting(false)
+                    }
                 }
-            }
-            .frame(height: stage.height)
-            .padding(.top, stage.minY)
+                .frame(height: stage.height)
+                .padding(.top, stage.minY)
         }
-        .ignoresSafeArea(.keyboard)
         .tracksSideRail($onRail)
     }
 

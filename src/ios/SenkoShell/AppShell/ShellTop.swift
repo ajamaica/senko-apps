@@ -94,9 +94,12 @@ private struct ShellTop: ViewModifier {
         return (Array(offered.prefix(room)), Array(offered.dropFirst(room)))
     }
 
+    /// Ask Senko's panel is up on a sheet, which rides up on its own keyboard: nothing under it moves.
+    private var keepsStill: Bool { commands.askOpen && !commands.askCovers }
+
     /// Folded: the space under what is last on the screen; none on top of a keyboard.
     private var bottomGap: CGFloat {
-        form == .folded && (commands.askOpen || state.keyboardTop.top == nil) ? ShellMetrics.foldedBottom : 0
+        form == .folded && (keepsStill || state.keyboardTop.top == nil) ? ShellMetrics.foldedBottom : 0
     }
 
     private var sideRail: Binding<Bool> {
@@ -119,8 +122,7 @@ private struct ShellTop: ViewModifier {
                         .accessibilityHidden(true).allowsHitTesting(false)
                 }
             }
-            // Ask Senko's panel rides up on its own keyboard: nothing under it moves.
-            .ignoresSafeArea(.keyboard, edges: commands.askOpen ? .bottom : [])
+            .ignoresSafeArea(.keyboard, edges: keepsStill ? .bottom : [])
             // Folded, `bottomGap` stands in for the screen's bottom inset; a keyboard still pushes the content up.
             .ignoresSafeArea(.container, edges: form == .folded ? .bottom : [])
             .background(SenkoColor.paper.ignoresSafeArea())

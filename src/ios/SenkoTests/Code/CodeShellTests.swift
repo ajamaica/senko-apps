@@ -150,6 +150,7 @@ final class CodeShellTests: XCTestCase {
         bar.ask()
         XCTAssertTrue(model.senkoOpen)
         XCTAssertTrue(commands.shellCommands {}.askOpen)
+        XCTAssertTrue(commands.shellCommands {}.askCovers, "the shell keeps above the panel's keyboard")
         bar.ask()
         XCTAssertFalse(model.senkoOpen)
         XCTAssertEqual(model.phoneTab, .run, "back to the mode it covered")

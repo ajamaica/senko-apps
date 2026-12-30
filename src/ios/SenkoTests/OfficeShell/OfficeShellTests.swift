@@ -190,6 +190,25 @@ final class OfficeShellTests: XCTestCase {
         XCTAssertEqual(ShellRail.askPanelTopInset(layout: .wide), 0)
     }
 
+    /// Ask Senko's keyboard: under a sheet the shell doesn't make room for it; under a panel that covers the stage in the
+    /// shell's own window it ends where it does for the editor's own keyboard.
+    func testOnlyAPanelInTheShellMovesItAboveTheKeyboard() throws {
+        func bottom(askOpen: Bool, askCovers: Bool = false) throws -> CGFloat {
+            let log = Log()
+            let window = host(log, size: CGSize(width: 466, height: 678), sideRail: true, editing: true, askOpen: askOpen,
+                              askCovers: askCovers, safeArea: true)
+            XCTAssertTrue(log.field.becomeFirstResponder())
+            hosting.settle(window, turns: 20)
+            defer { log.field.resignFirstResponder() }
+            return try frame("bottom", in: window).maxY
+        }
+        // The test process's first keyboard comes up at another height than the ones after it.
+        _ = try bottom(askOpen: false)
+        let typing = try bottom(askOpen: false)
+        XCTAssertGreaterThan(try bottom(askOpen: true), typing + AccessoryField.barHeight, "on under the keyboard")
+        XCTAssertEqual(try bottom(askOpen: true, askCovers: true), typing, accuracy: 0.5, "on the keyboard, with no gap")
+    }
+
     // MARK: Wide
 
     func testWideHasTheRibbonAndTheActionInTheBar() throws {
@@ -635,6 +654,7 @@ final class OfficeShellTests: XCTestCase {
         @Bindable var log: Log
         var editing: Bool
         var askOpen: Bool
+        var askCovers = false
         var supportsWide: Bool
         var sideRail: Bool
 
@@ -675,7 +695,8 @@ final class OfficeShellTests: XCTestCase {
 
         private var commands: ShellCommands {
             ShellCommands(close: { log.events.append("close") }, undo: { log.events.append("undo") }, redo: {},
-                          canUndo: true, canRedo: false, ask: { log.events.append("ask") }, askOpen: askOpen)
+                          canUndo: true, canRedo: false, ask: { log.events.append("ask") }, askOpen: askOpen,
+                          askCovers: askCovers)
         }
 
         private var menu: ShellMenu {
@@ -724,10 +745,10 @@ final class OfficeShellTests: XCTestCase {
     }
 
     private func host(_ log: Log, size: CGSize, sizeClass: UserInterfaceSizeClass = .compact, sideRail: Bool,
-                      supportsWide: Bool = true, editing: Bool = false, askOpen: Bool = false,
+                      supportsWide: Bool = true, editing: Bool = false, askOpen: Bool = false, askCovers: Bool = false,
                       typeSize: DynamicTypeSize = .large, direction: LayoutDirection = .leftToRight,
                       safeArea: Bool = false) -> UIWindow {
-        let shell = Editor(log: log, editing: editing, askOpen: askOpen, supportsWide: supportsWide, sideRail: sideRail)
+        let shell = Editor(log: log, editing: editing, askOpen: askOpen, askCovers: askCovers, supportsWide: supportsWide, sideRail: sideRail)
         // With the window's insets, in a navigation stack (as an editor may be): the shell hides that stack's bar. The
         // stack brings the insets back, so the exact widths and heights are measured without it.
         let editor = (safeArea ? AnyView(NavigationStack { shell.navigationTitle(Text(verbatim: "Stack")).toolbar { stackItem } }) : AnyView(shell))

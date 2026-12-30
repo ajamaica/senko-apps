@@ -33,8 +33,6 @@ struct CodeWorkspaceView: View {
     @State private var posture: HingePosture = .unavailable
     /// The software keyboard is up (a hardware keyboard's bar alone doesn't count).
     @State private var keyboardUp = false
-    /// Phones: any keyboard's frame in the window, a hardware one's bar included.
-    @State private var keyboardFrame: CGRect?
     /// Wide panes: how far the content keeps up from the bottom for that keyboard (`CodeLayout.keyboardInset`), in whole
     /// points so the keyboard's own small frame changes don't lay the workspace out again.
     @State private var keyboardInset: CGFloat = 0
@@ -58,7 +56,7 @@ struct CodeWorkspaceView: View {
         let wide = model.layout == .wide
         return shell
             .overlayPreferenceValue(CodeSenkoPlace.self) { place in
-                if let place { CodePhoneSenko(commands: commands, keyboard: keyboardFrame, sideRail: sideRailOverride, place: place) }
+                if let place { CodePhoneSenko(commands: commands, sideRail: sideRailOverride, place: place) }
             }
             // On a book fold the phone layout keeps to the side before it.
             .frame(width: phoneWidth)
@@ -122,12 +120,9 @@ struct CodeWorkspaceView: View {
         }
         .onChange(of: searching) { commands.reclaimKeys() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-            let frame = model.layout == .phone ? Self.windowFrame(note, in: windowRef.window) : nil
-            if keyboardFrame != frame { keyboardFrame = frame }
             keyboard(softwareKeyboard(note))
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            if keyboardFrame != nil { keyboardFrame = nil }
             keyboard(nil)
         }
         .onChange(of: scenePhase) { _, phase in

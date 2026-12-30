@@ -99,7 +99,7 @@ extension CodeCommands {
                       canAsk: model.layout == .phone || model.senkoInMiddle || canRun(.askSenko),
                       ask: { [weak self] in self?.toggleSenko() },
                       askWorking: model.askWorking && !model.senkoOnScreen,
-                      askOpen: model.layout == .phone && model.senkoOpen)
+                      askOpen: model.layout == .phone && model.senkoOpen, askCovers: true)
     }
 
     // MARK: The modes

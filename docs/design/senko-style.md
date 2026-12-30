@@ -1686,6 +1686,8 @@ The Office shell calls it the document bar, the Studio shell the project bar.
 - With the keyboard up, the rail keeps ✕ and as many of Undo, Redo, Ask Senko as fit, in that order. Where the app
   has a keyboard bar, what does not fit moves to the bar's trailing end, Ask Senko first.
 - With Ask Senko open on the rail, the rail shows ✕, the panel's Model and Minimize, then Undo.
+- The panel's keyboard moves nothing under a panel on a sheet. A panel in the shell's own window (Code on phones,
+  `askCovers`) ends at the keyboard, and so does the shell under it.
 
 #### The menu
 Opened from the title: a sheet on phone and folded, a popover 320 wide anchored to the title on wide. The sections
