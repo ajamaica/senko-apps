@@ -2122,8 +2122,9 @@ its place.
 10. Check the forms the app uses on iOS, with the keyboard up and Ask Senko open, at the largest text size and in
     right-to-left, and compare them with the gallery's shell states.
 
-The style check gets a `studio-shell` rule that refuses four things in the files of an app on the shell: navigation
-bar items, `sideRailActions`, a bottom bar, and a tool tile outside the shell.
+The style check (`studio-shell`) refuses `sideRailActions`, `ToolbarItem`, `SenkoModeControl` and `SenkoToolStrip` in the
+editors' files, which it lists by name. A sheet of the editor's own keeps its navigation bar's buttons with a marker that
+says so.
 
 ### iPhone Duo side rail (iOS)
 - **Use for:** on the Duo outer display every screen's ✕ and top icons go in the side rail.
@@ -2310,7 +2311,9 @@ on-token values included, so write `SenkoIconSize.*`; an iOS
 documents list in `src/ios/Office/UI/`), `circle-press` (iOS: a `Button` whose label holds a `SenkoCircleLabel` and whose
 own style is `.plain`; use `.buttonStyle(.senkoCircle)`, or `SenkoCircleButton`. A style set on a container around the
 button or given through a helper, a ternary or a variable, `PlainButtonStyle.plain`, a qualified `SwiftUI.Button`, and a
-label built by a helper are not seen), `bad-marker` (a marker that is not valid) and `padding` (off the space scale;
+label built by a helper are not seen), `studio-shell` (iOS: `.sideRailActions(`, `ToolbarItem(`, `ToolbarItemGroup(`,
+`SenkoModeControl(` or `SenkoToolStrip(` in an editor's file of Photos, Videos or Code; the checker lists the files),
+`bad-marker` (a marker that is not valid) and `padding` (off the space scale;
 report only, with `--report-padding`). The glyph-size rule reads a call across lines to its closing parenthesis; a marker on the
 call's first line or on the size's own line excuses it. The exact patterns are in
 `scripts/style/README.md`; system chrome is never flagged. Content colours are excused by path in

@@ -70,6 +70,9 @@ Rules:
   circle-press iOS, read across lines: a Button whose label holds a SenkoCircleLabel( and whose own modifiers include
                .buttonStyle(.plain) or PlainButtonStyle(): use .senkoCircle, which presses. A marker on the style's
                line or the label's line excuses it. A style set on a container, or a label built by a helper, is not read.
+  studio-shell iOS, the Photos, Videos and Code editors on the studio app shell (the files in STUDIO_EDITORS): a line with
+               .sideRailActions(, ToolbarItem(, ToolbarItemGroup(, SenkoModeControl( or SenkoToolStrip(. The studio app
+               shell draws an editor's bars and tools; the bar of a sheet the editor opens takes a marker.
   bad-marker   an exception marker whose class is not one of EXCEPTION_CLASSES (the spec's table), whose reason is
                empty, or that does not parse; a Style composition marker that is not directly above a declaration,
                whose declaration's body uses no Senko Style component (a name starting with Senko/senko declared in a
@@ -104,7 +107,7 @@ ANDROID_MAIN = "src/android/app/src/main/"
 # Android widget providers). The App Clip stays in scope, as in the sweep.
 OUT_OF_SCOPE = NOT_IN_1_0
 RULES = ("colour", "font", "radius", "border", "declare", "raw-control", "icon-size", "shrink", "motion",
-         "office-shell", "circle-press", "bad-marker")
+         "office-shell", "circle-press", "studio-shell", "bad-marker")
 SPACE_SCALE = {0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 32}
 
 # The named exception classes: exactly the table under "Named exception classes" in docs/design/senko-style.md (a
@@ -175,10 +178,21 @@ SWIFT = [
     ("shrink", re.compile(r"\bminimumScaleFactor\s*(?:\(|=(?!=))")),
 ]
 SWIFT_DECLARE = dict(SWIFT)["declare"]
-# Editor chrome only the Office app shell draws (docs/design/senko-style.md, "Office app shell").
-OFFICE_EDITORS = ("src/ios/Office/", "src/ios/Decks/UI/")
-OFFICE_EDITORS_NOT = ("src/ios/Office/Shell/", "src/ios/Office/UI/")
-OFFICE_CHROME = re.compile(r"\.sideRailActions\(|\bToolbarItem(?:Group)?\(|\bSenkoToolDock\(")
+# The editors on the studio app shell. A library screen is not one, nor is a sheet with a file of its own.
+STUDIO_EDITORS = ("src/ios/Images/UI/ImagesEditorView.swift", "src/ios/Videos/UI/VideosEditor.swift",
+                  "src/ios/Code/UI/CodeWorkspaceView.swift", "src/ios/Code/UI/CodePhoneTabs.swift",
+                  "src/ios/Code/UI/CodeWidePanes.swift", "src/ios/Code/Git/CodeGitTabView.swift",
+                  "src/ios/Code/Run/CodeRunTabView.swift")
+# Editor chrome only an app shell draws (docs/design/senko-style.md, "Office app shell" and "Studio app shell"):
+# (rule, the editors' files, what is not an editor among them, the chrome, the reason).
+SHELL_CHROME = (
+    ("office-shell", ("src/ios/Office/", "src/ios/Decks/UI/"), ("src/ios/Office/Shell/", "src/ios/Office/UI/"),
+     re.compile(r"\.sideRailActions\(|\bToolbarItem(?:Group)?\(|\bSenkoToolDock\("),
+     "the Office app shell draws an editor's bars"),
+    ("studio-shell", STUDIO_EDITORS, (),
+     re.compile(r"\.sideRailActions\(|\bToolbarItem(?:Group)?\(|\bSenkoModeControl\(|\bSenkoToolStrip\("),
+     "the studio app shell draws an editor's bars and tools"),
+)
 _KT_RAW = (r"Button|OutlinedButton|TextButton|FilledTonalButton|ElevatedButton|(?:Filled|Outlined|FilledTonal)?IconButton|"
            r"Slider|DropdownMenu|DropdownMenuItem|"
            r"FilterChip|AssistChip|SuggestionChip|InputChip|SegmentedButton|(?:Small|Large|Extended)?FloatingActionButton|"
@@ -766,10 +780,10 @@ def check_lines(rel: str, lines: list, swift: bool, colour_excused: bool, compon
             found += [("radius", m) for m in kt_radius_hits(code)]
         scaled = list(FONT_SCALE.finditer(code))
         found += [("font", "size scaled from " + m.group(0).rstrip("* ").strip()) for m in scaled]
-        if rel.startswith(OFFICE_EDITORS) and not rel.startswith(OFFICE_EDITORS_NOT):
-            chrome = OFFICE_CHROME.search(code)
+        for rule, editors, others, regex, why in SHELL_CHROME:
+            chrome = regex.search(code) if rel.startswith(editors) and not rel.startswith(others) else None
             if chrome:
-                found.append(("office-shell", chrome.group(0) + ": the Office app shell draws an editor's bars"))
+                found.append((rule, f"{chrome.group(0)}: {why}"))
         if not rel.startswith(STYLE_FOLDERS):
             found += token_constructor_hits(code, colour_excused)
         if not swift:  # one finding per expression: `(x.fontSize * 0.8).sp` is already a FONT_SCALE finding

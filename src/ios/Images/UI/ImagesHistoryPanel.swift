@@ -30,7 +30,7 @@ struct ImagesHistoryRow: Identifiable, Equatable, Sendable {
 }
 
 /// History: every step of the image, newest at the bottom: the shared EditorHistoryList over Photos' rows (ids
-/// `images.history`, `images.history.row.<n>`). The phone shows it as a sheet (⋯ › History…); wide layouts as a tab.
+/// `images.history`, `images.history.row.<n>`). The phone shows it as a sheet (Project menu › History); wide layouts as a tab.
 struct ImagesHistoryPanel: View {
     let model: ImagesEditorModel
 
@@ -53,7 +53,7 @@ extension ImagesHistoryRow {
     }
 }
 
-/// The phone's History sheet (⋯ › History…): the panel over a half-height sheet, the canvas live behind it.
+/// The phone's History sheet (Project menu › History): the panel over a half-height sheet, the canvas live behind it.
 struct ImagesHistorySheet: View {
     let model: ImagesEditorModel
 

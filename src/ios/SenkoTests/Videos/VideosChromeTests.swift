@@ -513,7 +513,7 @@ final class VideosChromeTests: XCTestCase {
         XCTAssertFalse(model.saveState.busy)
     }
 
-    /// ⋯ › Delete: the folder goes, the library no longer lists it, the editor closes.
+    /// Project menu › Delete: the folder goes, the library no longer lists it, the editor closes.
     func testDeleteOpenProject() async throws {
         let model = try await openFixture()
         let project = try XCTUnwrap(project)

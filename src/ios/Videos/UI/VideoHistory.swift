@@ -53,7 +53,7 @@ let videoHistoryContextKeys: [String: String] = [
     "Group": "Group (clips)",
 ]
 
-/// The phone's History sheet (⋯ › History, compact, landscape and tabletop): the shared list over a medium/large sheet
+/// The phone's History sheet (Project menu › History, compact, landscape and tabletop): the shared list over a medium/large sheet
 /// (tabletop: the flat half's one height), the editor live behind it. Ids `videos.history`, rows `videos.history.row.<n>`, Done `videos.history.done`.
 struct VideoHistorySheet: View {
     let model: VideosModel
