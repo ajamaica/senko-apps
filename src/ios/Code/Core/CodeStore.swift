@@ -86,9 +86,9 @@ struct CodeStore: Sendable {
     /// a clone suggests a free one.
     func libraryNames() -> Set<String> {
         let folders = (try? FileManager.default.contentsOfDirectory(atPath: library.path)) ?? []
-        let titles = loadRegistry().compactMap { recent -> String? in
-            if case .library(let name) = recent.location { return name }
-            return nil
+        let titles = loadRegistry().flatMap { recent -> [String] in
+            if case .library(let name) = recent.location { return [name] + [recent.pendingName].compactMap { $0 } }
+            return []
         }
         return Set(folders).union(titles)
     }
@@ -185,6 +185,30 @@ struct CodeStore: Sendable {
         do { try FileManager.default.moveItem(at: from, to: to) }
         catch { throw CodeFailure.storage("rename failed") }
         try update(id) { $0.location = .library(name: name); $0.title = name }
+    }
+
+    /// Renames a project that is open. Its title changes now; a library project's folder can't move while the engine has
+    /// it, so that waits for `settleName`.
+    func renameOpenProject(_ id: CodeProjectID, to name: String) throws {
+        try Self.checkName(name)
+        guard let recent = recent(id) else { throw CodeFailure.notOpen }
+        guard case .library(let folder) = recent.location else {
+            try update(id) { $0.title = name }
+            return
+        }
+        guard name == folder || name == recent.pendingName || !libraryNames().contains(name) else { throw CodeFailure.nameTaken }
+        try update(id) { $0.title = name; $0.pendingName = name == folder ? nil : name }
+    }
+
+    /// Gives a library project's folder the name it took while open (nobody holds it now). A name taken since leaves the
+    /// folder's own.
+    func settleName(_ id: CodeProjectID) {
+        guard let recent = recent(id), let name = recent.pendingName else { return }
+        try? update(id) { $0.pendingName = nil }
+        do { try renameProject(id, to: name) } catch {
+            guard case .library(let folder) = recent.location else { return }
+            try? update(id) { $0.title = folder }
+        }
     }
 
     /// Removes a library project's folder from this device and forgets it; an opened folder is only forgotten (it is
@@ -433,8 +457,12 @@ struct CodeStore: Sendable {
             ids.store(raw, on: url)
         }
         let id = CodeProjectID(raw: raw)
-        let recent = CodeRecent(id: id, title: url.lastPathComponent, location: location, lastOpened: Date(),
+        var recent = CodeRecent(id: id, title: url.lastPathComponent, location: location, lastOpened: Date(),
                                 isGit: Self.isGit(url))
+        if let renamed = recents.first(where: { $0.id == id && $0.pendingName != nil }) {
+            recent.title = renamed.title
+            recent.pendingName = renamed.pendingName
+        }
         if let index = recents.firstIndex(where: { $0.id == id }) { recents[index] = recent } else { recents.append(recent) }
         try saveRegistry(recents)
         return recent

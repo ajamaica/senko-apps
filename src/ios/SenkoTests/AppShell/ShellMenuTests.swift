@@ -56,6 +56,38 @@ final class ShellMenuTests: XCTestCase {
         XCTAssertEqual(field.text, "Plan")
     }
 
+    /// A name the app couldn't give: the open menu's field shows the document's own again, and it can be tried again.
+    func testARefusedNameGoesFromTheField() throws {
+        let names = Names()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 400, height: 700))
+        window.rootViewController = UIHostingController(rootView: Refusing(names: names))
+        window.makeKeyAndVisible()
+        addTeardownBlock { @MainActor in window.isHidden = true }
+        settle(window)
+        let field = try XCTUnwrap(textField(in: window))
+        for count in 1...2 {
+            type("Taken", into: field)
+            settle(window)
+            XCTAssertEqual(names.asked, Array(repeating: "Taken", count: count))
+            XCTAssertEqual(field.text, "Budget")
+        }
+    }
+
+    @Observable @MainActor final class Names {
+        var asked: [String] = []
+    }
+
+    /// A menu whose app refuses every name.
+    private struct Refusing: View {
+        let names: Names
+
+        var body: some View {
+            ShellMenuView(document: ShellDocument(app: .code, name: "Budget", state: "Saved"),
+                          menu: ShellMenu(rename: { names.asked.append($0) }, renamesRefused: names.asked.count),
+                          ids: .office, isPopover: true, dismiss: {})
+        }
+    }
+
     /// A row closes the menu first, and its action runs only once the menu has gone.
     func testARowRunsItsActionAfterTheMenuHasGone() throws {
         try exposeAccessibility()

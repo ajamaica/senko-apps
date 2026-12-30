@@ -58,6 +58,9 @@ struct CodeRecent: Codable, Identifiable, Hashable, Sendable {
     var location: CodeProjectLocation
     var lastOpened: Date
     var isGit: Bool
+    /// A library project renamed while it was open: `title` has the name already, and its folder takes it once nobody
+    /// holds the project (`CodeStore.settleName`).
+    var pendingName: String? = nil
 
     init(id: CodeProjectID, title: String, location: CodeProjectLocation, lastOpened: Date, isGit: Bool) {
         self.id = id; self.title = title; self.location = location; self.lastOpened = lastOpened; self.isGit = isGit
@@ -72,6 +75,7 @@ struct CodeRecent: Codable, Identifiable, Hashable, Sendable {
         location = try c.decode(CodeProjectLocation.self, forKey: .location)
         lastOpened = try c.decodeIfPresent(Date.self, forKey: .lastOpened) ?? .distantPast
         isGit = try c.decodeIfPresent(Bool.self, forKey: .isGit) ?? false
+        pendingName = try c.decodeIfPresent(String.self, forKey: .pendingName)
     }
 }
 
@@ -110,15 +114,19 @@ struct CodeProjectState: Codable, Hashable, Sendable {
     var paneWidths: [String: Double] = [:]
     /// Files opened in a tab, newest first.
     var recentFiles: [String] = []
-    /// The phone tab shown (`CodePhoneTab` raw value); nil opens on Senko.
+    /// The mode shown (`CodePhoneTab` raw value). An older state's "senko", or nil, opens on Senko over the editor.
     var phoneTab: String?
     /// Files hidden in the wide layout.
     var filesHidden = false
+    /// Senko's panel was open; nil in an older state (`CodeStateSaver.senkoOpen`).
+    var senkoOpen: Bool?
 
     init(tabs: [CodeTabState] = [], activeTab: Int? = nil, expandedFolders: [String] = [],
-         paneWidths: [String: Double] = [:], recentFiles: [String] = [], phoneTab: String? = nil, filesHidden: Bool = false) {
+         paneWidths: [String: Double] = [:], recentFiles: [String] = [], phoneTab: String? = nil, filesHidden: Bool = false,
+         senkoOpen: Bool? = nil) {
         self.tabs = tabs; self.activeTab = activeTab; self.expandedFolders = expandedFolders
         self.paneWidths = paneWidths; self.recentFiles = recentFiles; self.phoneTab = phoneTab; self.filesHidden = filesHidden
+        self.senkoOpen = senkoOpen
     }
 
     init(from decoder: Decoder) throws {
@@ -130,6 +138,7 @@ struct CodeProjectState: Codable, Hashable, Sendable {
         recentFiles = try c.decodeIfPresent([String].self, forKey: .recentFiles) ?? []
         phoneTab = try c.decodeIfPresent(String.self, forKey: .phoneTab)
         filesHidden = try c.decodeIfPresent(Bool.self, forKey: .filesHidden) ?? false
+        senkoOpen = try c.decodeIfPresent(Bool.self, forKey: .senkoOpen)
     }
 }
 

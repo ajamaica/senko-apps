@@ -327,7 +327,7 @@ final class CodeEditorHost: ChatEditorHost, EditorToolCards {
 
     // MARK: Approvals on screen
 
-    /// Approval cards (by card key) whose row is on screen now: the Senko tab shows the banner for a waiting request
+    /// Approval cards (by card key) whose row is on screen now: Senko's panel shows the banner for a waiting request
     /// whose card isn't (the person scrolled up).
     private(set) var approvalsOnScreen: Set<String> = []
     /// Bumped when `approvalsOnScreen` changes, for views that follow it.
@@ -378,12 +378,12 @@ final class CodeEditorHost: ChatEditorHost, EditorToolCards {
         let target: CodeRunCommand.Target = card.target == CodeCommandCard.deviceTarget
             ? .device : UUID(uuidString: card.target).map(CodeRunCommand.Target.machine) ?? .device
         run.reveal(CodeRunCommand(label: "", command: card.command, target: target))
-        workspace.phoneTab = .run
+        workspace.choose(.run)
     }
 
     /// Push on a made commit's card: the Git tab, where the person pushes.
     func showGit() {
-        workspace?.phoneTab = .git
+        workspace?.choose(.git)
     }
 
     /// The pull-request sheet's model for the checked-out branch's github.com remote (the Git tab's), or nil.

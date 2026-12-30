@@ -29,6 +29,8 @@ final class SenkoToolStripTests: XCTestCase {
                                          label: "Tools", id: "strip"), width: 380)
         let strip = try element("strip", in: window)
         XCTAssertEqual(strip.accessibilityFrame.height, 64, accuracy: 0.5)
+        XCTAssertEqual(strip.accessibilityFrame.minX, 0, accuracy: 0.5)
+        XCTAssertEqual(strip.accessibilityFrame.width, 380, accuracy: 0.5, "its own width, without the margins its tiles scroll in")
         XCTAssertEqual(try element("a", in: window).accessibilityFrame.minX, SenkoSpace.s8, accuracy: 0.5)
         XCTAssertEqual(try element("c", in: window).accessibilityFrame.maxX, 380 - SenkoSpace.s8, accuracy: 0.5, "they share the width")
         XCTAssertEqual(strip.accessibilityLabel, AppLocalized("Tools"))

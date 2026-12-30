@@ -1,12 +1,15 @@
 import SwiftUI
 
 /// The Code column for the active tab: its notice (`SenkoBanner`), the find bar (`CodeFindBar`), the text view (or, for a binary file, an empty
-/// state), and the status line. Android twin: code/ui/CodeEditor.kt's screen part.
+/// state), and on wide the status line (phones have it in the shell's context bar). Android twin: code/ui/CodeEditor.kt's screen part.
 struct CodeEditorView: View {
     let model: CodeWorkspaceModel
     let commands: CodeCommands
     /// A hardware keyboard is attached: the keyboard bar stays away.
     let hardwareKeyboard: Bool
+    var showsStatusLine = true
+    /// False while another mode or Senko covers the editor (phones): it stays as it is, and lets the keyboard go.
+    var onScreen = true
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,17 +33,12 @@ struct CodeEditorView: View {
                     CodeBinaryNotice { Task { _ = await model.closeTab(tab.id) } }
                 } else {
                     if let senko = model.senko { CodePendingSuggestionBar(host: senko, model: model, path: tab.path) }
-                    if commands.find.isOpen { CodeFindBar(find: commands.find, commands: commands) }
-                    CodeTextHost(model: model, commands: commands, hardwareKeyboard: hardwareKeyboard)
+                    if commands.find.isOpen, onScreen { CodeFindBar(find: commands.find, commands: commands) }
+                    CodeTextHost(model: model, commands: commands, hardwareKeyboard: hardwareKeyboard, onScreen: onScreen)
                         .overlay(alignment: .topLeading) { wordList }
                         .overlay(alignment: .topLeading) { serverPopups }
                 }
-                CodeStatusLine(language: tab.kind == .binary ? AppLocalized("Binary") : CodeStatusLine.languageName(tab.language),
-                               caret: tab.kind == .binary ? nil : tab.selections.first?.head,
-                               readOnly: tab.kind == .readOnly, state: saveState(tab),
-                               server: tab.kind == .binary ? nil : model.language?.status(forLanguage: tab.language),
-                               openServer: { commands.run(.languageServer) },
-                               problems: model.diagnostics.counts, openProblems: { commands.run(.problems) })
+                if showsStatusLine { CodeStatusLine(commands: commands, showsPath: false) }
             } else if model.loading {
                 SenkoSpinner().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityIdentifier("code.editor.loading")
             } else {
@@ -109,12 +107,6 @@ struct CodeEditorView: View {
         let ids = senko.pending.pending(path: tab.path).map(\.id).joined(separator: ",")
         return ids.isEmpty ? "" : "\(tab.path)|\(tab.revision)|\(ids)"
     }
-
-    private func saveState(_ tab: CodeTab) -> CodeStatusLine.SaveState {
-        if tab.kind != .text { return .none }
-        if tab.notice == .diskChanged || tab.notice == .deletedOnDisk || tab.notice == .saveFailed || tab.notice == .linkInPath { return .notSaved }
-        return tab.dirty ? .edited : .saved
-    }
 }
 
 /// `CodeTextView` in SwiftUI; the model drives it, and `commands` gives it the keyboard bar and the shortcuts.
@@ -122,6 +114,8 @@ private struct CodeTextHost: UIViewRepresentable {
     let model: CodeWorkspaceModel
     let commands: CodeCommands
     let hardwareKeyboard: Bool
+    let onScreen: Bool
+    @Environment(\.shellDroppedRailTools) private var dropped
 
     func makeUIView(context: Context) -> CodeTextView {
         let view = CodeTextView(frame: .zero)
@@ -133,12 +127,20 @@ private struct CodeTextHost: UIViewRepresentable {
 
     func updateUIView(_ view: CodeTextView, context: Context) {
         view.showsKeyboardBar = !hardwareKeyboard
+        view.keyboardBar?.show(dropped: dropped)
         view.keyboardBar?.refresh()
+        view.accessibilityElementsHidden = !onScreen
+        guard !onScreen, view.isFirstResponder else { return }
+        view.discardMarkedText()
+        // Not during SwiftUI's update: letting the keyboard go changes the workspace's own state.
+        DispatchQueue.main.async { [weak view, weak host = commands] in
+            if host?.editorShows == false { view?.resignFirstResponder() }
+        }
     }
 
     func makeCoordinator() -> CodeWorkspaceModel { model }
 
-    /// The view leaves the screen (a layout switch, another phone tab): its composition is dropped, never sent, and its
+    /// The view leaves the screen (a layout switch, no file open): its composition is dropped, never sent, and its
     /// caret and first line stay with the tab.
     static func dismantleUIView(_ view: CodeTextView, coordinator model: CodeWorkspaceModel) {
         model.disconnect(view)

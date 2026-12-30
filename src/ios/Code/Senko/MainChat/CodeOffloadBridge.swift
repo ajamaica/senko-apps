@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-/// `senko-code`: the main chat's way to Senko Code. It lists the projects, opens one on the Senko tab, and hands a task to
+/// `senko-code`: the main chat's way to Senko Code. It lists the projects, opens one on Senko's panel, and hands a task to
 /// Senko inside the project's own conversation (the project's chat-list row), where the person reviews each change. It
 /// gives the main chat nothing of the project but its name, path and the card: it never runs anything in the project,
 /// passes no environment, files or attachments, and the task meets Code's classifier, approvals and diff cards like any

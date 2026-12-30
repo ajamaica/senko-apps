@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The project's chat in Code's Senko tab (phone) and Senko pane (iPad, the unfolded Duo): the shared Ask Senko panel
+/// The project's chat over the phone's stage (`CodeWorkspaceModel.senkoOpen`) and in the Senko pane (iPad, the unfolded Duo): the shared Ask Senko panel
 /// filling what Code gives it (`EditorChatPanelPlacement.fill`), with Code's empty state. The header, transcript,
 /// "Updated by Senko" with Undo, the chip and the composer are all the shared panel's; Code adds no chat view of its
 /// own. The workspace owns the chat (`CodeWorkspaceModel.senko`) and keeps it attached while other tabs show, so
@@ -8,8 +8,16 @@ import SwiftUI
 /// own, so a touch beside it reaches the editor. Android twin: code/senko/CodeSenkoView.kt.
 struct CodeSenkoView: View {
     let host: CodeEditorHost
+    /// Phones: back to the mode under the panel. Nil in a pane, which nothing minimizes.
+    let minimize: (() -> Void)?
+    /// Whether the panel's buttons go on Duo's side rail; nil follows the window.
+    let sideRail: Bool?
 
-    init(host: CodeEditorHost) { self.host = host }
+    init(host: CodeEditorHost, minimize: (() -> Void)? = nil, sideRail: Bool? = nil) {
+        self.host = host
+        self.minimize = minimize
+        self.sideRail = sideRail
+    }
 
     /// The panel's ids: `code.senko.panel`, `code.senko.field`, `code.senko.chip`, … (chat-panel-ids.json).
     static let idPrefix = "code.senko"
@@ -23,8 +31,9 @@ struct CodeSenkoView: View {
                 CodeApprovalBanner(request: request) { host.revealApproval() }
                     .padding(.bottom, 6)
             }
-            EditorChatPanel(session: host.chat, state: host.state, idPrefix: Self.idPrefix, railTopInset: railTopInset,
-                            placement: .fill, emptyState: AnyView(CodeSenkoEmptyState(host: host))) {}
+            EditorChatPanel(session: host.chat, state: host.state, idPrefix: Self.idPrefix, sideRail: sideRail,
+                            railTopInset: ShellRail.askPanelTopInset(layout: .folded), placement: .fill,
+                            emptyState: AnyView(CodeSenkoEmptyState(host: host)), onMinimize: minimize) {}
         }
         // A new request's card is brought into view first (its row may still be measured): the banner waits a moment,
         // so it never takes the room the card is coming into.
@@ -38,13 +47,6 @@ struct CodeSenkoView: View {
 
     /// The waiting request the banner may show for (set a moment after it starts waiting).
     @State private var armed: CodeApprovalRequest?
-
-    /// Duo's outer display: the panel's model button goes in the side rail under the workspace's own rail items (✕,
-    /// Go to file, ⋯; `CodeChrome`), one rail slot and its gap each.
-    private var railTopInset: CGFloat {
-        let step = (WindowMetrics.keyWindow.map { WindowMetrics.sideRailSlot($0).height } ?? SenkoControl.hitArea) + SenkoSpace.s12
-        return step * CGFloat(CodeChrome.actions(mode: .phone, sideRail: true).rail.count)
-    }
 }
 
 /// The Senko pane before its chat exists: a quiet spinner while the project opens (a failed open shows the workspace's

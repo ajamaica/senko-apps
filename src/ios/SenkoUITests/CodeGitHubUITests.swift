@@ -48,8 +48,8 @@ final class CodeGitHubUITests: XCTestCase {
         XCTAssertTrue(element(app, "code.clone.progress").waitForExistence(timeout: 10))
         XCTAssertTrue(element(app, "code.clone.repo").exists)
         shot(app, "ios-clone")
-        XCTAssertTrue(app.staticTexts["code.workspace.title"].waitForExistence(timeout: 30))
-        XCTAssertEqual(app.staticTexts["code.workspace.title"].label, "Hello-World")
+        XCTAssertTrue(app.buttons["code.workspace.title"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["code.workspace.title"].label.contains("Hello-World"))
     }
 
     @MainActor

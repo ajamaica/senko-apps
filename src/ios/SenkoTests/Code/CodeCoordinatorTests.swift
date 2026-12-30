@@ -139,6 +139,110 @@ final class CodeCoordinatorTests: XCTestCase {
         XCTAssertEqual(try again.listDir(""), [])
     }
 
+    // MARK: Renaming an open project
+
+    private func folders(_ store: CodeStore) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: store.library.path).sorted()
+    }
+
+    /// A project "demo" with a file, held twice: by the screen that opened it and by its workspace.
+    private func heldTwice(_ coordinator: CodeCoordinator, _ store: CodeStore) async throws -> CodeRecent {
+        let recent = try await coordinator.create(name: "demo")
+        try Data("mine\n".utf8).write(to: store.library.appendingPathComponent("demo/a.txt"))
+        for _ in 0..<2 { _ = try await coordinator.open(recent.id) }
+        return recent
+    }
+
+    /// The title changes at once; the folder moves when the last hold goes, with everything in it.
+    func testRenamingAHeldProjectMovesItsFolderAfterTheLastClose() async throws {
+        let store = store(), coordinator = makeCoordinator(store)
+        let recent = try await heldTwice(coordinator, store), other = try await coordinator.create(name: "other")
+        try await coordinator.renameOpenProject(recent.id, to: "next")
+        XCTAssertEqual(store.recent(recent.id)?.title, "next")
+        XCTAssertEqual(try folders(store), ["demo", "other"])
+        let root = await coordinator.nextRoot(recent.id)
+        XCTAssertEqual(root?.lastPathComponent, "next")
+        do {
+            try await coordinator.renameOpenProject(other.id, to: "next")
+            XCTFail("the name is spoken for")
+        } catch { XCTAssertEqual(error as? CodeFailure, .nameTaken) }
+        XCTAssertEqual(store.recent(other.id)?.title, "other")
+
+        try await coordinator.close(recent.id)
+        XCTAssertEqual(try folders(store), ["demo", "other"], "still held once")
+        try await coordinator.close(recent.id)
+        XCTAssertEqual(try folders(store), ["next", "other"])
+        XCTAssertEqual(try String(contentsOf: store.library.appendingPathComponent("next/a.txt"), encoding: .utf8), "mine\n")
+        let settled = try XCTUnwrap(store.recent(recent.id))
+        XCTAssertNil(settled.pendingName)
+        XCTAssertEqual(settled.title, "next")
+        guard case .library(let name) = settled.location else { return XCTFail("still the library's") }
+        XCTAssertEqual(name, "next")
+        let (again, _) = try await coordinator.open(recent.id)
+        XCTAssertEqual(try again.open(path: "a.txt").kind, .text)
+    }
+
+    /// The app went away with the rename waiting: the library's next load finishes it.
+    func testARenameLeftWaitingIsFinishedAfterARestart() async throws {
+        let first = store(), coordinator = makeCoordinator(first)
+        let recent = try await heldTwice(coordinator, first)
+        try await coordinator.renameOpenProject(recent.id, to: "next")
+        await coordinator.closeAll()
+        XCTAssertEqual(try folders(first), ["demo"], "nothing moved it")
+
+        let second = store(), restarted = makeCoordinator(second)
+        let shown = try await restarted.library().map(\.recent.title)
+        XCTAssertEqual(shown, ["next"])
+        XCTAssertEqual(try folders(second), ["next"])
+        XCTAssertNil(second.recent(recent.id)?.pendingName)
+        XCTAssertEqual(try String(contentsOf: second.library.appendingPathComponent("next/a.txt"), encoding: .utf8), "mine\n")
+    }
+
+    /// A folder that took the name meanwhile keeps it, and its files: the project keeps its own.
+    func testANameTakenWhileARenameWaitsLeavesBothFolders() async throws {
+        let store = store(), coordinator = makeCoordinator(store)
+        let recent = try await heldTwice(coordinator, store)
+        try await coordinator.renameOpenProject(recent.id, to: "next")
+        let theirs = store.library.appendingPathComponent("next", isDirectory: true)
+        try FileManager.default.createDirectory(at: theirs, withIntermediateDirectories: true)
+        try Data("theirs\n".utf8).write(to: theirs.appendingPathComponent("a.txt"))
+        for _ in 0..<2 { try await coordinator.close(recent.id) }
+
+        XCTAssertEqual(try folders(store), ["demo", "next"])
+        XCTAssertEqual(try String(contentsOf: theirs.appendingPathComponent("a.txt"), encoding: .utf8), "theirs\n")
+        XCTAssertEqual(try String(contentsOf: store.library.appendingPathComponent("demo/a.txt"), encoding: .utf8), "mine\n")
+        XCTAssertEqual(store.recent(recent.id)?.title, "demo", "the title is the folder's again")
+        XCTAssertNil(store.recent(recent.id)?.pendingName, "and isn't tried again")
+    }
+
+    /// Renamed back before it closed: nothing waits, and nothing moves.
+    func testRenamingBackLeavesTheFolderAlone() async throws {
+        let store = store(), coordinator = makeCoordinator(store)
+        let recent = try await heldTwice(coordinator, store)
+        try await coordinator.renameOpenProject(recent.id, to: "next")
+        try await coordinator.renameOpenProject(recent.id, to: "demo")
+        XCTAssertNil(store.recent(recent.id)?.pendingName)
+        for _ in 0..<2 { try await coordinator.close(recent.id) }
+        XCTAssertEqual(try folders(store), ["demo"])
+        XCTAssertEqual(store.recent(recent.id)?.title, "demo")
+        _ = try await coordinator.create(name: "next")
+    }
+
+    /// Deleting or forgetting a project somebody holds is refused, and nothing of it goes.
+    func testAHeldProjectIsNeitherDeletedNorForgotten() async throws {
+        let store = store(), coordinator = makeCoordinator(store)
+        let recent = try await heldTwice(coordinator, store)
+        try await coordinator.close(recent.id)
+        do { try await coordinator.deleteProject(recent.id); XCTFail("deleted while held") } catch { XCTAssertEqual(error as? CodeFailure, .inUse) }
+        do { try await coordinator.forget(recent.id); XCTFail("forgotten while held") } catch { XCTAssertEqual(error as? CodeFailure, .inUse) }
+        XCTAssertNotNil(store.recent(recent.id))
+        XCTAssertEqual(try folders(store), ["demo"])
+        try await coordinator.close(recent.id)
+        try await coordinator.deleteProject(recent.id)
+        XCTAssertNil(store.recent(recent.id))
+        XCTAssertEqual(try folders(store), [])
+    }
+
     /// A reopen whose registry write fails still succeeds with its hold taken, so the caller's `close` balances it.
     func testReopenWithAnUnwritableRegistryKeepsHoldsBalanced() async throws {
         let store = store()

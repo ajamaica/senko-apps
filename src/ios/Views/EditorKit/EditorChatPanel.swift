@@ -401,13 +401,13 @@ private struct EditorChatPanelBody: View {
         }
     }
 
-    /// The whole container (Code's Senko tab and pane): the side panel's content with no grabber, detents, size button or
-    /// ✕, since the container's own chrome (a tab bar, a pane) is what leaves it. SwiftUI's keyboard avoidance raises the
-    /// composer as in the chat screen. On Duo's outer display model goes in the side rail, below the caller's own rail
+    /// The whole container (Code's stage and pane): the side panel's content with no grabber, detents, size button or
+    /// ✕, since the container's own chrome (a tool strip, a pane) is what leaves it; Minimize shows where the caller has it. SwiftUI's keyboard avoidance raises the
+    /// composer as in the chat screen. On Duo's outer display model and Minimize go in the side rail, below the caller's own rail
     /// items (`railTopInset`).
     private var fill: some View {
         VStack(spacing: 0) {
-            header(expandable: false, railActions: railActions, closable: false)
+            header(expandable: false, railActions: railActions, closable: onMinimize != nil)
                 // Code's fill only: a gap and a hairline, so a transcript line scrolled under the header's edge never
                 // reads as part of it. The sheet and side placements are unchanged.
                 .padding(.bottom, 8)
@@ -419,10 +419,14 @@ private struct EditorChatPanelBody: View {
             composer
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(SenkoColor.paper)
+        // Beside the rail its own box only: spread under it, the paper would cover the container's buttons there.
+        .background(SenkoColor.paper, ignoresSafeAreaEdges: railActions ? [] : .all)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(id(.panel))
-        .sideRailActions(railActions, topInset: railTopInset) { modelButton }
+        .sideRailActions(railActions, topInset: railTopInset) {
+            modelButton
+            if onMinimize != nil { closeButton }
+        }
     }
 
     // MARK: Parts
@@ -454,7 +458,7 @@ private struct EditorChatPanelBody: View {
 
     /// The mark and titles, then model, expand / collapse and ✕ (model and ✕ in Duo's side rail instead). At accessibility text sizes the buttons go on their own
     /// row under the titles, so the title keeps the width to stay readable.
-    /// `closable`: false where the container closes nothing (`.fill`): no ✕.
+    /// `closable`: false where the container closes nothing (`.fill` with no Minimize): no ✕.
     private func header(expandable: Bool, railActions: Bool = false, short: Bool = false, closable: Bool = true) -> some View {
         Group {
             if short {
@@ -695,7 +699,9 @@ private struct EditorChatPanelBody: View {
             if showsEmptyState, let emptyState {
                 emptyState
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(SenkoColor.paper)
+                    // Its own box only: under Duo's side rail the paper would take the touches of the buttons there, clipped
+                    // from sight or not.
+                    .background(SenkoColor.paper, ignoresSafeAreaEdges: [])
             }
         }
         .frame(maxHeight: .infinity)

@@ -93,6 +93,9 @@ final class CodeGitModel {
     var askRemote: GitRemote?
     private(set) var conflicts: [GitConflict] = []
     var showConflicts = false
+    /// The branch picker and the pull request sheet, opened from the stage bar or the wide header.
+    var choosingBranch = false
+    var openingPullRequest = false
     private(set) var mergeParents: [Parent] = []
     /// Files an abort left as they are (edited since the pull).
     private(set) var kept: [String] = []
@@ -102,6 +105,10 @@ final class CodeGitModel {
     private(set) var busy = false
     /// An SSH remote's host-key question a fetch, pull or push met (the same sheet as Settings › Build machines).
     var hostKey: GitHostKeyQuestion?
+    /// One of the tab's sheets is to show.
+    var isAsking: Bool {
+        hostKey != nil || askRemote != nil || diffTarget != nil || showConflicts || choosingBranch || openingPullRequest
+    }
     /// The commit the form's Commit makes: the engine's dry run of the index the status shows (tree, parents, branch),
     /// made each time the status is read. The commit is bound to it (`expectTree`, `expectParents`, `expectBranch`).
     private(set) var commitPlan: GitCommitPreview?

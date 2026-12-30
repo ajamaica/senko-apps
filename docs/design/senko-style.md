@@ -228,7 +228,7 @@ Symbols are the same on both platforms: `SenkoControl.Action.height`, `SenkoCont
 
 Every control is at least 48 tall to touch, and grows with the text size rather than clipping. These are the only
 controls allowed under 48, each a documented form: the status chip, 30 high (`SenkoChip` status form, both
-platforms: a status line that must not grow); the popover menu row, 44 (iOS `SenkoPopoverMenuRow`, the system menu's
+platforms: a status line that must not grow; on iOS the capsule is drawn 24 inside the 30 it is touched on); the popover menu row, 44 (iOS `SenkoPopoverMenuRow`, the system menu's
 row); the menu field and the format sheet's field row, 44 (Android `SenkoMenuField`, `SenkoToolRow(minHeight)`);
 the in-card action size (iOS `.inCard`: no minimum or hit frame inside a fixed-height rich card); and the
 compact action, drawn 40 (`control.action.compactHeight`) inside a 48 touch area.
@@ -728,8 +728,9 @@ over; the Project 3 clean-up moved their call sites onto it.
   must not grow (Code's language-server chip): a 30 dp capsule (`icon.inline` 16 glyph, 8 side padding, 4 gap, the
   label in `micro` on one line, `surface` fill and `line` border), tapped on its face as the line allows. An action
   only (`selected` null, button role); `showsLabel = false` is the icon alone on a narrow line.
-- **Status form (iOS):** `SenkoChip(status: Text, systemImage:, showsLabel:, action:)`, the same look and metrics
-  (`SenkoChip.statusHeight` 30: the 16 `inline` glyph with `s14` split above and below); `showsLabel: false` is the
+- **Status form (iOS):** `SenkoChip(status: Text, systemImage:, showsLabel:, action:)`, the same look, 30 tall to
+  touch (`SenkoChip.statusHeight`), with the capsule drawn 24 in the middle (`statusDrawnHeight`: the 16 `inline`
+  glyph with `s4` above and below), so it keeps 3 off the status line's hairlines; `showsLabel: false` is the
   icon alone and the caller keeps the spoken label (Code's `code.status.server`).
 - **Not for:** exclusive choices (`SenkoSegmented`), workspace modes or status (`SenkoBadge`). **Replaces:**
   iOS `EditorChipButtonStyle` (removed); Android `FilterChip`.
@@ -1358,6 +1359,7 @@ The parts of the [Studio app shell](#studio-app-shell) in Photos, Videos and Cod
     snaps to whole tiles, about 64 wide. The selected tile is brought into view, also when a strip, column or rail gets
     less room. It stops growing at the largest standard text size; a long press shows the large-content viewer. A
     `line` hairline is on the edge toward the stage: the top, the column's trailing edge or the rail's leading edge.
+    Its accessibility frame is the strip's own bounds, so it ends where the strip does (at a book fold, too).
   - Not for: an Office editor's tool groups (`SenkoToolDock`), navigation tabs or settings choices.
   - Replaces: Photos' tool tiles, `VideoToolTile`, and `SenkoModeControl` in Code's workspace.
 - **Stage bar:** `SenkoStageBar(_:line:content:)`, a `.bar` form 48 tall and a `.status` form 30 tall, on `surface`
@@ -1684,6 +1686,8 @@ The Office shell calls it the document bar, the Studio shell the project bar.
 - With the keyboard up, the rail keeps ✕ and as many of Undo, Redo, Ask Senko as fit, in that order. Where the app
   has a keyboard bar, what does not fit moves to the bar's trailing end, Ask Senko first.
 - With Ask Senko open on the rail, the rail shows ✕, the panel's Model and Minimize, then Undo.
+- The panel's keyboard moves nothing under a panel on a sheet. A panel in the shell's own window (Code on phones,
+  `askCovers`) ends at the keyboard, and so does the shell under it.
 
 #### The menu
 Opened from the title: a sheet on phone and folded, a popover 320 wide anchored to the title on wide. The sections
@@ -1835,11 +1839,13 @@ Ask Senko are in the bar or rail; there is nothing else in it.
 | Share | PNG | H.264 MP4 | none |
 | Export | JPG, WEBP, TIFF, PSD | ProRes, Motion JPEG, DNxHR, GIF, audio only, project with media | none |
 | Copy | yes | yes; left out on a platform where duplicating a project with its media is not a small job | none |
-| App section | "Image": Image Size… (the current size as its value) and the image commands | "Video": Project settings… (frame size and rate), Relink media (only while media is missing) | "Project": Command palette; Problems and Language server while the status line is not on screen |
+| App section | "Image": Image Size… (the current size as its value) and the image commands | "Video": Project settings… (frame size and rate), Relink media (only while media is missing) | none |
 | Info | size, layers, file size | length, format, file size | folder, branch, files |
 
 The Project section holds Info, History (Photos and Videos on phones; wide has it in the inspector), the app's
-Preferences if it has any, and Delete last. Photos keeps a Save row there while the picture is not saved. A command
+Preferences if it has any, and Delete last. Code has its commands there, before Delete: Command palette, and Problems
+and Language server while the status line is not on screen. A folder opened in place in Code has Remove from recents
+instead of Delete. Photos keeps a Save row there while the picture is not saved. A command
 with another home has no menu row (Audio mixer and Editing tools are the strip's Audio and Tools, Add Image is the
 stage bar's Add, Search in project is in the Files view, Open Terminal is in the Run view, and in the workspace on
 wide).
@@ -1872,7 +1878,7 @@ something to show.
 - Code: the status line under the editor, 30, always shown with the Code mode: the file's path at the leading end,
   the problem count and the language-server chip (both buttons), the caret's line and column, the language, the
   read-only lock. The path takes the room the rest leaves, truncates from its start, shows the file in Files on a tap,
-  and is left out when less than 80 remains.
+  and is left out when less than 80 remains. Wide keeps the path in the breadcrumb over the editor, not here.
 
 On wide, Photos and Videos have no context bar: what it holds is in the inspector's Properties tab, and Videos'
 timeline toolbar keeps Split, Duplicate and Delete. Code keeps its status line.
@@ -1956,7 +1962,8 @@ An app on the shell may not draw navigation bar items, `sideRailActions`, a bott
 Context menus on a selection and keyboard shortcuts stay.
 
 The shell has no slot of its own for Ask Senko. Photos and Videos draw their panel over or beside the shell and report
-that it is open. Code passes its Senko panel in the `stage` slot on phones and Duo folded, with the stage bar and
+that it is open. Code lays its Senko panel over the `stage` slot on phones and Duo folded, from outside the shell (which
+draws none of its zones under the side rail, where the panel has its model and Minimize), with the stage bar and
 context bar left out (the strip stays, no mode is selected, and choosing a mode closes it), and in the `inspector` slot
 on wide, or in the `stage` slot as on phones when the column does not fit (see [Ask Senko](#ask-senko)).
 
@@ -2102,7 +2109,8 @@ its place.
 8. Ask Senko has no slot of its own. A tools app (Photos, Videos) draws its panel over or beside the shell and reports
    it as open. Code passes its panel in the `stage` slot on phones and Duo folded (the strip stays, no mode selected,
    choosing a mode closes it) and in the `inspector` slot on wide, falling back to the `stage` slot when the column does
-   not fit.
+   not fit. In the `stage` slot the panel has Minimize, on the Duo's rail with its Model, and makes its own room for the
+   keyboard.
 9. Delete the app's navigation bar items, `sideRailActions`, bottom bars, tool tiles, ⋯ menu and header. Keep open
    state (tool, form, mode, pane widths) in the app's model, so it survives a fold, an unfold or a rotation.
 10. Check the forms the app uses on iOS, with the keyboard up and Ask Senko open, at the largest text size and in

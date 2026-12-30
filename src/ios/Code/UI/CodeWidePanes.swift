@@ -71,7 +71,7 @@ struct CodeWidePanes: View {
                         .buttonStyle(.senkoCircle)
                         .accessibilityLabel(Text("Hide files")).accessibilityIdentifier("code.files.collapse")
                 }
-                CodeFileTree(model: model, search: { commands.run(.projectSearch) }, opened: { model.phoneTab = .code })
+                CodeFileTree(model: model, search: { commands.run(.projectSearch) }, opened: { model.choose(.code) })
             }
         }
     }
@@ -88,9 +88,9 @@ struct CodeWidePanes: View {
                 CodeReplacePreview(search: commands.search, plan: plan)
             } else {
                 let tabs = CodeMiddleTab.tabs(senkoInMiddle: columns.senkoInMiddle)
-                let shown = CodeLayout.middle(for: model.phoneTab, senkoInMiddle: columns.senkoInMiddle)
+                let shown = model.middleTab(senkoInMiddle: columns.senkoInMiddle)
                 EditorPanelTabs(tabs: tabs, selection: Binding(get: { CodeMiddleTab(tab: shown) },
-                                                               set: { model.phoneTab = $0.tab }))
+                                                               set: { model.choose($0.tab) }))
                     .padding(.horizontal, 10).padding(.vertical, 6)
                 switch shown {
                 case .git:
@@ -103,7 +103,7 @@ struct CodeWidePanes: View {
                 // Senko is a tab of this column and another tab shows: the bar that takes the person to the request.
                 if columns.senkoInMiddle, shown != .senko, let senko = model.senko,
                    let request = senko.agentTools.broker.current {
-                    CodeApprovalBanner(request: request) { model.phoneTab = .senko; senko.revealApproval() }.padding(.bottom, 6)
+                    CodeApprovalBanner(request: request) { commands.showApproval() }.padding(.bottom, 6)
                 }
             }
         }
@@ -111,7 +111,7 @@ struct CodeWidePanes: View {
     }
 
     @ViewBuilder private var code: some View {
-        if !model.tabs.isEmpty || model.peek != nil { CodeTabStrip(model: model) }
+        CodeTabStrip(model: model) { commands.run(.quickOpen) }
         // The peek (a file outside the project) has no place in the project's folders.
         if let active = model.active, !model.peekShown {
             CodeBreadcrumb(path: active.path) { path in
@@ -142,7 +142,7 @@ struct CodeWidePanes: View {
     private var senko: some View { senkoChat }
 
     @ViewBuilder private var senkoChat: some View {
-        if let senko = model.senko { CodeSenkoView(host: senko) } else { CodeSenkoLoading(loading: model.loading) }
+        if let senko = model.senko { CodeSenkoView(host: senko, sideRail: false) } else { CodeSenkoLoading(loading: model.loading) }
     }
 
     // MARK: Dividers

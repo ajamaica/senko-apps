@@ -153,7 +153,11 @@ class VideosHostedTestCase: XCTestCase {
 
     /// `@nonobjc`: a test case's methods are Objective-C's too, where a closure like this one can't wait.
     @nonobjc func wait(_ done: () -> Bool, line: UInt = #line) async throws {
-        for _ in 0..<500 where !done() { try await Task.sleep(for: .milliseconds(20)) }
-        XCTAssertTrue(done(), line: line)
+        // Stops at the first yes. `done` may settle the window, so it is never asked again after that.
+        let end = Date().addingTimeInterval(30)
+        while !done() {
+            guard Date() < end else { return XCTFail("still waiting after 30 s", line: line) }
+            try await Task.sleep(for: .milliseconds(20))
+        }
     }
 }

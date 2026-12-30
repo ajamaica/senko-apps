@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the Senko tab shows while the project's chat has no messages (the shared panel's empty-state slot): the ember
+/// What Senko's panel shows while the project's chat has no messages (the shared panel's empty-state slot): the ember
 /// Senko mark, "Tell Senko what you want to change in <project>." and three examples built from the project, each an
 /// icon and a label (`code.senko.empty.example.<n>`). A tap puts the example in the composer, to send or change. Android
 /// twin: code/senko/CodeSenkoEmptyState.kt.
@@ -55,6 +55,9 @@ struct CodeSenkoEmptyState: View {
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .center)
             }
         }
-        .background(SenkoColor.paper)
+        // Under Duo's side rail a scroll view that touches the safe area's edge, and paper that ignores it, would take the
+        // touches of the workspace's ✕ and Undo. A line's width of room keeps the one beside the rail, as the Files list.
+        .padding(.horizontal, SenkoBorder.regular)
+        .background(SenkoColor.paper, ignoresSafeAreaEdges: [])
     }
 }

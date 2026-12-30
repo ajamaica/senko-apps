@@ -45,6 +45,12 @@ final class CodeCommands {
         find.view = { [weak self] in self?.view }
     }
 
+    /// On phones Search is over the modes: a mode chosen anywhere (a card, a tile) takes its place. Called by the workspace
+    /// as it appears, not in `init`: SwiftUI makes commands it never keeps, and the model follows only one.
+    func followModes() {
+        model.onChoose = { [weak self] in if self?.model.layout == .phone { self?.search.hide() } }
+    }
+
     /// The view the bar sits on and the editing key commands come from.
     func connect(_ view: CodeTextView) {
         self.view = view
@@ -56,11 +62,12 @@ final class CodeCommands {
 
     /// Off for later phases (`CodeShortcuts.unavailable`), while a close waits for an answer, and where it has nothing
     /// to act on: edits need a text tab shown in the editor (read-only and binary tabs take none; nothing edits from the
-    /// Files tab or a Git or Run pane), caret moves a shown editor, tab keys a tab. On wide windows the editor shows
-    /// beside Files and Senko (`CodeWorkspaceModel.editorOnScreen`).
+    /// Files mode or a Git or Run pane), caret moves a shown editor, tab keys a tab. On wide windows the editor shows
+    /// beside Files and Senko (`CodeWorkspaceModel.editorOnScreen`). Never by whether `view` is connected: the bar asks
+    /// before the editor connects, and nothing would tell it to ask again.
     func canRun(_ id: CodeCommandID) -> Bool {
         guard CodeShortcuts.isAvailable(id), model.unsaved == nil, model.session != nil else { return false }
-        let shown = view != nil && model.editorOnScreen && model.showsEditor
+        let shown = editorShows && model.showsEditor
         let text = shown && model.active?.kind == .text
         switch id {
         case .quickOpen, .commandPalette, .projectSearch: return true
@@ -110,9 +117,9 @@ final class CodeCommands {
     func perform(key: UIKeyCommand) {
         switch key.propertyList as? String {
         case CodeKeyCommands.escape:
-            // A list, the signature banner or the Info card closes first; then find, then Search.
+            // A list, the signature banner or the Info card closes first; then find, where the editor shows it; then Search.
             if model.dismissPopups() { return }
-            if find.isOpen { find.close() } else if search.shown { search.hide(); reclaimKeys() }
+            if find.isOpen, editorShows { find.close() } else if search.shown { search.hide(); reclaimKeys() }
             return
         case CodeKeyCommands.listUp:
             return model.moveSelection(by: -1)
@@ -172,6 +179,8 @@ final class CodeCommands {
         case .projectSearch:
             quickOpen = false
             palette = false
+            // On phones Senko's panel would cover it.
+            if model.layout == .phone { model.senkoOpen = false }
             search.show()
         case .askSenko:
             // The selection becomes the chip and Senko comes into view (the phone's editor goes with its tab).

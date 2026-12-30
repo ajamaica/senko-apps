@@ -1,12 +1,24 @@
 import SwiftUI
 
-/// The open tabs across the top of the Code tab: file icon and name (italic while a preview), a dot when edited, and ✕
-/// on the active tab. Tap shows a tab, tapping it twice pins it. Reduce Motion: the strip jumps to the active tab. Android twin: code/ui/CodeTabStrip.kt.
+/// The editor's bar (`SenkoStageBar`): the open tabs, then Go to file at its trailing end, with or without a tab open. A
+/// tab has its file icon and name (italic while a preview), a dot when edited, and ✕ on the active one. Tap shows a tab,
+/// tapping it twice pins it. Reduce Motion: the strip jumps to the active tab. Android twin: code/ui/CodeTabStrip.kt.
 struct CodeTabStrip: View {
     let model: CodeWorkspaceModel
+    let goToFile: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        SenkoStageBar(line: .bottom) {
+            if model.tabs.isEmpty, model.peek == nil { Spacer(minLength: SenkoSpace.s0) } else { tabs }
+            SenkoIconButton("doc.text.magnifyingglass", label: "Go to file", action: goToFile)
+                .disabled(model.session == nil)
+                .accessibilityIdentifier("code.workspace.quickOpen")
+                .padding(.horizontal, SenkoSpace.s4)
+        }
+    }
+
+    private var tabs: some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
@@ -30,12 +42,13 @@ struct CodeTabStrip: View {
                 if shown, let id = model.peek?.id { withAnimation(reduceMotion ? nil : .default) { reader.scrollTo(id) } }
             }
         }
-        .frame(height: 46)
-        // Under the tabs, so the selected tab's ember underline sits on the rule instead of above it.
-        .background(alignment: .bottom) { Rectangle().fill(SenkoColor.line).frame(height: 1) }
-        .background(SenkoColor.paper)
+        // The bar's own height less its rule, so the selected tab's ember underline sits on the rule.
+        .frame(height: StudioShellMetrics.stageBar - SenkoBorder.regular)
+        .padding(.bottom, SenkoBorder.regular)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("code.tabs")
+        // In right-to-left the tabs start beside Duo's side rail: a line's width of room keeps them off it, as the Files list.
+        .padding(.horizontal, SenkoBorder.regular)
     }
 
     /// The peek of a file outside the project: a lock, its file name, ✕ while shown. Not a project tab (never saved,

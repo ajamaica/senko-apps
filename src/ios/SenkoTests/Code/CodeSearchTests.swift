@@ -38,7 +38,7 @@ final class CodeSearchTests: XCTestCase {
         addTeardownBlock { await model.close() }
         await model.load()
         if let open { await model.open(open) }
-        model.phoneTab = .code
+        model.choose(.code)
         let view = CodeTextView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         model.connect(view)
         let commands = CodeCommands(model: model, searchBackend: backend?(coordinator) ?? coordinator)
@@ -179,7 +179,7 @@ final class CodeSearchTests: XCTestCase {
         }
         try await waitUntil { !model.loading }
         await model.open("a.swift")
-        model.phoneTab = .code
+        model.choose(.code)
         try await waitUntil { Self.find(CodeTextView.self, in: window) != nil }
         let text = try XCTUnwrap(Self.find(CodeTextView.self, in: window))
         XCTAssertTrue(text.becomeFirstResponder())

@@ -1,17 +1,13 @@
 import SwiftUI
 
-/// The Git tab (phone tab and the wide middle column's Git): the branch with what is to push and pull, Pull, Push and
-/// Open pull request, then notices, the changes, the commit form, stashes, history and remotes. Everything from the
-/// repository is drawn through `CodeVisibleText` as plain text (never markdown, never a link). On iPhone Duo's folded
-/// display the top actions go to the side rail, under the workspace's own. Android twin: code/git/CodeGitTab.kt.
+/// The Git mode (the phone's stage and the wide middle column's Git): on wide the branch, Pull, Push and Open pull
+/// request (phones have them in the stage bar, `CodeGitBar`), what is to push and pull, then notices, the changes, the commit form, stashes, history and remotes. Everything from the
+/// repository is drawn through `CodeVisibleText` as plain text (never markdown, never a link). Android twin: code/git/CodeGitTab.kt.
 struct CodeGitTab: View {
     let git: CodeGitModel
-    @State private var sideRail = WindowMetrics.hasSideRail()
-    @State private var branchPicker = false
-    @State private var pullRequest = false
-
-    /// Below the workspace's three rail actions (✕, Go to file, ⋯): 48 pt circles 12 pt apart.
-    static let railInset: CGFloat = 3 * (SenkoControl.hitArea + SenkoSpace.s12)
+    /// The branch, Pull, Push and Open pull request are in the shell's stage bar.
+    var actionsInBar = false
+    @Environment(\.codePresents) private var open
 
     var body: some View {
         content
@@ -20,20 +16,18 @@ struct CodeGitTab: View {
             // Leaving the tab never stops a tapped fetch, pull or push (only closing the project does); on return the tab
             // shows it running, or how it ended.
             .task { await git.refresh() }
-            .sideRailActions(sideRail && git.phase == .ready, topInset: Self.railInset) { railActions }
-            .tracksSideRail($sideRail)
-            .sheet(item: Binding(get: { git.diffTarget }, set: { git.diffTarget = $0 })) { _ in CodeDiffView(git: git) }
-            .sheet(isPresented: $branchPicker) { CodeBranchPicker(git: git) }
-            .sheet(isPresented: Binding(get: { git.showConflicts }, set: { git.showConflicts = $0 })) { CodeConflictView(git: git) }
-            .sheet(item: Binding(get: { git.askRemote }, set: { if $0 == nil { git.cancelRemote() } })) { remote in
+            .sheet(item: Binding(get: { open ? git.diffTarget : nil }, set: { git.diffTarget = $0 })) { _ in CodeDiffView(git: git) }
+            .sheet(isPresented: Binding(get: { open && git.choosingBranch }, set: { git.choosingBranch = $0 })) { CodeBranchPicker(git: git) }
+            .sheet(isPresented: Binding(get: { open && git.showConflicts }, set: { git.showConflicts = $0 })) { CodeConflictView(git: git) }
+            .sheet(item: Binding(get: { open ? git.askRemote : nil }, set: { if $0 == nil { git.cancelRemote() } })) { remote in
                 CodeRemoteAsk(remote: remote, use: { git.useRemote($0) }, cancel: { git.cancelRemote() })
             }
-            .sheet(item: Binding(get: { git.hostKey.map(GitHostKeySheetItem.init) }, set: { if $0 == nil { git.dismissHostKey() } })) { item in
+            .sheet(item: Binding(get: { open ? git.hostKey.map(GitHostKeySheetItem.init) : nil }, set: { if $0 == nil { git.dismissHostKey() } })) { item in
                 CodeHostKeySheet(question: item.question, subject: .server,
                                  trust: { await git.trustHostKey($0) }, forget: { await git.forgetHostKey($0) },
                                  dismiss: { git.dismissHostKey() })
             }
-            .sheet(isPresented: $pullRequest) { pullRequestSheet }
+            .sheet(isPresented: Binding(get: { open && git.openingPullRequest }, set: { git.openingPullRequest = $0 })) { pullRequestSheet }
     }
 
     @ViewBuilder private var content: some View {
@@ -96,25 +90,18 @@ struct CodeGitTab: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                if sideRail {
-                    // The picker is in the rail: the branch shows as text here.
-                    Label { branchText } icon: { Image(systemName: "arrow.triangle.branch") }
-                        .senkoType(.body, emphasis: true).foregroundStyle(SenkoColor.ink)
-                        .accessibilityIdentifier("code.git.branchName")
-                } else {
-                    action(.branch, circle: false)
+            if !actionsInBar {
+                HStack(spacing: 8) {
+                    CodeGitAction(git: git, kind: .branch, circle: false)
+                    Spacer(minLength: 4)
+                    counts
                 }
-                Spacer(minLength: 4)
-                counts
-            }
-            if !sideRail {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { action(.pull, circle: false); action(.push, circle: false); action(.openPR, circle: false) }
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) { action(.pull, circle: false); action(.push, circle: false); action(.openPR, circle: false) }
-                    }
+                    actions
+                    ScrollView(.horizontal, showsIndicators: false) { actions }
                 }
+            } else {
+                counts
             }
             if let running = git.running { CodeGitProgress(running: running) }
             if let reason = git.pushBlocked, !reason.isEmpty, git.running == nil {
@@ -125,7 +112,11 @@ struct CodeGitTab: View {
         }
     }
 
-    private var branchText: Text { Self.branchText(git) }
+    private var actions: some View {
+        HStack(spacing: 8) {
+            ForEach([CodeGitAction.Kind.pull, .push, .openPR], id: \.self) { CodeGitAction(git: git, kind: $0, circle: false) }
+        }
+    }
 
     static func branchText(_ git: CodeGitModel) -> Text {
         if let status = git.status, let branch = status.branch {
@@ -148,17 +139,6 @@ struct CodeGitTab: View {
         }
     }
 
-    private func action(_ kind: CodeGitAction.Kind, circle: Bool) -> CodeGitAction {
-        CodeGitAction(git: git, kind: kind, circle: circle, branchPicker: $branchPicker, pullRequest: $pullRequest)
-    }
-
-    @ViewBuilder private var railActions: some View {
-        action(.branch, circle: true)
-        action(.pull, circle: true)
-        action(.push, circle: true)
-        action(.openPR, circle: true)
-    }
-
     /// The pull request sheet (Task 4b) for the branch's github.com upstream; nothing is created before its own tap.
     @ViewBuilder private var pullRequestSheet: some View {
         if let target = git.pullRequestTarget {
@@ -171,15 +151,38 @@ struct CodeGitTab: View {
 }
 
 
-/// One of the Git tab's top actions (branch picker, Pull, Push, Open pull request), as a labelled pill or a side-rail
-/// circle. Its own view, so it follows the model wherever it is drawn (the rail's overlay included).
+/// Git's stage bar on phones: the branch, Pull, Push and Open pull request, each labelled where they fit; else the branch
+/// keeps its name and the rest are circles. At the accessibility text sizes all are circles: a name that large makes the bar taller.
+struct CodeGitBar: View {
+    let git: CodeGitModel
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        SenkoStageBar(line: .bottom) {
+            ViewThatFits(in: .horizontal) {
+                if !textSize.isAccessibilitySize { row(circles: false) }
+                row(circles: true)
+            }
+            .padding(.horizontal, SenkoSpace.s12)
+        }
+        .environment(\.codeCompactActions, true)
+    }
+
+    private func row(circles: Bool) -> some View {
+        HStack(spacing: SenkoSpace.s8) {
+            CodeGitAction(git: git, kind: .branch, circle: textSize.isAccessibilitySize)
+            Spacer(minLength: SenkoSpace.s0)
+            ForEach([CodeGitAction.Kind.pull, .push, .openPR], id: \.self) { CodeGitAction(git: git, kind: $0, circle: circles) }
+        }
+    }
+}
+
+/// One of Git's top actions (branch picker, Pull, Push, Open pull request), as a labelled pill or a circle.
 struct CodeGitAction: View {
     enum Kind { case branch, pull, push, openPR }
     let git: CodeGitModel
     let kind: Kind
     let circle: Bool
-    @Binding var branchPicker: Bool
-    @Binding var pullRequest: Bool
 
     var body: some View {
         switch kind {
@@ -191,7 +194,7 @@ struct CodeGitAction: View {
     }
 
     @ViewBuilder private var branchButton: some View {
-        Button { branchPicker = true } label: {
+        Button { git.choosingBranch = true } label: {
             if circle { SenkoCircleLabel(symbol: "arrow.triangle.branch") } else {
                 Label { CodeGitTab.branchText(git).lineLimit(1).truncationMode(.middle) } icon: { Image(systemName: "arrow.triangle.branch") }
             }
@@ -199,7 +202,7 @@ struct CodeGitAction: View {
         .codeBarActionStyle(circle: circle, .secondary)
         .codeVisibleLTR()
         .disabled(git.busy || git.running != nil)
-        .accessibilityLabel(Text("Branch \(CodeVisibleText.plain(git.status?.branch ?? ""))"))
+        .accessibilityLabel(git.status?.branch.map { Text("Branch \(CodeVisibleText.plain($0))") } ?? CodeGitTab.branchText(git))
         .accessibilityIdentifier("code.git.branchPicker")
     }
 
@@ -233,7 +236,7 @@ struct CodeGitAction: View {
 
     @ViewBuilder private var openPRButton: some View {
         if git.pullRequestTarget != nil {
-            Button { pullRequest = true } label: {
+            Button { git.openingPullRequest = true } label: {
                 if circle { SenkoCircleLabel(symbol: "arrow.triangle.pull") } else { Label("Open pull request", systemImage: "arrow.triangle.pull") }
             }
             .codeBarActionStyle(circle: circle, .secondary)
@@ -247,14 +250,27 @@ struct CodeGitAction: View {
 }
 
 extension View {
-    /// A Git or Run bar action: in the rail, its circle as a plain button, at `opacity.disabled` while off (the circle
+    /// A Git or Run bar action: a circle as a plain button, at `opacity.disabled` while off (the circle
     /// draws no state of its own); otherwise the Style action of `kind`.
     @ViewBuilder func codeBarActionStyle(circle: Bool, _ kind: SenkoActionButtonStyle.Kind) -> some View {
-        if circle { buttonStyle(.plain).modifier(CodeRailDimming()) } else { buttonStyle(.senko(kind)) }
+        if circle { buttonStyle(.plain).modifier(CodeCircleDimming()) } else { modifier(CodePillStyle(kind: kind)) }
     }
 }
 
-private struct CodeRailDimming: ViewModifier {
+extension EnvironmentValues {
+    /// In a stage bar, 48 tall: its pills are the compact ones, which keep off its edges.
+    @Entry var codeCompactActions = false
+}
+
+private struct CodePillStyle: ViewModifier {
+    let kind: SenkoActionButtonStyle.Kind
+    @Environment(\.codeCompactActions) private var compact
+    func body(content: Content) -> some View {
+        content.buttonStyle(.senko(kind, size: compact ? .compact : .regular, bodyLabel: true))
+    }
+}
+
+private struct CodeCircleDimming: ViewModifier {
     @Environment(\.isEnabled) private var enabled
     func body(content: Content) -> some View { content.opacity(enabled ? 1 : SenkoOpacity.disabled) }
 }

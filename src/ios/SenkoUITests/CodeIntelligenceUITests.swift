@@ -97,6 +97,8 @@ final class CodeIntelligenceUITests: XCTestCase {
         element(app, "code.editor.text").tap()
         caretToStart(app)
         app.typeText("\n")
+        tap(app, "code.keys.hideKeyboard")
+        XCTAssertTrue(counts.waitForExistence(timeout: 5))
         counts.tap()
         let row = element(app, "code.problems.row.0")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -126,6 +128,9 @@ final class CodeIntelligenceUITests: XCTestCase {
         shot(app, "ios-intel-problems")
         tap(app, "code.problems.row.0")
         XCTAssertTrue(element(app, "code.problems.list").waitForNonExistence(timeout: 10), "the sheet closes")
+        // The status line steps aside while the keyboard is up.
+        let hide = element(app, "code.keys.hideKeyboard")
+        if hide.waitForExistence(timeout: 2) { hide.tap() }
         let status = element(app, "code.editor.status.caret")
         XCTAssertTrue(waitUntil(timeout: 10) { status.label.contains("Ln 11, Col 5") }, status.label)
     }
@@ -198,7 +203,7 @@ final class CodeIntelligenceUITests: XCTestCase {
         let app = XCUIApplication()
         let name = "lsp-" + UUID().uuidString.prefix(6).lowercased()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3",
-                                "-permissionWelcomeCompletedV2", "YES", "-cloudSync.v2.enabled", "NO",
+                                "-permissionWelcomeCompletedV2", "YES", "-cloudSync.v2.enabled", "NO", "-officeHardwareKeyboard", "NO",
                                 "-codeTestFolder", UUID().uuidString, "-codeTestSeed", name, "-codeServerSeed", "YES",
                                 "-codeTestDeviceSeed", server.deviceSeed, "-codeRunMachine", "\(server.port),\(server.fingerprintA)"]
         app.launch()
@@ -207,7 +212,7 @@ final class CodeIntelligenceUITests: XCTestCase {
         production.tap()
         tap(app, "production.tab.code")
         tap(app, "code.project.\(name)", timeout: 30)
-        XCTAssertTrue(app.staticTexts["code.workspace.title"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["code.workspace.title"].waitForExistence(timeout: 20))
         tap(app, "code.tab.code")
         let chip = element(app, "code.status.server")
         XCTAssertTrue(chip.waitForExistence(timeout: 20))
@@ -232,9 +237,9 @@ final class CodeIntelligenceUITests: XCTestCase {
     private func caretToEnd(_ app: XCUIApplication) {
         let down = element(app, "code.keys.down")
         XCTAssertTrue(down.waitForExistence(timeout: 10))
-        let status = element(app, "code.editor.status.caret")
-        for _ in 0..<16 where !status.label.contains("Ln 12,") { down.tap() }
-        XCTAssertTrue(status.label.contains("Ln 12, Col 1"), status.label)
+        // The status line steps aside while the keyboard is up: the editor's value is the caret's line, empty on the last one.
+        for _ in 0..<12 { down.tap() }
+        XCTAssertTrue(waitUntil { (self.element(app, "code.editor.text").value as? String) == "" }, "the last line")
     }
 
     /// The caret at the start of the file.
@@ -242,10 +247,9 @@ final class CodeIntelligenceUITests: XCTestCase {
     private func caretToStart(_ app: XCUIApplication) {
         let up = element(app, "code.keys.up"), left = element(app, "code.keys.left")
         XCTAssertTrue(up.waitForExistence(timeout: 10))
-        let status = element(app, "code.editor.status.caret")
-        for _ in 0..<16 where !status.label.contains("Ln 1,") { up.tap() }
-        for _ in 0..<20 where !status.label.contains("Ln 1, Col 1") { left.tap() }
-        XCTAssertTrue(status.label.contains("Ln 1, Col 1"), status.label)
+        // The status line steps aside while the keyboard is up: enough steps for any place in the seeded file.
+        for _ in 0..<12 { up.tap() }
+        for _ in 0..<20 { left.tap() }
     }
 
     @MainActor

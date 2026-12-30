@@ -50,7 +50,7 @@ final class CodeShortcutsTests: XCTestCase {
         await model.load()
         await model.open(open)
         // The Code tab is up (load shows Files when the project had no tabs).
-        model.phoneTab = .code
+        model.choose(.code)
         let view = CodeTextView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
         model.connect(view)
         let commands = CodeCommands(model: model)
@@ -240,7 +240,7 @@ final class CodeShortcutsTests: XCTestCase {
         XCTAssertEqual(command(keys, input: "/", flags: .command)?.attributes.contains(.disabled), true)
         // The Files tab: nothing edits the tab behind it.
         await model.open("a.swift")
-        model.phoneTab = .files
+        model.choose(.files)
         XCTAssertFalse(commands.canRun(.toggleComment))
         XCTAssertFalse(commands.canRun(.caretLeft))
         XCTAssertTrue(commands.canRun(.quickOpen))
@@ -291,7 +291,7 @@ final class CodeShortcutsTests: XCTestCase {
 
         // A tab in the editor: the text view takes the keyboard; Hide keyboard gives the keys back to the host.
         await model.open("a.swift")
-        model.phoneTab = .code
+        model.choose(.code)
         try await waitUntil { Self.textView(in: window) != nil }
         let text = try XCTUnwrap(Self.textView(in: window))
         XCTAssertTrue(text.becomeFirstResponder())

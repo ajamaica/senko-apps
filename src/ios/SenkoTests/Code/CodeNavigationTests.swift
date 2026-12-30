@@ -376,7 +376,7 @@ func codeEditsWorkspace(_ test: XCTestCase, _ fake: FakeEditsBackend, files: [St
     await model.open(open)
     let view = CodeTextView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
     model.connect(view)
-    model.phoneTab = .code
+    model.choose(.code)
     let commands = CodeCommands(model: model)
     commands.connect(view)
     if running { model.language?.adoptRunningClientForTests(9, server: "pyright", machine: CodeNavigationTests.machine) }

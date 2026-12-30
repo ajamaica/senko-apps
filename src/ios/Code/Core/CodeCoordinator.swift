@@ -175,6 +175,7 @@ actor CodeCoordinator {
         seedGitForUITests()
         #endif
         store.purgeTrash(keeping: Set(live.keys))
+        for recent in try store.recents() where recent.pendingName != nil { settleName(recent.id) }
         return try store.recents().map { recent in
             let place = store.place(of: recent)
             return CodeLibraryEntry(recent: recent, folder: place.folder, reachable: place.reachable)
@@ -274,6 +275,7 @@ actor CodeCoordinator {
             return (entry.session, store.state(for: id))
         }
         if let stale = live.removeValue(forKey: id) { stale.scoped?.stopAccessingSecurityScopedResource() }
+        store.settleName(id)
         guard let recent = store.recent(id) else { throw CodeFailure.notOpen }
         let root = try store.resolve(recent)
         var scoped: URL?
@@ -426,6 +428,21 @@ actor CodeCoordinator {
         try store.renameProject(id, to: name)
     }
 
+    /// Renames a project from its own workspace: the title now, a library project's folder once nobody holds it.
+    func renameOpenProject(_ id: CodeProjectID, to name: String) throws {
+        try store.renameOpenProject(id, to: name)
+        settleName(id)
+    }
+
+    /// The project's title now; nil once it is forgotten.
+    func title(_ id: CodeProjectID) -> String? { store.recent(id)?.title }
+
+    /// The folder's waiting rename, unless a workspace holds the project or it has unsaved edits kept open.
+    private func settleName(_ id: CodeProjectID) {
+        guard store.recent(id)?.pendingName != nil, (try? closeUnheld(id)) != nil else { return }
+        store.settleName(id)
+    }
+
     /// Deletes a project nobody holds (`CodeStore.deleteProject`: its files are removed); a held one is refused.
     func deleteProject(_ id: CodeProjectID) throws {
         try closeUnheld(id, keepingBuffers: false)
@@ -469,6 +486,12 @@ actor CodeCoordinator {
     /// The open project's folder on this device (`CodeProject.hostRoot`); nil when it isn't open.
     func root(_ id: CodeProjectID) -> URL? { live[id]?.root }
 
+    /// Where the open project's folder will be once nobody holds it (a rename may be waiting): what another window opens.
+    func nextRoot(_ id: CodeProjectID) -> URL? {
+        guard let now = root(id), let name = store.recent(id)?.pendingName else { return root(id) }
+        return now.deletingLastPathComponent().appendingPathComponent(name, isDirectory: true)
+    }
+
     /// The project's folder in Code's app data (beside `state.json`; `CodeStore.forget` removes it).
     nonisolated func appDataFolder(_ id: CodeProjectID) -> URL {
         store.appData.appendingPathComponent(id.raw.uuidString, isDirectory: true)
@@ -477,6 +500,7 @@ actor CodeCoordinator {
     /// Releases the hold `open` took. The project stays open while unheld, until the idle limit closes it.
     func close(_ id: CodeProjectID) throws {
         live[id]?.session.release()
+        settleName(id)
     }
 
     /// Closes every open project outright: SE_CLOSE_PROJECT drops unsaved buffers (tests, the app going away).

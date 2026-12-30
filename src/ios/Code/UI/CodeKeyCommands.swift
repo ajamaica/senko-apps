@@ -20,7 +20,7 @@ enum CodeKeyCommands {
         var keys = shortcuts(for: commands)
         let model = commands.model
         let popups = model.popupShowing || model.signature != nil || model.hover != nil
-        if commands.find.isOpen || commands.search.shown || popups {
+        if (commands.find.isOpen && commands.editorShows) || commands.search.shown || popups {
             let close = UIKeyCommand(title: AppLocalized("Close"), action: #selector(CodeTextView.performCodeShortcut(_:)),
                                      input: UIKeyCommand.inputEscape, modifierFlags: [], propertyList: escape, attributes: .hidden)
             close.wantsPriorityOverSystemBehavior = true

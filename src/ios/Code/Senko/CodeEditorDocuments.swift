@@ -1,7 +1,7 @@
 import Foundation
 
 /// Code in the chat list: a project's chat lists Code's stub tools while the project is closed, and a tap on its row
-/// opens the project on the Senko tab. Registered at app start only while `CodeFeature` is on. Android twin:
+/// opens the project with Senko's panel open. Registered at app start only while `CodeFeature` is on. Android twin:
 /// code/senko/CodeEditorDocuments.kt.
 @MainActor
 enum CodeEditorDocuments {
@@ -18,7 +18,7 @@ enum CodeEditorDocuments {
         EditorDocumentCatalog.register(kind: kind, stubTools: CodeAgentTools.stubDefinitions, ownsShell: true) { open($0) }
     }
 
-    /// Shows the project `ref` names, on the Senko tab. The project is found by its id in Code's recents, so a rename
+    /// Shows the project `ref` names, with Senko's panel open. The project is found by its id in Code's recents, so a rename
     /// keeps working. False when there is no such project (the row then opens as a plain chat). A project whose
     /// workspace is open goes to Senko in place. `store` and `show` (tests) stand in for the app's store and for asking
     /// this window's Code presenter for the folder.
@@ -26,7 +26,7 @@ enum CodeEditorDocuments {
         guard ref.kind == kind, let uuid = UUID(uuidString: ref.id) else { return false }
         let id = CodeProjectID(raw: uuid)
         if let workspace = CodeEditorHost.live(id)?.workspace {
-            workspace.phoneTab = .senko
+            workspace.senkoOpen = true
             return true
         }
         let store = store ?? CodeStore.applicationStore()

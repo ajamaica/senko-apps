@@ -32,6 +32,7 @@ struct ShellMenuView: View {
     var body: some View {
         container
             .onChange(of: document.name) { _, new in name = new; current = new }
+            .onChange(of: menu.renamesRefused) { name = document.name; current = document.name }
             .onDisappear {
                 if !deleting { commitName() }
                 let action = pending

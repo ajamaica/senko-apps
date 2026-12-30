@@ -225,7 +225,8 @@ final class CodeServerUITests: XCTestCase {
         let chip = element(app, "code.status.server")
         XCTAssertTrue(chip.waitForExistence(timeout: 20))
         let text = element(app, "code.editor.text")
-        text.tap()
+        // Under the last line: the caret goes to the file's end, wherever the editor's middle is.
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
         app.typeText("\npri")
         let words = element(app, "code.completion.words")
         let shown = words.waitForExistence(timeout: 10)
@@ -306,7 +307,7 @@ final class CodeServerUITests: XCTestCase {
         production.tap()
         tap(app, "production.tab.code")
         tap(app, "code.project.\(projectName)", timeout: 30)
-        XCTAssertTrue(app.staticTexts["code.workspace.title"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["code.workspace.title"].waitForExistence(timeout: 20))
         tap(app, "code.tab.code")
         return app
     }

@@ -389,6 +389,7 @@ struct CodeLibraryView: View {
         Task {
             await shown?.close()
             await opener.close()
+            do { try await shown?.model.finishLeaving() } catch { self.error = CodeFailure.message(for: error) }
             await refresh()
         }
     }

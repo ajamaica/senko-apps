@@ -111,8 +111,8 @@ extension CodeWorkspaceModel {
 
     /// What `saver` writes (app data, never the project folder).
     func snapshot() -> CodeProjectState {
-        CodeStateSaver.snapshot(tabs: tabs, active: activeIndex, phoneTab: phoneTab, panes: panes, expanded: tree.expanded,
-                                recentFiles: recentFiles)
+        CodeStateSaver.snapshot(tabs: tabs, active: activeIndex, phoneTab: phoneTab, senkoOpen: senkoOpen, panes: panes,
+                                expanded: tree.expanded, recentFiles: recentFiles)
     }
 
     /// The restore notice was read.

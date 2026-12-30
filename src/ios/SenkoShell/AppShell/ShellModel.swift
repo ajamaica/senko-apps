@@ -46,6 +46,9 @@ struct ShellCommands {
     var ask: () -> Void
     var askWorking = false
     var askOpen = false
+    /// The open panel covers the stage in the shell's own window (Code on phones), not on a sheet: the shell keeps above the
+    /// panel's keyboard with it.
+    var askCovers = false
 }
 
 /// The accessibility identifiers of the top's controls, the same in the bar, on the rail and, for the action, in the dock.

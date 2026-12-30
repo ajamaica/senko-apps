@@ -202,8 +202,8 @@ final class CodeRunUITests: XCTestCase {
         guard rail.midX > window.midX else { throw XCTSkip("no side rail on this simulator") }
         for id in ["code.run.add", "code.run.openTerminal"] {
             let frame = element(app, id).frame
-            XCTAssertEqual(frame.midX, rail.midX, accuracy: 12, "\(id) is in the rail: \(frame)")
-            XCTAssertGreaterThan(frame.minY, rail.minY, "\(id) is under the workspace's actions")
+            XCTAssertLessThan(frame.maxX, rail.minX, "\(id) is clear of the rail: \(frame)")
+            XCTAssertLessThan(frame.maxY, window.midY, "\(id) is in the bar over the tab")
         }
         shot(app, "ios-run-duo-rail")
         tap(app, "code.run.add")
@@ -233,7 +233,7 @@ final class CodeRunUITests: XCTestCase {
         production.tap()
         tap(app, "production.tab.code")
         tap(app, "code.project.\(name)", timeout: 30)
-        XCTAssertTrue(app.staticTexts["code.workspace.title"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["code.workspace.title"].waitForExistence(timeout: 20))
         tap(app, "code.tab.run")
         XCTAssertTrue(element(app, "code.run.tab").waitForExistence(timeout: 15))
         return app

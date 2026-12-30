@@ -92,18 +92,19 @@ final class CodeSenkoViewTests: XCTestCase {
 
     /// ⌘K (and the edit menu, which runs the same command) puts the selection on the chip; a new selection asked about
     /// replaces it; ✕ clears it; a caret clears a chip left from before; while a message runs the chip stays as it was
-    /// sent. The phone's Senko tab comes into view; on wide the Senko column already is.
+    /// sent. The phone's Senko panel comes into view; on wide the Senko column already is.
     func testChipFollowsSelectionAndClears() async throws {
         let (model, host) = try await workspace()
         XCTAssertTrue(CodeShortcuts.isAvailable(.askSenko), "⌘K is on in Phase 3")
-        model.phoneTab = .code
+        model.choose(.code)
         try select(model, CodeSel(anchor: CodePos(line: 0, col: 0), head: CodePos(line: 1, col: 9)))
         host.askAboutSelection()
         XCTAssertEqual(host.state.chip?.label, "app.swift:1–2")
         XCTAssertEqual(host.chip?.text, "let a = 1\nlet b = 2")
-        XCTAssertEqual(model.phoneTab, .senko, "the phone shows the Senko tab")
+        XCTAssertTrue(model.senkoOpen, "the phone shows Senko's panel")
+        XCTAssertEqual(model.phoneTab, .code, "over the editor")
 
-        model.phoneTab = .code
+        model.choose(.code)
         try select(model, CodeSel(anchor: CodePos(line: 2, col: 5), head: CodePos(line: 2, col: 4)))
         host.askAboutSelection()
         XCTAssertEqual(host.state.chip?.label, "app.swift:3", "the chip follows the new selection")
@@ -136,13 +137,14 @@ final class CodeSenkoViewTests: XCTestCase {
         // Wide, with the Senko column on screen: the middle column keeps Code.
         model.layout = .wide
         model.senkoInMiddle = false
-        model.phoneTab = .code
+        model.choose(.code)
         host.askAboutSelection()
-        XCTAssertEqual(model.phoneTab, .code)
+        XCTAssertFalse(model.senkoOpen)
+        XCTAssertEqual(model.middleTab(senkoInMiddle: false), .code)
         XCTAssertEqual(host.state.chip?.label, "app.swift:2–3")
         model.senkoInMiddle = true
         host.askAboutSelection()
-        XCTAssertEqual(model.phoneTab, .senko, "Senko's tab of the middle column")
+        XCTAssertEqual(model.middleTab(senkoInMiddle: true), .senko, "Senko's tab of the middle column")
     }
 
     /// The file in view is never a chip: with a caret, Ask Senko leaves the chip empty and the note names the file.
@@ -215,7 +217,7 @@ final class CodeSenkoViewTests: XCTestCase {
     /// edit menu offers Ask Senko only while text is selected.
     func testContextLineFollowsCursor() async throws {
         let (model, host) = try await workspace()
-        model.phoneTab = .code
+        model.choose(.code)
         let (screen, window) = try await hosted(CodeWorkspaceView(model: model))
         var found: CodeTextView?
         _ = try await waitUntil { found = Self.find(CodeTextView.self, in: window); return found != nil }
@@ -232,10 +234,10 @@ final class CodeSenkoViewTests: XCTestCase {
         XCTAssertEqual((items.first as? UIAction)?.title, AppLocalized("Ask Senko"))
         XCTAssertNotNil((items.first as? UIAction)?.image, "with the Senko mark")
 
-        // The menu's command: the chip, then the Senko tab with the panel showing the cursor's line.
+        // The menu's command: the chip, then Senko's panel showing the cursor's line.
         view.commandHost?.run(.askSenko)
         XCTAssertEqual(host.state.chip?.label, "app.swift:2")
-        XCTAssertEqual(model.phoneTab, .senko)
+        XCTAssertTrue(model.senkoOpen)
         let shown = try await waitUntil { screen.node(id: "code.senko.context", in: window) != nil }
         XCTAssertTrue(shown)
         XCTAssertEqual(screen.node(id: "code.senko.context", in: window)?.label, AppLocalized("\("app.swift") · line \(2)"))
@@ -246,15 +248,21 @@ final class CodeSenkoViewTests: XCTestCase {
     /// so a touch in the editor's column reaches the editor and one in the pane reaches the panel.
     func testTouchBesideThePaneReachesTheEditor() async throws {
         let (model, _) = try await workspace()
-        model.phoneTab = .code
+        model.choose(.code)
         let (screen, window) = try await hosted(CodeWorkspaceView(model: model), width: 1210, height: 834)
-        _ = try await waitUntil { model.layout == .wide && screen.node(id: "code.senko.panel", in: window) != nil }
+        // The panel's node is there before the editor has its place in the wide layout.
+        let placed = try await waitUntil {
+            guard model.layout == .wide, let editor = Self.find(CodeTextView.self, in: window),
+                  let panel = screen.node(id: "code.senko.panel", in: window) else { return false }
+            return editor.convert(editor.bounds, to: window).maxX <= panel.frame.minX
+        }
+        XCTAssertTrue(placed, "the pane is beside the editor")
         XCTAssertEqual(model.layout, .wide)
         XCTAssertFalse(model.senkoInMiddle)
         let editor = try XCTUnwrap(Self.find(CodeTextView.self, in: window))
         let panel = try XCTUnwrap(screen.node(id: "code.senko.panel", in: window))
         let editorFrame = editor.convert(editor.bounds, to: window)
-        XCTAssertLessThanOrEqual(editorFrame.maxX, panel.frame.minX + 1, "the pane is beside the editor")
+        XCTAssertLessThanOrEqual(editorFrame.maxX, panel.frame.minX, "the pane is beside the editor")
         // In the editor's column, clear of the divider's drag area.
         let beside = CGPoint(x: editorFrame.midX, y: editorFrame.midY)
         let hit = try XCTUnwrap(window.hitTest(beside, with: nil))

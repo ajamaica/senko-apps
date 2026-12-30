@@ -12,10 +12,10 @@ undo, how a Code shell is contained, and the `senko-code` and `senko-machines` t
   survives a rename or a move. One project has one chat.
 - While the project is open, a `CodeEditorHost` (one per open project, owned by the workspace model) is attached to
   that chat's one view model through the shared `EditorChatSession`. The chat holds the host weakly.
-- The Senko tab (phones, folded Duo) and the Senko column (iPad, unfolded Duo, Android tablets and foldables) are the
+- The Senko panel (iOS phones and folded Duo, over the mode; a tab on Android phones) and the Senko column (iPad, unfolded Duo, Android tablets and foldables) are the
   shared `EditorChatPanel` with the `fill` placement. Code adds no chat view of its own. When the window is too narrow
   for the column, Senko becomes a tab of the middle column (`senkoInMiddle`).
-- A project opens on the Senko tab. The empty state uses the Senko mark.
+- A new project opens on Senko. On iOS a reopened one comes back as it was left. The empty state uses the Senko mark.
 - The chat shows in the main chat list with the Code icon and the project's name. Tapping the row opens the project on
   Senko. On Android the row brings an open project forward; there is one `CodeActivity` in the task.
 - Each request carries a fresh context note: the current file, the cursor and how many suggestions wait. The note is

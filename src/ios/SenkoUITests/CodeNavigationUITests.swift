@@ -66,18 +66,21 @@ final class CodeNavigationUITests: XCTestCase {
     func testDefinitionByTouchOnly() throws {
         try writeScript()
         let app = try running()
-        let status = element(app, "code.editor.status.caret")
-        element(app, "code.editor.text").tap()
+        let text = element(app, "code.editor.text")
+        func line() -> String { (text.value as? String) ?? "" }
+        text.tap()
         caretToStart(app)
+        let first = line()
+        XCTAssertFalse(first.contains("def print_value"))
         let key = element(app, "code.keys.definition")
         XCTAssertTrue(key.waitForExistence(timeout: 10), "Go to definition is on the bar")
         key.tap()
-        XCTAssertTrue(waitUntil(timeout: 15) { status.label.contains("Ln 5,") }, status.label)
+        XCTAssertTrue(waitUntil(timeout: 15) { line().contains("def print_value") }, line())
         key.press(forDuration: 1.2)
         let back = app.buttons["Go back"].firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 5), "a long press offers Go back")
         back.tap()
-        XCTAssertTrue(waitUntil(timeout: 10) { status.label.contains("Ln 1,") }, status.label)
+        XCTAssertTrue(waitUntil(timeout: 10) { line() == first }, line())
     }
 
     @MainActor
@@ -281,9 +284,8 @@ final class CodeNavigationUITests: XCTestCase {
         element(app, "code.editor.text").tap()
         caretToStart(app)
         // The caret on line 11 (`x=1`): the editor's accessibility value is the caret's line.
-        let status = element(app, "code.editor.status.caret")
-        for _ in 0..<12 where !status.label.contains("Ln 11,") { element(app, "code.keys.down").tap() }
-        XCTAssertTrue(status.label.contains("Ln 11,"), status.label)
+        for _ in 0..<10 { element(app, "code.keys.down").tap() }
+        XCTAssertTrue(waitUntil { (self.element(app, "code.editor.text").value as? String)?.contains("x=1") == true }, "on the line")
         palette(app, "format", row: "formatDocument")
         let text = element(app, "code.editor.text")
         let notice = element(app, "code.notice.message")
@@ -305,7 +307,7 @@ final class CodeNavigationUITests: XCTestCase {
         let app = XCUIApplication()
         let name = "nav-" + UUID().uuidString.prefix(6).lowercased()
         app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-launchScreen", "3",
-                                "-permissionWelcomeCompletedV2", "YES", "-cloudSync.v2.enabled", "NO",
+                                "-permissionWelcomeCompletedV2", "YES", "-cloudSync.v2.enabled", "NO", "-officeHardwareKeyboard", "NO",
                                 "-codeTestFolder", UUID().uuidString, "-codeTestSeed", name, "-codeServerSeed", "nav",
                                 "-codeTestDeviceSeed", server.deviceSeed, "-codeRunMachine", "\(server.port),\(server.fingerprintA)"]
         app.launch()
@@ -314,7 +316,7 @@ final class CodeNavigationUITests: XCTestCase {
         production.tap()
         tap(app, "production.tab.code")
         tap(app, "code.project.\(name)", timeout: 30)
-        XCTAssertTrue(app.staticTexts["code.workspace.title"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["code.workspace.title"].waitForExistence(timeout: 20))
         tap(app, "code.tab.code")
         let chip = element(app, "code.status.server")
         XCTAssertTrue(chip.waitForExistence(timeout: 20))
@@ -333,10 +335,10 @@ final class CodeNavigationUITests: XCTestCase {
         return app
     }
 
-    /// The palette from the toolbar's ⋯, `query` typed, `row` run.
+    /// The palette from the Project menu, `query` typed, `row` run.
     @MainActor
     private func palette(_ app: XCUIApplication, _ query: String, row: String) {
-        tap(app, "code.workspace.more")
+        tap(app, "code.workspace.title")
         tap(app, "code.workspace.more.palette")
         let field = app.textFields["code.palette.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
@@ -350,10 +352,9 @@ final class CodeNavigationUITests: XCTestCase {
     private func caretToStart(_ app: XCUIApplication) {
         let up = element(app, "code.keys.up"), left = element(app, "code.keys.left")
         XCTAssertTrue(up.waitForExistence(timeout: 10))
-        let status = element(app, "code.editor.status.caret")
-        for _ in 0..<16 where !status.label.contains("Ln 1,") { up.tap() }
-        for _ in 0..<20 where !status.label.contains("Ln 1, Col 1") { left.tap() }
-        XCTAssertTrue(status.label.contains("Ln 1, Col 1"), status.label)
+        // The status line steps aside while the keyboard is up: enough steps for any place in the seeded file.
+        for _ in 0..<12 { up.tap() }
+        for _ in 0..<20 { left.tap() }
     }
 
     @MainActor

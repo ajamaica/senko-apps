@@ -33,6 +33,8 @@ final class CodeRunController {
     /// A command a card's Open in Run brought here (a command Senko ran): the tab shows it with its target, and only the
     /// tab's own Run starts it. Nil once the person picks a saved command.
     var revealed: CodeRunCommand?
+    /// The command editor's sheet: a new command, or a saved one.
+    var editing: CodeRunEditing?
     /// The last 64 KiB of the current run's output, for the tail a build-machine card reports when it ends.
     @ObservationIgnored private(set) var outputTail = Data()
     static let outputTailBytes = 64 << 10

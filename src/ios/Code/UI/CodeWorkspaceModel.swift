@@ -7,8 +7,9 @@ enum CodeCloseRequest: Equatable {
     case tab(CodeTab.ID)
 }
 
-/// The phone's workspace tabs, in the tab bar's order. On wide windows Files and Senko have panes of their own and
-/// the middle column shows Code, Git or Run (`CodeLayout.middle`).
+/// The workspace's modes (Files, Code, Git, Run), in the tool strip's order. `senko` is no mode: Senko's panel is
+/// `CodeWorkspaceModel.senkoOpen`, and the case is what older states saved and the wide middle column's Senko tab. On wide
+/// windows Files and Senko have panes of their own and the middle column shows Code, Git or Run (`CodeLayout.middle`).
 enum CodePhoneTab: String, CaseIterable {
     case files, code, senko, git, run
 }
@@ -37,8 +38,31 @@ final class CodeWorkspaceModel {
     var activeTab: CodeTab.ID? { tabSet.active }
     /// The Files tree (the phone's Files tab).
     let tree = CodeFileTreeModel()
-    /// The phone tab shown (kept with the project's state); a project opens on Senko.
-    var phoneTab: CodePhoneTab = .senko
+    /// The project's name now: a rename in the Project menu shows at once.
+    var title: String
+    /// The mode shown, or under Senko's panel; never `.senko` (kept with the project's state). `choose` changes it.
+    private(set) var phoneTab: CodePhoneTab = .code
+    /// Senko's panel is open: over the mode on phones, and the middle column's Senko tab where wide has no room for its
+    /// column (kept with the project's state). A new project opens on it.
+    var senkoOpen = true
+    /// A mode was chosen (`CodeCommands` leaves the phone's Search for it).
+    @ObservationIgnored var onChoose: () -> Void = {}
+    /// Senko's chat is running a message (the Ask button's ring while the panel is away).
+    private(set) var askWorking = false
+    @ObservationIgnored private var askWatch: EditorAskWatch?
+    /// Delete or Remove from recents, chosen in the Project menu and done once the project is let go (`finishLeaving`).
+    var removal: CodeRemoval?
+    /// Counts the names the Project menu's field couldn't give: it shows the real one again.
+    var renamesRefused = 0
+    /// The Project menu gave the project a name, which its folder takes once it is let go (`finishLeaving`).
+    var renamed = false
+    /// The project's folder on this device, once it is open.
+    private(set) var root: URL?
+    /// How many files the project has, for the Project menu's Info (`countFiles`); nil until counted.
+    var fileCount: Int?
+    @ObservationIgnored var countingFiles = false
+    /// New file, New folder, Rename, Move and Delete, as Files asks about them.
+    let filePrompts = CodeFilePrompts()
     /// Wide pane widths and Files hidden (kept with the project's state).
     var panes = CodePanes()
     /// The layout the window has now (`CodeWorkspaceView` sets it); not kept.
@@ -134,9 +158,29 @@ final class CodeWorkspaceModel {
     var active: CodeTab? { activeTab.flatMap { id in tabs.first { $0.id == id } } }
     /// False for a binary file (an empty state instead) and with no file open.
     var showsEditor: Bool { !peekShown && (active.map { $0.kind != .binary } ?? false) }
-    /// The editor pane is on screen: always on wide while the middle column shows Code, on the phone on the Code tab.
+    /// The editor pane is on screen: always on wide while the middle column shows Code, on the phone in the Code mode with
+    /// Senko's panel closed.
     var editorOnScreen: Bool {
-        layout == .wide ? CodeLayout.middle(for: phoneTab, senkoInMiddle: senkoInMiddle) == .code : phoneTab == .code
+        layout == .wide ? middleTab(senkoInMiddle: senkoInMiddle) == .code : phoneTab == .code && !senkoOpen
+    }
+
+    /// Senko's panel is on screen: on wide its column always is, where it fits.
+    var senkoOnScreen: Bool { senkoOpen || (layout == .wide && !senkoInMiddle) }
+
+    /// What the wide middle column shows.
+    func middleTab(senkoInMiddle: Bool) -> CodePhoneTab {
+        CodeLayout.middle(for: senkoInMiddle && senkoOpen ? .senko : phoneTab, senkoInMiddle: senkoInMiddle)
+    }
+
+    /// Shows `mode`, which closes Senko's panel. `.senko` (the wide middle column's tab) opens it instead.
+    func choose(_ mode: CodePhoneTab) {
+        if mode == .senko {
+            senkoOpen = true
+        } else {
+            phoneTab = mode
+            senkoOpen = false
+        }
+        onChoose()
     }
 
     @ObservationIgnored private(set) var session: CodeSession?
@@ -201,6 +245,7 @@ final class CodeWorkspaceModel {
     init(project: CodeRecent, coordinator: CodeCoordinator = .shared, autosaveDelay: Duration = .seconds(2),
          stateDelay: Duration = .milliseconds(500)) {
         self.project = project
+        title = project.title
         self.coordinator = coordinator
         autosave = CodeAutosave(delay: autosaveDelay) { [weak self] in try await self?.saveDirty() }
         saver = CodeStateSaver(delay: stateDelay) { [weak self] in self?.snapshot() ?? CodeProjectState() } write: {
@@ -225,6 +270,7 @@ final class CodeWorkspaceModel {
             held = true
             guard !closed else { return await release() }
             self.session = session
+            root = await coordinator.root(project.id)
             await attachSenko(session)
             guard !closed else { return }
             if CodeFeature.isEnabled {
@@ -294,8 +340,9 @@ final class CodeWorkspaceModel {
             }
             await offerRecoveries()
             phoneTab = CodeStateSaver.phoneTab(state)
+            senkoOpen = CodeStateSaver.senkoOpen(state)
             // A chat-list row asked for this project: it opens on Senko.
-            if let tab = CodeEditorDocuments.takeStartTab(project.id) { phoneTab = tab }
+            if CodeEditorDocuments.takeStartTab(project.id) != nil { senkoOpen = true }
             panes = CodeStateSaver.panes(state)
             #if DEBUG
             await loadPausedForTests?()
@@ -339,6 +386,7 @@ final class CodeWorkspaceModel {
         unsaved = nil
         switch choice {
         case .cancel:
+            removal = nil
             return false
         case .saveMine:
             guard let session else { return false }
@@ -347,7 +395,10 @@ final class CodeWorkspaceModel {
                 _ = await save(id, session: session, force: true)
             }
             // A save that failed again keeps everything open, with its banner.
-            if tabs.contains(where: { $0.dirty && covers(request, $0) }) { return false }
+            if tabs.contains(where: { $0.dirty && covers(request, $0) }) {
+                removal = nil
+                return false
+            }
         case .discard:
             // Only the edits the dialog was about: another tab's recovered edits still wait for their own answer.
             for tab in tabs where tab.dirty && covers(request, tab) && tab.notice != .recovered { removeRecovery(tab.path) }
@@ -364,6 +415,7 @@ final class CodeWorkspaceModel {
     func unsavedDismissed() {
         guard unsaved != nil else { return }
         unsaved = nil
+        removal = nil
     }
 
     func covers(_ request: CodeCloseRequest, _ tab: CodeTab) -> Bool {
@@ -394,6 +446,8 @@ final class CodeWorkspaceModel {
         diagnosticsTask?.cancel()
         // A peek's text goes with the project; nothing of it is kept.
         closeIntelligence()
+        askWatch = nil
+        askWorking = false
         // The chat lets go first: a running turn ends as a Stop before the buffers close.
         senkoOpening?.cancel()
         senko?.workspaceClosed()
@@ -412,13 +466,14 @@ final class CodeWorkspaceModel {
         await release()
     }
 
-    /// Makes the project's host and attaches its chat at once (not when the Senko tab first shows), so Senko works
+    /// Makes the project's host and attaches its chat at once (not when the panel first shows), so Senko works
     /// while another tab is on screen. One host per project: one workspace per project (`CodeLiveWorkspaces`).
     func attachSenko(_ session: CodeSession) async {
         guard CodeFeature.isEnabled, senko == nil, let root = await coordinator.root(project.id), !closed else { return }
         let host = CodeEditorHost(project: CodeProject(recent: project, hostRoot: root), session: session, workspace: self,
                                   loadVM: senkoLoadVM, cardsFolder: coordinator.appDataFolder(project.id))
         senko = host
+        askWatch = EditorAskWatch(session: host.chat, working: { [weak self] in self?.askWorking = $0 }, closed: {})
         senkoOpening = Task { await host.chat.open() }
     }
 
@@ -746,10 +801,10 @@ final class CodeWorkspaceModel {
 
     var activeIndex: Int? { activeTab.flatMap { id in tabs.firstIndex { $0.id == id } } }
 
-    /// Brings the Senko chat into view: the phone's Senko tab, or the middle column's Senko tab when the wide layout has
-    /// no room for its column (where the column shows, it already is in view).
+    /// Brings the Senko chat into view: the phone's panel, or the middle column's Senko tab when the wide layout has no
+    /// room for its column (where the column shows, it already is in view).
     func showSenko() {
-        if layout == .phone || senkoInMiddle { phoneTab = .senko }
+        if layout == .phone || senkoInMiddle { senkoOpen = true }
     }
 
     /// The lines Senko's waiting changes to the active file would change (0-based), outlined in the editor. Runs on every
@@ -786,7 +841,7 @@ final class CodeWorkspaceModel {
 
     /// Brings the editor into view (a card's Open in Code); with `focus`, it takes the keyboard too (Edit).
     func showCode(focus: Bool = false) {
-        if layout == .phone || senkoInMiddle { phoneTab = .code }
+        if layout == .phone || senkoInMiddle { choose(.code) }
         guard focus else { return }
         if let view { _ = view.becomeFirstResponder() } else { focusOnConnect = true }
     }

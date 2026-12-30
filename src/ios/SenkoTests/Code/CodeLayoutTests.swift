@@ -212,7 +212,7 @@ final class CodeLayoutTests: XCTestCase {
         model.activate(second.id)
         try await waitUntil { model.layout == .wide }
         // A project opens on Senko: show the editor (the middle column's Code).
-        model.phoneTab = .code
+        model.choose(.code)
         XCTAssertTrue(model.editorOnScreen, "wide shows the editor beside Files and Senko")
         try await waitUntil { Self.find(CodeTextView.self, in: window) != nil }
         let wideText = try XCTUnwrap(Self.find(CodeTextView.self, in: window))
@@ -232,8 +232,8 @@ final class CodeLayoutTests: XCTestCase {
         let line = try XCTUnwrap(session.lines(buffer: buffer, first: 0, count: 1).lines.first?.text)
         XCTAssertEqual(line, "let b = 2 + 1", "the composition never reached the engine")
 
-        // The phone shows the same tab on its Code tab; the flush puts the typed text on disk, and the state is saved.
-        model.phoneTab = .code
+        // The phone shows the same file in its Code mode; the flush puts the typed text on disk, and the state is saved.
+        model.choose(.code)
         try await waitUntil { Self.find(CodeTextView.self, in: window)?.window != nil }
         await model.scenePhaseChanged(.background)
         XCTAssertEqual(try disk("b.swift"), "let b = 2 + 1\n")
@@ -272,6 +272,7 @@ final class CodeLayoutTests: XCTestCase {
         XCTAssertEqual(model.tabs.first { $0.path == "b.swift" }?.selections, [CodeSel(caret: CodePos(line: 0, col: 1))])
         XCTAssertEqual(model.panes, CodePanes(files: 300, senko: 400, filesHidden: true))
         XCTAssertEqual(model.phoneTab, .git)
+        XCTAssertFalse(model.senkoOpen)
         XCTAssertEqual(model.tree.expanded, ["src"])
         let a = try XCTUnwrap(model.tabs.first { $0.path == "a.swift" })
         let b = try XCTUnwrap(model.tabs.first { $0.path == "b.swift" })
@@ -280,7 +281,7 @@ final class CodeLayoutTests: XCTestCase {
         // Changes are saved on their own (debounced), and a further restart has them.
         model.dismissRestoreNotice()
         model.panes.files = 320
-        model.phoneTab = .files
+        model.choose(.files)
         model.activate(b.id)
         try await waitUntil { self.store.state(for: recent.id).phoneTab == "files" }
         await model.close()
@@ -299,44 +300,11 @@ final class CodeLayoutTests: XCTestCase {
                                      activeTab: 0, phoneTab: "code")
         try store.saveState(state, for: recent.id)
         let model = CodeWorkspaceModel(project: recent, coordinator: coordinator, stateDelay: .milliseconds(10))
-        model.phoneTab = .files
+        model.choose(.files)
         await model.scenePhaseChanged(.background)
         await model.close()
         await model.load()
         XCTAssertEqual(store.state(for: recent.id), state)
-    }
-
-    func testSideRailCarriesCloseAndActions() async throws {
-        // The bar's actions per layout, with and without iPhone Duo's side rail.
-        XCTAssertEqual(CodeChrome.actions(mode: .phone, sideRail: false),
-                       CodeChrome.Placement(leading: [.close], trailing: [.quickOpen, .more], rail: []))
-        XCTAssertEqual(CodeChrome.actions(mode: .phone, sideRail: true),
-                       CodeChrome.Placement(leading: [], trailing: [], rail: [.close, .quickOpen, .more]))
-        XCTAssertEqual(CodeChrome.actions(mode: .wide, sideRail: false),
-                       CodeChrome.Placement(leading: [.close], trailing: [.quickOpen, .search, .more], rail: []))
-        XCTAssertEqual(CodeChrome.actions(mode: .wide, sideRail: true),
-                       CodeChrome.Placement(leading: [], trailing: [.search], rail: [.close, .quickOpen, .more]))
-        XCTAssertEqual(CodeChrome.Action.allCases.map(\.accessibilityID),
-                       ["code.workspace.close", "code.workspace.quickOpen", "code.workspace.search", "code.workspace.more"])
-
-        // The real screen on this simulator (the folded Duo, which has the rail): ✕, Go to file and ⋯ are in the rail,
-        // right of the safe area, not in the bar.
-        let (coordinator, recent) = try await project(["a.swift": "a\n"])
-        let model = CodeWorkspaceModel(project: recent, coordinator: coordinator)
-        let window = try hosted(model)
-        try await waitUntil { !model.loading }
-        guard WindowMetrics.hasSideRail(window) else { throw XCTSkip("this simulator has no side rail") }
-        let railX = window.bounds.width - window.safeAreaInsets.right
-        try await waitUntil {
-            let found = Self.elements(window)
-            return ["code.workspace.close", "code.workspace.quickOpen", "code.workspace.more"].allSatisfy { id in
-                found.contains { $0.id == id && $0.frame.midX >= railX }
-            }
-        }
-        let found = Self.elements(window)
-        for id in ["code.workspace.close", "code.workspace.quickOpen", "code.workspace.more"] {
-            XCTAssertFalse(found.contains { $0.id == id && $0.frame.midX < railX }, "\(id) isn't also in the bar")
-        }
     }
 
     func testGitHeadNamesTheBranch() async throws {
@@ -481,8 +449,8 @@ final class CodeLayoutTests: XCTestCase {
         let window = try hosted(model, size: size)
         try await waitUntil { !model.loading && model.layout == .wide }
         let fold = try XCTUnwrap(CodeLayout.fold(posture: .partiallyOpen, size: size))
-        let needed: Set<String> = ["code.workspace.title", "code.workspace.close", "code.workspace.more", "code.workspace.restoreNotice",
-                                   "code.files.collapse", "code.pane.code"]
+        let needed: Set<String> = ["code.workspace.title", "code.workspace.close", "code.workspace.ask", "code.workspace.restoreNotice",
+                                   "code.workspace.quickOpen", "code.files.collapse", "code.pane.code"]
         let end = Date().addingTimeInterval(10)
         while !Set(Self.elements(window).map(\.id)).isSuperset(of: needed), Date() < end { try await Task.sleep(for: .milliseconds(100)) }
         let found = Self.elements(window).filter { $0.id.hasPrefix("code.") && $0.frame.width > 0 }
@@ -512,7 +480,7 @@ final class CodeLayoutTests: XCTestCase {
         window.makeKeyAndVisible()
         try await waitUntil { !model.loading }
         await model.open("a.swift")
-        model.phoneTab = .code
+        model.choose(.code)
         try await waitUntil { Self.find(CodeTextView.self, in: window) != nil }
         let text = try XCTUnwrap(Self.find(CodeTextView.self, in: window))
         text.selectedTextRange = text.textRange(from: CodeTextPosition(line: 0, col: 9), to: CodeTextPosition(line: 0, col: 9))
@@ -521,7 +489,7 @@ final class CodeLayoutTests: XCTestCase {
         XCTAssertEqual(session.holders, 1, "the workspace holds the project")
 
         // Run › Open Terminal: the Terminal covers the workspace.
-        model.phoneTab = .run
+        model.choose(.run)
         let end = Date().addingTimeInterval(10)
         while Self.elements(window).first(where: { $0.id == "code.run.openTerminal" }) == nil, Date() < end {
             try await Task.sleep(for: .milliseconds(100))
@@ -598,7 +566,7 @@ final class CodeLayoutTests: XCTestCase {
     }
 
     /// Review round 2, item 2: on a book fold with an accessibility text size (phone layout before the fold), the bar's
-    /// Go to file and ⋯ keep their full size and stay off the fold.
+    /// title and ✕ and the tab strip's Go to file keep their full size and stay off the fold.
     func testPhoneOnBookKeepsBarActionsWhole() async throws {
         UserDefaults.standard.set("partiallyOpen", forKey: "debug.hingePosture")
         addTeardownBlock { UserDefaults.standard.removeObject(forKey: "debug.hingePosture") }
@@ -607,14 +575,15 @@ final class CodeLayoutTests: XCTestCase {
         let size = CGSize(width: 669, height: 951)
         let window = try hosted(model, size: size, typeSize: .accessibility5)
         try await waitUntil { !model.loading }
+        model.choose(.code)
         let fold = try XCTUnwrap(CodeLayout.fold(posture: .partiallyOpen, size: size))
-        let ids = ["code.workspace.quickOpen", "code.workspace.more", "code.workspace.close"]
+        let ids = ["code.workspace.quickOpen", "code.workspace.title", "code.workspace.close"]
         let end = Date().addingTimeInterval(10)
         while !Set(Self.elements(window).map(\.id)).isSuperset(of: ids), Date() < end { try await Task.sleep(for: .milliseconds(100)) }
         XCTAssertEqual(model.layout, .phone)
-        // It really runs on a book fold: the phone layout (its tab bar) keeps to the side before it.
-        let tabBar = try XCTUnwrap(Self.elements(window).first { $0.id == "code.tab.run" }?.frame, "the tab bar")
-        XCTAssertLessThanOrEqual(tabBar.maxX, fold.rect.minX + 0.5, "the phone layout ends at the fold: \(tabBar)")
+        // It really runs on a book fold: the phone layout (its tool strip) keeps to the side before it.
+        let strip = try XCTUnwrap(Self.elements(window).first { $0.id == "code.tabs.modes" }?.frame, "the tool strip")
+        XCTAssertLessThanOrEqual(strip.maxX, fold.rect.minX + 0.5, "the phone layout ends at the fold: \(strip)")
         for id in ids {
             let frame = try XCTUnwrap(Self.elements(window).first { $0.id == id }?.frame, id)
             XCTAssertGreaterThanOrEqual(frame.width, 44, "\(id) keeps its size: \(frame)")
@@ -640,10 +609,10 @@ final class CodeLayoutTests: XCTestCase {
         try await waitUntil { !model.loading && model.layout == .wide }
         XCTAssertFalse(model.senkoInMiddle)
         let wanted: Set<String> = ["code.pane.divider.files", "code.pane.divider.senko", "code.pane.code", "code.senko.panel",
-                                   "code.files.collapse", "code.workspace.search"]
+                                   "code.files.collapse", "code.workspace.quickOpen"]
         let end = Date().addingTimeInterval(10)
         while !Set(Self.elements(window).map(\.id)).isSuperset(of: wanted), Date() < end { try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertEqual(wanted.subtracting(Self.elements(window).map(\.id)), [], "three panes, both dividers, Search in the bar")
+        XCTAssertEqual(wanted.subtracting(Self.elements(window).map(\.id)), [], "three panes, both dividers, Go to file beside the tabs")
         // The Files divider resizes (VoiceOver's adjust, 20 pt a step) and the width is kept with the project.
         let divider = try XCTUnwrap(Self.elements(window).first { $0.id == "code.pane.divider.files" }?.object)
         divider.accessibilityIncrement()

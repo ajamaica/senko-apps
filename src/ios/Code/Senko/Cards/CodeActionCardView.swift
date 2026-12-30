@@ -48,7 +48,8 @@ struct CodeActionCardView: View {
             }
             details
                 .background {
-                    if live { CodeScreenProbe(report: { host.approvalCommand(readKey, at: $0) }) }
+                    // A new one per version, so what it measured of the last version never counts for this one.
+                    if live { CodeScreenProbe(report: { host.approvalCommand(readKey, at: $0) }).id(readKey) }
                 }
             if let note = card.note {
                 Label { Text(verbatim: note) } icon: { Image(systemName: "info.circle") }
@@ -70,7 +71,7 @@ struct CodeActionCardView: View {
         }
         .background {
             if live {
-                CodeScreenProbe(reveal: !host.approvalScreen.revealed.contains(readKey), report: { _ in },
+                CodeScreenProbe(card: true, reveal: !host.approvalScreen.revealed.contains(readKey), report: { _ in },
                                 revealed: { _ = host.approvalScreen.revealed.insert(readKey) })
             }
         }

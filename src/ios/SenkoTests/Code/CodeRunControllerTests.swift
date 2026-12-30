@@ -229,7 +229,7 @@ final class CodeRunControllerTests: XCTestCase {
         let (model, run) = try await controller(recent)
         run.start(CodeRunCommand(label: "t", command: "trap '' INT; echo armed; sleep 60", target: .device), on: .device)
         try await waitUntil("the command runs") { self.transcript(run).contains("armed") }
-        model.phoneTab = .code
+        model.choose(.code)
         try await Task.sleep(for: .milliseconds(300))
         XCTAssertEqual(run.state, .running, "another tab keeps the run going")
         let closing = Date()
