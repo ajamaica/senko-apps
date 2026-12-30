@@ -699,7 +699,9 @@ private struct EditorChatPanelBody: View {
             if showsEmptyState, let emptyState {
                 emptyState
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(SenkoColor.paper)
+                    // Its own box only: under Duo's side rail the paper would take the touches of the buttons there, clipped
+                    // from sight or not.
+                    .background(SenkoColor.paper, ignoresSafeAreaEdges: [])
             }
         }
         .frame(maxHeight: .infinity)

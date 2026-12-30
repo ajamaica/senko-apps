@@ -351,6 +351,14 @@ final class CodeShellTests: XCTestCase {
             if let last { XCTAssertGreaterThanOrEqual(place.minY, last.maxY - 0.5, "\(id) is under the one before") }
             last = place
         }
+        // And they take their touches: a scroll view that touches the safe area's edge runs on under the rail, unseen.
+        try await wait(for: "code.senko.empty", in: window)
+        for id in circles {
+            let place = try frame(id, in: window)
+            var hit = window.hitTest(CGPoint(x: place.midX, y: place.midY), with: nil)
+            while let view = hit, !(view is UIScrollView) { hit = view.superview }
+            XCTAssertNil(hit, "\(id) is under a scroll view")
+        }
         let panel = try frame("code.senko.panel", in: window), strip = try frame("code.tab.files", in: window)
         XCTAssertLessThanOrEqual(panel.maxY, strip.minY + 0.5, "the strip stays under the panel")
         let edge = Self.folded.width - UIEdgeInsets.duoFolded.right

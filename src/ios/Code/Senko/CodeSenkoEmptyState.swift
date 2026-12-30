@@ -55,6 +55,9 @@ struct CodeSenkoEmptyState: View {
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .center)
             }
         }
-        .background(SenkoColor.paper)
+        // Under Duo's side rail a scroll view that touches the safe area's edge, and paper that ignores it, would take the
+        // touches of the workspace's ✕ and Undo. A line's width of room keeps the one beside the rail, as the Files list.
+        .padding(.horizontal, SenkoBorder.regular)
+        .background(SenkoColor.paper, ignoresSafeAreaEdges: [])
     }
 }

@@ -38,7 +38,10 @@ final class CodeUITests: XCTestCase {
         // The workspace stub shows the project; ✕ returns to the library, which lists it.
         XCTAssertTrue(app.buttons["code.workspace.title"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["code.workspace.title"].label.contains("demo"))
+        // The new project shows Senko's empty panel, whose paper must leave the rail's ✕ its touches.
+        XCTAssertTrue(element(app, "code.senko.empty").waitForExistence(timeout: 10))
         tap(app, "code.workspace.close")
+        XCTAssertTrue(element(app, "code.workspace.close").waitForNonExistence(timeout: 10), "✕ closes the project")
         XCTAssertTrue(element(app, "code.project.demo").waitForExistence(timeout: 10))
 
         // Rename from the row's menu.
