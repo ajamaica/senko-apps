@@ -73,10 +73,14 @@ extension CodeCommands {
     /// Ask Senko: opens the panel, or puts it away over the mode it was opened on. On wide it shows and hides the column.
     func toggleSenko() { model.senkoOpen.toggle() }
 
-    /// Senko's column stops fitting, so its panel is about to cover the stage. What is being typed in stays in front: over an
-    /// editor with the keyboard the panel closes instead, and its chat goes on as after Minimize.
+    /// Senko's column stops fitting, so its panel is about to cover the stage. What is being typed in there stays in front: the
+    /// panel closes instead, and its chat goes on as after Minimize. Told by the field, not by where it is: a window that just
+    /// became narrow has its parts out of place.
     func keepTypingInFront() {
-        if view?.isFirstResponder == true { model.senkoOpen = false }
+        guard let input = keyHost?.window?.codeFirstResponder as? UIView, input is UITextInput else { return }
+        let id = input.accessibilityIdentifier ?? ""
+        // The editor, its find bar, Git's commit form, or a sheet of Git's or Run's, which would go with its mode.
+        if input === view || id.hasPrefix("code.find.") || id.hasPrefix("code.git.") || modeAsks { model.senkoOpen = false }
     }
 
     /// The approval banner: Senko's panel, at the request that waits.

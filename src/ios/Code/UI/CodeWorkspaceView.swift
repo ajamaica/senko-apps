@@ -42,6 +42,8 @@ struct CodeWorkspaceView: View {
     /// Where the shell starts and how wide it is, in window coordinates. Measured, not read from a `GeometryReader` around the
     /// shell: on the Duo one kept its content as it was, and Senko's panel never came or never went.
     @State private var shellSpan = CGRect.zero
+    /// The same as last measured, which `shellSpan` takes while the scene is active (`takeSpan`).
+    @State private var measuredSpan = CGRect.zero
     @State private var terminal = false
 
     /// A workspace over `model`. Its owner closes the model when the workspace goes for good (the library's
@@ -295,7 +297,10 @@ struct CodeWorkspaceView: View {
         .onGeometryChange(for: CGRect.self) { proxy in
             let frame = proxy.frame(in: .global)
             return CGRect(x: frame.minX, y: 0, width: frame.width, height: 0)
-        } action: { shellSpan = $0 }
+        } action: {
+            measuredSpan = $0
+            takeSpan()
+        }
         .onChange(of: senkoInMiddle, initial: true) { _, inMiddle in
             guard model.senkoInMiddle != inMiddle else { return }
             if inMiddle { commands.keepTypingInFront() }
@@ -343,9 +348,17 @@ struct CodeWorkspaceView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             if sizeGate.settle() { windowSize = sizeGate.applied }
+            takeSpan()
             // A posture or text size that changed while away applies now.
             applyLayout()
         }
+    }
+
+    /// Takes the shell's measured span, never one from while the scene isn't active (the background snapshot's): that would
+    /// close Senko over the editor. `settleSize` asks again on the return.
+    private func takeSpan() {
+        guard CodeWindowSizeGate.isActive(windowRef.window?.windowScene?.activationState), shellSpan != measuredSpan else { return }
+        shellSpan = measuredSpan
     }
 
     /// Takes the layout the window calls for, from the sizes `sizeGate` let through (never the Duo's background

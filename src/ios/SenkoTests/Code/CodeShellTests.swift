@@ -424,6 +424,96 @@ final class CodeShellTests: XCTestCase {
         }
     }
 
+    /// The find bar and Git's commit form are typed in too: Files takes the column's room, and they stay in front.
+    func testAFieldOfTheStageStaysInFrontWhenTheColumnStopsFitting() async throws {
+        let recent = try await fx.project("Fields", ["a.swift": "a\n"])
+        try CodeGitFixtures.initRepository(at: fx.root(recent))
+        let (model, _) = try await fx.workspace(recent, open: ["a.swift"])
+        model.choose(.code)
+        model.panes.filesHidden = true
+        let window = try await wide(model, width: 834)
+        let commands = try XCTUnwrap(editor(in: window)?.commandHost)
+        await model.git?.refresh()
+        await model.git?.stageAll()
+        for (mode, id) in [(CodePhoneTab.code, "code.find.query"), (.git, "code.git.commitMessage")] {
+            model.panes.filesHidden = true
+            model.choose(mode)
+            model.senkoOpen = true
+            if mode == .code { commands.run(.find) }
+            func field() -> UIView? {
+                hosting.elements(in: window).lazy.compactMap { $0 as? UIView }.first { $0.accessibilityIdentifier == id && $0 is UITextInput }
+            }
+            try await wait(for: "code.senko.field", in: window)
+            try await wait(id, { hosting.settle(window, turns: 1); return field() != nil })
+            try await rest(window)
+            XCTAssertFalse(model.senkoCoversStage, "Senko has a column")
+            let typed = try XCTUnwrap(field())
+            XCTAssertTrue(typed.isFirstResponder || typed.becomeFirstResponder(), id)
+            try tap("code.tab.files", in: window)
+            try await wait(for: "code.files.tree", in: window)
+            try await rest(window)
+            XCTAssertFalse(model.senkoOpen, id)
+            XCTAssertTrue(typed.isFirstResponder, id)
+        }
+    }
+
+    /// Going to the background, a window may be laid out at another size for its picture. What it does to the panes there is
+    /// nothing the person did: Senko's column is as it was on the return. A size that stays applies then.
+    func testABackgroundSizeLeavesSenkoOpen() async throws {
+        let method = try XCTUnwrap(class_getInstanceMethod(UIScene.self, #selector(getter: UIScene.activationState)))
+        let original = method_getImplementation(method)
+        var state = UIScene.ActivationState.foregroundActive
+        let getter: @convention(block) (AnyObject) -> Int = { _ in state.rawValue }
+        let replacement = imp_implementationWithBlock(getter)
+        method_setImplementation(method, replacement)
+        defer { method_setImplementation(method, original); imp_removeBlock(replacement) }
+
+        let (model, _) = try await fx.workspace(try await fx.project("Away", ["a.swift": "a\n"]), open: ["a.swift"])
+        model.choose(.code)
+        model.senkoOpen = true
+        let scene = Phase()
+        let window = hosting.host(Phased(scene: scene, content: CodeWorkspaceView(model: model, sideRailOverride: false) {}),
+                                  width: 1194, height: 1194, insets: .zero)
+        try await wait("wide") { hosting.settle(window, turns: 1); return model.layout == .wide && editor(in: window) != nil }
+        try await wait(for: "code.senko.panel", in: window)
+        try await rest(window)
+        let text = try XCTUnwrap(editor(in: window)), column = try frame("code.senko.panel", in: window)
+        XCTAssertTrue(text.becomeFirstResponder())
+        func show(_ width: CGFloat, _ now: UIScene.ActivationState) async throws {
+            state = now
+            window.frame = CGRect(x: 0, y: 0, width: width, height: 1194)
+            scene.phase = now == .foregroundActive ? .active : .inactive
+            try await rest(window)
+        }
+
+        try await show(834, .background)
+        XCTAssertTrue(model.senkoOpen, "no one closed it")
+        XCTAssertFalse(model.senkoCoversStage)
+        XCTAssertTrue(text.isFirstResponder)
+        try await show(1194, .foregroundActive)
+        try await rest(window)
+        XCTAssertTrue(model.senkoOpen)
+        // It ends at the editor's keyboard now, so only its place across the window is the same.
+        let back = try frame("code.senko.panel", in: window)
+        XCTAssertEqual(back.minX, column.minX, accuracy: 0.5, "its column is back")
+        XCTAssertEqual(back.width, column.width, accuracy: 0.5)
+
+        // The window really is narrower on the return: what is being typed in stays in front.
+        try await show(834, .background)
+        XCTAssertTrue(model.senkoOpen)
+        try await show(834, .foregroundActive)
+        try await wait("the size applies") { hosting.settle(window, turns: 1); return !model.senkoOpen }
+        XCTAssertTrue(text.isFirstResponder)
+    }
+
+    @Observable final class Phase { var phase = ScenePhase.active }
+
+    private struct Phased<Content: View>: View {
+        let scene: Phase
+        let content: Content
+        var body: some View { content.environment(\.scenePhase, scene.phase) }
+    }
+
     /// Senko's panel goes with its field's keyboard, from its column or from over the stage: the workspace has the keys again
     /// (⌘S, ⌘P).
     func testHidingSenkoGivesTheKeysBack() async throws {

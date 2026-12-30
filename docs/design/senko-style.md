@@ -2057,7 +2057,7 @@ The button is in the bar or the rail in all three apps. What it opens depends on
 | App | Phones and Duo folded | Wide |
 | --- | --- | --- |
 | Photos, Videos | A sheet over the tool area; the strip steps aside under it and keeps its room, so the stage does not resize. | A column beside the editor. |
-| Code | The panel fills the stage, stage bar and context bar. The strip stays, with no mode selected; tapping a mode closes the panel and shows that mode. | The inspector column. The button shows and hides it, and choosing a mode leaves it open. When the column does not fit beside a 360 editor (the unfolded Duo held upright, a narrow iPad window), the panel fills the stage as on phones and choosing a mode closes it. If it stops fitting while the editor has the keyboard (a fold, Files or Search opening), the panel closes instead, so what is being typed in stays in front; its chat goes on as after Minimize. |
+| Code | The panel fills the stage, stage bar and context bar. The strip stays, with no mode selected; tapping a mode closes the panel and shows that mode. | The inspector column. The button shows and hides it, and choosing a mode leaves it open. When the column does not fit beside a 360 editor (the unfolded Duo held upright, a narrow iPad window), the panel fills the stage as on phones and choosing a mode closes it. If it stops fitting while the editor or another field of the stage has the keyboard (a fold, Files or Search opening), the panel closes instead, so what is being typed in stays in front; its chat goes on as after Minimize. |
 
 - Code has no Senko mode. A new project opens with the panel open, and a reopened project comes back as it was left
   (panel open or not, and its mode).
