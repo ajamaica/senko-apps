@@ -150,7 +150,9 @@ final class ImagesEditorModel: Identifiable {
     @ObservationIgnored var autosaveSleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     @ObservationIgnored private var autosaveTask: Task<Void, Never>?
     /// Closed or deleted: nothing is left to save.
-    @ObservationIgnored private var ended = false
+    @ObservationIgnored private var ended = false {
+        didSet { if ended { exported.forEach { $0.remove() }; exported = [] } }
+    }
     /// A canvas gesture (stroke, selection, path or transform drag) is in progress. An autosave never starts
     /// then: its busy period would cancel the gesture and drop the stroke.
     @ObservationIgnored private(set) var gestureActive = false
@@ -193,6 +195,16 @@ final class ImagesEditorModel: Identifiable {
     /// The Ask Senko host holding the image now (`holdForAsk(_:)`): only it may step or let go, so a host whose message
     /// ends late can never act on a newer holder's image.
     @ObservationIgnored private var askHolder: ObjectIdentifier?
+    /// Finished exports, each until its share sheet has gone: one after the other. What was never offered goes with the editor.
+    private var exported: [ImagesExportFile] = [] { didSet { stayedToShare = false } }
+    /// The finished export waiting to be shared, or being shared.
+    var sharing: ImagesExportFile? { exported.first }
+    /// `leave` kept the image open for `sharing` once: the next one closes.
+    @ObservationIgnored private var stayedToShare = false
+    /// How many exports were asked for and aren't over: one may still wait for other work (ImagesShell.swift).
+    @ObservationIgnored var exports = 0
+    /// Close was tapped: a second tap waits for the first.
+    @ObservationIgnored private var leaving = false
     /// `close()` is running: no Ask Senko host may take the image now (it waits for a host's squash instead).
     private(set) var closing = false
     /// How long `close()` waits for an Ask Senko host to squash and let go of the image (tests shorten it).
@@ -443,7 +455,7 @@ final class ImagesEditorModel: Identifiable {
     /// The Pencil's double tap or squeeze. The eraser switch goes back to the tool it left; on compact layouts it is
     /// Brush's Paint/Erase, as the E key.
     func pencil(_ action: CanvasPencilAction) {
-        guard !busy else { return }
+        guard !busy, !formChangeWaits else { return }
         let brush = selectedTool == .paint || selectedTool == .erase
         switch action {
         case .eraser:
@@ -572,6 +584,41 @@ final class ImagesEditorModel: Identifiable {
             if receipt.matches(snapshot.version) { await refresh() }
             saveFailed = false
         } catch { self.error = Self.message(error); saveFailed = true }
+    }
+    /// Exports the image as `format` for the share sheet.
+    func share(_ format: String) async {
+        // What the canvas shows goes out: an open free transform and Adjust's pending values are committed first.
+        guard !busy, await prepareForExport(), !busy else { return }
+        busy = true
+        defer { finishWork() }
+        do {
+            let result = try await coordinator.export(id, format: format)
+            exported.append(try ImagesExportFile(ImagesExport(bytes: result.bytes, format: format, title: snapshot.title, warnings: result.warnings)))
+        } catch { self.error = Self.message(error) }
+    }
+    /// The share sheet of `sharing` has gone: what that export couldn't keep is said, and the next one's turn comes.
+    func shared() {
+        guard !exported.isEmpty else { return }
+        let warnings = exported.removeFirst().warnings
+        if !warnings.isEmpty { error = warnings.joined(separator: "\n") }
+    }
+    /// Close as the shell's ✕ and "Open in new window" ask for it: after the work running now and an export asked for, but
+    /// not after Ask Senko's, which `close()` stops. False: the image is still open, and `error` says why, or there is a file
+    /// to share first.
+    @discardableResult func leave() async -> Bool {
+        guard !leaving else { return false }
+        leaving = true
+        defer { leaving = false }
+        let exporting = exports > 0, end = ContinuousClock.now + idleWaitBound
+        while !askHolding, busy || exports > 0, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(50)) }
+        guard askHolding || !busy && exports == 0 else { sayStillWorking(); return false }
+        if sharing != nil, !stayedToShare {
+            stayedToShare = true
+            return false
+        }
+        // The export it waited for failed: the editor is where that is said.
+        if exporting, sharing == nil, error != nil { return false }
+        return await close()
     }
     func close() async -> Bool {
         closeCommand()
@@ -989,8 +1036,8 @@ extension ImagesEditorModel {
     func jumpHistory(to index: Int) async {
         guard let document = snapshot.document, index != document.history.count - 1,
               (0..<(document.history.count + (document.redoHistory?.count ?? 0))).contains(index) else { return }
-        // Like Redo, a jump waits while Adjust's values are pending (Undo clears them first).
-        guard !adjust.isPending else { return }
+        // Like Redo, a jump waits while Adjust's values are pending (Undo clears them first), or a command's changed settings.
+        guard !adjust.isPending, !formChangeWaits else { return }
         // A name being typed is dropped, as Undo drops it: applied after the jump it would wipe the redo steps.
         endLayerRename(commit: false)
         if cropDirty { resetCrop() }
@@ -1129,6 +1176,9 @@ extension ImagesEditorModel {
             if commandSettings === settings { settings.opened(on: snapshot.version) }
         }
     }
+    /// The open command's settings hold a change that isn't in the image, so what would leave them behind or close them waits
+    /// for their Cancel or Apply.
+    var formChangeWaits: Bool { commandSettings?.changed == true }
     /// The panel's Cancel. While Apply runs the command there is nothing to cancel any more.
     func cancelCommand() {
         guard commandSettings?.applying != true else { return }

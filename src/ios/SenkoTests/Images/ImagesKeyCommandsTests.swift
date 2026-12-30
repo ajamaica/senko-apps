@@ -37,7 +37,8 @@ final class ImagesKeyCommandsTests: XCTestCase {
     }
 
     /// A command's settings are open (after a refused Apply no field has the keys): keys that change the image do nothing,
-    /// so they can't leave the settings behind. Undo, Redo and the view's keys stay.
+    /// so they can't leave the settings behind. Undo, Redo and the tool keys stay until the settings hold a change; the view's
+    /// other keys always do.
     func testAnOpenCommandKeepsEditingKeysFromTheImage() async throws {
         let model = try await model("Open command")
         let editing: [ImagesShortcutAction] = [.deleteLayer, .duplicateLayer, .selectAll]
@@ -47,6 +48,9 @@ final class ImagesKeyCommandsTests: XCTestCase {
         XCTAssertEqual(model.shortcutOutcome(.deselect, typing: false), .run)
         model.openCommand(try XCTUnwrap(model.commands.first { $0.id == "image.canvasSize" }))
         let settings = try XCTUnwrap(model.commandSettings)
+        for action in [ImagesShortcutAction.undo, .toolPaint, .toolErase] {
+            XCTAssertEqual(model.shortcutOutcome(action, typing: false), .run, "\(action), nothing changed")
+        }
         settings.values["width"] = "1x"
         await model.applyCommand()
         XCTAssertNotNil(settings.validation)
@@ -54,10 +58,26 @@ final class ImagesKeyCommandsTests: XCTestCase {
             XCTAssertEqual(model.shortcutOutcome(action, typing: false), .swallow, "\(action)")
             XCTAssertEqual(model.shortcutOutcome(action, typing: true), .pass, "\(action) is the field's while typing")
         }
-        for action in [ImagesShortcutAction.undo, .zoomFit, .zoomIn, .swapColors, .toolPaint] {
+        for action in [ImagesShortcutAction.zoomFit, .zoomIn, .swapColors] {
             XCTAssertEqual(model.shortcutOutcome(action, typing: false), .run, "\(action)")
         }
+        let tools = ImagesShortcutAction.allCases.filter { $0.tool != nil }
+        XCTAssertEqual(tools.count, 7)
+        for action in tools { XCTAssertEqual(model.shortcutOutcome(action, typing: false), .swallow, "\(action)") }
+        // ⌘Z and the menu's Undo, as with nothing to undo.
+        let host = ImagesKeyCommandHost.HostView()
+        host.model = model
+        let version = model.snapshot.version
+        XCTAssertFalse(host.undoManager?.canUndo ?? true)
+        XCTAssertFalse(host.canPerformAction(#selector(ImagesKeyCommandHost.HostView.undo(_:)), withSender: nil))
+        for action in [ImagesShortcutAction.undo, .redo] + tools { host.perform(action) }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertTrue(model.commandSettings === settings)
+        XCTAssertEqual(model.snapshot.version, version)
+        XCTAssertFalse(settings.isStale)
         model.cancelCommand()
+        XCTAssertEqual(model.shortcutOutcome(.undo, typing: false), .run)
+        XCTAssertEqual(model.shortcutOutcome(.toolPaint, typing: false), .run)
         XCTAssertEqual(model.shortcutOutcome(.deleteLayer, typing: false), .run, "Closed: Delete clears the selection again")
     }
 

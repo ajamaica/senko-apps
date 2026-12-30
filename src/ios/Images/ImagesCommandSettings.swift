@@ -9,9 +9,15 @@ import Observation
 final class ImagesCommandSettings {
     let command: ImagesRegisteredCommand
     /// The parameters as text, by name. One that isn't here keeps the engine's default.
-    var values: [String: String] = [:] { didSet { if values != oldValue { updatePreview() } } }
+    var values: [String: String] = [:] { didSet { if values != oldValue { valuesChanged() } } }
     /// Curves' and Levels' parameters, and the channel and curve point being edited.
-    var toneParameters: [String: ImagesJSON] = [:] { didSet { if toneParameters != oldValue { updatePreview() } } }
+    var toneParameters: [String: ImagesJSON] = [:] { didSet { if toneParameters != oldValue { valuesChanged() } } }
+    /// They hold a value they didn't open with, which closing them would lose. Written only when it turns, so a keystroke or
+    /// a slider's drag redraws nothing that reads it.
+    private(set) var changed = false
+    /// What they opened with: nothing, or the layer's own adjustment.
+    @ObservationIgnored private var openedValues: [String: String] = [:]
+    @ObservationIgnored private var openedTone: [String: ImagesJSON] = [:]
     var toneChannel = ""
     var tonePoint = 0
     /// The live preview on the canvas (a staged render; no history until Apply). On at first for adjustments and filters
@@ -47,6 +53,8 @@ final class ImagesCommandSettings {
             if case .string(let text) = value { return text }
             return (try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) }
         }
+        (openedValues, openedTone) = (Self.filled(values), toneParameters)
+        changed = false
     }
 
     /// "curves" or "levels" when the command has those controls instead of a row per parameter.
@@ -95,6 +103,17 @@ final class ImagesCommandSettings {
     func stopPreview() {
         previewTask?.cancel()
         editor?.cancelCommandPreview()
+    }
+
+    /// Without the emptied fields, which are their defaults again (`parameters()` reads them so).
+    private static func filled(_ values: [String: String]) -> [String: String] {
+        values.filter { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private func valuesChanged() {
+        let now = Self.filled(values) != openedValues || toneParameters != openedTone
+        if now != changed { changed = now }
+        updatePreview()
     }
 
     /// The canvas follows 200 ms after the last change (a slider drag renders when it pauses). Preview off, a value that

@@ -36,7 +36,7 @@ struct ImagesHistoryPanel: View {
 
     var body: some View {
         EditorHistoryList(rows: model.historyRows.map(\.editorRow), idPrefix: "images.history", baseSymbol: "photo",
-                          enabled: !model.busy) { index in
+                          enabled: !model.busy && !model.formChangeWaits) { index in
             Task { await model.jumpHistory(to: index) }
         }
     }
@@ -59,7 +59,7 @@ struct ImagesHistorySheet: View {
 
     var body: some View {
         EditorHistorySheet(rows: model.historyRows.map(\.editorRow), idPrefix: "images.history", baseSymbol: "photo",
-                           enabled: !model.busy) { index in
+                           enabled: !model.busy && !model.formChangeWaits) { index in
             Task { await model.jumpHistory(to: index) }
         }
     }

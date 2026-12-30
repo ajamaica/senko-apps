@@ -14,10 +14,11 @@ extension ImagesEditorModel {
         return ImagesAdjustRules.blocked(kind: layer?.kind, locks: layer?.locks)
     }
     var adjustEligible: Bool { adjustBlocked == nil }
-    /// Redo (buttons, menu and ⌘⇧Z): the engine has a step to redo and no Adjust values are pending.
-    var canRedoNow: Bool { adjust.redoEnabled(canRedo: snapshot.canRedo) }
+    /// Redo (buttons, menu and ⌘⇧Z): the engine has a step to redo and no Adjust values are pending. Both wait for a
+    /// command's changed settings (`formChangeWaits`).
+    var canRedoNow: Bool { !formChangeWaits && adjust.redoEnabled(canRedo: snapshot.canRedo) }
     /// Undo: the engine has a step, or Adjust's pending values are there to clear.
-    var canUndoNow: Bool { snapshot.canUndo || adjust.isPending }
+    var canUndoNow: Bool { !formChangeWaits && (snapshot.canUndo || adjust.isPending) }
     /// Values pending, or their commit still in flight: an edit has to wait for them to land first.
     var adjustUnsettled: Bool { adjust.isPending || adjustCommit != nil }
 

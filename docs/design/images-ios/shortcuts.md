@@ -58,7 +58,7 @@ iOS (P3 Task 10, `Images/UI/ImagesKeyCommands.swift`, kept equal to the JSON by 
 - ⌘D is Deselect. With nothing selected it is taken and does nothing, so the menu bar's Edit › Duplicate (also ⌘D)
   never duplicates the layer behind the person's back; choose Edit › Duplicate with the pointer, or press ⌘J.
 - While a command's settings are open the editing keys are swallowed, except Undo and Redo: they would change the image
-  under the settings.
+  under the settings. Once the settings hold a changed value, Undo, Redo and the tool keys do nothing either.
 - ⌦ and ⌘ chords no key command claims arrive through `pressesBegan`; a "+" key is read as ⇧⌘=.
 
 Android (P3 Task 11, `images/ui/ImagesKeys.kt`, kept equal to the JSON by `ImagesKeysTest.keysMatchSharedCases`):

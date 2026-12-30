@@ -15,8 +15,9 @@ struct ImagesEditorView: View {
     @State private var pickingPhoto = false
     @State private var photo: PhotosPickerItem?
     @Environment(\.windowSize) private var windowSize
-    @State private var sharing: ImagesExportFile?
-    @State private var pendingWarnings: [String] = []
+    /// `model.sharing` once its share sheet can come up: one asked for while anything else is over the editor is lost.
+    @State private var offered: ImagesExportFile?
+    @State private var host = ShellHost()
     @State private var sizing = false
     @State private var deleting = false
     @State private var showingHistory = false
@@ -44,8 +45,6 @@ struct ImagesEditorView: View {
     @State private var askSheetTop: CGFloat?
     /// The shell's menu is out of the way of the editor's error.
     @State private var menuGone = false
-    /// Close was tapped: a second tap waits for the first.
-    @State private var leaving = false
 
     var body: some View {
         NavigationStack {
@@ -139,10 +138,14 @@ struct ImagesEditorView: View {
                 if cocoa.domain != NSCocoaErrorDomain || cocoa.code != NSUserCancelledError { model.error = ImagesEditorModel.message(error) }
             }
         }
-        .sheet(item: $sharing, onDismiss: {
-            if !pendingWarnings.isEmpty { model.error = pendingWarnings.joined(separator: "\n"); pendingWarnings = [] }
-        }) { file in
-            ImagesActivityView(url: file.url) { sharing = nil }
+        .background(ShellHostReader(host: host, form: .phone, afterPanel: ShellAfterPanel()))
+        .task(id: alertWanted ? nil : model.sharing?.id) {
+            guard !alertWanted, offered == nil, let file = model.sharing else { return }
+            while host.isPresenting, !Task.isCancelled { await host.waitUntilClear() }
+            if !Task.isCancelled, model.sharing?.id == file.id { offered = file }
+        }
+        .sheet(item: $offered, onDismiss: { model.shared() }) { file in
+            ImagesActivityView(url: file.url) { offered = nil }
                 .presentationDetents([.medium, .large]).ignoresSafeArea()
                 // The export was written for this sheet only; once it is gone, so is the file.
                 .onDisappear { file.remove() }
@@ -167,11 +170,14 @@ struct ImagesEditorView: View {
         }
         // A command's settings are Properties' in the wide inspector.
         .onChange(of: model.selectedCommand?.id) { _, command in if command != nil { panelTab = .properties } }
-        .alert("Images", isPresented: Binding(get: { menuGone && model.error != nil && !formSaysTheError },
+        .alert("Images", isPresented: Binding(get: { menuGone && alertWanted },
                                               set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(model.error ?? "") }
     }
+
+    /// The error is an alert's to say.
+    private var alertWanted: Bool { model.error != nil && !formSaysTheError }
 
     /// A command's settings on screen say what went wrong in place, so no alert says it again.
     private var formSaysTheError: Bool {
@@ -205,10 +211,10 @@ struct ImagesEditorView: View {
     private var debugKeyboard: CGFloat { model.textEditing || propertiesTyping ? UserDefaults.standard.double(forKey: "imagesDebugKeyboardHeight") : 0 }
     #endif
 
-    private var commands: ShellCommands { model.shellCommands(close: leave) }
+    private var commands: ShellCommands { model.shellCommands { Task { await leaveImage() } } }
 
     private var menu: ShellMenu {
-        model.shellMenu(ImagesShellActions(share: share, imageSize: { sizing = true }, history: { showingHistory = true },
+        model.shellMenu(ImagesShellActions(share: { await model.share($0) }, imageSize: { sizing = true }, history: { showingHistory = true },
                                            delete: { deleting = true }))
     }
 
@@ -301,25 +307,17 @@ struct ImagesEditorView: View {
         layout.mode != .wide && model.askOpen && askPlacement == .sheet
     }
 
-    /// Close: after the work running now (an autosave), but not after Ask Senko's, which `close()` stops.
-    private func leave() {
-        guard !leaving else { return }
-        leaving = true
-        Task {
-            defer { leaving = false }
-            if !model.askHolding { await model.waitUntilIdle() }
-            if await model.close() { onClose() }
-        }
+    /// The model's `leave`. When the image stays open to share a file or say an error, History doesn't stay over it.
+    @discardableResult private func leaveImage() async -> Bool {
+        let left = await model.leave()
+        if left { onClose() } else if model.sharing != nil || model.error != nil { showingHistory = false }
+        return left
     }
 
     private var newWindow: ShellWindow {
         ShellWindow(route: {
             .images(projectURL: await model.coordinator.projectURL(model.id))
-        }, leave: {
-            guard await model.close() else { return false }
-            onClose()
-            return true
-        })
+        }, leave: leaveImage)
     }
 
     // MARK: Ask Senko
@@ -376,7 +374,7 @@ struct ImagesEditorView: View {
 
     /// What is presented over the editor: a change may hand the keys back to the shortcut host.
     private var presentationKey: [Bool] {
-        [sharing != nil, sizing, deleting, showingHistory, pickingColor != nil, model.positioning,
+        [model.sharing != nil, sizing, deleting, showingHistory, pickingColor != nil, model.positioning,
          model.selectedCommand != nil, model.error != nil, addingImage, pickingPhoto]
     }
 
@@ -487,7 +485,7 @@ struct ImagesEditorView: View {
         if model.agentNotice {
             SenkoBanner(text: Text("Updated by Senko"), symbol: nil) {
                 Button { Task { model.agentNotice = false; await model.apply(.undo) } } label: { Label("Undo", systemImage:"arrow.uturn.backward").labelStyle(.titleAndIcon) }
-                    .frame(minHeight:44).accessibilityIdentifier("images.agentNotice.undo")
+                    .frame(minHeight:44).disabled(model.formChangeWaits).accessibilityIdentifier("images.agentNotice.undo")
                 Button { model.agentNotice = false } label: { Image(systemName:"xmark").frame(minWidth:44, minHeight:44) }
                     .accessibilityLabel("Dismiss update")
             }
@@ -760,23 +758,6 @@ struct ImagesEditorView: View {
         Button { Task { await model.apply(operation) } } label: { Label(LocalizedStringKey(title), systemImage: symbol) }
             .buttonStyle(.senkoTool)
             .accessibilityIdentifier("images.operation.\(id)")
-    }
-    /// Exports the image as `format` for the share sheet.
-    private func share(_ format: String) {
-        guard !model.busy else { return }
-        Task {
-            // Share exports what the canvas shows: an open free transform and Adjust's pending values are committed first.
-            guard await model.prepareForExport(), !model.busy else { return }
-            model.busy = true
-            defer { model.finishWork() }
-            do {
-                let result = try await model.coordinator.export(model.id, format:format)
-                let file = try ImagesExportFile(ImagesExport(bytes:result.bytes, format:format, title:model.snapshot.title, warnings:result.warnings))
-                pendingWarnings = file.warnings
-                sharing = file
-            }
-            catch { model.error = ImagesEditorModel.message(error) }
-        }
     }
 }
 
