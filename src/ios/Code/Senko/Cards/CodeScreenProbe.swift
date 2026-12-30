@@ -89,6 +89,15 @@ struct CodeScreenProbe: UIViewRepresentable {
                     list.observe(\.bounds) { scroll, _ in changed(scroll) },
                     list.observe(\.contentInset) { scroll, _ in changed(scroll) },
                 ]
+                // The row gets its measured height, and then its content its place in it, without the list moving when the
+                // whole card already shows: watch what this view is drawn in, up to the row.
+                if let row {
+                    let moved: (UIView) -> Void = { [weak self] _ in MainActor.assumeIsolated { self?.check() } }
+                    for part in sequence(first: self as UIView, next: { $0 === row ? nil : $0.superview }) {
+                        observations += [part.observe(\.frame) { part, _ in moved(part) }, part.observe(\.center) { part, _ in moved(part) },
+                                         part.observe(\.bounds) { part, _ in moved(part) }]
+                    }
+                }
             }
             DispatchQueue.main.async { [weak self] in self?.check() }
         }
@@ -110,13 +119,18 @@ struct CodeScreenProbe: UIViewRepresentable {
             send(heldByRow ? CodeOnScreen(convert(bounds, to: list), in: viewport.visibleContentRect()) : .off)
         }
 
-        /// The row (collection view cell) this view is in holds all of it: the row has its measured height.
-        private var heldByRow: Bool {
+        /// The row (collection view cell) this view is in.
+        private var row: UICollectionViewCell? {
             var view = superview
             while let current = view, !(current is UICollectionViewCell) { view = current.superview }
-            guard let cell = view else { return true }
-            let inCell = convert(bounds, to: cell)
-            return inCell.minY >= -1 && inCell.maxY <= cell.bounds.maxY + 1
+            return view as? UICollectionViewCell
+        }
+
+        /// The row holds all of this view: it has its measured height.
+        private var heldByRow: Bool {
+            guard let row else { return true }
+            let inRow = convert(bounds, to: row)
+            return inRow.minY >= -1 && inRow.maxY <= row.bounds.maxY + 1
         }
 
         func send(_ state: CodeOnScreen) {

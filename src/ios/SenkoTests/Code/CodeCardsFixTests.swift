@@ -114,6 +114,44 @@ final class CodeCardsFixTests: XCTestCase {
         XCTAssertTrue(CodeApprovalCardView(card: card, waiting: true) { _ in }.allowEnabled, "no command to read")
     }
 
+    /// A card's row is drawn before it is measured, too short for it. When it gets its height, its content then takes its
+    /// place, and nothing has to scroll, the command counts as on screen at once: no hint to scroll on a card that is all there.
+    func testACommandIsReadWhenItsRowIsMeasuredWithoutAScroll() async throws {
+        final class Viewport: NSObject, UICollectionViewDelegate, MessageListViewport {
+            var visible = CGRect.zero
+            func visibleContentRect() -> CGRect { visible }
+            func reveal(_ rect: CGRect) {}
+        }
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        defer { window.isHidden = true }
+        window.frame = CGRect(x: 0, y: 0, width: 300, height: 600)
+        window.isHidden = false
+        let list = UICollectionView(frame: window.bounds, collectionViewLayout: UICollectionViewFlowLayout())
+        let viewport = Viewport()
+        viewport.visible = list.bounds
+        list.delegate = viewport
+        window.addSubview(list)
+        let row = UICollectionViewCell(frame: CGRect(x: 0, y: 0, width: 300, height: 44))
+        list.addSubview(row)
+
+        // Drawn too high for the short row, as SwiftUI draws a card centred in it.
+        let content = UIView(frame: CGRect(x: 0, y: -60, width: 300, height: 160))
+        row.contentView.addSubview(content)
+        let probe = CodeScreenProbe.ProbeView(frame: CGRect(x: 10, y: 40, width: 280, height: 40))
+        var reports: [CodeOnScreen] = []
+        probe.report = { reports.append($0) }
+        content.addSubview(probe)
+        try await Task.sleep(for: .milliseconds(200))
+        row.frame.size.height = 160
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(reports.last, .off, "drawn outside its row: its place isn't known yet")
+
+        content.frame.origin.y = 0
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertEqual(reports.last, .whole)
+    }
+
     // MARK: D: a project's first chat keeps its cards
 
     /// A new project's first chat: the chat gets its session on the first send (iOS has no draft id; the id the cards
