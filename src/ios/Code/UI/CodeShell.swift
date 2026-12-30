@@ -1,8 +1,8 @@
 import SwiftUI
 
 // Code in the studio app shell (docs/design/senko-style.md, "Studio app shell"): what the workspace puts in the shell's bar,
-// Project menu and tool strip, and what each slot shows. The phone's slots are in CodePhoneTabs.swift; wide windows keep
-// CodeWidePanes as their stage.
+// Project menu, tool strip and mode column, and what each slot shows. The stage and its bar are in CodePhoneTabs.swift, with
+// the phone's other slots; the panes beside and under a wide window's stage are in CodeWidePanes.swift.
 
 extension ShellIDs {
     static let code = ShellIDs(close: "code.workspace.close", title: "code.workspace.title", undo: "code.workspace.undo",
@@ -10,8 +10,8 @@ extension ShellIDs {
                                menu: "code.workspace.menu", keyboard: "code.keys")
 }
 
-/// What the phone's stage shows: Senko's panel over everything, project search and its replace preview in Files' place, or
-/// the mode.
+/// What the stage shows: Senko's panel over everything, project search and its replace preview in Files' place, or the mode.
+/// On wide Files and search are in the pane beside it, and Senko in a column of its own where that fits.
 enum CodeStage: Equatable { case senko, replacePreview, search, files, code, git, run }
 
 /// How the Project menu parts with the project: its files go too, or only its place in the recents.
@@ -32,10 +32,12 @@ extension CodeCommands {
     // MARK: What shows
 
     var stage: CodeStage {
-        if model.senkoOpen { return .senko }
-        if search.shown { return search.plan == nil ? .search : .replacePreview }
+        let wide = model.layout == .wide
+        if model.senkoOpen, model.senkoCoversStage { return .senko }
+        if search.plan != nil { return .replacePreview }
+        if search.shown, !wide { return .search }
         return switch model.phoneTab {
-        case .files: .files
+        case .files: wide ? .code : .files
         case .git: .git
         case .run: .run
         case .code, .senko: .code
@@ -43,7 +45,13 @@ extension CodeCommands {
     }
 
     /// The editor is in front of the person, so its commands have something to act on.
-    var editorShows: Bool { model.layout == .phone ? stage == .code : model.editorOnScreen }
+    var editorShows: Bool { stage == .code }
+
+    /// The pane beside a wide window's stage: project search while it is open, else Files; nil: hidden.
+    var pane: CodeStage? {
+        guard model.layout == .wide else { return nil }
+        return search.shown ? .search : model.panes.filesHidden ? nil : .files
+    }
 
     /// The status line is on screen: with the editor and a file of the project, and not over a phone's keyboard.
     func showsStatusLine(keyboardUp: Bool) -> Bool {
@@ -53,17 +61,7 @@ extension CodeCommands {
     /// Git or Run asks something, and is in front of the person. A question that comes while another mode shows waits for its
     /// own, without holding up what the workspace presents.
     var modeAsks: Bool {
-        let mode: CodeStage? = switch model.layout {
-        case .phone: stage
-        case .wide where search.plan != nil: nil
-        case .wide:
-            switch model.middleTab(senkoInMiddle: model.senkoInMiddle) {
-            case .git: .git
-            case .run: .run
-            default: nil
-            }
-        }
-        return switch mode {
+        switch stage {
         case .git: model.git?.isAsking == true
         case .run: model.run?.editing != nil
         default: false
@@ -72,11 +70,17 @@ extension CodeCommands {
 
     // MARK: Senko and search
 
-    /// Ask Senko: opens the panel, or puts it away over the mode it was opened on. Where wide shows Senko's column, the panel
-    /// is there already: the selection goes on its chip.
-    func toggleSenko() {
-        if model.layout == .wide, !model.senkoInMiddle { return run(.askSenko) }
-        model.senkoOpen.toggle()
+    /// Ask Senko: opens the panel, or puts it away over the mode it was opened on. On wide it shows and hides the column.
+    func toggleSenko() { model.senkoOpen.toggle() }
+
+    /// Senko's column stops fitting, so its panel is about to cover the stage. What is being typed in there stays in front: the
+    /// panel closes instead, and its chat goes on as after Minimize. Told by the field, not by where it is: a window that just
+    /// became narrow has its parts out of place.
+    func keepTypingInFront() {
+        guard let input = keyHost?.window?.codeFirstResponder as? UIView, input is UITextInput else { return }
+        let id = input.accessibilityIdentifier ?? ""
+        // The editor, its find bar, Git's commit form, or a sheet of Git's or Run's, which would go with its mode.
+        if input === view || id.hasPrefix("code.find.") || id.hasPrefix("code.git.") || modeAsks { model.senkoOpen = false }
     }
 
     /// The approval banner: Senko's panel, at the request that waits.
@@ -90,16 +94,30 @@ extension CodeCommands {
         reclaimKeys()
     }
 
+    /// The mode column's Files: shows and hides the pane, and takes search's place in it.
+    private func toggleFiles() {
+        let searching = search.shown
+        search.hide()
+        model.panes.filesHidden = searching ? false : !model.panes.filesHidden
+        reclaimKeys()
+    }
+
+    /// The status line's path: the file in Files.
+    func showInFiles(_ path: String) {
+        model.tree.reveal(path)
+        guard model.layout == .wide else { return model.choose(.files) }
+        search.hide()
+        model.panes.filesHidden = false
+    }
+
     // MARK: The bar
 
     /// Undo and Redo are the editor's: off in the other modes and under Senko's panel.
     func shellCommands(close: @escaping () -> Void) -> ShellCommands {
         ShellCommands(close: close, undo: { [weak self] in self?.run(.undo) }, redo: { [weak self] in self?.run(.redo) },
-                      canUndo: canRun(.undo), canRedo: canRun(.redo),
-                      canAsk: model.layout == .phone || model.senkoInMiddle || canRun(.askSenko),
-                      ask: { [weak self] in self?.toggleSenko() },
-                      askWorking: model.askWorking && !model.senkoOnScreen,
-                      askOpen: model.layout == .phone && model.senkoOpen, askCovers: true)
+                      canUndo: canRun(.undo), canRedo: canRun(.redo), ask: { [weak self] in self?.toggleSenko() },
+                      askWorking: model.askWorking && !model.senkoOpen,
+                      askOpen: model.senkoOpen, askToggles: true, askCovers: model.layout == .phone)
     }
 
     // MARK: The modes
@@ -116,6 +134,16 @@ extension CodeCommands {
                 mode(.code, "Code (app name)", "chevron.left.forwardslash.chevron.right", [.code]),
                 mode(.git, "Git", "arrow.triangle.branch", [.git]),
                 mode(.run, "Run", "play", [.run])]
+    }
+
+    /// The mode column on wide: Files, which shows and hides the pane beside the stage, then what the stage can show.
+    var shellColumnTools: [SenkoToolStrip.Item] {
+        let shown = pane == .files
+        let files = SenkoToolStrip.Item(id: "code.tab.files", title: "Files", symbol: "folder", selected: shown,
+                                        enabled: !search.applying, hint: shown ? "Hide files" : "Show files") { [weak self] in
+            self?.toggleFiles()
+        }
+        return [files] + shellTools.dropFirst()
     }
 
     // MARK: The Project menu

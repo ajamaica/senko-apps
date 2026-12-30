@@ -8,8 +8,8 @@ enum CodeCloseRequest: Equatable {
 }
 
 /// The workspace's modes (Files, Code, Git, Run), in the tool strip's order. `senko` is no mode: Senko's panel is
-/// `CodeWorkspaceModel.senkoOpen`, and the case is what older states saved and the wide middle column's Senko tab. On wide
-/// windows Files and Senko have panes of their own and the middle column shows Code, Git or Run (`CodeLayout.middle`).
+/// `CodeWorkspaceModel.senkoOpen`, and the case is what older states saved. On wide windows Files is the pane beside the
+/// stage, not a mode: the stage shows Code, Git or Run, and Code for `files`.
 enum CodePhoneTab: String, CaseIterable {
     case files, code, senko, git, run
 }
@@ -67,7 +67,7 @@ final class CodeWorkspaceModel {
     var panes = CodePanes()
     /// The layout the window has now (`CodeWorkspaceView` sets it); not kept.
     var layout: CodeLayoutMode = .phone
-    /// Wide, with no room for the Senko column: Senko is a tab of the middle column.
+    /// Wide, with no room for the Senko column: Senko's panel fills the stage, as on phones.
     var senkoInMiddle = false
     /// The current branch (`.git/HEAD`), nil outside a Git repository.
     private(set) var gitBranch: String?
@@ -158,27 +158,16 @@ final class CodeWorkspaceModel {
     var active: CodeTab? { activeTab.flatMap { id in tabs.first { $0.id == id } } }
     /// False for a binary file (an empty state instead) and with no file open.
     var showsEditor: Bool { !peekShown && (active.map { $0.kind != .binary } ?? false) }
-    /// The editor pane is on screen: always on wide while the middle column shows Code, on the phone in the Code mode with
-    /// Senko's panel closed.
-    var editorOnScreen: Bool {
-        layout == .wide ? middleTab(senkoInMiddle: senkoInMiddle) == .code : phoneTab == .code && !senkoOpen
-    }
+    /// Senko's panel, while it is open, is over the stage: on phones, and on wide where its column doesn't fit.
+    var senkoCoversStage: Bool { layout == .phone || senkoInMiddle }
 
-    /// Senko's panel is on screen: on wide its column always is, where it fits.
-    var senkoOnScreen: Bool { senkoOpen || (layout == .wide && !senkoInMiddle) }
-
-    /// What the wide middle column shows.
-    func middleTab(senkoInMiddle: Bool) -> CodePhoneTab {
-        CodeLayout.middle(for: senkoInMiddle && senkoOpen ? .senko : phoneTab, senkoInMiddle: senkoInMiddle)
-    }
-
-    /// Shows `mode`, which closes Senko's panel. `.senko` (the wide middle column's tab) opens it instead.
+    /// Shows `mode`, which closes Senko's panel where that covers the stage. `.senko` opens it instead.
     func choose(_ mode: CodePhoneTab) {
         if mode == .senko {
             senkoOpen = true
         } else {
             phoneTab = mode
-            senkoOpen = false
+            if senkoCoversStage { senkoOpen = false }
         }
         onChoose()
     }
@@ -801,11 +790,8 @@ final class CodeWorkspaceModel {
 
     var activeIndex: Int? { activeTab.flatMap { id in tabs.firstIndex { $0.id == id } } }
 
-    /// Brings the Senko chat into view: the phone's panel, or the middle column's Senko tab when the wide layout has no
-    /// room for its column (where the column shows, it already is in view).
-    func showSenko() {
-        if layout == .phone || senkoInMiddle { senkoOpen = true }
-    }
+    /// Brings the Senko chat into view: its panel over the stage, or its column.
+    func showSenko() { senkoOpen = true }
 
     /// The lines Senko's waiting changes to the active file would change (0-based), outlined in the editor. Runs on every
     /// keystroke while a suggestion waits: the buffer is read and matched off the main thread, and the answer is used only
@@ -841,7 +827,7 @@ final class CodeWorkspaceModel {
 
     /// Brings the editor into view (a card's Open in Code); with `focus`, it takes the keyboard too (Edit).
     func showCode(focus: Bool = false) {
-        if layout == .phone || senkoInMiddle { choose(.code) }
+        choose(.code)
         guard focus else { return }
         if let view { _ = view.becomeFirstResponder() } else { focusOnConnect = true }
     }

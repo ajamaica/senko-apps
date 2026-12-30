@@ -46,6 +46,8 @@ struct ShellCommands {
     var ask: () -> Void
     var askWorking = false
     var askOpen = false
+    /// Ask Senko also puts the open panel away (Code), so its pill looks on while the panel is open.
+    var askToggles = false
     /// The open panel covers the stage in the shell's own window (Code on phones), not on a sheet: the shell keeps above the
     /// panel's keyboard with it.
     var askCovers = false

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The open project's screen, in the studio app shell (docs/design/senko-style.md, "Studio app shell"): the shell's bar and
-/// Project menu over one mode at a time with the tool strip (the phone layout), or over the wide panes (`CodeWidePanes`), as
-/// `CodeLayout` decides from the window. Everything shown (tabs, cursors, the mode, Senko's panel, pane widths) lives in
+/// Project menu over one mode at a time, with the tool strip (the phone layout) or beside the mode column and Files, with Senko
+/// in a column of its own (wide), as `CodeLayout` decides from the window. The stage is one view in both. Everything shown (tabs, cursors, the mode, Senko's panel, pane widths) lives in
 /// `CodeWorkspaceModel`, so a fold, an unfold or the Duo's brief background layout loses nothing; layout switches wait for
 /// the foreground. The library (or `CodeProjectScreen`) opened the project and holds it while this shows; the workspace model
 /// takes its own hold, flushes autosave and closes its buffers before ✕ dismisses; the library closes it when its cover goes
@@ -13,6 +13,7 @@ struct CodeWorkspaceView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.layoutDirection) private var direction
     @State private var model: CodeWorkspaceModel
     @State private var closing = false
     /// Shortcuts, keyboard-bar keys and palette rows, and which of Go to file and the palette is up.
@@ -33,9 +34,16 @@ struct CodeWorkspaceView: View {
     @State private var posture: HingePosture = .unavailable
     /// The software keyboard is up (a hardware keyboard's bar alone doesn't count).
     @State private var keyboardUp = false
+    /// Its last frame, in window coordinates: a fold can change the window under it with no word from UIKit.
+    @State private var keyboardFrame: CGRect?
     /// Wide panes: how far the content keeps up from the bottom for that keyboard (`CodeLayout.keyboardInset`), in whole
     /// points so the keyboard's own small frame changes don't lay the workspace out again.
     @State private var keyboardInset: CGFloat = 0
+    /// Where the shell starts and how wide it is, in window coordinates. Measured, not read from a `GeometryReader` around the
+    /// shell: on the Duo one kept its content as it was, and Senko's panel never came or never went.
+    @State private var shellSpan = CGRect.zero
+    /// The same as last measured, which `shellSpan` takes while the scene is active (`takeSpan`).
+    @State private var measuredSpan = CGRect.zero
     @State private var terminal = false
 
     /// A workspace over `model`. Its owner closes the model when the workspace goes for good (the library's
@@ -79,6 +87,7 @@ struct CodeWorkspaceView: View {
         // Read here, in the view itself, so the screen comes back for them.
         let stage = commands.stage
         let searching = commands.search.shown
+        let previewing = commands.search.plan != nil
         let editing = commands.editorShows
         return placed
         .background {
@@ -114,16 +123,24 @@ struct CodeWorkspaceView: View {
         // The editor's lists and cards go with it: left open unseen, one would take the next Escape.
         .onChange(of: editing) { _, editing in if !editing { model.dismissPopups() } }
         .onChange(of: model.phoneTab) { commands.reclaimKeys() }
+        // Senko's field may have had the keyboard, and it goes with the column.
+        .onChange(of: model.senkoOpen) { _, open in if !open { commands.reclaimKeys() } }
         // A finished run usually leaves files behind (a build, a migration): the tree and the open tabs follow.
         .onChange(of: model.run?.state.isActive) { _, active in
             if active == false { Task { await model.foregrounded() } }
         }
         .onChange(of: searching) { commands.reclaimKeys() }
+        // On wide the replace preview takes the stage, from Senko too where its panel is there.
+        .onChange(of: previewing) { _, previewing in
+            if previewing, model.layout == .wide, model.senkoInMiddle { model.senkoOpen = false }
+        }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
-            keyboard(softwareKeyboard(note))
+            keyboardFrame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+            applyKeyboard()
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-            keyboard(nil)
+            keyboardFrame = nil
+            applyKeyboard()
         }
         .onChange(of: scenePhase) { _, phase in
             // Sizes seen while away (the Duo's switcher snapshot) never apply; a real change while away does, a moment
@@ -220,11 +237,30 @@ struct CodeWorkspaceView: View {
 
     private var shell: some View {
         let wide = model.layout == .wide
+        // How far down the reading direction the fold is.
+        let foldStart = wide ? bookFold.map { fold in
+            let edges = [fold.rect.minX, fold.rect.maxX].map { readingX($0 - shellSpan.minX, width: shellSpan.width, in: direction) }
+            return min(edges[0], edges[1])
+        } : nil
+        let room = shellSpan.width - CodeLayout.modeColumn
+        func panes(senkoOpen: Bool) -> CodeColumns {
+            CodeLayout.studioColumns(width: room, filesOpen: commands.pane != nil, files: model.panes.files.map { CGFloat($0) },
+                                     senko: model.panes.senko.map { CGFloat($0) },
+                                     fold: foldStart.map { start in
+                                         CodeFold(rect: CGRect(x: start - CodeLayout.modeColumn, y: 0, width: bookFold?.rect.width ?? 0,
+                                                               height: windowSize.height), vertical: true, halfOpened: true)
+                                     }, senkoOpen: senkoOpen)
+        }
+        let columns = panes(senkoOpen: model.senkoOpen)
+        let senkoInMiddle = wide && panes(senkoOpen: true).senkoInMiddle
         let actions = CodeShellActions(delete: { confirming = .delete }, forget: forget)
         return StudioShell(document: model.shellDocument, commands: commands.shellCommands { close() },
                            menu: commands.shellMenu(actions, keyboardUp: keyboardUp), ids: .code, form: wide ? .wide : .compact,
-                           tools: commands.shellTools, columnTools: [], toolsLabel: "Code (app name)", toolsID: "code.tabs.modes",
-                           stageBarEdge: .top, keyboardUp: !wide && keyboardUp, openInWindow: newWindow,
+                           tools: commands.shellTools, columnTools: commands.shellColumnTools, toolsLabel: "Code (app name)", toolsID: "code.tabs.modes",
+                           stageBarEdge: .top, keyboardUp: !wide && keyboardUp,
+                           // The divider is in the gap, where the shell draws its line.
+                           wide: StudioWide(inspectorWidth: columns.senko > 0 ? columns.senko + columns.senkoGap : 0, titleEnd: foldStart),
+                           openInWindow: newWindow,
                            sideRailOverride: sideRailOverride) {
             if !model.droppedAtRestore.isEmpty {
                 CodeRestoreNotice(names: model.droppedAtRestore.map { ($0 as NSString).lastPathComponent }) {
@@ -232,27 +268,19 @@ struct CodeWorkspaceView: View {
                 }
                 .padding(.vertical, SenkoSpace.s4)
                 // In book posture it keeps to the side before the fold.
-                .frame(width: wide ? bookFold.map { max(0, $0.rect.minX - SenkoSpace.s8) } : nil)
+                .frame(width: foldStart.map { max(0, $0 - SenkoSpace.s8) })
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         } stage: {
-            Group {
-                if wide {
-                    CodeWidePanes(model: model, commands: commands, hardwareKeyboard: hardwareKeyboard.attached, fold: fold,
-                                  openMatch: openMatch, openTerminal: { terminal = true }, closeSearch: commands.closeSearch)
-                } else {
-                    CodePhoneStage(commands: commands, hardwareKeyboard: hardwareKeyboard.attached,
-                                   openMatch: openMatch, openTerminal: { terminal = true })
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            CodeStageView(commands: commands, hardwareKeyboard: hardwareKeyboard.attached,
+                          openMatch: openMatch, openTerminal: { terminal = true })
             .environment(\.codePresents, menuGone)
             .modifier(ShellPanelGate(wanted: wantsToPresent, open: $menuGone))
             .modifier(CodeFilePromptSheets(model: model, open: menuGone))
         } stageBar: {
-            if !wide { CodePhoneStageBar(commands: commands) { terminal = true } }
+            CodeStageBar(commands: commands, stage: commands.stage) { terminal = true }
         } workspace: {
-            EmptyView()
+            if wide { CodeWideWorkspace(commands: commands) { terminal = true } }
         } contextBar: {
             if !wide { CodePhoneContextBar(commands: commands, keyboardUp: keyboardUp) }
         } panelAccessory: {
@@ -260,11 +288,23 @@ struct CodeWorkspaceView: View {
         } panelBody: {
             EmptyView()
         } columnFoot: {
-            EmptyView()
+            CodeColumnFoot(commands: commands)
         } leadingPane: {
-            EmptyView()
+            if let pane = commands.pane { CodeFilesPane(commands: commands, pane: pane, columns: columns, openMatch: openMatch) }
         } inspector: {
-            EmptyView()
+            if wide, columns.senko > 0 { CodeSenkoColumn(model: model, columns: columns, width: room) }
+        }
+        .onGeometryChange(for: CGRect.self) { proxy in
+            let frame = proxy.frame(in: .global)
+            return CGRect(x: frame.minX, y: 0, width: frame.width, height: 0)
+        } action: {
+            measuredSpan = $0
+            takeSpan()
+        }
+        .onChange(of: senkoInMiddle, initial: true) { _, inMiddle in
+            guard model.senkoInMiddle != inMiddle else { return }
+            if inMiddle { commands.keepTypingInFront() }
+            model.senkoInMiddle = inMiddle
         }
     }
 
@@ -290,7 +330,7 @@ struct CodeWorkspaceView: View {
 
     // MARK: Layout
 
-    /// A book fold down the window: the notice keeps to the side before it.
+    /// A book fold down the window: every pane, the title and the notice keep to one side of it.
     private var bookFold: CodeFold? {
         guard let fold, fold.isBook, fold.rect.minX > 0, fold.rect.maxX < windowSize.width else { return nil }
         return fold
@@ -308,9 +348,17 @@ struct CodeWorkspaceView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             if sizeGate.settle() { windowSize = sizeGate.applied }
+            takeSpan()
             // A posture or text size that changed while away applies now.
             applyLayout()
         }
+    }
+
+    /// Takes the shell's measured span, never one from while the scene isn't active (the background snapshot's): that would
+    /// close Senko over the editor. `settleSize` asks again on the return.
+    private func takeSpan() {
+        guard CodeWindowSizeGate.isActive(windowRef.window?.windowScene?.activationState), shellSpan != measuredSpan else { return }
+        shellSpan = measuredSpan
     }
 
     /// Takes the layout the window calls for, from the sizes `sizeGate` let through (never the Duo's background
@@ -318,42 +366,34 @@ struct CodeWorkspaceView: View {
     private func applyLayout() {
         // Not while the scene isn't active (a posture or text-size change there applies on the return, `settleSize`).
         guard windowSize.width > 0, CodeWindowSizeGate.isActive(windowRef.window?.windowScene?.activationState) else { return }
+        defer { applyKeyboard() }
         let mode = CodeLayout.mode(width: windowSize.width, height: windowSize.height, idiom: UIDevice.current.userInterfaceIdiom,
                                    accessibility: typeSize.isAccessibilitySize, fold: fold)
         guard mode != model.layout else { return }
+        if mode == .phone { commands.keepTypingInFront() }
         model.layout = mode
         if mode == .phone { model.senkoInMiddle = false }
     }
 
-    /// Takes the software keyboard's frame (nil: none) and the room the content keeps for it, from the window alone (the
-    /// content ends at the window's bottom safe area), so no measured layout feeds back into it.
-    private func keyboard(_ frame: CGRect?) {
+    /// Whether the software keyboard is up and the room the content keeps for it, from its last frame and the window alone (the
+    /// content ends at the window's bottom safe area), so no measured layout feeds back into it. Done again when the window or
+    /// its layout changes: only a keyboard docked at the bottom of the screen as it is now counts.
+    private func applyKeyboard() {
+        let window = windowRef.window
+        let frame = keyboardFrame.flatMap { frame -> CGRect? in
+            guard let window, CodeLayout.isSoftwareKeyboard(frame, screen: window.screen.bounds) else { return nil }
+            // The content measures itself in the window's coordinates.
+            return window.convert(frame, from: window.screen.coordinateSpace)
+        }
         let up = frame != nil
         if keyboardUp != up { keyboardUp = up }
         var inset: CGFloat = 0
-        if model.layout == .wide, let window = windowRef.window {
+        if model.layout == .wide, let window {
             var content = window.bounds
             content.size.height -= window.safeAreaInsets.bottom
             inset = CodeLayout.keyboardInset(keyboard: frame, container: content).rounded()
         }
         if keyboardInset != inset { keyboardInset = inset }
-    }
-
-    /// The software keyboard's end frame in window coordinates while it covers part of the screen; nil when it hides or
-    /// for a hardware keyboard's bar alone.
-    private func softwareKeyboard(_ note: Notification) -> CGRect? {
-        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return nil }
-        let screen = WindowMetrics.bounds()
-        guard frame.height > CodeLayout.softwareKeyboardMin, frame.minY < screen.maxY - 1 else { return nil }
-        return Self.windowFrame(note, in: windowRef.window)
-    }
-
-    /// The keyboard's end frame in `window`: the notification's is in screen coordinates, and the content measures itself in
-    /// the window's.
-    private static func windowFrame(_ note: Notification, in window: UIWindow?) -> CGRect? {
-        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return nil }
-        guard let window else { return frame }
-        return window.convert(frame, from: window.screen.coordinateSpace)
     }
 
     // MARK: Leaving

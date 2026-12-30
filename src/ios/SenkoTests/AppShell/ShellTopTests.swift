@@ -176,6 +176,20 @@ final class ShellTopTests: XCTestCase {
         XCTAssertEqual(mark.accessibilityFrame.maxX, 560 - SenkoSpace.s8, accuracy: 0.5)
     }
 
+    /// The pill shows the panel open only where it also puts it away (Code): elsewhere a tap changes nothing.
+    func testThePillLooksOnWhereItPutsThePanelAway() throws {
+        func picture(open: Bool, toggles: Bool) -> Data? {
+            var commands = ShellCommands(close: {}, undo: {}, redo: {}, canUndo: true, canRedo: true, ask: {})
+            commands.askOpen = open
+            commands.askToggles = toggles
+            let window = hosting.host(shellBar(.wide, ask: .pill, commands: commands), width: 700, height: 200, safeArea: false)
+            return UIGraphicsImageRenderer(bounds: window.bounds).image { window.layer.render(in: $0.cgContext) }.pngData()
+        }
+        let closed = try XCTUnwrap(picture(open: false, toggles: true))
+        XCTAssertNotEqual(picture(open: true, toggles: true), closed)
+        XCTAssertEqual(picture(open: true, toggles: false), closed)
+    }
+
     func testThePillStartsAt600() {
         XCTAssertFalse(ShellAskForm.pill.showsPill(barWidth: 599))
         XCTAssertTrue(ShellAskForm.pill.showsPill(barWidth: 600))

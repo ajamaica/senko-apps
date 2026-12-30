@@ -1178,6 +1178,7 @@ struct StyleGalleryView: View {
                 wrapping {
                     SenkoAskPill {}
                     SenkoAskPill(working: true) {}
+                    SenkoAskPill(on: true) {}
                 }
             }
         case .SenkoPanelHeader:

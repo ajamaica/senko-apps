@@ -3,6 +3,8 @@ import SwiftUI
 /// What an app chooses about the studio shell's wide and landscape forms.
 struct StudioWide: Equatable {
     var inspectorWidth: CGFloat = StudioShellMetrics.inspector
+    /// How far from the bar's start the title may reach (a fold down the window); nil: as far as the buttons.
+    var titleEnd: CGFloat? = nil
     /// Videos: the workspace runs under the stage and the inspector.
     var workspaceUnderInspector = false
     /// Landscape: the stage column's width. Nil: half of the room beside the rail.
@@ -145,11 +147,12 @@ struct StudioShell<Notice: View, Stage: View, StageBar: View, Workspace: View, C
     private var zones: some View {
         StudioZones(form: form, wide: wide, room: panelInPlace?.room, panelContent: panelContent, keyboardUp: keyboardMovesZones) {
             ShellBar(form: topForm, document: document, commands: commands, ids: ids, ask: ask, action: nil,
-                     openInWindow: openInWindow, state: top, menu: menu)
+                     openInWindow: openInWindow, state: top, menu: menu, titleEnd: wide.titleEnd)
                 .studioZone(.bar)
             slot(notice, .notice)
             if toolsPlacement == .column, !columnTools.isEmpty { column.studioZone(.tools) }
-            if showsPanes { slot(leadingPane, .leadingPane) }
+            // Over the stage, so the pane's divider keeps the half of its touch target that lies there.
+            if showsPanes { slot(leadingPane, .leadingPane).zIndex(1) }
             if stageBarEdge == .top { slot(stageBar, .stageBar(.top)) }
             slot(stage, .stage)
             if stageBarEdge == .bottom { slot(stageBar, .stageBar(.bottom)) }

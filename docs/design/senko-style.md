@@ -1318,9 +1318,10 @@ over; the Project 3 clean-up moved their call sites onto it.
     actions; its tap is unchanged. A bar button takes the same menu with `.senkoHoldMenu(_:)`.
   - Not for: workspace modes (`SenkoModeControl`), wide windows (the ribbon) or a floating card.
   - Replaces: `OfficeToolBar` and each editor's own tool bar items.
-- **Ask pill:** `SenkoAskPill(working:action:)`: Ask Senko at the end of an editor's ribbon tab row (Docs, Slides,
+- **Ask pill:** `SenkoAskPill(working:on:action:)`: Ask Senko at the end of an editor's ribbon tab row (Docs, Slides,
   Sheets) or of an app shell's bar from 600 wide (under that, the mark alone), the ember Senko mark and "Ask Senko" in ember `body` emphasis on an ember capsule at `opacity.toneFill`, at
-  least 44 tall; `working` turns the mark's ring. While the ribbon shows, the editor's bar and Duo's rail have no Ask.
+  least 44 tall; `working` turns the mark's ring. `on` (iOS), only where a tap also puts the panel away (Code): ember fill
+  and `onEmber` mark and label while the panel is open. While the ribbon shows, the editor's bar and Duo's rail have no Ask.
 - **Panel header:** `SenkoPanelHeader { tabs } actions: { … }`: the tabs at their own width beside the actions
   (`SenkoIconButton`s with `tone: .ember` for Undo and Redo, `SenkoCloseButton`) while they fit whole, else the actions
   on a row of their own above full-width tabs. In the Office app shell's tool panel the only action is Close, and
@@ -1877,7 +1878,7 @@ something to show.
 - Code: the status line under the editor, 30, always shown with the Code mode: the file's path at the leading end,
   the problem count and the language-server chip (both buttons), the caret's line and column, the language, the
   read-only lock. The path takes the room the rest leaves, truncates from its start, shows the file in Files on a tap,
-  and is left out when less than 80 remains. Wide keeps the path in the breadcrumb over the editor, not here.
+  and keeps only its folder icon, still a button, when less than 80 remains. On wide it is at the foot of the stage, and the path shows the Files pane.
 
 On wide, Photos and Videos have no context bar: what it holds is in the inspector's Properties tab, and Videos'
 timeline toolbar keeps Split, Duplicate and Delete. Code keeps its status line.
@@ -1953,7 +1954,7 @@ its notice card over the monitor are Videos' own.
 | context bar | no | the row for the selection |
 | panel | no | the open tool or command and its body |
 | column tools | no | the tool column's items, where they differ from the strip's |
-| column foot | no | what sits at the foot of the column |
+| column foot | no | what sits at the foot of the column (Photos' colours; Code's Search and Go to file) |
 | leading pane | no | a wide pane beside the stage (Code's Files) |
 | inspector | no | the wide trailing column |
 
@@ -2001,9 +2002,14 @@ Code on wide:
 - The **mode column** (60) holds Code, Git and Run, which choose what the stage shows. There are no middle tabs.
 - Files is not a mode there. The file tree is the pane beside the stage (200 to 360, dragged, saved), and the button
   that shows and hides it is at the top of the mode column. Search in project takes the pane's place while it is open.
+  Hidden, the pane leaves nothing behind.
+- The foot of the column has Search while the pane is hidden, and Go to file while the stage has no file tabs. With the
+  pane or the tabs there, theirs are the only ones.
+- Under the editor: the status line, then Problems while it is open and the terminal's bar (the `workspace` slot).
 - Git and Run take the stage; they are not side panes.
 - When the editor would be narrower than 360, Files gives way first, then Senko's column. A book fold keeps every pane
-  and divider off it.
+  and divider off it, and the title ends before it (`StudioWide.titleEnd`). With Files hidden and Senko closed the page
+  after the fold is blank.
 
 #### Where each command lives
 
@@ -2016,8 +2022,8 @@ Code on wide:
 | Find and Replace in the file | Code's find bar in the stage |
 | Zoom, Fit, Add, layer | Photos' stage bar |
 | Play, timecode | Videos' stage bar |
-| File tabs, Go to file | Code's stage bar |
-| Search in project | Code's Files view |
+| File tabs, Go to file | Code's stage bar (Go to file on wide in Git and Run: the mode column's foot) |
+| Search in project | Code's Files view (on wide with Files hidden: the mode column's foot) |
 | Pull, Push, Open pull request | Code's stage bar in Git |
 | Run, Open Terminal | Code's Run view |
 | Options for the selection | Context bar on phones, inspector on wide |
@@ -2051,7 +2057,7 @@ The button is in the bar or the rail in all three apps. What it opens depends on
 | App | Phones and Duo folded | Wide |
 | --- | --- | --- |
 | Photos, Videos | A sheet over the tool area; the strip steps aside under it and keeps its room, so the stage does not resize. | A column beside the editor. |
-| Code | The panel fills the stage, stage bar and context bar. The strip stays, with no mode selected; tapping a mode closes the panel and shows that mode. | The inspector column. The button shows and hides it, and choosing a mode leaves it open. When the column does not fit beside a 360 editor (the unfolded Duo held upright, a narrow iPad window), the panel fills the stage as on phones and choosing a mode closes it. |
+| Code | The panel fills the stage, stage bar and context bar. The strip stays, with no mode selected; tapping a mode closes the panel and shows that mode. | The inspector column. The button shows and hides it, and choosing a mode leaves it open. When the column does not fit beside a 360 editor (the unfolded Duo held upright, a narrow iPad window), the panel fills the stage as on phones and choosing a mode closes it. If it stops fitting while the editor or another field of the stage has the keyboard (a fold, Files or Search opening), the panel closes instead, so what is being typed in stays in front; its chat goes on as after Minimize. |
 
 - Code has no Senko mode. A new project opens with the panel open, and a reopened project comes back as it was left
   (panel open or not, and its mode).
