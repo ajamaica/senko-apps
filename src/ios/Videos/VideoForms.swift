@@ -261,7 +261,10 @@ extension VideosModel {
         formApplying = false
         finishTyping()
         drafts.open(openFormID)
-        if openFormID != nil, layoutMode == .wide { inspectorTab = .properties }
+        if openFormID != nil {
+            endTrimRow()
+            if layoutMode == .wide { inspectorTab = .properties }
+        }
         endSampling()
         if titleEditing?.inline == false { endTitleEditing() }
         flushTitleWrite()

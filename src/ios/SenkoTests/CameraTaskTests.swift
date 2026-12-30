@@ -305,4 +305,107 @@ final class CameraTaskTests: XCTestCase {
                        supported)
         XCTAssertEqual(CameraLiveText.recognitionLanguages(source: nil, preferred: ["es"], supported: []), [])
     }
+
+    /// Small print seldom reads the same twice. The paragraph here is one the scanner read a little differently on
+    /// nearly every pass, and for seventeen seconds no reading was still the line's text when its translation came
+    /// back: the line never showed one. A translation goes to the line that asked for it.
+    func testATranslationReachesTheLineWhoseTextChangedMeanwhile() {
+        let paragraph = UUID()
+        let first = "イタリア語の'Dolce Far Niente'（何もしないことの甘美さ） 受できるイビサ島のリゾート。60年代のデザインや色使いに現"
+        let second = "イタリア語の'Dolce Far Niente'（何もしないことの甘さ）を 受できるイビサ島のリゾート。60年代のデザインや色使いに現代"
+        var labels = CameraLiveLabels()
+        XCTAssertTrue(labels.see([.init(id: paragraph, key: first)]))
+        XCTAssertEqual(labels.next(), first)
+        // The scanner reads the paragraph again while the first reading is being translated.
+        labels.see([.init(id: paragraph, key: second)])
+        XCTAssertNil(labels.shown[paragraph])
+        labels.translated(first, as: "A resort on Ibiza where you can enjoy the sweetness of doing nothing.")
+        XCTAssertEqual(labels.shown[paragraph], "A resort on Ibiza where you can enjoy the sweetness of doing nothing.")
+        // The reading is close to the one translated, so the label stays and nothing more is asked for.
+        XCTAssertNil(labels.next())
+        // A line that left the view takes nothing with it.
+        labels.see([])
+        XCTAssertTrue(labels.shown.isEmpty)
+    }
+
+    func testALineKeepsItsTranslationWhileItsTextStaysClose() {
+        let title = UUID()
+        var labels = CameraLiveLabels()
+        labels.see([.init(id: title, key: "60年代のイビサ島をイメージした 開放感と華やかさを味わえる 海辺のリゾート")])
+        XCTAssertNotNil(labels.next())
+        labels.translated("60年代のイビサ島をイメージした 開放感と華やかさを味わえる 海辺のリゾート", as: "A seaside resort")
+        // One character read differently: the same line, the same label, nothing asked for.
+        XCTAssertFalse(labels.see([.init(id: title, key: "60年代のイビザ島をイメージした 開放感と華やかさを味わえる 海辺のリゾート")]))
+        XCTAssertEqual(labels.shown[title], "A seaside resort")
+        // Another text in the same place is translated again, and the old label stays until it is.
+        XCTAssertTrue(labels.see([.init(id: title, key: "Mongibello Hotel Ibiza スペイン／イビサ島")]))
+        XCTAssertEqual(labels.shown[title], "A seaside resort")
+        XCTAssertEqual(labels.next(), "Mongibello Hotel Ibiza スペイン／イビサ島")
+        labels.translated("Mongibello Hotel Ibiza スペイン／イビサ島", as: "Mongibello Hotel Ibiza, Spain / Ibiza")
+        XCTAssertEqual(labels.shown[title], "Mongibello Hotel Ibiza, Spain / Ibiza")
+
+        XCTAssertTrue(CameraLiveText.sameReading("出口", "出口"))
+        XCTAssertFalse(CameraLiveText.sameReading("出口", "入口"), "short text has no room for a wrong character")
+        XCTAssertFalse(CameraLiveText.sameReading("Salida de emergencia", "Salida de urgencias"))
+        XCTAssertTrue(CameraLiveText.sameReading("Salida de emergencia a la calle", "Salida de emergencla a la calle"))
+    }
+
+    /// Text that left the view doesn't wait in front of text that is in it: a title that reads the same every time
+    /// was kept behind each new reading of the paragraph under it.
+    func testOnlyTextInViewWaitsForATranslation() {
+        let title = UUID(), paragraph = UUID()
+        var labels = CameraLiveLabels()
+        labels.see([.init(id: title, key: "海辺のリゾート"), .init(id: paragraph, key: "客室はアマルフィ海岸の影響を受け")])
+        for reading in ["客室はアマルフイ海岸の影響を受け", "客室はアマルフィ海岸の影響を受", "客室はアマルフィ海岸の影響を受けた"] {
+            labels.see([.init(id: title, key: "海辺のリゾート"), .init(id: paragraph, key: reading)])
+        }
+        XCTAssertEqual(labels.next(), "客室はアマルフィ海岸の影響を受けた", "the newest reading first")
+        XCTAssertEqual(labels.next(), "海辺のリゾート", "then the title, not the readings the scanner moved on from")
+        XCTAssertNil(labels.next())
+        // A reading that comes back is asked for again.
+        XCTAssertTrue(labels.see([.init(id: paragraph, key: "客室はアマルフィ海岸の影響を受け")]))
+        XCTAssertEqual(labels.next(), "客室はアマルフィ海岸の影響を受け")
+    }
+
+    func testTwoLinesWithTheSameTextShareOneTranslation() {
+        let first = UUID(), second = UUID()
+        var labels = CameraLiveLabels()
+        XCTAssertTrue(labels.see([.init(id: first, key: "出口")]))
+        XCTAssertFalse(labels.see([.init(id: first, key: "出口"), .init(id: second, key: "出口")]), "asked for once")
+        XCTAssertEqual(labels.next(), "出口")
+        XCTAssertNil(labels.next())
+        labels.translated("出口", as: "Exit")
+        XCTAssertEqual(labels.shown, [first: "Exit", second: "Exit"])
+    }
+
+    func testLiveLabelsBatchRetryAndReset() {
+        let ids = (0..<4).map { _ in UUID() }
+        let signs = ["出口", "入口", "非常口", "受付"]
+        let lines = zip(ids, signs).map { CameraLiveLabels.Line(id: $0, key: $1) }
+        var labels = CameraLiveLabels()
+        labels.see(lines)
+        XCTAssertTrue(labels.hasPending)
+        // One request carries the newest lines; the rest is asked for the next time it is seen.
+        XCTAssertEqual(labels.batch(limit: 3), ["受付", "非常口", "入口"])
+        XCTAssertFalse(labels.hasPending)
+        XCTAssertTrue(labels.requeue())
+        XCTAssertEqual(labels.batch(limit: 3), ["出口"])
+        // A request that didn't arrive is made again; an interrupted translation goes back to the front.
+        XCTAssertFalse(labels.requeue())
+        labels.forget(["出口"])
+        XCTAssertTrue(labels.requeue())
+        XCTAssertEqual(labels.next(), "出口")
+        labels.putBack("出口")
+        XCTAssertEqual(labels.next(), "出口")
+        labels.translated("出口", as: "Exit")
+        labels.failed("入口")
+        // The language settled: what wasn't translated under the last guess gets another try.
+        XCTAssertTrue(labels.retryUntranslated())
+        XCTAssertEqual(labels.batch(limit: 24), ["受付", "非常口", "入口"])
+        // Another language: nothing translated so far applies.
+        XCTAssertTrue(labels.reset())
+        XCTAssertTrue(labels.shown.isEmpty)
+        XCTAssertTrue(labels.translations.isEmpty)
+        XCTAssertEqual(labels.batch(limit: 24), ["受付", "非常口", "入口", "出口"])
+    }
 }

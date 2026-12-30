@@ -6,7 +6,12 @@ import Foundation
 /// foldables). `landscape`: a short window (phone landscape): monitor column, timeline, rail. `compact`: the phone's
 /// column with the tool strip below. `tabletop`: a half-open fold, the preview above the crease and the timeline on the
 /// flat half (`VideosLayout.tabletopSplit`).
-enum VideosLayoutMode: String, Equatable { case compact, wide, landscape, tabletop }
+enum VideosLayoutMode: String, Equatable {
+    case compact, wide, landscape, tabletop
+    /// The selected clip has its bar (or its trim row) over the tool strip. Wide and landscape put the clip's Split, Duplicate
+    /// and Delete on the timeline's toolbar (the rest is in the Clip list: Properties, or the rail's Clip).
+    var hasContextBar: Bool { self == .compact || self == .tabletop }
+}
 
 /// The wide inspector's tabs (V4): the media list, the open form or the selected clip, and History.
 enum VideoInspectorTab: String, CaseIterable { case media, properties, history }

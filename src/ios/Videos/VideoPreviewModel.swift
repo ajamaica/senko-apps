@@ -272,7 +272,7 @@ extension VideosModel {
         previewShapeHeld = nil; previewMaskVertex = nil; previewPointValues = [:]
         previewEditTask?.cancel(); previewEditTask = nil; titleDebounceTask?.cancel(); titleDebounceTask = nil
         titleEditing = nil; titlePanelTarget = nil; titleStep = nil; titleSeeds = [:]; transitionPanelTarget = nil; timelineRipple = false
-        clipMenu = nil; clipboardFilled = false; previewHolding = false; previewHoldDragged = false; clipActionPending = false
+        clipMenu = nil; trimRow = nil; clipboardFilled = false; previewHolding = false; previewHoldDragged = false; clipActionPending = false
         titlePendingWrite?.task.cancel(); titlePendingWrite = nil
         // Every open, create and close starts the engine's revisions at 1 again: an earlier project's run means nothing.
         ownRevisions = VideoOwnRevisions(); previewCommitsPending = 0

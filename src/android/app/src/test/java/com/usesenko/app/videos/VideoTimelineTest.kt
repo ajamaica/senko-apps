@@ -1037,7 +1037,7 @@ class VideoTimelineTest {
         val edit = TimelineEdit(5, 1, TimelineEdit.Kind.TRIM_OUT, 3 * frame, "1")
         val before = VideoTimelineProbe.rippleLookups
         val shown = VideoTimelineMath.shownSpans(items, edit, ripple = true)
-        assertEquals("one lookup for the row", 1, VideoTimelineProbe.rippleLookups - before)
+        assertEquals("one debug probe increment per row; none in release", if (com.usesenko.app.BuildConfig.DEBUG) 1 else 0, VideoTimelineProbe.rippleLookups - before)
         assertEquals("the trimmed clip", 53 * frame, shown[4].second)
         assertEquals("a later clip follows its end", 53 * frame, shown[5].first)
         assertEquals(403 * frame, shown[39].second)

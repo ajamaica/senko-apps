@@ -31,12 +31,13 @@ class VideosHostedTestCase: XCTestCase {
     }
 
     /// The editor in a window with no insets of its own, whatever the device has.
-    func host(_ model: VideosModel, size: CGSize = phone, typeSize: DynamicTypeSize = .large) async throws -> (SlidesHosting, UIWindow) {
+    func host(_ model: VideosModel, size: CGSize = phone, typeSize: DynamicTypeSize = .large,
+              direction: LayoutDirection = .leftToRight) async throws -> (SlidesHosting, UIWindow) {
         UserDefaults.standard.set("partiallyOpen", forKey: "debug.hingePosture")
         let hosting = SlidesHosting()
         self.hosting = hosting
         try await hosting.waitForScene()
-        let editor = VideosEditor(model: model, sideRailOverride: false) {}
+        let editor = VideosEditor(model: model, sideRailOverride: false) {}.environment(\.layoutDirection, direction)
         // A window with a phone's size on its side is turned upright on that phone; a square one isn't.
         guard size == Self.sideways else {
             return (hosting, hosting.host(editor, width: size.width, height: size.height, typeSize: typeSize, safeArea: false, insets: .zero))

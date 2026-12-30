@@ -143,7 +143,7 @@ final class VideoContextActionTests: XCTestCase {
         XCTAssertEqual(VideoContextAction.split.menuAction, .split)
         XCTAssertEqual(VideoContextAction.duplicate.menuAction, .duplicate)
         XCTAssertEqual(VideoContextAction.delete.menuAction, .delete)
-        XCTAssertEqual(VideoContextAction.trim.form, "timeline.trim")
+        XCTAssertNil(VideoContextAction.trim.form, "its row takes the bar's place")
         XCTAssertEqual(VideoContextAction.speed.form, "clip.speedDuration")
         XCTAssertEqual(VideoContextAction.volume.form, "clip.audioGain")
         XCTAssertEqual(VideoContextAction.effects.form, "effects.apply")

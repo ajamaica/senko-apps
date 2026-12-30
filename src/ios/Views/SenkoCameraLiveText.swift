@@ -17,9 +17,7 @@ struct SenkoLiveTextItem: Identifiable, Equatable {
 @MainActor @Observable
 final class SenkoLiveTextModel {
     private(set) var items: [SenkoLiveTextItem] = []
-    /// Translation cache keyed by `CameraLiveText.translationKey`.
-    private(set) var translations: [String: String] = [:]
-    /// Last translation shown per tracked line, kept while the scanner refines its text so labels don't flicker.
+    /// The translation each tracked line shows, kept while the scanner refines its text so labels don't flicker.
     private(set) var shown: [UUID: String] = [:]
     /// Settled language of the visible text; translation waits for it so iOS can offer the right download.
     private(set) var sourceLanguage: Locale.Language?
@@ -34,8 +32,8 @@ final class SenkoLiveTextModel {
     #if !targetEnvironment(macCatalyst)
     @ObservationIgnored weak var scanner: DataScannerViewController?
     #endif
-    @ObservationIgnored private var pending: [String] = []
-    @ObservationIgnored private var attempted: Set<String> = []
+    /// What is translated, what waits, and which line asked for it (`CameraLiveLabels`).
+    @ObservationIgnored private var labels = CameraLiveLabels()
     @ObservationIgnored private var wake: AsyncStream<Void>.Continuation?
     @ObservationIgnored private var vote = CameraLanguageVote()
     @ObservationIgnored private var detectedText = ""
@@ -69,9 +67,8 @@ final class SenkoLiveTextModel {
             }
         }
         if let selected, let current = items.first(where: { $0.id == selected.id }) { self.selected = current }
+        seeItems()
         detectSourceLanguage()
-        refreshShown()
-        enqueueVisible()
     }
     #endif
 
@@ -83,11 +80,7 @@ final class SenkoLiveTextModel {
         target = language
         onlineFailed = false
         usedOnline = false
-        translations.removeAll()
-        shown.removeAll()
-        attempted.removeAll()
-        pending.removeAll()
-        enqueueVisible()
+        publish(wake: labels.reset())
     }
 
     /// The language the text is in, as the user chose it, or nil to go back to detecting it.
@@ -99,11 +92,7 @@ final class SenkoLiveTextModel {
         detectedText = ""
         onlineFailed = false
         usedOnline = false
-        translations.removeAll()
-        shown.removeAll()
-        attempted.removeAll()
-        pending.removeAll()
-        enqueueVisible()
+        publish(wake: labels.reset())
     }
 
     /// A new scanner starts with nothing in view: the lines its predecessor tracked are not its own.
@@ -111,7 +100,7 @@ final class SenkoLiveTextModel {
         guard !items.isEmpty || selected != nil else { return }
         items = []
         selected = nil
-        refreshShown()
+        seeItems()
     }
 
     /// Runs for the lifetime of a `.translationTask`; newest lines translate first.
@@ -140,20 +129,21 @@ final class SenkoLiveTextModel {
         continuation.yield()
         defer { continuation.finish() }
         for await _ in stream {
-            while !Task.isCancelled, CameraTranslationGate.owns(sessionPair, visible: pair), let key = pending.popLast() {
+            while !Task.isCancelled, CameraTranslationGate.owns(sessionPair, visible: pair), let key = labels.next() {
                 do {
                     let response = try await session.translate(key)
                     // The pair changed while this line was translating: its result is for the old pair, and the
                     // queue was already rebuilt for the new one.
                     guard CameraTranslationGate.owns(sessionPair, visible: pair) else { return }
-                    translations[key] = response.targetText
-                    refreshShown()
+                    labels.translated(key, as: response.targetText)
+                    publish()
                 } catch is CancellationError {
-                    pending.append(key)
+                    labels.putBack(key)
                     return
                 } catch {
+                    if Task.isCancelled { labels.putBack(key); return }
                     // Leave untranslatable lines (a brand name, mixed scripts) as they are.
-                    if Task.isCancelled { pending.append(key); return }
+                    labels.failed(key)
                 }
             }
             if Task.isCancelled || !CameraTranslationGate.owns(sessionPair, visible: pair) { return }
@@ -171,29 +161,28 @@ final class SenkoLiveTextModel {
         continuation.yield()
         defer { continuation.finish() }
         for await _ in stream {
-            while !Task.isCancelled, !pending.isEmpty {
+            while !Task.isCancelled, labels.hasPending {
                 try? await Task.sleep(for: .milliseconds(350))
                 guard !Task.isCancelled, language.minimalIdentifier == target.minimalIdentifier else { return }
-                let visible = Set(items.compactMap { $0.isBarcode ? nil : CameraLiveText.translationKey($0.text) })
-                let batch = Array(pending.reversed().filter(visible.contains).prefix(CameraLiveText.onlineBatch))
-                attempted.subtract(Set(pending).subtracting(batch))
-                pending.removeAll()
+                let batch = labels.batch(limit: CameraLiveText.onlineBatch)
                 guard !batch.isEmpty else { continue }
                 do {
                     let results = try await translate(batch, language)
                     guard language.minimalIdentifier == target.minimalIdentifier else { return }
-                    for (key, text) in zip(batch, results) where !text.isEmpty { translations[key] = text }
+                    for (key, text) in zip(batch, results) {
+                        if text.isEmpty { labels.failed(key) } else { labels.translated(key, as: text) }
+                    }
                     onlineFailed = false
                     usedOnline = true
-                    refreshShown()
+                    publish()
                 } catch {
                     guard language.minimalIdentifier == target.minimalIdentifier else { return }
                     // Asked for again the next time the scanner reports them.
-                    attempted.subtract(batch)
+                    labels.forget(batch)
                     if Task.isCancelled { return }
                     onlineFailed = true
                     try? await Task.sleep(for: .seconds(3))
-                    enqueueVisible()
+                    publish(wake: labels.requeue())
                 }
             }
             if Task.isCancelled { return }
@@ -233,27 +222,20 @@ final class SenkoLiveTextModel {
               best.value >= 0.6, vote.observe(best.key.rawValue), let current = vote.current else { return }
         sourceLanguage = Locale.Language(identifier: current)
         // Lines that failed under the previous guess get another try with the right source.
-        attempted = Set(translations.keys)
-        pending.removeAll()
-        enqueueVisible()
+        publish(wake: labels.retryUntranslated())
     }
 
-    private func refreshShown() {
-        var next: [UUID: String] = [:]
-        for item in items where !item.isBarcode {
-            if let key = CameraLiveText.translationKey(item.text), let text = translations[key] { next[item.id] = text }
-            else if let previous = shown[item.id] { next[item.id] = previous }
+    /// Hands the lines in view to the labels: what they show, and what is still to be translated.
+    private func seeItems() {
+        let lines = items.compactMap { item in
+            item.isBarcode ? nil : CameraLiveText.translationKey(item.text).map { CameraLiveLabels.Line(id: item.id, key: $0) }
         }
-        if next != shown { shown = next }
+        publish(wake: labels.see(lines))
     }
 
-    private func enqueueVisible() {
-        var added = false
-        for item in items where !item.isBarcode {
-            guard let key = CameraLiveText.translationKey(item.text), attempted.insert(key).inserted else { continue }
-            pending.append(key)
-            added = true
-        }
+    /// Shows what the labels now hold, and wakes the translator when there is new text for it.
+    private func publish(wake added: Bool = false) {
+        if labels.shown != shown { shown = labels.shown }
         if added { wake?.yield() }
     }
 
