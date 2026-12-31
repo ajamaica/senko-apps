@@ -947,6 +947,10 @@ over; the Project 3 clean-up moved their call sites onto it.
   footer. The body scrolls in the space above
   the footer, so nothing sits under the pinned actions at any sheet height. `reveal:` (iOS) is a view id in the body
   to scroll to the top when it changes (Code's server sheet brings a new start card up).
+  `fitsContent: true` makes the sheet as tall as its body and footer need, up to the full height (the new group
+  chat sheet, a short form); beside the Duo side rail it keeps the full height, where the rail's ✕ belongs, and the
+  system raises it to the full height while the keyboard is up. `footerFollowsKeyboard: false` lets the keyboard cover the footer and lift nothing:
+  only for a sheet whose one field is the first thing in the body, which stays in view over the keyboard.
   **Android:** `SenkoSheetScaffold(title, closeTag, onDismiss, footer) { … }`, a full-height
   `ModalBottomSheet`, radius 28, title with heading semantics, footer above the keyboard; with no `footer` the
   bottom takes no space. Pin a full-width action with `SenkoActionButton(…, fillWidth = true)`.
