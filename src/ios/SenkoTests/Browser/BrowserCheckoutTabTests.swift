@@ -106,6 +106,68 @@ final class BrowserCheckoutTabTests: XCTestCase {
         XCTAssertNotEqual(pool.selectedTabId, 0)
         XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
     }
+
+    // MARK: The page the person pays on is not closed under them
+
+    private func idle(_ seconds: TimeInterval = 901) -> Date { Date().addingTimeInterval(seconds) }
+
+    func testTheHeldTabIsNotEvicted() {
+        for free in [{ self.pool.evictIdleTabs(now: self.idle()) }, { _ = self.pool.evictAllIdleForMemoryWarning() }] {
+            for id in 0...1 where pool.tab(id) == nil { addTab(id, id == 1 ? "https://shop.example.com/cart" : "https://news.example/a") }
+            pool.noteCheckoutTap()
+            pool.showCheckout(checkout)
+            free()
+            XCTAssertEqual(pool.tabs.map(\.id), [1], "only the other tab goes")
+        }
+        pool.endCheckoutHold(answering: pool.checkoutTap)
+        pool.evictIdleTabs(now: idle())
+        XCTAssertTrue(pool.tabs.isEmpty, "an idle tab goes once the hold is over")
+    }
+
+    func testATabOnScreenIsNotEvicted() throws {
+        addTab(0, "https://news.example/a")
+        addTab(1, "https://news.example/b")
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let view = try XCTUnwrap(pool.tab(1)?.manager.webView)
+        window.addSubview(view)
+        pool.evictIdleTabs(now: idle())
+        XCTAssertEqual(pool.tabs.map(\.id), [1])
+        XCTAssertEqual(pool.evictAllIdleForMemoryWarning(), 0)
+        view.removeFromSuperview()
+        XCTAssertEqual(pool.evictAllIdleForMemoryWarning(), 1)
+    }
+
+    func testAnotherChatsTabDoesNotTakeThePayTab() throws {
+        try XCTSkipIf(BrowserTabPoolRegistry.shared.totalLiveTabs() != 0, "another pool in the process holds tabs")
+        addTab(0, "https://shop.example.com/cart")
+        addTab(1, "https://news.example/a")
+        pool.selectedTabId = 0
+        pool.noteCheckoutTap()
+        pool.showCheckout(checkout)
+        // The pay tab has been idle longest.
+        pool.tabs[0].lastActivity = Date(timeIntervalSinceNow: -800)
+        let others = [BrowserTabPool(), BrowserTabPool()]
+        defer { for other in others { for tab in other.tabs { _ = other.closeTab(id: tab.id) } } }
+        for other in others { for id in 0...2 { other.createTab(id: id, inUse: true, restore: false) } }
+        let asking = BrowserTabPool()
+        XCTAssertTrue(BrowserTabPoolRegistry.shared.requestSlot(for: asking))
+        XCTAssertEqual(pool.tabs.map(\.id), [0], "the idle tab beside it goes")
+        asking.createTab(id: 0, inUse: true, restore: false)
+        defer { _ = asking.closeTab(id: 0) }
+        pool.tabs[0].inUse = true
+        XCTAssertTrue(BrowserTabPoolRegistry.shared.requestSlot(for: BrowserTabPool()))
+        XCTAssertEqual(pool.tabs.map(\.id), [0], "nor when every tab is in use")
+    }
+
+    func testATapOnThePageCountsAsActivity() throws {
+        addTab(0, "https://news.example/a")
+        pool.tabs[0].lastActivity = Date(timeIntervalSinceNow: -2000)
+        try XCTUnwrap(pool.tab(0)).manager.taps.perform(NSSelectorFromString("tapped"))
+        pool.evictIdleTabs()
+        XCTAssertEqual(pool.tabs.count, 1)
+        pool.evictIdleTabs(now: idle())
+        XCTAssertTrue(pool.tabs.isEmpty)
+    }
 }
 
 /// "Pay in browser" while Senko is using the browser: the tap takes control, as the Take control button does.

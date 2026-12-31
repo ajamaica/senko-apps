@@ -36,6 +36,9 @@ final class BrowserTabPool: ObservableObject {
         var inUse: Bool
         var graceTask: Task<Void, Never>?
         var lastActivity: Date
+
+        /// The latest of the tab's own activity and the person's taps on its page.
+        @MainActor var lastUsed: Date { max(lastActivity, manager.taps.lastTap ?? lastActivity) }
     }
 
     @Published var tabs: [Tab] = []
@@ -430,9 +433,17 @@ final class BrowserTabPool: ObservableObject {
         return loading.count
     }
 
+    /// The person is on this tab: its page is on screen, or is the one they pay on (`checkoutHold`), perhaps from
+    /// their bank's app. It is never closed to free memory or a slot, as what they typed would go with it.
+    func isPersonOn(_ tab: Tab) -> Bool {
+        tab.manager.webView.window != nil || (checkoutHold && tab.id == selectedTabId)
+    }
+
     /// Timer: removes tabs not in use and idle for `idleTimeout`.
     func evictIdleTabs(now: Date = Date()) {
-        let stale = tabs.filter { !$0.inUse && now.timeIntervalSince($0.lastActivity) >= Self.idleTimeout }.map(\.id)
+        let stale = tabs.filter {
+            !$0.inUse && !isPersonOn($0) && now.timeIntervalSince($0.lastUsed) >= Self.idleTimeout
+        }.map(\.id)
         guard !stale.isEmpty else { return }
         for id in stale { saveURL(of: id); removeTab(id) }
         persist()
@@ -455,10 +466,10 @@ final class BrowserTabPool: ObservableObject {
         persist()
     }
 
-    /// Memory warning: removes every tab not in use, keeping URLs.
+    /// Memory warning: removes every tab not in use that the person is not on, keeping URLs.
     @discardableResult
     func evictAllIdleForMemoryWarning() -> Int {
-        let idle = tabs.filter { !$0.inUse }.map(\.id)
+        let idle = tabs.filter { !$0.inUse && !isPersonOn($0) }.map(\.id)
         for id in idle { saveURL(of: id); removeTab(id) }
         if !idle.isEmpty { persist() }
         return idle.count
