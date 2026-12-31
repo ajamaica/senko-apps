@@ -2,6 +2,8 @@ package com.usesenko.app.ui.browser
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModelProvider
 import com.usesenko.app.SenkoApp
@@ -11,6 +13,7 @@ import com.usesenko.app.browser.ask.BrowserAskModel
 import com.usesenko.app.browser.ask.BrowserHostUi
 import com.usesenko.app.ui.chat.ChatViewModel
 import com.usesenko.app.ui.chat.ChatViewModelStore
+import com.usesenko.app.ui.chat.LocalCardBrowserOpener
 import com.usesenko.app.ui.editor.panel.EditorChatPanel
 import com.usesenko.app.ui.editor.panel.EditorChatSession
 import kotlin.coroutines.resume
@@ -36,14 +39,18 @@ internal fun BrowserAskPanelView(ask: BrowserAskModel, verticalHinge: IntRange?,
     val chats = app.chatRepositoryOrNull
     val providers = app.providerRepositoryOrNull
     if (!ask.isShowing || session == null || host == null || chats == null || providers == null) return
-    EditorChatPanel(
-        session = session, state = host.state, idPrefix = BROWSER_ASK_ID_PREFIX, chatRepository = chats, providerRepository = providers,
-        memoryRepository = runCatching { app.memoryRepository }.getOrNull(), skillRepository = app.skillRepositoryOrNull,
-        mcpRepository = runCatching { app.mcpRepository }.getOrNull(),
-        onClose = { ask.close() }, verticalHinge = verticalHinge, onCollapsedTop = onCollapsedTop,
-        // Minimize, not close: hiding the panel leaves Senko working, and the address bar's Ask brings it back.
-        onMinimize = { ask.minimize() }, earlierInChat = true,
-    )
+    // A checkout card's page opens in this browser, not in a second one over it, and the panel makes way for it.
+    val openCheckout: (String) -> Unit = remember(ask) { { url -> ask.pool.showCheckout(url); ask.close() } }
+    CompositionLocalProvider(LocalCardBrowserOpener provides openCheckout) {
+        EditorChatPanel(
+            session = session, state = host.state, idPrefix = BROWSER_ASK_ID_PREFIX, chatRepository = chats, providerRepository = providers,
+            memoryRepository = runCatching { app.memoryRepository }.getOrNull(), skillRepository = app.skillRepositoryOrNull,
+            mcpRepository = runCatching { app.mcpRepository }.getOrNull(),
+            onClose = { ask.close() }, verticalHinge = verticalHinge, onCollapsedTop = onCollapsedTop,
+            // Minimize, not close: hiding the panel leaves Senko working, and the address bar's Ask brings it back.
+            onMinimize = { ask.minimize() }, earlierInChat = true,
+        )
+    }
 }
 
 /** Whether this app can show the panel at all: its chat store is up (not safe mode or a failed start). */

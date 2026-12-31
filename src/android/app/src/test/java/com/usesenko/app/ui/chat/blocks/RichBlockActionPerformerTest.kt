@@ -8,6 +8,7 @@ import org.junit.Test
 class RichBlockActionPerformerTest {
     private val sent = mutableListOf<String>()
     private val opened = mutableListOf<String>()
+    private val browsed = mutableListOf<String>()
     private val ran = mutableListOf<List<String>>()
     private val notes = mutableListOf<String>()
     private var streaming = false
@@ -22,6 +23,7 @@ class RichBlockActionPerformerTest {
         isLiveMessage = { it == "mine" },
         sendPrompt = { sent += it },
         openUrl = { if (hasUrlHandler) { opened += it; true } else false },
+        openInBrowser = { if (hasUrlHandler) { browsed += it; true } else false },
         isRegisteredOffload = registered,
         checkPermission = { permissionChecks += it; granted },
         execute = { argv -> ran += argv; if (permitted) 0 to "done" else 126 to """{"error":"permission_denied"}""" },
@@ -54,6 +56,27 @@ class RichBlockActionPerformerTest {
         assertEquals(RichBlockActionResult.Rejected("Open the chat to use this card."),
             performer().perform(req(RichBlockAction.OpenUrl("https://senko.computer"))))
         assertTrue(opened.isEmpty())
+    }
+
+    @Test fun openInBrowserHandedToHandler() = runTest {
+        assertEquals(RichBlockActionResult.Opened, performer().perform(req(RichBlockAction.OpenInBrowser("https://shop.example.com/c"))))
+        assertEquals(listOf("https://shop.example.com/c"), browsed)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test fun openInBrowserWithoutHandlerRejected() = runTest {
+        hasUrlHandler = false
+        assertEquals(RichBlockActionResult.Rejected("Open the chat to use this card."),
+            performer().perform(req(RichBlockAction.OpenInBrowser("https://shop.example.com/c"))))
+        assertTrue(browsed.isEmpty() && opened.isEmpty())
+    }
+
+    @Test fun openInBrowserFromAnotherChatRejectedLikeOpenUrl() = runTest {
+        val url = "https://shop.example.com/c"
+        val rejected = performer().perform(req(RichBlockAction.OpenInBrowser(url), message = "other"))
+        assertTrue(rejected is RichBlockActionResult.Rejected)
+        assertEquals(performer().perform(req(RichBlockAction.OpenUrl(url), message = "other")), rejected)
+        assertTrue(browsed.isEmpty() && opened.isEmpty())
     }
 
     @Test fun rejectsForeignMessage() = runTest {

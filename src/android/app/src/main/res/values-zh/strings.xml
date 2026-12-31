@@ -2144,6 +2144,13 @@
     <string name="chat_receipt_each">每人：%1$s</string>
     <string name="chat_receipt_fewer">减少人数</string>
     <string name="chat_receipt_more">增加人数</string>
+    <string name="chat_checkout_title">可以付款了</string>
+    <string name="chat_checkout_pay">在浏览器中付款</string>
+    <string name="chat_checkout_direct">你直接向商店付款。Senko 绝不会看到你的银行卡信息。</string>
+    <string name="chat_checkout_total_pending">总计将在结账时显示</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="other">还有 %d 件</item>
+    </plurals>
     <string name="chat_clock_here">本地</string>
     <string name="chat_clock_yesterday">昨天</string>
     <string name="chat_clock_tomorrow">明天</string>

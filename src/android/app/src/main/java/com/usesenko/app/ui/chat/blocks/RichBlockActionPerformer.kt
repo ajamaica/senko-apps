@@ -12,6 +12,8 @@ class RichBlockActionPerformer(
     private val sendPrompt: (String) -> Unit,
     /** Hands the URL to the chat's link handler; false when there is none (chat not visible). */
     private val openUrl: (String) -> Boolean,
+    /** Shows the URL in the chat's Senko browser; false when the chat isn't visible. */
+    private val openInBrowser: (String) -> Boolean,
     private val isRegisteredOffload: (String) -> Boolean,
     /** Offload permission manager check (allow / ask / deny); false = denied. */
     private val checkPermission: suspend (command: String) -> Boolean,
@@ -33,6 +35,9 @@ class RichBlockActionPerformer(
             }
             is RichBlockAction.OpenUrl ->
                 if (openUrl(action.url)) RichBlockActionResult.Opened
+                else RichBlockActionResult.Rejected("Open the chat to use this card.")
+            is RichBlockAction.OpenInBrowser ->
+                if (openInBrowser(action.url)) RichBlockActionResult.Opened
                 else RichBlockActionResult.Rejected("Open the chat to use this card.")
             is RichBlockAction.RunCommand -> {
                 if (!isLiveMessage(request.messageId) && !request.userEnabledActions) {

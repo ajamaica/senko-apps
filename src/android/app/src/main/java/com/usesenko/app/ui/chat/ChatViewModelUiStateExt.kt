@@ -26,6 +26,12 @@ internal fun ChatViewModel.openBrowserSheetForUrl(url: String) {
     _showBrowserSheet.value = true
 }
 
+/** A checkout card's page: stays on a tab that already has the shop open. The sheet opens last, as above. */
+internal fun ChatViewModel.openBrowserSheetForCheckout(url: String) {
+    browserTabPool.showCheckout(url)
+    _showBrowserSheet.value = true
+}
+
 internal fun ChatViewModel.toggleMemorySheet() {
     _showMemorySheet.update { !it }
 }

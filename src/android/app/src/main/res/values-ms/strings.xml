@@ -2146,6 +2146,13 @@
     <string name="chat_receipt_each">Seorang: %1$s</string>
     <string name="chat_receipt_fewer">Kurangkan orang</string>
     <string name="chat_receipt_more">Tambah orang</string>
+    <string name="chat_checkout_title">Sedia untuk dibayar</string>
+    <string name="chat_checkout_pay">Bayar dalam pelayar</string>
+    <string name="chat_checkout_direct">Anda membayar terus kepada kedai. Senko tidak pernah melihat kad anda.</string>
+    <string name="chat_checkout_total_pending">Jumlah ditunjukkan semasa pembayaran</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="other">dan %d lagi</item>
+    </plurals>
     <string name="chat_clock_here">Di sini</string>
     <string name="chat_clock_yesterday">Semalam</string>
     <string name="chat_clock_tomorrow">Esok</string>

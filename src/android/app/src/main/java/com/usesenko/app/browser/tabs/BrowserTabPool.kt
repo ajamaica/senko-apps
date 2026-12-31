@@ -6,6 +6,7 @@ import android.webkit.WebView
 import com.usesenko.app.R
 import com.usesenko.app.i18n.LocaleWrap
 import com.usesenko.app.offload.OffloadPermissionManager
+import com.usesenko.app.ui.browser.BrowserInputResolver
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,6 +16,15 @@ import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 import java.io.File
 import java.util.Date
+
+/** Where a checkout card's page opens ([BrowserTabPool.checkoutTab]). */
+sealed interface CheckoutTabChoice {
+    /** The selected tab already shows the shop: it stays as it is. */
+    data class Keep(val id: Int) : CheckoutTabChoice
+    data class Select(val id: Int) : CheckoutTabChoice
+    data object OpenNew : CheckoutTabChoice
+    data object LoadInSelected : CheckoutTabChoice
+}
 
 /** Session browser ownership, tab selection, and persisted display preferences. */
 class BrowserTabPool(private val context: Context) {
@@ -29,6 +39,21 @@ class BrowserTabPool(private val context: Context) {
         const val PREF_GLOBAL_VIEWPORT_HEIGHT = "browser_custom_viewport_height"
         fun middleTruncated(name: String, head: Int = 22, tail: Int = 10): String =
             if (name.length <= head + tail + 1) name else name.take(head) + "…" + name.takeLast(tail)
+
+        /**
+         * The tab for a page on [host] (contract: src/shared/blocks/README.md, `openInBrowser`): the selected tab when it
+         * is on that host, else the first one in [tabs] (id to address) that is, so the cart's own tab is kept; else a new
+         * tab, or the selected one when no more can open. Whole hosts are compared, without case or port.
+         */
+        fun checkoutTab(host: String, selected: Int?, tabs: List<Pair<Int, String>>, canOpenTab: Boolean): CheckoutTabChoice {
+            val onHost = tabs.filter { (_, url) -> BrowserInputResolver.host(url)?.equals(host, ignoreCase = true) == true }.map { it.first }
+            return when {
+                selected != null && selected in onHost -> CheckoutTabChoice.Keep(selected)
+                onHost.isNotEmpty() -> CheckoutTabChoice.Select(onHost.first())
+                canOpenTab -> CheckoutTabChoice.OpenNew
+                else -> CheckoutTabChoice.LoadInSelected
+            }
+        }
     }
 
     data class Tab(
@@ -220,6 +245,30 @@ class BrowserTabPool(private val context: Context) {
         selection.value = tab.id
         persist()
         return tab
+    }
+
+    /** Fronts a checkout card's page ([checkoutTab]) with the person in control, as the browser's Take Over does. Main thread. */
+    fun showCheckout(url: String) {
+        releaseAllTabs()
+        val open = tabState.value
+        val choice = checkoutTab(
+            BrowserInputResolver.host(url).orEmpty(), selection.value.takeIf { id -> open.any { it.id == id } },
+            open.map { it.id to it.manager.currentURL.value }, canOpenTab = open.size < MAX_TABS,
+        )
+        val tab = when (choice) {
+            is CheckoutTabChoice.Keep -> open.first { it.id == choice.id }
+            is CheckoutTabChoice.Select -> open.first { it.id == choice.id }
+            CheckoutTabChoice.OpenNew -> createTab()
+            CheckoutTabChoice.LoadInSelected -> open.find { it.id == selection.value } ?: open.first()
+        }
+        if (choice == CheckoutTabChoice.OpenNew || choice == CheckoutTabChoice.LoadInSelected) {
+            tab.manager.loadURL(url)
+            tab.needsInitialBlankPage = false
+        }
+        // Paying starts the idle time afresh, so the tab isn't evicted a moment later.
+        tab.lastActivityDate = Date()
+        selection.value = tab.id
+        persist()
     }
 
     fun setUserAgentFromUI(profile: UserAgentProfile, customUA: String? = null) {

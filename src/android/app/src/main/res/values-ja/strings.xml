@@ -2145,6 +2145,13 @@
     <string name="chat_receipt_each">1人あたり: %1$s</string>
     <string name="chat_receipt_fewer">人数を減らす</string>
     <string name="chat_receipt_more">人数を増やす</string>
+    <string name="chat_checkout_title">お支払いの準備ができました</string>
+    <string name="chat_checkout_pay">ブラウザで支払う</string>
+    <string name="chat_checkout_direct">お店に直接支払います。Senko がカード情報を見ることはありません。</string>
+    <string name="chat_checkout_total_pending">合計は購入手続き画面に表示されます</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="other">他 %d 件</item>
+    </plurals>
     <string name="chat_clock_here">現在地</string>
     <string name="chat_clock_yesterday">昨日</string>
     <string name="chat_clock_tomorrow">明日</string>

@@ -2152,6 +2152,15 @@
     <string name="chat_receipt_each">De persoană: %1$s</string>
     <string name="chat_receipt_fewer">Mai puține persoane</string>
     <string name="chat_receipt_more">Mai multe persoane</string>
+    <string name="chat_checkout_title">Gata de plată</string>
+    <string name="chat_checkout_pay">Plătește în browser</string>
+    <string name="chat_checkout_direct">Plătești direct magazinului. Senko nu îți vede niciodată cardul.</string>
+    <string name="chat_checkout_total_pending">Totalul apare la finalizarea comenzii</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="one">și încă %d</item>
+        <item quantity="few">și încă %d</item>
+        <item quantity="other">și încă %d</item>
+    </plurals>
     <string name="chat_clock_here">Aici</string>
     <string name="chat_clock_yesterday">Ieri</string>
     <string name="chat_clock_tomorrow">Mâine</string>

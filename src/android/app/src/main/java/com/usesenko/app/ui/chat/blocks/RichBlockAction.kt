@@ -5,6 +5,8 @@ sealed interface RichBlockAction {
     data class SendPrompt(val text: String) : RichBlockAction
     data class RunCommand(val command: String, val args: List<String>) : RichBlockAction
     data class OpenUrl(val url: String) : RichBlockAction
+    /** Opens [url] in the chat's Senko browser with the person in control. */
+    data class OpenInBrowser(val url: String) : RichBlockAction
 }
 
 /** [userEnabledActions]: the user tapped "Enable actions" on a card loaded from history. */

@@ -1982,4 +1982,16 @@ class ChatSendContractTest {
         assertEquals(listOf("https://example.com"), opened)
         assertEquals(RichBlockActionResult.Rejected("Open the chat to use this card."), perform(vm, RichBlockAction.OpenUrl("https://example.com")))
     }
+
+    @Test fun `K5 a checkout page goes to the conversation's browser, never its link handler, and is refused without one`() {
+        val vm = vm()
+        vm._messages.value = listOf(ChatMessage("a1", "assistant", "card"))
+        val request = RichBlockActionRequest("a1", "checkout", RichBlockAction.OpenInBrowser("https://shop.example.com/c"))
+        val linked = mutableListOf<String>()
+        val browsed = mutableListOf<String>()
+        fun open(browser: ((String) -> Unit)?) = main.onMain { runBlocking { vm.performRichBlockAction(request, { linked += it }, browser) } }
+        assertEquals(RichBlockActionResult.Opened, open { browsed += it })
+        assertEquals(RichBlockActionResult.Rejected("Open the chat to use this card."), open(null))
+        assertEquals(listOf("https://shop.example.com/c") to emptyList<String>(), browsed to linked)
+    }
 }

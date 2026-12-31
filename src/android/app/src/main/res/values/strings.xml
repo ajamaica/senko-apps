@@ -2426,6 +2426,14 @@
     <string name="chat_receipt_each">Each: %1$s</string>
     <string name="chat_receipt_fewer">Fewer people</string>
     <string name="chat_receipt_more">More people</string>
+    <string name="chat_checkout_title">Ready to pay</string>
+    <string name="chat_checkout_pay">Pay in browser</string>
+    <string name="chat_checkout_direct">You pay the shop directly. Senko never sees your card.</string>
+    <string name="chat_checkout_total_pending">Total shown at checkout</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="one">and %d more</item>
+        <item quantity="other">and %d more</item>
+    </plurals>
     <string name="chat_clock_here">Here</string>
     <string name="chat_clock_yesterday">Yesterday</string>
     <string name="chat_clock_tomorrow">Tomorrow</string>

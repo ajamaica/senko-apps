@@ -2247,6 +2247,16 @@
     <string name="chat_receipt_each">З кожного: %1$s</string>
     <string name="chat_receipt_fewer">Менше людей</string>
     <string name="chat_receipt_more">Більше людей</string>
+    <string name="chat_checkout_title">Готово до оплати</string>
+    <string name="chat_checkout_pay">Оплатити в браузері</string>
+    <string name="chat_checkout_direct">Ви платите магазину напряму. Senko ніколи не бачить вашу картку.</string>
+    <string name="chat_checkout_total_pending">Підсумок буде показано під час оформлення</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="one">і ще %d</item>
+        <item quantity="few">і ще %d</item>
+        <item quantity="many">і ще %d</item>
+        <item quantity="other">і ще %d</item>
+    </plurals>
     <string name="chat_clock_here">Тут</string>
     <string name="chat_clock_yesterday">Учора</string>
     <string name="chat_clock_tomorrow">Завтра</string>

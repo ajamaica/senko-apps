@@ -181,8 +181,11 @@ internal fun ChatConversationHost(
     // A card's link opens through this host's handler; nothing is left on the ViewModel for another host to overwrite
     // or a dead activity to keep.
     val cardLinks by rememberUpdatedState(openLink)
+    val cardBrowser by rememberUpdatedState(LocalCardBrowserOpener.current ?: vm::openBrowserSheetForCheckout)
     val richBlockAction: suspend (RichBlockActionRequest) -> com.usesenko.app.ui.chat.blocks.RichBlockActionResult =
-        remember(vm) { { request -> vm.performRichBlockAction(request) { url -> cardLinks(url) } } }
+        remember(vm) {
+            { request -> vm.performRichBlockAction(request, openUrl = { url -> cardLinks(url) }, openInBrowser = { url -> cardBrowser(url) }) }
+        }
 
     CompositionLocalProvider(
         LocalBrowserTabPool provides vm.browserTabPool,

@@ -93,6 +93,13 @@ class RichCardActionsTest {
         assertEquals(RichBlockAction.OpenUrl("https://senko.computer"), requests.last().action)
     }
 
+    @Test fun openInBrowser() = runTest {
+        val a = make()
+        reply = RichBlockActionResult.Opened
+        assertTrue(a.openInBrowser("https://shop.example.com/c"))
+        assertEquals(RichBlockAction.OpenInBrowser("https://shop.example.com/c"), requests.last().action)
+    }
+
     @Test fun busyOnlyWhileInFlight() = runTest {
         val a = make()
         assertFalse(a.busy)

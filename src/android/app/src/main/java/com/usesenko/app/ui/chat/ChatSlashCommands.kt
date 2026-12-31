@@ -123,10 +123,14 @@ internal fun ChatViewModel.appendSystemInfo(text: String, iconKind: String, payl
 /** True for a message that was loaded from the store when the chat opened. */
 fun ChatViewModel.isHistoryMessage(messageId: String): Boolean = messageId in historicalMessageIds
 
-/** Performs a rich card's action in this chat. [openUrl] is the conversation's link handler. */
+/**
+ * Performs a rich card's action in this chat. [openUrl] is the conversation's link handler and [openInBrowser] shows a
+ * page in its Senko browser; both are null while the chat isn't on screen.
+ */
 suspend fun ChatViewModel.performRichBlockAction(
     request: RichBlockActionRequest,
     openUrl: ((String) -> Unit)?,
+    openInBrowser: ((String) -> Unit)? = null,
 ): RichBlockActionResult {
     val performer = RichBlockActionPerformer(
         isStreaming = {
@@ -141,6 +145,14 @@ suspend fun ChatViewModel.performRichBlockAction(
                 false
             } else {
                 openUrl(url)
+                true
+            }
+        },
+        openInBrowser = { url ->
+            if (openInBrowser == null) {
+                false
+            } else {
+                openInBrowser(url)
                 true
             }
         },

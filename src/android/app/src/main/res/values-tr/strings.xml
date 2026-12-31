@@ -2149,6 +2149,14 @@
     <string name="chat_receipt_each">Kişi başı: %1$s</string>
     <string name="chat_receipt_fewer">Daha az kişi</string>
     <string name="chat_receipt_more">Daha fazla kişi</string>
+    <string name="chat_checkout_title">Ödemeye hazır</string>
+    <string name="chat_checkout_pay">Tarayıcıda öde</string>
+    <string name="chat_checkout_direct">Ödemeyi doğrudan mağazaya yaparsınız. Senko kartınızı asla görmez.</string>
+    <string name="chat_checkout_total_pending">Toplam, ödeme sayfasında gösterilir</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="one">ve %d tane daha</item>
+        <item quantity="other">ve %d tane daha</item>
+    </plurals>
     <string name="chat_clock_here">Burası</string>
     <string name="chat_clock_yesterday">Dün</string>
     <string name="chat_clock_tomorrow">Yarın</string>
