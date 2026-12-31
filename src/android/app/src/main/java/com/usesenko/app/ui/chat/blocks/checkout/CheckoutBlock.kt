@@ -37,10 +37,8 @@ data class CheckoutBlock(
         fun parse(text: String): CheckoutBlock? {
             val o = strictJsonObject(text, MAX_BYTES) ?: return null
             if (!blockVersionIsV1(o)) return null
-            val url = TrackBlock.safeUrl(o.opt("url") as? String)?.takeIf { it.startsWith(SCHEME, ignoreCase = true) } ?: return null
-            // safeUrl allows no user info and only plain ASCII labels, so the authority is the host and an optional port.
-            val host = url.substring(SCHEME.length).takeWhile { it !in "/?#:" }.lowercase(Locale.ROOT)
-            if (isOwnHost(host)) return null
+            val url = TrackBlock.safeUrl(o.opt("url") as? String) ?: return null
+            val host = shopHost(url) ?: return null
             val currency = ReceiptBlock.currency(o)
             val decimals = ReceiptBlock.decimals(currency)
             return CheckoutBlock(
@@ -55,7 +53,14 @@ data class CheckoutBlock(
             )
         }
 
+        /** The host of a page a checkout may open, lowercased: a safe https address that isn't Senko's own. Null for any other. */
+        fun shopHost(address: String): String? {
+            val url = TrackBlock.safeUrl(address)?.takeIf { it.startsWith(SCHEME, ignoreCase = true) } ?: return null
+            // safeUrl allows no user info and only plain ASCII labels, so the authority is the host and an optional port.
+            return url.substring(SCHEME.length).takeWhile { it !in "/?#:" }.lowercase(Locale.ROOT).takeUnless(::isOwnHost)
+        }
+
         /** Senko's own sites are never a shop. [host] is lowercase. */
-        fun isOwnHost(host: String): Boolean = OWN_HOSTS.any { host == it || host.endsWith(".$it") }
+        private fun isOwnHost(host: String): Boolean = OWN_HOSTS.any { host == it || host.endsWith(".$it") }
     }
 }

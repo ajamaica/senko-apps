@@ -196,7 +196,7 @@ class BrowserTabPool(private val context: Context) {
         val tab = Tab(nextId++, manager)
         manager.isAgentDriving = { isAgentDriven(tabState.value.find { it.id == tab.id }?.activity) }
         manager.isHeld = { checkoutHold.isSet }
-        manager.onNewWindow = { message -> openPopup(message) }
+        manager.onNewWindow = { message -> openPopup(message, tab.id) }
         manager.onCloseWindow = { scope.launch { closeTabFromUI(tab.id) } }
         manager.onDownloadStart = { url, agent, disposition, mime, length -> startUrlDownload(url, agent, disposition, mime, length) }
         manager.onBlobDownloadData = { bytes, name, mime -> saveBlobDownload(bytes, name, mime) }
@@ -206,9 +206,10 @@ class BrowserTabPool(private val context: Context) {
         return tab
     }
 
-    private fun openPopup(message: Message) {
+    private fun openPopup(message: Message, openerId: Int) {
         if (tabState.value.size >= MAX_TABS) return
         val tab = createTab()
+        tab.activity.openedFrom(tabState.value.find { it.id == openerId }?.activity)
         tab.needsInitialBlankPage = false
         selection.value = tab.id
         (message.obj as? WebView.WebViewTransport)?.let { it.webView = tab.manager.webView; message.sendToTarget() }
