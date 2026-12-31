@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Nowy czat grupowy</string>
     <string name="people_chat_title_fallback">Czat grupowy</string>
-    <string name="people_chat_intro">Rozmawiaj nawet z 8 osobami. Każdy dostaje kocie imię i obrazek tylko na ten czat, a każdy może zapytać Senko.</string>
+    <string name="people_chat_how">Jak to działa</string>
+    <string name="people_chat_how_link">Zaproś linkiem</string>
+    <string name="people_chat_how_link_detail">Udostępnij link, który działa przez 24 godziny. Na czacie mieści się do 8 osób.</string>
+    <string name="people_chat_how_cat">Każdy jest kotem</string>
+    <string name="people_chat_how_cat_detail">Każdy dostaje kocie imię i obrazek. Nikt nie widzi Twojego konta.</string>
+    <string name="people_chat_how_senko">Pytajcie Senko razem</string>
+    <string name="people_chat_how_senko_detail">Wpisz @senko, a jego odpowiedź trafi do wszystkich na czacie.</string>
     <string name="people_chat_invitation_link">Link z zaproszeniem</string>
     <string name="people_chat_not_a_link">To nie jest link z zaproszeniem do Senko.</string>
     <string name="people_chat_name">Nazwa</string>

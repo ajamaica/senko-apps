@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">新建群聊</string>
     <string name="people_chat_title_fallback">群聊</string>
-    <string name="people_chat_intro">最多可与 8 个人聊天。每个人都会获得仅用于此群聊的猫咪名字和头像，任何人都可以向 Senko 提问。</string>
+    <string name="people_chat_how">使用方式</string>
+    <string name="people_chat_how_link">用链接邀请</string>
+    <string name="people_chat_how_link_detail">分享一个 24 小时内有效的链接。一个群聊最多容纳 8 人。</string>
+    <string name="people_chat_how_cat">人人都是猫咪</string>
+    <string name="people_chat_how_cat_detail">每个人都会得到猫咪名字和头像。没有人能看到你的账户。</string>
+    <string name="people_chat_how_senko">一起问 Senko</string>
+    <string name="people_chat_how_senko_detail">输入 @senko，它的回答会发给群聊中的所有人。</string>
     <string name="people_chat_invitation_link">邀请链接</string>
     <string name="people_chat_not_a_link">这不是 Senko 邀请链接。</string>
     <string name="people_chat_name">名称</string>

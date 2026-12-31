@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Yeni grup sohbeti</string>
     <string name="people_chat_title_fallback">Grup sohbeti</string>
-    <string name="people_chat_intro">En fazla 8 kişiyle sohbet edin. Herkes yalnızca bu sohbete özel bir kedi adı ve resmi alır, herkes Senko\'ya soru sorabilir.</string>
+    <string name="people_chat_how">Nasıl çalışır</string>
+    <string name="people_chat_how_link">Bağlantıyla davet edin</string>
+    <string name="people_chat_how_link_detail">24 saat geçerli bir bağlantı paylaşın. Bir sohbete en fazla 8 kişi sığar.</string>
+    <string name="people_chat_how_cat">Herkes bir kedi</string>
+    <string name="people_chat_how_cat_detail">Herkes bir kedi adı ve resmi alır. Hesabınızı kimse görmez.</string>
+    <string name="people_chat_how_senko">Senko\'ya birlikte sorun</string>
+    <string name="people_chat_how_senko_detail">\@senko yazın; yanıtı sohbetteki herkese gider.</string>
     <string name="people_chat_invitation_link">Davet bağlantısı</string>
     <string name="people_chat_not_a_link">Bu bir Senko davet bağlantısı değil.</string>
     <string name="people_chat_name">Ad</string>

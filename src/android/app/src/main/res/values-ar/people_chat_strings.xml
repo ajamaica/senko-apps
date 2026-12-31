@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">محادثة جماعية جديدة</string>
     <string name="people_chat_title_fallback">محادثة جماعية</string>
-    <string name="people_chat_intro">تحدّث مع ما يصل إلى 8 أشخاص. يحصل كل شخص على اسم قطة وصورة قطة لهذه المحادثة فقط، ويمكن لأي شخص أن يسأل Senko.</string>
+    <string name="people_chat_how">كيف تعمل</string>
+    <string name="people_chat_how_link">ادعُ برابط</string>
+    <string name="people_chat_how_link_detail">شارك رابطًا صالحًا لمدة 24 ساعة. تتسع المحادثة لما يصل إلى 8 أشخاص.</string>
+    <string name="people_chat_how_cat">الجميع قطط</string>
+    <string name="people_chat_how_cat_detail">يحصل كل منكم على اسم قطة وصورة قطة. لا أحد يرى حسابك.</string>
+    <string name="people_chat_how_senko">اسألوا Senko معًا</string>
+    <string name="people_chat_how_senko_detail">اكتب @senko وستصل إجابته إلى كل من في المحادثة.</string>
     <string name="people_chat_invitation_link">رابط الدعوة</string>
     <string name="people_chat_not_a_link">هذا ليس رابط دعوة من Senko.</string>
     <string name="people_chat_name">الاسم</string>

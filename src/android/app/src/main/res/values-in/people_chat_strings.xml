@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Obrolan grup baru</string>
     <string name="people_chat_title_fallback">Obrolan grup</string>
-    <string name="people_chat_intro">Mengobrol dengan hingga 8 orang. Setiap orang mendapat nama dan gambar kucing khusus untuk obrolan ini, dan siapa pun bisa bertanya ke Senko.</string>
+    <string name="people_chat_how">Cara kerjanya</string>
+    <string name="people_chat_how_link">Undang dengan tautan</string>
+    <string name="people_chat_how_link_detail">Bagikan tautan yang berlaku selama 24 jam. Satu obrolan memuat hingga 8 orang.</string>
+    <string name="people_chat_how_cat">Semua orang jadi kucing</string>
+    <string name="people_chat_how_cat_detail">Setiap orang mendapat nama dan gambar kucing. Tidak ada yang melihat akun Anda.</string>
+    <string name="people_chat_how_senko">Tanya Senko bersama</string>
+    <string name="people_chat_how_senko_detail">Ketik @senko dan jawabannya dikirim ke semua orang di obrolan.</string>
     <string name="people_chat_invitation_link">Tautan undangan</string>
     <string name="people_chat_not_a_link">Ini bukan tautan undangan Senko.</string>
     <string name="people_chat_name">Nama</string>

@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Bagong group chat</string>
     <string name="people_chat_title_fallback">Group chat</string>
-    <string name="people_chat_intro">Makipag-chat sa hanggang 8 tao. Bawat isa ay may pangalan at larawang pusa para lang sa chat na ito, at kahit sino ay puwedeng magtanong kay Senko.</string>
+    <string name="people_chat_how">Paano ito gumagana</string>
+    <string name="people_chat_how_link">Mag-imbita gamit ang link</string>
+    <string name="people_chat_how_link_detail">Magbahagi ng link na gumagana nang 24 na oras. Hanggang 8 tao ang kasya sa isang chat.</string>
+    <string name="people_chat_how_cat">Pusa ang lahat</string>
+    <string name="people_chat_how_cat_detail">May pangalan at larawang pusa ang bawat isa. Walang makakakita ng account mo.</string>
+    <string name="people_chat_how_senko">Sama-samang magtanong kay Senko</string>
+    <string name="people_chat_how_senko_detail">I-type ang @senko at mapupunta ang sagot nito sa lahat ng nasa chat.</string>
     <string name="people_chat_invitation_link">Link ng imbitasyon</string>
     <string name="people_chat_not_a_link">Hindi ito link ng imbitasyon ng Senko.</string>
     <string name="people_chat_name">Pangalan</string>

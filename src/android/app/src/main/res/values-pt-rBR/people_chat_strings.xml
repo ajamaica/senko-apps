@@ -2,7 +2,13 @@
 <resources>
     <string name="people_chat_new">Nova conversa em grupo</string>
     <string name="people_chat_title_fallback">Conversa em grupo</string>
-    <string name="people_chat_intro">Converse com até 8 pessoas. Cada pessoa ganha um nome e uma foto de gato só para esta conversa, e qualquer uma pode perguntar ao Senko.</string>
+    <string name="people_chat_how">Como funciona</string>
+    <string name="people_chat_how_link">Convide com um link</string>
+    <string name="people_chat_how_link_detail">Compartilhe um link que funciona por 24 horas. Cabem até 8 pessoas em uma conversa.</string>
+    <string name="people_chat_how_cat">Todo mundo é um gato</string>
+    <string name="people_chat_how_cat_detail">Cada pessoa recebe um nome e uma foto de gato. Ninguém vê sua conta.</string>
+    <string name="people_chat_how_senko">Perguntem ao Senko juntos</string>
+    <string name="people_chat_how_senko_detail">Digite @senko e a resposta dele vai para todos na conversa.</string>
     <string name="people_chat_invitation_link">Link de convite</string>
     <string name="people_chat_not_a_link">Este não é um link de convite do Senko.</string>
     <string name="people_chat_name">Nome</string>

@@ -3,7 +3,13 @@
     <!-- Group chat with other people: Home's icon, History rows, the chat, and its sheets. -->
     <string name="people_chat_new">New group chat</string>
     <string name="people_chat_title_fallback">Group chat</string>
-    <string name="people_chat_intro">Chat with up to 8 people. Everyone gets a cat name and picture just for this chat, and anyone can ask Senko.</string>
+    <string name="people_chat_how">How it works</string>
+    <string name="people_chat_how_link">Invite with a link</string>
+    <string name="people_chat_how_link_detail">Share a link that works for 24 hours. Up to 8 people fit in a chat.</string>
+    <string name="people_chat_how_cat">Everyone is a cat</string>
+    <string name="people_chat_how_cat_detail">You each get a cat name and picture. Nobody sees your account.</string>
+    <string name="people_chat_how_senko">Ask Senko together</string>
+    <string name="people_chat_how_senko_detail">Type @senko and its answer goes to everyone in the chat.</string>
     <string name="people_chat_invitation_link">Invitation link</string>
     <string name="people_chat_not_a_link">This is not a Senko invitation link.</string>
     <string name="people_chat_name">Name</string>

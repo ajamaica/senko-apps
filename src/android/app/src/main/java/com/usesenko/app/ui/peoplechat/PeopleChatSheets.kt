@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PersonAddAlt
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.Refresh
@@ -63,6 +64,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,6 +84,7 @@ import com.usesenko.app.ui.components.SenkoDialogAction
 import com.usesenko.app.ui.components.SenkoField
 import com.usesenko.app.ui.components.SenkoIconButton
 import com.usesenko.app.ui.components.SenkoIconTone
+import com.usesenko.app.ui.components.SenkoMark
 import com.usesenko.app.ui.components.SenkoSheetScaffold
 import com.usesenko.app.ui.components.SenkoSpinner
 import com.usesenko.app.ui.components.senkoCard
@@ -173,6 +176,49 @@ private fun PeopleChatCatEditor(name: String, onName: (String) -> Unit, cat: Str
     }
 }
 
+/** What a group chat is, for someone about to start one: the link, the cats, Senko, and who can read the messages. */
+@Composable
+private fun PeopleChatHowItWorks() {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+        Text(stringResource(R.string.people_chat_how), Modifier.padding(top = SenkoSpace.s8).semantics { heading() },
+            style = SenkoType.emphasis(SenkoType.caption), color = colors.onSurfaceVariant)
+        Column(Modifier.fillMaxWidth().senkoCard(large = true)) {
+            // The line between two rows starts where their words do.
+            val inset = Modifier.padding(start = SenkoSpace.s16 + SenkoIconSize.display + SenkoSpace.s12)
+            PeopleChatHowRow(R.string.people_chat_how_link, R.string.people_chat_how_link_detail) {
+                Icon(Icons.Outlined.Link, null, Modifier.size(SenkoIconSize.control), tint = colors.primary)
+            }
+            HorizontalDivider(inset, thickness = SenkoBorder.hairline, color = colors.outlineVariant)
+            PeopleChatHowRow(R.string.people_chat_how_cat, R.string.people_chat_how_cat_detail) {
+                PeopleCatPicture("sage-ginger", PeopleCatSize.message)
+            }
+            HorizontalDivider(inset, thickness = SenkoBorder.hairline, color = colors.outlineVariant)
+            PeopleChatHowRow(R.string.people_chat_how_senko, R.string.people_chat_how_senko_detail) { SenkoMark() }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s8)) {
+            Icon(Icons.Outlined.Lock, null, Modifier.size(SenkoIconSize.small), tint = colors.onSurfaceVariant)
+            Text(stringResource(R.string.people_chat_server_note), style = SenkoType.caption, color = colors.onSurfaceVariant)
+        }
+    }
+}
+
+/** One thing a group chat does: a round picture, its name and a line about it. */
+@Composable
+private fun PeopleChatHowRow(title: Int, detail: Int, picture: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = SenkoSpace.s16, vertical = SenkoSpace.s12).semantics(mergeDescendants = true) { },
+        horizontalArrangement = Arrangement.spacedBy(SenkoSpace.s12),
+    ) {
+        Box(Modifier.size(SenkoIconSize.display).background(MaterialTheme.colorScheme.primary.copy(alpha = SenkoOpacity.toneFill), CircleShape),
+            contentAlignment = Alignment.Center) { picture() }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SenkoSpace.s2)) {
+            Text(stringResource(title), style = SenkoType.emphasis(SenkoType.body), color = MaterialTheme.colorScheme.onSurface)
+            Text(stringResource(detail), style = SenkoType.footnote, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 /** Starts a group chat. Joining one is what an invitation link opens, not something to do from here. */
 @Composable
 internal fun PeopleChatNewSheet(store: PeopleChatStore) {
@@ -184,6 +230,7 @@ internal fun PeopleChatNewSheet(store: PeopleChatStore) {
     SenkoSheetScaffold(
         stringResource(R.string.people_chat_new), "people-chat.new-close", { store.present(null) },
         // One button, held at the foot of the sheet.
+        fitsContent = true,
         footer = {
             SenkoActionButton(
                 stringResource(R.string.people_chat_start), Icons.Outlined.Group,
@@ -202,10 +249,12 @@ internal fun PeopleChatNewSheet(store: PeopleChatStore) {
             )
         },
     ) {
-        PeopleChatSheetIntro(stringResource(R.string.people_chat_intro), cats = listOf("sage-ginger", "lilac-grey", "peach-cream"))
+        // The one field first, so it is at the top of the sheet when the keyboard lifts it.
         SenkoField(stringResource(R.string.people_chat_name), title, { title = it.take(PeopleChatInviteCode.TITLE_LENGTH) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             supportingText = stringResource(R.string.people_chat_name_help), testTag = "people-chat.title-field")
         error?.let { SheetNote(it, error = true) }
+        PeopleChatHowItWorks()
     }
 }
 
