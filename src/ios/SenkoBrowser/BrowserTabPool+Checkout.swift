@@ -21,11 +21,21 @@ extension BrowserTabPool {
         return canOpenTab ? .openNew : .loadInSelected
     }
 
+    /// The address a tab is on or on its way to. `current` is the last page that finished, so during a load it is empty or
+    /// the page being left; `live` (the web view's) is the page being loaded. `requested` covers a first load that failed.
+    static func checkoutAddress(live: URL?, requested: URL?, current: String) -> String {
+        [live, requested].compactMap { $0?.absoluteString }.first { $0 != "about:blank" } ?? current
+    }
+
     /// Brings the shop's page to the front for the person to pay on; the tab is theirs, not the agent's.
     func showCheckout(_ url: URL) {
+        // Evicted tabs (`savedURLs`) don't count: their page is gone, so the card's own address loads as well as theirs.
         // The limit across all chats is `newTab`'s to check: asking for a slot takes one from another chat.
         let choice = Self.checkoutTab(host: url.host() ?? "", selected: tab(selectedTabId)?.id,
-                                      tabs: tabs.map { ($0.id, $0.manager.currentURL) }, canOpenTab: tabs.count < Self.maxTabs)
+                                      tabs: tabs.map { tab in
+                                          (tab.id, Self.checkoutAddress(live: tab.manager.webView.url, requested: tab.manager.lastRequestedURL,
+                                                                        current: tab.manager.currentURL))
+                                      }, canOpenTab: tabs.count < Self.maxTabs)
         switch choice {
         case .keep(let id):
             touch(id)

@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Senko
 
@@ -78,6 +79,19 @@ final class CheckoutBlockTests: XCTestCase {
         let bare = try XCTUnwrap(RichCardSummary.make(language: "checkout", body: #"{"url":"https://shop.example.com/c"}"#))
         XCTAssertEqual(bare.title, "Ready to pay")
         XCTAssertNil(RichCardSummary.make(language: "checkout", body: #"{"url":"http://shop.example.com/c"}"#))
+    }
+
+    /// Bidi rules would show `1-shop.com` as `shop.com-1` in Arabic; the line must draw the same in both directions.
+    @MainActor
+    func testHostDrawsTheSameInRightToLeft() throws {
+        func drawn(_ view: some View, _ direction: LayoutDirection) throws -> Data {
+            let renderer = ImageRenderer(content: view.environment(\.layoutDirection, direction))
+            return try XCTUnwrap(renderer.uiImage?.pngData())
+        }
+        let host = "1-shop.example.com"
+        XCTAssertEqual(try drawn(CheckoutHostLine(host: host), .rightToLeft), try drawn(CheckoutHostLine(host: host), .leftToRight))
+        XCTAssertNotEqual(try drawn(Text(verbatim: host), .rightToLeft), try drawn(Text(verbatim: host), .leftToRight),
+                          "plain text is reordered, so this test can fail")
     }
 
     func testRegistered() {

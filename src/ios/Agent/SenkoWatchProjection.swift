@@ -464,7 +464,7 @@ enum WatchCards {
         case "checkout":
             guard let block = CheckoutBlock.parse(body) else { return false }
             card.title = block.title ?? "Ready to pay"
-            card.detail = block.host
+            card.detail = "\u{2066}\(block.host)\u{2069}" // left-to-right on a right-to-left watch too
             card.note = "Pay on your iPhone."
 
         case "receipt":

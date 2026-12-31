@@ -35,6 +35,19 @@ final class BrowserCheckoutTabTests: XCTestCase {
         XCTAssertEqual(pick(nil), .select(1))
     }
 
+    func testAddressIsWhereTheTabIsHeading() {
+        let shop = URL(string: "https://shop.example.com/c"), news = URL(string: "https://news.example/a")
+        func address(_ live: URL?, _ requested: URL?, _ current: String) -> String {
+            BrowserTabPool.checkoutAddress(live: live, requested: requested, current: current)
+        }
+        XCTAssertEqual(address(shop, shop, ""), "https://shop.example.com/c", "first load")
+        XCTAssertEqual(address(nil, shop, ""), "https://shop.example.com/c", "first load failed")
+        XCTAssertEqual(address(news, news, "https://shop.example.com/c"), "https://news.example/a", "leaving the shop")
+        XCTAssertEqual(address(shop, news, "https://shop.example.com/c"), "https://shop.example.com/c", "a link followed since the last request")
+        XCTAssertEqual(address(nil, nil, "https://shop.example.com/c"), "https://shop.example.com/c", "idle")
+        XCTAssertEqual(address(URL(string: "about:blank"), nil, ""), "")
+    }
+
     private func addTab(_ id: Int, _ url: String) {
         pool.createTab(id: id, inUse: false, restore: false).manager.currentURL = url
     }
@@ -66,6 +79,31 @@ final class BrowserCheckoutTabTests: XCTestCase {
         pool.showCheckout(checkout)
         XCTAssertEqual(pool.tabs.count, BrowserTabPool.maxTabs)
         XCTAssertEqual(pool.selectedTabId, 1)
+        XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
+    }
+
+    /// `currentURL` is the last page that finished: a tap while the shop's page still loads must find its tab.
+    func testASecondTapWhileThePageLoadsKeepsItsTab() {
+        addTab(0, "https://news.example/a")
+        pool.selectedTabId = 0
+        pool.showCheckout(checkout)
+        let opened = pool.selectedTabId
+        pool.showCheckout(checkout)
+        XCTAssertEqual(pool.tabs.count, 2)
+        XCTAssertEqual(pool.selectedTabId, opened)
+        pool.selectedTabId = 0
+        pool.showCheckout(checkout)
+        XCTAssertEqual(pool.tabs.count, 2)
+        XCTAssertEqual(pool.selectedTabId, opened)
+    }
+
+    func testATabLeavingTheShopIsNotKept() {
+        addTab(0, "https://shop.example.com/cart")
+        pool.selectedTabId = 0
+        pool.activeManager?.loadURL("https://news.example/a")
+        pool.showCheckout(checkout)
+        XCTAssertEqual(pool.tabs.count, 2)
+        XCTAssertNotEqual(pool.selectedTabId, 0)
         XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
     }
 }

@@ -53,6 +53,18 @@ enum CheckoutCardModel {
     }
 }
 
+/// The shop, the card's one trusted seller name. Left-to-right in every language: right-to-left layout would show
+/// `1-shop.com` as `shop.com-1`. A long host loses its start, so the domain the person pays always shows.
+struct CheckoutHostLine: View {
+    let host: String
+
+    var body: some View {
+        Text(verbatim: host).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
+            .lineLimit(1).truncationMode(.head)
+            .keepsLeftToRight()
+    }
+}
+
 struct CheckoutCardView: View {
     let block: CheckoutBlock
     @ObservedObject var actions: RichCardActions
@@ -64,9 +76,7 @@ struct CheckoutCardView: View {
                 Text(CheckoutCardModel.heading(block)).senkoType(.body, emphasis: true).lineLimit(1)
             }
             .frame(height: ReceiptCardModel.headerHeight)
-            // A long host loses its start, so the domain the person pays always shows.
-            Text(verbatim: block.host).senkoType(.footnote).foregroundStyle(SenkoColor.secondary)
-                .lineLimit(1).truncationMode(.head)
+            CheckoutHostLine(host: block.host)
                 .frame(height: CheckoutCardModel.hostHeight)
             ForEach(Array(block.items.prefix(CheckoutCardModel.inlineItems).enumerated()), id: \.offset) { _, item in
                 ReceiptItemRow(item: item, currency: block.currency)
