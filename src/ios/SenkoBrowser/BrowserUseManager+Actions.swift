@@ -174,27 +174,43 @@ extension BrowserUseManager {
         }
         if scheme == "http" || scheme == "https" { CookieBackupStore.shared.noteVisit(url: url) }
 
-        failPendingNavigation(Self.navigationError(-3005, "Superseded by a newer navigation."))
-        let box = BrowserOnce<NavigationOutcome>()
-        pendingNavigation = box
-        pendingNavigationFamily = []
-        let outcome: NavigationOutcome
-        do {
-            outcome = try await box.wait { box in
-                if let navigation = load(url, in: view) { pendingNavigationFamily.insert(ObjectIdentifier(navigation)) }
-                BrowserClock.after(Self.navigationTimeout) { box.finish(.success(.timedOut)) }
+        // A search engine this network does not carry (Google in mainland China) gets one try;
+        // the same search then runs on the fallback engine, and later searches go there directly.
+        var target = url
+        var detour: String?
+        var outcome: NavigationOutcome
+        if let host = url.host, BrowserSearchFallback.isKnownUnreachable(host), let other = Self.searchFallback(url) {
+            target = other
+            detour = Self.detourNote(from: url, to: other)
+            outcome = try await loadAndWait(other, in: view)
+        } else {
+            let first: Result<NavigationOutcome, Error>
+            do { first = .success(try await loadAndWait(url, in: view)) } catch { first = .failure(error) }
+            if Self.wasNotReached(first), let other = Self.searchFallback(url),
+               let second = try? await loadAndWait(other, in: view), second != .noResponse {
+                if let host = url.host { BrowserSearchFallback.noteUnreachable(host) }
+                target = other
+                detour = Self.detourNote(from: url, to: other)
+                outcome = second
+            } else {
+                outcome = try first.get()
             }
-        } catch {
-            if pendingNavigation === box { pendingNavigation = nil; pendingNavigationFamily = [] }
-            throw error
         }
-        if pendingNavigation === box { pendingNavigation = nil; pendingNavigationFamily = [] }
+        if outcome == .noResponse {
+            // Nothing arrived, so there is no page: stop the load and show the tab's error card.
+            view.stopLoading()
+            if view === webView {
+                isLoading = false
+                loadError = WebLoadError(error: URLError(.timedOut, userInfo: [NSURLErrorFailingURLErrorKey: target]), failedURL: target)
+            }
+            return (.error(Self.noResponseMessage(for: target)), "")
+        }
         if view === webView {
             refreshPageState(from: view)
             isLoading = false
         }
 
-        let landed = view.url?.absoluteString ?? url.absoluteString
+        let landed = view.url?.absoluteString ?? target.absoluteString
         let meta = BrowserResultFormatter.dictionary(from: await read(BrowserUseJS.pageMetadata(), in: view))
         var lines = ["Navigated to \(landed)"]
         lines += metadataLines(meta, title: view.title)
@@ -203,7 +219,47 @@ extension BrowserUseManager {
             text = "Navigation did not finish within \(BrowserClock.wholeSeconds(Self.navigationTimeout)) seconds. The page may still be "
                 + "loading, so the content below may be partial or stale.\n\n" + text
         }
+        if let detour { text = detour + "\n\n" + text }
         return (BrowserActionResult(text: text), landed)
+    }
+
+    /// Starts the load and waits for it to finish, fail, become a download, or run out of time.
+    private func loadAndWait(_ url: URL, in view: WKWebView) async throws -> NavigationOutcome {
+        failPendingNavigation(Self.navigationError(-3005, "Superseded by a newer navigation."))
+        let box = BrowserOnce<NavigationOutcome>()
+        pendingNavigation = box
+        pendingNavigationFamily = []
+        pendingNavigationAnswered = false
+        defer { if pendingNavigation === box { pendingNavigation = nil; pendingNavigationFamily = [] } }
+        return try await box.wait { box in
+            if let navigation = load(url, in: view) { pendingNavigationFamily.insert(ObjectIdentifier(navigation)) }
+            // A load WebKit is still waiting on with no page committed has had no answer.
+            // (A jump within the page commits nothing either, but is not loading.)
+            let unanswered: @MainActor () -> Bool = { [weak self, weak view] in
+                guard let self, let view, self.pendingNavigation === box else { return false }
+                return !self.pendingNavigationAnswered && view.isLoading
+            }
+            BrowserClock.after(Self.responseTimeout) { if unanswered() { box.finish(.success(.noResponse)) } }
+            BrowserClock.after(Self.navigationTimeout) { box.finish(.success(unanswered() ? .noResponse : .timedOut)) }
+        }
+    }
+
+    /// Whether the site was never reached: it sent nothing in time, or the connection itself failed.
+    static func wasNotReached(_ result: Result<NavigationOutcome, Error>) -> Bool {
+        switch result {
+        case .success(let outcome): return outcome == .noResponse
+        case .failure(let error): return (error as NSError).domain == NSURLErrorDomain
+        }
+    }
+
+    static func noResponseMessage(for url: URL) -> String {
+        "\(url.host ?? url.absoluteString) did not respond within \(BrowserClock.wholeSeconds(responseTimeout)) seconds, so no page was loaded. "
+            + "The site may be blocked or unreachable on this network, and trying it again is unlikely to help. Use a different site."
+    }
+
+    static func detourNote(from url: URL, to other: URL) -> String {
+        "\(url.host ?? "The search engine") cannot be reached on this network, so this search ran on \(other.host ?? "another engine") instead. "
+            + "Use \(other.host ?? "it") for further searches."
     }
 
     /// Title, viewport, page size and scroll lines from the metadata script.
