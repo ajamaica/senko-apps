@@ -149,17 +149,33 @@ class CheckoutHoldTest {
         assertFalse(pool.isAgentBusy)
     }
 
+    /** An action that ran isn't called "Not run", or Senko would do it again; one that never started is. */
+    @Test fun anActionThatRanSaysItsResultIsLeftOut() {
+        val leftOut = "Result left out: the person is paying on the shop's page. Ask whether they paid; you can use the browser again after they answer."
+        val pool = shopPool()
+        pool.page.onScript = { pool.showCheckout("https://shop.example.com/pay"); "\"page text\"" }
+        assertEquals(BrowserActionResult(leftOut, success = true), pool.run(BrowserAction.GET_TEXT))
+        assertEquals(held, pool.run(BrowserAction.GET_TEXT))
+
+        for (answer in BrowserConfirmationAnswer.entries) {
+            val asking = shopPool()
+            ChatVmHarness.set(asking, "followsVisibleTab", true)
+            asking.confirmer = BrowserActionConfirmer { asking.showCheckout("https://shop.example.com/pay"); answer }
+            assertEquals(answer.name, held, runBlocking { asking.execute(BrowserActionInput(BrowserAction.EXECUTE_JS, script = "1")) })
+        }
+    }
+
     /** The result of an action under way at the tap may show the page, also when the person has written again since. */
     @Test fun anActionUnderWayAtTheTapAnswersTheHold() = runBlocking {
         for (answered in listOf(false, true)) {
             val hold = CheckoutHold()
             val gate = CompletableDeferred<Unit>()
-            val action = async { hold.guard("held") { gate.await(); "page text" } }
+            val action = async { hold.guard("held", leftOut = { "left out" }) { gate.await(); "page text" } }
             yield()
             hold.set()
             if (answered) hold.tap?.end()
             gate.complete(Unit)
-            assertEquals("held", action.await())
+            assertEquals("left out", action.await())
         }
     }
 

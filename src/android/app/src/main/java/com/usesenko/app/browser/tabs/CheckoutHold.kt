@@ -7,9 +7,14 @@ package com.usesenko.app.browser
  */
 class CheckoutHold {
     companion object {
+        private const val INSTRUCTION =
+            "the person is paying on the shop's page. Ask whether they paid; you can use the browser again after they answer."
+
         /** What Senko reads for every browser action during the hold: no page text, title, address or picture. */
-        const val NOT_RUN =
-            "Not run: the person is paying on the shop's page. Ask whether they paid; you can use the browser again after they answer."
+        const val NOT_RUN = "Not run: $INSTRUCTION"
+
+        /** What Senko reads for an action that was already running at the tap: it was done, and what it returned is withheld. */
+        const val LEFT_OUT = "Result left out: $INSTRUCTION"
 
         internal val REFUSAL = BrowserActionResult(NOT_RUN, success = false)
     }
@@ -40,12 +45,12 @@ class CheckoutHold {
 
     /**
      * What [block] returned, or [held] when the hold is set: then [block] doesn't run. A hold that started while [block]
-     * ran also answers [held], even if it ended meanwhile, since the result may show the page being paid on.
+     * ran answers [leftOut] of the result, even if it ended meanwhile, since the result may show the page being paid on.
      */
-    internal suspend fun <T> guard(held: T, block: suspend () -> T): T {
+    internal suspend fun <T> guard(held: T, leftOut: (T) -> T = { held }, block: suspend () -> T): T {
         val before = latest
         if (isSet) return held
         val result = block()
-        return if (isSet || latest !== before) held else result
+        return if (isSet || latest !== before) leftOut(result) else result
     }
 }

@@ -242,7 +242,10 @@ class BrowserEditorHost(
         if (name != BrowserAsk.TOOL_NAME) return refuse(BrowserAsk.Refusal.UNKNOWN_ACTION)
         val tabs = live ?: return refuse(BrowserAsk.Refusal.CLOSED)
         val args = runCatching { JSONObject(argumentsJson) }.getOrElse { JSONObject() }
-        return tabs.checkoutHold.guard(refuse(CheckoutHold.NOT_RUN)) { perform(tabs, args) }
+        val held = refuse(CheckoutHold.NOT_RUN)
+        return tabs.checkoutHold.guard(held, leftOut = { if (it == held) held else EditorHostToolResult(CheckoutHold.LEFT_OUT, it.success) }) {
+            perform(tabs, args)
+        }
     }
 
     private suspend fun perform(tabs: BrowserTabsView, args: JSONObject): EditorHostToolResult {
@@ -352,10 +355,10 @@ class BrowserEditorHost(
             seen = now
         }
         val (frontId, others) = seen
-        for (id in others) {
+        for ((closed, id) in others.withIndex()) {
             // Each close suspends: a panel closed meanwhile stops the rest.
             if (released) return refuse(BrowserAsk.Refusal.CLOSED)
-            if (tabs.checkoutHold.isSet) return refuse(CheckoutHold.NOT_RUN)
+            if (tabs.checkoutHold.isSet) return refuse(if (closed == 0) CheckoutHold.NOT_RUN else CheckoutHold.LEFT_OUT)
             tabs.closeTab(id)
         }
         tabs.select(frontId)
@@ -370,9 +373,10 @@ class BrowserEditorHost(
      * the run stopped meanwhile (unanswered, like the pool's check) or the host was released (closed).
      */
     private suspend fun ask(tabs: BrowserTabsView, reason: BrowserConfirmationReason): EditorHostToolResult? {
-        BrowserActionGuard.refusal(tabs.confirmer.confirm(reason))?.let { return refuse(it.text) }
-        if (!currentCoroutineContext().isActive) return refuse(BrowserAsk.Outcome.UNANSWERED)
+        val answer = tabs.confirmer.confirm(reason)
         if (tabs.checkoutHold.isSet) return refuse(CheckoutHold.NOT_RUN)
+        BrowserActionGuard.refusal(answer)?.let { return refuse(it.text) }
+        if (!currentCoroutineContext().isActive) return refuse(BrowserAsk.Outcome.UNANSWERED)
         return if (released) refuse(BrowserAsk.Refusal.CLOSED) else null
     }
 
@@ -529,11 +533,14 @@ class BrowserEditorHost(
         val fields = BrowserAsk.fillFields(args.opt("fields")) ?: return refuse(BrowserAsk.Refusal.BAD_FIELDS)
         val id = front(tabs)?.id ?: return refuse(BrowserAsk.Refusal.NO_SUCH_TAB)
         var value: String? = null
+        var ran = false
         tabs.inLane(id) {
             if (released || tabs.checkoutHold.isSet) return@inLane
+            ran = true
             // The tab the fill was asked for, as it is now (it may have closed while waiting).
             value = tabs.tabs.find { it.id == id }?.evaluate(BrowserUseJS.fillFormScript(fields), SCRIPT_DEADLINE_MS)
         }
+        if (!ran && tabs.checkoutHold.isSet) return refuse(CheckoutHold.NOT_RUN)
         if (value == null && released) return refuse(BrowserAsk.Refusal.CLOSED)
         val results = BrowserFillResult.parse(value)
             ?: fields.map { BrowserFillResult(it.field, BrowserFillResult.NOT_FOUND) }

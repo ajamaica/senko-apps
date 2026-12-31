@@ -37,6 +37,9 @@ class BrowserTabPool(private val context: Context) {
         const val MAX_IDLE_TIMEOUT_MINUTES = 240
         const val PREF_GLOBAL_VIEWPORT_WIDTH = "browser_custom_viewport_width"
         const val PREF_GLOBAL_VIEWPORT_HEIGHT = "browser_custom_viewport_height"
+        /** The actions the pool does itself, on no tab's page. */
+        private val POOL_ACTIONS = setOf(BrowserAction.LIST_TABS, BrowserAction.CLOSE_TAB, BrowserAction.NEW_TAB, BrowserAction.SET_VIEWPORT)
+
         fun middleTruncated(name: String, head: Int = 22, tail: Int = 10): String =
             if (name.length <= head + tail + 1) name else name.take(head) + "…" + name.takeLast(tail)
 
@@ -359,13 +362,23 @@ class BrowserTabPool(private val context: Context) {
         tabState.value.forEach { it.manager.applyViewport(width, height); it.manager.reloadAndWait() }
     }
 
-    /** Runs a Senko action, unless the person is paying on a page here ([checkoutHold]): then it answers [CheckoutHold.NOT_RUN]. */
-    suspend fun execute(input: BrowserActionInput, singleTab: Boolean = false): BrowserActionResult =
-        checkoutHold.guard(CheckoutHold.REFUSAL) { perform(input, singleTab) }
+    /**
+     * Runs a Senko action, unless the person is paying on a page here ([checkoutHold]): then it answers
+     * [CheckoutHold.NOT_RUN], or [CheckoutHold.LEFT_OUT] when it was already running at the tap.
+     */
+    suspend fun execute(input: BrowserActionInput, singleTab: Boolean = false): BrowserActionResult {
+        var ran = false
+        return checkoutHold.guard(
+            CheckoutHold.REFUSAL,
+            leftOut = { if (ran) BrowserActionResult(CheckoutHold.LEFT_OUT, it.success) else CheckoutHold.REFUSAL },
+        ) { perform(input, singleTab) { ran = true } }
+    }
 
-    private suspend fun perform(input: BrowserActionInput, singleTab: Boolean): BrowserActionResult {
+    /** [onRun] is called once the action itself starts, after every wait and question ahead of it. */
+    private suspend fun perform(input: BrowserActionInput, singleTab: Boolean, onRun: () -> Unit): BrowserActionResult {
         // Senko opens web pages only (R15): a javascript: address would run in the page, past the confirmations.
         BrowserActionGuard.schemeRefusal(input)?.let { return it }
+        if (input.action in POOL_ACTIONS) onRun()
         when (input.action) {
             BrowserAction.LIST_TABS -> return BrowserActionResult(if (tabs.value.isEmpty()) "No open tabs" else tabs.value.joinToString("\n") {
                 "${if (it.id == selection.value) "*" else " "} Tab ${it.id}: ${it.manager.pageTitle.value.ifEmpty { "(blank)" }} — ${it.manager.currentURL.value.ifEmpty { "about:blank" }}"
@@ -433,7 +446,12 @@ class BrowserTabPool(private val context: Context) {
                 else tab.inUse = false
             },
         ) {
-            val result = tab.manager.execute(input)
+            // Checked where showCheckout runs, so no action starts on the page after the tap.
+            val result = withContext(Dispatchers.Main) {
+                if (checkoutHold.isSet) return@withContext null
+                onRun()
+                tab.manager.execute(input)
+            } ?: return@run CheckoutHold.REFUSAL
             tab.lastActivityDate = Date()
             persist()
             val dialogs = tab.manager.drainInterceptedDialogReport().orEmpty()
