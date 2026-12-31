@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.browser
 
+import com.usesenko.app.browser.BrowserSearchFallback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -84,7 +85,10 @@ object BrowserInputResolver {
     }
 }
 
-/** Google's search-suggestion endpoint (`client=firefox` returns `[query, [suggestions…]]`). */
+/**
+ * Google's search-suggestion endpoint (`client=firefox` returns `[query, [suggestions…]]`), or Bing's, which answers in
+ * the same shape, while Google is unreachable.
+ */
 object BrowserSuggestions {
     private val client by lazy {
         OkHttpClient.Builder()
@@ -99,14 +103,20 @@ object BrowserSuggestions {
             .filter { it.isNotEmpty() }.distinct().take(limit)
     }.getOrDefault(emptyList())
 
+    internal fun requestUrl(query: String): String =
+        if (BrowserSearchFallback.defaultEngineIsUnreachable) {
+            "https://api.bing.com/osjson.aspx".toHttpUrl().newBuilder().addQueryParameter("query", query).build().toString()
+        } else {
+            "https://suggestqueries.google.com/complete/search".toHttpUrl().newBuilder()
+                .addQueryParameter("client", "firefox")
+                .addQueryParameter("q", query)
+                .build().toString()
+        }
+
     /** Fails silently: suggestions are optional. */
     suspend fun fetch(query: String): List<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val url = "https://suggestqueries.google.com/complete/search".toHttpUrl().newBuilder()
-                .addQueryParameter("client", "firefox")
-                .addQueryParameter("q", query)
-                .build()
-            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            client.newCall(Request.Builder().url(requestUrl(query)).build()).execute().use { response ->
                 if (!response.isSuccessful) emptyList() else parse(response.body?.string().orEmpty())
             }
         }.getOrDefault(emptyList())

@@ -100,6 +100,12 @@ class BrowserUseManager(
     private var navigationFailure: String? = null
     /** A load given up on for want of an answer; its late page-finished must not end the wait for the next page. */
     private var abandonedLoad: String? = null
+    /** Counts loads, so a watch started for one load cannot act on a later one. */
+    private var loadSerial = 0
+    /** The search load, started outside `navigate`, that has had no answer yet. */
+    private var searchAwaitingAnswer: Int? = null
+    /** The engine a search was just moved away from, until its replacement answers. */
+    private var searchMovedFrom: String? = null
     private val main = Handler(Looper.getMainLooper())
 
     init {
@@ -112,7 +118,13 @@ class BrowserUseManager(
                 forward.value = view.canGoForward()
             }
             override fun onPageCommitVisible(view: WebView, url: String?) {
+                // The error page of a load that was given up on is not an answer.
+                if (url != null && url == abandonedLoad) return
                 navigationAnswered = true
+                searchAwaitingAnswer = null
+                // The replacement engine answered where the first did not: remember that for the next search.
+                searchMovedFrom?.let(BrowserSearchFallback::noteUnreachable)
+                searchMovedFrom = null
             }
             override fun onPageFinished(view: WebView, url: String?) {
                 if (url != null && url == abandonedLoad) { abandonedLoad = null; return }
@@ -129,6 +141,12 @@ class BrowserUseManager(
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 // A page that cannot load ends the wait now, not at the 30 s limit.
                 if (request.isForMainFrame) {
+                    // A search whose engine could not be connected to moves to the fallback engine instead of showing the error.
+                    val offline = error.description?.contains("ERR_INTERNET_DISCONNECTED") == true
+                    val asked = lastRequestedURL
+                    if (searchAwaitingAnswer != null && !offline && asked != null && moveSearch(asked)) return
+                    searchAwaitingAnswer = null
+                    searchMovedFrom = null
                     loading.value = false
                     navigationFailure = error.description?.toString()?.takeIf { it.isNotBlank() } ?: "error ${error.errorCode}"
                     finishNavigation()
@@ -278,11 +296,41 @@ class BrowserUseManager(
     @Volatile var lastRequestedURL: String? = null
         private set
 
-    fun loadURL(urlString: String) {
+    /**
+     * Loads [urlString]. A search whose engine this network does not carry moves to the fallback engine: at once when the
+     * engine was just found unreachable, else when it has not answered after [RESPONSE_TIMEOUT_MS] or the connection
+     * fails. `navigate` does that itself and reports it, so it passes [movesSearch] false. iOS twin: load(_:in:movesSearch:).
+     */
+    fun loadURL(urlString: String, movesSearch: Boolean = true) {
         loading.value = true
-        val target = loadTarget(urlString)
+        var target = loadTarget(urlString)
+        loadSerial += 1
+        searchAwaitingAnswer = null
+        searchMovedFrom = null
+        val other = if (movesSearch) BrowserSearchFallback.alternative(target) else null
+        if (other != null) {
+            if (BrowserSearchFallback.host(target)?.let(BrowserSearchFallback::isKnownUnreachable) == true) {
+                target = other
+            } else {
+                val serial = loadSerial
+                val asked = target
+                searchAwaitingAnswer = serial
+                main.postDelayed({ if (searchAwaitingAnswer == serial && webView.progress < 100) moveSearch(asked) }, RESPONSE_TIMEOUT_MS)
+            }
+        }
+        if (abandonedLoad == target) abandonedLoad = null
         lastRequestedURL = target
         webView.loadUrl(target)
+    }
+
+    /** Runs a search the engine did not answer on the fallback engine. False when [url] is not a search. */
+    private fun moveSearch(url: String): Boolean {
+        searchAwaitingAnswer = null
+        val other = BrowserSearchFallback.alternative(url) ?: return false
+        abandonedLoad = url
+        loadURL(other, movesSearch = false)
+        searchMovedFrom = BrowserSearchFallback.host(url)
+        return true
     }
 
     private suspend fun waitForNavigation(start: () -> Unit) {
@@ -302,7 +350,6 @@ class BrowserUseManager(
         navigationWaiters.add(waiter)
         navigationAnswered = false
         navigationFailure = null
-        if (abandonedLoad == url) abandonedLoad = null
         fun unanswered() = !navigationAnswered && webView.progress < 100
         // Nothing arrived, so there is no page: stop the load.
         fun giveUp(): NavigationOutcome {
@@ -311,7 +358,7 @@ class BrowserUseManager(
             return NavigationOutcome.NoResponse
         }
         try {
-            loadURL(url)
+            loadURL(url, movesSearch = false)
             if (withTimeoutOrNull(RESPONSE_TIMEOUT_MS) { waiter.await() } == null) {
                 if (unanswered()) return giveUp()
                 if (withTimeoutOrNull(NAVIGATION_TIMEOUT_MS - RESPONSE_TIMEOUT_MS) { waiter.await() } == null) {
