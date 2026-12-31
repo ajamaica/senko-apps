@@ -37,6 +37,7 @@ import com.usesenko.app.ui.chat.blocks.rememberRichCardActions
 import com.usesenko.app.ui.components.SenkoActionButton
 import com.usesenko.app.ui.components.SenkoActionSize
 import com.usesenko.app.ui.components.senkoCard
+import com.usesenko.app.ui.direction.leftToRight
 import com.usesenko.app.ui.theme.SenkoIconSize
 import com.usesenko.app.ui.theme.SenkoSpace
 import kotlinx.coroutines.launch
@@ -72,7 +73,8 @@ fun CheckoutCard(body: String, modifier: Modifier = Modifier): Boolean {
                     fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             // Cut at the start: the end of a host names its owner, so a long one can't pass for another shop.
-            Text(block.host, style = MaterialTheme.typography.bodySmall, color = muted, maxLines = 1, overflow = TextOverflow.StartEllipsis,
+            // Left to right in every language: right to left, "1-shop.com" would read "shop.com-1".
+            Text(block.host, style = MaterialTheme.typography.bodySmall.leftToRight(), color = muted, maxLines = 1, overflow = TextOverflow.StartEllipsis,
                 modifier = Modifier.padding(bottom = SenkoSpace.s4))
             block.items.take(INLINE_ITEMS).forEach { ItemRow(it, money) }
             val more = block.items.size - INLINE_ITEMS

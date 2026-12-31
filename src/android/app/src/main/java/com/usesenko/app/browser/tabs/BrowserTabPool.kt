@@ -41,6 +41,14 @@ class BrowserTabPool(private val context: Context) {
             if (name.length <= head + tail + 1) name else name.take(head) + "…" + name.takeLast(tail)
 
         /**
+         * The page a tab is on or on its way to. [live] is the web view's own address, which already names a page [current]
+         * (the last page that finished) doesn't yet. [requested] is only for a tab with no page at all: it isn't updated
+         * when a link or a redirect moves the tab on.
+         */
+        internal fun tabAddress(live: String?, requested: String?, current: String): String =
+            live?.ifBlank { null } ?: requested?.ifBlank { null } ?: current
+
+        /**
          * The tab for a page on [host] (contract: src/shared/blocks/README.md, `openInBrowser`): the selected tab when it
          * is on that host, else the first one in [tabs] (id to address) that is, so the cart's own tab is kept; else a new
          * tab, or the selected one when no more can open. Whole hosts are compared, without case or port.
@@ -253,7 +261,7 @@ class BrowserTabPool(private val context: Context) {
         val open = tabState.value
         val choice = checkoutTab(
             BrowserInputResolver.host(url).orEmpty(), selection.value.takeIf { id -> open.any { it.id == id } },
-            open.map { it.id to it.manager.currentURL.value }, canOpenTab = open.size < MAX_TABS,
+            open.map { it.id to it.manager.run { tabAddress(webView.url, lastRequestedURL, currentURL.value) } }, canOpenTab = open.size < MAX_TABS,
         )
         val tab = when (choice) {
             is CheckoutTabChoice.Keep -> open.first { it.id == choice.id }
