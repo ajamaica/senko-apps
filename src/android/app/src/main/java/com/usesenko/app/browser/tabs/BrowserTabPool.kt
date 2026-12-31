@@ -148,6 +148,8 @@ class BrowserTabPool(private val context: Context) {
         val size = resolvedViewportSize()
         manager.applyViewport(size.first, size.second)
         val tab = Tab(nextId++, manager)
+        // Looked up by id: releasing a tab replaces its Tab with a copy.
+        manager.isAgentDriving = { tabState.value.find { it.id == tab.id }?.inUse ?: true }
         manager.onNewWindow = { message -> openPopup(message) }
         manager.onCloseWindow = { scope.launch { closeTabFromUI(tab.id) } }
         manager.onDownloadStart = { url, agent, disposition, mime, length -> startUrlDownload(url, agent, disposition, mime, length) }

@@ -1,5 +1,6 @@
 package com.usesenko.app.ui.browser
 
+import com.usesenko.app.browser.BrowserUseManager
 import com.usesenko.app.ui.browser.BrowserExternalSchemeHandler.Origin
 import com.usesenko.app.ui.browser.BrowserExternalSchemeHandler.Route
 import org.junit.Assert.assertEquals
@@ -63,5 +64,19 @@ class ExternalSchemeOriginTest {
         assertEquals(Route.PARSE_URI, byUser("Intent"))
         assertEquals(Route.VIEW_INTENT, byAgent("TEL"))
         assertEquals(Route.BLOCK, byAgent("AndroidAmap"))
+    }
+
+    @Test
+    fun `a browser link is the user's only with a gesture while the agent is idle`() {
+        assertEquals(Origin.USER_INITIATED, BrowserUseManager.externalOrigin(hasGesture = true, agentDriving = false))
+        assertEquals(Origin.AGENT_BACKGROUND, BrowserUseManager.externalOrigin(hasGesture = true, agentDriving = true))
+        assertEquals(Origin.AGENT_BACKGROUND, BrowserUseManager.externalOrigin(hasGesture = false, agentDriving = false))
+        assertEquals(Origin.AGENT_BACKGROUND, BrowserUseManager.externalOrigin(hasGesture = false, agentDriving = true))
+    }
+
+    @Test
+    fun `a custom user agent names Google Pay once`() {
+        assertEquals("Mozilla/5.0 GOOGLE_PAY_SUPPORTED", BrowserUseManager.walletUserAgent("Mozilla/5.0"))
+        assertEquals("Mozilla/5.0 GOOGLE_PAY_SUPPORTED", BrowserUseManager.walletUserAgent("Mozilla/5.0 GOOGLE_PAY_SUPPORTED"))
     }
 }

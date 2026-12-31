@@ -12,6 +12,8 @@ import android.os.SystemClock
 import android.util.Base64
 import android.view.View
 import android.webkit.*
+import androidx.webkit.WebSettingsCompat
+import androidx.webkit.WebViewFeature
 import com.usesenko.app.sandbox.SandboxKernel
 import com.usesenko.app.ui.browser.BrowserExternalSchemeHandler
 import kotlinx.coroutines.*
@@ -41,6 +43,8 @@ class BrowserUseManager(
         private const val NAVIGATION_TIMEOUT_MS = 30_000L
         /** How long `navigate` waits for a site's first response. A site that sends nothing by then was not reached. */
         private const val RESPONSE_TIMEOUT_MS = 15_000L
+        /** Google Pay asks a WebView that sends its own user agent to carry this, or it reports itself not ready. */
+        private const val GOOGLE_PAY_AGENT = "GOOGLE_PAY_SUPPORTED"
 
         /** What [loadURL] loads for [urlString]: as is with a scheme or an `about:` page, else with https://. */
         internal fun loadTarget(urlString: String): String {
@@ -56,6 +60,22 @@ class BrowserUseManager(
         internal fun normalizedURL(urlString: String): String =
             urlString.trim { it <= ' ' }.filterNot { it == '\t' || it == '\r' || it == '\n' }
 
+        internal fun walletUserAgent(agent: String): String =
+            if (agent.contains(GOOGLE_PAY_AGENT)) agent else "$agent $GOOGLE_PAY_AGENT"
+
+        private fun applyUserAgent(settings: WebSettings, agent: String) {
+            settings.userAgentString =
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.PAYMENT_REQUEST)) walletUserAgent(agent) else agent
+        }
+
+        /**
+         * A link is the user's own only when they tapped it and Senko is not driving the tab. Only then may any app's
+         * scheme (a wallet, a bank) open; an agent's click or a page's own redirect keeps the background rules.
+         */
+        internal fun externalOrigin(hasGesture: Boolean, agentDriving: Boolean): BrowserExternalSchemeHandler.Origin =
+            if (hasGesture && !agentDriving) BrowserExternalSchemeHandler.Origin.USER_INITIATED
+            else BrowserExternalSchemeHandler.Origin.AGENT_BACKGROUND
+
         fun configureWebView(webView: WebView, profile: UserAgentProfile, customUA: String? = null) {
             webView.settings.apply {
                 javaScriptEnabled = true
@@ -67,7 +87,11 @@ class BrowserUseManager(
                 allowFileAccess = false
                 allowContentAccess = true
                 mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                (customUA ?: profile.userAgentString)?.let { userAgentString = it }
+                (customUA ?: profile.userAgentString)?.let { applyUserAgent(this, it) }
+                // Off by default in a WebView; without it a shop's wallet button does nothing.
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.PAYMENT_REQUEST)) {
+                    WebSettingsCompat.setPaymentRequestEnabled(this, true)
+                }
             }
             CookieManager.getInstance().apply {
                 setAcceptCookie(true)
@@ -87,6 +111,8 @@ class BrowserUseManager(
     val isLoading: StateFlow<Boolean> = loading.asStateFlow()
     val canGoBack: StateFlow<Boolean> = back.asStateFlow()
     val canGoForward: StateFlow<Boolean> = forward.asStateFlow()
+    /** Whether Senko is using this tab. Until the tab's owner says, links are treated as the agent's. */
+    var isAgentDriving: () -> Boolean = { true }
     var onNewWindow: ((Message) -> Unit)? = null
     var onCloseWindow: (() -> Unit)? = null
     var onDownloadStart: ((url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) -> Unit)? = null
@@ -153,8 +179,10 @@ class BrowserUseManager(
                 }
             }
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? = guestPage(request.url)
-            override fun shouldOverrideUrlLoading(view: WebView, url: String?): Boolean = route(view.context, url)
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = route(view.context, request.url.toString())
+            override fun shouldOverrideUrlLoading(view: WebView, url: String?): Boolean =
+                route(view.context, url, BrowserExternalSchemeHandler.Origin.AGENT_BACKGROUND)
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+                route(view.context, request.url.toString(), externalOrigin(request.hasGesture(), isAgentDriving()))
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onReceivedTitle(view: WebView, value: String?) { title.value = value.orEmpty() }
@@ -234,12 +262,13 @@ class BrowserUseManager(
         return WebResourceResponse(type, "UTF-8", ByteArrayInputStream(page.toByteArray()))
     }
 
-    private fun route(context: Context, url: String?): Boolean {
+    private fun route(context: Context, url: String?, origin: BrowserExternalSchemeHandler.Origin): Boolean {
         if (GoogleAuthRouter.shouldRouteExternally(url)) {
             GoogleAuthRouter.openInCustomTab(context, url!!)
             return true
         }
-        return BrowserExternalSchemeHandler.handle(context, url, BrowserExternalSchemeHandler.Origin.AGENT_BACKGROUND)
+        // fromWebPage: a tap on a page must never reach the app's own links (senko://open_terminal and the like).
+        return BrowserExternalSchemeHandler.handle(context, url, origin, fromWebPage = true)
     }
 
     private inner class ReplyBridge {
@@ -260,7 +289,7 @@ class BrowserUseManager(
 
     fun setUserAgent(profile: UserAgentProfile, customUA: String? = null) {
         selectedProfile = profile
-        (customUA ?: profile.userAgentString)?.let { webView.settings.userAgentString = it }
+        (customUA ?: profile.userAgentString)?.let { applyUserAgent(webView.settings, it) }
         applyViewport()
         // The open page was served for the previous agent string.
         reload()
