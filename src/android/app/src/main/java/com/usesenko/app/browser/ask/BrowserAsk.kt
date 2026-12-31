@@ -75,6 +75,7 @@ object BrowserAsk {
         "- browser_use: reading and acting on the page.",
         "- senko_browser fill_form fills several fields at once. It never submits the form.",
         "- Never type passwords or card numbers. Ask the user to enter them.",
+        "- To buy something: fill the cart, go to checkout as a guest and stop before a payment method is chosen, then show a checkout card. Fill contact and delivery details only if the user gave them or they are in memory. Never tap pay, buy or place order, never choose a wallet, never sign in. After a checkout card, leave the browser alone until the user answers.",
         "- Submitting a form, paying, signing in, running scripts, sending data, closing other tabs and clearing history " +
             "or data need the user's OK. The tool shows the user a confirmation itself: call it, don't ask in chat first.",
         "- If the result says the user declined or didn't answer, say so and don't retry.",

@@ -119,6 +119,11 @@ CARDS:
             rules = "List each item with its unit `price` (and `qty` when more than 1; a negative price is a discount). Never add up totals yourself: the card computes subtotal, tax, tip, total and each person's share, and lets the user change the tip and people. Optional `currency` ISO code, `tax_percent`, `tax_included` true when prices already include tax, `tip_percent` 0-100, `split` 1-20 people.",
         ),
         Card(
+            name = "checkout", `when` = "the cart is ready at a shop's checkout and the user pays",
+            example = """{"url":"https://shop.example.com/checkout","title":"Coffee order","items":[{"name":"Espresso beans 12 oz","qty":2,"price":22}],"total":51.5,"currency":"USD","note":"Includes $7.50 shipping"}""",
+            rules = "url is the https page where the user pays (required). total is the number the page shows; leave it out when there is no final total yet. Up to 10 items. note up to 120 characters.",
+        ),
+        Card(
             name = "score", `when` = "a game you looked up",
             example = """{"sport":"soccer","league":"Liga MX","status":"live","clock":"67'","home":{"name":"Club America","abbr":"AME","score":2},"away":{"name":"Chivas","abbr":"CHI","score":1},"checked_at":"2026-10-11T20:07:00-06:00"}""",
             rules = "`sport` is soccer, baseball, basketball, football (the NFL), hockey (the NHL) or rugby. `status` is scheduled, live, halftime, final, postponed or cancelled. `clock` is the game clock or phase such as `Q3 4:21` or `Top 7th`. Optional `start` and `venue`, `periods` as objects with `label`, `home` and `away` scores, `events` as objects with `time`, `team` (home or away) and `text`, and `source_url`. `checked_at` = the time you performed the lookup, a full ISO 8601 instant with seconds and a UTC offset. Only include scores you actually found.",

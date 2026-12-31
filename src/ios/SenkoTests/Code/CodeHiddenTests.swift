@@ -31,8 +31,8 @@ final class CodeHiddenTests: XCTestCase {
         "score", "stock", "trip", "sense",
     ]
 
-    /// SHA-256 of today's "Native Apple framework tools" section of the full prompt (9,185 characters).
-    private let appleSectionToday = "e920d952c3509c71cd50df93f70226a9532d989a464ec675d0bf0ac5370dcdc3"
+    /// SHA-256 of today's "Native Apple framework tools" section of the full prompt (9,254 characters).
+    private let appleSectionToday = "75a804b88156d75bf2e396eba39ef89183246a1a81461a6baa865d440587cf9f"
 
     /// Today's apps line of the compact (downloaded model) prompt.
     private let appsLineToday = "Senko apps are commands for shell_execute: senko-docs (Word documents), senko-sheets (spreadsheets), senko-slides (presentations), senko-images (image editing), senko-videos (video editing), senko-wait (pause this chat and resume it later). Run one with --help before first use."

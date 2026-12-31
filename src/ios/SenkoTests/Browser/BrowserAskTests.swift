@@ -10,6 +10,11 @@ final class BrowserAskTests: XCTestCase {
         return []
     }
 
+    func testPromptSectionStopsBeforePayment() {
+        XCTAssertTrue(BrowserAsk.promptSection.contains("stop before a payment method is chosen"))
+        XCTAssertTrue(BrowserAsk.promptSection.contains("leave the browser alone until the user answers"))
+    }
+
     func testStringsMatchSharedJSON() throws {
         let f = try prompts()
         XCTAssertEqual(keys(f), ["askTool", "promptSection", "contextNote", "refusals", "results", "limits"])

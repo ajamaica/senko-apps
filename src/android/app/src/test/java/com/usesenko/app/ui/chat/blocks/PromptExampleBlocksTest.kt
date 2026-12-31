@@ -4,6 +4,7 @@ import com.usesenko.app.ui.chat.blocks.artifact.ArtifactBlock
 import com.usesenko.app.ui.chat.blocks.artifact.ArtifactKind
 import com.usesenko.app.ui.chat.blocks.chart.ChartBlock
 import com.usesenko.app.ui.chat.blocks.checklist.ChecklistBlock
+import com.usesenko.app.ui.chat.blocks.checkout.CheckoutBlock
 import com.usesenko.app.ui.chat.blocks.choices.ChoicesBlock
 import com.usesenko.app.ui.chat.blocks.clock.ClockBlock
 import com.usesenko.app.ui.chat.blocks.contact.ContactBlock
@@ -20,6 +21,7 @@ import com.usesenko.app.ui.chat.blocks.score.ScoreStatus
 import com.usesenko.app.ui.chat.blocks.table.TableBlock
 import com.usesenko.app.ui.chat.blocks.track.TrackBlock
 import com.usesenko.app.ui.chat.blocks.track.TrackStatus
+import com.usesenko.app.ui.chat.engine.context.SystemPromptText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -105,6 +107,12 @@ class PromptExampleBlocksTest {
         assertEquals(6100L, ReceiptMath.totals(b).subtotal)
     }
 
+    @Test fun checkoutExampleParses() {
+        val b = CheckoutBlock.parse(example("checkout"))!!
+        assertEquals("shop.example.com", b.host)
+        assertEquals(5150L, b.totalMinor)
+    }
+
     @Test fun scoreExampleParses() {
         val b = ScoreBlock.parse(example("score"))!!
         assertEquals(ScoreStatus.LIVE, b.status)
@@ -125,7 +133,7 @@ class PromptExampleBlocksTest {
     }
 
     private val promptSource = "android/app/src/main/java/com/usesenko/app/ui/chat/engine/context/SystemPromptText.kt"
-    private val cardNames = listOf("choices", "chart", "checklist", "track", "countdown", "contact", "table", "recipe", "clock", "artifact", "receipt", "score", "stock", "trip")
+    private val cardNames = listOf("choices", "chart", "checklist", "track", "countdown", "contact", "table", "recipe", "clock", "artifact", "receipt", "checkout", "score", "stock", "trip")
 
     private fun shape(name: String) = example(name).trim()
 
@@ -148,6 +156,15 @@ class PromptExampleBlocksTest {
         assertFalse(line.contains("reminders"))
         assertFalse(src.contains("android-health"))
         assertFalse(src.contains("android-a11y-cli"))
+    }
+
+    /** Senko fills the cart and stops: the person pays on the shop's page. */
+    @Test fun promptStopsBeforePayment() {
+        for (memory in listOf(true, false)) {
+            val prompt = SystemPromptText.base(memory)
+            assertTrue(prompt.contains("stop before a payment method is chosen"))
+            assertTrue(prompt.contains("leave the browser alone until the user answers"))
+        }
     }
 
     @Test fun senkoCardsPrintsACardAsARealFencedBlock() {

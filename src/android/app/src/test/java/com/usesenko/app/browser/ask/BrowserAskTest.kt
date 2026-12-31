@@ -22,6 +22,11 @@ class BrowserAskTest {
     private fun keys(obj: JSONObject): Set<String> = obj.keys().asSequence().filterNot { it.startsWith("_") }.toSet()
     private fun strings(array: JSONArray): List<String> = List(array.length()) { array.getString(it) }
 
+    @Test fun promptSectionStopsBeforePayment() {
+        assertTrue(BrowserAsk.PROMPT_SECTION.contains("stop before a payment method is chosen"))
+        assertTrue(BrowserAsk.PROMPT_SECTION.contains("leave the browser alone until the user answers"))
+    }
+
     @Test fun stringsMatchSharedJson() {
         assertEquals(setOf("askTool", "promptSection", "contextNote", "refusals", "results", "limits"), keys(fixture))
 
