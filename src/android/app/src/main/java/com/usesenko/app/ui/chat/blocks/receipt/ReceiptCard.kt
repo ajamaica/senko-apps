@@ -126,7 +126,8 @@ internal fun moneyFormatter(code: String?): (Long) -> String {
 
 @Composable
 internal fun ItemRow(item: ReceiptItem, money: (Long) -> String) {
-    Row(Modifier.fillMaxWidth().height(ReceiptCardModel.ITEM_DP.dp), verticalAlignment = Alignment.CenterVertically) {
+    // At least, not exactly: a large text size needs a taller row.
+    Row(Modifier.fillMaxWidth().heightIn(min = ReceiptCardModel.ITEM_DP.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(item.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
         ReceiptCardModel.qtyText(item.qtyMilli)?.let {
