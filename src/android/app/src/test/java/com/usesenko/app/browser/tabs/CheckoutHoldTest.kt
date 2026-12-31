@@ -1,6 +1,8 @@
 package com.usesenko.app.browser
 
 import android.content.Context
+import android.content.res.Resources
+import android.util.DisplayMetrics
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import com.usesenko.app.testing.MemoryPreferences
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -36,6 +39,9 @@ class CheckoutHoldTest {
         override fun evaluateJavascript(script: String, resultCallback: ValueCallback<String>?) {
             onScript(script)?.let { resultCallback?.onReceiveValue(it) }
         }
+        override fun getResources() = object : Resources(null, null, null) {
+            override fun getDisplayMetrics() = DisplayMetrics()
+        }
     }
 
     private val BrowserTabPool.tab get() = tabs.value.single()
@@ -46,8 +52,7 @@ class CheckoutHoldTest {
         success = false,
     )
 
-    /** A pool whose one tab, in use by Senko, is on the shop. */
-    private fun shopPool(): BrowserTabPool {
+    private fun shopManager(): BrowserUseManager {
         val manager = ChatVmHarness.allocate(BrowserUseManager::class.java)
         ChatVmHarness.set(manager, "webView", ChatVmHarness.allocate(ScriptedPage::class.java).apply { onScript = { "\"page text\"" } })
         ChatVmHarness.set(manager, "currentURL", MutableStateFlow("https://shop.example.com/cart"))
@@ -57,16 +62,29 @@ class CheckoutHoldTest {
         ChatVmHarness.set(manager, "loading", MutableStateFlow(false))
         ChatVmHarness.set(manager, "replies", ConcurrentHashMap<String, CompletableDeferred<String>>())
         ChatVmHarness.set(manager, "agentScript", AgentScriptMark())
+        return manager
+    }
+
+    /** A pool whose one tab, in use by Senko, is on the shop. */
+    private fun shopPool(): BrowserTabPool {
+        val manager = shopManager()
         val tab = BrowserTabPool.Tab(0, manager, inUse = true)
         val state = MutableStateFlow(listOf(tab))
         val pool = ChatVmHarness.allocate(BrowserTabPool::class.java)
         ChatVmHarness.set(pool, "tabState", state)
         ChatVmHarness.set(pool, "tabs", state)
-        ChatVmHarness.set(pool, "selection", MutableStateFlow(0))
+        val selection = MutableStateFlow(0)
+        ChatVmHarness.set(pool, "selection", selection)
+        ChatVmHarness.set(pool, "selectedTabId", selection)
         ChatVmHarness.set(pool, "checkoutHold", CheckoutHold())
         ChatVmHarness.set(pool, "lanes", BrowserTabLanes(60_000))
         ChatVmHarness.set(pool, "confirmer", FakeBrowserConfirmer())
         ChatVmHarness.set(pool, "preferences", MemoryPreferences())
+        ChatVmHarness.set(pool, "profile", MutableStateFlow(UserAgentProfile.MOBILE_CHROME))
+        for (size in listOf("localWidth", "localHeight", "globalWidth", "globalHeight")) ChatVmHarness.set(pool, size, MutableStateFlow(0))
+        ChatVmHarness.set(pool, "savedURLs", linkedMapOf<Int, String>())
+        ChatVmHarness.set(pool, "nextId", 1)
+        pool.newManager = ::shopManager
         // As createTab wires them.
         manager.isAgentDriving = { isAgentDriven(tab.activity) }
         manager.isHeld = { pool.checkoutHold.isSet }
@@ -128,6 +146,25 @@ class CheckoutHoldTest {
         idle()
         pool.evictIdleTabs()
         assertEquals("idle, with no hold", 0, pool.tabs.value.size)
+    }
+
+    /** The same address, or one that differs after the `#`, would load in the same document, with Senko's script still in it. */
+    @Test fun aTabWithSenkosScriptIsReplacedByAFreshOne() = runBlocking {
+        for (url in listOf("https://shop.example.com/cart", "https://shop.example.com/cart#/pay")) {
+            val pool = shopPool()
+            pool.scriptPermission = { true }
+            pool.page.onScript = { null }
+            val marked = pool.tab
+            val script = async { pool.execute(BrowserActionInput(BrowserAction.EXECUTE_JS, script = "setInterval(pay, 1000)")) }
+            yield()
+            pool.showCheckout(url)
+            assertFalse("the marked tab is gone", pool.tabs.value.any { it.id == marked.id || it.manager === marked.manager })
+            assertEquals(url, pool.tab.manager.lastRequestedURL)
+            assertEquals(pool.tab.id, pool.selectedTabId.value)
+            assertFalse("the page's links are the person's", pool.tab.manager.isAgentDriving())
+            assertEquals("no wait for the old page's answer", CheckoutHold.LEFT_OUT, withTimeoutOrNull(5_000) { script.await() }?.text)
+            script.cancelAndJoin()
+        }
     }
 
     /** Senko's script would go on acting on the page under the person, so that page is left for the card's. */

@@ -431,6 +431,14 @@ class BrowserUseManager(
     }
 
     suspend fun reloadAndWait(): Unit = withContext(Dispatchers.Main) { waitForNavigation { webView.reload() } }
+
+    /** For a tab that was closed: its page ends and opens no window, and no action goes on waiting for its answer. Main thread. */
+    fun leavePage() {
+        onNewWindow = null
+        webView.loadUrl("about:blank")
+        replies.values.forEach { it.complete("null") }
+    }
+
     suspend fun loadBlankPage(): Unit = withContext(Dispatchers.Main) {
         waitForNavigation { loading.value = true; webView.loadUrl("about:blank") }
         // The blank page gets a mobile viewport too, so sizes read from it match later pages.

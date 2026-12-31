@@ -138,6 +138,9 @@ class BrowserTabPool(private val context: Context) {
     /** Reads a click's or Enter's submit intent on the tab's page; tests replace it. */
     internal var submitIntentReader: suspend (BrowserUseManager, BrowserActionInput) -> BrowserSubmitIntent? = { manager, input -> manager.submitIntent(input) }
 
+    /** A new tab's page; tests replace it. */
+    internal var newManager: () -> BrowserUseManager = { BrowserUseManager(WebView(context), profile.value, { session }, context.applicationContext) }
+
     init {
         // The browser preferences sheet saves these; new tabs must start with the user's choice.
         preferences.getString("user_agent_profile", null)
@@ -189,7 +192,7 @@ class BrowserTabPool(private val context: Context) {
     }
 
     private fun createTab(): Tab {
-        val manager = BrowserUseManager(WebView(context), profile.value, { session }, context.applicationContext)
+        val manager = newManager()
         if (profile.value == UserAgentProfile.CUSTOM && !customAgent.isNullOrEmpty()) manager.setUserAgent(profile.value, customAgent)
         val size = resolvedViewportSize()
         manager.applyViewport(size.first, size.second)
@@ -284,14 +287,17 @@ class BrowserTabPool(private val context: Context) {
             BrowserInputResolver.host(url).orEmpty(), selection.value.takeIf { id -> open.any { it.id == id } },
             open.map { it.id to it.manager.run { tabAddress(webView.url, lastRequestedURL, currentURL.value) } }, canOpenTab = open.size < MAX_TABS,
         )
-        val tab = when (choice) {
+        val chosen = when (choice) {
             is CheckoutTabChoice.Keep -> open.first { it.id == choice.id }
             is CheckoutTabChoice.Select -> open.first { it.id == choice.id }
             CheckoutTabChoice.OpenNew -> createTab()
             CheckoutTabChoice.LoadInSelected -> open.find { it.id == selection.value } ?: open.first()
         }
-        // Only leaving the page ends a script Senko ran on it, so a tab with one gets the card's page instead of being kept.
-        if (choice == CheckoutTabChoice.OpenNew || choice == CheckoutTabChoice.LoadInSelected || tab.manager.agentScript.isSet) {
+        // A script Senko ran goes on for as long as its page is open, and an address that differs only after the # keeps the
+        // page open. So a tab with one makes way for a fresh tab.
+        val replaced = chosen.manager.agentScript.isSet
+        val tab = if (replaced) { drop(chosen); createTab() } else chosen
+        if (replaced || choice == CheckoutTabChoice.OpenNew || choice == CheckoutTabChoice.LoadInSelected) {
             tab.manager.loadURL(url)
             tab.needsInitialBlankPage = false
         }
@@ -299,6 +305,13 @@ class BrowserTabPool(private val context: Context) {
         tab.lastActivityDate = Date()
         selection.value = tab.id
         persist()
+    }
+
+    /** Closes [tab] and ends what runs on its page. The caller selects another tab and saves. */
+    private fun drop(tab: Tab) {
+        tabState.value = tabState.value.filterNot { it.id == tab.id }
+        savedURLs.remove(tab.id)
+        tab.manager.leavePage()
     }
 
     fun setUserAgentFromUI(profile: UserAgentProfile, customUA: String? = null) {
