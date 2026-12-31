@@ -374,6 +374,8 @@ final class BrowserTabPool: ObservableObject {
     /// action already running on its page ends there.
     func takeOver() {
         takeovers += 1
+        // An action really running on a page still drives it until it ends.
+        for tab in tabs where runningActions[tab.id] == nil { tab.manager.handOverFromAgent() }
         releaseAllTabs()
     }
 

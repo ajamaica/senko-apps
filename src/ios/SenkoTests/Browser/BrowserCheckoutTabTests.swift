@@ -223,13 +223,19 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         addTab(0, "https://shop.example.com/cart", inUse: false)
         pool.selectedTabId = 0
         h.vm.isProcessing = true
+        let manager = try XCTUnwrap(pool.tab(0)?.manager)
         pool.scriptPermission = { _ in
-            await MainActor.run { self.h.vm.showCheckout(self.checkout) }
+            await MainActor.run {
+                XCTAssertEqual(manager.agentWork.running, 1)
+                self.h.vm.showCheckout(self.checkout)
+                XCTAssertEqual(manager.agentWork.running, 0, "the shop's page can open a wallet for the person at once")
+            }
             return .allowed
         }
         let result = try await pool.execute(action: input(#"{"action":"execute_js","script":"return 1"}"#))
         XCTAssertFalse(result.success)
         XCTAssertTrue(result.text.contains("was not run"), result.text)
+        XCTAssertEqual(manager.agentWork.running, 0)
         assertThePersonIsInControl()
         XCTAssertNil(pool.tab(0)?.manager.lastRequestedURL, "nothing ran, so the page stays")
     }
