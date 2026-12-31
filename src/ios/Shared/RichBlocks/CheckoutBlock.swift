@@ -32,9 +32,11 @@ struct CheckoutBlock: Equatable {
                              totalMinor: total, note: (obj["note"] as? String)?.trimmedTruncated(maxNote))
     }
 
-    /// An address the person can pay at: https, and not Senko's own. The card action checks it again.
+    /// An address the person can pay at: https, written plainly (`TrackBlock.safeURL`), and not Senko's own. The card
+    /// action checks it again.
     static func isShop(_ url: URL) -> Bool {
-        guard url.scheme?.lowercased() == "https", let host = url.host()?.lowercased() else { return false }
+        guard url.scheme?.lowercased() == "https", TrackBlock.safeURL(url.absoluteString) != nil,
+              let host = url.host()?.lowercased() else { return false }
         return !isOwnHost(host)
     }
 

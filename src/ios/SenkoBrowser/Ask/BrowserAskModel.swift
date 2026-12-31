@@ -81,8 +81,7 @@ final class BrowserAskModel: ObservableObject {
         isMinimized = false
         if let session {
             if let vm = session.vm, session.isOpen {
-                // Back from the page a card opened: the reply that waited there goes on. The tabs stay held.
-                if vm.browserTakeoverIsCheckout { vm.resumeFromBrowserTakeover() }
+                vm.resumeFromCheckout()
                 applyDraft(vm)
             }
             return
@@ -150,6 +149,8 @@ final class BrowserAskModel: ObservableObject {
             leftovers.borrower = vm
         }
         takeCheckouts(of: vm)
+        // Minimized while it was opening: the page is still in front of the person.
+        if !isMinimized { vm.resumeFromCheckout() }
         applyDraft(vm)
         vm.$isProcessing
             .removeDuplicates()

@@ -160,10 +160,7 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     /// The takeover running now came from a checkout card; it ends with the turn, as nothing else shows it.
     var browserTakeoverIsCheckout = false
     /// The tabs this chat uses are held (`BrowserTabPool.checkoutHold`).
-    var checkoutHold: Bool {
-        get { browserTabPool.checkoutHold }
-        set { browserTabPool.checkoutHold = newValue }
-    }
+    var checkoutHold: Bool { browserTabPool.checkoutHold }
     @Published var promptQueue: [QueuedPrompt] = []
     @Published var speechPaused = false
     var fallbackReasons: [(model: String, instance: String, reason: String)] = []

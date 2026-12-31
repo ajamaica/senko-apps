@@ -203,9 +203,9 @@ extension AIChatViewModel {
     }
 
     /// The person's message goes out (its turn starts): the one place the hold ends, so a message that waits, is taken
-    /// back or returns to the composer leaves it. One written before the last tap says nothing about that payment.
+    /// back or returns to the composer leaves it.
     func endCheckoutHold(answersTap: Int?) {
-        if answersTap == browserTabPool.checkoutTap { checkoutHold = false }
+        browserTabPool.endCheckoutHold(answering: answersTap)
     }
 
     /// The page as the person left it; nil after a checkout, which the agent does not see.
@@ -247,6 +247,12 @@ extension AIChatViewModel {
         takeoverContinuation = nil
         resumeMidActionWaits()
         between?.resume()
+    }
+
+    /// The person is back where they can write to Senko: a reply that waited while they were at a checkout goes on. The
+    /// tabs stay held, and "Take control" still ends only where it began.
+    func resumeFromCheckout() {
+        if browserTakeoverIsCheckout { resumeFromBrowserTakeover() }
     }
 
     func stopCurrentCommand() {

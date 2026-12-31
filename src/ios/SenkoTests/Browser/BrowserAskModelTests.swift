@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import Senko
 
@@ -423,30 +424,112 @@ final class BrowserAskModelTests: XCTestCase {
         XCTAssertTrue(runs.success, runs.text)
     }
 
-    /// An ordinary chat on the Home tabs: its `browser_use` is refused, and what it was told about its own tabs' checkout
-    /// says nothing about this one.
+    /// An ordinary chat on the Home tabs: its `browser_use` is refused, and what the person said there about its own
+    /// tabs' checkout says nothing about this one.
     func testAnotherChatOnTheHomeTabsIsRefused() async {
         let model = makeModel(.home)
         await model.open()
         _ = await tap(.openInBrowser(checkout))
         model.close()
 
-        let vm = h.vm!
-        vm.showCheckout(checkout)
-        vm.isProcessing = true
-        vm.inputText = "I paid the other shop"
-        vm.enqueuePrompt(byPerson: true)
-        vm.borrowBrowserPool(pool)
+        let other = AIChatViewModel(), provider = h.provider
+        other.sessionId = await h.fx.makeSession(modelId: h.entries[0].model.id, title: "Other chat")
+        other.titleGenAttempts = 3
+        other.kernelStatus = .booted
+        other.agentProviderOverride = { _ in provider }
+        other.showCheckout(checkout)
+        other.isProcessing = true
+        other.inputText = "I paid the other shop"
+        other.enqueuePrompt(byPerson: true)
+        other.borrowBrowserPool(pool)
         h.provider.script(.reply(S.tool("b1", "browser_use", ["action": "get_page_info"]) + [S.toolUse]),
                           .reply(S.text("done") + [S.endTurn]))
-        await vm.drainQueuedPrompts()
-        vm.isProcessing = false
-        XCTAssertTrue(vm.checkoutHold)
+        await other.drainQueuedPrompts()
+        other.isProcessing = false
+        XCTAssertTrue(other.checkoutHold)
+        XCTAssertTrue(pool.checkoutHold)
         let told = String(describing: h.provider.requests.last?.messages.last?.parts ?? [])
         XCTAssertTrue(told.contains("Not run: "), told)
         XCTAssertFalse(told.contains("shop.example.com"))
-        vm.returnBrowserPool(pool)
-        for t in vm.ownBrowserTabPool.tabs { _ = vm.ownBrowserTabPool.closeTab(id: t.id) }
+        other.returnBrowserPool(pool)
+        for t in other.ownBrowserTabPool.tabs { _ = other.ownBrowserTabPool.closeTab(id: t.id) }
+    }
+
+    // MARK: A reply paused by a checkout goes on once the person is back
+
+    /// The chat's reply is between two actions: it waits for the browser, with no time limit.
+    private func pauseBetweenActions(_ pay: () async -> Void) async {
+        h.provider.script(.stall(S.tool("p1", "char_probe", ["q": 1]) + [S.toolUse]),
+                          .reply(S.text("Did you pay?") + [S.endTurn]))
+        h.vm.inputText = "buy it"
+        h.vm.send()
+        let started = await h.waitUntil(timeout: 20) { self.h.provider.requests.count == 1 && self.h.vm.isProcessing }
+        XCTAssertTrue(started)
+        await pay()
+        h.provider.releaseStalls()
+        let waiting = await h.waitUntil(timeout: 20) { self.h.vm.takeoverContinuation != nil }
+        XCTAssertTrue(waiting)
+    }
+
+    private func makeChatModel() -> BrowserAskModel {
+        let model = BrowserAskModel(pool: h.vm.browserTabPool, target: .chat(h.vm), ui: ui, bookmarks: bookmarks, history: history)
+        self.model = model
+        return model
+    }
+
+    /// Paid from the chat, then the browser's Ask button for the first time.
+    func testAFirstOpenOfThePanelResumesThePausedReply() async {
+        await pauseBetweenActions { h.vm.showCheckout(checkout) }
+        let model = makeChatModel()
+        await model.open()
+        let finished = await h.waitUntil(timeout: 20) { self.h.provider.requests.count == 2 && !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+        XCTAssertTrue(model.isShowing)
+        XCTAssertTrue(h.vm.checkoutHold)
+    }
+
+    /// Paid from the panel, then away to a bank's app: the session closes, the reply stays paused, and what the person
+    /// writes on return is answered and ends the hold.
+    func testAPanelOpenedAgainAfterLeavingTheAppResumesThePausedReply() async {
+        let model = makeChatModel()
+        await model.open()
+        await pauseBetweenActions {
+            let result = await tap(.openInBrowser(checkout))
+            XCTAssertEqual(result, .opened)
+        }
+        model.session?.close() // as on didEnterBackground
+        XCTAssertFalse(model.isOpen)
+        XCTAssertTrue(h.vm.isProcessing)
+        h.provider.script(.reply(S.text("Thanks") + [S.endTurn]))
+        h.vm.inputText = "I paid"
+        h.vm.enqueuePrompt(byPerson: true)
+        XCTAssertTrue(h.vm.checkoutHold)
+        await model.open()
+        let finished = await h.waitUntil(timeout: 20) { self.h.provider.requests.count == 3 && !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+        XCTAssertTrue(h.vm.promptQueue.isEmpty)
+        XCTAssertFalse(h.vm.checkoutHold)
+    }
+
+    /// The chat's screen was made anew (iPhone Duo opened, or the person went elsewhere) and its browser went with the
+    /// old one, whose sheet may never report closing. With its browser still up, the reply keeps waiting.
+    func testAChatScreenWithoutItsBrowserResumesThePausedReply() async throws {
+        await pauseBetweenActions { h.vm.showCheckout(checkout) }
+        let window = UIWindow(frame: UIScreen.main.bounds)
+        defer { window.isHidden = true; window.rootViewController = nil }
+        func show(browserOpen: Bool) {
+            window.rootViewController = UIHostingController(rootView: Color.clear.modifier(
+                RichBlockActionBinding(vm: h.vm, browserOpen: browserOpen, openURL: { _ in }, openInBrowser: { _ in true })))
+            window.makeKeyAndVisible()
+        }
+        show(browserOpen: true)
+        let appeared = await h.waitUntil { self.h.vm.richBlockOpenInBrowser != nil }
+        XCTAssertTrue(appeared)
+        XCTAssertNotNil(h.vm.takeoverContinuation)
+        show(browserOpen: false)
+        let finished = await h.waitUntil(timeout: 20) { self.h.provider.requests.count == 2 && !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+        XCTAssertTrue(h.vm.checkoutHold)
     }
 
     // MARK: Suggestions

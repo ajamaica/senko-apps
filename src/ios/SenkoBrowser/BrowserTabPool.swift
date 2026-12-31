@@ -97,8 +97,8 @@ final class BrowserTabPool: ObservableObject {
     var runningActions: [Int: BrowserAction] = [:]
     /// From a "Pay in browser" tap until the person's next message goes out in a chat using these tabs: no agent uses or
     /// sees them (`CheckoutHold`). Here and not on the chat, as the Home browser's pages outlive the chat that opened one.
-    /// Set by `noteCheckoutTap`, ended only by `AIChatViewModel.endCheckoutHold`.
-    var checkoutHold = false
+    /// Set by `noteCheckoutTap`, ended only by `endCheckoutHold`.
+    private(set) var checkoutHold = false
     /// The latest "Pay in browser" tap on these tabs, 0 before the first. No two pools share a tap's number, so a message
     /// that answers one pool's checkout never matches another's.
     @Published private(set) var checkoutTap = 0
@@ -131,6 +131,12 @@ final class BrowserTabPool: ObservableObject {
         Self.lastCheckoutTap += 1
         checkoutHold = true
         checkoutTap = Self.lastCheckoutTap
+    }
+
+    /// The person's message went out. `tap` is the latest one when they wrote it, nil when it is not theirs: a message
+    /// from before the tap says nothing about that payment.
+    func endCheckoutHold(answering tap: Int?) {
+        if tap == checkoutTap { checkoutHold = false }
     }
 
     // MARK: - Derived state
