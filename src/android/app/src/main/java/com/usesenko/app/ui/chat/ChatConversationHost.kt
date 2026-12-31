@@ -146,7 +146,7 @@ internal fun ChatConversationHost(
             override fun endSlashSession() = vm.endSlashSessionForSend()
             override fun clearInput() = vm.setInputText("")
             override fun releaseComposer() = releaseComposer()
-            override fun sendMessage(text: String) = vm.sendMessage(outgoing(text))
+            override fun sendMessage(text: String) = vm.sendPersonMessage(outgoing(text))
             override fun noteInputMode() = noteInputMode()
             override fun followNewTurn(source: String) = scroll.followNewTurn(coroutineScope, source)
         })

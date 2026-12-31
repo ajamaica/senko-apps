@@ -10,6 +10,7 @@ import com.usesenko.app.browser.BrowserFillResult
 import com.usesenko.app.browser.BrowserHistoryStore
 import com.usesenko.app.browser.BrowserTabPool
 import com.usesenko.app.browser.BrowserUseJS
+import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.data.model.AgentToolDefinition
 import com.usesenko.app.i18n.LocaleWrap
 import com.usesenko.app.ui.browser.BrowserInputResolver
@@ -204,6 +205,11 @@ class BrowserEditorHost(
     /** Front, tabs, form, then selection, one per line; read now, never stored. */
     override suspend fun contextNote(): String {
         val tabs = live ?: return BrowserAsk.Note.CLOSED
+        // Left out while the person pays on a page here.
+        return tabs.checkoutHold.guard("") { browserNote(tabs) }
+    }
+
+    private suspend fun browserNote(tabs: BrowserTabsView): String {
         refreshContextLine()
         val lines = mutableListOf<String>()
         val front = front(tabs)
@@ -236,6 +242,10 @@ class BrowserEditorHost(
         if (name != BrowserAsk.TOOL_NAME) return refuse(BrowserAsk.Refusal.UNKNOWN_ACTION)
         val tabs = live ?: return refuse(BrowserAsk.Refusal.CLOSED)
         val args = runCatching { JSONObject(argumentsJson) }.getOrElse { JSONObject() }
+        return tabs.checkoutHold.guard(refuse(CheckoutHold.NOT_RUN)) { perform(tabs, args) }
+    }
+
+    private suspend fun perform(tabs: BrowserTabsView, args: JSONObject): EditorHostToolResult {
         return when (val action = string(args.opt("action")) ?: "") {
             "list_tabs" -> listTabs(tabs)
             "switch_tab" -> switchTab(tabs, args)
@@ -345,6 +355,7 @@ class BrowserEditorHost(
         for (id in others) {
             // Each close suspends: a panel closed meanwhile stops the rest.
             if (released) return refuse(BrowserAsk.Refusal.CLOSED)
+            if (tabs.checkoutHold.isSet) return refuse(CheckoutHold.NOT_RUN)
             tabs.closeTab(id)
         }
         tabs.select(frontId)
@@ -361,6 +372,7 @@ class BrowserEditorHost(
     private suspend fun ask(tabs: BrowserTabsView, reason: BrowserConfirmationReason): EditorHostToolResult? {
         BrowserActionGuard.refusal(tabs.confirmer.confirm(reason))?.let { return refuse(it.text) }
         if (!currentCoroutineContext().isActive) return refuse(BrowserAsk.Outcome.UNANSWERED)
+        if (tabs.checkoutHold.isSet) return refuse(CheckoutHold.NOT_RUN)
         return if (released) refuse(BrowserAsk.Refusal.CLOSED) else null
     }
 
@@ -518,7 +530,7 @@ class BrowserEditorHost(
         val id = front(tabs)?.id ?: return refuse(BrowserAsk.Refusal.NO_SUCH_TAB)
         var value: String? = null
         tabs.inLane(id) {
-            if (released) return@inLane
+            if (released || tabs.checkoutHold.isSet) return@inLane
             // The tab the fill was asked for, as it is now (it may have closed while waiting).
             value = tabs.tabs.find { it.id == id }?.evaluate(BrowserUseJS.fillFormScript(fields), SCRIPT_DEADLINE_MS)
         }

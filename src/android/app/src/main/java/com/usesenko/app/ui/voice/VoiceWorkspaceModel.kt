@@ -21,7 +21,7 @@ import com.usesenko.app.speech.TextToSpeechManager
 import com.usesenko.app.speech.VoiceTextSanitizer
 import com.usesenko.app.ui.chat.ChatViewModel
 import com.usesenko.app.ui.chat.cancelStream
-import com.usesenko.app.ui.chat.sendMessage
+import com.usesenko.app.ui.chat.sendPersonMessage
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -360,7 +360,7 @@ internal class VoiceWorkspaceModel(
                 val vm = requireNotNull(chat)
                 withTimeout(30_000) { vm.sessionLoaded.first { it } }
                 val previousReplyId = vm.messages.value.lastOrNull { it.role == "assistant" }?.id
-                vm.sendMessage(text)
+                vm.sendPersonMessage(text)
                 check(vm.isStreaming.value) { app.getString(R.string.voice_continue_chat) }
                 withTimeout(300_000) { vm.isStreaming.first { !it } }
                 check(vm.messages.value.lastOrNull { it.role == "assistant" }?.id != previousReplyId) { app.getString(R.string.voice_no_response) }

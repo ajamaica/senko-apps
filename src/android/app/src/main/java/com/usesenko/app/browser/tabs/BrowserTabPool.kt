@@ -98,6 +98,8 @@ class BrowserTabPool(private val context: Context) {
      * (like the shell's `singleTab`) instead of acquiring or opening an agent tab.
      */
     @Volatile var followsVisibleTab = false
+    /** Set by [showCheckout]; while it is, no Senko action runs here ([execute]). */
+    val checkoutHold = CheckoutHold()
     val isAgentBusy: Boolean get() = tabState.value.any { it.inUse }
     val activeManager: BrowserUseManager? get() = (tabState.value.find { it.id == selection.value } ?: tabState.value.firstOrNull())?.manager
     val idleTimeoutMinutes: Int get() = preferences.getInt(PREF_IDLE_TIMEOUT_MINUTES, DEFAULT_IDLE_TIMEOUT_MINUTES).coerceIn(MIN_IDLE_TIMEOUT_MINUTES, MAX_IDLE_TIMEOUT_MINUTES)
@@ -255,8 +257,12 @@ class BrowserTabPool(private val context: Context) {
         return tab
     }
 
-    /** Fronts a checkout card's page ([checkoutTab]) with the person in control, as the browser's Take Over does. Main thread. */
+    /**
+     * Fronts a checkout card's page ([checkoutTab]) with the person in control, as the browser's Take Over does, and holds
+     * Senko off the pool until their next message ([checkoutHold]). Main thread.
+     */
     fun showCheckout(url: String) {
+        checkoutHold.set()
         releaseAllTabs()
         val open = tabState.value
         val choice = checkoutTab(
@@ -340,7 +346,11 @@ class BrowserTabPool(private val context: Context) {
         tabState.value.forEach { it.manager.applyViewport(width, height); it.manager.reloadAndWait() }
     }
 
-    suspend fun execute(input: BrowserActionInput, singleTab: Boolean = false): BrowserActionResult {
+    /** Runs a Senko action, unless the person is paying on a page here ([checkoutHold]): then it answers [CheckoutHold.NOT_RUN]. */
+    suspend fun execute(input: BrowserActionInput, singleTab: Boolean = false): BrowserActionResult =
+        checkoutHold.guard(CheckoutHold.REFUSAL) { perform(input, singleTab) }
+
+    private suspend fun perform(input: BrowserActionInput, singleTab: Boolean): BrowserActionResult {
         // Senko opens web pages only (R15): a javascript: address would run in the page, past the confirmations.
         BrowserActionGuard.schemeRefusal(input)?.let { return it }
         when (input.action) {
@@ -378,18 +388,22 @@ class BrowserTabPool(private val context: Context) {
         }
         val follow = followedTab(input, singleTab)
         val acquired = follow == null
-        val tab = follow ?: acquire()
+        val tab = follow ?: acquire() ?: return CheckoutHold.REFUSAL
         // The target is resolved once: the intent, the card and the action all use this tab, even if the user switches tabs.
         val result = lanes.run(
             tab.id, input, GuardTarget(tab), confirmer,
             // The Browser's own chat asks on a card before every script; any other chat follows the permission row.
             scriptRule = if (followsVisibleTab) null else ::scriptRefusal,
-            enter = {
+            stop = { CheckoutHold.REFUSAL.takeIf { checkoutHold.isSet } },
+            enter = enter@{
+                // Waited for the tab while the person tapped "Pay in browser": the page stays theirs, in front and not busy.
+                if (checkoutHold.isSet) return@enter
                 tab.inUseGraceJob?.cancel()
                 tab.inUseGraceJob = null
                 tab.inUse = true
                 tab.lastActivityDate = Date()
                 withContext(Dispatchers.Main) {
+                    if (checkoutHold.isSet) return@withContext
                     if (!acquired) selection.value = tab.id
                     if (tab.needsInitialBlankPage) { tab.manager.loadBlankPage(); tab.needsInitialBlankPage = false }
                 }
@@ -429,7 +443,7 @@ class BrowserTabPool(private val context: Context) {
             BrowserActionGuard.isOwnPage(tab.manager.webView.url ?: tab.manager.currentURL.value)
         }
         override suspend fun submitIntent(input: BrowserActionInput) = submitIntentReader(tab.manager, input)
-        override fun isOpen(): Boolean = tabState.value.any { it.id == tab.id && it.manager === tab.manager }
+        override fun isOpen(): Boolean = !checkoutHold.isSet && tabState.value.any { it.id == tab.id && it.manager === tab.manager }
     }
 
     /**
@@ -443,11 +457,14 @@ class BrowserTabPool(private val context: Context) {
         return if (front) tabs.value.find { it.id == selection.value } else null
     }
 
-    private suspend fun acquire(): Tab {
+    /** A free or new tab, now in use and in front; null when the checkout hold started while it waited for one. */
+    private suspend fun acquire(): Tab? {
         val start = System.currentTimeMillis()
         while (true) {
             val tab = withContext(Dispatchers.Main) {
                 val available = allocationLock.withLock {
+                    // showCheckout also runs on the main thread, so it can't start before the tab is taken below.
+                    if (checkoutHold.isSet) return@withContext null
                     val candidate = tabs.value.firstOrNull { !it.inUse }
                         ?: if (tabs.value.size < MAX_TABS) createTab() else null
                     candidate?.also { it.inUse = true; selection.value = it.id }
@@ -457,7 +474,10 @@ class BrowserTabPool(private val context: Context) {
                 }
             }
             if (tab != null) return tab
-            if (System.currentTimeMillis() - start >= 20_000) return withContext(Dispatchers.Main) { tabs.value.minBy { it.lastActivityDate.time }.also { it.inUse = true; selection.value = it.id } }
+            if (checkoutHold.isSet) return null
+            if (System.currentTimeMillis() - start >= 20_000) return withContext(Dispatchers.Main) {
+                if (checkoutHold.isSet) null else tabs.value.minBy { it.lastActivityDate.time }.also { it.inUse = true; selection.value = it.id }
+            }
             delay(250)
         }
     }

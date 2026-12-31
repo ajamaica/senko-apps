@@ -43,6 +43,19 @@ fun ChatViewModel.sendMessage(text: String) {
 }
 
 /**
+ * The person's own message: from a composer, the voice workspace or a card's button. Once it is taken (it runs, queues or
+ * waits on the context question) it ends the checkout hold of the browser this chat uses. Automations, waits, hand-offs
+ * and retries don't come through here, so they leave the hold.
+ */
+fun ChatViewModel.sendPersonMessage(text: String) {
+    val blank = text.isBlank() && _attachments.value.isEmpty()
+    sendMessage(text)
+    if (blank || !deferredSendAccepted(_isStreaming.value, sendParkedForContext)) return
+    // The own pool only if it exists: a message alone doesn't create the chat's browser.
+    (borrowedBrowserTabPool ?: _browserTabPoolRef)?.checkoutHold?.clear()
+}
+
+/**
  * The send funnel. [turn] is a turn captured earlier (the compact-before-send
  * paths); without one the live composer is taken. Everything up to claiming
  * the run happens before this returns; the store and the model come after.

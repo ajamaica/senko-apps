@@ -5,6 +5,7 @@ import com.usesenko.app.browser.BrowserAction
 import com.usesenko.app.browser.BrowserActionConfirmer
 import com.usesenko.app.browser.BrowserActionInput
 import com.usesenko.app.browser.BrowserUseManager
+import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.browser.UserAgentProfile
 import java.util.Date
 import kotlin.coroutines.resume
@@ -64,6 +65,8 @@ interface BrowserTabsView {
     val frontAddress: Flow<String>
     /** Asks the user before the host clears history or data or closes the other tabs: the pool's ([BrowserTabPool.confirmer]). */
     val confirmer: BrowserActionConfirmer
+    /** The pool's checkout hold: while it is set the host runs no action and writes no note. */
+    val checkoutHold: CheckoutHold
     /**
      * Runs [block] in tab [id]'s lane, after every Senko action ahead on it (one whose card is up among them). False when
      * the tab stayed busy past the pool's wait (nothing ran).
@@ -93,6 +96,8 @@ class PoolTabsView(private val pool: BrowserTabPool) : BrowserTabsView {
     override suspend fun closeTab(id: Int) = pool.closeTabFromUI(id)
 
     override val confirmer: BrowserActionConfirmer get() = pool.confirmer
+
+    override val checkoutHold: CheckoutHold get() = pool.checkoutHold
 
     override suspend fun inLane(id: Int, block: suspend () -> Unit): Boolean = pool.inLane(id, block)
 

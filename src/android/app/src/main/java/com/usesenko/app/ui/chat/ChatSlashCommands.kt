@@ -175,6 +175,6 @@ suspend fun ChatViewModel.performRichBlockAction(
 private fun ChatViewModel.sendFromCard(text: String) {
     val draft = _inputText.value
     sendParkedForContext = false
-    sendMessage(text)
+    sendPersonMessage(text)
     if (!sendParkedForContext && _inputText.value != draft) _inputText.value = draft
 }
