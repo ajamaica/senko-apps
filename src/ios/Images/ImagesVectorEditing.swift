@@ -359,6 +359,8 @@ extension ImagesEditorModel {
         let frame = Self.cropFrame(draft, canvas: cropCanvas)
         await run("image.crop", ["x": .number(Double(frame.x)), "y": .number(Double(frame.y)), "width": .number(Double(frame.width)),
                                  "height": .number(Double(frame.height)), "angle": .number(draft.angle), "deleteCroppedPixels": .bool(true)])
-        if error == nil { resetCrop() }
+        // The image is a new size: the view that framed the old one (a pan toward a corner, a zoom) would leave the
+        // result partly off the canvas, so the result is fitted.
+        if error == nil { resetCrop(); zoom = 1; pan = .zero }
     }
 }

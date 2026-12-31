@@ -103,6 +103,8 @@ struct ImagesDocument: Decodable, Sendable {
     let height: Int
     let mode: String
     let depth: Int
+    /// Pixels per inch; the engine draws a point of type as `resolution / 72` pixels.
+    var resolution: Double? = nil
     let activeLayer: UInt64?
     let layers: [Layer]
     let canUndo: Bool

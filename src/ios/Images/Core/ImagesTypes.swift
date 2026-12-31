@@ -156,3 +156,45 @@ struct ImagesCommand: Identifiable, Sendable {
         .init(id: "invert", title: "Invert Colors", symbol: "circle.lefthalf.filled", inspector: .adjustments, operation: .invert)
     ]
 }
+
+/// Starting sizes that follow the image. A fixed 48 pt of type or a 24 px brush is a hairline on a 12-megapixel photo:
+/// the text's Move handles collapse onto each other and the stroke is barely seen.
+enum ImagesStartSizes {
+    /// Pixels to a point of type: the engine draws a point as `resolution / 72` pixels (72 when the file says nothing).
+    static func pixelsPerPoint(_ resolution: Double?) -> Double {
+        guard let resolution, resolution.isFinite, resolution > 0 else { return 1 }
+        return resolution / 72
+    }
+    /// New text's size in points: about a twelfth of the image's short side, never under the 48 pt small images get.
+    static func textSize(width: Int, height: Int, resolution: Double?) -> Double {
+        max(48, (Double(min(width, height)) / 12 / pixelsPerPoint(resolution)).rounded())
+    }
+    /// The top of the text size slider: half the short side, never under 300 pt.
+    static func textSizeLimit(width: Int, height: Int, resolution: Double?) -> Double {
+        max(300, (Double(min(width, height)) / 2 / pixelsPerPoint(resolution)).rounded())
+    }
+    /// New text's anchor for centred type: the middle of the image, the baseline a little under it so the line sits on
+    /// the middle.
+    static func textAnchor(width: Int, height: Int, size: Double, resolution: Double?) -> (x: Double, y: Double) {
+        (Double(width) / 2, (Double(height) / 2 + size * pixelsPerPoint(resolution) * 0.35).rounded())
+    }
+    /// The brush's size in pixels when an image opens: a fortieth of its short side, inside the slider's 24 to 500.
+    static func brushSize(width: Int, height: Int) -> Double {
+        min(500, max(24, (Double(min(width, height)) / 40).rounded()))
+    }
+}
+
+/// Where a brush stroke goes. The engine paints pixel layers (and masks); a photo that was added, text, a shape, a
+/// group and a fill hold no pixels to paint.
+enum ImagesPaintRules {
+    /// True when a stroke on this active layer needs a layer of its own: the layer is not a pixel layer, has no mask, and
+    /// no channel (an alpha channel or Quick Mask) is taking the paint instead.
+    static func needsOwnLayer(kind: String?, hasMask: Bool, editsChannel: Bool) -> Bool {
+        guard let kind, !editsChannel else { return false }
+        return kind != "Pixel" && !hasMask
+    }
+    /// Whether paint goes to a channel: Quick Mask, or an alpha channel chosen in Channels.
+    static func editsChannel(quickMask: Bool?, target: String?) -> Bool { quickMask == true || target == "alpha" }
+    /// The engine's History label for a stroke, so a stroke that brings its own layer reads as one in History.
+    static let historyLabel = "Brush Tool"
+}

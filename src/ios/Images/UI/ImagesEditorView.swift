@@ -618,10 +618,11 @@ struct ImagesEditorView: View {
                 command("Invert selection", "select.inverse", symbol:"rectangle.inset.filled")
             case .text:
                 SenkoField("Your text", focused: textTyping, showsLabel: false) {
-                    ImagesTextInput(text: $model.text, typing: $textTyping)
+                    ImagesTextInput(text: $model.text, typing: $textTyping,
+                                    apply: model.toolVersion == model.snapshot.version ? { Task { await model.commitText() } } : nil)
                 }
                 ImagesSwatchRow(color:$model.textColor, swatches:ImagesSwatchRow.standard, allowsOpacity:true, sampling:model.samplingBinding(.text))
-                SenkoSliderRow("Size", spokenAs:"Text size", value:$model.textSize, in:0.5...max(300,model.textSize), format:{ "\(Int($0)) pt" }).withTextRole(.body)
+                SenkoSliderRow("Size", spokenAs:"Text size", value:$model.textSize, in:0.5...max(model.textSizeLimit,model.textSize), format:{ "\(Int($0)) pt" }).withTextRole(.body)
                 if model.toolVersion != model.snapshot.version { hint("The image changed. Reopen Text to use the latest layer.") }
                 Button { Task { await model.commitText() } } label: { Label("Apply", systemImage:"checkmark") }.buttonStyle(.senko(.primary))
                     .disabled(model.toolVersion != model.snapshot.version)

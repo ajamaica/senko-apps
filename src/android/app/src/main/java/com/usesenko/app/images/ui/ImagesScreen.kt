@@ -202,7 +202,7 @@ fun ImagesScreen(model: ImagesModel, hinges: List<ImagesLayout.Rect>, folds: Lis
         model.exportPresented()
         state.export?.let { uri ->
             if (state.exportKind == ImagesExportKind.SAVE) {
-                exporter.launch("Image.${state.exportFormat}")
+                exporter.launch(ImagesExportRules.fileName(state.project?.title, state.exportFormat))
                 return@LaunchedEffect
             }
             try {

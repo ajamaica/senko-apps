@@ -716,4 +716,48 @@ class ImagesChromeTest {
         assertEquals(with, z.keepScale(1f, fitted = false, from = with, to = without) * without, 1e-5f)
         assertEquals(z.MAX, z.keepScale(16f, fitted = false, from = 1f, to = 0.5f))
     }
+
+    /** New text and the brush start at a size that shows on the image: 48 pt and 24 px are hairlines on a phone photo. */
+    @Test fun startSizesFollowTheImage() {
+        val s = ImagesStartSizes
+        assertEquals(48.0, s.textSize(64, 64, 72.0), 0.0)
+        assertEquals(48.0, s.textSize(576, 800, null), 0.0)
+        assertEquals(252.0, s.textSize(4032, 3024, 72.0), 0.0)
+        // The engine draws a point as resolution / 72 pixels, so a 300 dpi file needs fewer points for the same height.
+        assertEquals(60.0, s.textSize(4032, 3024, 300.0), 0.0)
+        assertEquals(252.0, s.textSize(4032, 3024, 0.0), 0.0)
+        assertEquals(300.0, s.textSizeLimit(400, 300, 72.0), 0.0)
+        assertEquals(1512.0, s.textSizeLimit(4032, 3024, 72.0), 0.0)
+        assertEquals(2016.0 to 1600.0, s.textAnchor(4032, 3024, 252.0, 72.0))
+        assertEquals(24f, s.brushSize(64, 64))
+        assertEquals(76f, s.brushSize(4032, 3024))
+        assertEquals(500f, s.brushSize(30000, 30000))
+    }
+
+    /** A stroke on a layer with no pixels to paint brings a layer of its own; pixels, a mask and a channel take the paint. */
+    @Test fun aStrokeGetsItsOwnLayerWhereThereAreNoPixels() {
+        val p = ImagesPaintRules
+        assertTrue(p.needsOwnLayer("Smart Object", hasMask = false, editsChannel = false))
+        assertTrue(p.needsOwnLayer("Type", hasMask = false, editsChannel = false))
+        assertFalse(p.needsOwnLayer("Pixel", hasMask = false, editsChannel = false))
+        assertFalse(p.needsOwnLayer("Adjustment", hasMask = true, editsChannel = false))
+        assertFalse(p.needsOwnLayer("Smart Object", hasMask = false, editsChannel = true))
+        assertFalse(p.needsOwnLayer(null, hasMask = false, editsChannel = false))
+        assertTrue(p.editsChannel(quickMask = true, target = "composite"))
+        assertTrue(p.editsChannel(quickMask = false, target = "alpha"))
+        assertFalse(p.editsChannel(quickMask = false, target = "layerMask"))
+        assertFalse(p.editsChannel(quickMask = false, target = null))
+    }
+
+    /** An export says only what is news, and its file is named after the image. */
+    @Test fun exportNotesAndFileName() {
+        val flattened = "3 layer(s) flattened; layers, masks and blend modes are not kept"
+        assertEquals(emptyList<String>(), ImagesExportRules.notes(listOf(flattened, "lossy compression"), "jpg"))
+        assertEquals(listOf("alpha will be discarded"), ImagesExportRules.notes(listOf(flattened, "alpha will be discarded"), "jpg"))
+        assertEquals(listOf(flattened), ImagesExportRules.notes(listOf(flattened), "tiff"))
+        assertEquals("Summer trip.png", ImagesExportRules.fileName("Summer trip", "png"))
+        assertEquals("a b c.jpg", ImagesExportRules.fileName(" a/b:c. ", "jpg"))
+        assertEquals("Image.png", ImagesExportRules.fileName("///", "png"))
+        assertEquals("Image.png", ImagesExportRules.fileName(null, "png"))
+    }
 }

@@ -25,9 +25,20 @@ enum ImagesChrome {
     /// The trimmed title, or nil when nothing is left to name the image (Photos keeps titles uncut).
     static func validTitle(_ raw: String) -> String? { EditorHeaderRules.validTitle(raw, limit: nil) }
 
-    /// Share sends the everyday format; Export has the others.
+    /// Share sends the everyday format; Export lists every format, that one first.
     static let shareFormat = "png"
-    static let exportFormats = ["jpg", "webp", "tiff", "psd"]
+    static let exportFormats = ["png", "jpg", "webp", "tiff", "psd"]
+    /// The formats that hold one flat picture by nature.
+    private static let flatFormats: Set<String> = ["png", "jpg", "webp"]
+
+    /// What an export could not keep that is worth saying once its share sheet has gone. Choosing a flat format means
+    /// the layers are merged, and a lossy one that it compresses: the engine's notes for those are not news.
+    static func exportNotes(_ warnings: [String], format: String) -> [String] {
+        warnings.filter { note in
+            if note == "lossy compression" { return false }
+            return !(flatFormats.contains(format) && note.contains("layer(s) flattened"))
+        }
+    }
 }
 
 /// The Image Size sheet's typed values. Seeded from the document when the sheet opens and owned by
@@ -82,7 +93,7 @@ struct ImagesExportFile: Identifiable {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         url = directory.appendingPathComponent(export.title.replacingOccurrences(of: "/", with: "-") + "." + export.format)
         try export.bytes.write(to: url, options: .atomic)
-        warnings = export.warnings
+        warnings = ImagesChrome.exportNotes(export.warnings, format: export.format)
     }
 
     /// Deletes this export's own folder (tmp/ImagesExports/<id>) once the share sheet is done with it.
