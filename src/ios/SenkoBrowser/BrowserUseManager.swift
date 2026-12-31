@@ -50,7 +50,9 @@ final class BrowserUseManager: NSObject, ObservableObject {
     /// `senko` is not among them: see `allowsSenkoNavigation`.
     nonisolated static let allowedSchemes: Set<String> = ["http", "https", "about", "blob"]
     /// Opens another app's link (tests record).
-    static var systemOpen: (URL) -> Void = { UIApplication.shared.open($0) }
+    static var systemOpen: (URL, @escaping @MainActor @Sendable (Bool) -> Void) -> Void = {
+        UIApplication.shared.open($0, options: [:], completionHandler: $1)
+    }
 
     /// A `senko://` navigation is allowed only when the app starts it (the
     /// navigate tool, a reload: the URL `load` was just given, in the main
@@ -92,7 +94,7 @@ final class BrowserUseManager: NSObject, ObservableObject {
     var newWindowHandler: ((WKWebViewConfiguration, URL?) -> WKWebView?)?
     /// Called when the page runs `window.close()`.
     var closeHandler: ((WKWebView) -> Void)?
-    /// Whether the browser tool is working in this tab; links then never open another app
+    /// Whether the browser tool is driving this tab; links then never open another app
     /// (`BrowserOutsideLinkPolicy`). True until a pool says otherwise.
     var isAgentDriving: () -> Bool = { true }
 
@@ -118,6 +120,10 @@ final class BrowserUseManager: NSObject, ObservableObject {
     private var observations: [NSKeyValueObservation] = []
     /// The person's last touch on the current web view; a rebuilt one starts without any.
     private(set) var taps = UserTapTracker()
+    /// The browser tool's actions on this tab, kept by its pool.
+    var agentWork = BrowserAgentWork()
+    /// The link behind the error shown when no app opened it.
+    private var unopenedLink: URL?
     /// False for popups built on WebKit's configuration (shared with the opener).
     private var ownsConfiguration: Bool
 
@@ -316,8 +322,14 @@ final class BrowserUseManager: NSObject, ObservableObject {
         load(url, in: webView)
     }
 
-    /// Reloads the last requested URL, or the page.
+    /// Reloads the last requested URL, or the page. After a link no app opened, only uncovers the page: it is
+    /// still loaded, and reloading could lose a checkout.
     func retryFailedLoad() {
+        if let link = unopenedLink, loadError?.failedURL == link {
+            unopenedLink = nil
+            loadError = nil
+            return
+        }
         if let url = lastRequestedURL { load(url, in: webView) } else { webView.reload() }
     }
 
@@ -454,12 +466,12 @@ extension BrowserUseManager: WKNavigationDelegate {
             let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
             if webView === self.webView, mainFrame {
                 if let url = navigationAction.request.url,
-                   BrowserOutsideLinkPolicy.opensApp(scheme: scheme, isMainFrame: mainFrame, recentTap: taps.isRecent,
-                                                     agentDriving: isAgentDriving()) {
-                    Self.systemOpen(url)
+                   BrowserOutsideLinkPolicy.opensApp(
+                       scheme: scheme, isMainFrame: mainFrame,
+                       recentTap: taps.isRecent(within: BrowserOutsideLinkPolicy.tapWindow), agentDriving: isAgentDriving()) {
+                    openOutside(url, from: webView)
                 } else {
-                    failPendingNavigation(Self.navigationError(
-                        -3002, "Unsupported URL: the page tried to open a '\(scheme):' link, which the browser cannot load."))
+                    failPendingNavigation(Self.unsupportedLink(scheme))
                 }
                 refreshPageState(from: webView)
                 isLoading = false
@@ -469,6 +481,26 @@ extension BrowserUseManager: WKNavigationDelegate {
         let desktop = profile.isDesktop || viewportSize.width >= 1024
         preferences.preferredContentMode = desktop ? .desktop : .mobile
         decisionHandler(Self.allowWithoutAppLinks, preferences)
+    }
+
+    private static func unsupportedLink(_ scheme: String) -> NSError {
+        navigationError(-3002, "Unsupported URL: the page tried to open a '\(scheme):' link, which the browser cannot load.")
+    }
+
+    /// Hands `url` to the app for its scheme. When there is none, the link fails like any other unsupported address
+    /// and the person sees the browser's error, unless the page or the waiting `navigate` changed meanwhile.
+    private func openOutside(_ url: URL, from view: WKWebView) {
+        let page = view.url
+        let waiting = pendingNavigation
+        Self.systemOpen(url) { [weak self, weak view] opened in
+            guard !opened, let self, let view, view === self.webView else { return }
+            if let waiting, waiting === self.pendingNavigation {
+                self.failPendingNavigation(Self.unsupportedLink(url.scheme?.lowercased() ?? ""))
+            }
+            guard view.url == page else { return }
+            self.unopenedLink = url
+            self.loadError = WebLoadError(error: URLError(.unsupportedURL), failedURL: url)
+        }
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,

@@ -142,7 +142,11 @@ extension BrowserTabPool {
         tabs[i].graceTask = nil
         tabs[i].lastActivity = Date()
         if selectedTabId != target { selectedTabId = target }
+        // Held, not looked up again at the end: a dead tab is replaced meanwhile.
+        let driven = tabs[i].manager
+        driven.agentWork.began()
         defer {
+            driven.agentWork.ended()
             touch(target)
             armGrace(target)
         }
