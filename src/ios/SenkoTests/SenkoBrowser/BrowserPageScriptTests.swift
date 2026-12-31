@@ -120,7 +120,10 @@ final class BrowserPageScriptTests: XCTestCase {
 
     /// Fields with a typed value and what the snapshot says about each one. The placeholder (`f0`, `f1`, ...) tells them
     /// apart: a test id would itself be read by the rule. Android twin: androidTest browser/BrowserFormScriptTest.kt.
-    private static let typedFields: [(html: String, value: String, expected: String)] = [
+    private typealias TypedField = (html: String, value: String, expected: String)
+
+    /// A page that also asks for a card number, so its expiry fields are the card's.
+    private static let cardPageFields: [TypedField] = [
         ("<input type='text' name='q'", "coffee", "text val=coffee"),
         ("<input type='password'", "hunter2", "password val=(hidden)"),
         ("<input type='text' autocomplete='current-password'", "hunter2", "text val=(hidden)"),
@@ -140,24 +143,40 @@ final class BrowserPageScriptTests: XCTestCase {
         ("<input type='email' name='email'", "a@b.co", "email val=a@b.co"),
         ("<input type='email' id='forgot-password-email'", "a@b.co", "email val=a@b.co"),
         ("<input type='text' name='experience'", "5 years", "text val=5 years"),
+        ("<input type='text' name='expMM'", "12", "text val=(hidden)"),
+        ("<input type='text' name='expiry'", "12/31", "text val=(hidden)"),
+        ("<input type='text' name='exp_years'", "7", "text val=7"),
         ("<input type='submit' name='pay-by-card'", "Pay by card", "submit val=Pay by card"),
         ("<input type='password'", "", "password"),
         ("<input type='text' name='cardnumber'", "", "text"),
     ]
 
-    private func typedPage() async throws -> BrowserFixturePage {
-        let fields = Self.typedFields.enumerated().map {
+    /// A page with no card number field: an expiry date there can be a passport's.
+    private static let otherPageFields: [TypedField] = [
+        ("<input type='text' name='cc-exp'", "12/31", "text val=(hidden)"),
+        ("<input type='text' name='ccexp'", "1231", "text val=(hidden)"),
+        ("<input type='text' name='cc_month'", "12", "text val=(hidden)"),
+        ("<input type='text' name='verification_value'", "123", "text val=(hidden)"),
+        ("<input type='text' name='expiry'", "12/31", "text val=12/31"),
+        ("<input type='text' name='passport_expiry'", "2031-05-01", "text val=2031-05-01"),
+        ("<input type='text' name='acc_number'", "99881", "text val=99881"),
+        ("<input type='radio' name='card_type'", "visa", "radio val=visa"),
+    ]
+
+    private func typedPage(_ typedFields: [TypedField]) async throws -> BrowserFixturePage {
+        let fields = typedFields.enumerated().map {
             "\($1.html) placeholder='f\($0)' style='display:block;width:200px;height:24px;margin:4px'>"
         }
         let p = try await page(BrowserFixtureHTML.reset + "<body>\(fields.joined())</body>")
-        for (i, field) in Self.typedFields.enumerated() {
+        for (i, field) in typedFields.enumerated() {
             _ = try await p.eval("document.querySelector('[placeholder=f\(i)]').value = '\(field.value)'; true")
         }
         return p
     }
 
-    func testBackboneHidesCardAndPasswordValues() async throws {
-        let p = try await typedPage()
+    /// The snapshot's JSON, after checking what it says about each of `typedFields`.
+    @discardableResult
+    private func checkBackbone(_ p: BrowserFixturePage, _ typedFields: [TypedField]) async throws -> String {
         let value = try await p.eval(BrowserUseJS.getBackbone(maxDepth: 5))
         let raw = try XCTUnwrap(value as? String)
         let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
@@ -169,10 +188,16 @@ final class BrowserPageScriptTests: XCTestCase {
             }
         }
         collect(try XCTUnwrap(root["backbone"] as? [[String: Any]]))
-        for (i, field) in Self.typedFields.enumerated() {
+        for (i, field) in typedFields.enumerated() {
             XCTAssertTrue(inputs.contains("\(field.expected) ph=f\(i)"),
                           "\(field.html): \(inputs.first { $0.hasSuffix(" ph=f\(i)") } ?? "missing")")
         }
+        return raw
+    }
+
+    func testBackboneHidesCardAndPasswordValues() async throws {
+        let p = try await typedPage(Self.cardPageFields)
+        let raw = try await checkBackbone(p, Self.cardPageFields)
         for secret in ["hunter2", "4242", "482913", "2031"] {
             XCTAssertFalse(raw.contains(secret), secret)
         }
@@ -180,6 +205,11 @@ final class BrowserPageScriptTests: XCTestCase {
         let text = try await p.run(#"{"action":"get_backbone"}"#).text
         XCTAssertTrue(text.contains("val=(hidden)"), text)
         XCTAssertFalse(text.contains("hunter2"), text)
+    }
+
+    /// Without a card number field, only names that say "card" or "cc" make an expiry date the card's.
+    func testBackboneKeepsOtherExpiryDatesReadable() async throws {
+        try await checkBackbone(try await typedPage(Self.otherPageFields), Self.otherPageFields)
     }
 
     /// A password field that "show password" turned into a text field stays hidden when its name says what it is.
@@ -195,15 +225,19 @@ final class BrowserPageScriptTests: XCTestCase {
 
     /// fill_form refuses exactly the fields whose value the snapshot hides.
     func testFillFormRefusesTheFieldsTheSnapshotHides() async throws {
-        let p = try await typedPage()
-        let targets = Self.typedFields.enumerated().filter { !$1.value.isEmpty && !$1.html.contains("submit") }
-        let fields = targets.map { BrowserFillField(field: "[placeholder=f\($0.offset)]", value: "x") }
-        let raw = try await p.eval(BrowserUseJS.fillFormScript(fields: fields)) as? String
-        let results = try XCTUnwrap(BrowserFillResult.decode(raw))
-        XCTAssertEqual(results.count, targets.count)
-        for (target, result) in zip(targets, results) {
-            XCTAssertEqual(result.result != BrowserFillResult.filled, target.element.expected.hasSuffix("(hidden)"),
-                           "\(target.element.html): \(result.result)")
+        for typedFields in [Self.cardPageFields, Self.otherPageFields] {
+            let p = try await typedPage(typedFields)
+            let targets = typedFields.enumerated().filter {
+                !$1.value.isEmpty && !$1.html.contains("'submit'") && !$1.html.contains("'radio'")
+            }
+            let fields = targets.map { BrowserFillField(field: "[placeholder=f\($0.offset)]", value: "x") }
+            let raw = try await p.eval(BrowserUseJS.fillFormScript(fields: fields)) as? String
+            let results = try XCTUnwrap(BrowserFillResult.decode(raw))
+            XCTAssertEqual(results.count, targets.count)
+            for (target, result) in zip(targets, results) {
+                XCTAssertEqual(result.result != BrowserFillResult.filled, target.element.expected.hasSuffix("(hidden)"),
+                               "\(target.element.html): \(result.result)")
+            }
         }
     }
 

@@ -227,29 +227,39 @@ var FORM_TEXT_TYPES = ['', 'text', 'search', 'email', 'url', 'tel', 'number'];
     /**
      * The one rule for password and payment fields: `isPassword(el)` and `isPayment(el)`, which fill_form refuses, and
      * `readableValue(el)`, a field's value as a page read may report it: `(hidden)` for those fields, else its first 60
-     * characters, or '' when empty. A button's value is its label, so it is never hidden. A password that the page shows as
-     * text is known only by its `autocomplete`, name or id. Needs FORM_RULES.
+     * characters, or '' when empty. The page wrote the value of a button, radio button or checkbox, so that is never
+     * hidden. A password that the page shows as text is known only by its `autocomplete`, name or id. A bare expiry name
+     * (`expiry`, `exp_date`) is the card's only when the document has a card number field, looked up once per script:
+     * elsewhere it can be a passport's. Needs FORM_RULES.
      */
     internal const val FIELD_RULES = """
-var BUTTON_TYPES = ['submit', 'button', 'reset', 'image'];
+var UNTYPED_TYPES = ['submit', 'button', 'reset', 'image', 'radio', 'checkbox'];
   var PASSWORD_TOKENS = ['current-password', 'new-password', 'one-time-code'];
   var PASSWORD_NAMES = /passw(?:or)?d|pwd/i;
-  var CARD_NAMES = /card|cc[-_ ]?num|cvc|cvv|csc|expir|exp[-_ ]?(?:month|year|date)|security[-_ ]?code/i;
+  var CARD_NUMBER_NAMES = /card|(?:^|[^a-z])cc[-_ ]?num/i;
+  var CARD_DETAIL_NAMES = /(?:^|[^a-z])cc[-_ ]?(?:exp|month|mm|year|yy)|cvc|cvv|csc|security[-_ ]?code|verification[-_ ]?value/i;
+  var EXPIRY_NAMES = /expir|exp[-_ ]?(?:month|mm|year(?!s)|yy|date)/i;
   function inputType(el) { return el.tagName === 'INPUT' ? String(el.type || '').toLowerCase() : ''; }
+  function typedInto(el) { return UNTYPED_TYPES.indexOf(inputType(el)) === -1; }
   function named(el, pattern) {
     return pattern.test(String(el.getAttribute('name') || '')) || pattern.test(String(el.id || ''));
   }
+  function isCardNumber(el) {
+    return typedInto(el) && (acTokens(el).indexOf('cc-number') !== -1 || named(el, CARD_NUMBER_NAMES));
+  }
+  var hasCardNumber = Array.prototype.some.call(document.querySelectorAll('input, textarea, select'), isCardNumber);
   function isPassword(el) {
     var type = inputType(el);
     return type === 'password' || acTokens(el).some(function (t) { return PASSWORD_TOKENS.indexOf(t) !== -1; })
       || (type === 'text' && named(el, PASSWORD_NAMES));
   }
   function isPayment(el) {
-    return acTokens(el).some(function (t) { return t.indexOf('cc-') === 0; }) || named(el, CARD_NAMES);
+    return acTokens(el).some(function (t) { return t.indexOf('cc-') === 0; }) || named(el, CARD_NUMBER_NAMES)
+      || named(el, CARD_DETAIL_NAMES) || (hasCardNumber && named(el, EXPIRY_NAMES));
   }
   function readableValue(el) {
     var value = String(el.value || '');
-    if (value && BUTTON_TYPES.indexOf(inputType(el)) === -1 && (isPassword(el) || isPayment(el))) return '(hidden)';
+    if (value && typedInto(el) && (isPassword(el) || isPayment(el))) return '(hidden)';
     return value.slice(0, 60);
   }
 """

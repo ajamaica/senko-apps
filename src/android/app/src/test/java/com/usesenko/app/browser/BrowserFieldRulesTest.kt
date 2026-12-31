@@ -19,12 +19,13 @@ class BrowserFieldRulesTest {
     private fun pattern(name: String): Regex =
         Regex(Regex("""var $name = /(.+)/i;""").find(rules)!!.groupValues[1], RegexOption.IGNORE_CASE)
 
-    private fun hidden(type: String, autocomplete: String = "", name: String = "", id: String = ""): Boolean {
+    private fun hidden(type: String, autocomplete: String = "", name: String = "", id: String = "", cardPage: Boolean = false): Boolean {
         val tokens = autocomplete.lowercase().split(Regex("""\s+"""))
         fun named(pattern: Regex) = pattern.containsMatchIn(name) || pattern.containsMatchIn(id)
-        if (type in list("BUTTON_TYPES")) return false
+        if (type in list("UNTYPED_TYPES")) return false
         return type == "password" || tokens.any { it in list("PASSWORD_TOKENS") || it.startsWith("cc-") } ||
-            (type == "text" && named(pattern("PASSWORD_NAMES"))) || named(pattern("CARD_NAMES"))
+            (type == "text" && named(pattern("PASSWORD_NAMES"))) ||
+            named(pattern("CARD_NUMBER_NAMES")) || named(pattern("CARD_DETAIL_NAMES")) || (cardPage && named(pattern("EXPIRY_NAMES")))
     }
 
     @Test fun cardAndPasswordFieldsAreHidden() {
@@ -33,8 +34,8 @@ class BrowserFieldRulesTest {
         assertTrue(hidden("text", autocomplete = "section-a new-password"))
         assertTrue(hidden("text", autocomplete = "one-time-code"))
         assertTrue(hidden("tel", autocomplete = "cc-number"))
-        for (name in listOf("cardnumber", "ccnum", "cc-num", "cvc", "cvv", "csc", "exp-month", "exp_year", "expYear", "expdate",
-            "expiration", "card_expiry", "Security_Code", "securityCode", "security code")) {
+        for (name in listOf("cardnumber", "creditCardNumber", "ccnum", "cc-num", "cvc", "cvv", "csc", "cc-exp", "ccexp", "cc_month",
+            "cc-year", "payment[cc_exp]", "card_expiry", "Security_Code", "securityCode", "security code", "verification_value")) {
             assertTrue(name, hidden("text", name = name))
             assertTrue(name, hidden("tel", id = name))
         }
@@ -42,11 +43,24 @@ class BrowserFieldRulesTest {
         assertTrue("a password shown as text", hidden("text", id = "login-pwd"))
     }
 
+    /** An expiry date is the card's only on a page that also has a card number field. */
+    @Test fun bareExpiryNamesNeedACardNumberField() {
+        for (name in listOf("exp-month", "exp_year", "expYear", "expdate", "exp_date", "expMM", "expYY", "expiration", "expiry",
+            "passport_expiry", "expires_at")) {
+            assertTrue(name, hidden("text", name = name, cardPage = true))
+            assertFalse(name, hidden("text", name = name))
+        }
+        for (name in listOf("exp_years", "expyears", "experience")) assertFalse(name, hidden("text", name = name, cardPage = true))
+    }
+
     @Test fun otherFieldsAreNot() {
         assertFalse(hidden("text", name = "q"))
         assertFalse(hidden("email", name = "email", autocomplete = "email"))
         assertFalse(hidden("email", id = "forgot-password-email"))
         assertFalse(hidden("text", name = "experience"))
+        assertFalse(hidden("text", name = "acc_number"))
+        assertFalse(hidden("text", name = "accnumber"))
+        assertFalse("the page wrote a radio button's value", hidden("radio", name = "card_type"))
         assertFalse("a button's value is its label", hidden("submit", name = "pay-by-card"))
     }
 

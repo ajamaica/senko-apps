@@ -114,7 +114,7 @@ class BrowserFormScriptTest {
      * placeholder tells the fields apart: an id would itself be read by the rule. iOS twin: BrowserPageScriptTests.
      */
     @Test fun backboneHidesCardAndPasswordValues() = runBlocking {
-        val cases = listOf(
+        val raw = checkTypedFields(listOf(
             Triple("<input type='text' name='q'", "coffee", "text val=coffee"),
             Triple("<input type='password'", "hunter2", "password val=(hidden)"),
             Triple("<input type='text' autocomplete='current-password'", "hunter2", "text val=(hidden)"),
@@ -127,7 +127,30 @@ class BrowserFormScriptTest {
             Triple("<input type='email' name='email'", "a@b.co", "email val=a@b.co"),
             Triple("<input type='submit' name='pay-by-card'", "Pay by card", "submit val=Pay by card"),
             Triple("<input type='password'", "", "password"),
-        )
+            Triple("<input type='text' name='expMM'", "12", "text val=(hidden)"),
+            Triple("<input type='text' name='expiry'", "12/31", "text val=(hidden)"),
+            Triple("<input type='text' name='exp_years'", "7", "text val=7"),
+        ))
+        for (secret in listOf("hunter2", "4242", "482913")) assertFalse(secret, raw.contains(secret))
+    }
+
+    /** Without a card number field, only names that say "card" or "cc" make an expiry date the card's. */
+    @Test fun backboneKeepsOtherExpiryDatesReadable() = runBlocking {
+        checkTypedFields(listOf(
+            Triple("<input type='text' name='cc-exp'", "12/31", "text val=(hidden)"),
+            Triple("<input type='text' name='ccexp'", "1231", "text val=(hidden)"),
+            Triple("<input type='text' name='cc_month'", "12", "text val=(hidden)"),
+            Triple("<input type='text' name='verification_value'", "123", "text val=(hidden)"),
+            Triple("<input type='text' name='expiry'", "12/31", "text val=12/31"),
+            Triple("<input type='text' name='passport_expiry'", "2031-05-01", "text val=2031-05-01"),
+            Triple("<input type='text' name='acc_number'", "99881", "text val=99881"),
+            Triple("<input type='radio' name='card_type'", "visa", "radio val=visa"),
+        ))
+        Unit
+    }
+
+    /** Puts [cases] (field, typed value, what the snapshot says) on the page, checks the snapshot and fill_form, returns the snapshot. */
+    private suspend fun checkTypedFields(cases: List<Triple<String, String, String>>): String {
         val html = cases.withIndex().joinToString("") { (i, c) ->
             "${c.first} placeholder='f$i' style='display:block;width:200px;height:24px;margin:4px'>"
         }
@@ -144,11 +167,11 @@ class BrowserFormScriptTest {
         }
         collect(JSONObject(raw).getJSONArray("backbone"))
         assertEquals(cases.mapIndexed { i, c -> "${c.third} ph=f$i" }.toSet(), inputs)
-        for (secret in listOf("hunter2", "4242", "482913")) assertFalse(secret, raw.contains(secret))
 
-        val typed = cases.withIndex().filter { it.value.second.isNotEmpty() && !it.value.first.contains("submit") }
+        val typed = cases.withIndex().filter { (_, c) -> c.second.isNotEmpty() && listOf("'submit'", "'radio'").none { it in c.first } }
         val results = BrowserFillResult.parse(jsString(BrowserUseJS.fillFormScript(typed.map { BrowserFillField("[placeholder=f${it.index}]", "x") })))!!
         assertEquals(typed.map { it.value.third.endsWith("(hidden)") }, results.map { it.result != "filled" })
+        return raw
     }
 
     @Test fun submitIntentCases() = runBlocking {
