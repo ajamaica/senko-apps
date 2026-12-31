@@ -197,10 +197,76 @@ final class BrowserCheckoutTabTests: XCTestCase {
         let card = URL(string: "https://shop.example.com/cart#pay")!
         pool.showCheckout(card)
         XCTAssertEqual(pool.tabs.count, 1)
-        XCTAssertEqual(manager.lastRequestedURL, card)
-        let after = await value(manager, "typeof window.n")
-        XCTAssertEqual(after, "undefined")
+        let fresh = try XCTUnwrap(pool.activeManager)
+        XCTAssertFalse(fresh === manager)
+        XCTAssertEqual(fresh.lastRequestedURL, card)
+        XCTAssertFalse(fresh.agentScriptRan)
+        try await assertTheScriptIsGone(manager)
+    }
+
+    /// The closed tab's page is empty, even while something still holds its web view.
+    private func assertTheScriptIsGone(_ manager: BrowserUseManager) async throws {
+        for _ in 0..<100 where await value(manager, "typeof window.n") != "undefined" { try await Task.sleep(for: .milliseconds(50)) }
+        let left = await value(manager, "typeof window.n")
+        XCTAssertEqual(left, "undefined")
+    }
+
+    /// A script can open the shop's page as a popup and keep hold of it.
+    func testAPopupOfATabWithAScriptIsNotPaidOn() async throws {
+        pool.scriptPermission = { _ in .allowed }
+        let opener = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        try await loadPage(opener, "Cart")
+        try await run(plant)
+        for selected in [1, 0] {
+            if pool.tab(1) == nil { addTab(1, "https://shop.example.com/checkout") }
+            let popup = try XCTUnwrap(pool.tab(1)).manager
+            pool.selectedTabId = selected
+            pool.showCheckout(checkout)
+            let shown = try XCTUnwrap(pool.activeManager)
+            XCTAssertFalse(shown === popup)
+            XCTAssertFalse(shown === opener)
+            XCTAssertEqual(shown.lastRequestedURL, checkout)
+            XCTAssertFalse(pool.tabs.contains { $0.manager === opener })
+            XCTAssertFalse(pool.isAgentBrowsing)
+            try await assertTheScriptIsGone(opener)
+            guard selected == 1 else { break }
+            // Again with the opener in front, in a full pool.
+            for tab in pool.tabs { _ = pool.closeTab(id: tab.id) }
+            pool.tabs = [.init(id: 0, manager: opener, inUse: false, graceTask: nil, lastActivity: Date())]
+            pool.selectedTabId = 0
+            try await loadPage(opener, "Cart")
+            try await run(plant)
+            addTab(1, "https://shop.example.com/checkout")
+            addTab(2, "https://news.example/a")
+        }
+    }
+
+    func testAPopupIsKeptWhenNoTabHasAScript() {
+        addTab(0, "https://shop.example.com/cart")
+        addTab(1, "https://shop.example.com/checkout")
+        pool.selectedTabId = 1
+        pool.showCheckout(checkout)
+        XCTAssertEqual(pool.tabs.map(\.id), [0, 1])
+        XCTAssertEqual(pool.selectedTabId, 1)
+        XCTAssertNil(pool.activeManager?.lastRequestedURL)
+    }
+
+    /// A page that commits just as the script starts may be the one it runs in.
+    func testAPageCommittedWhileAScriptRunsCountsAsOneWithAScript() async throws {
+        pool.scriptPermission = { _ in .allowed }
+        let manager = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        try await loadPage(manager, "Cart")
+        let script = Task {
+            try await self.run(#"{"action":"execute_js","script":"await new Promise(r => setTimeout(r, 500)); return 1"}"#)
+        }
+        for _ in 0..<200 where !manager.agentScriptRan { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(manager.agentScriptRan)
+        manager.webView(manager.webView, didCommit: nil)
         XCTAssertFalse(manager.agentScriptRan)
+        try await script.value
+        XCTAssertTrue(manager.agentScriptRan)
     }
 
     func testAPageWithoutAnAgentScriptKeepsWhatIsFilledIn() async throws {
@@ -474,7 +540,8 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         pool.tabs[0].inUse = true
         pool.runningActions[0] = .executeJS
         h.vm.showCheckout(checkout)
-        XCTAssertEqual(pool.tab(0)?.manager.lastRequestedURL, checkout)
+        XCTAssertNil(pool.tab(0), "its id is not used again while the action ends")
+        XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
         XCTAssertEqual(pool.tabs.count, 1)
         assertThePersonIsInControl()
     }

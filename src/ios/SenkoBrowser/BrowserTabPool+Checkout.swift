@@ -82,6 +82,8 @@ extension BrowserTabPool {
 
     /// Brings the shop's page to the front for the person to pay on; the tab is theirs, not the agent's.
     func showCheckout(_ url: URL) {
+        let scripted = tabs.filter { $0.manager.agentScriptRan || runningActions[$0.id] == .executeJS }
+        if !scripted.isEmpty { return openCheckout(url, closing: scripted) }
         // Evicted tabs (`savedURLs`) don't count: their page is gone, so the card's own address loads as well as theirs.
         // The limit across all chats is `newTab`'s to check: asking for a slot takes one from another chat.
         let choice = Self.checkoutTab(host: url.host() ?? "", selected: tab(selectedTabId)?.id,
@@ -93,11 +95,11 @@ extension BrowserTabPool {
         switch choice {
         case .keep(let id):
             touch(id)
-            endScript(on: id, loading: url)
+            endCollecting(on: id, loading: url)
         case .select(let id):
             selectedTabId = id
             touch(id)
-            endScript(on: id, loading: url)
+            endCollecting(on: id, loading: url)
             persist()
         case .load(let id):
             selectedTabId = id
@@ -110,19 +112,33 @@ extension BrowserTabPool {
         }
     }
 
-    /// A script of the agent's that still runs, or left something running in the page, would go on under the person,
-    /// reading what they type. The other actions have already done to the page what they do.
-    private func endScript(on id: Int, loading url: URL) {
-        guard let manager = tab(id)?.manager else { return }
-        let running = runningActions[id].map { [.executeJS, .scrollAndCollect].contains($0) } ?? false
-        if running || manager.agentScriptRan { manager.startOver(at: url) }
+    /// What a script of the agent's left in a page could read what the person types: there, or in a page of the shop it
+    /// opened as a popup, which looks like any other tab. So those pages end, and the card's opens in a new tab.
+    private func openCheckout(_ url: URL, closing scripted: [Tab]) {
+        // Not the id of a closed tab, whose action may still be ending.
+        let id = (tabs.map(\.id).max() ?? -1) + 1
+        for tab in scripted {
+            _ = closeTab(id: tab.id)
+            // An action still waiting on the page would keep it, and its scripts, alive.
+            tab.manager.webView.loadHTMLString("", baseURL: nil)
+        }
+        // In the place of a closed one, so there is no slot to ask for.
+        let tab = createTab(id: id, inUse: false, restore: false)
+        selectedTabId = id
+        tab.manager.loadURL(url.absoluteString)
+        persist()
+    }
+
+    /// Scrolling through the page to collect it would go on under the person. The other actions have already done to the
+    /// page what they do.
+    private func endCollecting(on id: Int, loading url: URL) {
+        if runningActions[id] == .scrollAndCollect { tab(id)?.manager.startOver(at: url) }
     }
 
     private func loadInSelectedTab(_ url: URL) {
         if activeManager == nil, let first = tabs.first { selectedTabId = first.id }
         touch(selectedTabId)
         guard let manager = activeManager else { return }
-        if manager.agentScriptRan { return manager.startOver(at: url) }
         // A `navigate` waiting on this tab fails now; at its time limit it would stop the shop's page instead.
         manager.stopLoading()
         manager.loadURL(url.absoluteString)

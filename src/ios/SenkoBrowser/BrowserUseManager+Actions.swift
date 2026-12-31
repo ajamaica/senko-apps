@@ -146,6 +146,8 @@ extension BrowserUseManager {
             return .error("execute_js requires 'script'")
         }
         noteAgentScript(in: view)
+        // Again at its end: a page that commits as the script starts clears the mark, and may be the one it ran in.
+        defer { noteAgentScript(in: view) }
         do {
             let value = try await BrowserScript.callAsync(BrowserJSReturn.wrap(script), in: view,
                                                           deadline: Self.executeJSDeadline)
