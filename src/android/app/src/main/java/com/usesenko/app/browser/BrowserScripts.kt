@@ -202,7 +202,7 @@ object BrowserUseJS {
         return JSON.stringify({ count: count });
     """.trimIndent())
 
-    // formRules, fillRules and submitRules: the same JavaScript as iOS's BrowserUseJS.Shared (SenkoBrowser/BrowserPageScripts.swift),
+    // formRules, fieldRules, fillRules and submitRules: the same JavaScript as iOS's BrowserUseJS.Shared (SenkoBrowser/BrowserPageScripts.swift),
     // recorded in docs/cleanroom/android/browser-scripts-contract.md. Change both together.
 
     /** `formFacts(root)` → `{text, sensitive, loneSearch}` for a form (or the document): contextNote `_formRule`. Also `acTokens(el)`. */
@@ -224,7 +224,37 @@ var FORM_TEXT_TYPES = ['', 'text', 'search', 'email', 'url', 'tel', 'number'];
   }
 """
 
-    /** `fillOne({field, value})` → `{field, result, value?}` (needs FORM_RULES). */
+    /**
+     * The one rule for password and payment fields: `isPassword(el)` and `isPayment(el)`, which fill_form refuses, and
+     * `readableValue(el)`, a field's value as a page read may report it: `(hidden)` for those fields, else its first 60
+     * characters, or '' when empty. A button's value is its label, so it is never hidden. A password that the page shows as
+     * text is known only by its `autocomplete`, name or id. Needs FORM_RULES.
+     */
+    internal const val FIELD_RULES = """
+var BUTTON_TYPES = ['submit', 'button', 'reset', 'image'];
+  var PASSWORD_TOKENS = ['current-password', 'new-password', 'one-time-code'];
+  var PASSWORD_NAMES = /passw(?:or)?d|pwd/i;
+  var CARD_NAMES = /card|cc[-_ ]?num|cvc|cvv|csc|expir|exp[-_ ]?(?:month|year|date)|security[-_ ]?code/i;
+  function inputType(el) { return el.tagName === 'INPUT' ? String(el.type || '').toLowerCase() : ''; }
+  function named(el, pattern) {
+    return pattern.test(String(el.getAttribute('name') || '')) || pattern.test(String(el.id || ''));
+  }
+  function isPassword(el) {
+    var type = inputType(el);
+    return type === 'password' || acTokens(el).some(function (t) { return PASSWORD_TOKENS.indexOf(t) !== -1; })
+      || (type === 'text' && named(el, PASSWORD_NAMES));
+  }
+  function isPayment(el) {
+    return acTokens(el).some(function (t) { return t.indexOf('cc-') === 0; }) || named(el, CARD_NAMES);
+  }
+  function readableValue(el) {
+    var value = String(el.value || '');
+    if (value && BUTTON_TYPES.indexOf(inputType(el)) === -1 && (isPassword(el) || isPayment(el))) return '(hidden)';
+    return value.slice(0, 60);
+  }
+"""
+
+    /** `fillOne({field, value})` → `{field, result, value?}` (needs FORM_RULES and FIELD_RULES). */
     internal const val FILL_RULES = """
 var SKIP_TYPES = ['hidden', 'submit', 'button', 'image', 'reset', 'file', 'checkbox', 'radio'];
   function norm(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().toLowerCase(); }
@@ -263,16 +293,6 @@ var SKIP_TYPES = ['hidden', 'submit', 'button', 'image', 'reset', 'file', 'check
       for (var j = 0; j < all.length; j++) { if (normField(all[j].getAttribute(attrs[a])) === key) return all[j]; }
     }
     return null;
-  }
-  function isPassword(el) {
-    var t = acTokens(el);
-    return (el.tagName === 'INPUT' && String(el.type || '').toLowerCase() === 'password')
-      || t.indexOf('current-password') !== -1 || t.indexOf('new-password') !== -1;
-  }
-  function isPayment(el) {
-    if (acTokens(el).some(function (t) { return t.indexOf('cc-') === 0; })) return true;
-    var re = /card|cc-?num|cvc|cvv/i;
-    return re.test(String(el.getAttribute('name') || '')) || re.test(String(el.id || ''));
   }
   function setValue(el, value) {
     var tag = el.tagName;
@@ -419,6 +439,7 @@ return JSON.stringify({ form: false });
         return program("""
 var fields = $list;
 $FORM_RULES
+$FIELD_RULES
 $FILL_RULES
 return JSON.stringify({ results: fields.map(fillOne) });
 """)

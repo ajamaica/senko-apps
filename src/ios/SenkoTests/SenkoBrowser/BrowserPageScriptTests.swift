@@ -116,6 +116,97 @@ final class BrowserPageScriptTests: XCTestCase {
         XCTAssertEqual(collected.text, "Error: Invalid item_selector: [[")
     }
 
+    // MARK: - Card and password values
+
+    /// Fields with a typed value and what the snapshot says about each one. The placeholder (`f0`, `f1`, ...) tells them
+    /// apart: a test id would itself be read by the rule. Android twin: androidTest browser/BrowserFormScriptTest.kt.
+    private static let typedFields: [(html: String, value: String, expected: String)] = [
+        ("<input type='text' name='q'", "coffee", "text val=coffee"),
+        ("<input type='password'", "hunter2", "password val=(hidden)"),
+        ("<input type='text' autocomplete='current-password'", "hunter2", "text val=(hidden)"),
+        ("<input type='text' autocomplete='section-a new-password'", "hunter2", "text val=(hidden)"),
+        ("<input type='tel' autocomplete='cc-number'", "4242424242424242", "tel val=(hidden)"),
+        ("<input type='text' name='cardnumber'", "4242 4242", "text val=(hidden)"),
+        ("<input type='text' id='cvc'", "123", "text val=(hidden)"),
+        ("<input type='text' name='csc'", "123", "text val=(hidden)"),
+        ("<input type='text' name='exp-month'", "12", "text val=(hidden)"),
+        ("<input type='text' name='expYear'", "2031", "text val=(hidden)"),
+        ("<input type='text' id='card_expiry'", "12/31", "text val=(hidden)"),
+        ("<input type='text' name='expiration'", "12/31", "text val=(hidden)"),
+        ("<input type='text' name='Security_Code'", "123", "text val=(hidden)"),
+        ("<input type='text' name='ccnum'", "4242", "text val=(hidden)"),
+        ("<input type='text' autocomplete='one-time-code'", "482913", "text val=(hidden)"),
+        ("<input type='text' name='user[password]'", "hunter2", "text val=(hidden)"),
+        ("<input type='email' name='email'", "a@b.co", "email val=a@b.co"),
+        ("<input type='email' id='forgot-password-email'", "a@b.co", "email val=a@b.co"),
+        ("<input type='text' name='experience'", "5 years", "text val=5 years"),
+        ("<input type='submit' name='pay-by-card'", "Pay by card", "submit val=Pay by card"),
+        ("<input type='password'", "", "password"),
+        ("<input type='text' name='cardnumber'", "", "text"),
+    ]
+
+    private func typedPage() async throws -> BrowserFixturePage {
+        let fields = Self.typedFields.enumerated().map {
+            "\($1.html) placeholder='f\($0)' style='display:block;width:200px;height:24px;margin:4px'>"
+        }
+        let p = try await page(BrowserFixtureHTML.reset + "<body>\(fields.joined())</body>")
+        for (i, field) in Self.typedFields.enumerated() {
+            _ = try await p.eval("document.querySelector('[placeholder=f\(i)]').value = '\(field.value)'; true")
+        }
+        return p
+    }
+
+    func testBackboneHidesCardAndPasswordValues() async throws {
+        let p = try await typedPage()
+        let value = try await p.eval(BrowserUseJS.getBackbone(maxDepth: 5))
+        let raw = try XCTUnwrap(value as? String)
+        let root = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+        var inputs: Set<String> = []
+        func collect(_ nodes: [[String: Any]]) {
+            for n in nodes {
+                if let input = n["input"] as? String { inputs.insert(input) }
+                collect(n["children"] as? [[String: Any]] ?? [])
+            }
+        }
+        collect(try XCTUnwrap(root["backbone"] as? [[String: Any]]))
+        for (i, field) in Self.typedFields.enumerated() {
+            XCTAssertTrue(inputs.contains("\(field.expected) ph=f\(i)"),
+                          "\(field.html): \(inputs.first { $0.hasSuffix(" ph=f\(i)") } ?? "missing")")
+        }
+        for secret in ["hunter2", "4242", "482913", "2031"] {
+            XCTAssertFalse(raw.contains(secret), secret)
+        }
+        // What the agent reads is made from the same tree.
+        let text = try await p.run(#"{"action":"get_backbone"}"#).text
+        XCTAssertTrue(text.contains("val=(hidden)"), text)
+        XCTAssertFalse(text.contains("hunter2"), text)
+    }
+
+    /// A password field that "show password" turned into a text field stays hidden when its name says what it is.
+    func testBackboneHidesAShownPassword() async throws {
+        let p = try await page(BrowserFixtureHTML.reset
+            + "<body><input type='password' name='password' value='hunter2' style='width:200px;height:24px'></body>")
+        _ = try await p.eval("document.querySelector('input').type = 'text'; true")
+        let value = try await p.eval(BrowserUseJS.getBackbone(maxDepth: 5))
+        let raw = try XCTUnwrap(value as? String)
+        XCTAssertTrue(raw.contains("text val=(hidden)"), raw)
+        XCTAssertFalse(raw.contains("hunter2"), raw)
+    }
+
+    /// fill_form refuses exactly the fields whose value the snapshot hides.
+    func testFillFormRefusesTheFieldsTheSnapshotHides() async throws {
+        let p = try await typedPage()
+        let targets = Self.typedFields.enumerated().filter { !$1.value.isEmpty && !$1.html.contains("submit") }
+        let fields = targets.map { BrowserFillField(field: "[placeholder=f\($0.offset)]", value: "x") }
+        let raw = try await p.eval(BrowserUseJS.fillFormScript(fields: fields)) as? String
+        let results = try XCTUnwrap(BrowserFillResult.decode(raw))
+        XCTAssertEqual(results.count, targets.count)
+        for (target, result) in zip(targets, results) {
+            XCTAssertEqual(result.result != BrowserFillResult.filled, target.element.expected.hasSuffix("(hidden)"),
+                           "\(target.element.html): \(result.result)")
+        }
+    }
+
     func testFindElementsRects() async throws {
         let p = try await page(BrowserFixtureHTML.elements)
         let raw = try await p.eval(BrowserUseJS.findElements(selector: "#last")) as? String

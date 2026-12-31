@@ -109,6 +109,48 @@ class BrowserFormScriptTest {
         assertEquals("", jsString("document.getElementById('g-title').style.outlineStyle"))
     }
 
+    /**
+     * get_backbone leaves out card and password values and says one is there; fill_form refuses the same fields. The
+     * placeholder tells the fields apart: an id would itself be read by the rule. iOS twin: BrowserPageScriptTests.
+     */
+    @Test fun backboneHidesCardAndPasswordValues() = runBlocking {
+        val cases = listOf(
+            Triple("<input type='text' name='q'", "coffee", "text val=coffee"),
+            Triple("<input type='password'", "hunter2", "password val=(hidden)"),
+            Triple("<input type='text' autocomplete='current-password'", "hunter2", "text val=(hidden)"),
+            Triple("<input type='tel' autocomplete='cc-number'", "4242424242424242", "tel val=(hidden)"),
+            Triple("<input type='text' name='cardnumber'", "4242 4242", "text val=(hidden)"),
+            Triple("<input type='text' id='cvc'", "123", "text val=(hidden)"),
+            Triple("<input type='text' name='exp-month'", "12", "text val=(hidden)"),
+            Triple("<input type='text' autocomplete='one-time-code'", "482913", "text val=(hidden)"),
+            Triple("<input type='text' name='user[password]'", "hunter2", "text val=(hidden)"),
+            Triple("<input type='email' name='email'", "a@b.co", "email val=a@b.co"),
+            Triple("<input type='submit' name='pay-by-card'", "Pay by card", "submit val=Pay by card"),
+            Triple("<input type='password'", "", "password"),
+        )
+        val html = cases.withIndex().joinToString("") { (i, c) ->
+            "${c.first} placeholder='f$i' style='display:block;width:200px;height:24px;margin:4px'>"
+        }
+        js("document.body.innerHTML = ${JSONObject.quote(html)}; true")
+        cases.forEachIndexed { i, c -> js("document.querySelector('[placeholder=f$i]').value = '${c.second}'; true") }
+        val raw = jsString(BrowserUseJS.getBackbone(5))
+        val inputs = mutableSetOf<String>()
+        fun collect(nodes: JSONArray) {
+            for (n in 0 until nodes.length()) {
+                val node = nodes.getJSONObject(n)
+                if (node.has("input")) inputs += node.getString("input")
+                node.optJSONArray("children")?.let { collect(it) }
+            }
+        }
+        collect(JSONObject(raw).getJSONArray("backbone"))
+        assertEquals(cases.mapIndexed { i, c -> "${c.third} ph=f$i" }.toSet(), inputs)
+        for (secret in listOf("hunter2", "4242", "482913")) assertFalse(secret, raw.contains(secret))
+
+        val typed = cases.withIndex().filter { it.value.second.isNotEmpty() && !it.value.first.contains("submit") }
+        val results = BrowserFillResult.parse(jsString(BrowserUseJS.fillFormScript(typed.map { BrowserFillField("[placeholder=f${it.index}]", "x") })))!!
+        assertEquals(typed.map { it.value.third.endsWith("(hidden)") }, results.map { it.result != "filled" })
+    }
+
     @Test fun submitIntentCases() = runBlocking {
         val cases = JSONObject(fixture("submit-intent-cases.json")).getJSONArray("cases")
         for (i in 0 until cases.length()) {

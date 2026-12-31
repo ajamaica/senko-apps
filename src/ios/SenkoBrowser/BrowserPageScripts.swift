@@ -407,6 +407,7 @@ enum BrowserUseJS {
         (function () {
           var fields = [\(list.joined(separator: ", "))];
           \(Shared.formRules)
+          \(Shared.fieldRules)
           \(Shared.fillRules)
           return JSON.stringify({ results: fields.map(fillOne) });
         })()
@@ -428,7 +429,8 @@ enum BrowserUseJS {
         """
     }
 
-    /// Simplified layout tree of the visible page (§4.14). Expression.
+    /// Simplified layout tree of the visible page (§4.14). A card or password field shows `val=(hidden)`, never its value.
+    /// Expression.
     static func getBackbone(maxDepth: Int) -> String {
         let depth = min(max(maxDepth, 1), 64)
         return """
@@ -438,6 +440,8 @@ enum BrowserUseJS {
           var SEMANTIC = { IMG: 1, SVG: 1, VIDEO: 1, CANVAS: 1, INPUT: 1, TEXTAREA: 1, BUTTON: 1, A: 1, SELECT: 1, IFRAME: 1 };
           var CONTROL = { INPUT: 1, TEXTAREA: 1, SELECT: 1, BUTTON: 1 };
           var FIELD = { INPUT: 1, TEXTAREA: 1, SELECT: 1 };
+          \(Shared.formRules)
+          \(Shared.fieldRules)
           var body = document.body, html = document.documentElement;
           if (!body) return JSON.stringify({ backbone: [], nodeCount: 0, depth: 0, merged: 0 });
           var rects = new Map(), vis = new Map();
@@ -540,7 +544,7 @@ enum BrowserUseJS {
             }
             if (FIELD[tag]) {
               var type = String(el.type || tag.toLowerCase());
-              var val = type.toLowerCase() === 'password' ? '' : String(el.value || '').slice(0, 60);
+              var val = readableValue(el);
               var ph = String(el.getAttribute('placeholder') || '').slice(0, 60);
               n.input = type + (val ? ' val=' + val : '') + (ph ? ' ph=' + ph : '');
             }
@@ -599,7 +603,7 @@ enum BrowserUseJS {
     // MARK: - Shared fragments
 
     private enum Shared {
-        // formRules, fillRules and submitRules: the same JavaScript as Android's BrowserUseJS (browser/BrowserScripts.kt),
+        // formRules, fieldRules, fillRules and submitRules: the same JavaScript as Android's BrowserUseJS (browser/BrowserScripts.kt),
         // recorded in docs/cleanroom/android/browser-scripts-contract.md. Change both together.
 
         /// `formFacts(root)` → `{text, sensitive, loneSearch}` for a form (or the document): contextNote `_formRule`.
@@ -622,7 +626,35 @@ enum BrowserUseJS {
           }
         """
 
-        /// `fillOne({field, value})` → `{field, result, value?}` (needs `formRules`).
+        /// The one rule for password and payment fields: `isPassword(el)` and `isPayment(el)`, which fill_form refuses, and
+        /// `readableValue(el)`, a field's value as a page read may report it: `(hidden)` for those fields, else its first
+        /// 60 characters, or '' when empty. A button's value is its label, so it is never hidden. A password that the page
+        /// shows as text is known only by its `autocomplete`, name or id. Needs `formRules`.
+        static let fieldRules = """
+        var BUTTON_TYPES = ['submit', 'button', 'reset', 'image'];
+          var PASSWORD_TOKENS = ['current-password', 'new-password', 'one-time-code'];
+          var PASSWORD_NAMES = /passw(?:or)?d|pwd/i;
+          var CARD_NAMES = /card|cc[-_ ]?num|cvc|cvv|csc|expir|exp[-_ ]?(?:month|year|date)|security[-_ ]?code/i;
+          function inputType(el) { return el.tagName === 'INPUT' ? String(el.type || '').toLowerCase() : ''; }
+          function named(el, pattern) {
+            return pattern.test(String(el.getAttribute('name') || '')) || pattern.test(String(el.id || ''));
+          }
+          function isPassword(el) {
+            var type = inputType(el);
+            return type === 'password' || acTokens(el).some(function (t) { return PASSWORD_TOKENS.indexOf(t) !== -1; })
+              || (type === 'text' && named(el, PASSWORD_NAMES));
+          }
+          function isPayment(el) {
+            return acTokens(el).some(function (t) { return t.indexOf('cc-') === 0; }) || named(el, CARD_NAMES);
+          }
+          function readableValue(el) {
+            var value = String(el.value || '');
+            if (value && BUTTON_TYPES.indexOf(inputType(el)) === -1 && (isPassword(el) || isPayment(el))) return '(hidden)';
+            return value.slice(0, 60);
+          }
+        """
+
+        /// `fillOne({field, value})` → `{field, result, value?}` (needs `formRules` and `fieldRules`).
         static let fillRules = """
         var SKIP_TYPES = ['hidden', 'submit', 'button', 'image', 'reset', 'file', 'checkbox', 'radio'];
           function norm(s) { return String(s == null ? '' : s).replace(/\\s+/g, ' ').trim().toLowerCase(); }
@@ -661,16 +693,6 @@ enum BrowserUseJS {
               for (var j = 0; j < all.length; j++) { if (normField(all[j].getAttribute(attrs[a])) === key) return all[j]; }
             }
             return null;
-          }
-          function isPassword(el) {
-            var t = acTokens(el);
-            return (el.tagName === 'INPUT' && String(el.type || '').toLowerCase() === 'password')
-              || t.indexOf('current-password') !== -1 || t.indexOf('new-password') !== -1;
-          }
-          function isPayment(el) {
-            if (acTokens(el).some(function (t) { return t.indexOf('cc-') === 0; })) return true;
-            var re = /card|cc-?num|cvc|cvv/i;
-            return re.test(String(el.getAttribute('name') || '')) || re.test(String(el.id || ''));
           }
           function setValue(el, value) {
             var tag = el.tagName;
