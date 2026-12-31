@@ -13,6 +13,9 @@ final class BrowserAskTests: XCTestCase {
     func testPromptSectionStopsBeforePayment() {
         XCTAssertTrue(BrowserAsk.promptSection.contains("stop before a payment method is chosen"))
         XCTAssertTrue(BrowserAsk.promptSection.contains("leave the browser alone until the user answers"))
+        // Paying is not something the tool offers to confirm: the person pays.
+        XCTAssertTrue(BrowserAsk.promptSection.contains("- Submitting a form, signing in, running scripts,"))
+        XCTAssertFalse(BrowserAsk.promptSection.contains("paying"))
     }
 
     func testStringsMatchSharedJSON() throws {

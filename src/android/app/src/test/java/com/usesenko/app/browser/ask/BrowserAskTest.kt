@@ -25,6 +25,9 @@ class BrowserAskTest {
     @Test fun promptSectionStopsBeforePayment() {
         assertTrue(BrowserAsk.PROMPT_SECTION.contains("stop before a payment method is chosen"))
         assertTrue(BrowserAsk.PROMPT_SECTION.contains("leave the browser alone until the user answers"))
+        // Paying is not something the tool offers to confirm: the person pays.
+        assertTrue(BrowserAsk.PROMPT_SECTION.contains("- Submitting a form, signing in, running scripts,"))
+        assertFalse(BrowserAsk.PROMPT_SECTION.contains("paying"))
     }
 
     @Test fun stringsMatchSharedJson() {
