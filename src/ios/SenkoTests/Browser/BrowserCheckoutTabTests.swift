@@ -1,5 +1,13 @@
+import WebKit
 import XCTest
 @testable import Senko
+
+/// The manager as after a page at `url` was committed and finished.
+@MainActor
+private func show(_ url: String, in manager: BrowserUseManager) {
+    manager.committedURL = URL(string: url)
+    manager.currentURL = url
+}
 
 /// Where a checkout card's page opens: the tab already on the shop, else a new one, else the selected one.
 @MainActor
@@ -13,10 +21,31 @@ final class BrowserCheckoutTabTests: XCTestCase {
         pool = nil
     }
 
+    private func finished(_ tab: (id: Int, url: String)) -> CheckoutTab {
+        CheckoutTab(id: tab.id, address: tab.url, shown: URL(string: tab.url))
+    }
+
+    func testOnlyAPageThatCameOverHTTPSIsKept() {
+        let shop = "https://shop.example.com/c", plain = "http://shop.example.com/c"
+        func pick(_ tabs: [(String, String?)], selected: Int = 0) -> CheckoutTabChoice {
+            BrowserTabPool.checkoutTab(host: "shop.example.com", selected: selected, tabs: tabs.enumerated().map {
+                CheckoutTab(id: $0, address: $1.0, shown: $1.1.flatMap(URL.init(string:)))
+            }, canOpenTab: true)
+        }
+        XCTAssertEqual(pick([(shop, shop)]), .keep(0))
+        XCTAssertEqual(pick([(shop, nil)]), .load(0), "still loading, or failed")
+        XCTAssertEqual(pick([(plain, plain)]), .load(0))
+        XCTAssertEqual(pick([(shop, plain)]), .load(0))
+        XCTAssertEqual(pick([(plain, shop)]), .load(0))
+        XCTAssertEqual(pick([(shop, "https://news.example/a")]), .load(0), "on its way from another site")
+        XCTAssertEqual(pick([(plain, plain), (shop, shop)]), .select(1), "a page to pay on wins")
+        XCTAssertEqual(pick([("https://news.example/a", shop)]), .openNew, "leaving the shop")
+    }
+
     func testCheckoutTabChoice() {
         let tabs = [(id: 1, url: "https://news.example/a"), (id: 2, url: "https://Shop.example.com/cart")]
         func pick(_ selected: Int?, _ tabs: [(id: Int, url: String)], free: Bool) -> CheckoutTabChoice {
-            BrowserTabPool.checkoutTab(host: "shop.example.com", selected: selected, tabs: tabs, canOpenTab: free)
+            BrowserTabPool.checkoutTab(host: "shop.example.com", selected: selected, tabs: tabs.map(finished), canOpenTab: free)
         }
         XCTAssertEqual(pick(2, tabs, free: true), .keep(2))
         XCTAssertEqual(pick(1, tabs, free: true), .select(2))
@@ -28,7 +57,7 @@ final class BrowserCheckoutTabTests: XCTestCase {
     func testSelectedTabWinsOverAnEarlierOneAndPortsDoNotMatter() {
         let tabs = [(id: 1, url: "https://shop.example.com/a"), (id: 2, url: "https://shop.example.com:8443/b"), (id: 3, url: "")]
         func pick(_ selected: Int?) -> CheckoutTabChoice {
-            BrowserTabPool.checkoutTab(host: "Shop.example.com", selected: selected, tabs: tabs, canOpenTab: false)
+            BrowserTabPool.checkoutTab(host: "Shop.example.com", selected: selected, tabs: tabs.map(finished), canOpenTab: false)
         }
         XCTAssertEqual(pick(2), .keep(2))
         XCTAssertEqual(pick(3), .select(1))
@@ -49,7 +78,7 @@ final class BrowserCheckoutTabTests: XCTestCase {
     }
 
     private func addTab(_ id: Int, _ url: String) {
-        pool.createTab(id: id, inUse: false, restore: false).manager.currentURL = url
+        show(url, in: pool.createTab(id: id, inUse: false, restore: false).manager)
     }
 
     private let checkout = URL(string: "https://shop.example.com/checkout")!
@@ -106,6 +135,265 @@ final class BrowserCheckoutTabTests: XCTestCase {
         XCTAssertNotEqual(pool.selectedTabId, 0)
         XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
     }
+
+    // MARK: Only a page that is safe to pay on is kept
+
+    func testAPlainHTTPTabOfTheShopGetsTheCardsAddress() {
+        addTab(0, "https://news.example/a")
+        addTab(1, "http://shop.example.com/cart")
+        for selected in [1, 0] {
+            pool.selectedTabId = selected
+            show("http://shop.example.com/cart", in: pool.tab(1)!.manager)
+            pool.showCheckout(checkout)
+            XCTAssertEqual(pool.tabs.count, 2)
+            XCTAssertEqual(pool.selectedTabId, 1)
+            XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
+        }
+    }
+
+    func testATabWhoseFirstLoadFailedGetsTheCardsAddress() async throws {
+        let manager = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        manager.loadURL("https://shop.invalid/cart")
+        for _ in 0..<400 where manager.loadError == nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertNotNil(manager.loadError)
+        let card = URL(string: "https://shop.invalid/checkout")!
+        pool.showCheckout(card)
+        XCTAssertEqual(pool.tabs.count, 1)
+        XCTAssertEqual(manager.lastRequestedURL, card)
+        XCTAssertNil(manager.loadError)
+    }
+
+    // MARK: A script the agent ran before the tap
+
+    private func value(_ manager: BrowserUseManager, _ script: String) async -> String? {
+        try? await manager.webView.evaluateJavaScript("String(\(script))") as? String
+    }
+
+    private func loadPage(_ manager: BrowserUseManager, _ mark: String) async throws {
+        manager.webView.loadHTMLString("<title>\(mark)</title><input id=name>", baseURL: URL(string: "https://shop.example.com/cart"))
+        for _ in 0..<200 where await value(manager, "document.title + document.readyState") != mark + "complete" {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    private func run(_ json: String) async throws {
+        let result = try await pool.execute(action: XCTUnwrap(BrowserActionInput.parse(from: json)))
+        XCTAssertTrue(result.success, result.text)
+    }
+
+    private let plant = #"{"action":"execute_js","script":"window.n = 0; setInterval(() => { window.n++ }, 20); return 1"}"#
+
+    func testAScriptLeftOnTheShopsPageIsGoneAfterTheTap() async throws {
+        pool.scriptPermission = { _ in .allowed }
+        let manager = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        try await loadPage(manager, "Cart")
+        try await run(plant)
+        try await Task.sleep(for: .milliseconds(300))
+        let before = await value(manager, "window.n > 0")
+        XCTAssertEqual(before, "true", "it counts")
+        // Only the fragment differs: a plain load would stay in the page, script and all.
+        let card = URL(string: "https://shop.example.com/cart#pay")!
+        pool.showCheckout(card)
+        XCTAssertEqual(pool.tabs.count, 1)
+        let fresh = try XCTUnwrap(pool.activeManager)
+        XCTAssertFalse(fresh === manager)
+        XCTAssertEqual(fresh.lastRequestedURL, card)
+        XCTAssertFalse(fresh.agentScriptRan)
+        try await assertTheScriptIsGone(manager)
+    }
+
+    /// The closed tab's page is empty, even while something still holds its web view.
+    private func assertTheScriptIsGone(_ manager: BrowserUseManager) async throws {
+        for _ in 0..<100 where await value(manager, "typeof window.n") != "undefined" { try await Task.sleep(for: .milliseconds(50)) }
+        let left = await value(manager, "typeof window.n")
+        XCTAssertEqual(left, "undefined")
+    }
+
+    /// A script can open the shop's page as a popup and keep hold of it.
+    func testAPopupOfATabWithAScriptIsNotPaidOn() async throws {
+        pool.scriptPermission = { _ in .allowed }
+        let opener = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        try await loadPage(opener, "Cart")
+        try await run(plant)
+        for selected in [1, 0] {
+            if pool.tab(1) == nil { addTab(1, "https://shop.example.com/checkout") }
+            let popup = try XCTUnwrap(pool.tab(1)).manager
+            pool.selectedTabId = selected
+            pool.showCheckout(checkout)
+            let shown = try XCTUnwrap(pool.activeManager)
+            XCTAssertFalse(shown === popup)
+            XCTAssertFalse(shown === opener)
+            XCTAssertEqual(shown.lastRequestedURL, checkout)
+            XCTAssertFalse(pool.tabs.contains { $0.manager === opener })
+            XCTAssertFalse(pool.isAgentBrowsing)
+            try await assertTheScriptIsGone(opener)
+            guard selected == 1 else { break }
+            // Again with the opener in front, in a full pool.
+            for tab in pool.tabs { _ = pool.closeTab(id: tab.id) }
+            pool.tabs = [.init(id: 0, manager: opener, inUse: false, graceTask: nil, lastActivity: Date())]
+            pool.selectedTabId = 0
+            try await loadPage(opener, "Cart")
+            try await run(plant)
+            addTab(1, "https://shop.example.com/checkout")
+            addTab(2, "https://news.example/a")
+        }
+    }
+
+    func testAPopupIsKeptWhenNoTabHasAScript() {
+        addTab(0, "https://shop.example.com/cart")
+        addTab(1, "https://shop.example.com/checkout")
+        pool.selectedTabId = 1
+        pool.showCheckout(checkout)
+        XCTAssertEqual(pool.tabs.map(\.id), [0, 1])
+        XCTAssertEqual(pool.selectedTabId, 1)
+        XCTAssertNil(pool.activeManager?.lastRequestedURL)
+    }
+
+    /// A page that commits just as the script starts may be the one it runs in.
+    func testAPageCommittedWhileAScriptRunsCountsAsOneWithAScript() async throws {
+        pool.scriptPermission = { _ in .allowed }
+        let manager = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        try await loadPage(manager, "Cart")
+        let script = Task {
+            try await self.run(#"{"action":"execute_js","script":"await new Promise(r => setTimeout(r, 500)); return 1"}"#)
+        }
+        for _ in 0..<200 where !manager.agentScriptRan { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(manager.agentScriptRan)
+        manager.webView(manager.webView, didCommit: nil)
+        XCTAssertFalse(manager.agentScriptRan)
+        try await script.value
+        XCTAssertTrue(manager.agentScriptRan)
+    }
+
+    func testAPageWithoutAnAgentScriptKeepsWhatIsFilledIn() async throws {
+        pool.scriptPermission = { _ in .allowed }
+        let manager = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        // A script on the page before this one went with that page.
+        try await loadPage(manager, "Shop")
+        try await run(plant)
+        try await loadPage(manager, "Cart")
+        try await run(#"{"action":"type","selector":"input","text":"Ada"}"#)
+        let view = manager.webView
+        pool.showCheckout(checkout)
+        XCTAssertTrue(manager.webView === view)
+        XCTAssertNil(manager.lastRequestedURL)
+        let name = await value(manager, "document.getElementById('name').value")
+        XCTAssertEqual(name, "Ada")
+    }
+
+    private final class Navigation: WKNavigationAction {
+        let kind: WKNavigationType
+        init(_ kind: WKNavigationType) { self.kind = kind }
+        override var navigationType: WKNavigationType { kind }
+        override var request: URLRequest { URLRequest(url: URL(string: "https://shop.example.com/cart")!) }
+        override var targetFrame: WKFrameInfo? { nil }
+        override var shouldPerformDownload: Bool { false }
+    }
+
+    /// Going back can bring a page back from WebKit's cache as it was, script and all.
+    func testGoingBackCountsAsAPageWithAScript() async throws {
+        pool.scriptPermission = { _ in .allowed }
+        let manager = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        func navigate(_ kind: WKNavigationType) {
+            manager.webView(manager.webView, decidePolicyFor: Navigation(kind), preferences: WKWebpagePreferences()) { _, _ in }
+            manager.webView(manager.webView, didCommit: nil)
+        }
+        try await loadPage(manager, "Cart")
+        navigate(.backForward)
+        XCTAssertFalse(manager.agentScriptRan, "no script ever ran in this tab")
+        try await run(plant)
+        XCTAssertTrue(manager.agentScriptRan)
+        navigate(.linkActivated)
+        XCTAssertFalse(manager.agentScriptRan)
+        navigate(.backForward)
+        XCTAssertTrue(manager.agentScriptRan)
+    }
+
+    // MARK: The page the person pays on is not closed under them
+
+    private func idle(_ seconds: TimeInterval = 901) -> Date { Date().addingTimeInterval(seconds) }
+
+    /// The shop's page waits behind a bank's popup, or behind a tab the person looked at.
+    func testNoTabOfAHeldPoolIsEvicted() {
+        addTab(0, "https://shop.example.com/cart")
+        addTab(1, "https://bank.example/confirm")
+        pool.selectedTabId = 1
+        pool.noteCheckoutTap()
+        pool.evictIdleTabs(now: idle())
+        XCTAssertEqual(pool.tabs.map(\.id), [0, 1])
+        XCTAssertEqual(pool.evictAllIdleForMemoryWarning(), 0)
+        XCTAssertEqual(pool.tabs.map(\.id), [0, 1])
+        pool.endCheckoutHold(answering: pool.checkoutTap)
+        pool.evictIdleTabs(now: idle())
+        XCTAssertTrue(pool.tabs.isEmpty, "idle tabs go once the hold is over")
+    }
+
+    func testATabOnScreenIsNotEvicted() throws {
+        addTab(0, "https://news.example/a")
+        addTab(1, "https://news.example/b")
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+        let view = try XCTUnwrap(pool.tab(1)?.manager.webView)
+        window.addSubview(view)
+        pool.evictIdleTabs(now: idle())
+        XCTAssertEqual(pool.tabs.map(\.id), [1])
+        XCTAssertEqual(pool.evictAllIdleForMemoryWarning(), 0)
+        view.removeFromSuperview()
+        XCTAssertEqual(pool.evictAllIdleForMemoryWarning(), 1)
+    }
+
+    func testAnotherChatsTabDoesNotTakeATabOfAHeldPool() throws {
+        try XCTSkipIf(BrowserTabPoolRegistry.shared.totalLiveTabs() != 0, "another pool in the process holds tabs")
+        addTab(0, "https://shop.example.com/cart")
+        addTab(1, "https://bank.example/confirm")
+        pool.selectedTabId = 1
+        pool.noteCheckoutTap()
+        // The shop's page has been idle longest.
+        pool.tabs[0].lastActivity = Date(timeIntervalSinceNow: -800)
+        let others = [BrowserTabPool(), BrowserTabPool()]
+        defer { for other in others { for tab in other.tabs { _ = other.closeTab(id: tab.id) } } }
+        for other in others { for id in 0...2 { other.createTab(id: id, inUse: true, restore: false) } }
+        XCTAssertTrue(BrowserTabPoolRegistry.shared.requestSlot(for: BrowserTabPool()))
+        XCTAssertEqual(pool.tabs.map(\.id), [0, 1], "a tab in use elsewhere goes instead")
+        XCTAssertEqual(others.map(\.tabs.count).reduce(0, +), 5)
+    }
+
+    /// Held chats can fill the cap. The person still gets a page, not a spinner.
+    func testAnEmptyPoolGetsItsFirstTabAtTheCap() throws {
+        try XCTSkipIf(BrowserTabPoolRegistry.shared.totalLiveTabs() != 0, "another pool in the process holds tabs")
+        let held = [BrowserTabPool(), BrowserTabPool(), BrowserTabPool()]
+        defer { for other in held { for tab in other.tabs { _ = other.closeTab(id: tab.id) } } }
+        for other in held {
+            for id in 0...2 where BrowserTabPoolRegistry.shared.totalLiveTabs() < BrowserTabPoolRegistry.globalTabCap {
+                other.createTab(id: id, inUse: false, restore: false)
+            }
+            other.noteCheckoutTap()
+        }
+        XCTAssertFalse(BrowserTabPoolRegistry.shared.requestSlot(for: pool))
+        pool.ensureTabForUI()
+        XCTAssertEqual(pool.tabs.map(\.id), [0])
+        _ = pool.closeTab(id: 0)
+        pool.showCheckout(checkout)
+        XCTAssertEqual(pool.tabs.count, 1)
+        XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
+        XCTAssertFalse(pool.newTab(forAgent: false).success, "only the first one")
+        XCTAssertEqual(held.map(\.tabs.count).reduce(0, +), BrowserTabPoolRegistry.globalTabCap)
+    }
+
+    func testATapOnThePageCountsAsActivity() throws {
+        addTab(0, "https://news.example/a")
+        pool.tabs[0].lastActivity = Date(timeIntervalSinceNow: -2000)
+        try XCTUnwrap(pool.tab(0)).manager.taps.perform(NSSelectorFromString("tapped"))
+        pool.evictIdleTabs()
+        XCTAssertEqual(pool.tabs.count, 1)
+        pool.evictIdleTabs(now: idle())
+        XCTAssertTrue(pool.tabs.isEmpty)
+    }
 }
 
 /// "Pay in browser" while Senko is using the browser: the tap takes control, as the Take control button does.
@@ -133,7 +421,7 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
     }
 
     private func addTab(_ id: Int, _ url: String, inUse: Bool, to pool: BrowserTabPool? = nil) {
-        (pool ?? h.vm.browserTabPool).createTab(id: id, inUse: inUse, restore: false).manager.currentURL = url
+        show(url, in: (pool ?? h.vm.browserTabPool).createTab(id: id, inUse: inUse, restore: false).manager)
     }
 
     private func assertThePersonIsInControl(line: UInt = #line) {
@@ -252,7 +540,8 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         pool.tabs[0].inUse = true
         pool.runningActions[0] = .executeJS
         h.vm.showCheckout(checkout)
-        XCTAssertEqual(pool.tab(0)?.manager.lastRequestedURL, checkout)
+        XCTAssertNil(pool.tab(0), "its id is not used again while the action ends")
+        XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
         XCTAssertEqual(pool.tabs.count, 1)
         assertThePersonIsInControl()
     }
@@ -359,6 +648,26 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
                 XCTAssertTrue(parts.contains { if case .imageData = $0 { true } else { false } })
             }
         }
+    }
+
+    /// "Take control" ended, and its picture was being taken when the person tapped "Pay in browser".
+    func testATapWhileTheTakeoversPictureIsTakenDropsIt() async throws {
+        let pool = try await addShopPage()
+        h.vm.isProcessing = true
+        h.vm.browserTakeoverActive = true
+        let wait = Task { await self.h.vm.waitIfBrowserTakeover() }
+        let parked = await h.waitUntil { self.h.vm.takeoverContinuation != nil }
+        XCTAssertTrue(parked)
+        let count = h.vm.agentHistory.count
+        h.vm.resumeFromBrowserTakeover()
+        for _ in 0..<100_000 where pool.runningActions[0] == nil { await Task.yield() }
+        XCTAssertEqual(pool.runningActions[0], .screenshot)
+        h.vm.showCheckout(checkout)
+        await wait.value
+        let added = h.vm.agentHistory.dropFirst(count).flatMap(\.parts)
+        XCTAssertEqual(added.count, 1)
+        XCTAssertTrue(told(added).contains(CheckoutHold.resumed))
+        assertNothingOfThePage(added)
     }
 
     /// An action that was reading the page at the tap may finish, but what it read is not passed on.
@@ -618,6 +927,44 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         XCTAssertTrue(told(sent).contains(CheckoutHold.resumed))
         assertNothingOfThePage(sent)
         model.close()
+    }
+
+    /// A voice conversation listens on after the reply that shows the card. What it hears while the shop's page is open
+    /// was said to someone else: it starts no turn and does not end the hold.
+    func testSpeechOverheardWhileThePageIsOpenIsNotSent() async {
+        let language = SavedVoiceLanguage()
+        defer { language.restore() }
+        let voice = VoiceHarness()
+        let conversation = VoiceConversation(input: voice.viewModel, output: RecordingOutput())
+        var context = VoiceConversation.Context(hostCanSend: true)
+        conversation.update(context)
+        voice.viewModel.setTranscript("Order it")
+        conversation.voiceTap()
+        await voiceTestYield()
+        XCTAssertTrue(conversation.isRunning)
+        await voice.handOff()
+        h.vm.showCheckout(checkout)
+        // The words land before the panel has seen the browser open.
+        conversation.browserCovers = { true }
+        voice.recognizer.finish(.success("yes, go ahead"))
+        await voiceTestYield()
+        conversation.utteranceFinished(setInput: { self.h.vm.inputText = $0 }, send: { text in
+            self.h.vm.sendSpoken(text, browserOpen: true) { self.h.vm.send(byPerson: true) }
+        })
+        XCTAssertTrue(h.vm.checkoutHold)
+        XCTAssertFalse(h.vm.isProcessing)
+        XCTAssertTrue(h.vm.messages.isEmpty)
+        XCTAssertFalse(conversation.isRunning)
+        XCTAssertEqual(voice.viewModel.transcript, "Order it")
+
+        conversation.browserCovers = { false }
+        context.browserOpen = false
+        conversation.update(context)
+        h.provider.script(.reply(S.text("done") + [S.endTurn]))
+        XCTAssertTrue(h.vm.sendSpoken("yes, I paid", browserOpen: false) { self.h.vm.send(byPerson: true) })
+        XCTAssertFalse(h.vm.checkoutHold)
+        let finished = await h.waitUntil(timeout: 20) { !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
     }
 
     func testStopEndsACheckoutTakeoverWithoutANote() async throws {

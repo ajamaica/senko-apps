@@ -59,13 +59,13 @@ final class BrowserTabPoolRegistry {
     /// Whether `pool` may open one more tab. At the cap, the longest-idle tab
     /// not in use in another pool is evicted; failing that, the longest-idle
     /// tab in use elsewhere is preempted. The requesting pool is never a
-    /// victim.
+    /// victim, nor is a tab the person is on (`BrowserTabPool.isPersonOn`).
     func requestSlot(for pool: BrowserTabPool) -> Bool {
         let all = pools
         guard all.reduce(0, { $0 + $1.tabs.count }) >= Self.globalTabCap else { return true }
         let others = all.filter { $0 !== pool }
         func oldest(inUse: Bool) -> (BrowserTabPool, Int)? {
-            others.flatMap { p in p.tabs.filter { $0.inUse == inUse }.map { (p, $0.id, $0.lastActivity) } }
+            others.flatMap { p in p.tabs.filter { $0.inUse == inUse && !p.isPersonOn($0) }.map { (p, $0.id, $0.lastUsed) } }
                 .min { $0.2 < $1.2 }
                 .map { ($0.0, $0.1) }
         }

@@ -29,6 +29,8 @@ final class VoiceConversation: ObservableObject {
         var assistantBusy = false
         var assistantError: String?
         var sceneActive = true
+        /// The chat's browser covers the chat: what is said there is not for Senko.
+        var browserOpen = false
         var inputIsEmpty = true
         var outputIdle = true
         /// The `voice.conversational` setting.
@@ -51,6 +53,8 @@ final class VoiceConversation: ObservableObject {
     @Published private(set) var isWaitingForReply = false
 
     private(set) var context = Context()
+    /// Whether the chat's browser covers the chat right now; `context` hears of it a moment later.
+    var browserCovers: () -> Bool = { false }
     private var replyStarted = false
     private var relistenTask: Task<Void, Never>?
     private var quietRelistenTask: Task<Void, Never>?
@@ -67,10 +71,15 @@ final class VoiceConversation: ObservableObject {
         self.output = output
         self.sleep = sleep
         events = input.captureEvents.sink { [weak self] in self?.captureEvent($0) }
+        input.acceptsWords = { [weak self] in self?.isOverheard != true }
     }
 
     /// Conversation mode applies only where a turn can actually be sent.
     var isConversational: Bool { context.conversationSetting && context.hostCanSend }
+
+    /// What a conversation hears while the browser covers the chat is not for Senko. Dictation only writes, for the
+    /// person to read and send.
+    private var isOverheard: Bool { isConversational && (context.browserOpen || browserCovers()) }
 
     static func captureAction(transcribing: Bool, recording: Bool, conversational: Bool, running: Bool) -> CaptureAction {
         // Plain dictation keeps the words on their way and listens again once they land.
@@ -84,6 +93,7 @@ final class VoiceConversation: ObservableObject {
         let old = context
         context = new
         if isRunning, new.conversationSetting != old.conversationSetting || !new.hostCanSend { pause() }
+        if isRunning, new.browserOpen { pause() }
         if new.assistantBusy, isWaitingForReply {
             replyStarted = true
             cancelReplyWatchdog()
@@ -187,7 +197,7 @@ final class VoiceConversation: ObservableObject {
 
     func captureEvent(_ event: VoiceInputViewModel.CaptureEvent) {
         switch event {
-        case .startRefused, .startFailed, .interrupted, .transcriptionFailed:
+        case .startRefused, .startFailed, .interrupted, .transcriptionFailed, .wordsRefused:
             if isRunning { pause() }
         case .endedWithoutUtterance(let reason):
             captureEndedQuietly(reason)
@@ -228,6 +238,12 @@ final class VoiceConversation: ObservableObject {
     }
 
     func utteranceFinished(setInput: (String) -> Void, send: ((String) -> Bool)?) {
+        if isOverheard {
+            // The browser opened just after the words were written: only they go, not what the person typed.
+            if isRunning { pause() }
+            if input.takeBackLastWords() { setInput(input.transcript) }
+            return
+        }
         let text = input.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isConversational, isRunning, !isWaitingForReply, !context.assistantBusy, !input.isEditingTranscript,
               context.sceneActive, !text.isEmpty, let send else { return }
@@ -273,7 +289,7 @@ final class VoiceConversation: ObservableObject {
 
     // MARK: Listening again
 
-    private var canStart: Bool { !context.assistantBusy && context.outputIdle && context.sceneActive }
+    private var canStart: Bool { !context.assistantBusy && context.outputIdle && context.sceneActive && !context.browserOpen }
 
     private func startCapture() {
         guard canStart else { return }

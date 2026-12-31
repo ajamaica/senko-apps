@@ -28,8 +28,11 @@ class HostedCardAttachment: NSTextAttachment {
 
     override func attachmentBounds(for textContainer: NSTextContainer?, proposedLineFragment lineFrag: CGRect,
                                    glyphPosition position: CGPoint, characterIndex charIndex: Int) -> CGRect {
-        CGRect(x: 0, y: 0, width: lineFrag.width, height: cardHeight)
+        CGRect(x: 0, y: 0, width: lineFrag.width, height: height(forWidth: lineFrag.width))
     }
+
+    /// The card's height in a row of `width`: fixed, unless a card must show its text whole (the checkout card).
+    func height(forWidth width: CGFloat) -> CGFloat { cardHeight }
 
     /// Actions for the card's current message: the kept instance, rebuilt only when
     /// `context.messageId` or `context.sessionId` changed since it was made.
@@ -46,7 +49,7 @@ class HostedCardAttachment: NSTextAttachment {
     }
 
     @MainActor func makeView(width: CGFloat) -> UIView {
-        let container = CardContainerView(frame: CGRect(x: 0, y: 0, width: width, height: cardHeight))
+        let container = CardContainerView(frame: CGRect(x: 0, y: 0, width: width, height: height(forWidth: width)))
         let host = UIHostingController(rootView: makeContent(container: container))
         host.sizingOptions = []
         // Inside the scrolling text view the card must not inherit safe-area insets,

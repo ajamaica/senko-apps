@@ -561,13 +561,9 @@ struct AIChatView: View {
                     conversationContext: { voiceCorrectionContext(from: vm.messages) },
                     assistantBusy: vm.isProcessing,
                     assistantError: vm.errorMessage,
+                    browserOpen: { sheets.browser },
                     onConversationSend: { text in
-                        guard !vm.isProcessing, vm.isReady, !text.isEmpty else { return false }
-                        vm.inputText = text
-                        performSend()
-                        // Slash commands, the context-limit refusal and send()'s own guard start no turn;
-                        // a turn sets isProcessing before send() returns.
-                        return vm.isProcessing
+                        vm.sendSpoken(text, browserOpen: sheets.browser, send: performSend)
                     }
                 )
                 .id(draftId ?? sessionId ?? "voice-draft")

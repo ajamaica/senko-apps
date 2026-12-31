@@ -104,6 +104,8 @@ final class VoiceInputViewModel: ObservableObject {
         case startFailed
         case interrupted
         case transcriptionFailed
+        /// Words were heard, and `acceptsWords` said they are not for the transcript.
+        case wordsRefused
     }
 
     /// Waits for what is being transcribed, then does this.
@@ -154,6 +156,10 @@ final class VoiceInputViewModel: ObservableObject {
     var captureAllowed: (() -> Bool)?
     var onListeningSamples: ((Data, Double) -> Void)?
     var onTranscript: ((String) -> Void)?
+    /// Asked before recognized words are written; when false they are dropped and the transcript is not touched.
+    var acceptsWords: (() -> Bool)?
+    /// The words written last, until the transcript is cleared or they are taken back.
+    private var lastWords: String?
 
     /// Sent after the state it describes is in place, so a subscriber may read the view model and act at once.
     let captureEvents = PassthroughSubject<CaptureEvent, Never>()
@@ -464,6 +470,7 @@ final class VoiceInputViewModel: ObservableObject {
     /// The composer was sent: nothing from before the send may reach it again.
     func clearAndRearm() {
         forgetEverythingInFlight()
+        lastWords = nil
         transcript = ""
         isEditingTranscript = false
         editSnapshot = nil
@@ -523,6 +530,20 @@ final class VoiceInputViewModel: ObservableObject {
     func setTranscript(_ text: String) { transcript = text }
 
     func clearTranscript() { transcript = "" }
+
+    /// Removes the words written last, and nothing around them. False when they are not there any more.
+    func takeBackLastWords() -> Bool {
+        guard let words = lastWords else { return false }
+        lastWords = nil
+        if let range = transcript.range(of: " " + words, options: .backwards) {
+            transcript.removeSubrange(range)
+        } else if transcript.hasPrefix(words) {
+            transcript = String(transcript.dropFirst(words.count).drop { $0 == " " })
+        } else {
+            return false
+        }
+        return true
+    }
 
     func beginEditing() {
         guard !isEditingTranscript else { return }
@@ -664,7 +685,10 @@ final class VoiceInputViewModel: ObservableObject {
                 captureEvents.send(.endedWithoutUtterance(.noSpeech))
             } else if isEditingTranscript {
                 report(.droppedWhileEditing)
+            } else if acceptsWords?() == false {
+                captureEvents.send(.wordsRefused)
             } else {
+                lastWords = result.text
                 transcript = transcript.isEmpty ? result.text : transcript + " " + result.text
                 onTranscript?(transcript)
                 finalUtteranceToken += 1

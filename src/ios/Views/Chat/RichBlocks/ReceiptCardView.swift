@@ -107,6 +107,8 @@ enum ReceiptCardModel {
 struct ReceiptItemRow: View {
     let item: ReceiptItem
     let currency: String?
+    /// Taller with larger text, for a card whose height follows its content.
+    var grows = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -117,7 +119,8 @@ struct ReceiptItemRow: View {
             Text(ReceiptCardModel.moneyText(item.line, currency: currency)).monospacedDigit()
         }
         .senkoType(.footnote)
-        .frame(height: ReceiptCardModel.itemHeight)
+        .frame(height: grows ? nil : ReceiptCardModel.itemHeight)
+        .frame(minHeight: ReceiptCardModel.itemHeight)
     }
 }
 

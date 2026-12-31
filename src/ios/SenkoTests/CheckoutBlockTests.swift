@@ -66,10 +66,69 @@ final class CheckoutBlockTests: XCTestCase {
         XCTAssertEqual(CheckoutCardModel.heading(full), "Coffee order")
         XCTAssertEqual(CheckoutCardModel.totalText(full, locale: Locale(identifier: "en_US")), "$51.50")
         XCTAssertEqual(CheckoutCardModel.moreItems(full), 7, "ten kept, three shown")
+    }
 
-        // Three item rows, the "more" row and the note are what the full card adds.
-        XCTAssertEqual(CheckoutCardModel.cardHeight(for: full) - CheckoutCardModel.cardHeight(for: bare),
-                       ReceiptCardModel.itemHeight * 4 + CheckoutCardModel.noteHeight)
+    /// The height the list gives the card, in a row of `width`, with text at `size`.
+    @MainActor private func listHeight(_ block: CheckoutBlock, width: CGFloat, _ size: UIContentSizeCategory) -> CGFloat {
+        SenkoType.appSizeCategory = { size }
+        return CheckoutAttachment(block: block).attachmentBounds(
+            for: nil, proposedLineFragment: CGRect(x: 0, y: 0, width: width, height: 20), glyphPosition: .zero, characterIndex: 0).height
+    }
+
+    @MainActor func testTheCardGrowsWithTheText() throws {
+        let saved = SenkoType.appSizeCategory
+        defer { SenkoType.appSizeCategory = saved }
+        let block = try XCTUnwrap(CheckoutBlock.parse(#"{"url":"https://sauce-demo.myshopify.com/c","title":"Bronze sandals","items":[{"name":"Bronze sandals","price":39.99}],"total":39.99,"currency":"GBP","note":"Shipping is added after you enter your address"}"#))
+        let heights = [.large, .extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge].map { listHeight(block, width: 350, $0) }
+        XCTAssertGreaterThan(heights[1], heights[0])
+        XCTAssertGreaterThan(heights[2], heights[1] * 1.5)
+        XCTAssertGreaterThan(listHeight(block, width: 250, .large), heights[0], "a narrower row wraps more")
+    }
+
+    /// At every size, in a wide and a narrow row: the list's height is the drawn card's, the promise and the button's
+    /// label take the lines their whole text needs, and all rows fit in the card.
+    @MainActor func testNothingOfThePromiseOrTheButtonIsCut() throws {
+        let saved = SenkoType.appSizeCategory
+        defer { SenkoType.appSizeCategory = saved }
+        let block = try XCTUnwrap(CheckoutBlock.parse(#"{"url":"https://sauce-demo.myshopify.com/c","title":"Bronze sandals","items":[{"name":"Bronze sandals","price":39.99}],"total":1239.99,"currency":"GBP","note":"Shipping is added after you enter your address"}"#))
+        func drawn(_ view: some View, _ width: CGFloat, _ size: UIContentSizeCategory) -> CGFloat {
+            UIHostingController(rootView: view.environment(\.dynamicTypeSize, DynamicTypeSize(senkoCategory: size)))
+                .sizeThatFits(in: CGSize(width: width, height: 10_000)).height
+        }
+        func needed(_ text: String, _ width: CGFloat, emphasis: Bool, _ size: UIContentSizeCategory) -> CGFloat {
+            (text as NSString).boundingRect(with: CGSize(width: width, height: .greatestFiniteMagnitude),
+                                            options: [.usesLineFragmentOrigin, .usesFontLeading],
+                                            attributes: [.font: SenkoType.caption.uiFont(emphasis: emphasis, sizeCategory: size)],
+                                            context: nil).height
+        }
+        for size: UIContentSizeCategory in [.large, .extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge] {
+            for width: CGFloat in [350, 204] {
+                let height = listHeight(block, width: width, size)
+                let card = CheckoutCardView(block: block, actions: RichCardActions(language: "checkout", messageId: nil, isHistory: false) { _ in .opened })
+                XCTAssertEqual(drawn(card.fixedSize(horizontal: false, vertical: true), width, size), height, accuracy: 1)
+                let inner = width - 24
+                let promise = drawn(CheckoutDirectLine(), inner, size)
+                XCTAssertGreaterThanOrEqual(promise, needed("You pay the shop directly. Senko never sees your card.", inner, emphasis: false, size) - 2)
+                XCTAssertEqual(drawn(CheckoutDirectLine(error: "Open the chat to use this card."), inner, size), promise)
+                let label = drawn(CheckoutPayLabel().senkoType(.caption, emphasis: true), inner - 40, size)
+                XCTAssertGreaterThanOrEqual(label, needed("Pay in browser", inner - 40, emphasis: true, size) - 2)
+                let host = drawn(CheckoutHostLine(host: block.host), inner, size)
+                XCTAssertGreaterThan(height, promise + label + host * 4, "every row has its own room")
+            }
+        }
+    }
+
+    /// Nothing is left empty under the button: 6 of padding and the 4 of its touch area.
+    @MainActor func testTheHeightMatchesTheContentAtTheDefaultSize() throws {
+        let saved = SenkoType.appSizeCategory
+        defer { SenkoType.appSizeCategory = saved }
+        let bare = try XCTUnwrap(CheckoutBlock.parse(#"{"url":"https://shop.example.com/c"}"#))
+        let height = listHeight(bare, width: 400, .large)
+        XCTAssertEqual(height, CheckoutCardModel.leastHeight(for: bare), accuracy: 6)
+        let items = (1...12).map { #"{"name":"i\#($0)","price":1}"# }.joined(separator: ",")
+        let full = try XCTUnwrap(CheckoutBlock.parse(#"{"url":"https://shop.example.com/c","items":[\#(items)],"note":"Hi"}"#))
+        XCTAssertEqual(listHeight(full, width: 400, .large) - height, ReceiptCardModel.itemHeight * 5, accuracy: 1,
+                       "three items, the \"more\" row and the note")
     }
 
     func testSummaryNamesTheShop() throws {

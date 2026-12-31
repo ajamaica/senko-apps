@@ -124,6 +124,123 @@ final class VoiceConversationTests: XCTestCase {
         XCTAssertFalse(vm.conversationalCapture)
     }
 
+    func testOpeningTheBrowserPausesAndKeepsTheMicOff() async {
+        await listen()
+        var covered = chat()
+        covered.browserOpen = true
+        conversation.update(covered)
+        XCTAssertFalse(conversation.isRunning)
+        XCTAssertFalse(h.engine.isRunning)
+        XCTAssertEqual(output.mutes, 0, "replies still speak later")
+        await listen()
+        XCTAssertFalse(conversation.isRunning, "nothing starts it behind the page")
+        conversation.update(chat())
+        XCTAssertFalse(conversation.isRunning, "the person starts it again")
+        await listen()
+        XCTAssertTrue(conversation.isRunning)
+    }
+
+    // MARK: Words overheard while the browser is open
+
+    /// The recognizer answers `words` for the oldest segment, and the panel reacts to what was written. Returns what was sent.
+    private func land(_ words: String) async -> [String] {
+        let token = vm.finalUtteranceToken
+        h.recognizer.finish(.success(words))
+        await voiceTestYield()
+        return vm.finalUtteranceToken == token ? [] : finishUtterance()
+    }
+
+    private func finishUtterance() -> [String] {
+        var sent: [String] = []
+        conversation.utteranceFinished(setInput: { self.vm.setTranscript($0) }, send: { sent.append($0); return true })
+        return sent
+    }
+
+    func testOverheardWordsNeverReachTheDraft() async {
+        vm.setTranscript("hello")
+        await listen()
+        await h.handOff()
+        conversation.browserCovers = { true }
+        let sent = await land("yes, go ahead")
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(vm.transcript, "hello")
+        XCTAssertFalse(conversation.isRunning)
+        XCTAssertFalse(vm.isTranscribing)
+    }
+
+    func testTextTypedDuringTheTurnOutlivesOverheardWords() async {
+        vm.setTranscript("hello")
+        await listen()
+        vm.setTranscript("hello world")
+        await h.handOff()
+        conversation.browserCovers = { true }
+        let sent = await land("yes, go ahead")
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(vm.transcript, "hello world")
+    }
+
+    /// The browser opens between the words being written and the panel hearing of them.
+    func testWordsWrittenJustBeforeTheBrowserOpenedAreTakenBack() async {
+        for (before, typed, left) in [("hello", " world", "hello world"), ("hello", "", "hello"), ("", "", ""), ("", " world", "world")] {
+            conversation.browserCovers = { false }
+            vm.setTranscript(before)
+            await listen()
+            await h.handOff()
+            h.recognizer.finish(.success("yes, go ahead"))
+            await voiceTestYield()
+            vm.setTranscript(vm.transcript + typed)
+            conversation.browserCovers = { true }
+            XCTAssertEqual(finishUtterance(), [])
+            XCTAssertEqual(vm.transcript, left)
+            XCTAssertFalse(conversation.isRunning)
+        }
+    }
+
+    func testATurnAfterRefusedWordsSendsOnlyWhatIsNew() async {
+        vm.setTranscript("hello")
+        await listen()
+        await h.handOff()
+        conversation.browserCovers = { true }
+        _ = await land("yes, go ahead")
+        conversation.browserCovers = { false }
+        vm.setTranscript("hello there")
+        await listen()
+        await h.handOff()
+        let sent = await land("buy milk")
+        XCTAssertEqual(sent, ["hello there buy milk"])
+        XCTAssertTrue(conversation.isWaitingForReply)
+    }
+
+    /// Words kept for a retry can land long after the turn they were said in.
+    func testARetryBehindTheBrowserLeavesTheDraftAlone() async {
+        await listen()
+        await h.handOff()
+        h.recognizer.finish(.failure(URLError(.timedOut)))
+        await voiceTestYield()
+        XCTAssertFalse(conversation.isRunning)
+        vm.setTranscript("typed since")
+        var covered = chat()
+        covered.browserOpen = true
+        conversation.update(covered)
+        await h.clock.advance(5)
+        XCTAssertTrue(vm.isTranscribing, "the retry")
+        let sent = await land("yes, go ahead")
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(vm.transcript, "typed since")
+    }
+
+    /// Dictation writes for the person to read, and sends nothing.
+    func testPlainDictationKeepsItsWordsBehindTheBrowser() async {
+        conversation.update(chat(canSend: false))
+        vm.setTranscript("hello")
+        await listen()
+        await h.handOff()
+        conversation.browserCovers = { true }
+        let sent = await land("world")
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(vm.transcript, "hello world")
+    }
+
     // MARK: Turns
 
     func testAFinalUtteranceStopsListeningAndSendsTheTrimmedText() async {

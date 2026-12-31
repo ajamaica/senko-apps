@@ -36,6 +36,9 @@ final class BrowserTabPool: ObservableObject {
         var inUse: Bool
         var graceTask: Task<Void, Never>?
         var lastActivity: Date
+
+        /// The latest of the tab's own activity and the person's taps on its page.
+        @MainActor var lastUsed: Date { max(lastActivity, manager.taps.lastTap ?? lastActivity) }
     }
 
     @Published var tabs: [Tab] = []
@@ -289,9 +292,11 @@ final class BrowserTabPool: ObservableObject {
         return tab.manager
     }
 
-    /// A tab for the browser UI (not in use), only when a slot is free.
+    /// A tab for the browser UI (not in use) when there is none, even when the registry denies a slot: without one the
+    /// person would see a spinner that never ends.
     func ensureTabForUI() {
-        guard tabs.isEmpty, BrowserTabPoolRegistry.shared.requestSlot(for: self) else { return }
+        guard tabs.isEmpty else { return }
+        _ = BrowserTabPoolRegistry.shared.requestSlot(for: self)
         createTab(id: 0, inUse: false, restore: true)
         selectedTabId = 0
         persist()
@@ -315,7 +320,8 @@ final class BrowserTabPool: ObservableObject {
         guard tabs.count < Self.maxTabs else {
             return .error("Maximum of \(Self.maxTabs) tabs reached. Close a tab first with close_tab.")
         }
-        guard BrowserTabPoolRegistry.shared.requestSlot(for: self) else {
+        // The person's first tab opens anyway (`ensureTabForUI`).
+        guard BrowserTabPoolRegistry.shared.requestSlot(for: self) || (tabs.isEmpty && !forAgent) else {
             return .error("Cannot open a new tab: all \(BrowserTabPoolRegistry.globalTabCap) browser tabs allowed "
                           + "across all sessions are busy. Close a tab first with close_tab, or retry later.")
         }
@@ -430,9 +436,18 @@ final class BrowserTabPool: ObservableObject {
         return loading.count
     }
 
+    /// The person needs this tab: its page is on screen, or they are paying in this pool (`checkoutHold`), perhaps from
+    /// their bank's app. Then every tab counts, as the shop's page may wait behind the bank's popup. Such a tab is never
+    /// closed to free memory or a slot.
+    func isPersonOn(_ tab: Tab) -> Bool {
+        checkoutHold || tab.manager.webView.window != nil
+    }
+
     /// Timer: removes tabs not in use and idle for `idleTimeout`.
     func evictIdleTabs(now: Date = Date()) {
-        let stale = tabs.filter { !$0.inUse && now.timeIntervalSince($0.lastActivity) >= Self.idleTimeout }.map(\.id)
+        let stale = tabs.filter {
+            !$0.inUse && !isPersonOn($0) && now.timeIntervalSince($0.lastUsed) >= Self.idleTimeout
+        }.map(\.id)
         guard !stale.isEmpty else { return }
         for id in stale { saveURL(of: id); removeTab(id) }
         persist()
@@ -455,10 +470,10 @@ final class BrowserTabPool: ObservableObject {
         persist()
     }
 
-    /// Memory warning: removes every tab not in use, keeping URLs.
+    /// Memory warning: removes every tab not in use that the person is not on, keeping URLs.
     @discardableResult
     func evictAllIdleForMemoryWarning() -> Int {
-        let idle = tabs.filter { !$0.inUse }.map(\.id)
+        let idle = tabs.filter { !$0.inUse && !isPersonOn($0) }.map(\.id)
         for id in idle { saveURL(of: id); removeTab(id) }
         if !idle.isEmpty { persist() }
         return idle.count

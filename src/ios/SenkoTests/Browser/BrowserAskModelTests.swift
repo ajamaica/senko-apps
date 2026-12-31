@@ -572,5 +572,6 @@ final class BrowserAskModelTests: XCTestCase {
         }
         XCTAssertTrue(ready, "the local page loaded")
         manager.currentURL = url
+        manager.committedURL = URL(string: url)
     }
 }

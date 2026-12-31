@@ -6,9 +6,29 @@ enum CheckoutTabChoice: Equatable {
     case keep(Int)
     /// The first other tab on the shop comes to the front.
     case select(Int)
+    /// This tab is on the shop, but its page is not one to pay on (`CheckoutTab`): the card's page loads there.
+    case load(Int)
     case openNew
     /// No tab is free: the page loads in the selected one.
     case loadInSelected
+}
+
+/// A tab as `checkoutTab` sees it: where it is or is heading, and the page it shows now, if any.
+struct CheckoutTab {
+    let id: Int
+    let address: String
+    let shown: URL?
+
+    func isOn(_ host: String) -> Bool { Self.host(URL(string: address)) == host.lowercased() }
+
+    /// The shop's page is there and came over https, and the tab stays on https: a first load that failed or is still
+    /// on its way, or a plain http page, is not one to pay on.
+    func canPay(at host: String) -> Bool {
+        isOn(host) && Self.host(shown) == host.lowercased()
+            && [shown, URL(string: address)].allSatisfy { $0?.scheme?.lowercased() == "https" }
+    }
+
+    private static func host(_ url: URL?) -> String? { url?.host()?.lowercased() }
 }
 
 /// What the agent is told while the person pays (`BrowserTabPool.checkoutHold`). Never anything of the page: its
@@ -45,10 +65,12 @@ struct CheckoutWatch {
 /// A card's `openInBrowser` (src/shared/blocks/README.md, "Card actions").
 extension BrowserTabPool {
     /// Hosts compare without case or port.
-    static func checkoutTab(host: String, selected: Int?, tabs: [(id: Int, url: String)], canOpenTab: Bool) -> CheckoutTabChoice {
-        let onShop = tabs.filter { URL(string: $0.url)?.host()?.lowercased() == host.lowercased() }
-        if let selected, onShop.contains(where: { $0.id == selected }) { return .keep(selected) }
-        if let first = onShop.first { return .select(first.id) }
+    static func checkoutTab(host: String, selected: Int?, tabs: [CheckoutTab], canOpenTab: Bool) -> CheckoutTabChoice {
+        let ready = tabs.filter { $0.canPay(at: host) }
+        if let selected, ready.contains(where: { $0.id == selected }) { return .keep(selected) }
+        if let first = ready.first { return .select(first.id) }
+        let onShop = tabs.filter { $0.isOn(host) }
+        if let tab = onShop.first(where: { $0.id == selected }) ?? onShop.first { return .load(tab.id) }
         return canOpenTab ? .openNew : .loadInSelected
     }
 
@@ -60,21 +82,28 @@ extension BrowserTabPool {
 
     /// Brings the shop's page to the front for the person to pay on; the tab is theirs, not the agent's.
     func showCheckout(_ url: URL) {
+        let scripted = tabs.filter { $0.manager.agentScriptRan || runningActions[$0.id] == .executeJS }
+        if !scripted.isEmpty { return openCheckout(url, closing: scripted) }
         // Evicted tabs (`savedURLs`) don't count: their page is gone, so the card's own address loads as well as theirs.
         // The limit across all chats is `newTab`'s to check: asking for a slot takes one from another chat.
         let choice = Self.checkoutTab(host: url.host() ?? "", selected: tab(selectedTabId)?.id,
                                       tabs: tabs.map { tab in
-                                          (tab.id, Self.checkoutAddress(live: tab.manager.webView.url, requested: tab.manager.lastRequestedURL,
-                                                                        current: tab.manager.currentURL))
+                                          CheckoutTab(id: tab.id, address: Self.checkoutAddress(
+                                              live: tab.manager.webView.url, requested: tab.manager.lastRequestedURL,
+                                              current: tab.manager.currentURL), shown: tab.manager.committedURL)
                                       }, canOpenTab: tabs.count < Self.maxTabs)
         switch choice {
         case .keep(let id):
             touch(id)
-            endScript(on: id, loading: url)
+            endCollecting(on: id, loading: url)
         case .select(let id):
             selectedTabId = id
             touch(id)
-            endScript(on: id, loading: url)
+            endCollecting(on: id, loading: url)
+            persist()
+        case .load(let id):
+            selectedTabId = id
+            loadInSelectedTab(url)
             persist()
         case .openNew:
             if !newTab(url: url.absoluteString, forAgent: false).success { loadInSelectedTab(url) }
@@ -83,18 +112,35 @@ extension BrowserTabPool {
         }
     }
 
-    /// A script the agent still runs on the page would go on clicking or scrolling under the person, and only leaving
-    /// the page ends it. The other actions have already done to the page what they do.
-    private func endScript(on id: Int, loading url: URL) {
-        guard let action = runningActions[id], [.executeJS, .scrollAndCollect].contains(action) else { return }
-        tab(id)?.manager.loadURL(url.absoluteString)
+    /// What a script of the agent's left in a page could read what the person types: there, or in a page of the shop it
+    /// opened as a popup, which looks like any other tab. So those pages end, and the card's opens in a new tab.
+    private func openCheckout(_ url: URL, closing scripted: [Tab]) {
+        // Not the id of a closed tab, whose action may still be ending.
+        let id = (tabs.map(\.id).max() ?? -1) + 1
+        for tab in scripted {
+            _ = closeTab(id: tab.id)
+            // An action still waiting on the page would keep it, and its scripts, alive.
+            tab.manager.webView.loadHTMLString("", baseURL: nil)
+        }
+        // In the place of a closed one, so there is no slot to ask for.
+        let tab = createTab(id: id, inUse: false, restore: false)
+        selectedTabId = id
+        tab.manager.loadURL(url.absoluteString)
+        persist()
+    }
+
+    /// Scrolling through the page to collect it would go on under the person. The other actions have already done to the
+    /// page what they do.
+    private func endCollecting(on id: Int, loading url: URL) {
+        if runningActions[id] == .scrollAndCollect { tab(id)?.manager.startOver(at: url) }
     }
 
     private func loadInSelectedTab(_ url: URL) {
         if activeManager == nil, let first = tabs.first { selectedTabId = first.id }
         touch(selectedTabId)
+        guard let manager = activeManager else { return }
         // A `navigate` waiting on this tab fails now; at its time limit it would stop the shop's page instead.
-        activeManager?.stopLoading()
-        activeManager?.loadURL(url.absoluteString)
+        manager.stopLoading()
+        manager.loadURL(url.absoluteString)
     }
 }
