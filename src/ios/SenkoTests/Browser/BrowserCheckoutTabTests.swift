@@ -938,24 +938,27 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         let conversation = VoiceConversation(input: voice.viewModel, output: RecordingOutput())
         var context = VoiceConversation.Context(hostCanSend: true)
         conversation.update(context)
+        voice.viewModel.setTranscript("Order it")
         conversation.voiceTap()
         await voiceTestYield()
         XCTAssertTrue(conversation.isRunning)
         h.vm.showCheckout(checkout)
         // The words land before the panel has seen the browser open.
-        voice.viewModel.setTranscript("yes, go ahead")
-        conversation.utteranceFinished(setInput: { _ in }, send: { text in
+        voice.viewModel.setTranscript("Order it yes, go ahead")
+        conversation.utteranceFinished(setInput: { self.h.vm.inputText = $0 }, send: { text in
             self.h.vm.sendSpoken(text, browserOpen: true) { self.h.vm.send(byPerson: true) }
         })
         XCTAssertTrue(h.vm.checkoutHold)
         XCTAssertFalse(h.vm.isProcessing)
         XCTAssertTrue(h.vm.messages.isEmpty)
         XCTAssertFalse(conversation.isRunning)
+        XCTAssertEqual(voice.viewModel.transcript, "Order it", "only what was there before stays, for the next message")
+        XCTAssertEqual(h.vm.inputText, "Order it")
 
         context.browserOpen = false
         conversation.update(context)
         h.provider.script(.reply(S.text("done") + [S.endTurn]))
-        XCTAssertTrue(h.vm.sendSpoken("yes, I paid", browserOpen: false) { self.h.vm.send(byPerson: true) })
+        XCTAssertEqual(h.vm.sendSpoken("yes, I paid", browserOpen: false) { self.h.vm.send(byPerson: true) }, true)
         XCTAssertFalse(h.vm.checkoutHold)
         let finished = await h.waitUntil(timeout: 20) { !self.h.vm.isProcessing }
         XCTAssertTrue(finished)

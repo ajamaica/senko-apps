@@ -58,6 +58,8 @@ final class VoiceConversation: ObservableObject {
     private var quietRelistenTask: Task<Void, Never>?
     private var replyWatchdog: Task<Void, Never>?
     private var quietRelistens = 0
+    /// The draft when the turn began, before anything was heard; nil when no turn did.
+    private var draftBeforeTurn: String?
     private var events: AnyCancellable?
     private let input: VoiceInputViewModel
     private let output: any VoiceConversationOutput
@@ -230,7 +232,9 @@ final class VoiceConversation: ObservableObject {
         if state == .recording, isRunning { output.prepareForConversation() }
     }
 
-    func utteranceFinished(setInput: (String) -> Void, send: ((String) -> Bool)?) {
+    /// `send` returns whether a turn started, or nil when the words were not said to Senko (the browser covers the chat).
+    func utteranceFinished(setInput: (String) -> Void, send: ((String) -> Bool?)?) {
+        if context.browserOpen { return dropHeard(setInput) }
         let text = input.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard isConversational, isRunning, !isWaitingForReply, !context.assistantBusy, !input.isEditingTranscript,
               context.sceneActive, !text.isEmpty, let send else { return }
@@ -239,11 +243,21 @@ final class VoiceConversation: ObservableObject {
         quietRelistens = 0
         input.stopListening()
         setInput(text)
-        guard send(text) else {
+        let started = send(text)
+        guard started == true else {
             pause()
+            if started == nil { dropHeard(setInput) }
             return
         }
         startReplyWatchdog()
+    }
+
+    /// Takes what this turn heard out of the draft again, or it would go out with the next spoken message.
+    private func dropHeard(_ setInput: (String) -> Void) {
+        guard let draft = draftBeforeTurn else { return }
+        draftBeforeTurn = nil
+        input.setTranscript(draft)
+        setInput(draft)
     }
 
     private func startReplyWatchdog() {
@@ -288,6 +302,7 @@ final class VoiceConversation: ObservableObject {
             return
         }
         isRunning = true
+        draftBeforeTurn = input.transcript
         input.conversationalCapture = true
         input.handleMainButtonTap()
     }

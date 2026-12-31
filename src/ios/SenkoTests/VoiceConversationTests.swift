@@ -140,6 +140,19 @@ final class VoiceConversationTests: XCTestCase {
         XCTAssertTrue(conversation.isRunning)
     }
 
+    /// The panel hears of the open browser first, then of the words.
+    func testWordsThatLandAfterTheBrowserOpenedDoNotStayInTheDraft() async {
+        await listen()
+        var covered = chat()
+        covered.browserOpen = true
+        conversation.update(covered)
+        vm.setTranscript("yes, go ahead")
+        var draft: String? = "yes, go ahead"
+        conversation.utteranceFinished(setInput: { draft = $0 }, send: { _ in XCTFail("sent"); return true })
+        XCTAssertEqual(vm.transcript, "")
+        XCTAssertEqual(draft, "")
+    }
+
     // MARK: Turns
 
     func testAFinalUtteranceStopsListeningAndSendsTheTrimmedText() async {

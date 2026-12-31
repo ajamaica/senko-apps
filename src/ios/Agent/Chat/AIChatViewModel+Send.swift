@@ -106,10 +106,11 @@ extension AIChatViewModel {
     }
 
     /// What was said in a voice conversation goes out through the screen's `send`. False when it started no turn, which
-    /// pauses the conversation. Nothing goes out while the chat's browser covers the chat: it was said to someone else,
-    /// and would end a checkout's hold (`BrowserTabPool.checkoutHold`).
-    func sendSpoken(_ text: String, browserOpen: Bool, send: () -> Void) -> Bool {
-        guard !browserOpen, !isProcessing, isReady, !text.isEmpty else { return false }
+    /// pauses the conversation. Nil, and nothing goes out, while the chat's browser covers the chat: it was said to
+    /// someone else, and would end a checkout's hold (`BrowserTabPool.checkoutHold`).
+    func sendSpoken(_ text: String, browserOpen: Bool, send: () -> Void) -> Bool? {
+        guard !browserOpen else { return nil }
+        guard !isProcessing, isReady, !text.isEmpty else { return false }
         inputText = text
         send()
         // Slash commands, the context-limit refusal and send()'s own guard start no turn; a turn sets isProcessing
