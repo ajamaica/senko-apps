@@ -66,6 +66,10 @@ final class RichCardActions: ObservableObject {
         await perform(.openURL(url)) == .opened
     }
 
+    func openInBrowser(_ url: URL) async -> Bool {
+        await perform(.openInBrowser(url)) == .opened
+    }
+
     /// nil when the action was rejected or could not be sent (then `lastError` is set).
     private func perform(_ action: RichBlockAction) async -> RichBlockActionResult? {
         guard let messageId else {

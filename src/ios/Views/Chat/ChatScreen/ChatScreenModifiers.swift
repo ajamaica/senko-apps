@@ -153,6 +153,7 @@ struct ChatResourcesModifier: ViewModifier {
     let openLink: (URL) -> OpenURLAction.Result
     let onMarkdownImage: (Notification) -> Void
     let openRichBlockURL: (URL) -> Void
+    let openInChatBrowser: (URL) -> Bool
     let dismissCovers: () -> Void
     let routeBrokerURL: (SenkoOpenURLBroker.Offer) -> Void
 
@@ -188,7 +189,7 @@ struct ChatResourcesModifier: ViewModifier {
             }
             .fullScreenCover(item: $previews.gallery) { MessageImageGallery(items: $0.items, startIndex: $0.startIndex) }
             .onReceive(NotificationCenter.default.publisher(for: MarkdownImageTapRouter.tappedNotification), perform: onMarkdownImage)
-            .modifier(RichBlockActionBinding(vm: vm, openURL: openRichBlockURL))
+            .modifier(RichBlockActionBinding(vm: vm, openURL: openRichBlockURL, openInBrowser: openInChatBrowser))
             .modifier(DismissImmersiveCoversListener(onDismiss: dismissCovers))
             // Filled programmatically (e.g. a /skill tap): bring the keyboard up.
             .onReceive(vm.requestComposerFocusSignal) { inputFocused = true }

@@ -44,7 +44,9 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     var historicalMessageIds: Set<UUID> = []
     var pendingCardActionNotes: [String] = []
     var richBlockOpenURL: ((URL) -> Void)?
-    /// The chat screen that set `richBlockOpenURL`; only that screen clears it.
+    /// Shows a card's page in this chat's browser; false when it could not.
+    var richBlockOpenInBrowser: ((URL) -> Bool)?
+    /// The chat screen that set `richBlockOpenURL` and `richBlockOpenInBrowser`; only that screen clears them.
     var richBlockOpenURLOwner: UUID?
     var voiceUsedInComposition = false
     @Published var inputText = "" {

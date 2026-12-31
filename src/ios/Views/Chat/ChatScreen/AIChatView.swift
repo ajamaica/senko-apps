@@ -291,7 +291,8 @@ struct AIChatView: View {
                                       onNewChat: { windowActions?.newChat() }))
         .modifier(ChatResourcesModifier(vm: vm, previews: $previews, inputFocused: $inputFocused,
                                         openLink: handleSenkoURLTap, onMarkdownImage: handleMarkdownImageTap,
-                                        openRichBlockURL: openRichBlockURL, dismissCovers: dismissAllOwnedImmersiveCovers,
+                                        openRichBlockURL: openRichBlockURL, openInChatBrowser: openInChatBrowser,
+                                        dismissCovers: dismissAllOwnedImmersiveCovers,
                                         routeBrokerURL: routeBrokerURL))
         .modifier(ChatToolSheetsModifier(vm: vm, sheets: $sheets, selectedPhotos: $selectedPhotoItems,
                                          onMoveDraft: moveDraft, onPhotosPicked: photosPicked))
@@ -1268,6 +1269,13 @@ struct AIChatView: View {
     /// A card's openURL behaves like a tapped markdown link, with the system as fallback.
     private func openRichBlockURL(_ url: URL) {
         if !routeSenkoURL(url) { UIApplication.shared.open(url) }
+    }
+
+    /// A card's openInBrowser: the page in this chat's browser (on the Mac, its window), never an outside one.
+    private func openInChatBrowser(_ url: URL) -> Bool {
+        vm.browserTabPool.showCheckout(url)
+        sheets.browser = true
+        return true
     }
 
     /// Opens a link from the transcript: web pages in the preview, senko://

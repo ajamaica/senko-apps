@@ -12,6 +12,8 @@ struct RichBlockActionPerformer {
     var sendPrompt: (String) -> Void
     /// Hands the URL to the chat's link handler; false when there is none (chat not visible).
     var openURL: (URL) -> Bool
+    /// Shows the URL in the chat's browser; false when the chat is not visible.
+    var openInBrowser: (URL) -> Bool
     var checkPermission: (_ command: String, _ shellLine: String) async -> PermissionResult
     var execute: (_ shellLine: String) async -> (output: String, exitCode: Int)
     var recordNote: (String) -> Void
@@ -33,6 +35,9 @@ struct RichBlockActionPerformer {
             return .sent
         case .openURL(let url):
             guard openURL(url) else { return .rejected(AppLocalized("Open the chat to use this card.")) }
+            return .opened
+        case .openInBrowser(let url):
+            guard openInBrowser(url) else { return .rejected(AppLocalized("Open the chat to use this card.")) }
             return .opened
         case .runCommand(let command, let args):
             guard isLiveMessage(request.messageId) || request.userEnabledActions else {

@@ -105,6 +105,18 @@ final class RichCardActionsTests: XCTestCase {
         XCTAssertEqual(requests.last?.action, .openURL(URL(string: "https://senko.computer")!))
     }
 
+    func testOpenInBrowser() async {
+        let a = make(), url = URL(string: "https://shop.example.com/c")!
+        reply = .opened
+        let ok = await a.openInBrowser(url)
+        XCTAssertTrue(ok)
+        XCTAssertEqual(requests.last?.action, .openInBrowser(url))
+        reply = .rejected("Open the chat to use this card.")
+        let refused = await a.openInBrowser(url)
+        XCTAssertFalse(refused)
+        XCTAssertEqual(a.lastError, "Open the chat to use this card.")
+    }
+
     func testBusyOnlyWhileInFlight() async {
         let a = make()
         XCTAssertFalse(a.busy)

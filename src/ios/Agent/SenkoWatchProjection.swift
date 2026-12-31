@@ -247,6 +247,7 @@ enum WatchCards {
         "countdown": ("timer", "Countdown"), "contact": ("mappin.and.ellipse", "Place"),
         "table": ("tablecells", "Table"), "recipe": ("fork.knife", "Recipe"), "clock": ("clock", "Clock"),
         "artifact": ("macwindow", "App"), "receipt": ("creditcard", "Receipt"),
+        "checkout": ("bag", "Checkout"),
         "score": ("sportscourt", "Score"), "stock": ("chart.line.uptrend.xyaxis", "Market"),
         "trip": ("suitcase", "Trip"), "sense": ("iphone.radiowaves.left.and.right", "Sensors")
     ]
@@ -459,6 +460,12 @@ enum WatchCards {
             card.title = title
             card.detail = json.string("description", cut: 200)
             card.note = "Open it on your iPhone."
+
+        case "checkout":
+            guard let block = CheckoutBlock.parse(body) else { return false }
+            card.title = block.title ?? "Ready to pay"
+            card.detail = block.host
+            card.note = "Pay on your iPhone."
 
         case "receipt":
             guard let block = ReceiptBlock.parse(body) else { return false }

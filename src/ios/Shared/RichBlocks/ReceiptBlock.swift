@@ -28,22 +28,30 @@ struct ReceiptBlock: Equatable {
     /// Fraction digits of the currency (contract "Arithmetic").
     var decimals: Int { Self.decimals(currency) }
 
-    private static func decimals(_ currency: String?) -> Int { currency.map(zeroDecimal.contains) == true ? 0 : 2 }
+    static func decimals(_ currency: String?) -> Int { currency.map(zeroDecimal.contains) == true ? 0 : 2 }
+
+    /// Exactly three ASCII uppercase letters, else nil.
+    static func currency(_ v: Any?) -> String? {
+        (v as? String).flatMap { c in
+            c.unicodeScalars.count == 3 && c.unicodeScalars.allSatisfy({ ("A"..."Z").contains($0) }) ? c : nil
+        }
+    }
+
+    /// The valid items of `raw`, at most `max`. Order matters: drop non-objects, validate, then cap.
+    static func items(_ raw: [Any], decimals: Int, max: Int) -> [ReceiptItem] {
+        Array(raw.compactMap { ($0 as? [String: Any]).flatMap { item($0, decimals: decimals) } }.prefix(max))
+    }
 
     static func parse(_ text: String) -> ReceiptBlock? {
         guard let obj = BlockJSON.object(text, maxBytes: maxBytes), let raw = obj["items"] as? [Any] else { return nil }
-        let currency = (obj["currency"] as? String).flatMap { c in
-            c.unicodeScalars.count == 3 && c.unicodeScalars.allSatisfy({ ("A"..."Z").contains($0) }) ? c : nil
-        }
-        let d = decimals(currency)
-        // Order matters: drop non-objects, validate, then cap.
-        let items = raw.compactMap { ($0 as? [String: Any]).flatMap { item($0, decimals: d) } }.prefix(maxItems)
+        let currency = currency(obj["currency"])
+        let items = items(raw, decimals: decimals(currency), max: maxItems)
         guard !items.isEmpty else { return nil }
         let split = WeatherBlock.number(obj["split"]).flatMap { s -> Int? in
             s == s.rounded(.down) && (1...Double(maxSplit)).contains(s) ? Int(s) : nil
         } ?? 1
         return ReceiptBlock(title: (obj["title"] as? String)?.trimmedTruncated(maxTitle), currency: currency,
-                            items: Array(items), taxHundredths: percent(obj["tax_percent"]),
+                            items: items, taxHundredths: percent(obj["tax_percent"]),
                             taxIncluded: BlockJSON.bool(obj["tax_included"]) == true,
                             tipHundredths: percent(obj["tip_percent"]) ?? 0, split: split)
     }
