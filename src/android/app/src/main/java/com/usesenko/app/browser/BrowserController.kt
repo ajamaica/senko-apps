@@ -37,6 +37,11 @@ class BrowserUseManager(
     private val appContext: Context? = null,
 ) {
     companion object {
+        /** `navigate` wait; a page that answered and is still loading at the limit is reported as it is. */
+        private const val NAVIGATION_TIMEOUT_MS = 30_000L
+        /** How long `navigate` waits for a site's first response. A site that sends nothing by then was not reached. */
+        private const val RESPONSE_TIMEOUT_MS = 15_000L
+
         /** What [loadURL] loads for [urlString]: as is with a scheme or an `about:` page, else with https://. */
         internal fun loadTarget(urlString: String): String {
             val url = normalizedURL(urlString)
@@ -89,6 +94,12 @@ class BrowserUseManager(
     private val dialogs = InterceptedDialogQueue()
     private val replies = ConcurrentHashMap<String, CompletableDeferred<String>>()
     private val navigationWaiters = LinkedHashSet<CompletableDeferred<Unit>>()
+    /** Whether the site answered the current `navigate` (WebView committed a page). */
+    private var navigationAnswered = false
+    /** Why the current `navigate` could not load its page, when the connection failed. */
+    private var navigationFailure: String? = null
+    /** A load given up on for want of an answer; its late page-finished must not end the wait for the next page. */
+    private var abandonedLoad: String? = null
     private val main = Handler(Looper.getMainLooper())
 
     init {
@@ -100,7 +111,11 @@ class BrowserUseManager(
                 back.value = view.canGoBack()
                 forward.value = view.canGoForward()
             }
+            override fun onPageCommitVisible(view: WebView, url: String?) {
+                navigationAnswered = true
+            }
             override fun onPageFinished(view: WebView, url: String?) {
+                if (url != null && url == abandonedLoad) { abandonedLoad = null; return }
                 address.value = url.orEmpty()
                 title.value = view.title.orEmpty()
                 loading.value = false
@@ -115,6 +130,7 @@ class BrowserUseManager(
                 // A page that cannot load ends the wait now, not at the 30 s limit.
                 if (request.isForMainFrame) {
                     loading.value = false
+                    navigationFailure = error.description?.toString()?.takeIf { it.isNotBlank() } ?: "error ${error.errorCode}"
                     finishNavigation()
                 }
             }
@@ -276,6 +292,53 @@ class BrowserUseManager(
         finally { navigationWaiters.remove(waiter) }
     }
 
+    /**
+     * Loads [url] and waits for it to finish, fail, or run out of time. A load WebView is still waiting on with no page
+     * committed after [RESPONSE_TIMEOUT_MS] has had no answer. (A jump within the page commits nothing either, but is
+     * not loading.)
+     */
+    private suspend fun loadAndWait(url: String): NavigationOutcome {
+        val waiter = CompletableDeferred<Unit>()
+        navigationWaiters.add(waiter)
+        navigationAnswered = false
+        navigationFailure = null
+        if (abandonedLoad == url) abandonedLoad = null
+        fun unanswered() = !navigationAnswered && webView.progress < 100
+        // Nothing arrived, so there is no page: stop the load.
+        fun giveUp(): NavigationOutcome {
+            abandonedLoad = url
+            stopLoading()
+            return NavigationOutcome.NoResponse
+        }
+        try {
+            loadURL(url)
+            if (withTimeoutOrNull(RESPONSE_TIMEOUT_MS) { waiter.await() } == null) {
+                if (unanswered()) return giveUp()
+                if (withTimeoutOrNull(NAVIGATION_TIMEOUT_MS - RESPONSE_TIMEOUT_MS) { waiter.await() } == null) {
+                    return if (unanswered()) giveUp() else NavigationOutcome.TimedOut
+                }
+            }
+            return navigationFailure?.let { NavigationOutcome.Failed(it) } ?: NavigationOutcome.Finished
+        } finally { navigationWaiters.remove(waiter) }
+    }
+
+    /** `navigate`: the page's details, or why no page was loaded. */
+    private suspend fun navigate(url: String): BrowserActionResult {
+        val landing = BrowserReach.open(loadTarget(url), load = ::loadAndWait)
+        when (val outcome = landing.outcome) {
+            NavigationOutcome.NoResponse ->
+                return BrowserActionResult.error(BrowserReach.noResponseMessage(landing.target, RESPONSE_TIMEOUT_MS / 1000))
+            is NavigationOutcome.Failed -> return BrowserActionResult.error(BrowserReach.failedMessage(landing.target, outcome.reason))
+            else -> Unit
+        }
+        var text = "Navigated to ${webView.url.orEmpty()}\n  Title: ${title.value}\n" + pageDetails(metrics())
+        if (landing.outcome == NavigationOutcome.TimedOut) {
+            text = "Navigation did not finish within ${NAVIGATION_TIMEOUT_MS / 1000} seconds. The page may still be loading, " +
+                "so the content below may be partial or stale.\n\n" + text
+        }
+        return BrowserActionResult(landing.detour?.let { "$it\n\n$text" } ?: text)
+    }
+
     suspend fun reloadAndWait(): Unit = withContext(Dispatchers.Main) { waitForNavigation { webView.reload() } }
     suspend fun loadBlankPage(): Unit = withContext(Dispatchers.Main) {
         waitForNavigation { loading.value = true; webView.loadUrl("about:blank") }
@@ -368,8 +431,7 @@ class BrowserUseManager(
         return when (input.action) {
             BrowserAction.NAVIGATE -> {
                 val url = input.url ?: return BrowserActionResult.error("Missing 'url' parameter")
-                waitForNavigation { loadURL(url) }
-                BrowserActionResult("Navigated to ${webView.url.orEmpty()}\n  Title: ${title.value}\n" + pageDetails(metrics()))
+                navigate(url)
             }
             BrowserAction.SCREENSHOT -> screenshot(input.fullPage)
             BrowserAction.CLICK -> when {
