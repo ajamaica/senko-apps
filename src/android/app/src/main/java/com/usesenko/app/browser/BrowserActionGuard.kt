@@ -264,7 +264,8 @@ internal class BrowserTabLanes(private val busyWaitMs: Long) {
     /**
      * Runs Senko's [input] on tab [id] holding its lane: [enter], the confirmation ([BrowserActionGuard.check] on [target],
      * with its [scriptRule]), then [act]; [exit] runs once [enter] did, however it ends. A refusal comes back with the
-     * tab's id. Null when the lane stayed busy for [busyWaitMs] (nothing ran).
+     * tab's id. [stop], read before the check and again before [act], ends it with its result instead (the checkout hold).
+     * Null when the lane stayed busy for [busyWaitMs] (nothing ran).
      */
     suspend fun run(
         id: Int,
@@ -272,6 +273,7 @@ internal class BrowserTabLanes(private val busyWaitMs: Long) {
         target: BrowserActionGuard.Target,
         confirmer: BrowserActionConfirmer,
         scriptRule: (suspend () -> BrowserActionResult?)? = null,
+        stop: () -> BrowserActionResult? = { null },
         enter: suspend () -> Unit = {},
         exit: () -> Unit = {},
         act: suspend () -> BrowserActionResult,
@@ -279,7 +281,10 @@ internal class BrowserTabLanes(private val busyWaitMs: Long) {
         val held = hold(id) {
             try {
                 enter()
-                BrowserActionGuard.check(input, target, confirmer, scriptRule)?.copy(tabId = id) ?: act()
+                stop()
+                    ?: BrowserActionGuard.check(input, target, confirmer, scriptRule)?.copy(tabId = id)
+                    ?: stop()
+                    ?: act()
             } finally {
                 exit()
             }

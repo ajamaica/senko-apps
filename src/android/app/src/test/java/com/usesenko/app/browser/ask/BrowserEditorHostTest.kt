@@ -10,6 +10,7 @@ import com.usesenko.app.browser.FakeBrowserConfirmer
 import com.usesenko.app.browser.BrowserFillField
 import com.usesenko.app.browser.BrowserHistoryStore
 import com.usesenko.app.browser.BrowserUseJS
+import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.ui.editor.host.DocumentRef
 import com.usesenko.app.ui.editor.host.EditorDocumentCatalog
 import com.usesenko.app.ui.editor.host.EditorHostToolResult
@@ -82,6 +83,7 @@ class FakeBrowserTabs(vararg ids: Int, selected: Int, private val max: Int = 3) 
     override var followsVisibleTab = false
     /** Allows by default (R2); tests set a declining one or watch [FakeBrowserConfirmer.asked]. */
     override var confirmer: BrowserActionConfirmer = FakeBrowserConfirmer()
+    override val checkoutHold = CheckoutHold()
     val fakeConfirmer: FakeBrowserConfirmer get() = confirmer as FakeBrowserConfirmer
     var siteModes = mutableListOf<Boolean>()
     val address = MutableStateFlow("")
@@ -740,6 +742,59 @@ class BrowserEditorHostTest {
         assertEquals(listOf<BrowserConfirmationReason>(BrowserConfirmationReason.ClearData), tabs.fakeConfirmer.asked.toList())
         assertEquals("tabs stay open", 2, tabs.list.size)
         waiting.release()
+    }
+
+    // Checkout hold
+
+    /** Paying on the front page: every action, and the note, says nothing of the browser until the person writes again. */
+    @Test fun nothingRunsOrIsNotedDuringTheCheckoutHold() {
+        page(1, "https://example.com/one", "One")
+        page(2, "https://shop.example.com/pay", "Pay")
+        ui.selection = "4242 4242"
+        history.record("https://shop.example.com/pay", "Pay")
+        tabs.checkoutHold.set()
+
+        val held = EditorHostToolResult(CheckoutHold.NOT_RUN, false)
+        assertEquals(held, call("action" to "list_tabs"))
+        assertEquals(held, call("action" to "find", "text" to "card"))
+        assertEquals(held, call("action" to "fill_form", "fields" to "[{\"field\":\"Name\",\"value\":\"A\"}]"))
+        assertEquals(held, call("action" to "switch_tab", "id" to 1))
+        assertEquals(held, call("action" to "reload"))
+        assertEquals(held, call("action" to "close_other_tabs"))
+        assertEquals(held, call("action" to "add_favorite"))
+        assertEquals(held, call("action" to "search_history", "query" to "pay"))
+        assertEquals("", runBlocking { host.contextNote() })
+        assertEquals("the page was never asked anything", emptyList<String>(), tabs.tab(2).evaluated)
+        assertEquals(0, tabs.tab(2).reloads)
+        assertEquals(2, tabs.selectedTabId)
+        assertEquals("no card over the page", emptyList<BrowserConfirmationReason>(), tabs.fakeConfirmer.asked.toList())
+
+        tabs.checkoutHold.tap?.end()
+        assertEquals("Front tab 2: Pay — https://shop.example.com/pay", note()[0])
+        assertTrue(call("action" to "reload").success)
+        assertEquals(1, tabs.tab(2).reloads)
+    }
+
+    /** A fill waiting for the tab when the person taps "Pay in browser" doesn't fill the page they pay on. */
+    @Test fun aFillWaitingAtTheTapFillsNothing() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val ahead = async { tabs.lanes.hold(2) { gate.await() } }
+        yield()
+        val fill = async { host.handle(BrowserAsk.TOOL_NAME, "{\"action\":\"fill_form\",\"fields\":[{\"field\":\"Name\",\"value\":\"A\"}]}") }
+        yield()
+        assertFalse(fill.isCompleted)
+        tabs.checkoutHold.set()
+        gate.complete(Unit)
+        ahead.await()
+        assertEquals(EditorHostToolResult(CheckoutHold.NOT_RUN, false), fill.await())
+        assertEquals(emptyList<String>(), tabs.tab(2).evaluated)
+    }
+
+    /** The other tabs stay when the person taps "Pay in browser" while the close card waits. */
+    @Test fun closingOtherTabsStopsAtTheTap() {
+        tabs.confirmer = BrowserActionConfirmer { tabs.checkoutHold.set(); BrowserConfirmationAnswer.ALLOWED }
+        assertEquals(EditorHostToolResult(CheckoutHold.NOT_RUN, false), call("action" to "close_other_tabs"))
+        assertEquals(listOf(1, 2), tabs.list.map { it.id })
     }
 
     // Chat list

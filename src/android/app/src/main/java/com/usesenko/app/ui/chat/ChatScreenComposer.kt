@@ -411,7 +411,7 @@ internal fun ChatComposerTextField(
         override fun endSlashSession() = viewModel.endSlashSessionForSend()
         override fun clearInput() = viewModel.setInputText("")
         override fun releaseComposer() = releaseComposerAfterSend()
-        override fun sendMessage(text: String) = viewModel.sendMessage(outgoingText(text))
+        override fun sendMessage(text: String) = viewModel.sendPersonMessage(outgoingText(text))
         override fun noteInputMode() = noteSendForInputModePref()
         override fun followNewTurn(source: String) {
             userScrolledAwayState.value = false

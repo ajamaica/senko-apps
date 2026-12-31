@@ -2144,6 +2144,13 @@
     <string name="chat_receipt_each">1인당: %1$s</string>
     <string name="chat_receipt_fewer">인원 줄이기</string>
     <string name="chat_receipt_more">인원 늘리기</string>
+    <string name="chat_checkout_title">결제 준비 완료</string>
+    <string name="chat_checkout_pay">브라우저에서 결제</string>
+    <string name="chat_checkout_direct">상점에 직접 결제합니다. Senko는 카드 정보를 절대 보지 않습니다.</string>
+    <string name="chat_checkout_total_pending">합계는 결제 화면에 표시됩니다</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="other">외 %d개</item>
+    </plurals>
     <string name="chat_clock_here">여기</string>
     <string name="chat_clock_yesterday">어제</string>
     <string name="chat_clock_tomorrow">내일</string>

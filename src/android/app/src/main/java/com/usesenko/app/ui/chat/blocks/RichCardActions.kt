@@ -72,6 +72,8 @@ class RichCardActions(
 
     suspend fun open(url: String): Boolean = perform(RichBlockAction.OpenUrl(url)) == RichBlockActionResult.Opened
 
+    suspend fun openInBrowser(url: String): Boolean = perform(RichBlockAction.OpenInBrowser(url)) == RichBlockActionResult.Opened
+
     /** null when the action was rejected or could not be sent (then [lastError] is set). */
     private suspend fun perform(action: RichBlockAction): RichBlockActionResult? {
         val h = handler

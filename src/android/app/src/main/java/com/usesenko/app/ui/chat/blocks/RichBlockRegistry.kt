@@ -6,6 +6,7 @@ import com.usesenko.app.ui.chat.blocks.agenda.AgendaBlockRenderer
 import com.usesenko.app.ui.chat.blocks.artifact.ArtifactBlockRenderer
 import com.usesenko.app.ui.chat.blocks.chart.ChartBlockRenderer
 import com.usesenko.app.ui.chat.blocks.checklist.ChecklistBlockRenderer
+import com.usesenko.app.ui.chat.blocks.checkout.CheckoutBlockRenderer
 import com.usesenko.app.ui.chat.blocks.choices.ChoicesBlockRenderer
 import com.usesenko.app.ui.chat.blocks.clock.ClockBlockRenderer
 import com.usesenko.app.ui.chat.blocks.contact.ContactBlockRenderer
@@ -41,7 +42,7 @@ object RichBlockRegistry {
     }
 
     private val TODAY: List<RichBlockRenderer> get() = listOf(MapBlockRenderer, ChoicesBlockRenderer, ChartBlockRenderer, WeatherBlockRenderer, AgendaBlockRenderer, ChecklistBlockRenderer, TrackBlockRenderer, com.usesenko.app.ui.chat.blocks.document.DocumentBlockRenderer, com.usesenko.app.ui.chat.blocks.images.ImagesProjectRenderer, com.usesenko.app.ui.chat.blocks.decks.DeckProjectRenderer, com.usesenko.app.ui.chat.blocks.spreadsheet.SpreadsheetBlockRenderer, SenseBlockRenderer,
-        CountdownBlockRenderer, ContactBlockRenderer, TableBlockRenderer, RecipeBlockRenderer, ClockBlockRenderer, ArtifactBlockRenderer, ReceiptBlockRenderer, ScoreBlockRenderer, StockBlockRenderer, TripBlockRenderer,
+        CountdownBlockRenderer, ContactBlockRenderer, TableBlockRenderer, RecipeBlockRenderer, ClockBlockRenderer, ArtifactBlockRenderer, ReceiptBlockRenderer, CheckoutBlockRenderer, ScoreBlockRenderer, StockBlockRenderer, TripBlockRenderer,
     )
 
     /** Registered fence languages (lower case), for [RichBlockFences.repair]. */

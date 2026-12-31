@@ -65,7 +65,7 @@ fun ReceiptCard(body: String, modifier: Modifier = Modifier): Boolean {
     var people by remember(body) { mutableIntStateOf(block.split) }
     var fullScreen by remember { mutableStateOf(false) }
     val totals = ReceiptMath.totals(block, tip, people)
-    val money = remember(block) { moneyFormatter(block) }
+    val money = remember(block) { moneyFormatter(block.currency) }
     val heading = block.title ?: stringResource(R.string.chat_receipt_title)
 
     // The card look is senkoCard; Surface stays for its content colour, its touch handling and its semantics.
@@ -111,20 +111,21 @@ fun ReceiptCard(body: String, modifier: Modifier = Modifier): Boolean {
     return true
 }
 
-/** Locale number format with the block's fraction digits, and its currency when the platform knows the code. */
-private fun moneyFormatter(block: ReceiptBlock): (Long) -> String {
-    val currency = block.currency?.let { runCatching { Currency.getInstance(it) }.getOrNull() }
+/** Locale number format with the fraction digits of [code], and its currency when the platform knows the code. */
+internal fun moneyFormatter(code: String?): (Long) -> String {
+    val decimals = ReceiptBlock.decimals(code)
+    val currency = code?.let { runCatching { Currency.getInstance(it) }.getOrNull() }
     val format = (if (currency != null) NumberFormat.getCurrencyInstance() else NumberFormat.getNumberInstance()).apply {
         currency?.let { this.currency = it }
-        minimumFractionDigits = block.decimals
-        maximumFractionDigits = block.decimals
+        minimumFractionDigits = decimals
+        maximumFractionDigits = decimals
     }
-    val suffix = if (currency == null && block.currency != null) " ${block.currency}" else ""
-    return { minor -> format.format(BigDecimal.valueOf(minor, block.decimals)) + suffix }
+    val suffix = if (currency == null && code != null) " $code" else ""
+    return { minor -> format.format(BigDecimal.valueOf(minor, decimals)) + suffix }
 }
 
 @Composable
-private fun ItemRow(item: ReceiptItem, money: (Long) -> String) {
+internal fun ItemRow(item: ReceiptItem, money: (Long) -> String) {
     Row(Modifier.fillMaxWidth().height(ReceiptCardModel.ITEM_DP.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(item.name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))

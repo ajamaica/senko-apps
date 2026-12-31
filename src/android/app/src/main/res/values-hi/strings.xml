@@ -2231,6 +2231,14 @@
     <string name="chat_receipt_each">प्रत्येक: %1$s</string>
     <string name="chat_receipt_fewer">कम लोग</string>
     <string name="chat_receipt_more">और लोग</string>
+    <string name="chat_checkout_title">भुगतान के लिए तैयार</string>
+    <string name="chat_checkout_pay">ब्राउज़र में भुगतान करें</string>
+    <string name="chat_checkout_direct">आप सीधे दुकान को भुगतान करते हैं। Senko आपका कार्ड कभी नहीं देखता।</string>
+    <string name="chat_checkout_total_pending">कुल राशि चेकआउट पर दिखेगी</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="one">और %d अन्य</item>
+        <item quantity="other">और %d अन्य</item>
+    </plurals>
     <string name="chat_clock_here">यहाँ</string>
     <string name="chat_clock_yesterday">कल</string>
     <string name="chat_clock_tomorrow">कल</string>

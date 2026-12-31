@@ -2146,6 +2146,14 @@
     <string name="chat_receipt_each">Bawat isa: %1$s</string>
     <string name="chat_receipt_fewer">Bawasan ang tao</string>
     <string name="chat_receipt_more">Dagdagan ang tao</string>
+    <string name="chat_checkout_title">Handa nang bayaran</string>
+    <string name="chat_checkout_pay">Magbayad sa browser</string>
+    <string name="chat_checkout_direct">Direkta kang magbabayad sa tindahan. Hindi kailanman nakikita ni Senko ang iyong card.</string>
+    <string name="chat_checkout_total_pending">Makikita ang kabuuan sa checkout</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="one">at %d pa</item>
+        <item quantity="other">at %d pa</item>
+    </plurals>
     <string name="chat_clock_here">Dito</string>
     <string name="chat_clock_yesterday">Kahapon</string>
     <string name="chat_clock_tomorrow">Bukas</string>

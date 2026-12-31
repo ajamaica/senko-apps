@@ -41,7 +41,7 @@ class CodeHiddenTest {
     /** Today's card languages, in order. */
     private val renderersToday = listOf(
         "map", "choices", "chart", "weather", "agenda", "checklist", "track", "document", "image-project", "slide-project",
-        "spreadsheet", "sense", "countdown", "contact", "table", "recipe", "clock", "artifact", "receipt", "score", "stock", "trip",
+        "spreadsheet", "sense", "countdown", "contact", "table", "recipe", "clock", "artifact", "receipt", "checkout", "score", "stock", "trip",
     )
 
     /** Today's apps line of the compact (on-device model) prompt. */

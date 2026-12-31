@@ -2,6 +2,7 @@ package com.usesenko.app.ui.chat
 
 import android.net.Uri
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.usesenko.app.browser.CheckoutHold
 import com.usesenko.app.data.model.ThinkingLevel
 
 /**
@@ -57,6 +58,8 @@ data class QueuedPrompt(
     val attachments: List<InputAttachment> = emptyList(),
     /** A hidden note that goes to the model with [text] (`TurnSourceNote`). */
     val sourceNote: String? = null,
+    /** Set on the person's own message: the checkout hold it ends when it is sent ([ChatViewModel.sendPersonMessage]). */
+    val checkoutTap: CheckoutHold.Tap? = null,
 )
 
 enum class ToolBlockStatus { STREAMING, PENDING, RUNNING, SUCCESS, FAILED, CANCELLED, TIMEOUT }

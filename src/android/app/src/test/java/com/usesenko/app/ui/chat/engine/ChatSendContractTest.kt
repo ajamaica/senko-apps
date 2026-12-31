@@ -107,6 +107,11 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
+import com.usesenko.app.browser.BrowserTabPool
+import com.usesenko.app.browser.CheckoutHold
+import com.usesenko.app.ui.chat.sendPersonMessage
+import com.usesenko.app.ui.chat.dismissBrowserSheet
+import org.junit.Assert.assertFalse
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -1981,5 +1986,132 @@ class ChatSendContractTest {
         assertEquals(RichBlockActionResult.Opened, perform(vm, RichBlockAction.OpenUrl("https://example.com"), open = { opened += it }))
         assertEquals(listOf("https://example.com"), opened)
         assertEquals(RichBlockActionResult.Rejected("Open the chat to use this card."), perform(vm, RichBlockAction.OpenUrl("https://example.com")))
+    }
+
+    @Test fun `K5 a checkout page goes to the conversation's browser, never its link handler, and is refused without one`() {
+        val vm = vm()
+        vm._messages.value = listOf(ChatMessage("a1", "assistant", "card"))
+        val request = RichBlockActionRequest("a1", "checkout", RichBlockAction.OpenInBrowser("https://shop.example.com/c"))
+        val linked = mutableListOf<String>()
+        val browsed = mutableListOf<String>()
+        fun open(browser: ((String) -> Unit)?) = main.onMain { runBlocking { vm.performRichBlockAction(request, { linked += it }, browser) } }
+        assertEquals(RichBlockActionResult.Opened, open { browsed += it })
+        assertEquals(RichBlockActionResult.Rejected("Open the chat to use this card."), open(null))
+        assertEquals(listOf("https://shop.example.com/c") to emptyList<String>(), browsed to linked)
+    }
+
+    // ── Checkout hold ────────────────────────────────────────────────────
+
+    /** The chat's own pool, with the hold of a tapped "Pay in browser". */
+    private fun heldPool(vm: ChatViewModel): BrowserTabPool {
+        val pool = ChatVmHarness.allocate(BrowserTabPool::class.java)
+        ChatVmHarness.set(pool, "checkoutHold", CheckoutHold().apply { set() })
+        ChatVmHarness.set(vm, "_browserTabPoolRef", pool)
+        return pool
+    }
+
+    @Test fun `CH1 only the person's message ends the checkout hold, once it is in the conversation`() {
+        val provider = FakeProvider()
+        val vm = vm(provider)
+        val hold = heldPool(vm).checkoutHold
+
+        main.onMain { vm.dismissBrowserSheet() }
+        assertTrue("closing the browser keeps it", hold.isSet)
+        send(vm, "An automation's turn")
+        settle(vm)
+        main.onMain { vm.retryLast() }
+        settle(vm)
+        assertTrue("turns the person didn't write keep it", hold.isSet)
+
+        main.onMain { vm.sendPersonMessage("  ") }
+        assertTrue("nothing was sent", hold.isSet)
+        vm._isCompacting.value = true
+        main.onMain { vm.sendPersonMessage("I paid") }
+        assertTrue("refused while the chat compacts", hold.isSet)
+        vm._isCompacting.value = false
+
+        main.onMain { vm.sendPersonMessage("I paid") }
+        settle(vm)
+        assertFalse(hold.isSet)
+        assertEquals("I paid", provider.requests.last().lastUserText)
+    }
+
+    @Test fun `CH2 a message held by the compact question ends the checkout hold only when it is sent`() {
+        val provider = FakeProvider()
+        val vm = vm(provider)
+        val hold = heldPool(vm).checkoutHold
+        vm.requestOverheadTokens = 170_496
+
+        main.onMain { vm.sendPersonMessage("I paid") }
+        assertEquals(true, vm._showCompactBeforeSendPrompt.value)
+        assertTrue("parked", hold.isSet)
+        main.onMain { vm.cancelCompactBeforeSend() }
+        assertEquals("I paid", vm._inputText.value)
+        assertTrue("back in the composer", hold.isSet)
+
+        main.onMain { vm.sendPersonMessage("I paid") }
+        main.onMain { vm.sendPendingWithoutCompacting() }
+        settle(vm)
+        assertEquals(listOf("I paid"), provider.requests.map { it.lastUserText })
+        assertFalse(hold.isSet)
+    }
+
+    @Test fun `CH3 a queued message ends the checkout hold only when its turn starts, not when withdrawn or stopped`() {
+        val reached = CompletableDeferred<Unit>()
+        val vm = vm(midStream(reached) { answer("Answer.") })
+        send(vm, "Hello")
+        await(reached)
+        val hold = heldPool(vm).checkoutHold
+
+        main.onMain { vm.sendPersonMessage("Not yet") }
+        assertTrue("queued", hold.isSet)
+        main.onMain { vm.withdrawQueuedMessage(vm._messages.value.single { it.isQueued }.id) }
+        assertTrue("withdrawn", hold.isSet)
+        main.onMain { vm.sendPersonMessage("I paid") }
+        main.onMain { vm.cancelStream() }
+        settle(vm)
+        assertEquals(listOf("I paid"), vm._promptQueue.value.map { it.text })
+        assertTrue("still waiting after Stop", hold.isSet)
+
+        main.onMain { vm.resume() }
+        settle(vm)
+        assertEquals(emptyList<QueuedPrompt>(), vm._promptQueue.value)
+        assertFalse(hold.isSet)
+    }
+
+    @Test fun `CH4 a queued message sent after a tool ends the checkout hold, one that isn't the person's doesn't`() {
+        for (person in listOf(false, true)) {
+            val vm = vm()
+            val hold = heldPool(vm).checkoutHold
+            vm._isStreaming.value = true
+            main.onMain { if (person) vm.sendPersonMessage("I paid") else vm.sendMessage("A wait is over") }
+            assertTrue(hold.isSet)
+            runBlocking { vm.injectQueuedPromptsAsNewTurn("assistant_1", "", emptyList()) }
+            assertEquals(!person, hold.isSet)
+            vm._isStreaming.value = false
+        }
+    }
+
+    /** Written before the tap, so it says nothing about the payment. */
+    @Test fun `CH5 a message queued before the tap leaves the checkout hold when it is sent`() {
+        val vm = vm()
+        val hold = heldPool(vm).checkoutHold
+        vm._isStreaming.value = true
+        main.onMain { vm.sendPersonMessage("Also add milk") }
+        hold.set()
+        runBlocking { vm.injectQueuedPromptsAsNewTurn("assistant_1", "", emptyList()) }
+        assertTrue(hold.isSet)
+    }
+
+    @Test fun `CH6 in the browser's Ask chat the person's message ends the hold of the browser it uses`() {
+        val vm = vm()
+        val own = heldPool(vm)
+        val home = heldPool(vm)
+        ChatVmHarness.set(vm, "_browserTabPoolRef", own)
+        ChatVmHarness.set(vm, "borrowedBrowserTabPool", home)
+        main.onMain { vm.sendPersonMessage("I paid") }
+        settle(vm)
+        assertFalse(home.checkoutHold.isSet)
+        assertTrue(own.checkoutHold.isSet)
     }
 }

@@ -138,6 +138,12 @@ val LocalMarkdownImageTapHandler = compositionLocalOf<((messageId: String, url: 
 val LocalRichBlockActionHandler =
     compositionLocalOf<(suspend (com.usesenko.app.ui.chat.blocks.RichBlockActionRequest) -> com.usesenko.app.ui.chat.blocks.RichBlockActionResult)?> { null }
 
+/**
+ * Shows a card's page in the browser that already surrounds this conversation (the Browser's Ask Senko panel). Null
+ * elsewhere: the chat opens its own browser sheet.
+ */
+val LocalCardBrowserOpener = compositionLocalOf<((String) -> Unit)?> { null }
+
 /** Whether a message came from history (its cards then ask to enable actions). ChatScreen provides it. */
 val LocalRichBlockHistoryCheck = compositionLocalOf<(String) -> Boolean> { { false } }
 

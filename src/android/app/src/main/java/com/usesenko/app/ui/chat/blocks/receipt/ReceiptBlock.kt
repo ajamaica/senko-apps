@@ -29,7 +29,7 @@ data class ReceiptBlock(
     val split: Int,
 ) {
     /** Fraction digits of the currency (contract "Arithmetic"). */
-    val decimals: Int get() = if (currency in ZERO_DECIMAL) 0 else 2
+    val decimals: Int get() = decimals(currency)
 
     companion object {
         const val LANGUAGE = "receipt"
@@ -44,10 +44,8 @@ data class ReceiptBlock(
             val o = strictJsonObject(text, MAX_BYTES) ?: return null
             if (!blockVersionIsV1(o)) return null
             val raw = o.opt("items") as? JSONArray ?: return null
-            val currency = (o.opt("currency") as? String)?.takeIf { c -> c.length == 3 && c.all { it in 'A'..'Z' } }
-            val decimals = if (currency in ZERO_DECIMAL) 0 else 2
-            // Order matters: drop non-objects, validate, then cap.
-            val items = (0 until raw.length()).mapNotNull { (raw.opt(it) as? JSONObject)?.let { o -> item(o, decimals) } }.take(MAX_ITEMS)
+            val currency = currency(o)
+            val items = items(raw, decimals(currency), MAX_ITEMS)
             if (items.isEmpty()) return null
             val split = number(o.opt("split"))?.takeIf { it == floor(it) && it in 1.0..MAX_SPLIT.toDouble() }?.toInt() ?: 1
             return ReceiptBlock(
@@ -61,6 +59,17 @@ data class ReceiptBlock(
             )
         }
 
+        // The currency, item and number rules below are shared with the checkout block.
+
+        internal fun currency(o: JSONObject): String? =
+            (o.opt("currency") as? String)?.takeIf { c -> c.length == 3 && c.all { it in 'A'..'Z' } }
+
+        internal fun decimals(currency: String?): Int = if (currency in ZERO_DECIMAL) 0 else 2
+
+        /** Order matters: drop non-objects, validate, then cap at [max]. */
+        internal fun items(raw: JSONArray, decimals: Int, max: Int): List<ReceiptItem> =
+            (0 until raw.length()).mapNotNull { (raw.opt(it) as? JSONObject)?.let { o -> item(o, decimals) } }.take(max)
+
         private fun item(o: JSONObject, decimals: Int): ReceiptItem? {
             val name = (o.opt("name") as? String)?.trimmedTruncated(MAX_NAME) ?: return null
             val price = number(o.opt("price"))?.takeIf { abs(it) < 1e7 } ?: return null
@@ -69,7 +78,7 @@ data class ReceiptBlock(
         }
 
         /** A JSON number (never a boolean) as a finite double. */
-        private fun number(v: Any?): Double? = (v as? Number)?.toDouble()?.takeIf { it.isFinite() }
+        internal fun number(v: Any?): Double? = (v as? Number)?.toDouble()?.takeIf { it.isFinite() }
 
         private fun percent(v: Any?): Long? = number(v)?.takeIf { it in 0.0..100.0 }?.let { ReceiptMath.scaled(it, 2) }
     }

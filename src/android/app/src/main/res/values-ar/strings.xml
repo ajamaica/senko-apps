@@ -2263,6 +2263,18 @@
     <string name="chat_receipt_each">للواحد: %1$s</string>
     <string name="chat_receipt_fewer">أشخاص أقل</string>
     <string name="chat_receipt_more">أشخاص آخرون</string>
+    <string name="chat_checkout_title">جاهز للدفع</string>
+    <string name="chat_checkout_pay">الدفع في المتصفح</string>
+    <string name="chat_checkout_direct">تدفع للمتجر مباشرةً. لا يرى Senko بطاقتك أبدًا.</string>
+    <string name="chat_checkout_total_pending">يظهر الإجمالي عند الدفع</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="zero">و%d عنصر آخر</item>
+        <item quantity="one">وعنصر واحد آخر</item>
+        <item quantity="two">وعنصران آخران</item>
+        <item quantity="few">و%d عناصر أخرى</item>
+        <item quantity="many">و%d عنصرًا آخر</item>
+        <item quantity="other">و%d عنصر آخر</item>
+    </plurals>
     <string name="chat_clock_here">هنا</string>
     <string name="chat_clock_yesterday">أمس</string>
     <string name="chat_clock_tomorrow">غدًا</string>

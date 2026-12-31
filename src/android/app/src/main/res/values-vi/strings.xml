@@ -2223,6 +2223,13 @@
     <string name="chat_receipt_each">Mỗi người: %1$s</string>
     <string name="chat_receipt_fewer">Ít người hơn</string>
     <string name="chat_receipt_more">Thêm người</string>
+    <string name="chat_checkout_title">Sẵn sàng thanh toán</string>
+    <string name="chat_checkout_pay">Thanh toán trong trình duyệt</string>
+    <string name="chat_checkout_direct">Bạn thanh toán trực tiếp cho cửa hàng. Senko không bao giờ thấy thẻ của bạn.</string>
+    <string name="chat_checkout_total_pending">Tổng tiền hiển thị khi thanh toán</string>
+    <plurals name="chat_checkout_more">
+        <item quantity="other">và %d mục khác</item>
+    </plurals>
     <string name="chat_clock_here">Tại đây</string>
     <string name="chat_clock_yesterday">Hôm qua</string>
     <string name="chat_clock_tomorrow">Ngày mai</string>
