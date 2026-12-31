@@ -289,7 +289,8 @@ class BrowserTabPool(private val context: Context) {
             CheckoutTabChoice.OpenNew -> createTab()
             CheckoutTabChoice.LoadInSelected -> open.find { it.id == selection.value } ?: open.first()
         }
-        if (choice == CheckoutTabChoice.OpenNew || choice == CheckoutTabChoice.LoadInSelected) {
+        // Only leaving the page ends a script Senko ran on it, so a tab with one gets the card's page instead of being kept.
+        if (choice == CheckoutTabChoice.OpenNew || choice == CheckoutTabChoice.LoadInSelected || tab.manager.agentScript.isSet) {
             tab.manager.loadURL(url)
             tab.needsInitialBlankPage = false
         }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
@@ -21,6 +22,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.Date
+import java.util.concurrent.ConcurrentHashMap
 
 /** Between "Pay in browser" and the person's next message Senko doesn't act on, or see, the pool's pages. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -52,6 +54,9 @@ class CheckoutHoldTest {
         ChatVmHarness.set(manager, "pageTitle", MutableStateFlow("Cart"))
         ChatVmHarness.set(manager, "title", MutableStateFlow("Cart"))
         ChatVmHarness.set(manager, "dialogs", InterceptedDialogQueue())
+        ChatVmHarness.set(manager, "loading", MutableStateFlow(false))
+        ChatVmHarness.set(manager, "replies", ConcurrentHashMap<String, CompletableDeferred<String>>())
+        ChatVmHarness.set(manager, "agentScript", AgentScriptMark())
         val tab = BrowserTabPool.Tab(0, manager, inUse = true)
         val state = MutableStateFlow(listOf(tab))
         val pool = ChatVmHarness.allocate(BrowserTabPool::class.java)
@@ -123,6 +128,38 @@ class CheckoutHoldTest {
         idle()
         pool.evictIdleTabs()
         assertEquals("idle, with no hold", 0, pool.tabs.value.size)
+    }
+
+    /** Senko's script would go on acting on the page under the person, so that page is left for the card's. */
+    @Test fun aTabWithSenkosScriptLoadsTheCardsPage() = runBlocking {
+        val url = "https://shop.example.com/pay"
+        val untouched = shopPool()
+        untouched.showCheckout(url)
+        assertEquals("kept, with what is filled in", null, untouched.tab.manager.lastRequestedURL)
+
+        for (running in listOf(true, false)) {
+            val pool = shopPool()
+            pool.scriptPermission = { true }
+            pool.page.onScript = { null }
+            val script = async { pool.execute(BrowserActionInput(BrowserAction.EXECUTE_JS, script = "setInterval(pay, 1000)")) }
+            yield()
+            if (!running) script.cancelAndJoin()
+            pool.showCheckout(url)
+            assertEquals("running: $running", url, pool.tab.manager.lastRequestedURL)
+            script.cancelAndJoin()
+        }
+    }
+
+    @Test fun aScriptsMarkGoesWithItsPage() {
+        val mark = AgentScriptMark()
+        mark.pageStarted()
+        mark.scriptRan()
+        mark.pageCommitted()
+        assertTrue("its own page, reported late", mark.isSet)
+        mark.pageStarted()
+        assertTrue("still on the page", mark.isSet)
+        mark.pageCommitted()
+        assertFalse(mark.isSet)
     }
 
     /** Refused or still waiting for the tab at the tap, an action leaves no mark: the page's links stay the person's. */

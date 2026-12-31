@@ -120,6 +120,7 @@ class BrowserUseManager(
     var onDownloadStart: ((url: String, userAgent: String?, contentDisposition: String?, mimeType: String?, contentLength: Long) -> Unit)? = null
     var onBlobDownloadData: ((data: ByteArray, filename: String, mimeType: String?) -> Unit)? = null
     private val dialogs = InterceptedDialogQueue()
+    internal val agentScript = AgentScriptMark()
     private val replies = ConcurrentHashMap<String, CompletableDeferred<String>>()
     private val navigationWaiters = LinkedHashSet<CompletableDeferred<Unit>>()
     /** Whether the site answered the current `navigate` (WebView committed a page). */
@@ -141,11 +142,13 @@ class BrowserUseManager(
         webView.addJavascriptInterface(ReplyBridge(), "SenkoBrowserReply")
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                agentScript.pageStarted()
                 loading.value = true
                 back.value = view.canGoBack()
                 forward.value = view.canGoForward()
             }
             override fun onPageCommitVisible(view: WebView, url: String?) {
+                agentScript.pageCommitted()
                 // The error page of a load that was given up on is not an answer.
                 if (url != null && url == abandonedLoad) return
                 navigationAnswered = true
@@ -537,6 +540,7 @@ class BrowserUseManager(
             BrowserAction.GET_PAGE_INFO -> dom(BrowserUseJS.getPageInfo())
             BrowserAction.EXECUTE_JS -> {
                 val script = input.script ?: return BrowserActionResult.error("execute_js requires 'script'")
+                agentScript.scriptRan()
                 BrowserToolResultText.render(asyncScript(script, limitMs = 30_000))
             }
             BrowserAction.FIND_ELEMENTS -> dom(BrowserUseJS.findElements(input.selector ?: return BrowserActionResult.error("find_elements requires 'selector'")))
