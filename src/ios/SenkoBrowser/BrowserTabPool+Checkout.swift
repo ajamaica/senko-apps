@@ -39,9 +39,11 @@ extension BrowserTabPool {
         switch choice {
         case .keep(let id):
             touch(id)
+            endScript(on: id, loading: url)
         case .select(let id):
             selectedTabId = id
             touch(id)
+            endScript(on: id, loading: url)
             persist()
         case .openNew:
             if !newTab(url: url.absoluteString, forAgent: false).success { loadInSelectedTab(url) }
@@ -50,9 +52,18 @@ extension BrowserTabPool {
         }
     }
 
+    /// A script the agent still runs on the page would go on clicking or scrolling under the person, and only leaving
+    /// the page ends it. The other actions have already done to the page what they do.
+    private func endScript(on id: Int, loading url: URL) {
+        guard let action = runningActions[id], [.executeJS, .scrollAndCollect].contains(action) else { return }
+        tab(id)?.manager.loadURL(url.absoluteString)
+    }
+
     private func loadInSelectedTab(_ url: URL) {
         if activeManager == nil, let first = tabs.first { selectedTabId = first.id }
         touch(selectedTabId)
+        // A `navigate` waiting on this tab fails now; at its time limit it would stop the shop's page instead.
+        activeManager?.stopLoading()
         activeManager?.loadURL(url.absoluteString)
     }
 }

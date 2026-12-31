@@ -1273,7 +1273,7 @@ struct AIChatView: View {
 
     /// A card's openInBrowser: the page in this chat's browser (on the Mac, its window), never an outside one.
     private func openInChatBrowser(_ url: URL) -> Bool {
-        vm.browserTabPool.showCheckout(url)
+        vm.showCheckout(url)
         sheets.browser = true
         return true
     }

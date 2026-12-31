@@ -414,7 +414,14 @@ extension AIChatViewModel {
 
     private func runInvocationBrowser(_ json: String, block: () -> AssistantBlock?) async throws -> InvocationResult {
         var response: BrowserActionResult
-        if let input = BrowserActionInput.parse(from: json) {
+        if browserTakeoverActive {
+            // Chosen before the person took over: it must not reach the page they are on.
+            let manual = await waitForMidActionTakeover()
+            response = BrowserTabPool.takenOver
+            response.base64Image = manual?.base64Image
+            response.imageFilePath = manual?.imageFilePath
+            response.pageURL = manual?.pageURL
+        } else if let input = BrowserActionInput.parse(from: json) {
             let heldBefore = borrowedTabsInUse()
             do { response = try await browserTabPool.execute(action: input) }
             catch { response = .error(error.localizedDescription) }

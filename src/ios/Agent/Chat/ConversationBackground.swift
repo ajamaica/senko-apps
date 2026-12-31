@@ -178,6 +178,19 @@ extension AIChatViewModel {
         ]))
     }
 
+    /// A checkout card's "Pay in browser": the page in this chat's browser, with the person in control. While Senko is
+    /// using the browser this is "Take control" (closing the browser resumes the turn), and the overlay goes at once.
+    func showCheckout(_ url: URL) {
+        let pool = browserTabPool
+        if pool.isAgentBrowsing {
+            // Without a turn there is nothing to pause: the flag would make the next one wait.
+            if isProcessing { browserTakeoverActive = true }
+            releaseBorrowedTabs()
+            pool.takeOver()
+        }
+        pool.showCheckout(url)
+    }
+
     func waitForMidActionTakeover() async -> BrowserActionResult? {
         await withCheckedContinuation { continuation in
             midActionTakeoverContinuation = continuation

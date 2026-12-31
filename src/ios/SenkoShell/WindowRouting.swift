@@ -243,14 +243,18 @@ final class MacAppWindowBridge {
         let pool: BrowserTabPool
         let askTarget: BrowserAskModel.Target?
         let onTakeover: () -> Void
+        /// The window closed: the browser goes back to the chat's turn.
+        let onTakeoverDone: () -> Void
     }
 
     private var chatBrowsers: [String: ChatBrowserContext] = [:]
     private var cameraHandlers: [UUID: (String, InputAttachment) -> Void] = [:]
     private var terminalMountHandlers: [String: () -> Void] = [:]
 
-    func registerChatBrowser(sessionId: String, pool: BrowserTabPool, askTarget: BrowserAskModel.Target?, onTakeover: @escaping () -> Void) {
-        chatBrowsers[sessionId] = ChatBrowserContext(pool: pool, askTarget: askTarget, onTakeover: onTakeover)
+    func registerChatBrowser(sessionId: String, pool: BrowserTabPool, askTarget: BrowserAskModel.Target?,
+                             onTakeover: @escaping () -> Void, onTakeoverDone: @escaping () -> Void = {}) {
+        chatBrowsers[sessionId] = ChatBrowserContext(pool: pool, askTarget: askTarget, onTakeover: onTakeover,
+                                                     onTakeoverDone: onTakeoverDone)
     }
 
     func chatBrowser(for sessionId: String) -> ChatBrowserContext? {
@@ -366,6 +370,7 @@ struct SenkoAppWindowRoot: View {
                 BrowserSheetView(pool: ctx.pool, isAgentBusy: ctx.pool.isAgentBrowsing,
                                  showsCloseButton: Self.screensShowClose, askTarget: ctx.askTarget,
                                  onTakeover: ctx.onTakeover)
+                    .onDisappear(perform: ctx.onTakeoverDone)
             } else {
                 let pool = MacAppWindowBridge.shared.homeBrowserPool
                 BrowserSheetView(pool: pool, isAgentBusy: pool.isAgentBrowsing,

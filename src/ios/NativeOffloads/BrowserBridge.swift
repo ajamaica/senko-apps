@@ -34,6 +34,12 @@ enum BrowserUseOffloadBridge {
             // A chat on a borrowed (Home) pool records the tabs this shell action takes there, as the browser_use tool
             // does, so they are given back with the pool instead of reading "Senko is browsing" for the grace period.
             let owner = sessionID == unmounted ? nil : ViewModelCache.shared.get(for: sessionID)
+            // A shell command still running while the person has the browser must not act on their page.
+            guard owner?.browserTakeoverActive != true else {
+                let refused = BrowserTabPool.takenOver
+                completion(.init(text: refused.text, success: false))
+                return
+            }
             let borrower = owner?.borrowedBrowserPool === pool ? owner : nil
             let heldBefore = borrower?.borrowedTabsInUse()
             do {

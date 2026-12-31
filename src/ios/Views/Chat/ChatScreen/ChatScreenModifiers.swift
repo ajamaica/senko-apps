@@ -274,7 +274,8 @@ struct ChatToolSheetsModifier: ViewModifier {
                     sessionId: sid,
                     pool: vm.browserTabPool,
                     askTarget: BrowserAskModel.Target.forChat(vm),
-                    onTakeover: { [weak vm] in vm?.browserTakeoverActive = true }
+                    onTakeover: { [weak vm] in vm?.browserTakeoverActive = true },
+                    onTakeoverDone: { [weak vm] in vm?.resumeFromBrowserTakeover() }
                 )
                 openWindow(value: SenkoAppWindowRoute.chatBrowser(sessionId: sid))
             }
@@ -287,7 +288,8 @@ struct ChatToolSheetsModifier: ViewModifier {
                     FileBrowserView(rootPath: root, initialPath: root.appendingPathComponent("var/senko"), rootLabel: "/")
                 }
             }
-            .sheet(isPresented: $sheets.browser) {
+            // Closing it hands the browser back after "Take control" or a card's "Pay in browser".
+            .sheet(isPresented: $sheets.browser, onDismiss: { vm.resumeFromBrowserTakeover() }) {
                 // Ask Senko here lends the browser's tools to this chat (tools-only, spec 2026-11-25 §4.1). Not from an
                 // editor's panel: that chat is already the editor's.
                 BrowserSheetView(pool: vm.browserTabPool, isAgentBusy: vm.browserTabPool.isAgentBrowsing,
