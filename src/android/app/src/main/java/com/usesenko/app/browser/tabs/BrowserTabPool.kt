@@ -343,11 +343,11 @@ class BrowserTabPool(private val context: Context) {
         tabState.value = tabState.value.map { it.inUseGraceJob?.cancel(); it.copy(inUse = false, inUseGraceJob = null) }
     }
 
-    /** Drops the tabs idle past the user's limit, never the one the person is paying on. */
+    /** Drops the tabs idle past the user's limit. None while the person pays: the shop's page may wait behind a bank's popup. */
     fun evictIdleTabs() {
-        val paying = selection.value.takeIf { checkoutHold.isSet }
+        if (checkoutHold.isSet) return
         val cutoff = System.currentTimeMillis() - idleTimeoutMinutes * 60_000L
-        val expired = tabState.value.filter { !it.inUse && it.id != paying && it.lastActivityDate.time <= cutoff }
+        val expired = tabState.value.filter { !it.inUse && it.lastActivityDate.time <= cutoff }
         expired.forEach { it.inUseGraceJob?.cancel() }
         tabState.value = tabState.value - expired.toSet()
         persist()

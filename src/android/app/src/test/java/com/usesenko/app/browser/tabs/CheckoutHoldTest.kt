@@ -148,6 +148,25 @@ class CheckoutHoldTest {
         assertEquals("idle, with no hold", 0, pool.tabs.value.size)
     }
 
+    /** The shop's page waits behind the bank's popup, and must be there when the popup closes. */
+    @Test fun theIdleSweepClosesNoTabWhileThePersonPays() {
+        val pool = shopPool()
+        val shop = pool.tab
+        val popup = BrowserTabPool.Tab(1, shopManager())
+        @Suppress("UNCHECKED_CAST")
+        val state = pool.tabs as MutableStateFlow<List<BrowserTabPool.Tab>>
+        pool.showCheckout("https://shop.example.com/pay")
+        state.value = pool.tabs.value + popup
+        pool.selectTab(popup.id)
+        pool.tabs.value.first { it.id == shop.id }.lastActivityDate = Date(0)
+        pool.evictIdleTabs()
+        assertEquals(listOf(shop.id, popup.id), pool.tabs.value.map { it.id })
+
+        pool.checkoutHold.tap?.end()
+        pool.evictIdleTabs()
+        assertEquals(listOf(popup.id), pool.tabs.value.map { it.id })
+    }
+
     /** The same address, or one that differs after the `#`, would load in the same document, with Senko's script still in it. */
     @Test fun aTabWithSenkosScriptIsReplacedByAFreshOne() = runBlocking {
         for (url in listOf("https://shop.example.com/cart", "https://shop.example.com/cart#/pay")) {
