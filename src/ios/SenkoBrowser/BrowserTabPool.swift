@@ -292,9 +292,11 @@ final class BrowserTabPool: ObservableObject {
         return tab.manager
     }
 
-    /// A tab for the browser UI (not in use), only when a slot is free.
+    /// A tab for the browser UI (not in use) when there is none, even when the registry denies a slot: without one the
+    /// person would see a spinner that never ends.
     func ensureTabForUI() {
-        guard tabs.isEmpty, BrowserTabPoolRegistry.shared.requestSlot(for: self) else { return }
+        guard tabs.isEmpty else { return }
+        _ = BrowserTabPoolRegistry.shared.requestSlot(for: self)
         createTab(id: 0, inUse: false, restore: true)
         selectedTabId = 0
         persist()
@@ -318,7 +320,8 @@ final class BrowserTabPool: ObservableObject {
         guard tabs.count < Self.maxTabs else {
             return .error("Maximum of \(Self.maxTabs) tabs reached. Close a tab first with close_tab.")
         }
-        guard BrowserTabPoolRegistry.shared.requestSlot(for: self) else {
+        // The person's first tab opens anyway (`ensureTabForUI`).
+        guard BrowserTabPoolRegistry.shared.requestSlot(for: self) || (tabs.isEmpty && !forAgent) else {
             return .error("Cannot open a new tab: all \(BrowserTabPoolRegistry.globalTabCap) browser tabs allowed "
                           + "across all sessions are busy. Close a tab first with close_tab, or retry later.")
         }
@@ -433,10 +436,11 @@ final class BrowserTabPool: ObservableObject {
         return loading.count
     }
 
-    /// The person is on this tab: its page is on screen, or is the one they pay on (`checkoutHold`), perhaps from
-    /// their bank's app. It is never closed to free memory or a slot, as what they typed would go with it.
+    /// The person needs this tab: its page is on screen, or they are paying in this pool (`checkoutHold`), perhaps from
+    /// their bank's app. Then every tab counts, as the shop's page may wait behind the bank's popup. Such a tab is never
+    /// closed to free memory or a slot.
     func isPersonOn(_ tab: Tab) -> Bool {
-        tab.manager.webView.window != nil || (checkoutHold && tab.id == selectedTabId)
+        checkoutHold || tab.manager.webView.window != nil
     }
 
     /// Timer: removes tabs not in use and idle for `idleTimeout`.

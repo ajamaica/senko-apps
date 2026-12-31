@@ -253,17 +253,19 @@ final class BrowserCheckoutTabTests: XCTestCase {
 
     private func idle(_ seconds: TimeInterval = 901) -> Date { Date().addingTimeInterval(seconds) }
 
-    func testTheHeldTabIsNotEvicted() {
-        for free in [{ self.pool.evictIdleTabs(now: self.idle()) }, { _ = self.pool.evictAllIdleForMemoryWarning() }] {
-            for id in 0...1 where pool.tab(id) == nil { addTab(id, id == 1 ? "https://shop.example.com/cart" : "https://news.example/a") }
-            pool.noteCheckoutTap()
-            pool.showCheckout(checkout)
-            free()
-            XCTAssertEqual(pool.tabs.map(\.id), [1], "only the other tab goes")
-        }
+    /// The shop's page waits behind a bank's popup, or behind a tab the person looked at.
+    func testNoTabOfAHeldPoolIsEvicted() {
+        addTab(0, "https://shop.example.com/cart")
+        addTab(1, "https://bank.example/confirm")
+        pool.selectedTabId = 1
+        pool.noteCheckoutTap()
+        pool.evictIdleTabs(now: idle())
+        XCTAssertEqual(pool.tabs.map(\.id), [0, 1])
+        XCTAssertEqual(pool.evictAllIdleForMemoryWarning(), 0)
+        XCTAssertEqual(pool.tabs.map(\.id), [0, 1])
         pool.endCheckoutHold(answering: pool.checkoutTap)
         pool.evictIdleTabs(now: idle())
-        XCTAssertTrue(pool.tabs.isEmpty, "an idle tab goes once the hold is over")
+        XCTAssertTrue(pool.tabs.isEmpty, "idle tabs go once the hold is over")
     }
 
     func testATabOnScreenIsNotEvicted() throws {
@@ -279,26 +281,42 @@ final class BrowserCheckoutTabTests: XCTestCase {
         XCTAssertEqual(pool.evictAllIdleForMemoryWarning(), 1)
     }
 
-    func testAnotherChatsTabDoesNotTakeThePayTab() throws {
+    func testAnotherChatsTabDoesNotTakeATabOfAHeldPool() throws {
         try XCTSkipIf(BrowserTabPoolRegistry.shared.totalLiveTabs() != 0, "another pool in the process holds tabs")
         addTab(0, "https://shop.example.com/cart")
-        addTab(1, "https://news.example/a")
-        pool.selectedTabId = 0
+        addTab(1, "https://bank.example/confirm")
+        pool.selectedTabId = 1
         pool.noteCheckoutTap()
-        pool.showCheckout(checkout)
-        // The pay tab has been idle longest.
+        // The shop's page has been idle longest.
         pool.tabs[0].lastActivity = Date(timeIntervalSinceNow: -800)
         let others = [BrowserTabPool(), BrowserTabPool()]
         defer { for other in others { for tab in other.tabs { _ = other.closeTab(id: tab.id) } } }
         for other in others { for id in 0...2 { other.createTab(id: id, inUse: true, restore: false) } }
-        let asking = BrowserTabPool()
-        XCTAssertTrue(BrowserTabPoolRegistry.shared.requestSlot(for: asking))
-        XCTAssertEqual(pool.tabs.map(\.id), [0], "the idle tab beside it goes")
-        asking.createTab(id: 0, inUse: true, restore: false)
-        defer { _ = asking.closeTab(id: 0) }
-        pool.tabs[0].inUse = true
         XCTAssertTrue(BrowserTabPoolRegistry.shared.requestSlot(for: BrowserTabPool()))
-        XCTAssertEqual(pool.tabs.map(\.id), [0], "nor when every tab is in use")
+        XCTAssertEqual(pool.tabs.map(\.id), [0, 1], "a tab in use elsewhere goes instead")
+        XCTAssertEqual(others.map(\.tabs.count).reduce(0, +), 5)
+    }
+
+    /// Held chats can fill the cap. The person still gets a page, not a spinner.
+    func testAnEmptyPoolGetsItsFirstTabAtTheCap() throws {
+        try XCTSkipIf(BrowserTabPoolRegistry.shared.totalLiveTabs() != 0, "another pool in the process holds tabs")
+        let held = [BrowserTabPool(), BrowserTabPool(), BrowserTabPool()]
+        defer { for other in held { for tab in other.tabs { _ = other.closeTab(id: tab.id) } } }
+        for other in held {
+            for id in 0...2 where BrowserTabPoolRegistry.shared.totalLiveTabs() < BrowserTabPoolRegistry.globalTabCap {
+                other.createTab(id: id, inUse: false, restore: false)
+            }
+            other.noteCheckoutTap()
+        }
+        XCTAssertFalse(BrowserTabPoolRegistry.shared.requestSlot(for: pool))
+        pool.ensureTabForUI()
+        XCTAssertEqual(pool.tabs.map(\.id), [0])
+        _ = pool.closeTab(id: 0)
+        pool.showCheckout(checkout)
+        XCTAssertEqual(pool.tabs.count, 1)
+        XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
+        XCTAssertFalse(pool.newTab(forAgent: false).success, "only the first one")
+        XCTAssertEqual(held.map(\.tabs.count).reduce(0, +), BrowserTabPoolRegistry.globalTabCap)
     }
 
     func testATapOnThePageCountsAsActivity() throws {
