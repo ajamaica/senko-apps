@@ -282,7 +282,10 @@ extension AIChatViewModel {
     func withEditorNote(_ build: () -> [AgentMessage]) async -> [AgentMessage] {
         // Compact mode hides the editor surface; the note goes with it.
         guard let host = editorHost, !editorSurfaceHidden else { return build() }
-        let note = await host.contextNote()
+        let browser = host.documentRef == BrowserEditorHost.documentRef
+        var note = browser && checkoutHold ? "" : await host.contextNote()
+        // Checked again: the tap may have come while the note was read.
+        if browser, checkoutHold { note = CheckoutHold.resumed }
         return EditorContextNote.apply(note: note, to: build())
     }
 
@@ -298,7 +301,12 @@ extension AIChatViewModel {
             return EditorHostToolResult(text: text, success: false, imagePNG: nil)
         }
         openEditorMessage(on: host)
-        return await host.handle(name: name, argumentsJSON: argumentsJSON)
+        guard name == BrowserAsk.toolName else { return await host.handle(name: name, argumentsJSON: argumentsJSON) }
+        if checkoutHold { return EditorHostToolResult(text: CheckoutHold.notRun, success: false, imagePNG: nil) }
+        let taps = checkoutTaps
+        let result = await host.handle(name: name, argumentsJSON: argumentsJSON)
+        guard taps != checkoutTaps else { return result }
+        return EditorHostToolResult(text: CheckoutHold.leftOut, success: result.success, imagePNG: nil)
     }
 
     /// Opens the current run's message on `host` before its first host step (a tool call, or a shell policy's

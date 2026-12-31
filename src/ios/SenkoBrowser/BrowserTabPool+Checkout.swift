@@ -11,6 +11,19 @@ enum CheckoutTabChoice: Equatable {
     case loadInSelected
 }
 
+/// What the agent is told while the person pays (`AIChatViewModel.checkoutHold`). Never anything of the page: its
+/// address alone can carry an order token. Model-only text.
+enum CheckoutHold {
+    static let instruction = "the person is paying on the shop's page. Ask whether they paid; you can use the browser "
+        + "again after they answer."
+    /// The answer to a browser action.
+    static let notRun = "Not run: " + instruction
+    /// The answer to an action that was already running at the tap.
+    static let leftOut = "Result left out: " + instruction
+    /// The note a paused turn resumes with, and the Browser chat's note about its front tab.
+    static let resumed = "[Browser takeover] No picture or text of the page is given: " + instruction
+}
+
 /// A card's `openInBrowser` (src/shared/blocks/README.md, "Card actions").
 extension BrowserTabPool {
     /// Hosts compare without case or port.

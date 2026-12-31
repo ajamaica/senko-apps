@@ -142,6 +142,8 @@ extension AIChatViewModel {
     private func loopStopped() {
         // The Home tabs this run held go back now, not after their grace (C2).
         releaseBorrowedTabs()
+        // Nothing left to pause, and the next turn must not wait for the shop's page to close (`checkoutHold` stays).
+        if browserTakeoverIsCheckout { browserTakeoverActive = false }
         beginPostStopSyncHold()
         recordRepeatableTaskUseIfApplicable()
         Task { @MainActor in await SuggestionScheduler.replan() }

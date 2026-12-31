@@ -23,7 +23,7 @@ extension AIChatViewModel: RichBlockActionHandling {
                 let draftAttachments = attachments
                 attachments = []
                 inputText = text
-                send()
+                send(byPerson: true)
                 inputText = draft
                 attachments = draftAttachments
             },

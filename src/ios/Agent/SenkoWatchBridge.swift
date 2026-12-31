@@ -265,7 +265,7 @@ final class SenkoWatchBridge: NSObject {
             let previousAssistantIDs = Set(vm.messages.filter { $0.role == .assistant }.map(\.id))
             vm.inputText = command.prompt
             ownsAgent = true
-            vm.send()
+            vm.send(byPerson: true)
             let agentTask = vm.currentTask
             let monitor = Task { @MainActor in
                 while !Task.isCancelled && (vm.isProcessing || vm.isCompacting) {

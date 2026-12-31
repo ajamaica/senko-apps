@@ -2089,7 +2089,7 @@ final class VoiceWorkspaceModel: NSObject, ObservableObject, AVSpeechSynthesizer
         pendingAssistantTurn = reply.id
         busy = true
         chat.inputText = text
-        chat.send()
+        chat.send(byPerson: true)
         if !chat.isProcessing {
             pendingAssistantTurn = nil; busy = false; running = false
             if let index = turns.firstIndex(where: { $0.id == reply.id }) { turns[index].state = .failed }

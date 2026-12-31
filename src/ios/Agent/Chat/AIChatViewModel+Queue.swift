@@ -8,10 +8,11 @@ private let logger = AppLogger(category: "AIChatVM")
 extension AIChatViewModel {
     /// Sending while a turn runs: the prompt shows at once (dashed, with a
     /// withdraw button) and joins the queue the loop answers next.
-    func enqueuePrompt() {
+    func enqueuePrompt(byPerson: Bool = false) {
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
         let files = attachments
         guard isProcessing || isAwaitingQueueResume, !(text.isEmpty && files.isEmpty) else { return }
+        if byPerson { checkoutHold = false }
         SenkoHaptics.play(.lightTap)
 
         let prompt = QueuedPrompt(text: text, attachments: files)

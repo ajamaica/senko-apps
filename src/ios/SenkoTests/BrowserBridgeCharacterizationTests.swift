@@ -186,6 +186,11 @@ private final class BrowserBridgeObservation: @unchecked Sendable {
         XCTAssertEqual(refused["success"] as? Bool, false)
         XCTAssertTrue((refused["text"] as? String ?? "").contains("was not run"))
         XCTAssertTrue(vm.browserTabPool.tabs.isEmpty)
+        vm.checkoutHold = true
+        let paying = try await run(#"{"action":"new_tab"}"#)
+        XCTAssertEqual(paying["success"] as? Bool, false)
+        XCTAssertEqual(paying["text"] as? String, CheckoutHold.notRun)
+        vm.checkoutHold = false
         vm.resumeFromBrowserTakeover()
         let allowed = try await run(#"{"action":"new_tab"}"#)
         XCTAssertEqual(allowed["success"] as? Bool, true)

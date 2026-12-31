@@ -10,7 +10,8 @@ extension AIChatViewModel {
     /// task) the chat is created if needed, files are saved and the user turn
     /// is built and stored before the agent loop runs. Near the context limit
     /// it first compacts or asks; editing a message replaces it and what follows.
-    func send() {
+    /// `byPerson`: the person sent it from this chat, which ends a checkout hold; an automation's message does not.
+    func send(byPerson: Bool = false) {
         // A Shortcuts run still saving its cancellation keeps the slot.
         guard intentRun?.cancellationRequested != true || intentRun?.progress == nil else { return }
         // A real send ends any retry origin, so it can't suppress the next focus.
@@ -24,7 +25,7 @@ extension AIChatViewModel {
         }
         if isAwaitingQueueResume, editingMessageIndex == nil {
             // Stopped with prompts queued: their turn starts in a moment, and this prompt joins them.
-            enqueuePrompt()
+            enqueuePrompt(byPerson: byPerson)
             return
         }
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -34,6 +35,7 @@ extension AIChatViewModel {
             logger.warning("🔑DRAFT [vm=\(self.vmInstanceId)] send() GUARD FAILED — text.isEmpty=\(text.isEmpty) attachments.isEmpty=\(files.isEmpty) isProcessing=\(self.isProcessing)")
             return
         }
+        if byPerson { checkoutHold = false }
         // An edit sent while the queue waits after a Stop replaces this message and everything after it, the
         // queued prompts too: the wait is called off, the newest prompt goes back to the composer once this send
         // has gone out, and the others are dropped with their bubbles, so nothing hidden is stored or answered.

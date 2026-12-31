@@ -747,7 +747,7 @@ private struct EditorChatPanelBody: View {
             return
         }
         vm.forceScrollToBottom.send()
-        vm.send()
+        vm.send(byPerson: true)
     }
 
     /// Under the transcript: the Updated row and the chip.

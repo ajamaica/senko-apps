@@ -171,13 +171,27 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         XCTAssertEqual(h.vm.browserTabPool.activeManager?.lastRequestedURL, checkout)
     }
 
-    func testAnIdlePoolSetsNoTakeover() {
+    /// The turn may reach for the browser a second later.
+    func testARunningTurnIsPausedWithNoTabInUse() {
         addTab(0, "https://shop.example.com/cart", inUse: false)
         h.vm.browserTabPool.selectedTabId = 0
         h.vm.isProcessing = true
         h.vm.showCheckout(checkout)
+        assertThePersonIsInControl()
+        XCTAssertTrue(h.vm.browserTakeoverIsCheckout)
+        XCTAssertNil(h.vm.browserTabPool.activeManager?.lastRequestedURL)
+        h.vm.resumeFromBrowserTakeover()
+        XCTAssertFalse(h.vm.browserTakeoverActive)
+        XCTAssertFalse(h.vm.browserTakeoverIsCheckout)
+    }
+
+    func testAnIdlePoolSetsNoTakeover() {
+        addTab(0, "https://shop.example.com/cart", inUse: false)
+        h.vm.browserTabPool.selectedTabId = 0
+        h.vm.showCheckout(checkout)
         XCTAssertFalse(h.vm.browserTakeoverActive)
         XCTAssertFalse(h.vm.browserTabPool.isAgentBrowsing)
+        XCTAssertTrue(h.vm.checkoutHold)
     }
 
     /// The flag would make the next turn wait; the overlay goes all the same.
@@ -260,10 +274,11 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
     /// The agent's next action was chosen before the person took over: it must not reach the page they pay on.
     func testTheNextBrowserActionWaitsAndIsNotRun() async throws {
         let pool = h.vm.browserTabPool
-        addTab(0, "https://shop.example.com/cart", inUse: true)
+        addTab(0, "https://shop.example.com/cart?token=s3cret", inUse: false)
         pool.selectedTabId = 0
         h.vm.kernelStatus = .booted
-        h.provider.script(.stall(S.tool("b1", "browser_use", ["action": "navigate", "url": "https://news.example/b"]) + [S.toolUse]),
+        h.provider.script(.stall(S.tool("b1", "browser_use", ["action": "navigate", "url": "https://news.example/b"])
+                                 + S.tool("b2", "browser_use", ["action": "screenshot"]) + [S.toolUse]),
                           .reply(S.text("done") + [S.endTurn]))
         h.vm.inputText = "buy it"
         h.vm.send()
@@ -271,7 +286,8 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         XCTAssertTrue(thinking)
         h.vm.showCheckout(checkout)
         h.provider.releaseStalls()
-        let parked = await h.waitUntil(timeout: 20) { self.h.vm.midActionTakeoverContinuation != nil }
+        // Tools of one reply run side by side: both wait, and both go on.
+        let parked = await h.waitUntil(timeout: 20) { self.h.vm.midActionTakeoverContinuation != nil && self.h.vm.otherTakeoverWaits.count == 1 }
         XCTAssertTrue(parked)
         XCTAssertFalse(pool.isAgentBrowsing, "the action did not take the tab")
         XCTAssertNil(pool.tab(0)?.manager.lastRequestedURL, "the action did not run")
@@ -280,7 +296,171 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         let finished = await h.waitUntil(timeout: 30) { self.h.provider.requests.count >= 2 && !self.h.vm.isProcessing }
         XCTAssertTrue(finished)
         XCTAssertFalse(h.vm.browserTakeoverActive)
-        let told = String(describing: h.provider.requests.last?.messages.last?.parts ?? [])
-        XCTAssertTrue(told.contains("[Browser takeover]") && told.contains("was not run"), told)
+        let parts = h.provider.requests.last?.messages.last?.parts ?? []
+        let words = told(parts)
+        XCTAssertEqual(words.components(separatedBy: CheckoutHold.notRun).count, 3, words)
+        XCTAssertTrue(h.vm.checkoutHold, "closing the browser does not end the hold")
+        assertNothingOfThePage(parts)
+        XCTAssertFalse(h.vm.browserTakeoverIsCheckout)
+    }
+
+    /// Everything the parts carry, as text: quotes as written, and no label of an empty image field.
+    private func told(_ parts: Any) -> String {
+        String(describing: parts).replacingOccurrences(of: "\\'", with: "'").replacingOccurrences(of: "imageData: nil", with: "")
+    }
+
+    private func assertNothingOfThePage(_ parts: [AgentContentPart], line: UInt = #line) {
+        let words = told(parts)
+        for leak in ["imageData", "imageBase64", "s3cret", "shop.example.com", "/var/senko/browser", "senko_url"] {
+            XCTAssertFalse(words.contains(leak), "\(leak) in \(words)", line: line)
+        }
+    }
+
+    private func addShopPage() async throws -> BrowserTabPool {
+        let pool = h.vm.browserTabPool
+        addTab(0, "https://shop.example.com/cart", inUse: false)
+        pool.selectedTabId = 0
+        let view = try XCTUnwrap(pool.tab(0)?.manager.webView)
+        view.loadHTMLString("<title>Order s3cret</title><p>Card number s3cret</p>", baseURL: URL(string: "https://shop.example.com/pay"))
+        let loaded = await h.waitUntil(timeout: 20) { view.title == "Order s3cret" && !view.isLoading }
+        XCTAssertTrue(loaded)
+        return pool
+    }
+
+    /// Between two actions: a checkout takeover gives a note only, "Take control" still gives the picture.
+    func testOnlyACheckoutTakeoverResumesWithoutAPicture() async throws {
+        _ = try await addShopPage()
+        h.vm.isProcessing = true
+        for checkoutTap in [true, false] {
+            if checkoutTap { h.vm.showCheckout(checkout) } else {
+                h.vm.checkoutHold = false
+                h.vm.browserTakeoverActive = true
+            }
+            let count = h.vm.agentHistory.count
+            let wait = Task { await self.h.vm.waitIfBrowserTakeover() }
+            let parked = await h.waitUntil { self.h.vm.takeoverContinuation != nil }
+            XCTAssertTrue(parked)
+            h.vm.resumeFromBrowserTakeover()
+            await wait.value
+            XCTAssertEqual(h.vm.agentHistory.count, count + 1)
+            let parts = h.vm.agentHistory.last?.parts ?? []
+            XCTAssertTrue(told(parts).contains("[Browser takeover]"))
+            if checkoutTap {
+                XCTAssertEqual(parts.count, 1)
+                XCTAssertTrue(told(parts).contains(CheckoutHold.resumed))
+                assertNothingOfThePage(parts)
+            } else {
+                XCTAssertTrue(parts.contains { if case .imageData = $0 { true } else { false } })
+            }
+        }
+    }
+
+    /// An action that was reading the page at the tap may finish, but what it read is not passed on.
+    func testTheRunningActionsResultIsLeftOut() async throws {
+        let pool = try await addShopPage()
+        h.vm.kernelStatus = .booted
+        h.provider.script(.reply(S.tool("b1", "browser_use", ["action": "wait_for_dom_stable", "tab_id": 0]) + [S.toolUse]),
+                          .reply(S.text("done") + [S.endTurn]))
+        h.vm.inputText = "buy it"
+        h.vm.send()
+        let running = await h.waitUntil(timeout: 20) { pool.runningActions[0] != nil }
+        XCTAssertTrue(running)
+        h.vm.showCheckout(checkout)
+        // Closed again before the action is over.
+        h.vm.resumeFromBrowserTakeover()
+        let finished = await h.waitUntil(timeout: 40) { self.h.provider.requests.count >= 2 && !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+        let parts = h.provider.requests.last?.messages.last?.parts ?? []
+        XCTAssertTrue(told(parts).contains(CheckoutHold.leftOut))
+        assertNothingOfThePage(parts)
+    }
+
+    /// The turn ends without the browser: the pause goes with it, and closing the browser later sends nothing.
+    func testATurnThatEndsFirstLeavesNothingBehind() async throws {
+        h.vm.kernelStatus = .booted
+        h.provider.script(.stall(S.text("done") + [S.endTurn]))
+        h.vm.inputText = "buy it"
+        h.vm.send()
+        let thinking = await h.waitUntil(timeout: 20) { self.h.provider.requests.count == 1 && self.h.vm.isProcessing }
+        XCTAssertTrue(thinking)
+        h.vm.showCheckout(checkout)
+        XCTAssertTrue(h.vm.browserTakeoverActive)
+        h.provider.releaseStalls()
+        let finished = await h.waitUntil(timeout: 20) { !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+        XCTAssertFalse(h.vm.browserTakeoverActive, "the next turn does not wait")
+        XCTAssertFalse(h.vm.browserTakeoverIsCheckout)
+        let history = h.vm.agentHistory.count
+        h.vm.resumeFromBrowserTakeover()
+        try await Task.sleep(nanoseconds: 500_000_000)
+        XCTAssertEqual(h.provider.requests.count, 1)
+        XCTAssertEqual(h.vm.agentHistory.count, history)
+        XCTAssertFalse(h.vm.isProcessing)
+        XCTAssertFalse(told(h.vm.agentHistory).contains("[Browser takeover]"))
+    }
+
+    private func run(_ message: String, byPerson: Bool) async -> [AgentContentPart] {
+        let before = h.provider.requests.count
+        h.provider.script(.reply(S.tool("b\(before)", "browser_use", ["action": "get_page_info"]) + [S.toolUse]),
+                          .reply(S.text("done") + [S.endTurn]))
+        h.vm.inputText = message
+        h.vm.send(byPerson: byPerson)
+        let finished = await h.waitUntil(timeout: 40) { self.h.provider.requests.count == before + 2 && !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+        return h.provider.requests.last?.messages.last?.parts ?? []
+    }
+
+    /// A tap in an idle chat: an automation's turn is kept out until the person writes again.
+    func testTheHoldLastsUntilThePersonsNextMessage() async throws {
+        let pool = try await addShopPage()
+        h.vm.kernelStatus = .booted
+        h.vm.showCheckout(checkout)
+        XCTAssertTrue(h.vm.checkoutHold)
+        XCTAssertFalse(h.vm.browserTakeoverActive)
+        h.vm.resumeFromBrowserTakeover()
+        XCTAssertTrue(h.vm.checkoutHold)
+
+        let held = await run("scheduled check", byPerson: false)
+        XCTAssertTrue(told(held).contains(CheckoutHold.notRun))
+        assertNothingOfThePage(held)
+        XCTAssertFalse(pool.isAgentBrowsing)
+
+        let after = await run("yes, I paid", byPerson: true)
+        XCTAssertFalse(h.vm.checkoutHold)
+        XCTAssertFalse(told(after).contains("Not run"))
+        XCTAssertTrue(told(after).contains("shop.example.com"), "the same action runs now")
+    }
+
+    /// Ask Senko in the Browser: its own tool and its note about the front tab are held too.
+    func testTheBrowserChatsToolAndNoteAreHeld() async throws {
+        let pool = try await addShopPage()
+        let ui = BrowserSheetHostUI(pool: pool)
+        let model = BrowserAskModel(pool: pool, target: .chat(h.vm), ui: ui)
+        await model.open()
+        XCTAssertNotNil(h.vm.editorHost)
+        h.vm.agentHistory = [AgentMessage(role: .user, parts: [.text("hi")])]
+        let list = #"{"action":"list_tabs"}"#
+        let open = await h.vm.runEditorTool(name: BrowserAsk.toolName, argumentsJSON: list)
+        XCTAssertTrue(open.text.contains("shop.example.com"), open.text)
+        h.vm.showCheckout(checkout)
+        let held = await h.vm.runEditorTool(name: BrowserAsk.toolName, argumentsJSON: list)
+        XCTAssertEqual(held.text, CheckoutHold.notRun)
+        let sent = await h.vm.requestHistory().flatMap(\.parts)
+        XCTAssertTrue(told(sent).contains(CheckoutHold.resumed))
+        assertNothingOfThePage(sent)
+        model.close()
+    }
+
+    func testStopEndsACheckoutTakeoverWithoutANote() async throws {
+        h.vm.isProcessing = true
+        h.vm.showCheckout(checkout)
+        let wait = Task { await self.h.vm.waitIfBrowserTakeover() }
+        h.vm.currentTask = wait
+        let parked = await h.waitUntil { self.h.vm.takeoverContinuation != nil }
+        XCTAssertTrue(parked)
+        h.vm.cancel()
+        await wait.value
+        XCTAssertFalse(h.vm.browserTakeoverIsCheckout)
+        XCTAssertFalse(told(h.vm.agentHistory).contains("[Browser takeover]"))
     }
 }

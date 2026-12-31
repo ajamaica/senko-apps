@@ -714,7 +714,7 @@ struct AIChatView: View {
         releaseKeyboardUnlessHardware()
         vm.forceScrollToBottom.send()
         stopDictation()
-        vm.enqueuePrompt()
+        vm.enqueuePrompt(byPerson: true)
         // The queued text is gone from the composer; so is the voice transcript.
         if voiceInputActive { voiceVM.clearAndRearm() }
     }
@@ -730,7 +730,7 @@ struct AIChatView: View {
         hasInjectedShareContent = false
         // send() consumes inputText; clearing the voice transcript first would
         // mirror "" into it and send nothing. Re-arm listening only after.
-        vm.send()
+        vm.send(byPerson: true)
         if voiceInputActive { voiceVM.clearAndRearm() }
     }
 

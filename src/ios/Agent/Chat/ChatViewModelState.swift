@@ -150,7 +150,14 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     var borrowedHeldTabIds: Set<Int> = []
     /// The pool the chat's browser tools and views use: the borrowed one, else its own.
     var browserTabPool: BrowserTabPool { borrowedBrowserPool ?? ownBrowserTabPool }
-    @Published var browserTakeoverActive = false
+    @Published var browserTakeoverActive = false { didSet { if !browserTakeoverActive { browserTakeoverIsCheckout = false } } }
+    /// The takeover running now came from a checkout card; it ends with the turn, as nothing else shows it.
+    var browserTakeoverIsCheckout = false
+    /// From a "Pay in browser" tap until the person's next message: the agent neither uses nor sees this chat's browser
+    /// (`CheckoutHold`).
+    var checkoutHold = false
+    /// "Pay in browser" taps so far, so an action or a wait can tell that one came while it ran.
+    var checkoutTaps = 0
     @Published var promptQueue: [QueuedPrompt] = []
     @Published var speechPaused = false
     var fallbackReasons: [(model: String, instance: String, reason: String)] = []
@@ -373,6 +380,8 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     var foregroundContinuation: CheckedContinuation<Void, Never>?
     var takeoverContinuation: CheckedContinuation<Void, Never>?
     var midActionTakeoverContinuation: CheckedContinuation<Void, Never>?
+    /// Further browser actions of the same reply waiting for the same takeover (tools run side by side).
+    var otherTakeoverWaits: [CheckedContinuation<Void, Never>] = []
     var takeoverTimeoutTask: Task<Void, Never>?
     var foregroundObserver: NSObjectProtocol?
     var backgroundStatusTimer: Timer?

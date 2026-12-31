@@ -414,6 +414,8 @@ extension AIChatViewModel {
 
     private func runInvocationBrowser(_ json: String, block: () -> AssistantBlock?) async throws -> InvocationResult {
         var response: BrowserActionResult
+        let held = checkoutHold, taps = checkoutTaps
+        var ran = false
         if browserTakeoverActive {
             // Chosen before the person took over: it must not reach the page they are on.
             let manual = await waitForMidActionTakeover()
@@ -421,7 +423,10 @@ extension AIChatViewModel {
             response.base64Image = manual?.base64Image
             response.imageFilePath = manual?.imageFilePath
             response.pageURL = manual?.pageURL
+        } else if held {
+            response = BrowserActionResult(text: CheckoutHold.notRun, success: false)
         } else if let input = BrowserActionInput.parse(from: json) {
+            ran = true
             let heldBefore = borrowedTabsInUse()
             do { response = try await browserTabPool.execute(action: input) }
             catch { response = .error(error.localizedDescription) }
@@ -430,6 +435,11 @@ extension AIChatViewModel {
         if browserTakeoverActive, let manual = await waitForMidActionTakeover() {
             response = BrowserActionResult(text: response.text + "\n[Browser takeover] User manually operated the browser. Screenshot updated.",
                 success: response.success, base64Image: manual.base64Image, imageFilePath: manual.imageFilePath, pageURL: manual.pageURL ?? response.pageURL)
+        }
+        if held || taps != checkoutTaps {
+            // Also what an action already running at the tap brought back: it can be of the page the person pays on.
+            if response.text == BrowserTabPool.takenOver.text { ran = false }
+            response = BrowserActionResult(text: ran ? CheckoutHold.leftOut : CheckoutHold.notRun, success: ran && response.success)
         }
         block()?.content = response.text
         block()?.imageFilePath = response.imageFilePath

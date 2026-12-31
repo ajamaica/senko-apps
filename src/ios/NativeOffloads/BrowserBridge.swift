@@ -35,11 +35,12 @@ enum BrowserUseOffloadBridge {
             // does, so they are given back with the pool instead of reading "Senko is browsing" for the grace period.
             let owner = sessionID == unmounted ? nil : ViewModelCache.shared.get(for: sessionID)
             // A shell command still running while the person has the browser must not act on their page.
-            guard owner?.browserTakeoverActive != true else {
-                let refused = BrowserTabPool.takenOver
-                completion(.init(text: refused.text, success: false))
+            guard owner?.checkoutHold != true, owner?.browserTakeoverActive != true else {
+                let text = owner?.checkoutHold == true ? CheckoutHold.notRun : BrowserTabPool.takenOver.text
+                completion(.init(text: text, success: false))
                 return
             }
+            let taps = owner?.checkoutTaps
             let borrower = owner?.borrowedBrowserPool === pool ? owner : nil
             let heldBefore = borrower?.borrowedTabsInUse()
             do {
@@ -50,6 +51,10 @@ enum BrowserUseOffloadBridge {
                 }
                 borrower?.noteBorrowedTabs(before: heldBefore)
                 trace("ran action", "\(action) success=\(result.success)", began: began)
+                guard owner?.checkoutTaps == taps else {
+                    completion(.init(text: CheckoutHold.leftOut, success: result.success))
+                    return
+                }
                 guard invocation?.isCancelled != true else {
                     completion(.init(text: "Browser invocation cancelled", success: false))
                     return
@@ -63,6 +68,10 @@ enum BrowserUseOffloadBridge {
                 completion(BrowserBridgeOutput.make(result, folder: folder, allowHostPath: invocation == nil, withBase64: withBase64))
             } catch {
                 log.info("failed \(action): \(error.localizedDescription.prefix(120))")
+                guard owner?.checkoutTaps == taps else {
+                    completion(.init(text: CheckoutHold.leftOut, success: false))
+                    return
+                }
                 completion(.init(text: "Error: \(error.localizedDescription)", success: false))
             }
         }
