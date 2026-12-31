@@ -339,7 +339,7 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
         h.vm.isProcessing = true
         for checkoutTap in [true, false] {
             if checkoutTap { h.vm.showCheckout(checkout) } else {
-                h.vm.checkoutHold = false
+                h.vm.endCheckoutHold(answersTap: h.vm.browserTabPool.checkoutTap)
                 h.vm.browserTakeoverActive = true
             }
             let count = h.vm.agentHistory.count
@@ -590,7 +590,7 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
 
         h.vm.isProcessing = true
         h.vm.showCheckout(checkout)
-        h.vm.checkoutHold = false
+        h.vm.endCheckoutHold(answersTap: h.vm.browserTabPool.checkoutTap)
         let wait = Task { await self.h.vm.waitIfBrowserTakeover() }
         let between = await h.waitUntil { self.h.vm.takeoverContinuation != nil }
         XCTAssertTrue(between)

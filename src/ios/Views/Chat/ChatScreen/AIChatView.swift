@@ -292,6 +292,7 @@ struct AIChatView: View {
         .modifier(ChatResourcesModifier(vm: vm, previews: $previews, inputFocused: $inputFocused,
                                         openLink: handleSenkoURLTap, onMarkdownImage: handleMarkdownImageTap,
                                         openRichBlockURL: openRichBlockURL, openInChatBrowser: openInChatBrowser,
+                                        chatBrowserOpen: sheets.browser,
                                         dismissCovers: dismissAllOwnedImmersiveCovers,
                                         routeBrokerURL: routeBrokerURL))
         .modifier(ChatToolSheetsModifier(vm: vm, sheets: $sheets, selectedPhotos: $selectedPhotoItems,

@@ -99,6 +99,7 @@ extension AIChatViewModel {
         pendingSendText = nil
         pendingSendAttachments = []
         pendingSendSourceNote = nil
+        pendingSendAnswersTap = nil
         let rows = await ChatStore.shared.loadMessages(sessionId: id)
         lastKnownDbSortOrder = rows.last?.sortOrder ?? 0
         lastKnownDbCount = rows.count

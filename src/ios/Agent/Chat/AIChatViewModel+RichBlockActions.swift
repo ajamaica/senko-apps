@@ -28,7 +28,7 @@ extension AIChatViewModel: RichBlockActionHandling {
                 attachments = draftAttachments
             },
             openURL: { [unowned self] url in richBlockOpenURL.map { $0(url); return true } ?? false },
-            openInBrowser: { [unowned self] url in richBlockOpenInBrowser?(url) ?? false },
+            openInBrowser: { [unowned self] url in (richBlockOpenInAsk ?? richBlockOpenInBrowser)?(url) ?? false },
             checkPermission: { [unowned self] command, line in
                 await OffloadPermissionManager.shared.checkPermission(for: command, sessionId: sessionId, fullCommand: line)
             },

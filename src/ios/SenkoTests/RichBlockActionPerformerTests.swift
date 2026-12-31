@@ -86,6 +86,17 @@ final class RichBlockActionPerformerTests: XCTestCase {
         XCTAssertTrue(opened.isEmpty, "never the link handler, which can leave the app")
     }
 
+    func testOpenInBrowserTakesOnlyAShopsSecureAddress() async throws {
+        for address in ["http://shop.example.com/c", "https://senko.computer/x", "https://a.usesenko.com", "senko://settings",
+                        "https://senko.computer./x", "https://senko%2Ecomputer/x",
+                        // Another site's address that reads as Senko's: the card's own rule takes no user name either.
+                        "https://senko.computer@evil.example/"] {
+            let r = await performer().perform(request(.openInBrowser(try XCTUnwrap(URL(string: address)))))
+            XCTAssertEqual(r, .rejected("Open the chat to use this card."), address)
+        }
+        XCTAssertTrue(browsed.isEmpty)
+    }
+
     func testOpenInBrowserWithoutHandlerRejected() async {
         hasURLHandler = false
         let r = await performer().perform(request(.openInBrowser(URL(string: "https://shop.example.com/c")!)))

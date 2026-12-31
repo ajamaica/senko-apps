@@ -11,7 +11,7 @@ enum CheckoutTabChoice: Equatable {
     case loadInSelected
 }
 
-/// What the agent is told while the person pays (`AIChatViewModel.checkoutHold`). Never anything of the page: its
+/// What the agent is told while the person pays (`BrowserTabPool.checkoutHold`). Never anything of the page: its
 /// address alone can carry an order token. Model-only text.
 enum CheckoutHold {
     static let instruction = "the person is paying on the shop's page. Ask whether they paid; you can use the browser "
@@ -22,6 +22,24 @@ enum CheckoutHold {
     static let leftOut = "Result left out: " + instruction
     /// The note a paused turn resumes with, and the Browser chat's note about its front tab.
     static let resumed = "[Browser takeover] No picture or text of the page is given: " + instruction
+}
+
+/// Taken when an agent's action or wait starts on `pool`: whether what it brings back may be of a page the person pays on.
+@MainActor
+struct CheckoutWatch {
+    private let pool: BrowserTabPool
+    private let held: Bool
+    private let tap: Int
+
+    /// `takeover`: a checkout page is still open in the person's hands, even after they wrote again.
+    init(_ pool: BrowserTabPool, takeover: Bool = false) {
+        self.pool = pool
+        held = pool.checkoutHold || takeover
+        tap = pool.checkoutTap
+    }
+
+    /// Held at the start, or a tap came since.
+    var covered: Bool { held || pool.checkoutTap != tap }
 }
 
 /// A card's `openInBrowser` (src/shared/blocks/README.md, "Card actions").

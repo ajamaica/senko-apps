@@ -495,6 +495,8 @@ struct SessionLockGateOverlay: View {
 /// Makes the visible chat the target of rich-card actions while it's on screen.
 struct RichBlockActionBinding: ViewModifier {
     let vm: AIChatViewModel
+    /// This screen shows the chat's browser.
+    let browserOpen: Bool
     let openURL: (URL) -> Void
     let openInBrowser: (URL) -> Bool
     /// This screen's claim on the chat's card link handlers.
@@ -507,6 +509,8 @@ struct RichBlockActionBinding: ViewModifier {
                 vm.richBlockOpenURL = openURL
                 vm.richBlockOpenInBrowser = openInBrowser
                 vm.richBlockOpenURLOwner = owner
+                // A screen made anew without the browser its predecessor showed: that sheet may never report closing.
+                if !browserOpen { vm.resumeFromCheckout() }
             }
             .onDisappear {
                 RichBlockActionRouter.unregister(vm)

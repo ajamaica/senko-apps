@@ -117,7 +117,7 @@ enum SessionsOffloadBridge {
             // Parked behind a compact dialog nobody asked for from
             // the CLI. Withdraw it so the failure below is true and a retry
             // cannot send the prompt twice.
-            vm.pendingSendText = nil; vm.pendingSendAttachments = []; vm.pendingSendSourceNote = nil
+            vm.pendingSendText = nil; vm.pendingSendAttachments = []; vm.pendingSendSourceNote = nil; vm.pendingSendAnswersTap = nil
             vm.showCompactBeforeSendPrompt = false
         }
         let started = queued || (!wasBusy && vm.isProcessing)

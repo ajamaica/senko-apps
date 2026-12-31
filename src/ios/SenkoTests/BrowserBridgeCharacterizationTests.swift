@@ -186,14 +186,32 @@ private final class BrowserBridgeObservation: @unchecked Sendable {
         XCTAssertEqual(refused["success"] as? Bool, false)
         XCTAssertTrue((refused["text"] as? String ?? "").contains("was not run"))
         XCTAssertTrue(vm.browserTabPool.tabs.isEmpty)
-        vm.checkoutHold = true
+        vm.browserTabPool.noteCheckoutTap()
         let paying = try await run(#"{"action":"new_tab"}"#)
         XCTAssertEqual(paying["success"] as? Bool, false)
         XCTAssertEqual(paying["text"] as? String, CheckoutHold.notRun)
-        vm.checkoutHold = false
+        vm.browserTabPool.endCheckoutHold(answering: vm.browserTabPool.checkoutTap)
         vm.resumeFromBrowserTakeover()
         let allowed = try await run(#"{"action":"new_tab"}"#)
         XCTAssertEqual(allowed["success"] as? Bool, true)
+    }
+
+    /// The Home browser's tabs, held by a tap in another chat.
+    func testShellActionOnAHeldHomePoolIsRefused() async throws {
+        let id = await mountNew()
+        let vm = ViewModelCache.shared.getOrCreate(for: id).vm
+        let home = BrowserTabPool(), payer = AIChatViewModel()
+        defer { for t in home.tabs { _ = home.closeTab(id: t.id) } }
+        payer.borrowBrowserPool(home)
+        payer.showCheckout(try XCTUnwrap(URL(string: "https://shop.example.com/checkout")))
+        payer.returnBrowserPool(home)
+        vm.borrowBrowserPool(home)
+        let refused = try await run(#"{"action":"get_page_info"}"#)
+        XCTAssertEqual(refused["success"] as? Bool, false)
+        XCTAssertEqual(refused["text"] as? String, CheckoutHold.notRun)
+        vm.returnBrowserPool(home)
+        let own = try await run(#"{"action":"new_tab"}"#)
+        XCTAssertEqual(own["success"] as? Bool, true, "its own tabs are free")
     }
 
     func testPoolFailureTextIsPassedThrough() async throws {

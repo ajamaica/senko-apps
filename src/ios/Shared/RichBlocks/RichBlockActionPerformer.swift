@@ -37,7 +37,7 @@ struct RichBlockActionPerformer {
             guard openURL(url) else { return .rejected(AppLocalized("Open the chat to use this card.")) }
             return .opened
         case .openInBrowser(let url):
-            guard openInBrowser(url) else { return .rejected(AppLocalized("Open the chat to use this card.")) }
+            guard CheckoutBlock.isShop(url), openInBrowser(url) else { return .rejected(AppLocalized("Open the chat to use this card.")) }
             return .opened
         case .runCommand(let command, let args):
             guard isLiveMessage(request.messageId) || request.userEnabledActions else {

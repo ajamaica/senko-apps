@@ -18,35 +18,41 @@ extension RichBlockActionHandling {
 /// (one per window); a card names its chat by session id, and a card with no session
 /// reaches the chat registered last. Registrations are counted: a chat whose screen was rebuilt
 /// is registered by the new screen before the old one unregisters, and stays registered.
+/// The Browser's Ask panel registers its chat with `browserOnly`: until a chat screen registers it too, only
+/// `openInBrowser` reaches it, and its cards are otherwise as in a chat that is not registered.
 @MainActor
 enum RichBlockActionRouter {
     private struct Entry {
         weak var handler: RichBlockActionHandling?
-        var count = 1
+        /// Chat screens and Ask panels showing it.
+        var screens = 0, panels = 0
     }
     private static var entries: [Entry] = []
 
-    static func register(_ h: RichBlockActionHandling) {
-        let count = entries.first { $0.handler === h }?.count ?? 0
+    static func register(_ h: RichBlockActionHandling, browserOnly: Bool = false) {
+        var entry = entries.first { $0.handler === h } ?? Entry(handler: h)
+        if browserOnly { entry.panels += 1 } else { entry.screens += 1 }
         entries.removeAll { $0.handler == nil || $0.handler === h }
-        entries.append(Entry(handler: h, count: count + 1))
+        entries.append(entry)
     }
 
-    static func unregister(_ h: RichBlockActionHandling) {
+    static func unregister(_ h: RichBlockActionHandling, browserOnly: Bool = false) {
         entries.removeAll { $0.handler == nil }
         guard let index = entries.firstIndex(where: { $0.handler === h }) else { return }
-        entries[index].count -= 1
-        if entries[index].count <= 0 { entries.remove(at: index) }
+        if browserOnly { entries[index].panels -= 1 } else { entries[index].screens -= 1 }
+        if entries[index].screens <= 0, entries[index].panels <= 0 { entries.remove(at: index) }
     }
 
-    private static func handler(for sessionId: String?) -> RichBlockActionHandling? {
-        let live = entries.compactMap(\.handler)
-        guard let sessionId else { return live.last }
+    private static func handler(for sessionId: String?, inBrowser: Bool = false) -> RichBlockActionHandling? {
+        let screens = entries.filter { $0.screens > 0 }.compactMap(\.handler)
+        guard let sessionId else { return screens.last }
+        let live = inBrowser ? entries.compactMap(\.handler) : screens
         return live.last { $0.richBlockSessionId == sessionId }
     }
 
     static func perform(_ request: RichBlockActionRequest, sessionId: String? = nil) async -> RichBlockActionResult {
-        guard let handler = handler(for: sessionId) else { return .rejected(AppLocalized("Open the chat to use this card.")) }
+        let inBrowser = if case .openInBrowser = request.action { true } else { false }
+        guard let handler = handler(for: sessionId, inBrowser: inBrowser) else { return .rejected(AppLocalized("Open the chat to use this card.")) }
         return await handler.performRichBlockAction(request)
     }
 

@@ -44,8 +44,8 @@ extension AIChatViewModel {
         let handOff = pendingSendIsHandOff
         pendingSendIsHandOff = false
         let prompt = QueuedPrompt(text: pendingSendText ?? "", attachments: pendingSendAttachments,
-                                  sourceNote: pendingSendSourceNote, personTaps: pendingSendPersonTaps)
-        pendingSendPersonTaps = nil
+                                  sourceNote: pendingSendSourceNote, answersTap: pendingSendAnswersTap)
+        pendingSendAnswersTap = nil
         pendingSendText = nil
         pendingSendAttachments = []
         pendingSendSourceNote = nil
@@ -80,7 +80,7 @@ extension AIChatViewModel {
             skipCompactCheck = true
             let held = heldQueuedPrompt
             heldQueuedPrompt = nil
-            send(byPerson: prompt.personTaps == checkoutTaps)
+            send(byPerson: prompt.answersTap == browserTabPool.checkoutTap)
             // A prompt an edit set aside during the queue wait comes back to the composer once the edit went out.
             if let held {
                 inputText = held.text
@@ -117,6 +117,7 @@ extension AIChatViewModel {
 
     func cancelCompactBeforeSend() {
         showCompactBeforeSendPrompt = false
+        pendingSendAnswersTap = nil
         if pendingSendIsHandOff {
             // The main chat's task is dropped; the composer is the person's and stays as it is.
             pendingSendIsHandOff = false

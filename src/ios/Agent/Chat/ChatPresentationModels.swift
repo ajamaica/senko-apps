@@ -96,8 +96,8 @@ struct QueuedPrompt: Identifiable {
     let text: String
     let attachments: [InputAttachment]
     var sourceNote: String? = nil
-    /// `checkoutTaps` when the person sent it (`AIChatViewModel.endCheckoutHold`); nil when it is not theirs.
-    var personTaps: Int? = nil
+    /// `BrowserTabPool.checkoutTap` when the person sent it (`AIChatViewModel.endCheckoutHold`); nil when it is not theirs.
+    var answersTap: Int? = nil
     let timestamp = Date()
 }
 
