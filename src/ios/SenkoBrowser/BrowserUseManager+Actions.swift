@@ -145,6 +145,7 @@ extension BrowserUseManager {
         guard let script, !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return .error("execute_js requires 'script'")
         }
+        noteAgentScript(in: view)
         do {
             let value = try await BrowserScript.callAsync(BrowserJSReturn.wrap(script), in: view,
                                                           deadline: Self.executeJSDeadline)

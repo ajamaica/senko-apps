@@ -102,6 +102,15 @@ final class BrowserUseManager: NSObject, ObservableObject {
 
     /// The last URL the user or agent asked to load (retry, error overlay).
     private(set) var lastRequestedURL: URL?
+    /// The address of the page this tab shows, from when WebKit commits it; nil before the first one. A load that is
+    /// only on its way, or failed, is not here.
+    var committedURL: URL?
+    /// A script the agent wrote ran in the page this tab shows: what it left there (a timer, a listener) still runs.
+    private(set) var agentScriptRan = false
+    /// The same for any page of this web view so far.
+    private var agentScriptEverRan = false
+    /// The latest main-frame navigation goes back or forward: WebKit may show that page as it was left, not load it.
+    private var isGoingThroughHistory = false
     /// Waiter for the current `navigate`.
     var pendingNavigation: BrowserOnce<NavigationOutcome>?
     /// Navigations that started after the current `navigate` began; only
@@ -267,10 +276,10 @@ final class BrowserUseManager: NSObject, ObservableObject {
     }
 
     /// Replaces the web view with a new one for the given identity and
-    /// viewport, and reloads the old URL if there was one.
-    func rebuild(profile: UserAgentProfile, customUserAgent: String?, viewport: CGSize) {
+    /// viewport, and loads `url`, or the old URL again if there was one.
+    func rebuild(profile: UserAgentProfile, customUserAgent: String?, viewport: CGSize, loading url: URL? = nil) {
         let old = webView
-        let reloadURL = old.url.flatMap { $0.absoluteString == "about:blank" ? nil : $0 }
+        let nextURL = url ?? old.url.flatMap { $0.absoluteString == "about:blank" ? nil : $0 }
         failPendingNavigation(Self.navigationError(
             -3003, "The tab was reconfigured (user agent or viewport change) while navigating. Retry the navigation."))
         old.stopLoading()
@@ -284,11 +293,30 @@ final class BrowserUseManager: NSObject, ObservableObject {
         let fresh = Self.makeWebView(profile: profile, customUserAgent: customUserAgent, viewport: viewport,
                                      configuration: nil, schemeOwner: schemeOwner)
         webView = fresh
+        committedURL = nil
+        agentScriptRan = false
+        agentScriptEverRan = false
         wire(fresh)
         isLoading = false
         canGoBack = false
         canGoForward = false
-        if let reloadURL { load(reloadURL, in: fresh) }
+        if let nextURL { load(nextURL, in: fresh) }
+    }
+
+    /// Opens `url` in a new web view of the same kind. Nothing of the old page lives on, as it would after a plain load
+    /// that fails or only changes the fragment.
+    func startOver(at url: URL) {
+        let old = webView
+        rebuild(profile: profile, customUserAgent: customUserAgent, viewport: viewportSize, loading: url)
+        // An action still waiting on the old page would keep it, and its scripts, alive.
+        old.loadHTMLString("", baseURL: nil)
+    }
+
+    /// The agent's own script is about to run in `view`.
+    func noteAgentScript(in view: WKWebView) {
+        guard view === webView else { return }
+        agentScriptRan = true
+        agentScriptEverRan = true
     }
 
     // MARK: - Agent actions
@@ -473,7 +501,10 @@ extension BrowserUseManager: WKNavigationDelegate {
             allowed = Self.allowsSenkoNavigation(to: url, appTarget: appNavigationTarget, isMainFrame: mainFrameTarget,
                                                  sourceProtocol: source?.securityOrigin.protocol)
         }
-        if mainFrameTarget { appNavigationTarget = nil }
+        if mainFrameTarget {
+            appNavigationTarget = nil
+            if webView === self.webView { isGoingThroughHistory = navigationAction.navigationType == .backForward }
+        }
         if !scheme.isEmpty, !allowed {
             decisionHandler(.cancel, preferences)
             let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
@@ -535,6 +566,8 @@ extension BrowserUseManager: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         guard webView === self.webView else { return }
+        committedURL = webView.url
+        agentScriptRan = isGoingThroughHistory && agentScriptEverRan
         searchAwaitingAnswer = nil
         // The replacement engine answered where the first did not: remember that for the next search.
         if let engine = searchMovedFrom { BrowserSearchFallback.noteUnreachable(engine) }

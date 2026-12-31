@@ -1,5 +1,13 @@
+import WebKit
 import XCTest
 @testable import Senko
+
+/// The manager as after a page at `url` was committed and finished.
+@MainActor
+private func show(_ url: String, in manager: BrowserUseManager) {
+    manager.committedURL = URL(string: url)
+    manager.currentURL = url
+}
 
 /// Where a checkout card's page opens: the tab already on the shop, else a new one, else the selected one.
 @MainActor
@@ -13,10 +21,31 @@ final class BrowserCheckoutTabTests: XCTestCase {
         pool = nil
     }
 
+    private func finished(_ tab: (id: Int, url: String)) -> CheckoutTab {
+        CheckoutTab(id: tab.id, address: tab.url, shown: URL(string: tab.url))
+    }
+
+    func testOnlyAPageThatCameOverHTTPSIsKept() {
+        let shop = "https://shop.example.com/c", plain = "http://shop.example.com/c"
+        func pick(_ tabs: [(String, String?)], selected: Int = 0) -> CheckoutTabChoice {
+            BrowserTabPool.checkoutTab(host: "shop.example.com", selected: selected, tabs: tabs.enumerated().map {
+                CheckoutTab(id: $0, address: $1.0, shown: $1.1.flatMap(URL.init(string:)))
+            }, canOpenTab: true)
+        }
+        XCTAssertEqual(pick([(shop, shop)]), .keep(0))
+        XCTAssertEqual(pick([(shop, nil)]), .load(0), "still loading, or failed")
+        XCTAssertEqual(pick([(plain, plain)]), .load(0))
+        XCTAssertEqual(pick([(shop, plain)]), .load(0))
+        XCTAssertEqual(pick([(plain, shop)]), .load(0))
+        XCTAssertEqual(pick([(shop, "https://news.example/a")]), .load(0), "on its way from another site")
+        XCTAssertEqual(pick([(plain, plain), (shop, shop)]), .select(1), "a page to pay on wins")
+        XCTAssertEqual(pick([("https://news.example/a", shop)]), .openNew, "leaving the shop")
+    }
+
     func testCheckoutTabChoice() {
         let tabs = [(id: 1, url: "https://news.example/a"), (id: 2, url: "https://Shop.example.com/cart")]
         func pick(_ selected: Int?, _ tabs: [(id: Int, url: String)], free: Bool) -> CheckoutTabChoice {
-            BrowserTabPool.checkoutTab(host: "shop.example.com", selected: selected, tabs: tabs, canOpenTab: free)
+            BrowserTabPool.checkoutTab(host: "shop.example.com", selected: selected, tabs: tabs.map(finished), canOpenTab: free)
         }
         XCTAssertEqual(pick(2, tabs, free: true), .keep(2))
         XCTAssertEqual(pick(1, tabs, free: true), .select(2))
@@ -28,7 +57,7 @@ final class BrowserCheckoutTabTests: XCTestCase {
     func testSelectedTabWinsOverAnEarlierOneAndPortsDoNotMatter() {
         let tabs = [(id: 1, url: "https://shop.example.com/a"), (id: 2, url: "https://shop.example.com:8443/b"), (id: 3, url: "")]
         func pick(_ selected: Int?) -> CheckoutTabChoice {
-            BrowserTabPool.checkoutTab(host: "Shop.example.com", selected: selected, tabs: tabs, canOpenTab: false)
+            BrowserTabPool.checkoutTab(host: "Shop.example.com", selected: selected, tabs: tabs.map(finished), canOpenTab: false)
         }
         XCTAssertEqual(pick(2), .keep(2))
         XCTAssertEqual(pick(3), .select(1))
@@ -49,7 +78,7 @@ final class BrowserCheckoutTabTests: XCTestCase {
     }
 
     private func addTab(_ id: Int, _ url: String) {
-        pool.createTab(id: id, inUse: false, restore: false).manager.currentURL = url
+        show(url, in: pool.createTab(id: id, inUse: false, restore: false).manager)
     }
 
     private let checkout = URL(string: "https://shop.example.com/checkout")!
@@ -105,6 +134,119 @@ final class BrowserCheckoutTabTests: XCTestCase {
         XCTAssertEqual(pool.tabs.count, 2)
         XCTAssertNotEqual(pool.selectedTabId, 0)
         XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
+    }
+
+    // MARK: Only a page that is safe to pay on is kept
+
+    func testAPlainHTTPTabOfTheShopGetsTheCardsAddress() {
+        addTab(0, "https://news.example/a")
+        addTab(1, "http://shop.example.com/cart")
+        for selected in [1, 0] {
+            pool.selectedTabId = selected
+            show("http://shop.example.com/cart", in: pool.tab(1)!.manager)
+            pool.showCheckout(checkout)
+            XCTAssertEqual(pool.tabs.count, 2)
+            XCTAssertEqual(pool.selectedTabId, 1)
+            XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
+        }
+    }
+
+    func testATabWhoseFirstLoadFailedGetsTheCardsAddress() async throws {
+        let manager = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        manager.loadURL("https://shop.invalid/cart")
+        for _ in 0..<400 where manager.loadError == nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertNotNil(manager.loadError)
+        let card = URL(string: "https://shop.invalid/checkout")!
+        pool.showCheckout(card)
+        XCTAssertEqual(pool.tabs.count, 1)
+        XCTAssertEqual(manager.lastRequestedURL, card)
+        XCTAssertNil(manager.loadError)
+    }
+
+    // MARK: A script the agent ran before the tap
+
+    private func value(_ manager: BrowserUseManager, _ script: String) async -> String? {
+        try? await manager.webView.evaluateJavaScript("String(\(script))") as? String
+    }
+
+    private func loadPage(_ manager: BrowserUseManager, _ mark: String) async throws {
+        manager.webView.loadHTMLString("<title>\(mark)</title><input id=name>", baseURL: URL(string: "https://shop.example.com/cart"))
+        for _ in 0..<200 where await value(manager, "document.title + document.readyState") != mark + "complete" {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    private func run(_ json: String) async throws {
+        let result = try await pool.execute(action: XCTUnwrap(BrowserActionInput.parse(from: json)))
+        XCTAssertTrue(result.success, result.text)
+    }
+
+    private let plant = #"{"action":"execute_js","script":"window.n = 0; setInterval(() => { window.n++ }, 20); return 1"}"#
+
+    func testAScriptLeftOnTheShopsPageIsGoneAfterTheTap() async throws {
+        pool.scriptPermission = { _ in .allowed }
+        let manager = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        try await loadPage(manager, "Cart")
+        try await run(plant)
+        try await Task.sleep(for: .milliseconds(300))
+        let before = await value(manager, "window.n > 0")
+        XCTAssertEqual(before, "true", "it counts")
+        // Only the fragment differs: a plain load would stay in the page, script and all.
+        let card = URL(string: "https://shop.example.com/cart#pay")!
+        pool.showCheckout(card)
+        XCTAssertEqual(pool.tabs.count, 1)
+        XCTAssertEqual(manager.lastRequestedURL, card)
+        let after = await value(manager, "typeof window.n")
+        XCTAssertEqual(after, "undefined")
+        XCTAssertFalse(manager.agentScriptRan)
+    }
+
+    func testAPageWithoutAnAgentScriptKeepsWhatIsFilledIn() async throws {
+        pool.scriptPermission = { _ in .allowed }
+        let manager = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        // A script on the page before this one went with that page.
+        try await loadPage(manager, "Shop")
+        try await run(plant)
+        try await loadPage(manager, "Cart")
+        try await run(#"{"action":"type","selector":"input","text":"Ada"}"#)
+        let view = manager.webView
+        pool.showCheckout(checkout)
+        XCTAssertTrue(manager.webView === view)
+        XCTAssertNil(manager.lastRequestedURL)
+        let name = await value(manager, "document.getElementById('name').value")
+        XCTAssertEqual(name, "Ada")
+    }
+
+    private final class Navigation: WKNavigationAction {
+        let kind: WKNavigationType
+        init(_ kind: WKNavigationType) { self.kind = kind }
+        override var navigationType: WKNavigationType { kind }
+        override var request: URLRequest { URLRequest(url: URL(string: "https://shop.example.com/cart")!) }
+        override var targetFrame: WKFrameInfo? { nil }
+        override var shouldPerformDownload: Bool { false }
+    }
+
+    /// Going back can bring a page back from WebKit's cache as it was, script and all.
+    func testGoingBackCountsAsAPageWithAScript() async throws {
+        pool.scriptPermission = { _ in .allowed }
+        let manager = pool.createTab(id: 0, inUse: false, restore: false).manager
+        pool.selectedTabId = 0
+        func navigate(_ kind: WKNavigationType) {
+            manager.webView(manager.webView, decidePolicyFor: Navigation(kind), preferences: WKWebpagePreferences()) { _, _ in }
+            manager.webView(manager.webView, didCommit: nil)
+        }
+        try await loadPage(manager, "Cart")
+        navigate(.backForward)
+        XCTAssertFalse(manager.agentScriptRan, "no script ever ran in this tab")
+        try await run(plant)
+        XCTAssertTrue(manager.agentScriptRan)
+        navigate(.linkActivated)
+        XCTAssertFalse(manager.agentScriptRan)
+        navigate(.backForward)
+        XCTAssertTrue(manager.agentScriptRan)
     }
 
     // MARK: The page the person pays on is not closed under them
@@ -195,7 +337,7 @@ final class BrowserCheckoutTakeoverTests: XCTestCase {
     }
 
     private func addTab(_ id: Int, _ url: String, inUse: Bool, to pool: BrowserTabPool? = nil) {
-        (pool ?? h.vm.browserTabPool).createTab(id: id, inUse: inUse, restore: false).manager.currentURL = url
+        show(url, in: (pool ?? h.vm.browserTabPool).createTab(id: id, inUse: inUse, restore: false).manager)
     }
 
     private func assertThePersonIsInControl(line: UInt = #line) {
