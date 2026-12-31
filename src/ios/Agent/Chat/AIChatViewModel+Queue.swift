@@ -14,7 +14,7 @@ extension AIChatViewModel {
         guard isProcessing || isAwaitingQueueResume, !(text.isEmpty && files.isEmpty) else { return }
         SenkoHaptics.play(.lightTap)
 
-        let prompt = QueuedPrompt(text: text, attachments: files, personTaps: byPerson ? checkoutTaps : nil)
+        let prompt = QueuedPrompt(text: text, attachments: files, answersTap: byPerson ? browserTabPool.checkoutTap : nil)
         promptQueue.append(prompt)
         let bubble = ChatMessage(role: .user, content: text, isQueued: true)
         bubble.queuedPromptId = prompt.id
@@ -69,7 +69,7 @@ extension AIChatViewModel {
             for prompt in prompts {
                 let parts = queuedParts([prompt])
                 guard !parts.isEmpty else { continue }
-                endCheckoutHold(personTaps: prompt.personTaps)
+                endCheckoutHold(answersTap: prompt.answersTap)
                 await appendStoredEntry(AgentMessage(role: .user, parts: parts))
             }
             do {
@@ -105,7 +105,7 @@ extension AIChatViewModel {
             logger.warning("injectQueuedPromptsAsNewTurn: \(prompts.count) queued prompt(s) produced no content, skipping")
             return false
         }
-        prompts.forEach { endCheckoutHold(personTaps: $0.personTaps) }
+        prompts.forEach { endCheckoutHold(answersTap: $0.answersTap) }
         // Interrupting right after a tool result: without a reply in between,
         // the two user entries would merge and the prompt would read as the
         // tool's context. The bridge text must stay identical to

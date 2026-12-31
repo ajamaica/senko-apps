@@ -303,9 +303,9 @@ extension AIChatViewModel {
         openEditorMessage(on: host)
         guard name == BrowserAsk.toolName else { return await host.handle(name: name, argumentsJSON: argumentsJSON) }
         if checkoutHold { return EditorHostToolResult(text: CheckoutHold.notRun, success: false, imagePNG: nil) }
-        let taps = checkoutTaps
+        let watch = CheckoutWatch(browserTabPool)
         let result = await host.handle(name: name, argumentsJSON: argumentsJSON)
-        guard taps != checkoutTaps else { return result }
+        guard watch.covered else { return result }
         return EditorHostToolResult(text: CheckoutHold.leftOut, success: result.success, imagePNG: nil)
     }
 

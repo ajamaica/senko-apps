@@ -163,9 +163,9 @@ extension AIChatViewModel {
 
     func waitIfBrowserTakeover() async {
         guard browserTakeoverActive else { return }
-        let held = checkoutHold || browserTakeoverIsCheckout, taps = checkoutTaps
+        let watch = CheckoutWatch(browserTabPool, takeover: browserTakeoverIsCheckout)
         await withCheckedContinuation { takeoverContinuation = $0 }
-        if held || taps != checkoutTaps {
+        if watch.covered {
             // A Stop ends the wait too, and leaves nothing in the chat.
             if !Task.isCancelled { agentHistory.append(AgentMessage(role: .user, parts: [.text(CheckoutHold.resumed)])) }
             return
@@ -189,8 +189,7 @@ extension AIChatViewModel {
     /// person's next message.
     func showCheckout(_ url: URL) {
         let pool = browserTabPool
-        checkoutHold = true
-        checkoutTaps += 1
+        pool.noteCheckoutTap()
         // Without a turn there is nothing to pause: the flag would make the next one wait.
         if isProcessing {
             browserTakeoverActive = true
@@ -205,13 +204,13 @@ extension AIChatViewModel {
 
     /// The person's message goes out (its turn starts): the one place the hold ends, so a message that waits, is taken
     /// back or returns to the composer leaves it. One written before the last tap says nothing about that payment.
-    func endCheckoutHold(personTaps: Int?) {
-        if personTaps == checkoutTaps { checkoutHold = false }
+    func endCheckoutHold(answersTap: Int?) {
+        if answersTap == browserTabPool.checkoutTap { checkoutHold = false }
     }
 
     /// The page as the person left it; nil after a checkout, which the agent does not see.
     func waitForMidActionTakeover() async -> BrowserActionResult? {
-        let held = checkoutHold || browserTakeoverIsCheckout, taps = checkoutTaps
+        let watch = CheckoutWatch(browserTabPool, takeover: browserTakeoverIsCheckout)
         await withCheckedContinuation { continuation in
             guard midActionTakeoverContinuation == nil else { return otherTakeoverWaits.append(continuation) }
             midActionTakeoverContinuation = continuation
@@ -224,7 +223,7 @@ extension AIChatViewModel {
         }
         takeoverTimeoutTask?.cancel()
         takeoverTimeoutTask = nil
-        guard !held, taps == checkoutTaps else { return nil }
+        guard !watch.covered else { return nil }
         return await conversationTakeoverSnapshot()
     }
 

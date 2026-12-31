@@ -46,6 +46,10 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     var richBlockOpenURL: ((URL) -> Void)?
     /// Shows a card's page in this chat's browser; false when it could not.
     var richBlockOpenInBrowser: ((URL) -> Bool)?
+    /// The same for the Browser's Ask panel showing this chat, which goes first (`BrowserAskModel`).
+    var richBlockOpenInAsk: ((URL) -> Bool)?
+    /// The panel that set `richBlockOpenInAsk`; only that one clears it.
+    var richBlockOpenInAskOwner: ObjectIdentifier?
     /// The chat screen that set `richBlockOpenURL` and `richBlockOpenInBrowser`; only that screen clears them.
     var richBlockOpenURLOwner: UUID?
     var voiceUsedInComposition = false
@@ -121,8 +125,8 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     var pendingSendIsHandOff = false
     var pendingSendAttachments: [InputAttachment] = []
     var pendingSendSourceNote: String?
-    /// The parked send's `QueuedPrompt.personTaps`.
-    var pendingSendPersonTaps: Int?
+    /// The parked send's `QueuedPrompt.answersTap`.
+    var pendingSendAnswersTap: Int?
     var skipCompactCheck = false
     @Published var memoryEnabled = true
 
@@ -155,11 +159,11 @@ final class AIChatViewModel: ObservableObject, ReplySpeechHost {
     @Published var browserTakeoverActive = false { didSet { if !browserTakeoverActive { browserTakeoverIsCheckout = false } } }
     /// The takeover running now came from a checkout card; it ends with the turn, as nothing else shows it.
     var browserTakeoverIsCheckout = false
-    /// From a "Pay in browser" tap until the person's next message goes out: the agent neither uses nor sees this chat's
-    /// browser (`CheckoutHold`). Ended only by `endCheckoutHold`.
-    var checkoutHold = false
-    /// "Pay in browser" taps so far, so an action or a wait can tell that one came while it ran.
-    var checkoutTaps = 0
+    /// The tabs this chat uses are held (`BrowserTabPool.checkoutHold`).
+    var checkoutHold: Bool {
+        get { browserTabPool.checkoutHold }
+        set { browserTabPool.checkoutHold = newValue }
+    }
     @Published var promptQueue: [QueuedPrompt] = []
     @Published var speechPaused = false
     var fallbackReasons: [(model: String, instance: String, reason: String)] = []

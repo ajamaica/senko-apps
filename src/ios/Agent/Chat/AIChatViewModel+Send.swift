@@ -86,7 +86,7 @@ extension AIChatViewModel {
         let bubble = ChatMessage(role: .user, content: text)
         bubble.inputAttachments = files
         messages.append(bubble)
-        endCheckoutHold(personTaps: byPerson ? checkoutTaps : nil)
+        endCheckoutHold(answersTap: byPerson ? browserTabPool.checkoutTap : nil)
         clearAttachments()
         if let prompt = backToComposer {
             inputText = prompt.text
@@ -128,7 +128,7 @@ extension AIChatViewModel {
         pendingSendIsHandOff = false
         pendingSendAttachments = files
         pendingSendSourceNote = sourceNote
-        pendingSendPersonTaps = byPerson ? checkoutTaps : nil
+        pendingSendAnswersTap = byPerson ? browserTabPool.checkoutTap : nil
         inputText = ""
         attachments = []
         // An on-device model's window fills every few turns and compacting it

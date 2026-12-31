@@ -23,13 +23,19 @@ struct CheckoutBlock: Equatable {
 
     static func parse(_ text: String) -> CheckoutBlock? {
         guard let obj = BlockJSON.object(text, maxBytes: maxBytes),
-              let url = TrackBlock.safeURL(obj["url"] as? String), url.scheme?.lowercased() == "https",
-              let host = url.host()?.lowercased(), !isOwnHost(host) else { return nil }
+              let url = TrackBlock.safeURL(obj["url"] as? String), isShop(url),
+              let host = url.host()?.lowercased() else { return nil }
         let currency = ReceiptBlock.currency(obj["currency"]), decimals = ReceiptBlock.decimals(currency)
         let total = WeatherBlock.number(obj["total"]).flatMap { (0..<1e9).contains($0) ? ReceiptMath.scaled($0, places: decimals) : nil }
         return CheckoutBlock(url: url, host: host, title: (obj["title"] as? String)?.trimmedTruncated(maxTitle), currency: currency,
                              items: ReceiptBlock.items(obj["items"] as? [Any] ?? [], decimals: decimals, max: maxItems),
                              totalMinor: total, note: (obj["note"] as? String)?.trimmedTruncated(maxNote))
+    }
+
+    /// An address the person can pay at: https, and not Senko's own. The card action checks it again.
+    static func isShop(_ url: URL) -> Bool {
+        guard url.scheme?.lowercased() == "https", let host = url.host()?.lowercased() else { return false }
+        return !isOwnHost(host)
     }
 
     /// Senko's own sites are never a shop. `host` is lowercased.

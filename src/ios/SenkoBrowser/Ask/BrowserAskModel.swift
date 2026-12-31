@@ -80,7 +80,11 @@ final class BrowserAskModel: ObservableObject {
         if let draft, !draft.isEmpty { pendingDraft = draft }
         isMinimized = false
         if let session {
-            if let vm = session.vm, session.isOpen { applyDraft(vm) }
+            if let vm = session.vm, session.isOpen {
+                // Back from the page a card opened: the reply that waited there goes on. The tabs stay held.
+                if vm.browserTakeoverIsCheckout { vm.resumeFromBrowserTakeover() }
+                applyDraft(vm)
+            }
             return
         }
         let host = BrowserEditorHost(pool: pool, bookmarks: bookmarks, history: history, ui: ui)
@@ -145,12 +149,30 @@ final class BrowserAskModel: ObservableObject {
             borrower = vm
             leftovers.borrower = vm
         }
+        takeCheckouts(of: vm)
         applyDraft(vm)
         vm.$isProcessing
             .removeDuplicates()
             .sink { [weak self] working in MainActor.assumeIsolated { self?.isWorking = working } }
             .store(in: &subscriptions)
         if let host { Task { await host.refreshSuggestions() } }
+    }
+
+    /// A card's "Pay in browser" opens the page in these tabs, and the panel gets out of its way. In a chat's browser the
+    /// chat's own screen opens it, while there is one.
+    private func takeCheckouts(of vm: AIChatViewModel) {
+        guard leftovers.cards == nil else { return }
+        let home = if case .home = target { true } else { false }
+        leftovers.takeCards(of: vm) { [weak vm] url in
+            guard let vm else { return false }
+            if !home, let screen = vm.richBlockOpenInBrowser { return screen(url) }
+            vm.showCheckout(url)
+            return true
+        }
+        pool.$checkoutTap
+            .dropFirst()
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.minimize() } }
+            .store(in: &subscriptions)
     }
 
     private func applyDraft(_ vm: AIChatViewModel) {
@@ -181,6 +203,25 @@ private final class Leftovers {
     private var host: BrowserEditorHost?
     private var pool: BrowserTabPool?
     var borrower: AIChatViewModel?
+    /// The chat whose cards open pages here.
+    private(set) weak var cards: AIChatViewModel?
+
+    func takeCards(of vm: AIChatViewModel, open: @escaping (URL) -> Bool) {
+        cards = vm
+        RichBlockActionRouter.register(vm, browserOnly: true)
+        vm.richBlockOpenInAsk = open
+        vm.richBlockOpenInAskOwner = ObjectIdentifier(self)
+    }
+
+    private func dropCards() {
+        guard let vm = cards else { return }
+        cards = nil
+        RichBlockActionRouter.unregister(vm, browserOnly: true)
+        // Another window's newer panel keeps its own.
+        guard vm.richBlockOpenInAskOwner == ObjectIdentifier(self) else { return }
+        vm.richBlockOpenInAsk = nil
+        vm.richBlockOpenInAskOwner = nil
+    }
 
     func hold(session: EditorChatSession, host: BrowserEditorHost, pool: BrowserTabPool) {
         self.session = session
@@ -189,6 +230,7 @@ private final class Leftovers {
     }
 
     func clear() {
+        dropCards()
         session = nil
         host = nil
         pool = nil

@@ -262,6 +262,7 @@ extension AIChatViewModel {
             pendingSendText = nil
             pendingSendAttachments = []
             pendingSendSourceNote = nil
+            pendingSendAnswersTap = nil
         }
         // The chat's own composer state stays the person's: draft, attachments, card notes and source note.
         let draft = inputText, files = attachments, notes = pendingCardActionNotes, source = pendingTurnSourceNote

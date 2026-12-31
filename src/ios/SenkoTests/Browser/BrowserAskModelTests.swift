@@ -228,6 +228,227 @@ final class BrowserAskModelTests: XCTestCase {
         XCTAssertFalse(BrowserEditorDocuments.takeAskRequest(now: start.addingTimeInterval(30)), "expired")
     }
 
+    // MARK: A checkout card in the panel ("Pay in browser")
+
+    private let checkout = URL(string: "https://shop.example.com/checkout")!
+    private static let notHere = RichBlockActionResult.rejected("Open the chat to use this card.")
+
+    /// A card of `vm`'s conversation asks for `action`, as its button does.
+    private func tap(_ action: RichBlockAction, in vm: AIChatViewModel? = nil) async -> RichBlockActionResult {
+        let vm = vm ?? h.vm!
+        let card = ChatMessage(role: .assistant, content: "card")
+        vm.messages.append(card)
+        return await RichBlockActionRouter.perform(RichBlockActionRequest(messageId: card.id, language: "checkout", action: action),
+                                                   sessionId: vm.sessionId)
+    }
+
+    func testPayOpensThePageInTheHomeTabsAndMinimizes() async {
+        let model = makeModel(.home)
+        await model.open()
+        let result = await tap(.openInBrowser(checkout))
+        XCTAssertEqual(result, .opened)
+        XCTAssertEqual(pool.activeManager?.lastRequestedURL, checkout)
+        XCTAssertEqual(pool.tabs.count, 2)
+        XCTAssertFalse(pool.isAgentBrowsing, "no cover over the page")
+        XCTAssertTrue(model.isMinimized)
+        XCTAssertTrue(model.isOpen)
+        XCTAssertTrue(h.vm.checkoutHold)
+        await model.open()
+        XCTAssertTrue(model.isShowing)
+        XCTAssertFalse(h.vm.messages.isEmpty, "with its conversation")
+    }
+
+    func testThePanelTakesNothingElseFromACard() async {
+        let model = makeModel(.home)
+        await model.open()
+        for action: RichBlockAction in [.sendPrompt("hi"), .openURL(checkout),
+                                        .runCommand(command: "apple-reminders", args: ["complete"])] {
+            let result = await tap(action)
+            XCTAssertEqual(result, Self.notHere, "\(action)")
+        }
+        XCTAssertTrue(h.provider.requests.isEmpty)
+        // No card there offers "Enable actions", as before.
+        let old = ChatMessage(role: .assistant, content: "old")
+        h.vm.messages.append(old)
+        h.vm.historicalMessageIds = [old.id]
+        XCTAssertFalse(RichBlockActionRouter.isHistoryMessage(old.id, sessionId: h.sid))
+        XCTAssertFalse(model.isMinimized)
+    }
+
+    func testOnlyAShopsSecureAddressOpens() async throws {
+        let model = makeModel(.home)
+        await model.open()
+        for address in ["http://shop.example.com/c", "https://senko.computer/x", "senko://settings"] {
+            let result = await tap(.openInBrowser(try XCTUnwrap(URL(string: address))))
+            XCTAssertEqual(result, Self.notHere, address)
+        }
+        let foreign = RichBlockActionRequest(messageId: UUID(), language: "checkout", action: .openInBrowser(checkout))
+        let result = await RichBlockActionRouter.perform(foreign, sessionId: h.sid)
+        XCTAssertEqual(result, .rejected("This card belongs to another chat."))
+        XCTAssertEqual(pool.tabs.count, 1)
+        XCTAssertFalse(h.vm.checkoutHold)
+        XCTAssertFalse(model.isMinimized)
+    }
+
+    func testAClosedPanelTakesNoTap() async throws {
+        let model = makeModel(.home)
+        await model.open()
+        model.close()
+        let closed = await tap(.openInBrowser(checkout))
+        XCTAssertEqual(closed, Self.notHere)
+
+        // Dropped while open, with no close.
+        let vm = h.vm!
+        var dropped: BrowserAskModel? = BrowserAskModel(pool: pool, target: .home, ui: ui, bookmarks: bookmarks,
+                                                        history: history, loadVM: { _ in vm })
+        await dropped?.open()
+        let open = await tap(.openInBrowser(checkout))
+        XCTAssertEqual(open, .opened)
+        dropped = nil
+        let returned = await h.waitUntil { vm.browserTabPool !== self.pool }
+        XCTAssertTrue(returned)
+        let gone = await tap(.openInBrowser(checkout))
+        XCTAssertEqual(gone, Self.notHere)
+    }
+
+    /// Two windows' panels share the chat: the older one closing leaves the newer one's cards working.
+    func testAnOlderPanelsCloseKeepsTheNewerOnesCards() async {
+        let other = BrowserTabPool()
+        defer { for t in other.tabs { _ = other.closeTab(id: t.id) } }
+        let vm = h.vm!
+        let a = makeModel(.home)
+        let b = BrowserAskModel(pool: other, target: .home, ui: ui, bookmarks: bookmarks, history: history, loadVM: { _ in vm })
+        await a.open()
+        await b.open()
+        a.close()
+        let result = await tap(.openInBrowser(checkout))
+        XCTAssertEqual(result, .opened)
+        XCTAssertEqual(other.activeManager?.lastRequestedURL, checkout)
+        XCTAssertTrue(b.isMinimized)
+        b.close()
+    }
+
+    /// The reply waits while the person pays and goes on when they bring the panel back.
+    func testARunningReplyGoesOnWhenThePanelComesBack() async {
+        let model = makeModel(.home)
+        await model.open()
+        h.provider.script(.stall(S.tool("b1", "browser_use", ["action": "screenshot"]) + [S.toolUse]),
+                          .reply(S.text("Did you pay?") + [S.endTurn]))
+        h.vm.inputText = "buy it"
+        h.vm.send()
+        let started = await h.waitUntil(timeout: 20) { self.h.provider.requests.count == 1 && self.h.vm.isProcessing }
+        XCTAssertTrue(started)
+        let result = await tap(.openInBrowser(checkout))
+        XCTAssertEqual(result, .opened)
+        XCTAssertTrue(model.isMinimized)
+        XCTAssertTrue(h.vm.isProcessing, "not cancelled")
+        h.provider.releaseStalls()
+        let waiting = await h.waitUntil(timeout: 20) { self.h.vm.midActionTakeoverContinuation != nil }
+        XCTAssertTrue(waiting)
+        XCTAssertFalse(pool.isAgentBrowsing)
+        await model.open()
+        let finished = await h.waitUntil(timeout: 20) { self.h.provider.requests.count == 2 && !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+        let told = String(describing: h.provider.requests.last?.messages.suffix(2).map(\.parts) ?? [])
+        XCTAssertTrue(told.contains("Not run: "), told)
+        XCTAssertFalse(told.contains("shop.example.com"), told)
+        XCTAssertTrue(h.vm.checkoutHold)
+    }
+
+    /// A chat's browser: the chat underneath opens the page, once, and the panel over it is minimized.
+    func testAChatsBrowserOpensThePageOnce() async {
+        let vm = h.vm!, own = vm.browserTabPool
+        own.createTab(id: 1, inUse: false, restore: false)
+        own.selectedTabId = 1
+        var opened = 0
+        RichBlockActionRouter.register(vm)
+        vm.richBlockOpenInBrowser = { url in opened += 1; vm.showCheckout(url); return true }
+        let model = BrowserAskModel(pool: own, target: .chat(vm), ui: ui, bookmarks: bookmarks, history: history)
+        self.model = model
+        await model.open()
+        let result = await tap(.openInBrowser(checkout))
+        XCTAssertEqual(result, .opened)
+        XCTAssertEqual(opened, 1)
+        XCTAssertEqual(own.tabs.count, 2)
+        XCTAssertTrue(model.isMinimized)
+
+        // The chat's screen goes; its browser is still in a window of its own.
+        RichBlockActionRouter.unregister(vm)
+        vm.richBlockOpenInBrowser = nil
+        await model.open()
+        let alone = await tap(.openInBrowser(checkout))
+        XCTAssertEqual(alone, .opened)
+        XCTAssertEqual(opened, 1)
+        XCTAssertEqual(own.tabs.count, 2, "the shop's tab is kept")
+        XCTAssertTrue(model.isMinimized)
+        model.close()
+        for t in own.tabs { _ = own.closeTab(id: t.id) }
+    }
+
+    // MARK: The checkout hold is the Home browser's, not one chat's
+
+    private static let listTabs = #"{"action":"list_tabs"}"#
+
+    func testTheHoldStaysWithTheHomeTabsUntilThePersonWrites() async {
+        let model = makeModel(.home)
+        await model.open()
+        _ = await tap(.openInBrowser(checkout))
+        let refused = await h.vm.runEditorTool(name: BrowserAsk.toolName, argumentsJSON: Self.listTabs)
+        XCTAssertEqual(refused.text, CheckoutHold.notRun)
+        h.vm.agentHistory = [AgentMessage(role: .user, parts: [.text("hi")])]
+        let sent = await h.vm.requestHistory()
+        XCTAssertTrue(String(describing: sent).contains(CheckoutHold.resumed.prefix(60)))
+        XCTAssertFalse(String(describing: sent).contains("shop.example.com"))
+        model.close()
+        XCTAssertFalse(h.vm.checkoutHold, "the chat's own tabs are free")
+
+        // The chat's model is made anew (evicted), and borrows the same live tabs.
+        let again = AIChatViewModel()
+        let second = BrowserAskModel(pool: pool, target: .home, ui: ui, bookmarks: bookmarks, history: history, loadVM: { _ in again })
+        await second.open()
+        XCTAssertTrue(again.checkoutHold)
+        let stillRefused = await again.runEditorTool(name: BrowserAsk.toolName, argumentsJSON: Self.listTabs)
+        XCTAssertEqual(stillRefused.text, CheckoutHold.notRun)
+        second.close()
+
+        await model.open()
+        XCTAssertTrue(h.vm.checkoutHold)
+        h.provider.script(.reply(S.text("Good") + [S.endTurn]))
+        h.vm.inputText = "yes, I paid"
+        h.vm.send(byPerson: true)
+        XCTAssertFalse(h.vm.checkoutHold)
+        let finished = await h.waitUntil(timeout: 20) { !self.h.vm.isProcessing }
+        XCTAssertTrue(finished)
+        let runs = await h.vm.runEditorTool(name: BrowserAsk.toolName, argumentsJSON: Self.listTabs)
+        XCTAssertTrue(runs.success, runs.text)
+    }
+
+    /// An ordinary chat on the Home tabs: its `browser_use` is refused, and what it was told about its own tabs' checkout
+    /// says nothing about this one.
+    func testAnotherChatOnTheHomeTabsIsRefused() async {
+        let model = makeModel(.home)
+        await model.open()
+        _ = await tap(.openInBrowser(checkout))
+        model.close()
+
+        let vm = h.vm!
+        vm.showCheckout(checkout)
+        vm.isProcessing = true
+        vm.inputText = "I paid the other shop"
+        vm.enqueuePrompt(byPerson: true)
+        vm.borrowBrowserPool(pool)
+        h.provider.script(.reply(S.tool("b1", "browser_use", ["action": "get_page_info"]) + [S.toolUse]),
+                          .reply(S.text("done") + [S.endTurn]))
+        await vm.drainQueuedPrompts()
+        vm.isProcessing = false
+        XCTAssertTrue(vm.checkoutHold)
+        let told = String(describing: h.provider.requests.last?.messages.last?.parts ?? [])
+        XCTAssertTrue(told.contains("Not run: "), told)
+        XCTAssertFalse(told.contains("shop.example.com"))
+        vm.returnBrowserPool(pool)
+        for t in vm.ownBrowserTabPool.tabs { _ = vm.ownBrowserTabPool.closeTab(id: t.id) }
+    }
+
     // MARK: Suggestions
 
     /// No form and one tab: Summarize, Add to favorites, Find. A form and two tabs: all five. A favorite hides its row.
